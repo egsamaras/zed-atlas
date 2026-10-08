@@ -1,0 +1,1427 @@
+{
+ "harness": "zed-atlas-realism",
+ "version": 1,
+ "engine": {
+  "sim": "tools/baseline-v2/sim.js",
+  "zdata": "tools/baseline-v2/zdata.json",
+  "zsimVersion": "1",
+  "countries": 177,
+  "airEdges": 4558,
+  "landEdges": 634,
+  "zdataKB": 594.2,
+  "zdataAirKB": 352.1,
+  "constants": 26
+ },
+ "options": {
+  "seeds": 40,
+  "only": [
+   "covid",
+   "h1n1",
+   "climate",
+   "borders",
+   "flights",
+   "detection",
+   "personalities",
+   "demo",
+   "perf"
+  ]
+ },
+ "runtimeMs": 10246,
+ "timings": {
+  "covid": 450,
+  "h1n1": 546,
+  "climate": 2,
+  "borders": 72,
+  "flights": 673,
+  "detection": 1385,
+  "personalities": 5931,
+  "demo": 25,
+  "perf": 1152
+ },
+ "rows": [
+  {
+   "id": "covid.rho",
+   "metric": "covid",
+   "label": "ρ arrival order, ensemble mean day (n=170, 40 seeds)",
+   "value": 0.552,
+   "display": "0.552",
+   "target": "≥ 0.70",
+   "status": "FAIL"
+  },
+  {
+   "id": "covid.rhoMedianDay",
+   "metric": "covid",
+   "label": "ρ, ensemble-median day",
+   "value": 0.545,
+   "display": "0.545",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "covid.rhoPerSeed",
+   "metric": "covid",
+   "label": "ρ per seed, mean ± sd (reached in both)",
+   "value": 0.499,
+   "display": "0.499 ± 0.041",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "covid.top20",
+   "metric": "covid",
+   "label": "real first 20 ∩ simulated first 20",
+   "value": 9,
+   "display": "9/20",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "covid.reached",
+   "metric": "covid",
+   "label": "countries reached (median)",
+   "value": 175,
+   "display": "175",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "h1n1.rho",
+   "metric": "h1n1",
+   "label": "ρ arrival order, ensemble mean day (n=128, 40 seeds)",
+   "value": 0.664,
+   "display": "0.664",
+   "target": "≥ 0.70",
+   "status": "FAIL"
+  },
+  {
+   "id": "h1n1.rhoMedianDay",
+   "metric": "h1n1",
+   "label": "ρ, ensemble-median day",
+   "value": 0.665,
+   "display": "0.665",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "h1n1.rhoPerSeed",
+   "metric": "h1n1",
+   "label": "ρ per seed, mean ± sd (reached in both)",
+   "value": 0.6,
+   "display": "0.6 ± 0.041",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "h1n1.top20",
+   "metric": "h1n1",
+   "label": "real first 20 ∩ simulated first 20",
+   "value": 10,
+   "display": "10/20",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "h1n1.reached",
+   "metric": "h1n1",
+   "label": "countries reached (median)",
+   "value": 175,
+   "display": "175",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.mae",
+   "metric": "climate",
+   "label": "T error, 12 sample country-months, mean |Δ| °C",
+   "value": 8.29,
+   "display": "8.29",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.maeAll",
+   "metric": "climate",
+   "label": "T error, 36 countries × 12 months, mean |Δ| °C",
+   "value": 5.07,
+   "display": "5.07",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.annualRUS",
+   "metric": "climate",
+   "label": "Russia annual mean T, °C (ref 6.1)",
+   "value": -5.15,
+   "display": "-5.1",
+   "target": "> 0 °C",
+   "status": "FAIL"
+  },
+  {
+   "id": "climate.annualCAN",
+   "metric": "climate",
+   "label": "Canada annual mean T, °C (ref 7.6)",
+   "value": -5.14,
+   "display": "-5.1",
+   "target": "> 0 °C",
+   "status": "FAIL"
+  },
+  {
+   "id": "climate.RUS.1",
+   "metric": "climate",
+   "label": "T RUS Jan, °C (ref -7.8; Δ)",
+   "value": -18.71,
+   "display": "-18.7 (-10.9)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.RUS.7",
+   "metric": "climate",
+   "label": "T RUS Jul, °C (ref 19.7; Δ)",
+   "value": 8.5,
+   "display": "8.5 (-11.2)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.CAN.1",
+   "metric": "climate",
+   "label": "T CAN Jan, °C (ref -5.1; Δ)",
+   "value": -15.82,
+   "display": "-15.8 (-10.8)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.CAN.7",
+   "metric": "climate",
+   "label": "T CAN Jul, °C (ref 20.8; Δ)",
+   "value": 5.61,
+   "display": "5.6 (-15.2)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.GBR.1",
+   "metric": "climate",
+   "label": "T GBR Jan, °C (ref 4.6; Δ)",
+   "value": -3.22,
+   "display": "-3.2 (-7.8)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.JPN.7",
+   "metric": "climate",
+   "label": "T JPN Jul, °C (ref 25.6; Δ)",
+   "value": 15.49,
+   "display": "15.5 (-10.1)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.CHN.1",
+   "metric": "climate",
+   "label": "T CHN Jan, °C (ref 4.4; Δ)",
+   "value": -1.97,
+   "display": "-2 (-6.3)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.BRA.7",
+   "metric": "climate",
+   "label": "T BRA Jul, °C (ref 19.4; Δ)",
+   "value": 22.58,
+   "display": "22.6 (+3.2)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.AUS.7",
+   "metric": "climate",
+   "label": "T AUS Jul, °C (ref 11.9; Δ)",
+   "value": 17.86,
+   "display": "17.9 (+6)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.IND.5",
+   "metric": "climate",
+   "label": "T IND May, °C (ref 30.6; Δ)",
+   "value": 26.76,
+   "display": "26.8 (-3.8)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.EGY.1",
+   "metric": "climate",
+   "label": "T EGY Jan, °C (ref 13.6; Δ)",
+   "value": 16.09,
+   "display": "16.1 (+2.5)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "climate.NOR.1",
+   "metric": "climate",
+   "label": "T NOR Jan, °C (ref -1.6; Δ)",
+   "value": -13.27,
+   "display": "-13.3 (-11.6)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "borders.korPrk",
+   "metric": "borders",
+   "label": "Shambler KOR: PRK first reached overland from KOR",
+   "value": 16,
+   "display": "16/16",
+   "target": "≤ 2/16",
+   "status": "FAIL"
+  },
+  {
+   "id": "borders.korPrkReached",
+   "metric": "borders",
+   "label": "  PRK reached · overland from anywhere · from KOR of those reached",
+   "value": 16,
+   "display": "16/16 · 16 · 16/16",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "borders.korPrkOpen",
+   "metric": "borders",
+   "label": "  same, without the closed-border list: overland from KOR (reached)",
+   "value": 16,
+   "display": "16/16 (16)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "borders.indChn",
+   "metric": "borders",
+   "label": "Shambler IND, flights off: CHN first reached overland from IND",
+   "value": 15,
+   "display": "15/16",
+   "target": "≤ 2/16",
+   "status": "FAIL"
+  },
+  {
+   "id": "borders.indChnReached",
+   "metric": "borders",
+   "label": "  CHN reached · overland from anywhere · from IND of those reached",
+   "value": 16,
+   "display": "16/16 · 16 · 15/16",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "borders.indChnOpen",
+   "metric": "borders",
+   "label": "  same, without the closed-border list: overland from IND (reached)",
+   "value": 15,
+   "display": "15/16 (16)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "borders.indChnFlights",
+   "metric": "borders",
+   "label": "  with flights (air network, not the border): CHN by air · overland from IND",
+   "value": 13,
+   "display": "1/16 · 13/16",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "flights.airFirst",
+   "metric": "flights",
+   "label": "Sprinter BRA: first reached by air, median [range]",
+   "value": 55,
+   "display": "55 [0–64]",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "flights.bitten1000",
+   "metric": "flights",
+   "label": "surviving-bitten share, ~1000 km air trips",
+   "value": 1,
+   "display": "100% (observed)",
+   "target": "< 1%",
+   "status": "FAIL",
+   "note": "observed: no zombie ever arrived by air, so every bitten flyer survives the trip (first arrivals, 500-1500 km)"
+  },
+  {
+   "id": "flights.zombieShare",
+   "metric": "flights",
+   "label": "zombie share of air arrivals (flight records)",
+   "value": null,
+   "display": "n/a",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "flights.firstArrZombie",
+   "metric": "flights",
+   "label": "first air arrivals with zombies aboard",
+   "value": 0,
+   "display": "0/637",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "flights.analytic",
+   "metric": "flights",
+   "label": "analytic still-bitten after 1000 km (E1/E2 50/50)",
+   "value": 0.003811,
+   "display": "0.4% (E1 0.7%, E2 0.1%)",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "detection.Africa",
+   "metric": "detection",
+   "label": "lag Africa: median [IQR] n, never detected",
+   "value": 22,
+   "display": "22 [13–37] n=1105, 3.5%",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "detection.Americas",
+   "metric": "detection",
+   "label": "lag Americas: median [IQR] n, never detected",
+   "value": 19,
+   "display": "19 [11–32] n=649, 2.6%",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "detection.Asia",
+   "metric": "detection",
+   "label": "lag Asia: median [IQR] n, never detected",
+   "value": 21,
+   "display": "21 [11–42.8] n=1102, 1%",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "detection.Europe",
+   "metric": "detection",
+   "label": "lag Europe: median [IQR] n, never detected",
+   "value": 20,
+   "display": "20 [10–47.8] n=786, 9.2%",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "detection.Oceania",
+   "metric": "detection",
+   "label": "lag Oceania: median [IQR] n, never detected",
+   "value": 30,
+   "display": "30 [13–49] n=48, 0%",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "detection.World",
+   "metric": "detection",
+   "label": "lag World: median [IQR] n, never detected",
+   "value": 21,
+   "display": "21 [11–40] n=3690, 3.9%",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "detection.patientZero",
+   "metric": "detection",
+   "label": "lag at patient zero (median)",
+   "value": 14,
+   "display": "14",
+   "target": "",
+   "status": null
+  },
+  {
+   "id": "personalities.shambler",
+   "metric": "personalities",
+   "label": "shambler fell/cont/surv · fellDay · reached · HL · HLnc",
+   "value": 0,
+   "display": "0%/20%/80% · n/a · 163 · 0.791 · 0.769",
+   "target": "cont ≥ 10%, fell ≤ 10%, HLnc ≥ 0.65",
+   "status": "PASS"
+  },
+  {
+   "id": "personalities.shambler.contained",
+   "metric": "personalities",
+   "label": "shambler contained",
+   "value": 0.2,
+   "display": "0.2",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.shambler.survived",
+   "metric": "personalities",
+   "label": "shambler survived",
+   "value": 0.8,
+   "display": "0.8",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.shambler.fellDay",
+   "metric": "personalities",
+   "label": "shambler fellDay",
+   "value": null,
+   "display": "n/a",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.shambler.reached",
+   "metric": "personalities",
+   "label": "shambler reached",
+   "value": 163,
+   "display": "163",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.shambler.humansLeft",
+   "metric": "personalities",
+   "label": "shambler humansLeft",
+   "value": 0.791,
+   "display": "0.791",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.shambler.hlNonContained",
+   "metric": "personalities",
+   "label": "shambler hlNonContained",
+   "value": 0.769,
+   "display": "0.769",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.sprinter",
+   "metric": "personalities",
+   "label": "sprinter fell/cont/surv · fellDay · reached · HL · HLnc",
+   "value": 0.967,
+   "display": "96.7%/3.3%/0% · 112 · 169 · 0.215 · 0.213",
+   "target": "fell ≥ 60%, fellDay ≤ 220",
+   "status": "PASS"
+  },
+  {
+   "id": "personalities.sprinter.contained",
+   "metric": "personalities",
+   "label": "sprinter contained",
+   "value": 0.033,
+   "display": "0.033",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.sprinter.survived",
+   "metric": "personalities",
+   "label": "sprinter survived",
+   "value": 0,
+   "display": "0",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.sprinter.fellDay",
+   "metric": "personalities",
+   "label": "sprinter fellDay",
+   "value": 112,
+   "display": "112",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.sprinter.reached",
+   "metric": "personalities",
+   "label": "sprinter reached",
+   "value": 169,
+   "display": "169",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.sprinter.humansLeft",
+   "metric": "personalities",
+   "label": "sprinter humansLeft",
+   "value": 0.215,
+   "display": "0.215",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.sprinter.hlNonContained",
+   "metric": "personalities",
+   "label": "sprinter hlNonContained",
+   "value": 0.213,
+   "display": "0.213",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.lurker",
+   "metric": "personalities",
+   "label": "lurker   fell/cont/surv · fellDay · reached · HL · HLnc",
+   "value": 0,
+   "display": "0%/3.3%/96.7% · n/a · 169 · 0.548 · 0.547",
+   "target": "reached ≥ 120, cont ≤ 25%",
+   "status": "PASS"
+  },
+  {
+   "id": "personalities.lurker.contained",
+   "metric": "personalities",
+   "label": "lurker contained",
+   "value": 0.033,
+   "display": "0.033",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.lurker.survived",
+   "metric": "personalities",
+   "label": "lurker survived",
+   "value": 0.967,
+   "display": "0.967",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.lurker.fellDay",
+   "metric": "personalities",
+   "label": "lurker fellDay",
+   "value": null,
+   "display": "n/a",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.lurker.reached",
+   "metric": "personalities",
+   "label": "lurker reached",
+   "value": 169,
+   "display": "169",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.lurker.humansLeft",
+   "metric": "personalities",
+   "label": "lurker humansLeft",
+   "value": 0.548,
+   "display": "0.548",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.lurker.hlNonContained",
+   "metric": "personalities",
+   "label": "lurker hlNonContained",
+   "value": 0.547,
+   "display": "0.547",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.revenant",
+   "metric": "personalities",
+   "label": "revenant fell/cont/surv · fellDay · reached · HL · HLnc",
+   "value": 0.967,
+   "display": "96.7%/3.3%/0% · 592 · 172 · 0.307 · 0.301",
+   "target": "fell ≥ 40%, HLnc ≤ 0.5",
+   "status": "PASS"
+  },
+  {
+   "id": "personalities.revenant.contained",
+   "metric": "personalities",
+   "label": "revenant contained",
+   "value": 0.033,
+   "display": "0.033",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.revenant.survived",
+   "metric": "personalities",
+   "label": "revenant survived",
+   "value": 0,
+   "display": "0",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.revenant.fellDay",
+   "metric": "personalities",
+   "label": "revenant fellDay",
+   "value": 592,
+   "display": "592",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.revenant.reached",
+   "metric": "personalities",
+   "label": "revenant reached",
+   "value": 172,
+   "display": "172",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.revenant.humansLeft",
+   "metric": "personalities",
+   "label": "revenant humansLeft",
+   "value": 0.307,
+   "display": "0.307",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "personalities.revenant.hlNonContained",
+   "metric": "personalities",
+   "label": "revenant hlNonContained",
+   "value": 0.301,
+   "display": "0.301",
+   "target": "",
+   "status": null,
+   "hidden": true
+  },
+  {
+   "id": "demo.end",
+   "metric": "demo",
+   "label": "DEMO sprinter 076 seed 483: end",
+   "value": 115,
+   "display": "fell day 115",
+   "target": "fell, day 100–130",
+   "status": "PASS"
+  },
+  {
+   "id": "demo.frame",
+   "metric": "demo",
+   "label": "day 20: reached · regions · detected · air ≤ 3 d",
+   "value": 14,
+   "display": "14 · 3 · 7 · 4",
+   "target": "SPEC §3.1",
+   "status": "PASS"
+  },
+  {
+   "id": "demo.fallen120",
+   "metric": "demo",
+   "label": "fallen events by day 120",
+   "value": 89,
+   "display": "89",
+   "target": "≥ 6",
+   "status": "PASS"
+  },
+  {
+   "id": "perf.shambler",
+   "metric": "perf",
+   "label": "shambler: ms per run to day 730, full history (median of 5)",
+   "value": 57.6,
+   "display": "57.6 ms (730 d)",
+   "target": "< 250 (hard 1000)",
+   "status": "PASS"
+  },
+  {
+   "id": "perf.sprinter",
+   "metric": "perf",
+   "label": "sprinter: ms per run to day 730, full history (median of 5)",
+   "value": 22.2,
+   "display": "22.2 ms (115 d)",
+   "target": "< 250 (hard 1000)",
+   "status": "PASS"
+  },
+  {
+   "id": "perf.lurker",
+   "metric": "perf",
+   "label": "lurker: ms per run to day 730, full history (median of 5)",
+   "value": 77.8,
+   "display": "77.8 ms (730 d)",
+   "target": "< 250 (hard 1000)",
+   "status": "PASS"
+  },
+  {
+   "id": "perf.revenant",
+   "metric": "perf",
+   "label": "revenant: ms per run to day 730, full history (median of 5)",
+   "value": 60.2,
+   "display": "60.2 ms (573 d)",
+   "target": "< 250 (hard 1000)",
+   "status": "PASS"
+  }
+ ],
+ "metrics": {
+  "covid": {
+   "origin": "CHN",
+   "month": 12,
+   "seeds": 40,
+   "n": 170,
+   "rho": 0.552,
+   "rhoMedianDay": 0.545,
+   "rhoPerSeed": 0.499,
+   "rhoPerSeedSd": 0.041,
+   "top20Overlap": 9,
+   "realTop20": [
+    "THA",
+    "JPN",
+    "KOR",
+    "TWN",
+    "USA",
+    "CAN",
+    "MYS",
+    "VNM",
+    "FRA",
+    "NPL",
+    "AUS",
+    "DEU",
+    "KHM",
+    "LKA",
+    "ARE",
+    "FIN",
+    "IND",
+    "PHL",
+    "GBR",
+    "ITA"
+   ],
+   "simTop20": [
+    "IND",
+    "VNM",
+    "MNG",
+    "RUS",
+    "LAO",
+    "USA",
+    "AFG",
+    "KAZ",
+    "PAK",
+    "TJK",
+    "NPL",
+    "BTN",
+    "KGZ",
+    "KOR",
+    "PRK",
+    "MMR",
+    "JPN",
+    "THA",
+    "PHL",
+    "GBR"
+   ],
+   "reachedMedian": 175,
+   "lateResiduals": [
+    {
+     "iso": "MKD",
+     "simDay": 94.7,
+     "realDay": 87,
+     "d": 113.5
+    },
+    {
+     "iso": "HRV",
+     "simDay": 92.5,
+     "realDay": 86,
+     "d": 108
+    },
+    {
+     "iso": "BIH",
+     "simDay": 101.3,
+     "realDay": 95,
+     "d": 90.5
+    },
+    {
+     "iso": "ROU",
+     "simDay": 88.5,
+     "realDay": 87,
+     "d": 83.5
+    },
+    {
+     "iso": "FIN",
+     "simDay": 82.3,
+     "realDay": 59,
+     "d": 80.5
+    },
+    {
+     "iso": "DZA",
+     "simDay": 86.4,
+     "realDay": 86,
+     "d": 80
+    },
+    {
+     "iso": "EST",
+     "simDay": 88.5,
+     "realDay": 88,
+     "d": 80
+    },
+    {
+     "iso": "BLR",
+     "simDay": 89.6,
+     "realDay": 89,
+     "d": 78
+    }
+   ],
+   "earlyResiduals": [
+    {
+     "iso": "TJK",
+     "simDay": 38.9,
+     "realDay": 152,
+     "d": -156
+    },
+    {
+     "iso": "PRK",
+     "simDay": 41.4,
+     "realDay": 895,
+     "d": -155
+    },
+    {
+     "iso": "LAO",
+     "simDay": 37.4,
+     "realDay": 114,
+     "d": -149.5
+    },
+    {
+     "iso": "MMR",
+     "simDay": 42.2,
+     "realDay": 117,
+     "d": -142
+    },
+    {
+     "iso": "KGZ",
+     "simDay": 40,
+     "realDay": 108,
+     "d": -120
+    },
+    {
+     "iso": "KAZ",
+     "simDay": 37.9,
+     "realDay": 103,
+     "d": -97
+    },
+    {
+     "iso": "MNG",
+     "simDay": 37.1,
+     "realDay": 100,
+     "d": -89.5
+    },
+    {
+     "iso": "UZB",
+     "simDay": 62.2,
+     "realDay": 105,
+     "d": -80.5
+    }
+   ]
+  },
+  "h1n1": {
+   "origin": "MEX",
+   "month": 4,
+   "seeds": 40,
+   "n": 128,
+   "rho": 0.664,
+   "rhoMedianDay": 0.665,
+   "rhoPerSeed": 0.6,
+   "rhoPerSeedSd": 0.041,
+   "top20Overlap": 10,
+   "realTop20": [
+    "USA",
+    "CAN",
+    "ESP",
+    "GBR",
+    "ISR",
+    "NZL",
+    "AUT",
+    "DEU",
+    "CHE",
+    "IRL",
+    "NLD",
+    "CHN",
+    "DNK",
+    "CRI",
+    "FRA",
+    "KOR",
+    "ITA",
+    "COL",
+    "PRT",
+    "SLV"
+   ],
+   "simTop20": [
+    "USA",
+    "GTM",
+    "BLZ",
+    "CAN",
+    "CHN",
+    "GBR",
+    "ESP",
+    "FRA",
+    "DEU",
+    "RUS",
+    "ITA",
+    "BRA",
+    "JPN",
+    "TUR",
+    "COL",
+    "IND",
+    "KOR",
+    "SAU",
+    "IDN",
+    "AUS"
+   ],
+   "reachedMedian": 175,
+   "lateResiduals": [
+    {
+     "iso": "NZL",
+     "simDay": 80,
+     "realDay": 58,
+     "d": 71
+    },
+    {
+     "iso": "ISR",
+     "simDay": 78.6,
+     "realDay": 58,
+     "d": 65
+    },
+    {
+     "iso": "UGA",
+     "simDay": 102.1,
+     "realDay": 94,
+     "d": 56.5
+    },
+    {
+     "iso": "PRY",
+     "simDay": 91,
+     "realDay": 92,
+     "d": 53.5
+    },
+    {
+     "iso": "URY",
+     "simDay": 88.8,
+     "realDay": 89,
+     "d": 52.5
+    },
+    {
+     "iso": "BIH",
+     "simDay": 95.5,
+     "realDay": 94,
+     "d": 51.5
+    },
+    {
+     "iso": "CYP",
+     "simDay": 89.4,
+     "realDay": 92,
+     "d": 47
+    },
+    {
+     "iso": "SVK",
+     "simDay": 86.7,
+     "realDay": 89,
+     "d": 45
+    }
+   ],
+   "earlyResiduals": [
+    {
+     "iso": "BLZ",
+     "simDay": 25.8,
+     "realDay": 137,
+     "d": -113.5
+    },
+    {
+     "iso": "PRI",
+     "simDay": 54.6,
+     "realDay": 127,
+     "d": -79.5
+    },
+    {
+     "iso": "IDN",
+     "simDay": 48.8,
+     "realDay": 117,
+     "d": -76
+    },
+    {
+     "iso": "HTI",
+     "simDay": 69.7,
+     "realDay": 137,
+     "d": -69.5
+    },
+    {
+     "iso": "PAK",
+     "simDay": 75.5,
+     "realDay": 155,
+     "d": -68
+    },
+    {
+     "iso": "GEO",
+     "simDay": 78,
+     "realDay": 141,
+     "d": -56.5
+    },
+    {
+     "iso": "SAU",
+     "simDay": 48.2,
+     "realDay": 96,
+     "d": -49.5
+    },
+    {
+     "iso": "IRN",
+     "simDay": 72.9,
+     "realDay": 117,
+     "d": -45
+    }
+   ]
+  },
+  "climate": {
+   "pairs": [
+    {
+     "iso": "RUS",
+     "month": 1,
+     "engine": -18.71,
+     "ref": -7.77,
+     "err": -10.94
+    },
+    {
+     "iso": "RUS",
+     "month": 7,
+     "engine": 8.5,
+     "ref": 19.66,
+     "err": -11.16
+    },
+    {
+     "iso": "CAN",
+     "month": 1,
+     "engine": -15.82,
+     "ref": -5.06,
+     "err": -10.76
+    },
+    {
+     "iso": "CAN",
+     "month": 7,
+     "engine": 5.61,
+     "ref": 20.79,
+     "err": -15.18
+    },
+    {
+     "iso": "GBR",
+     "month": 1,
+     "engine": -3.22,
+     "ref": 4.62,
+     "err": -7.84
+    },
+    {
+     "iso": "JPN",
+     "month": 7,
+     "engine": 15.49,
+     "ref": 25.59,
+     "err": -10.1
+    },
+    {
+     "iso": "CHN",
+     "month": 1,
+     "engine": -1.97,
+     "ref": 4.38,
+     "err": -6.35
+    },
+    {
+     "iso": "BRA",
+     "month": 7,
+     "engine": 22.58,
+     "ref": 19.42,
+     "err": 3.16
+    },
+    {
+     "iso": "AUS",
+     "month": 7,
+     "engine": 17.86,
+     "ref": 11.89,
+     "err": 5.97
+    },
+    {
+     "iso": "IND",
+     "month": 5,
+     "engine": 26.76,
+     "ref": 30.61,
+     "err": -3.85
+    },
+    {
+     "iso": "EGY",
+     "month": 1,
+     "engine": 16.09,
+     "ref": 13.55,
+     "err": 2.54
+    },
+    {
+     "iso": "NOR",
+     "month": 1,
+     "engine": -13.27,
+     "ref": -1.63,
+     "err": -11.64
+    }
+   ],
+   "mae": 8.29,
+   "maeAll": 5.07,
+   "nAll": 432,
+   "countriesAll": 36,
+   "annual": {
+    "RUS": {
+     "engine": -5.15,
+     "ref": 6.08
+    },
+    "CAN": {
+     "engine": -5.14,
+     "ref": 7.61
+    }
+   }
+  },
+  "borders": {
+   "korPrk": {
+    "from": "KOR",
+    "to": "PRK",
+    "seeds": 16,
+    "flights": true,
+    "overlandFromSource": 16,
+    "overlandAny": 16,
+    "byAir": 0,
+    "reached": 16,
+    "medianDay": 10.5,
+    "withoutClosed": {
+     "overlandFromSource": 16,
+     "overlandAny": 16,
+     "byAir": 0,
+     "reached": 16,
+     "medianDay": 10.5
+    }
+   },
+   "indChn": {
+    "from": "IND",
+    "to": "CHN",
+    "seeds": 16,
+    "flights": false,
+    "overlandFromSource": 15,
+    "overlandAny": 16,
+    "byAir": 0,
+    "reached": 16,
+    "medianDay": 52,
+    "withoutClosed": {
+     "overlandFromSource": 15,
+     "overlandAny": 16,
+     "byAir": 0,
+     "reached": 16,
+     "medianDay": 52
+    },
+    "withFlights": {
+     "overlandFromSource": 13,
+     "overlandAny": 15,
+     "byAir": 1,
+     "reached": 16,
+     "medianDay": 49
+    }
+   }
+  },
+  "flights": {
+   "seeds": 24,
+   "airFirstMedian": 55,
+   "airFirstRange": [
+    0,
+    64
+   ],
+   "reachedMedian": 169,
+   "inFlightTurning": false,
+   "recordFields": null,
+   "extraRecordFields": {},
+   "newEventTypes": {},
+   "records": null,
+   "firstArrivals": {
+    "arrivals": 637,
+    "skipped": 649,
+    "withZombies": 0,
+    "bitten": 698,
+    "zombies": 0,
+    "band": {
+     "arrivals": 88,
+     "bitten": 95,
+     "zombies": 0
+    },
+    "zombieShare": 0
+   },
+   "zombieShare": null,
+   "survivingBitten1000": 1,
+   "method": "observed: no zombie ever arrived by air, so every bitten flyer survives the trip (first arrivals, 500-1500 km)",
+   "analytic": {
+    "km": 1000,
+    "flightHours": 4.25,
+    "stageRate": 40,
+    "e2": 0.000839,
+    "e1": 0.006782,
+    "mix": 0.003811
+   },
+   "expected": null
+  },
+  "detection": {
+   "runs": 30,
+   "byRegion": {
+    "Africa": {
+     "n": 1105,
+     "median": 22,
+     "q1": 13,
+     "q3": 37,
+     "undetectedShare": 0.035
+    },
+    "Americas": {
+     "n": 649,
+     "median": 19,
+     "q1": 11,
+     "q3": 32,
+     "undetectedShare": 0.026
+    },
+    "Asia": {
+     "n": 1102,
+     "median": 21,
+     "q1": 11,
+     "q3": 42.75,
+     "undetectedShare": 0.01
+    },
+    "Europe": {
+     "n": 786,
+     "median": 20,
+     "q1": 10,
+     "q3": 47.75,
+     "undetectedShare": 0.092
+    },
+    "Oceania": {
+     "n": 48,
+     "median": 30,
+     "q1": 13,
+     "q3": 49,
+     "undetectedShare": 0
+    },
+    "World": {
+     "n": 3690,
+     "median": 21,
+     "q1": 11,
+     "q3": 40,
+     "undetectedShare": 0.039
+    }
+   },
+   "patientZeroMedian": 14
+  },
+  "personalities": {
+   "shambler": {
+    "runs": 30,
+    "fell": 0,
+    "contained": 0.2,
+    "survived": 0.8,
+    "fellDay": null,
+    "reached": 163,
+    "humansLeft": 0.791,
+    "hlNonContained": 0.769
+   },
+   "sprinter": {
+    "runs": 30,
+    "fell": 0.967,
+    "contained": 0.033,
+    "survived": 0,
+    "fellDay": 112,
+    "reached": 169,
+    "humansLeft": 0.215,
+    "hlNonContained": 0.213
+   },
+   "lurker": {
+    "runs": 30,
+    "fell": 0,
+    "contained": 0.033,
+    "survived": 0.967,
+    "fellDay": null,
+    "reached": 169,
+    "humansLeft": 0.548,
+    "hlNonContained": 0.547
+   },
+   "revenant": {
+    "runs": 30,
+    "fell": 0.967,
+    "contained": 0.033,
+    "survived": 0,
+    "fellDay": 592,
+    "reached": 172,
+    "humansLeft": 0.307,
+    "hlNonContained": 0.301
+   }
+  },
+  "demo": {
+   "patientZero": "076",
+   "preset": "sprinter",
+   "seed": 483,
+   "startDay": 20,
+   "frame": {
+    "reached": 14,
+    "regions": 3,
+    "regionNames": [
+     "Americas",
+     "Asia",
+     "Europe"
+    ],
+    "detected": 7,
+    "airArrivalsLast3": 4,
+    "airCountries": [
+     "CAN",
+     "GBR",
+     "JPN",
+     "USA"
+    ],
+    "ok": true
+   },
+   "fallenBy120": 89,
+   "outcome": "fell",
+   "endDay": 115
+  },
+  "perf": {
+   "shambler": {
+    "ms": 57.6,
+    "days": 730,
+    "reps": 5
+   },
+   "sprinter": {
+    "ms": 22.2,
+    "days": 115,
+    "reps": 5
+   },
+   "lurker": {
+    "ms": 77.8,
+    "days": 730,
+    "reps": 5
+   },
+   "revenant": {
+    "ms": 60.2,
+    "days": 573,
+    "reps": 5
+   }
+  }
+ }
+}

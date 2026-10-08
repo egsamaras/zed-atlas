@@ -1,0 +1,133 @@
+<title>Zed Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400&display=swap">
+<!--@STYLES-->
+<a class="skip-link" href="#main">Skip to simulation</a>
+<header id="masthead">
+  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span class="standfirst">A fictional zombie virus, simulated across 175 countries.</span></div>
+  <h1 id="headline">Patient zero confirmed</h1>
+  <nav class="mast-tools" aria-label="Page tools">
+    <button id="btn-setup" aria-expanded="false" aria-controls="setup">New outbreak</button>
+    <button id="btn-theme" aria-label="Colour theme: system"></button>
+    <button id="btn-help" aria-expanded="false" aria-controls="help" aria-label="Shortcuts and data sources" title="Shortcuts and data sources (?)">?</button>
+  </nav>
+</header>
+<div id="demo-banner" hidden><p>Demo of a fictional outbreak. <span id="demo-verb">Click</span> any country to start your own.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div>
+<section id="tiles" aria-label="World status">
+  <div class="tile" id="tile-day"><span class="tile-label">Day</span><span class="tile-value" id="tv-day"></span><span class="tile-sub" id="ts-day"></span></div>
+  <div class="tile" id="tile-humans"><span class="tile-label">Humans left</span><span class="tile-value" id="tv-humans"></span><span class="tile-sub" id="ts-humans"></span></div>
+  <div class="tile" id="tile-zombies"><span class="tile-label">Zombies</span><span class="tile-value" id="tv-zombies"></span><span class="tile-sub" id="ts-zombies"></span></div>
+  <div class="tile" id="tile-fallen"><span class="tile-label">Countries fallen</span><span class="tile-value" id="tv-fallen"></span><svg id="fallen-strip" aria-hidden="true"></svg><span class="tile-sub" id="ts-fallen"></span></div>
+</section>
+<main id="main">
+  <section id="map-col" aria-label="World map and playback">
+    <div id="map-wrap">
+      <svg id="map" role="img" aria-label="World map"></svg>
+      <canvas id="fx" aria-hidden="true"></canvas>
+      <div id="tooltip" role="tooltip" hidden></div>
+      <div id="callout" hidden></div>
+      <div id="legend"></div>
+      <button id="final-pill" type="button" hidden>Final edition <span class="pill-arrow" aria-hidden="true">↓</span></button>
+    </div>
+    <div id="map-tools">
+      <div id="region-chips" role="group" aria-label="Zoom to region">
+        <button data-region="world" aria-pressed="true">World</button><button data-region="n-america" aria-pressed="false" aria-label="North America">N. America</button><button data-region="s-america" aria-pressed="false" aria-label="South America">S. America</button><button data-region="europe" aria-pressed="false">Europe</button><button data-region="africa" aria-pressed="false">Africa</button><button data-region="asia" aria-pressed="false">Asia</button><button data-region="oceania" aria-pressed="false">Oceania</button>
+      </div>
+      <label class="search"><span>Find country</span><input id="country-search" list="country-options" autocomplete="off"></label>
+      <datalist id="country-options"></datalist>
+      <div class="view-tools"><button id="btn-metric" aria-pressed="false">Show humans left</button><button id="btn-table" aria-pressed="false">Table</button></div>
+    </div>
+    <div id="table-wrap" hidden><table id="country-table"><caption class="sr-only">Countries</caption><thead></thead><tbody></tbody></table></div>
+    <div id="transport-slot"><section id="transport" aria-label="Playback">
+      <button id="btn-play" aria-label="Play"></button>
+      <button id="btn-step" aria-label="Advance one day"></button>
+      <div id="speed" role="radiogroup" aria-label="Speed">
+        <button role="radio" data-speed="1" aria-checked="false">1×</button><button role="radio" data-speed="2" aria-checked="true">2×</button><button role="radio" data-speed="3" aria-checked="false">3×</button>
+      </div>
+      <button id="btn-live" aria-label="Back to live" hidden>Back to live</button>
+      <span id="transport-status" class="muted"></span>
+    </section></div>
+    <section id="timeline" aria-label="Timeline">
+      <svg id="timeline-svg" aria-hidden="true"></svg>
+      <div id="story-bar" role="toolbar" aria-label="Key moments"></div>
+      <div id="story-tip" aria-hidden="true" hidden></div>
+      <div id="scrubber" role="slider" tabindex="0" aria-label="View day" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext=""></div>
+    </section>
+  </section>
+  <aside id="rail" aria-label="Details">
+    <section id="endcard" class="panel" hidden aria-labelledby="ec-title">
+      <p id="ec-kicker" class="kicker"></p><h2 id="ec-title"></h2><p id="ec-sub"></p>
+      <dl id="ec-stats"></dl><h3 id="ec-chain-title" class="ec-chain-title"></h3><ol id="ec-chain" aria-labelledby="ec-chain-title"></ol>
+      <div class="actions"><button id="ec-replay">Replay</button><button id="ec-new" class="primary">New seed</button><button id="ec-odds">Run 20 futures</button><button id="ec-close" aria-label="Close">×</button></div>
+    </section>
+    <section id="country" class="panel" hidden aria-labelledby="cp-name">
+      <header class="panel-head"><h2 id="cp-name"></h2><span id="cp-status" class="chip"></span><button id="cp-close" aria-label="Close country panel">×</button></header>
+      <div id="cp-lead" class="cp-lead" hidden><button id="cp-strain" type="button" class="link">Change strain</button></div>
+      <dl class="cp-stats">
+        <div><dt>Humans left</dt><dd id="cp-humans"></dd></div><div><dt>Zombies</dt><dd id="cp-zombies"></dd></div>
+        <div><dt>Bitten</dt><dd id="cp-bitten"></dd></div><div><dt>Dead</dt><dd id="cp-dead"></dd></div>
+        <div id="cp-hidden-row" hidden><dt>In hiding</dt><dd id="cp-hidden"></dd></div>
+      </dl>
+      <p id="cp-origin"></p>
+      <svg id="cp-chart" aria-hidden="true"></svg>
+      <ol id="cp-timeline" class="chips" aria-label="Response timeline"></ol>
+      <div id="cp-why"><h3 id="cp-why-title">Why it held or fell</h3><p id="cp-why-text"></p><div id="cp-bars"></div><div id="cp-behaviour" hidden></div></div>
+      <div class="actions"><button id="cp-air" aria-pressed="false">Ground flights</button><button id="cp-border" aria-pressed="false">Seal borders</button><button id="cp-start" class="primary">Start outbreak here</button></div>
+      <p id="cp-note" class="cp-note" hidden></p>
+    </section>
+    <section id="response" class="panel" aria-labelledby="resp-title">
+      <h2 id="resp-title">World response</h2><p id="resp-note" class="muted">Changes apply immediately. The old future stays as a dashed ghost line on the timeline.</p>
+      <div id="response-sliders"></div><p id="resp-result" class="resp-result" hidden></p>
+    </section>
+    <section id="dispatches" class="panel" aria-labelledby="disp-title"><h2 id="disp-title">Dispatches</h2><ol id="feed"></ol></section>
+  </aside>
+  <div id="extras">
+    <section id="board" class="panel" aria-labelledby="board-title">
+      <h2 id="board-title">Leaderboard</h2>
+      <div role="tablist"><button role="tab" id="board-tab-hit" aria-selected="true" aria-controls="board-list">Hardest hit</button><button role="tab" id="board-tab-hold" aria-selected="false" aria-controls="board-list">Holding out</button></div>
+      <ol id="board-list" role="tabpanel"></ol><p id="board-foot" class="muted"></p>
+    </section>
+    <section id="odds" class="panel" aria-labelledby="odds-title">
+      <h2 id="odds-title">Was it luck?</h2>
+      <div class="odds-stage">
+        <p id="odds-figure" class="odds-figure is-empty" aria-hidden="true"><span id="odds-num" class="odds-num">20</span><span id="odds-unit" class="odds-unit">futures</span></p>
+        <p id="odds-blurb" class="odds-blurb">Replay this outbreak 20 times from day 0, with the same settings and different luck.</p>
+        <div id="odds-bar" aria-hidden="true"></div><p id="odds-text" aria-live="polite"></p>
+        <button id="odds-run">Run 20 futures</button>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="setup" class="drawer" role="dialog" aria-modal="false" aria-labelledby="setup-title" hidden>
+  <header class="panel-head"><h2 id="setup-title">New outbreak</h2><button id="setup-close" aria-label="Close setup">×</button></header>
+  <div class="row"><label for="pz-select">Patient zero</label><select id="pz-select"></select><button id="pz-random">Random by air traffic</button></div>
+  <fieldset id="preset-group"><legend>Strain</legend><div id="preset-options"></div></fieldset>
+  <div id="strain-card"><div class="bar" id="bar-spread"></div><div class="bar" id="bar-ferocity"></div><div class="bar" id="bar-endurance"></div></div>
+  <div id="strain-sliders"></div>
+  <details id="strain-advanced"><summary>Advanced</summary><div id="strain-sliders-adv"></div></details>
+  <div class="row"><label for="month-select">Start month</label><select id="month-select"></select></div>
+  <div class="row"><label for="seed-input">Seed</label><input id="seed-input" spellcheck="false" autocomplete="off"><button id="seed-reroll">New seed</button></div>
+  <div class="row"><label for="code-input">Scenario code</label><input id="code-input" spellcheck="false" autocomplete="off"><button id="code-copy">Copy</button><button id="code-load">Load</button></div>
+  <p id="code-status" class="sr-only" role="status"></p>
+  <button id="btn-start" class="primary">Start outbreak</button>
+</div>
+<div id="help" class="popover" role="dialog" aria-labelledby="help-title about-title" hidden><h2 id="help-title">Shortcuts</h2><dl id="help-list"></dl>
+  <section class="help-about" aria-labelledby="about-title">
+    <h2 id="about-title">About the data</h2>
+    <dl class="about-list">
+      <div><dt>Map</dt><dd>Natural Earth 1:110m countries (public domain).</dd></div>
+      <div><dt>Climate</dt><dd>Monthly temperature normals, <span class="nw">1991–2020</span>: NOAA PSL GHCN_CAMS (NOAA PSL, Boulder, Colorado, USA, psl.noaa.gov).</dd></div>
+      <div><dt>People</dt><dd>Where people live, to weight temperatures and size border crossings: GeoNames (CC&nbsp;BY&nbsp;4.0, geonames.org).</dd></div>
+      <div><dt>Borders</dt><dd>US land-border crossings: U.S. Bureau of Transportation Statistics, Border Crossing/Entry Data <span class="nw">2024</span> (public domain). Border elevation: NOAA ETOPO1 (public domain). Border openness classes: curated (Schengen and other open-border areas, restricted and closed borders) from public sources.</dd></div>
+      <div><dt>Countries</dt><dd>Country attributes are estimates, and the 362 airports carry approximate yearly passengers.</dd></div>
+    </dl>
+    <p class="about-note">Realism checks compare the order in which the model reaches countries with the real first confirmed cases of COVID-19 (JHU CSSE, CC&nbsp;BY&nbsp;4.0) and of 2009&nbsp;H1N1. Those dates are test data only; this page does not contain them.</p>
+  </section>
+</div>
+<div id="live" class="sr-only" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<!--@ZDATA-->
+<!--@SIM-->
+<!--@APP-->

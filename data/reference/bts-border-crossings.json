@@ -1,0 +1,31 @@
+{
+  "source": "U.S. Bureau of Transportation Statistics, Border Crossing/Entry Data",
+  "url": "https://data.bts.gov/Research-and-Statistics/Border-Crossing-Entry-Data/keg4-3bc2",
+  "licence": "Public domain (U.S. federal government work)",
+  "query": "https://data.bts.gov/resource/keg4-3bc2.json?$select=border,measure,sum(value)&$where=date between '2024-01-01T00:00:00' and '2024-12-31T23:59:59'&$group=border,measure",
+  "measures": [
+    "Personal Vehicle Passengers",
+    "Bus Passengers",
+    "Pedestrians",
+    "Train Passengers"
+  ],
+  "unit": "inbound persons per calendar year",
+  "years": {
+    "2019": {
+      "MEX": 187784006,
+      "CAN": 53084031,
+      "days": 365
+    },
+    "2023": {
+      "MEX": 176915262,
+      "CAN": 42088767,
+      "days": 365
+    },
+    "2024": {
+      "MEX": 182851245,
+      "CAN": 46398443,
+      "days": 366
+    }
+  },
+  "note": "MEX is the US-Mexico border and CAN the US-Canada border; BTS counts inbound crossings into the US only. Fetched 2026-10-05 from the BTS open-data API; the unedited responses are in data/raw/bts-border-crossings.json, and 2019 and 2023 use the same query with their own dates. The 2024 totals equal those the design used (SPEC §10.4.1): no revision."
+}

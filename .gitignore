@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# downloaded inputs (re-fetch with tools/climate/fetch.sh)
+data/raw/
+
+# build and test output (dist/index.html is tracked: it is the published page)
+dist/preview.html
+shots/
+
+# scratch folders used by review agents
+.design*/
+.critique/
+.verify-*/
+.ui-check/
+.review/
+.polish/
+
+.DS_Store

@@ -1,0 +1,244 @@
+// Sanity checks for data/countries.json and data/airports.json.
+// Usage: node tools/check-data.mjs          (prints report; exit code 1 on hard errors)
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import * as topojson from "topojson-client";
+import { geoContains, geoArea } from "d3-geo";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (p) => JSON.parse(readFileSync(join(root, p), "utf8"));
+
+const topo = read("data/countries-110m.json");
+const countries = read("data/countries.json");
+const airports = read("data/airports.json");
+const idLines = readFileSync(join(root, "data/country-ids.txt"), "utf8").trim().split("\n");
+
+const errors = [];
+const warns = [];
+const err = (m) => errors.push(m);
+const warn = (m) => warns.push(m);
+const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const R = 6371.0088;
+
+// ---------- keys ----------
+const geoms = topo.objects.countries.geometries;
+const keyOf = (g) => (g.id != null ? String(g.id) : g.properties.name);
+const topoKeys = geoms.map(keyOf);
+const listKeys = idLines.map((l) => {
+  const [id, name] = l.split("|");
+  return id === "NOID" ? name : id;
+});
+if (JSON.stringify([...topoKeys].sort()) !== JSON.stringify([...listKeys].sort()))
+  err("country-ids.txt does not match topojson keys");
+
+const byKey = new Map();
+for (const c of countries) {
+  if (byKey.has(c.key)) err(`duplicate key ${c.key}`);
+  byKey.set(c.key, c);
+}
+for (const k of listKeys) if (!byKey.has(k)) err(`missing country ${k}`);
+for (const k of byKey.keys()) if (!listKeys.includes(k)) err(`unknown country key ${k}`);
+if (countries.length !== 177) err(`count ${countries.length} != 177`);
+
+// ---------- schema ----------
+const NUM = ["pop", "areaKm2", "urbanPct", "gdpPcUsd", "milIndex", "healthIndex", "govIndex", "gunsPer100", "tempC", "airPaxM"];
+const STR = ["key", "name", "iso3", "region", "subregion"];
+const iso3Seen = new Set();
+for (const c of countries) {
+  for (const f of STR) if (typeof c[f] !== "string" || !c[f]) err(`${c.key}.${f} not a non-empty string`);
+  for (const f of NUM) if (typeof c[f] !== "number" || !Number.isFinite(c[f])) err(`${c.key}.${f} not a finite number`);
+  if (!Number.isInteger(c.pop) || c.pop <= 0) err(`${c.key}.pop not a positive integer`);
+  if (typeof c.island !== "boolean") err(`${c.key}.island not boolean`);
+  for (const f of ["milIndex", "healthIndex", "govIndex"]) if (c[f] < 0 || c[f] > 1) err(`${c.key}.${f} out of [0,1]`);
+  if (c.urbanPct < 0 || c.urbanPct > 100) err(`${c.key}.urbanPct out of range`);
+  if (c.areaKm2 <= 0 || c.gdpPcUsd <= 0 || c.gunsPer100 < 0 || c.airPaxM < 0) err(`${c.key} negative/zero numeric`);
+  const cap = c.capital;
+  if (!cap || typeof cap.name !== "string" || typeof cap.lat !== "number" || typeof cap.lon !== "number" ||
+      Math.abs(cap.lat) > 90 || Math.abs(cap.lon) > 180) err(`${c.key}.capital invalid`);
+  if (!Array.isArray(c.extraLinks)) err(`${c.key}.extraLinks not array`);
+  if (!/^[A-Z]{3}$/.test(c.iso3)) err(`${c.key}.iso3 bad format ${c.iso3}`);
+  if (iso3Seen.has(c.iso3)) err(`duplicate iso3 ${c.iso3}`);
+  iso3Seen.add(c.iso3);
+  const extra = Object.keys(c).filter((k) => ![...NUM, ...STR, "island", "capital", "extraLinks"].includes(k));
+  if (extra.length) warn(`${c.key} has extra fields ${extra}`);
+}
+
+// ---------- extraLinks ----------
+for (const c of countries) {
+  for (const k of c.extraLinks) {
+    if (!byKey.has(k)) err(`${c.key} extraLink to unknown ${k}`);
+    else if (!byKey.get(k).extraLinks.includes(c.key)) err(`extraLink ${c.key}->${k} not symmetric`);
+    if (k === c.key) err(`${c.key} links to itself`);
+  }
+  if (new Set(c.extraLinks).size !== c.extraLinks.length) err(`${c.key} duplicate extraLinks`);
+}
+
+// ---------- geometry helpers ----------
+const features = new Map(topojson.feature(topo, topo.objects.countries).features.map((f) => [keyOf(f), f]));
+const nbIdx = topojson.neighbors(geoms);
+const neighbors = new Map(geoms.map((g, i) => [keyOf(g), nbIdx[i].map((j) => keyOf(geoms[j]))]));
+
+function rings(f) {
+  const g = f.geometry;
+  return g.type === "Polygon" ? g.coordinates : g.coordinates.flat();
+}
+// distance (km) from point to feature boundary, 0 if inside (local equirectangular approx)
+function distToFeature(lon, lat, f) {
+  if (geoContains(f, [lon, lat])) return 0;
+  const kx = Math.cos((lat * Math.PI) / 180) * (Math.PI / 180) * R;
+  const ky = (Math.PI / 180) * R;
+  const P = ([x, y]) => {
+    let dx = x - lon;
+    if (dx > 180) dx -= 360;
+    if (dx < -180) dx += 360;
+    return [dx * kx, (y - lat) * ky];
+  };
+  let best = Infinity;
+  for (const ring of rings(f)) {
+    for (let i = 0; i + 1 < ring.length; i++) {
+      const [ax, ay] = P(ring[i]);
+      const [bx, by] = P(ring[i + 1]);
+      const vx = bx - ax, vy = by - ay;
+      const L = vx * vx + vy * vy;
+      let t = L ? -(ax * vx + ay * vy) / L : 0;
+      t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(ax + t * vx, ay + t * vy);
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
+function containingKey(lon, lat) {
+  for (const [k, f] of features) if (geoContains(f, [lon, lat])) return k;
+  return null;
+}
+
+// ---------- stats ----------
+const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+console.log(`countries: ${countries.length}   airports: ${airports.length}`);
+console.log(`total pop: ${fmt(sum(countries, (c) => c.pop) / 1e9)} B   total airPaxM: ${fmt(sum(countries, (c) => c.airPaxM))}`);
+
+const top = (f, n) => [...countries].sort((a, b) => b[f] - a[f]).slice(0, n);
+console.log("\nTop 25 by pop:");
+top("pop", 25).forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)} ${c.name.padEnd(28)} ${fmt(c.pop / 1e6).padStart(9)} M`));
+console.log("\nTop 15 by airPaxM:");
+top("airPaxM", 15).forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)} ${c.name.padEnd(28)} ${fmt(c.airPaxM).padStart(9)}`));
+console.log("\nTop 15 by gunsPer100:");
+top("gunsPer100", 15).forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)} ${c.name.padEnd(28)} ${fmt(c.gunsPer100).padStart(9)}`));
+
+console.log("\nRegion totals (pop M / countries / airPaxM):");
+const regions = {};
+for (const c of countries) {
+  const r = (regions[c.region] ??= { pop: 0, n: 0, air: 0, subs: {} });
+  r.pop += c.pop; r.n++; r.air += c.airPaxM;
+  r.subs[c.subregion] = (r.subs[c.subregion] || 0) + c.pop;
+}
+for (const [r, v] of Object.entries(regions).sort((a, b) => b[1].pop - a[1].pop)) {
+  console.log(`  ${r.padEnd(12)} ${fmt(v.pop / 1e6).padStart(9)} M  n=${String(v.n).padStart(3)}  air=${fmt(v.air)}`);
+  for (const [s, p] of Object.entries(v.subs).sort((a, b) => b[1] - a[1])) console.log(`      ${s.padEnd(28)} ${fmt(p / 1e6).padStart(9)} M`);
+}
+
+console.log("\nMin / max per numeric field:");
+for (const f of NUM) {
+  const s = [...countries].sort((a, b) => a[f] - b[f]);
+  const lo = s[0], hi = s[s.length - 1];
+  console.log(`  ${f.padEnd(12)} min ${String(lo[f]).padStart(10)} (${lo.name})   max ${String(hi[f]).padStart(10)} (${hi.name})`);
+}
+
+// ---------- outliers ----------
+console.log("\nOutliers / consistency warnings:");
+// gdp vs health/gov: regress index on log10(gdp)
+function fitResid(f) {
+  const xs = countries.map((c) => Math.log10(c.gdpPcUsd)), ys = countries.map((c) => c[f]);
+  const n = xs.length, mx = sum(xs, (x) => x) / n, my = sum(ys, (y) => y) / n;
+  let sxy = 0, sxx = 0;
+  xs.forEach((x, i) => { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) ** 2; });
+  const b = sxy / sxx, a = my - b * mx;
+  const res = countries.map((c, i) => ys[i] - (a + b * xs[i]));
+  const sd = Math.sqrt(sum(res, (r) => r * r) / n);
+  return { a, b, res, sd };
+}
+for (const f of ["healthIndex", "govIndex"]) {
+  const { a, b, res, sd } = fitResid(f);
+  countries.forEach((c, i) => {
+    if (Math.abs(res[i]) > 2.2 * sd)
+      warn(`${f} vs GDP: ${c.name} ${f}=${c[f]} gdp=${c.gdpPcUsd} expected~${(a + b * Math.log10(c.gdpPcUsd)).toFixed(2)}`);
+  });
+}
+// tempC vs latitude of capital (crude: T ~ 28 - k*(|lat|-15)+)
+for (const c of countries) {
+  const al = Math.abs(c.capital.lat);
+  const exp = al < 15 ? 26.5 : 26.5 - 0.62 * (al - 15);
+  if (Math.abs(c.tempC - exp) > 11) warn(`tempC vs latitude: ${c.name} tempC=${c.tempC} capital lat=${c.capital.lat} crude expected~${exp.toFixed(1)}`);
+}
+// density sanity
+for (const c of countries) {
+  const d = c.pop / c.areaKm2;
+  if (d > 1500 || (d < 0.5 && c.key !== "010" && c.key !== "260")) warn(`density: ${c.name} ${d.toFixed(1)}/km2`);
+}
+// polygon area vs areaKm2
+for (const c of countries) {
+  const f = features.get(c.key);
+  const a = geoArea(f) * R * R;
+  const ratio = a / c.areaKm2;
+  if (ratio < 0.6 || ratio > 1.6) warn(`area: ${c.name} areaKm2=${fmt(c.areaKm2)} map polygon=${fmt(Math.round(a))} (x${ratio.toFixed(2)})`);
+}
+// island flag vs neighbors
+for (const c of countries) {
+  const nb = neighbors.get(c.key);
+  if (c.island && nb.length) warn(`island=true but has map neighbors: ${c.name} -> ${nb.map((k) => byKey.get(k)?.name)}`);
+  if (!c.island && nb.length === 0) warn(`island=false with zero map neighbors: ${c.name} (extraLinks: ${c.extraLinks})`);
+}
+// capital location
+for (const c of countries) {
+  const d = distToFeature(c.capital.lon, c.capital.lat, features.get(c.key));
+  if (d > 60) {
+    const inK = containingKey(c.capital.lon, c.capital.lat);
+    warn(`capital ${c.capital.name} (${c.name}) is ${d.toFixed(0)} km from its polygon${inK ? `; inside ${byKey.get(inK)?.name}` : ""}`);
+  } else if (d > 5) {
+    const inK = containingKey(c.capital.lon, c.capital.lat);
+    if (inK) warn(`capital ${c.capital.name} (${c.name}) falls inside ${byKey.get(inK)?.name} polygon (${d.toFixed(0)} km from own)`);
+  }
+}
+// sum checks
+const totalPop = sum(countries, (c) => c.pop);
+if (totalPop < 7.85e9 || totalPop > 8.15e9) warn(`total pop ${fmt(totalPop / 1e9)}B outside 7.85-8.15B`);
+
+// ---------- airports ----------
+const iataSeen = new Set();
+const apSum = new Map();
+const apCount = new Map();
+for (const a of airports) {
+  for (const f of ["iata", "name", "city", "key"]) if (typeof a[f] !== "string" || !a[f]) err(`airport ${a.iata}.${f} invalid`);
+  for (const f of ["lat", "lon", "paxM"]) if (typeof a[f] !== "number" || !Number.isFinite(a[f])) err(`airport ${a.iata}.${f} invalid`);
+  if (!/^[A-Z]{3}$/.test(a.iata)) err(`airport bad iata ${a.iata}`);
+  if (iataSeen.has(a.iata)) err(`duplicate iata ${a.iata}`);
+  iataSeen.add(a.iata);
+  if (!byKey.has(a.key)) { err(`airport ${a.iata} unknown key ${a.key}`); continue; }
+  if (!(a.paxM > 0)) err(`airport ${a.iata} paxM <= 0`);
+  apSum.set(a.key, (apSum.get(a.key) || 0) + a.paxM);
+  apCount.set(a.key, (apCount.get(a.key) || 0) + 1);
+  const d = distToFeature(a.lon, a.lat, features.get(a.key));
+  if (d > 60) {
+    const inK = containingKey(a.lon, a.lat);
+    warn(`airport ${a.iata} (${a.city}) ${d.toFixed(0)} km from ${byKey.get(a.key).name} polygon${inK ? `; inside ${byKey.get(inK).name}` : ""}`);
+  }
+}
+for (const c of countries) {
+  if (c.airPaxM >= 0.5 && !apCount.get(c.key)) err(`${c.name} airPaxM=${c.airPaxM} but no airport`);
+  const s = apSum.get(c.key) || 0;
+  if (s > c.airPaxM + 1e-9) err(`${c.name}: airports sum ${fmt(s)} > airPaxM ${c.airPaxM}`);
+}
+console.log(`\nairports: ${airports.length}, countries with airports: ${apCount.size}, paxM total ${fmt(sum(airports, (a) => a.paxM))}`);
+console.log("Countries without airports:", countries.filter((c) => !apCount.get(c.key)).map((c) => `${c.name}(${c.airPaxM})`).join(", "));
+console.log("Airport share of country airPaxM (lowest 10):");
+countries.filter((c) => apSum.get(c.key)).map((c) => [c, apSum.get(c.key) / c.airPaxM])
+  .sort((a, b) => a[1] - b[1]).slice(0, 10)
+  .forEach(([c, r]) => console.log(`  ${c.name.padEnd(28)} ${(r * 100).toFixed(0)}% (${fmt(apSum.get(c.key))} / ${c.airPaxM})`));
+
+console.log(`\n${warns.length} warnings:`);
+warns.forEach((w) => console.log("  W " + w));
+console.log(`\n${errors.length} errors:`);
+errors.forEach((e) => console.log("  E " + e));
+process.exitCode = errors.length ? 1 : 0;
