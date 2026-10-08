@@ -7,6 +7,8 @@
 // with the real CDN scripts and Google Fonts, checks the demo, layout at three
 // widths, reduced motion, an interaction script and the end card, saves
 // screenshots, prints one PASS/FAIL line per check and exits non-zero on any FAIL.
+// Realism package 3 (SPEC §11.11 U-2 to U-5): small countries' dots, the counts over the
+// mapped countries, Denying and sea crossings, and the "How it works" guide.
 
 import puppeteer from 'puppeteer-core';
 import { mkdir } from 'node:fs/promises';
@@ -339,7 +341,7 @@ async function interactionChecks(page) {
       r.label === 'Internal cordons' && /^Seal infected districts .* Nationwide: /.test(r.help), `${r.labels.join(' / ')}; "${r.vt}"`);
     await page.evaluate(() => document.getElementById('p-cordons').dispatchEvent(new Event('change', { bubbles: true })));
     const ghost = await waitFor(page, () => [...document.querySelectorAll('#timeline-svg .ghost-label')]
-      .some((g) => /^Without nationwide cordons: \d+% left$/.test(g.textContent)), null, 10000);
+      .some((g) => /^Without nationwide cordons: [<>]?\d+% left$/.test(g.textContent)), null, 10000);
     const s = await page.evaluate(() => ({
       ev: window.ZedDebug.sim.events.filter((e) => e.type === 'intervention' && e.data && e.data.param === 'cordons').map((e) => e.text),
       cordons: window.ZedDebug.sim.params.cordons,
@@ -356,11 +358,11 @@ async function interactionChecks(page) {
       inp.dispatchEvent(new Event('change', { bubbles: true }));
     });
     const kept = await waitFor(page, () => [...document.querySelectorAll('#timeline-svg .ghost-label')]
-      .some((g) => /^With nationwide cordons kept: \d+% left$/.test(g.textContent)), null, 10000);
+      .some((g) => /^With nationwide cordons kept: [<>]?\d+% left$/.test(g.textContent)), null, 10000);
     const k = await page.evaluate(() => ({ labels: [...document.querySelectorAll('#timeline-svg .ghost-label')].map((g) => g.textContent),
       result: document.getElementById('resp-result').textContent, cordons: window.ZedDebug.sim.params.cordons }));
     check('cordons Nationwide -> Hot zones: the ghost is labelled with the setting it kept', kept && k.cordons === 1 &&
-      !k.labels.some((t) => /^Without hot-zone cordons/.test(t)) && /^Hot-zone cordons: \d+% of humans left by day \d+, against \d+% with nationwide cordons kept \(/.test(k.result),
+      !k.labels.some((t) => /^Without hot-zone cordons/.test(t)) && /^Hot-zone cordons: [<>]?\d+% of humans left by day \d+, against [<>]?\d+% with nationwide cordons kept \(/.test(k.result),
       `${k.labels.join(' | ')}; "${k.result}"`);
   });
 
@@ -417,14 +419,15 @@ async function interactionChecks(page) {
     check('#cp-air -> AIR_FORCED next day', pressed === 'true' && s.air && s.forced && s.ev, `aria-pressed ${pressed}, flags air ${s.air} forced ${s.forced}`);
     const rings = await page.evaluate(() => document.querySelectorAll('#map circle.airport.closed').length);
     check('grounded airports drawn as slashed rings', rings >= 1, `${rings} closed airports`);
-    // BEH-10: orders with nothing to act on are not offered (Australia has no land borders).
+    // BEH-10: orders with nothing to act on are not offered. New Zealand has no land border, link or sea route
+    // (Australia has sea routes since realism package 3, so it has something to seal).
     await page.click('#country-search', { clickCount: 3 });
-    await page.type('#country-search', 'Australia');
+    await page.type('#country-search', 'New Zealand');
     await page.keyboard.press('Enter');
-    await waitFor(page, () => document.getElementById('cp-name').textContent === 'Australia');
+    await waitFor(page, () => document.getElementById('cp-name').textContent === 'New Zealand');
     const au = await page.evaluate(() => ({ bor: document.getElementById('cp-border').disabled, air: document.getElementById('cp-air').disabled,
       note: document.getElementById('cp-note').textContent }));
-    check('Australia: Seal borders disabled with a visible reason, Ground flights enabled', au.bor && !au.air && /no land borders/.test(au.note), au.note);
+    check('New Zealand: Seal borders disabled with a visible reason, Ground flights enabled', au.bor && !au.air && /No land borders, links or sea routes to seal\./.test(au.note), au.note);
     // BEH-5: closing the desktop panel from inside it puts focus back on what opened it.
     await page.focus('#cp-close');
     await page.keyboard.press('Enter');
@@ -435,9 +438,9 @@ async function interactionChecks(page) {
   // 8. Table view.
   await attempt('#btn-table -> table rows', async () => {
     await page.click('#btn-table');
-    const s = await page.evaluate(() => ({ rows: document.querySelectorAll('#country-table tbody tr').length,
+    const s = await page.evaluate(() => ({ rows: document.querySelectorAll('#country-table tbody tr').length, want: window.ZedDebug.world.inhabitedCount,
       table: !document.getElementById('table-wrap').hidden, map: !document.getElementById('map-wrap').hidden }));
-    check('#btn-table -> table rows', s.table && !s.map && s.rows === 175, `${s.rows} rows`);
+    check('#btn-table -> table rows (U-3: one per inhabited country)', s.table && !s.map && s.rows === s.want, `${s.rows} rows of ${s.want}`);
     // PER-2 / BEH-2: rows update in place, so a focused row keeps focus while the run plays.
     await page.focus('#country-table tbody tr:nth-child(3) button');
     const f0 = await focusOf(page);
@@ -474,16 +477,20 @@ async function interactionChecks(page) {
     // Realism package 1 inlines data that must be credited where a visitor can read it.
     const about = await page.evaluate(() => {
       const el = document.querySelector('#help .help-about');
-      const t = el && !el.closest('[hidden]') && el.getClientRects().length ? el.textContent.replace(/\s+/g, ' ') : '';   // \s takes in no-break spaces
+      const help = document.getElementById('help');
+      const t = el && !el.closest('[hidden]') && el.getClientRects().length ? help.textContent.replace(/\s+/g, ' ') : '';   // \s takes in no-break spaces
       return ['Natural Earth', 'NOAA PSL', 'GeoNames', 'CC BY 4.0', 'JHU CSSE', 'H1N1',
-        'U.S. Bureau of Transportation Statistics', 'Border Crossing/Entry Data 2024', 'NOAA ETOPO1', 'Border openness classes'].filter((w) => !t.includes(w));
+        'U.S. Bureau of Transportation Statistics', 'Border Crossing/Entry Data 2024', 'NOAA ETOPO1', 'Border openness classes',
+        // Realism package 3: small countries, sea routes and the held-out references.
+        'World Development Indicators', 'Worldwide Governance Indicators', 'CIA World Factbook', 'UNHCR', 'IOM', 'U.S. Coast Guard',
+        'SARS 2003', 'mpox 2022', 'CC BY-NC-SA 3.0 IGO', 'Our World in Data', 'How the simulation works'].filter((w) => !t.includes(w));
     });
     await page.keyboard.press('Escape');
     const closed = await page.evaluate(() => document.getElementById('help').hidden);
     check('"?" opens help, Esc closes it', open && closed);
     const named = await page.evaluate(() => (document.getElementById('help').getAttribute('aria-labelledby') || '').split(/\s+/));
     check('help dialog is named by its shortcuts and data headings', named.includes('help-title') && named.includes('about-title'), named.join(' '));
-    check('help: "About the data" credits the sources', about.length === 0, about.length ? 'missing: ' + about.join(', ') : 'Natural Earth, NOAA PSL, GeoNames (CC BY 4.0), JHU CSSE, H1N1, BTS, ETOPO1, border classes');
+    check('help: "About the data" credits the sources', about.length === 0, about.length ? 'missing: ' + about.join(', ') : 'Natural Earth, NOAA PSL, GeoNames (CC BY 4.0), JHU CSSE, H1N1, BTS, ETOPO1, border classes, small countries, sea routes, SARS/mpox held out');
   });
 
   // 11. Odds.
@@ -605,6 +612,310 @@ async function articleChecks(page, label) {
   check(`[${label}] linked names in running text carry their article`, r.bad.length === 0, r.bad.join('; ') || `${r.seen} checked`);
 }
 
+// ---------------------------------------------------------------- realism package 3 (SPEC §11.11)
+// U-2: every small country's dot is inside the plate at the world view.
+async function dotsInPlate(page, label) {
+  const r = await page.evaluate(() => {
+    const svg = document.getElementById('map'), vb = svg.viewBox.baseVal;
+    const out = [];
+    for (const c of document.querySelectorAll('#map circle.country.point')) {
+      const x = +c.getAttribute('cx'), y = +c.getAttribute('cy');
+      if (!(x >= 0 && x <= vb.width && y >= 0 && y <= vb.height)) out.push(`${c.getAttribute('data-key')} at ${x},${y}`);
+    }
+    return { n: document.querySelectorAll('#map circle.country.point').length, out, w: vb.width };
+  });
+  check(`[${label}] U-2: every dot centre lies inside the plate at the world view`, r.n === 27 && r.out.length === 0, `${r.n} dots, plate ${r.w} px${r.out.length ? '; outside: ' + r.out.join(', ') : ''}`);
+}
+
+// U-2: the dots and the delegated pointer rule (a dot wins inside its drawn radius, else the shape under the pointer).
+async function dotChecks(page, label) {
+  const d = await page.evaluate(() => {
+    const dots = [...document.querySelectorAll('#map circle.point')];
+    return { n: dots.length, pe: dots.filter((c) => getComputedStyle(c).pointerEvents !== 'none').length, hit: document.querySelectorAll('#map circle.point-hit').length,
+      keys: dots.map((c) => c.getAttribute('data-key')).sort().join(',') };
+  });
+  check(`[${label}] U-2: 27 circle.point, none taking pointer events, no hit circles`, d.n === 27 && d.pe === 0 && d.hit === 0, `${d.n} dots, ${d.pe} with pointer events, ${d.hit} hit circles`);
+  const hover = async (key) => {
+    const p = await page.evaluate((k) => window.ZedDebug.mapXY(k), key);
+    if (!p) return 'no point';
+    await page.mouse.move(p.x, p.y);
+    await waitFor(page, () => !document.getElementById('tooltip').hidden, null, 1500);
+    return page.evaluate(() => {
+      const t = document.getElementById('tooltip');
+      return t.hidden ? 'hidden' : `${(t.querySelector('.tt-name') || {}).textContent || ''}|${t.querySelector('.chip') ? 'chip' : 'no chip'}`;
+    });
+  };
+  const want = [['344', 'Hong Kong'], ['446', 'Macao'], ['634', 'Qatar'], ['048', 'Bahrain']];
+  const got = [];
+  for (const [k] of want) got.push(await hover(k));
+  await page.mouse.move(5, 5);
+  check(`[${label}] U-2: hovering Hong Kong's and Macao's dots, Qatar's centroid and Bahrain's dot names each one`,
+    want.every(([, n], j) => got[j] === `${n}|chip`), got.join(' · '));
+  const sg = await page.evaluate(() => window.ZedDebug.mapXY('702'));
+  await page.mouse.click(sg.x, sg.y);
+  const open = await waitFor(page, () => !document.getElementById('country').hidden && document.getElementById('cp-name').textContent === 'Singapore', null, 2000);
+  check(`[${label}] U-2: clicking Singapore's dot opens its panel`, open, await page.evaluate(() => document.getElementById('cp-name').textContent));
+  await page.evaluate(() => { if (!document.getElementById('country').hidden) document.getElementById('cp-close').click(); });
+}
+
+// U-3: the counts over the mapped countries, and the leaderboard's 1M+ rule.
+async function countChecks(page, label) {
+  const c = await page.evaluate(() => {
+    const w = window.ZedDebug.world, K = window.ZSim.CONSTANTS;
+    let rule = 0;
+    for (let i = 0; i < w.n; i++) if (w.inhabited[i] && !(w.point && w.point[i])) rule++;
+    return { tile: document.getElementById('tv-fallen').textContent, sub: document.getElementById('ts-fallen').textContent,
+      stand: document.querySelector('.standfirst').textContent, rule, inh: w.inhabitedCount, falls: Math.ceil(K.WORLD_FELL_COUNTRIES * rule),
+      cells: document.querySelectorAll('#fallen-strip .cell').length, title: document.getElementById('tile-fallen').getAttribute('title') || '' };
+  });
+  check(`[${label}] U-3: the tile counts the ${c.rule} mapped countries and its sub-line every country`,
+    new RegExp(`^\\d+ / ${c.rule}$`).test(c.tile) && new RegExp(`^\\d+ of ${c.inh} reached · world falls at ${c.falls} of ${c.rule}( · \\d+ small fallen)?$`).test(c.sub) &&
+    c.cells === c.rule && /countries drawn as shapes/.test(c.title) && /small countries drawn as dots/.test(c.title), `"${c.tile}" · "${c.sub}" · ${c.cells} strip cells`);
+  check(`[${label}] U-3: the standfirst counts every inhabited country`, c.stand === `A fictional zombie virus, simulated across ${c.inh} countries.`, c.stand);
+}
+async function boardChecks(page, label) {
+  const b = await page.evaluate(() => {
+    const w = window.ZedDebug.world, out = [];
+    const read = () => [...document.querySelectorAll('#board-list button[data-key]')].map((x) => x.getAttribute('data-key'));
+    const small = (keys) => keys.filter((k) => +w.countries[w.indexOf(k)].pop < 1e6);
+    const hit = read(), foot1 = document.getElementById('board-foot').textContent;
+    document.getElementById('board-tab-hold').click();
+    const hold = read(), foot2 = document.getElementById('board-foot').textContent;
+    document.getElementById('board-tab-hit').click();
+    // Small countries fallen by now: without the rule they would crowd the hardest-hit tab.
+    let tinyFallen = 0;
+    for (let i = 0; i < w.n; i++) if (w.inhabited[i] && +w.countries[i].pop < 1e6 && window.ZedDebug.sim.state.status[i] === window.ZSim.STATUS.FALLEN) tinyFallen++;
+    return { hit: hit.length, hold: hold.length, small: small(hit).concat(small(hold)), foot1, foot2, tinyFallen };
+  });
+  check(`[${label}] U-3: the leaderboard ranks countries of 1M+ people only, and its footer says so`,
+    b.hit > 0 && b.small.length === 0 && / · ranking countries of 1M\+ people$/.test(b.foot1) && / · ranking countries of 1M\+ people$/.test(b.foot2),
+    `${b.hit}/${b.hold} rows, ${b.tinyFallen} countries under 1M fallen; "${b.foot1}" / "${b.foot2}"`);
+}
+
+// U-5: every .gv span against the engine, recomputed here from ZSim and ZDATA (a fresh world), not from app.js.
+const gvCheck = (page) => page.evaluate(() => {
+  const Z = window.ZSim, ZD = window.ZDATA, K = Z.CONSTANTS, w = Z.createWorld(ZD), N = w.n;
+  const meta = {};
+  Z.PARAM_META.forEach((m) => { meta[m.key] = m; });
+  const isPt = (i) => !!(w.point && w.point[i]);
+  const inh = [], gov = [];
+  for (let i = 0; i < N; i++) if (w.inhabited[i]) { inh.push(i); gov.push(+w.gov[i]); }
+  const rule = inh.filter((i) => !isPt(i)).length;
+  const med = (() => { const s = gov.slice().sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; })();
+  let land = 0, link = 0, restricted = 0;
+  for (let e = 0; e < w.landFrom[N]; e++) { if (w.landIsLink[e]) link++; else { land++; if (w.landClass[e] === 2) restricted++; } }
+  const vol = { ferry: [], boat: [] };
+  for (const r of ZD.sea || []) for (const v of r.vol || []) if (v != null && v > 0) vol[r.kind].push(v);
+  const mult = (ZD.closedBorders || []).map((b) => b.mult);
+  const W = { inhabitedCount: inh.length, ruleCount: rule, points: inh.length - rule, airEdges: w.airTo.length, airports: ZD.airports.length,
+    landPairs: land / 2, linkPairs: link / 2, restrictedPairs: restricted / 2 };
+  const ZZ = { seaRoutes: (ZD.sea || []).length, seaFerryMin: Math.min(...vol.ferry), seaFerryMax: Math.max(...vol.ferry), seaBoatMin: Math.min(...vol.boat),
+    seaBoatMax: Math.max(...vol.boat), closedBorders: (ZD.closedBorders || []).length, closedMultMin: Math.min(...mult), closedMultMax: Math.max(...mult) };
+  const DV = { annTypical: K.ANN_MEAN * (1 - med), annBest: K.ANN_MEAN * (1 - Math.max(...gov)), worldFallsAt: Math.ceil(K.WORLD_FELL_COUNTRIES * rule),
+    prepBest: K.PREP_DAYS / (0.2 + Math.max(...gov)), prepTypical: K.PREP_DAYS / (0.2 + med), prepWorst: K.PREP_DAYS / (0.2 + Math.min(...gov)),
+    seaExodusMin: K.SEA_BOAT_VOL * K.SEA_EXODUS, kappaLock: K.KAPPA_MAX * K.LOCK_RESP_MULT, sigmaLock: K.SIGMA_MAX * K.LOCK_RESP_MULT };
+  const val = (src) => {
+    const p = src.split('.');
+    if (p[0] === 'CONSTANTS') return K[p[1]];
+    if (p[0] === 'PARAM_META') return meta[p[1]] && meta[p[1]][p[2]];
+    if (p[0] === 'PRESETS') return Z.PRESETS[p[1]].params[p[3]];
+    if (p[0] === 'DEFAULT_PARAMS') return Z.DEFAULT_PARAMS[p[1]];
+    if (p[0] === 'world' && p[1] === 'c') return w.c[w.countries.findIndex((c) => c.iso3 === p[2])];
+    if (p[0] === 'world') return W[p[1]];
+    if (p[0] === 'zdata') return ZZ[p[1]];
+    if (p[0] === 'derived') return DV[p[1]];
+    return undefined;
+  };
+  const num = (x) => { x = +(+x).toPrecision(10); return Math.abs(x) >= 1000 ? x.toLocaleString('en-US', { maximumFractionDigits: 6 }) : String(x); };
+  const fmt = (v, f) => {
+    if (typeof v !== 'number' || !isFinite(v)) return 'MISSING';
+    if (f === 'pct') return num(v * 100) + '%';
+    if (f === 'x') return '×' + num(Math.round(v * 100) / 100);
+    if (f === 'inv') return Math.round(1 / v).toLocaleString('en-US');
+    if (f === 'int') return Math.round(v).toLocaleString('en-US');
+    if (f === 'days') return String(Math.round(v));
+    return num(v).replace(/^-(?=\d)/, '\u2212');
+  };
+  const SRC = /^(CONSTANTS\.\w+|PARAM_META\.\w+\.\w+|PRESETS\.\w+\.params\.\w+|DEFAULT_PARAMS\.\w+|world\.c\.[A-Z]{3}|world\.\w+|zdata\.\w+|derived\.\w+)$/;
+  const bad = [];
+  const spans = [...document.querySelectorAll('#guide-body .gv')];
+  for (const el of spans) {
+    const src = el.getAttribute('data-src'), f = el.getAttribute('data-fmt');
+    if (!SRC.test(src || '') || !['n', 'pct', 'x', 'inv', 'int', 'days'].includes(f)) { bad.push(`bad source ${src} ${f}`); continue; }
+    const want = fmt(val(src), f);
+    if (el.textContent !== want) bad.push(`${src} (${f}): "${el.textContent}" ≠ "${want}"`);
+  }
+  return { n: spans.length, bad, sources: new Set(spans.map((e) => e.getAttribute('data-src').split('.')[0])).size };
+});
+
+async function guideChecks(page, label) {
+  // From the masthead: opens, takes focus, pauses playback; Esc closes and focus returns to the button, playback resumes.
+  await page.evaluate(() => window.ZedDebug.play());
+  await page.click('#btn-guide');
+  const o = await page.evaluate(() => ({ open: window.ZedDebug.guideOpen, focus: document.activeElement && document.activeElement.id,
+    playing: document.body.classList.contains('is-playing'), exp: document.getElementById('btn-guide').getAttribute('aria-expanded'),
+    modal: document.getElementById('guide').getAttribute('aria-modal'), built: document.querySelectorAll('#guide-body .g-sec').length }));
+  check(`[${label}] U-5: "How it works" opens from the masthead as a modal dialog, takes focus and pauses playback`,
+    o.open && o.focus === 'guide-title' && !o.playing && o.exp === 'true' && o.modal === 'true' && o.built === 8, JSON.stringify(o));
+  const gv = await gvCheck(page);
+  check(`[${label}] U-5: every engine number in the guide (.gv) equals the engine's, the world's, ZDATA's or the derived value`,
+    gv.n >= 80 && gv.bad.length === 0 && gv.sources >= 6, gv.bad.slice(0, 4).join('; ') || `${gv.n} spans from ${gv.sources} kinds of source`);
+  const rt = await page.evaluate(() => ({ tables: document.querySelectorAll('#g-real .g-table').length,
+    held: document.querySelectorAll('#g-real .g-held tbody tr').length, arrival: document.querySelectorAll('#g-real .g-table:not(.g-held):not(.g-other) tbody tr').length,
+    other: document.querySelectorAll('#g-real .g-other tbody tr').length, stale: !!document.querySelector('#g-real .g-stale'),
+    text: document.getElementById('g-real').textContent.replace(/\s+/g, ' '), Z: window.ZREALISM ? window.ZREALISM.stale : null }));
+  check(`[${label}] U-5: the realism tables are rendered (arrival order, held out, other checks) and fresh scores carry no stale line`,
+    rt.tables === 3 && rt.arrival === 4 && rt.held === 6 && rt.other >= 10 && rt.stale === false && rt.Z === false &&
+    /the model (does not beat|beats) both naive rules/.test(rt.text) && /On COVID-19, (the naive rule|the model)/.test(rt.text),
+    `${rt.arrival} arrival, ${rt.held} held-out, ${rt.other} other rows; stale ${rt.stale}`);
+  // The index scrolls inside the sheet and never touches the URL hash (it holds scenario codes).
+  const h0 = await page.evaluate(() => location.hash);
+  await page.click('#guide-toc button[data-target="g-real"]');
+  await waitFor(page, () => Math.abs(document.getElementById('g-real').getBoundingClientRect().top - 108) < 40, null, 3000);
+  await sleep(150);
+  const t = await page.evaluate(() => ({ hash: location.hash, top: Math.round(document.getElementById('g-real').getBoundingClientRect().top),
+    scrolled: document.getElementById('guide').scrollTop, focus: document.activeElement && document.activeElement.id,
+    cur: (document.querySelector('#guide-toc button[aria-current="true"]') || {}).textContent || '' }));
+  check(`[${label}] U-5: a TOC button scrolls to its section without changing location.hash`, t.hash === h0 && t.scrolled > 200 && t.top < 200 && t.focus === 'g-real-h',
+    `hash "${t.hash}", section top ${t.top}, scrolled ${t.scrolled}, focus ${t.focus}, current "${t.cur}"`);
+  await shot(page, `guide-${label}`);
+  // Tab stays inside the dialog.
+  const out = [];
+  for (let k = 0; k < 14; k++) {
+    await page.keyboard.press('Tab');
+    if (!(await page.evaluate(() => document.getElementById('guide').contains(document.activeElement)))) out.push(await focusOf(page));
+  }
+  check(`[${label}] U-5: Tab stays inside the guide`, out.length === 0, out.length ? 'escaped to ' + out.join(', ') : '14 tabs inside');
+  await page.keyboard.press('Escape');
+  const c = await page.evaluate(() => ({ open: window.ZedDebug.guideOpen, focus: document.activeElement && document.activeElement.id,
+    playing: document.body.classList.contains('is-playing'), exp: document.getElementById('btn-guide').getAttribute('aria-expanded') }));
+  check(`[${label}] U-5: Esc closes the guide, focus returns to the masthead button and playback resumes`, !c.open && c.focus === 'btn-guide' && c.playing && c.exp === 'false', JSON.stringify(c));
+  await page.evaluate(() => window.ZedDebug.pause());
+  // From the help popover, and with G.
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.type('?');
+  await page.click('#help-guide');
+  const fh = await page.evaluate(() => ({ open: window.ZedDebug.guideOpen, help: !document.getElementById('help').hidden }));
+  await page.keyboard.press('Escape');
+  const fh2 = await page.evaluate(() => ({ open: window.ZedDebug.guideOpen, focus: document.activeElement && document.activeElement.id }));
+  check(`[${label}] U-5: the help's "How the simulation works" opens the guide; Esc returns focus to the help button`,
+    fh.open && !fh.help && !fh2.open && fh2.focus === 'btn-help', `${JSON.stringify(fh)} -> ${JSON.stringify(fh2)}`);
+  await page.focus('#btn-table');
+  await page.keyboard.press('g');
+  const fg = await page.evaluate(() => window.ZedDebug.guideOpen);
+  await page.keyboard.press('Escape');
+  const fg2 = await page.evaluate(() => ({ open: window.ZedDebug.guideOpen, focus: document.activeElement && document.activeElement.id }));
+  check(`[${label}] U-5: G opens the guide; Esc returns focus to where it was`, fg && !fg2.open && fg2.focus === 'btn-table', `${fg} -> ${JSON.stringify(fg2)}`);
+}
+
+// U-5 at a narrow width, in a theme, and with hand-made stale scores.
+async function guideNarrowChecks(page, label, { stale = false, darkBg = null } = {}) {
+  if (stale) await page.evaluate(() => { if (window.ZREALISM) window.ZREALISM.stale = true; });
+  await page.click('#btn-guide');
+  await sleep(300);
+  const r = await page.evaluate(() => {
+    const g = document.getElementById('guide');
+    return { open: !g.hidden, sw: document.documentElement.scrollWidth, iw: innerWidth, gsw: g.scrollWidth, gcw: g.clientWidth,
+      bg: getComputedStyle(g).backgroundColor, stale: !!document.querySelector('#g-real .g-stale'),
+      staleText: (document.querySelector('#g-real .g-stale') || {}).textContent || '', label: document.querySelector('#btn-guide .guide-short').getClientRects().length > 0 };
+  });
+  check(`[${label}] U-5: the guide opens with no horizontal scroll (tables scroll inside themselves)`, r.open && r.sw <= r.iw && r.gsw <= r.gcw,
+    `page ${r.sw}/${r.iw}, sheet ${r.gsw}/${r.gcw}`);
+  if (r.iw < 480) check(`[${label}] the masthead button reads "Guide" under 480 px`, r.label);
+  if (darkBg) check(`[${label}] U-5: the guide follows the dark theme`, r.bg === darkBg, r.bg);
+  if (stale) check(`[${label}] U-5: with stale scores the guide says so first`, r.stale && r.staleText === 'These scores were measured on an earlier build of the engine or its data.', r.staleText);
+  await shot(page, `guide-${label}`);
+  await page.keyboard.press('Escape');
+}
+
+// U-4: Denying and sea crossings on a scenario code (the demo's scenario, loaded as a code), and Malta's borders.
+async function scenarioChecks(page) {
+  await page.evaluate(() => {
+    const Z = window.ZSim, D = Z.DEMO;
+    window.location.hash = Z.encode({ patientZero: D.patientZero, seed: D.seed, params: Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS[D.preset].params) });
+  });
+  await waitFor(page, () => window.ZedDebug.sim.day === 0 && !document.body.classList.contains('is-demo'), null, 5000);
+  // Malta has no land border or link, only sea routes: it has something to seal.
+  const mt = await page.evaluate(() => window.ZedDebug.mapXY('470'));
+  await page.mouse.move(mt.x, mt.y);
+  await waitFor(page, () => !document.getElementById('tooltip').hidden, null, 1500);
+  const m = await page.evaluate(() => [...document.querySelectorAll('#tooltip .tt-row')].map((r) => r.textContent).find((t) => /^Borders/.test(t)) || '');
+  const name = await page.evaluate(() => (document.querySelector('#tooltip .tt-name') || {}).textContent);
+  check('[scenario] U-4: Malta (sea routes only) shows "Borders: Open", not "None"', name === 'Malta' && m === 'BordersOpen', `${name}: ${m}`);
+  await page.mouse.move(5, 5);
+  // The first arrival by sea: an arc starting at the route's port of the source country, and the first-case line.
+  const sea = await page.evaluate(() => {
+    const D = window.ZedDebug, sim = D.sim;
+    let ev = null;
+    for (let d = sim.day + 1; d <= 150 && !sim.outcome; d++) {
+      D.runTo(d);
+      ev = sim.events.find((e) => e.day === sim.day && e.type === 'arrival' && e.data && e.data.via === 'sea');
+      if (ev) break;
+    }
+    if (!ev) return null;
+    const R = window.ZDATA.sea[ev.data.route], from = ev.data.from;
+    const port = R.a === from ? R.portA : R.portB;
+    return { day: ev.day, key: ev.key, from, route: R.name, kind: R.kind, port, st: D.fxStats(), text: ev.text };
+  });
+  if (!sea) { check('[scenario] U-4: a first arrival by sea within 150 days', false, 'none'); return; }
+  const arc = sea.st.sea.find((a) => a.from === sea.from && a.to === sea.key);
+  check('[scenario] U-4: a sea crossing is drawn as an arc that starts at the route\'s port', !!arc && !!arc.start && arc.start[0] === sea.port[0] && arc.start[1] === sea.port[1] && arc.seeded,
+    `day ${sea.day}: ${sea.text}; arcs ${JSON.stringify(sea.st.sea.slice(0, 3))}`);
+  await shot(page, 'scenario-sea');
+  const p = await page.evaluate((k) => window.ZedDebug.mapXY(k), sea.key);
+  await page.mouse.move(p.x, p.y);
+  await waitFor(page, () => !document.getElementById('tooltip').hidden, null, 1500);
+  const fc = await page.evaluate(() => [...document.querySelectorAll('#tooltip .tt-row')].map((r) => r.textContent).find((t) => /^First case/.test(t)) || '');
+  await page.mouse.move(5, 5);
+  const fromName = await page.evaluate((k) => window.ZSim.nameOf(window.ZedDebug.world, window.ZedDebug.world.indexOf(k)), sea.from);
+  check(`[scenario] U-4: the tooltip's first case reads "by ${sea.kind} from …" with the route`, fc === `First caseDay ${sea.day} · by ${sea.kind} from ${fromName} (${sea.route})`, fc);
+  // Denying: a mapped country whose denial ended in an announcement. While it denies: the chip, the dash-dot outline and the
+  // why-text; on the day it announces, the chip is gone.
+  const den = await page.evaluate(() => {
+    const D = window.ZedDebug, sim = D.sim, w = sim.world, F = window.ZSim.FLAG.DENYING, h = sim.hist, N = w.n;
+    D.runTo(sim.day + 20);
+    for (let i = 0; i < N; i++) {
+      if (w.point[i] || !w.inhabited[i]) continue;
+      let a = -1;
+      for (let d = 0; d <= sim.day; d++) if (h.flags[d * N + i] & F) { a = d; break; }
+      if (a < 0) continue;
+      let b = a;
+      while (b <= sim.day && (h.flags[b * N + i] & F)) b++;
+      if (b - a >= 3 && b <= sim.day && sim.state.announceDay[i] === b) return { key: w.countries[i].key, name: w.countries[i].name, a, b };
+    }
+    return null;
+  });
+  if (!den) { check('[scenario] U-4: a country denies, then announces', false, 'none found'); return; }
+  await page.click('#country-search', { clickCount: 3 });
+  await page.type('#country-search', den.name);
+  await page.keyboard.press('Enter');
+  await waitFor(page, (n) => document.getElementById('cp-name').textContent === n, den.name);
+  const at = (d) => page.evaluate((d, k) => {
+    window.ZedDebug.view(d);
+    const path = document.querySelector(`#map path.country[data-key="${k}"]`), ov = document.querySelector('#map .overlay-deny');
+    const chip = document.getElementById('cp-status');
+    return { chip: chip.textContent, cls: chip.className, outline: path.classList.contains('is-denying'), dash: getComputedStyle(path).strokeDasharray,
+      ovDash: getComputedStyle(ov).strokeDasharray, ov: (ov.getAttribute('d') || '').length > 0, why: document.getElementById('cp-why-text').textContent,
+      legend: getComputedStyle(document.querySelector('#legend .swatch .is-denying')).strokeDasharray,
+      tl: [...document.querySelectorAll('#cp-timeline li')].map((l) => l.textContent),
+      // sealed by its neighbours' news while denying (the dash-dot stands in for the dashes; the why-text says so)
+      sealed: (() => { const s = window.ZedDebug.sim, w = s.world, i = w.indexOf(k);
+        return !!(s.hist.flags[d * w.n + i] & window.ZSim.FLAG.BORDER_CLOSED) && w.landFrom[i + 1] > w.landFrom[i]; })() };
+  }, d, den.key);
+  const x = await at(den.a + 1);
+  await shot(page, 'scenario-denying');
+  check(`[scenario] U-4: ${den.name} denying on day ${den.a + 1}: "Denying" chip, dash-dot outline (4 2 1 2), why-text`,
+    // (the selected country's own stroke is the selection ring; the denying overlay above it carries the dash-dot)
+    x.chip === 'Denying' && /chip--denying/.test(x.cls) && x.outline && x.ov && /^4(px)?, 2(px)?, 1(px)?, 2(px)?$/.test(x.ovDash) &&
+    new RegExp(`The government has known since day ${den.a} but denies it\\.`).test(x.why) && /^4(px)?, 2(px)?, 1(px)?, 2(px)?$/.test(x.legend) &&
+    (!x.sealed || /It has sealed its borders( and grounded its flights)? all the same, after other countries' news\./.test(x.why)),
+    `${x.chip} / overlay ${x.ovDash} / legend ${x.legend} / sealed ${x.sealed} / ${x.why.slice(-110)}`);
+  const y = await at(den.b);
+  check(`[${'scenario'}] U-4: on its announcement day (${den.b}) the chip is gone and the timeline shows "Admitted"`,
+    y.chip !== 'Denying' && !y.outline && y.tl.some((t) => t === `Admitted Day ${den.b}`) && y.tl.some((t) => t === `Detected Day ${den.a}`), `${y.chip}; ${y.tl.join(' | ')}`);
+  await page.evaluate(() => window.ZedDebug.view(window.ZedDebug.sim.day));
+}
+
 // ---------------------------------------------------------------- main
 async function main() {
   if (opt.shots) await mkdir(opt.shots, { recursive: true });
@@ -619,6 +930,8 @@ async function main() {
     await demoChecks(desk);
     await fontChecks(desk);
     await noOverflow(desk, 'desktop');
+    await countChecks(desk, 'desktop');
+    await dotsInPlate(desk, 'desktop');
     await desk.evaluate(() => window.ZedDebug.pause());
     await sleep(900);   // let the throttled leaderboard render and its FLIP moves finish
     await shot(desk, 'desktop-light', true);
@@ -637,10 +950,28 @@ async function main() {
     await shot(desk, 'desktop-dark', true);
     await desk.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
     await sleep(200);
+    await desk.evaluate(() => window.ZedDebug.pause());
+    await attempt('[desktop] U-2 dots', () => dotChecks(desk, 'desktop'));
+    await attempt('[desktop] U-2 humans mode', async () => {
+      await desk.click('#btn-metric');
+      const h = await desk.evaluate(() => [...document.querySelectorAll('#map circle.point')].filter((c) => /\bhum-[0-5]\b/.test(c.getAttribute('class'))).length);
+      await desk.click('#btn-metric');
+      check('[desktop] U-2: in the humans map mode, dots carry a hum-* class', h === 27, `${h} of 27`);
+    });
+    await attempt('[desktop] U-5 guide', () => guideChecks(desk, 'desktop'));
     await desk.evaluate(() => window.ZedDebug.play());
     await interactionChecks(desk);
     await endcardChecks(desk, 'desktop');
     await articleChecks(desk, 'desktop');
+    await attempt('[desktop] U-3 leaderboard', () => boardChecks(desk, 'desktop'));
+    await attempt('[desktop] U-3 end card counts', async () => {
+      const e = await desk.evaluate(() => {
+        const s = window.ZedDebug.sim.outcome.summary, row = [...document.querySelectorAll('#ec-stats > div')].find((d) => d.querySelector('dt').textContent === 'Countries fallen');
+        return { row: row ? row.querySelector('dd').textContent : '', s: [s.countriesFallenRule, s.ruleCount, s.countriesFallen] };
+      });
+      check('[desktop] U-3: the end card counts the mapped countries and the small ones apart',
+        e.row === `${e.s[0]} of the ${e.s[1]} on the map, and ${e.s[2] - e.s[0]} of 27 small countries`, e.row);
+    });
     await desk.evaluate(() => window.scrollTo(0, 0));
     await shot(desk, 'endcard-desktop');
     await attempt('[desktop] Replay restores the full timeline domain', async () => {
@@ -652,6 +983,21 @@ async function main() {
     });
     reportLog(desk);
     await desk.close();
+
+    // U-2 at a 1,000 px window: the dots and the pointer rule, and the dots inside the plate.
+    const k1 = await openPage(browser, 'desktop-1000', { view: { width: 1000, height: 800, deviceScaleFactor: 1 } });
+    await k1.evaluate(() => window.ZedDebug.pause());
+    await sleep(300);
+    await dotsInPlate(k1, 'desktop-1000');
+    await attempt('[desktop-1000] U-2 dots', () => dotChecks(k1, 'desktop-1000'));
+    reportLog(k1);
+    await k1.close();
+
+    // U-4: Denying and sea crossings on a scenario code.
+    const sc = await openPage(browser, 'scenario', { view: VIEW.desktop });
+    await attempt('[scenario] U-4', () => scenarioChecks(sc));
+    reportLog(sc);
+    await sc.close();
 
     // Tablet.
     const tab = await openPage(browser, 'tablet', { view: VIEW.tablet });
@@ -719,14 +1065,14 @@ async function main() {
       // total also holds the survivors hiding in fallen countries.
       const ec = await tab.evaluate(() => {
         const s = window.ZedDebug.sim, st = s.state, w = s.world, F = window.ZSim.STATUS.FALLEN;
-        let stand = 0, fallenH = 0, standN = 0;
+        let stand = 0, fallenH = 0, standN = 0, standMap = 0;
         for (let i = 0; i < w.n; i++) {
           if (!w.inhabited[i]) continue;
           const h = st.S[i] + st.E1[i] + st.E2[i] + (st.R ? st.R[i] : 0);
-          if (st.status[i] === F) fallenH += h; else { stand += h; standN++; }
+          if (st.status[i] === F) fallenH += h; else { stand += h; standN++; if (!(w.point && w.point[i])) standMap++; }
         }
         const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-        return { sub: document.getElementById('ec-sub').textContent, want: `${cap(window.ZSim.fmtPop(stand))} people still hold out in ${standN} countries.`,
+        return { sub: document.getElementById('ec-sub').textContent, want: `${cap(window.ZSim.fmtPop(stand))} people still hold out in ${standN} countries${standN > standMap ? ` (${standMap} of them on the map).` : '.'}`,
           total: window.ZSim.fmtPop(s.outcome.summary.humansLeft), fallenH };
       });
       check('[tablet] demo end: "still hold out in N countries" counts the standing countries\' people, not the hiders in fallen ones',
@@ -763,6 +1109,7 @@ async function main() {
     const ph = await openPage(browser, 'phone', { view: VIEW.phone });
     await sleep(800);
     await noOverflow(ph, 'phone');
+    await dotsInPlate(ph, 'phone');
     await ph.evaluate(() => window.ZedDebug.pause());
     await sleep(900);   // let the throttled leaderboard render and its FLIP moves finish
     await shot(ph, 'phone-light');
@@ -816,14 +1163,17 @@ async function main() {
     await sleep(900);   // let the throttled leaderboard render and its FLIP moves finish
     await shot(phd, 'phone-dark');
     await shot(phd, 'phone-dark-full', true);
+    await attempt('[phone-dark] U-5 guide', () => guideNarrowChecks(phd, 'phone-dark', { stale: true, darkBg: 'rgb(10, 16, 20)' }));
     reportLog(phd);
     await phd.close();
 
     // PER-6: narrow Android widths: no overflow, and the masthead tools never cover the wordmark or day stamp.
-    for (const w of [360, 320]) {
+    for (const w of [375, 360, 320]) {
       const np = await openPage(browser, `phone-${w}`, { view: { width: w, height: 760, deviceScaleFactor: 1, isMobile: true, hasTouch: true } });
       await sleep(500);
       await noOverflow(np, `phone-${w}`);
+      if (w !== 360) await dotsInPlate(np, `phone-${w}`);
+      if (w === 320) await attempt('[phone-320] U-5 guide', () => guideNarrowChecks(np, 'phone-320'));
       const m = await np.evaluate(() => {
         const R = (s) => document.querySelector(s).getBoundingClientRect();
         const over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -923,9 +1273,11 @@ async function main() {
     check('[reduced-motion] demo paused on startDay, no autoplay', r.day === r.start && !r.playing, `day ${r.day}, playing ${r.playing}`);
     check('[reduced-motion] Play is focused', r.focus === 'btn-play', r.focus);
     await shot(rm, 'reduced-motion');
-    // Zombie flights (realism package 1) on the demo's paused first frame, which is deterministic (seed 441):
-    // Thailand (day 17), then the United Kingdom, Nigeria, Mexico and Italy receive flights with zombies aboard.
-    // Each landing is one dispatch: the arrival hosts the zombie-flight notice and the detection it caused.
+    // Zombie flights (realism package 1) on the demo's paused first frame, which is deterministic (seed 441, realism
+    // package 3 engine): India (day 14, the run's first zombie flight), Thailand (15), China (16), Algeria (17), Russia (19)
+    // and the United States (20) receive flights with zombies aboard. Each landing is one dispatch: the arrival hosts the
+    // zombie-flight notice and the detection it caused. No day of the first frame has two such landings, so the grouped
+    // line is checked on a later day of the same run.
     await attempt('[reduced-motion] zombie flights', async () => {
       const z = await rm.evaluate(() => {
         const items = [...document.querySelectorAll('#feed > li')];
@@ -945,16 +1297,16 @@ async function main() {
         return {
           st: window.ZedDebug.fxStats(),
           hi: items.filter((li) => li.matches('.pri-high.is-zflight')).map(text),
-          grp: items.filter((li) => li.matches('.is-group.is-zflight')).map(text),
+          plain: items.filter((li) => li.matches('.is-zflight:not(.pri-high):not(.is-group)')).map(text),
           zf: items.map(text).filter((t) => /with zombies aboard$/.test(t)),
           dup, orphan,
         };
       });
       check('[reduced-motion] zombie-flight arcs drawn still, ending in their marks', z.st.still[1] >= 1 && z.st.arrivedAsZombies >= 1, JSON.stringify(z.st));
-      check('[reduced-motion] a zombie-flight landing is one high-priority dispatch with its flight; later ones fold into a group',
-        z.hi.includes('Thailand confirms its first cases as zombies walk off a flight from São Paulo (GRU)') &&
-        z.grp.some((t) => /^Zombies fly into \d+ more countries: /.test(t)),
-        `high: ${z.hi.join(' | ')}; grouped: ${z.grp.join(' | ')}`);
+      check('[reduced-motion] the first zombie-flight landing is one high-priority dispatch with its flight; a later one is one plain line',
+        z.hi.includes('India confirms its first cases as zombies walk off a flight from São Paulo (GRU)') &&
+        z.plain.includes('Thailand confirms its first cases as zombies walk off a flight from São Paulo (GRU)'),
+        `high: ${z.hi.join(' | ')}; plain: ${z.plain.join(' | ')}`);
       check('[reduced-motion] one dispatch per landing: no country named twice on a day, no separate zombie-flight line',
         z.dup.length === 0 && z.zf.length === 0, `duplicates ${z.dup.join(', ') || 'none'}; separate ${z.zf.join(' | ') || 'none'}`);
       check('[reduced-motion] grouped dispatches keep "the" with its country name', z.orphan.length === 0, z.orphan.join(' | ') || 'none');
@@ -963,13 +1315,32 @@ async function main() {
       await waitFor(rm, () => !document.getElementById('tooltip').hidden);
       const tt = await rm.evaluate(() => document.getElementById('tooltip').textContent);
       await rm.mouse.move(5, 5);
-      check('[reduced-motion] tooltip first case: "flight GRU→BKK · arrived as zombies"', /Day 17, flight GRU→BKK · arrived as zombies/.test(tt), tt.replace(/\s+/g, ' ').slice(0, 120));
+      check('[reduced-motion] tooltip first case: "flight GRU→BKK · arrived as zombies"', /Day 15, flight GRU→BKK · arrived as zombies/.test(tt), tt.replace(/\s+/g, ' ').slice(0, 120));
       await rm.focus('#country-search');
       await rm.keyboard.type('Thailand');
       await rm.keyboard.press('Enter');
       await waitFor(rm, () => !document.getElementById('country').hidden);
       const org = await rm.evaluate(() => document.getElementById('cp-origin').textContent);
-      check('[reduced-motion] panel origin: "flight GRU→BKK · arrived as zombies"', /^Infected via Brazil · flight GRU→BKK · arrived as zombies · Day 17$/.test(org), org);
+      check('[reduced-motion] panel origin: "flight GRU→BKK · arrived as zombies"', /^Infected via Brazil · flight GRU→BKK · arrived as zombies · Day 15$/.test(org), org);
+      // Later zombie-flight landings on one day fold into a group ("Zombies fly into N more countries: …").
+      const g = await rm.evaluate(() => {
+        const D = window.ZedDebug, sim = D.sim;
+        D.runTo(40);
+        const by = new Map();
+        for (const e of sim.events) {
+          if (e.type !== 'zombieFlight' || !e.data || (+e.data.zombies || 0) - (+e.data.contained || 0) < 0.5) continue;
+          const arr = sim.events.find((a) => a.type === 'arrival' && a.key === e.key && a.day === e.day && a.data && a.data.via === 'air');
+          if (arr && arr.pri < 60) by.set(e.day, (by.get(e.day) || 0) + 1);
+        }
+        const day = [...by].filter(([, n]) => n >= 2).map(([d]) => d)[0];
+        if (day == null) return { day: null };
+        D.view(day);
+        const lines = [...document.querySelectorAll('#feed .is-group.is-zflight .dispatch-text')].map((x) => x.textContent);
+        D.view(sim.day);
+        return { day, lines };
+      });
+      check('[reduced-motion] later zombie-flight landings on one day fold into a group', g.day != null && g.lines.some((t) => /^Zombies fly into \d+ more countries: /.test(t)),
+        `day ${g.day}: ${(g.lines || []).join(' | ') || 'no grouped line'}`);
     });
     reportLog(rm);
     await rm.close();

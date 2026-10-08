@@ -88,7 +88,7 @@ const checks = [
   ["Japan July > 22 degC", C("JPN").monthly[6] > 22, `${C("JPN").monthly[6]}`],
   ["Brazil warmest month in Jan-Mar", argmax(C("BRA").monthly) <= 2, MON[argmax(C("BRA").monthly)]],
   ["Australia coldest month in Jun-Aug", [5, 6, 7].includes(argmin(C("AUS").monthly)), MON[argmin(C("AUS").monthly)]],
-  ["all 177 keys present", rows.every((r) => climate[r.key]), `${Object.keys(climate).length}`],
+  [`all ${rows.length} keys present`, rows.every((r) => climate[r.key]) && Object.keys(climate).length === rows.length, `${Object.keys(climate).length}`],
   ["every monthly value in -50..40 degC", Object.values(climate).every((c) => c.monthly.length === 12 && c.monthly.every((t) => t >= -50 && t <= 40)), ""],
 ];
 // Seasonality: outside the tropics the coldest month falls in the local winter.

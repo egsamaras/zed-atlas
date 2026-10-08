@@ -5,9 +5,10 @@
 <!--@STYLES-->
 <a class="skip-link" href="#main">Skip to simulation</a>
 <header id="masthead">
-  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span class="standfirst">A fictional zombie virus, simulated across 175 countries.</span></div>
+  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span class="standfirst">A fictional zombie virus, simulated across <span id="standfirst-n">202</span> countries.</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
+    <button id="btn-guide" aria-expanded="false" aria-controls="guide" aria-label="How it works" title="How the simulation works (G)"><span class="guide-long">How it works</span><span class="guide-short" aria-hidden="true">Guide</span></button>
     <button id="btn-setup" aria-expanded="false" aria-controls="setup">New outbreak</button>
     <button id="btn-theme" aria-label="Colour theme: system"></button>
     <button id="btn-help" aria-expanded="false" aria-controls="help" aria-label="Shortcuts and data sources" title="Shortcuts and data sources (?)">?</button>
@@ -113,6 +114,7 @@
   <button id="btn-start" class="primary">Start outbreak</button>
 </div>
 <div id="help" class="popover" role="dialog" aria-labelledby="help-title about-title" hidden><h2 id="help-title">Shortcuts</h2><dl id="help-list"></dl>
+  <p class="help-guide-row"><button id="help-guide" type="button" class="link" aria-controls="guide">How the simulation works</button></p>
   <section class="help-about" aria-labelledby="about-title">
     <h2 id="about-title">About the data</h2>
     <dl class="about-list">
@@ -120,14 +122,30 @@
       <div><dt>Climate</dt><dd>Monthly temperature normals, <span class="nw">1991–2020</span>: NOAA PSL GHCN_CAMS (NOAA PSL, Boulder, Colorado, USA, psl.noaa.gov).</dd></div>
       <div><dt>People</dt><dd>Where people live, to weight temperatures and size border crossings: GeoNames (CC&nbsp;BY&nbsp;4.0, geonames.org).</dd></div>
       <div><dt>Borders</dt><dd>US land-border crossings: U.S. Bureau of Transportation Statistics, Border Crossing/Entry Data <span class="nw">2024</span> (public domain). Border elevation: NOAA ETOPO1 (public domain). Border openness classes: curated (Schengen and other open-border areas, restricted and closed borders) from public sources.</dd></div>
-      <div><dt>Countries</dt><dd>Country attributes are estimates, and the 362 airports carry approximate yearly passengers.</dd></div>
+      <div><dt>Countries</dt><dd>Country attributes are estimates, and the <span id="about-airports">383</span> airports carry approximate yearly passengers.</dd></div>
+      <div><dt>Small countries</dt><dd>World Bank World Development Indicators and Worldwide Governance Indicators (CC&nbsp;BY&nbsp;4.0), the UHC service coverage index (WHO/World Bank), capitals from GeoNames (CC&nbsp;BY&nbsp;4.0), land boundaries from the CIA World Factbook (public domain), and airports' <span class="nw">2023</span> passenger reports.</dd></div>
+      <div><dt>Sea routes</dt><dd>Curated from ferry operators and from UNHCR, IOM, the U.S. Coast Guard and national agencies. Each route carries the daily crossings its source reports where one is published.</dd></div>
     </dl>
-    <p class="about-note">Realism checks compare the order in which the model reaches countries with the real first confirmed cases of COVID-19 (JHU CSSE, CC&nbsp;BY&nbsp;4.0) and of 2009&nbsp;H1N1. Those dates are test data only; this page does not contain them.</p>
+    <p class="about-note">Realism checks compare the order in which the model reaches countries with the real first confirmed cases of COVID-19 (JHU CSSE, CC&nbsp;BY&nbsp;4.0) and of 2009&nbsp;H1N1. Those dates are test data only; this page does not contain them. SARS 2003 (WHO's table of probable cases) and mpox 2022 (WHO's data, <span class="nw">CC BY-NC-SA 3.0 IGO</span>, via Our World in Data) are held out: never used to tune the model, and not in this page.</p>
   </section>
+</div>
+<div id="guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
+  <div class="guide-sheet">
+    <header class="guide-head">
+      <p class="guide-kicker">Zed Atlas · Field manual</p>
+      <h2 id="guide-title" tabindex="-1">How it works</h2>
+      <button id="guide-close" type="button" aria-label="Close">×</button>
+    </header>
+    <div class="guide-cols">
+      <nav id="guide-toc" aria-label="Sections"></nav>
+      <div id="guide-body"></div>
+    </div>
+  </div>
 </div>
 <div id="live" class="sr-only" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <!--@ZDATA-->
+<!--@REALISM-->
 <!--@SIM-->
 <!--@APP-->

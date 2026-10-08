@@ -1,6 +1,13 @@
-// Sanity checks for data/countries.json and data/airports.json.
+// Sanity checks for data/countries.json, data/airports.json and data/sea.json.
 // Usage: node tools/check-data.mjs          (prints report; exit code 1 on hard errors)
-import { readFileSync } from "node:fs";
+//
+// Realism package 3 (SPEC §11.5): data/countries.json holds the 177 rows of the 110m geometries (data/country-ids.txt)
+// plus the small countries the map is too coarse to draw, rows with `point: true` (keys outside country-ids.txt). A point
+// row also carries `landBorders` (its land neighbours, keys; the map cannot give them) and `src` (the source of each
+// value); neither reaches ZDATA. Geometry checks (polygon area, map neighbours, capital inside its polygon) apply to the
+// geometry rows only; point rows get their own checks (no geometry, island flag against landBorders, airports near
+// the capital).
+import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import * as topojson from "topojson-client";
@@ -12,6 +19,8 @@ const read = (p) => JSON.parse(readFileSync(join(root, p), "utf8"));
 const topo = read("data/countries-110m.json");
 const countries = read("data/countries.json");
 const airports = read("data/airports.json");
+const seaPath = join(root, "data/sea.json");
+const sea = existsSync(seaPath) ? read("data/sea.json") : null;
 const idLines = readFileSync(join(root, "data/country-ids.txt"), "utf8").trim().split("\n");
 
 const errors = [];
@@ -20,6 +29,10 @@ const err = (m) => errors.push(m);
 const warn = (m) => warns.push(m);
 const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const R = 6371.0088;
+const haversineKm = (la1, lo1, la2, lo2) => {
+  const r = Math.PI / 180, h = Math.sin(((la2 - la1) * r) / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(((lo2 - lo1) * r) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
 
 // ---------- keys ----------
 const geoms = topo.objects.countries.geometries;
@@ -37,9 +50,20 @@ for (const c of countries) {
   if (byKey.has(c.key)) err(`duplicate key ${c.key}`);
   byKey.set(c.key, c);
 }
+const isPoint = (c) => c.point === true;
+const geoRows = countries.filter((c) => !isPoint(c)), pointRows = countries.filter(isPoint);
 for (const k of listKeys) if (!byKey.has(k)) err(`missing country ${k}`);
-for (const k of byKey.keys()) if (!listKeys.includes(k)) err(`unknown country key ${k}`);
-if (countries.length !== 177) err(`count ${countries.length} != 177`);
+for (const c of countries) {
+  if (c.point != null && c.point !== true) err(`${c.key}.point must be true or absent`);
+  if (isPoint(c)) { if (listKeys.includes(c.key)) err(`point row ${c.key} has a map geometry`); }
+  else if (!listKeys.includes(c.key)) err(`unknown country key ${c.key} (a row without geometry needs point: true)`);
+}
+if (geoRows.length !== listKeys.length) err(`geometry rows ${geoRows.length} != ${listKeys.length}`);
+if (countries.length !== listKeys.length + pointRows.length) err(`count ${countries.length} != ${listKeys.length} + ${pointRows.length}`);
+// rows of the file: the geometry rows (in name order, as before), then the point rows sorted by key (SPEC §11.5.2)
+const sortedByKey = pointRows.every((c, i) => i === 0 || pointRows[i - 1].key < c.key);
+if (!sortedByKey || (pointRows.length && countries.findIndex(isPoint) !== geoRows.length))
+  err("the point rows must follow the geometry rows, sorted by key");
 
 // ---------- schema ----------
 const NUM = ["pop", "areaKm2", "urbanPct", "gdpPcUsd", "milIndex", "healthIndex", "govIndex", "gunsPer100", "tempC", "airPaxM"];
@@ -60,9 +84,28 @@ for (const c of countries) {
   if (!/^[A-Z]{3}$/.test(c.iso3)) err(`${c.key}.iso3 bad format ${c.iso3}`);
   if (iso3Seen.has(c.iso3)) err(`duplicate iso3 ${c.iso3}`);
   iso3Seen.add(c.iso3);
-  const extra = Object.keys(c).filter((k) => ![...NUM, ...STR, "island", "capital", "extraLinks"].includes(k));
+  const known = [...NUM, ...STR, "island", "capital", "extraLinks", ...(isPoint(c) ? ["point", "landBorders", "src"] : [])];
+  const extra = Object.keys(c).filter((k) => !known.includes(k));
   if (extra.length) warn(`${c.key} has extra fields ${extra}`);
 }
+
+// ---------- point rows: landBorders, src ----------
+const UNINHABITED = ["010", "260"];
+for (const c of pointRows) {
+  if (!Array.isArray(c.landBorders)) { err(`${c.key}.landBorders not array`); continue; }
+  if (new Set(c.landBorders).size !== c.landBorders.length) err(`${c.key} duplicate landBorders`);
+  for (const k of c.landBorders) {
+    if (!byKey.has(k)) err(`${c.key} landBorder to unknown ${k}`);
+    else if (UNINHABITED.includes(k)) err(`${c.key} landBorder to uninhabited ${k}`);
+    if (k === c.key) err(`${c.key} borders itself`);
+    if (c.extraLinks.includes(k)) err(`${c.key}: ${k} is both a land border and a link`);
+  }
+  if (c.island && c.landBorders.length) err(`${c.name}: island=true but has landBorders ${c.landBorders}`);
+  if (!c.island && !c.landBorders.length) warn(`${c.name}: island=false with no landBorders`);
+  if (!c.src || typeof c.src !== "object") err(`${c.key}.src missing`);
+  else for (const f of [...NUM.filter((f) => f !== "tempC"), "capital"]) if (typeof c.src[f] !== "string" || !c.src[f]) err(`${c.key}.src.${f} missing`);
+}
+for (const c of geoRows) if ("landBorders" in c || "src" in c) err(`${c.key}: landBorders and src belong to point rows only`);
 
 // ---------- extraLinks ----------
 for (const c of countries) {
@@ -172,26 +215,26 @@ for (const c of countries) {
   const exp = al < 15 ? 26.5 : 26.5 - 0.62 * (al - 15);
   if (Math.abs(c.tempC - exp) > 11) warn(`tempC vs latitude: ${c.name} tempC=${c.tempC} capital lat=${c.capital.lat} crude expected~${exp.toFixed(1)}`);
 }
-// density sanity
-for (const c of countries) {
+// density sanity (geometry rows; the small countries are dense by nature and listed below)
+for (const c of geoRows) {
   const d = c.pop / c.areaKm2;
   if (d > 1500 || (d < 0.5 && c.key !== "010" && c.key !== "260")) warn(`density: ${c.name} ${d.toFixed(1)}/km2`);
 }
 // polygon area vs areaKm2
-for (const c of countries) {
+for (const c of geoRows) {
   const f = features.get(c.key);
   const a = geoArea(f) * R * R;
   const ratio = a / c.areaKm2;
   if (ratio < 0.6 || ratio > 1.6) warn(`area: ${c.name} areaKm2=${fmt(c.areaKm2)} map polygon=${fmt(Math.round(a))} (x${ratio.toFixed(2)})`);
 }
 // island flag vs neighbors
-for (const c of countries) {
+for (const c of geoRows) {
   const nb = neighbors.get(c.key);
   if (c.island && nb.length) warn(`island=true but has map neighbors: ${c.name} -> ${nb.map((k) => byKey.get(k)?.name)}`);
   if (!c.island && nb.length === 0) warn(`island=false with zero map neighbors: ${c.name} (extraLinks: ${c.extraLinks})`);
 }
 // capital location
-for (const c of countries) {
+for (const c of geoRows) {
   const d = distToFeature(c.capital.lon, c.capital.lat, features.get(c.key));
   if (d > 60) {
     const inK = containingKey(c.capital.lon, c.capital.lat);
@@ -217,8 +260,16 @@ for (const a of airports) {
   iataSeen.add(a.iata);
   if (!byKey.has(a.key)) { err(`airport ${a.iata} unknown key ${a.key}`); continue; }
   if (!(a.paxM > 0)) err(`airport ${a.iata} paxM <= 0`);
+  if (a.src != null && (typeof a.src !== "object" || typeof a.src.source !== "string")) err(`airport ${a.iata}.src must be {source, ...}`);
   apSum.set(a.key, (apSum.get(a.key) || 0) + a.paxM);
   apCount.set(a.key, (apCount.get(a.key) || 0) + 1);
+  if (isPoint(byKey.get(a.key))) {
+    // a small country has no polygon: the airport must lie near its capital (Cabo Verde's Sal is 200 km from Praia)
+    const cap = byKey.get(a.key).capital;
+    const km = haversineKm(cap.lat, cap.lon, a.lat, a.lon);
+    if (km > 300) err(`airport ${a.iata} (${a.city}) is ${km.toFixed(0)} km from ${byKey.get(a.key).name}'s capital`);
+    continue;
+  }
   const d = distToFeature(a.lon, a.lat, features.get(a.key));
   if (d > 60) {
     const inK = containingKey(a.lon, a.lat);
@@ -227,6 +278,8 @@ for (const a of airports) {
 }
 for (const c of countries) {
   if (c.airPaxM >= 0.5 && !apCount.get(c.key)) err(`${c.name} airPaxM=${c.airPaxM} but no airport`);
+  if (isPoint(c) && c.airPaxM > 0 && !apCount.get(c.key)) err(`${c.name} (small country) airPaxM=${c.airPaxM} but no airport`);
+  if (isPoint(c) && apCount.get(c.key) && Math.abs((apSum.get(c.key) || 0) - c.airPaxM) > 0.005) err(`${c.name}: airPaxM ${c.airPaxM} is not the sum of its airports (${fmt(apSum.get(c.key))})`);
   const s = apSum.get(c.key) || 0;
   if (s > c.airPaxM + 1e-9) err(`${c.name}: airports sum ${fmt(s)} > airPaxM ${c.airPaxM}`);
 }
@@ -236,6 +289,37 @@ console.log("Airport share of country airPaxM (lowest 10):");
 countries.filter((c) => apSum.get(c.key)).map((c) => [c, apSum.get(c.key) / c.airPaxM])
   .sort((a, b) => a[1] - b[1]).slice(0, 10)
   .forEach(([c, r]) => console.log(`  ${c.name.padEnd(28)} ${(r * 100).toFixed(0)}% (${fmt(apSum.get(c.key))} / ${c.airPaxM})`));
+
+// ---------- small countries ----------
+console.log(`\nSmall countries (point rows, drawn as dots): ${pointRows.length}, ${fmt(sum(pointRows, (c) => c.pop) / 1e6)} M people, airPaxM ${fmt(sum(pointRows, (c) => c.airPaxM))}`);
+for (const c of pointRows) console.log(`  ${c.key} ${c.iso3} ${c.name.padEnd(32)} ${fmt(c.pop).padStart(10)}  ${fmt(c.pop / c.areaKm2).padStart(7)}/km2  air ${String(c.airPaxM).padStart(5)}` +
+  `${c.landBorders.length ? `  land ${c.landBorders.map((k) => byKey.get(k)?.iso3).join(",")}` : ""}${c.extraLinks.length ? `  link ${c.extraLinks.map((k) => byKey.get(k)?.iso3).join(",")}` : ""}`);
+
+// ---------- sea routes (data/sea.json, SPEC §11.4.1; test/data.test.mjs checks them in full) ----------
+if (sea) {
+  const iso = new Set(countries.map((c) => c.iso3));
+  const routes = Array.isArray(sea.routes) ? sea.routes : [];
+  for (const f of ["about", "source", "licence", "method"]) if (typeof sea[f] !== "string" || !sea[f]) err(`sea.json: ${f} missing`);
+  routes.forEach((r, k) => {
+    const what = `sea route ${r.a}-${r.b}`;
+    if (!iso.has(r.a) || !iso.has(r.b)) err(`${what}: unknown country`);
+    if (!(r.a < r.b)) err(`${what}: a must sort before b`);
+    if (k && !(routes[k - 1].a < r.a || (routes[k - 1].a === r.a && routes[k - 1].b < r.b))) err(`${what}: routes not sorted / duplicate`);
+    if (!["ferry", "boat"].includes(r.kind)) err(`${what}: kind ${r.kind}`);
+    const v = r.vol || {}, ks = Object.keys(v);
+    if (!ks.length || ks.some((x) => x !== r.a && x !== r.b)) err(`${what}: vol keys ${ks}`);
+    if (r.kind === "ferry" && ks.length !== 2) err(`${what}: a ferry lists both directions`);
+    for (const x of ks) if (!(v[x] === null || (typeof v[x] === "number" && Number.isFinite(v[x]) && v[x] > 0))) err(`${what}: vol ${x} = ${v[x]}`);
+    if (ks.some((x) => typeof v[x] === "number") && !(typeof r.volSource === "string" && r.volSource)) err(`${what}: volSource missing`);
+    if ("estimate" in r && !(r.estimate === true && typeof r.volSource === "string")) err(`${what}: estimate must be true and sit beside a volSource`);
+    for (const p of [r.portA, r.portB]) if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite)) err(`${what}: bad port`);
+    if (typeof r.source !== "string" || !r.source) err(`${what}: source missing`);
+  });
+  const nk = (k) => routes.filter((r) => r.kind === k).length;
+  console.log(`\nsea routes: ${routes.length} (${nk("ferry")} ferry, ${nk("boat")} boat; ${routes.filter((r) => Object.keys(r.vol || {}).length === 1).length} one-way; ` +
+    `${routes.filter((r) => Object.values(r.vol || {}).some((x) => typeof x === "number")).length} with a sourced volume, ` +
+    `${routes.filter((r) => r.estimate === true).length} of them design estimates not re-checked)`);
+} else warn("data/sea.json missing");
 
 console.log(`\n${warns.length} warnings:`);
 warns.forEach((w) => console.log("  W " + w));

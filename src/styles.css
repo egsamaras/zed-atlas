@@ -66,6 +66,11 @@
      zombies aboard (hollow-square head, flash at the gate) and zombies held on landing (the ×). */
   --fx-zombie-flight: var(--zombie);
   --fx-held: var(--cleared);
+  /* Sea crossings (realism package 3): a blue-green slate, far from vermilion for every colour-vision type
+     (ΔE76 ≥ 61 against --zombie under deuteranopia, protanopia and tritanopia), and no purple. */
+  --fx-sea: #2b7a8c;
+  /* Small countries' dots: untouched land, a shade darker so a 2 px dot still reads on the ocean. */
+  --land-dot: color-mix(in srgb, var(--land) 70%, var(--ink-2));
 
   --font-ui: Archivo, "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --font-news: Newsreader, Georgia, "Times New Roman", serif;
@@ -104,6 +109,7 @@
     --zombie-text: #ee5d2b;
     --human-text: #4697e4;
     --removed-text: #958f82;
+    --fx-sea: #5fb0bf;
   }
 }
 
@@ -134,6 +140,7 @@
   --zombie-text: #ee5d2b;
   --human-text: #4697e4;
   --removed-text: #958f82;
+  --fx-sea: #5fb0bf;
 }
 
 /* ---------- 2. Base ------------------------------------------------------ */
@@ -222,12 +229,12 @@ button.link {
 button.link:hover { background: none; text-decoration-color: currentColor; }
 
 /* Close (×) buttons */
-#cp-close, #ec-close, #setup-close, #demo-dismiss {
+#cp-close, #ec-close, #setup-close, #demo-dismiss, #guide-close {
   width: var(--tap); padding: 0; flex: none;
   font-size: 20px; font-weight: 400; line-height: 1;
   background: transparent; border-color: transparent;
 }
-#cp-close:hover, #ec-close:hover, #setup-close:hover { border-color: var(--ink); background: var(--surface-2); }
+#cp-close:hover, #ec-close:hover, #setup-close:hover, #guide-close:hover { border-color: var(--ink); background: var(--surface-2); }
 
 /* Form fields */
 input:not([type]), input[type="text"], input[type="search"], select {
@@ -369,9 +376,11 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
 }
 #btn-theme, #btn-help { width: var(--tap); padding: 0; }
 #btn-help { font-size: 15px; font-weight: 700; }
-#btn-setup[aria-expanded="true"], #btn-help[aria-expanded="true"] {
+#btn-setup[aria-expanded="true"], #btn-help[aria-expanded="true"], #btn-guide[aria-expanded="true"] {
   background: var(--ink); color: var(--surface); border-color: var(--ink);
 }
+/* "How it works" (realism package 3); under 480 px it reads "Guide" (its accessible name stays "How it works"). */
+#btn-guide .guide-short { display: none; }
 /* Fallback glyph if app.js leaves the theme button empty: a half-disc. */
 #btn-theme:empty::before {
   content: ""; width: 14px; height: 14px; border-radius: 50%;
@@ -537,6 +546,10 @@ path.country {
 /* Modifiers (form, not only colour). Order matters: selected wins. */
 .country.is-hidden, .swatch .is-hidden { stroke: var(--ink-2); stroke-dasharray: 1 2; }
 .swatch .is-hidden { fill: var(--land); }
+/* Denying (realism package 3): the government knows but has not said so. Dash-dot in the alarm text colour, apart
+   from the dotted undetected outline in pattern as well as hue (for colour-blind viewers and 1 px phone strokes). */
+.country.is-denying, .swatch .is-denying { stroke: var(--zombie-text); stroke-dasharray: 4 2 1 2; }
+.swatch .is-denying { fill: var(--land); }
 .country.is-hover { stroke: var(--ink); stroke-width: 1.25; stroke-dasharray: none; }
 .country.selected { stroke: var(--ink); stroke-width: 2; stroke-dasharray: none; }
 
@@ -555,11 +568,40 @@ path.country {
   fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3;
   vector-effect: non-scaling-stroke; pointer-events: none;
 }
+/* Denying: the dash-dot outline on a solid paper halo, above the sealed-border dashes. */
+.overlay-deny {
+  fill: none; stroke: var(--zombie-text); stroke-width: 1.5; stroke-dasharray: 4 2 1 2;
+  vector-effect: non-scaling-stroke; pointer-events: none;
+}
+.overlay-deny-halo {
+  fill: none; stroke: var(--surface); stroke-opacity: 0.8; stroke-width: 3.2;
+  vector-effect: non-scaling-stroke; pointer-events: none;
+}
 /* A paper edge under the dashes keeps them legible on the darkest fills. */
 .overlay-border-halo {
   fill: none; stroke: var(--surface); stroke-opacity: 0.7; stroke-width: 3; stroke-dasharray: 4 3;
   vector-effect: non-scaling-stroke; pointer-events: none;
 }
+
+/* Small countries (realism package 3): a dot each, with the same stage classes as a shape. The dot keeps a 1 px paper
+   edge; its group's rings stand in for a shape's outlines and overlays. No pointer events: app.js hit-tests them. */
+#map .points { pointer-events: none; }
+#map.on-dot { cursor: pointer; }
+#map circle.country.point, #map circle.country.point:is(.is-hidden, .is-denying, .is-hover, .selected, .cleared) {
+  stroke: var(--surface); stroke-width: 1; stroke-dasharray: none;
+  vector-effect: non-scaling-stroke;
+  transition: fill 0.3s linear;
+}
+#map circle.country.point.st-0, .swatch circle.point { fill: var(--land-dot); }
+.swatch circle.point { stroke: var(--surface); stroke-width: 1; }
+#map circle.country.point.is-collapsed { stroke: var(--st-5); stroke-width: 1.5; }
+.pt-ring, .pt-seal, .pt-sel, .pt-slash { display: none; fill: none; vector-effect: non-scaling-stroke; }
+.pt.is-hidden .pt-ring { display: inline; stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 1 2; }
+.pt.is-denying .pt-ring { display: inline; stroke: var(--zombie-text); stroke-width: 1; stroke-dasharray: 4 2 1 2; }
+.pt.is-sealed .pt-seal { display: inline; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 2; }
+.pt.selected .pt-sel { display: inline; stroke: var(--ink); stroke-width: 2; }
+.pt.is-hover:not(.selected) .pt-sel { display: inline; stroke: var(--ink); stroke-width: 1.25; }
+.pt.is-grounded .pt-slash { display: inline; stroke: var(--ink); stroke-width: 1; stroke-linecap: square; }
 
 /* Airports: muted dots; grounded = hollow ring + 45° slash. */
 .airport { fill: var(--muted); stroke: var(--surface); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
@@ -597,6 +639,8 @@ path.country {
   .legend-row { grid-template-columns: repeat(2, max-content); }
 }
 .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+/* A long key (the small countries' dot) spans the block, so it never widens a column over South America. */
+.legend-item--wide { grid-column: 1 / -1; }
 svg.swatch { display: block; flex: none; width: 16px; height: 10px; overflow: visible; }
 .swatch rect { stroke: var(--line-2); stroke-width: 0.5; }
 .swatch .arc, .swatch .flight-arc { fill: none; stroke: var(--zombie); stroke-width: 1.25; }
@@ -605,6 +649,8 @@ svg.swatch { display: block; flex: none; width: 16px; height: 10px; overflow: vi
 .swatch .arc-zhead { fill: var(--surface); stroke: var(--fx-zombie-flight); stroke-width: 1.4; }
 .swatch .arc-held { stroke: var(--fx-zombie-flight); opacity: 0.45; }
 .swatch .held-x { fill: none; stroke: var(--fx-held); stroke-width: 1.6; stroke-linecap: square; }
+.swatch .arc-sea { fill: none; stroke: var(--fx-sea); stroke-width: 1.3; stroke-dasharray: 2.6 1.8; }
+.swatch .arc-sea-head { fill: none; stroke: var(--fx-sea); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .legend-toggle { display: none; }
 /* A narrow map plate (tablet, small desktop) puts the key under the map. */
 @container map (max-width: 819px) {
@@ -646,6 +692,8 @@ svg.swatch { display: block; flex: none; width: 16px; height: 10px; overflow: vi
   font-size: 15px; line-height: 1.2; font-weight: 700; font-stretch: 87.5%;
 }
 #tooltip > .chip { margin-bottom: 6px; }
+/* A denying country: since when its officials have known. */
+.tt-note { margin: -2px 0 5px; font-size: 11.5px; font-weight: 600; color: var(--zombie-text); }
 .tt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 1px 0; }
 .tt-k { color: var(--ink-2); }
 .tt-v { font-weight: 600; text-align: right; }
@@ -1111,6 +1159,8 @@ svg.minibar { display: block; width: 56px; height: 8px; }
 .chip--clean { color: var(--ink-2); }
 .chip--hidden { color: var(--ink); border: 1px dashed var(--ink-2); }
 .chip--detected { color: var(--st-4); border-color: var(--st-4); background: var(--alarm-wash); }
+/* Denying: the alarm colour on a broken edge (realism package 3). */
+.chip--denying { color: var(--zombie-text); border: 1px dashed var(--zombie-text); background: var(--alarm-wash); }
 .chip--lockdown { color: var(--surface); background: var(--ink); border-color: var(--ink); }
 .chip--collapsed {
   color: var(--surface); border-color: var(--st-4);
@@ -1176,6 +1226,7 @@ svg.minibar { display: block; width: 56px; height: 8px; }
 svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: currentColor; overflow: visible; }
 .glyph-origin { color: var(--zombie-text); }
 .glyph-air, .glyph-land, .glyph-link { color: var(--ink-2); }
+.glyph-sea { color: var(--fx-sea); }
 #ec-close { position: absolute; top: 6px; right: 6px; }
 #endcard .actions { margin-top: 16px; }
 
@@ -1411,6 +1462,156 @@ svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: current
 .about-list dd, .about-note { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
 .about-note { margin-top: 8px; }
 .help-about .nw { white-space: nowrap; }
+.help-guide-row { margin-top: 12px; }
+#help-guide { font-weight: 700; color: var(--ink); }
+
+/* ---------- 18b. How it works (realism package 3) ------------------------
+   A full-viewport sheet that scrolls inside itself: a field manual with a sticky masthead, a section index and
+   one readable column. Engine numbers (.gv) are set in the UI face on a faint wash, so they read as data. */
+.guide {
+  position: fixed; inset: 0; z-index: 70;
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg);
+  scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
+}
+body.guide-open { overflow: hidden; }
+@starting-style { .guide { opacity: 0; } }
+.guide { transition: opacity 0.18s; }
+.guide-sheet {
+  width: min(100% - var(--gutter) * 2, 1120px);
+  margin: 0 auto;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 56px);
+}
+.guide-head {
+  position: sticky; top: 0; z-index: 2;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kicker close" "title close";
+  align-items: end; column-gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 0 10px;
+  background: var(--bg);
+  border-bottom: 3px double var(--ink);
+  box-shadow: 0 -40px 0 var(--bg);
+}
+.guide-head::before { content: ""; position: absolute; left: 0; right: 0; top: env(safe-area-inset-top, 0px); border-top: 6px solid var(--ink); }
+.guide-kicker {
+  grid-area: kicker; margin-top: 6px;
+  font-size: 11px; font-weight: 800; font-stretch: 75%; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--zombie-text);
+}
+#guide-title {
+  grid-area: title;
+  font-family: var(--font-news); font-size: 36px; line-height: 1.05; font-weight: 700; letter-spacing: -0.015em;
+}
+#guide-title:focus { outline: none; }
+#guide-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+#guide-close { grid-area: close; align-self: center; }
+.guide-cols { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0 44px; margin-top: 22px; }
+#guide-toc {
+  position: sticky; top: 112px; align-self: start;
+  display: flex; flex-direction: column;
+  border-left: 1px solid var(--line-2);
+}
+#guide-toc button {
+  justify-content: flex-start; min-height: 30px; margin-left: -1px; padding: 3px 0 3px 12px;
+  font-size: 12px; font-weight: 700; font-stretch: 87.5%; letter-spacing: 0.08em; text-transform: uppercase; text-align: left;
+  white-space: normal; color: var(--ink-2);
+  background: none; border: 0; border-left: 2px solid transparent;
+}
+#guide-toc button:hover { color: var(--ink); background: none; border-left-color: var(--zombie); }
+#guide-toc button[aria-current="true"] { color: var(--ink); border-left-color: var(--ink); }
+.nocase { text-transform: none; }
+#guide-body {
+  min-width: 0; max-width: 46rem;
+  font-family: var(--font-news); font-size: 17px; line-height: 1.55;
+  overflow-wrap: break-word;
+}
+#guide-body p, #guide-body .g-list, #guide-body .g-steps, #guide-body .g-ladder { margin: 0 0 12px; }
+.g-lede { padding: 10px 0 2px; font-style: italic; color: var(--ink-2); }
+.g-sec { padding: 18px 0 6px; border-top: 1px solid var(--ink); scroll-margin-top: 108px; }
+.g-sec:first-of-type { border-top-width: 2px; }
+.g-sec h3 {
+  display: flex; align-items: center; gap: 9px; margin-bottom: 12px;
+  font-family: var(--font-ui); font-size: 13px; line-height: 1.3; font-weight: 800; font-stretch: 87.5%;
+  letter-spacing: 0.14em; text-transform: uppercase;
+}
+.g-sec h3::before { content: ""; width: 8px; height: 8px; flex: none; background: var(--zombie); }
+.g-sec h3:focus { outline: none; }
+.g-sec h3:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.g-rule { padding: 12px 0 2px; border-top: 1px solid var(--line); }
+.g-rule:first-child { border-top: 0; padding-top: 0; }
+.g-rule h4 { margin: 0 0 6px; font-family: var(--font-news); font-size: 20px; line-height: 1.2; font-weight: 700; }
+.g-list { padding-left: 1.1em; list-style: square; }
+.g-list > li { margin: 0 0 6px; padding-left: 2px; }
+.g-list > li::marker { color: var(--zombie); }
+.g-steps { padding-left: 0; list-style: none; counter-reset: gstep; }
+.g-steps > li { position: relative; margin: 0 0 7px; padding-left: 2.2em; counter-increment: gstep; }
+.g-steps > li::before {
+  content: counter(gstep); position: absolute; left: 0; top: 0.18em;
+  display: grid; place-items: center; width: 1.45em; height: 1.45em;
+  font-family: var(--font-ui); font-size: 0.72em; font-weight: 800; font-stretch: 75%;
+  color: var(--surface); background: var(--ink); border-radius: 50%;
+}
+.g-ladder { padding: 0; list-style: none; }
+.g-ladder > li { margin: 0 0 7px; padding-left: 0; }
+.g-ladder .chip { margin-right: 6px; vertical-align: 0.1em; }
+.gv, .gv-sample {
+  padding: 0 3px;
+  font-family: var(--font-ui); font-size: 0.86em; font-weight: 700; font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums; letter-spacing: 0;
+  color: var(--ink); background: var(--wash-2);
+  box-shadow: inset 0 -1px 0 var(--line-2);
+  white-space: nowrap;
+}
+/* Positioned, so the visually hidden header labels inside a wide table are clipped with it (their containing block
+   would otherwise be the sheet, which would then scroll sideways). A table wider than the column scrolls inside its
+   frame, with soft shadows at the edges that still have more to show (the shadows scroll, the paper covers stay). */
+.g-table-wrap {
+  position: relative; margin: 8px 0 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+  background:
+    linear-gradient(to right, var(--bg) 40%, color-mix(in srgb, var(--bg) 0%, transparent)) left center / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 40%, color-mix(in srgb, var(--bg) 0%, transparent)) right center / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, var(--shadow), transparent) left center / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, var(--shadow), transparent) right center / 10px 100% no-repeat scroll;
+}
+.g-table { width: 100%; border-collapse: collapse; font-family: var(--font-ui); font-size: 13px; line-height: 1.35; }
+.g-cap {
+  margin: 14px 0 0 !important;
+  font-family: var(--font-ui); font-size: 11px; line-height: 1.35; font-weight: 800; font-stretch: 87.5%;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2);
+}
+.g-cap + .g-table-wrap { margin-top: 4px; }
+.g-arrival tbody th, .g-held tbody th, .g-other tbody th { min-width: 10.5em; }
+.g-table th, .g-table td { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.g-table thead th {
+  font-size: 10.5px; font-weight: 800; font-stretch: 87.5%; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-2); border-bottom: 1px solid var(--ink); white-space: nowrap;
+}
+.g-table tbody th { font-weight: 600; }
+.g-num td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.g-strains td { text-align: right; padding-right: 14px; }
+.g-strains thead th:not(:first-child) { text-align: right; padding-right: 14px; }
+.g-strains .gv { background: none; box-shadow: none; padding: 0; font-size: 1em; }
+.g-unit { display: block; font-size: 11px; font-weight: 400; color: var(--ink-2); }
+.g-people td:first-child { width: 30px; padding-top: 8px; }
+.g-sw { display: block; }
+.g-sw rect { stroke: var(--line-2); stroke-width: 0.5; }
+.g-held tbody th { font-weight: 600; }
+.g-held { box-shadow: inset 3px 0 0 var(--fx-sea); }
+.g-held th:first-child, .g-held td:first-child { padding-left: 10px; }
+.g-other td:nth-child(2) { font-variant-numeric: tabular-nums; }
+.g-status {
+  display: inline-block; padding: 1px 5px 0;
+  font-size: 10px; font-weight: 800; font-stretch: 75%; letter-spacing: 0.12em; text-transform: uppercase;
+  border: 1px solid currentColor;
+}
+.g-status--pass { color: var(--cleared); }
+.g-status--fail { color: var(--zombie-text); }
+.g-stale {
+  padding: 8px 12px; font-family: var(--font-ui); font-size: 14px; font-weight: 600;
+  color: var(--zombie-text); background: var(--alarm-wash); border-left: 3px solid var(--zombie);
+}
+.g-small { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); }
+.g-small code { font-size: 11.5px; }
 
 /* ---------- 19. Body states --------------------------------------------- */
 body.is-playing .day-stamp::before { background: var(--zombie); animation: zed-blink 1.1s steps(2, jump-none) infinite; }
@@ -1538,6 +1739,8 @@ body.metric-humans #tile-humans .tile-label::before { box-shadow: 0 0 0 2px var(
   /* Small plate: thinner border dashes so sealed countries don't turn into ink smudges. */
   .overlay-border { stroke-width: 1; stroke-dasharray: 3 2; }
   .overlay-border-halo { stroke-width: 2.2; stroke-dasharray: 3 2; }
+  .overlay-deny { stroke-width: 1.1; }
+  .overlay-deny-halo { stroke-width: 2.4; }
 
   /* Seven region chips: 4 + 3 across two even rows. */
   #map-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 0; }
@@ -1637,6 +1840,21 @@ body.metric-humans #tile-humans .tile-label::before { box-shadow: 0 0 0 2px var(
   input:not([type]), input[type="text"], input[type="search"], select { font-size: 16px; }
 
   .popover { left: 16px; right: 16px; width: auto; }
+
+  /* How it works: a full-screen sheet with the index as a wrapping row of buttons under the masthead. */
+  .guide-head { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); }
+  #guide-title { font-size: 27px; }
+  .guide-cols { grid-template-columns: minmax(0, 1fr); margin-top: 10px; }
+  #guide-toc { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 0 0 12px; border-left: 0; }
+  #guide-toc button {
+    min-height: 36px; margin: 0; padding: 0 10px;
+    font-size: 11px; letter-spacing: 0.06em;
+    border: 1px solid var(--line-2);
+  }
+  #guide-toc button[aria-current="true"] { border-color: var(--line-2); }
+  #guide-body { font-size: 16px; line-height: 1.5; }
+  .g-sec { scroll-margin-top: 92px; }
+  .g-rule h4 { font-size: 18px; }
 }
 
 /* Narrow phones (360 px Android and below): a smaller wordmark so the tools never overlap it. */
@@ -1646,6 +1864,15 @@ body.metric-humans #tile-humans .tile-label::before { box-shadow: 0 0 0 2px var(
   .mast-tools { padding-left: 6px; gap: 3px; }
   #btn-setup { padding: 0 8px; }
   .day-stamp { padding: 3px 6px 2px; letter-spacing: 0.08em; }
+}
+/* Under 480 px the page tools take their own row under the brand (four of them no longer fit beside it), the brand
+   runs on one line, and "How it works" reads "Guide". */
+@media (max-width: 479px) {
+  #masthead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "tools" "headline"; }
+  .brand { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .mast-tools { justify-content: flex-start; padding-left: 0; }
+  #btn-guide .guide-long { display: none; }
+  #btn-guide .guide-short { display: inline; }
 }
 /* 340 px and below: the page tools take their own row under the brand, and the transport
    tightens so Play, Step, the speeds and Live still fit side by side. */

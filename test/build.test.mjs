@@ -6,12 +6,15 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { build, CDN_SCRIPTS, PREVIEW_HEAD, PREVIEW_TAIL, MAX_BYTES, TITLE } from '../build.mjs';
+import { createHash } from 'node:crypto';
+import { build, CDN_SCRIPTS, PREVIEW_HEAD, PREVIEW_TAIL, MAX_BYTES, TITLE, INLINE_SCRIPTS, ZREALISM_ROWS, REALISM_MAX_BYTES } from '../build.mjs';
+import { buildZData, zdataHash } from '../tools/zdata.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FONT_URL =
   'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400&display=swap';
 const LS = String.fromCharCode(0x2028);
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 /** Inline (src-less) script bodies, in document order. */
 const inlineScripts = (html) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
@@ -41,24 +44,91 @@ test('real build: fragment, preview and contract', async (t) => {
   });
 
   await t.test('no stray </script inside inlined content', () => {
-    // 2 CDN scripts + ZDATA + SIM + APP, and not one more closing tag.
-    assert.equal((html.match(/<\/script/gi) || []).length, CDN_SCRIPTS.length + 3);
+    // 2 CDN scripts + ZDATA + REALISM + SIM + APP, and not one more closing tag.
+    assert.equal(INLINE_SCRIPTS, 4);
+    assert.equal((html.match(/<\/script/gi) || []).length, CDN_SCRIPTS.length + INLINE_SCRIPTS);
     const bodies = inlineScripts(html);
-    assert.equal(bodies.length, 3);
+    assert.equal(bodies.length, INLINE_SCRIPTS);
     for (const body of bodies) {
       assert.doesNotMatch(body, /<\/script/i);
       assert.doesNotMatch(body, /<!--/);
       assert.doesNotThrow(() => new vm.Script(body), 'inlined script compiles (not truncated)');
     }
-    // ZDATA and sim.js evaluate to the real objects.
+    // ZDATA, the realism scores and sim.js evaluate to the real objects.
     const ctx = vm.createContext({});
     ctx.window = ctx; ctx.self = ctx;
     vm.runInContext(bodies[0], ctx);
-    assert.equal(ctx.ZDATA.countries.length, 177);
+    // Realism package 3: 177 map rows plus the 27 small countries.
+    assert.equal(ctx.ZDATA.countries.length, 204);
+    assert.equal(ctx.ZDATA.countries.filter((c) => c.point).length, 27);
     assert.ok(Array.isArray(ctx.ZDATA.airports) && ctx.ZDATA.airports.length > 300);
     vm.runInContext(bodies[1], ctx);
+    assert.ok(ctx.ZREALISM === null || typeof ctx.ZREALISM === 'object');
+    vm.runInContext(bodies[2], ctx);
     assert.equal(typeof ctx.ZSim, 'object');
-    assert.equal(ctx.ZSim.VERSION, '2');
+    assert.equal(ctx.ZSim.VERSION, '3');
+  });
+
+  // U-1 (SPEC §11.11): the guide's hooks, the realism scores and their staleness, the formula facts, the help credits.
+  await t.test('U-1: guide DOM ids exist exactly once', () => {
+    const markup = markupOnly(html);
+    for (const id of ['btn-guide', 'guide', 'guide-title', 'guide-close', 'guide-toc', 'guide-body', 'help-guide', 'standfirst-n']) {
+      assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
+    }
+    assert.match(markup, /<div id="guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>/);
+    assert.match(markup, /<button id="btn-guide" aria-expanded="false" aria-controls="guide" aria-label="How it works"/);
+    // The masthead's first tool is "How it works".
+    const tools = markup.slice(markup.indexOf('class="mast-tools"'));
+    assert.ok(tools.indexOf('id="btn-guide"') < tools.indexOf('id="btn-setup"'));
+  });
+
+  await t.test('U-1: window.ZREALISM is valid JSON (or null), under 16 KB, with scores only', async () => {
+    const m = html.match(/<script>window\.ZREALISM=([\s\S]*?);<\/script>/);
+    assert.ok(m, '<!--@REALISM--> replaced');
+    assert.ok(Buffer.byteLength(m[1], 'utf8') <= REALISM_MAX_BYTES, `${m[1].length} bytes`);
+    const Z = JSON.parse(m[1]);
+    if (Z === null) return;
+    assert.equal(Z.version, 1);
+    assert.equal(Z.source, 'tools/realism-v5.json');
+    assert.deepEqual(Z.rows.map((r) => r.id), ZREALISM_ROWS.filter((id) => Z.rows.some((r) => r.id === id)));
+    for (const r of Z.rows) {
+      assert.deepEqual(Object.keys(r).filter((k) => !['id', 'label', 'value', 'display', 'target', 'status', 'heldOut', 'rhoDist', 'rhoPax', 'ci90', 'n'].includes(k)), [], r.id);
+    }
+    // No reference dates are inlined: nothing that looks like a date, and no per-country arrays.
+    assert.doesNotMatch(m[1], /\d{4}-\d{2}-\d{2}/);
+    assert.ok(Z.rows.every((r) => !Array.isArray(r.value)));
+    // Held-out rows carry no target.
+    for (const r of Z.rows.filter((x) => x.id.startsWith('heldout.'))) { assert.equal(r.heldOut, true); assert.equal(r.target, null); }
+  });
+
+  await t.test('U-1: ZREALISM.stale is true exactly when the engine or the ZDATA differ from the scores file', async () => {
+    const m = html.match(/<script>window\.ZREALISM=([\s\S]*?);<\/script>/);
+    const Z = JSON.parse(m[1]);
+    let file = null;
+    try { file = JSON.parse(await readFile(path.join(ROOT, 'tools', 'realism-v5.json'), 'utf8')); } catch (e) { file = null; }
+    if (!file) { assert.equal(Z, null); return; }
+    const simSha = sha256(await readFile(path.join(ROOT, 'src', 'sim.js')));
+    const zd = zdataHash(await buildZData({ root: ROOT, quiet: true }));
+    const want = file.engine.simSha256 !== simSha || file.engine.zdataSha256 !== zd;
+    assert.equal(Z.stale, want, `sim ${simSha.slice(0, 8)} vs ${String(file.engine.simSha256).slice(0, 8)}, zdata ${zd.slice(0, 8)} vs ${String(file.engine.zdataSha256).slice(0, 8)}`);
+    assert.equal(Z.simSha256, file.engine.simSha256);
+    assert.equal(Z.zdataSha256, file.engine.zdataSha256);
+  });
+
+  await t.test('U-1: every GUIDE_FORMULA_FACTS expression appears verbatim in src/sim.js', async () => {
+    const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+    const sim = await readFile(path.join(ROOT, 'src', 'sim.js'), 'utf8');
+    const block = app.slice(app.indexOf('const GUIDE_FORMULA_FACTS'), app.indexOf('});', app.indexOf('const GUIDE_FORMULA_FACTS')));
+    const facts = [...block.matchAll(/(\w+): \{ text: '([^']+)', expr: '([^']+)' \}/g)].map((x) => ({ id: x[1], text: x[2], expr: x[3] }));
+    assert.deepEqual(facts.map((f) => f.id), ['closeLag', 'lockLag', 'airKeep', 'borderStop', 'collapseAt', 'substeps']);
+    for (const f of facts) assert.ok(sim.includes(f.expr), `${f.id}: "${f.expr}" is no longer in src/sim.js; update the guide's "${f.text}"`);
+  });
+
+  await t.test('U-1: the help credits the held-out references and their licence', () => {
+    const help = markupOnly(html).match(/<div id="help"[\s\S]*?<div id="guide"/)[0].replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+    for (const w of ['SARS 2003', "WHO's table of probable cases", 'Our World in Data', 'CC BY-NC-SA 3.0 IGO', 'How the simulation works']) {
+      assert.ok(help.includes(w), `help mentions "${w}"`);
+    }
   });
 
   await t.test('pinned CDN scripts are present, before the inlined scripts', () => {
@@ -95,15 +165,16 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.equal(res.bytes, bytes);
   });
 
-  await t.test('order: styles, skeleton, CDN scripts, ZDATA, SIM, APP', () => {
+  await t.test('order: styles, skeleton, CDN scripts, ZDATA, REALISM, SIM, APP', () => {
     const iStyle = html.indexOf('<style>');
     const iSkip = html.indexOf('class="skip-link"');
     const iLive = html.indexOf('id="live"');
     const iD3 = html.indexOf(CDN_SCRIPTS[0]);
     const iTopo = html.indexOf(CDN_SCRIPTS[1]);
-    const [iZ, iS, iA] = [...html.matchAll(/<script>/g)].map((m) => m.index);
-    assert.ok(iStyle < iSkip && iSkip < iLive && iLive < iD3 && iD3 < iTopo && iTopo < iZ && iZ < iS && iS < iA);
+    const [iZ, iR, iS, iA] = [...html.matchAll(/<script>/g)].map((m) => m.index);
+    assert.ok(iStyle < iSkip && iSkip < iLive && iLive < iD3 && iD3 < iTopo && iTopo < iZ && iZ < iR && iR < iS && iS < iA);
     assert.ok(html.slice(iZ, iZ + 30).startsWith('<script>window.ZDATA='));
+    assert.ok(html.slice(iR, iR + 30).startsWith('<script>window.ZREALISM='));
   });
 
   await t.test('DOM skeleton (SPEC §5.3) is intact', () => {
@@ -187,15 +258,16 @@ test('escaping: hostile script and data contents round-trip exactly', async (t) 
   await build({ root, outFile, zdata, quiet: true });
   const html = await readFile(outFile, 'utf8');
 
-  assert.equal((html.match(/<\/script/gi) || []).length, CDN_SCRIPTS.length + 3);
+  assert.equal((html.match(/<\/script/gi) || []).length, CDN_SCRIPTS.length + INLINE_SCRIPTS);
   const bodies = inlineScripts(html);
-  assert.equal(bodies.length, 3);
+  assert.equal(bodies.length, INLINE_SCRIPTS);
   assert.ok(!html.includes(LS), 'U+2028 escaped');
 
   const ctx = vm.createContext({});
   ctx.window = ctx; ctx.self = ctx;
   for (const b of bodies) vm.runInContext(b, ctx);
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.ZDATA)), zdata);
+  assert.equal(ctx.ZREALISM, null, 'no scores file in the fixture root');
   assert.equal(ctx.SIM_S, '</script><script>self.PWNED=1</script>');
   assert.equal(ctx.PWNED, undefined);
   assert.equal(ctx.SIM_C, '<!--<script>');
@@ -227,4 +299,57 @@ test('failure: document-level tags in the template fail the build', async (t) =>
 test('failure: output over the size limit fails the build', async (t) => {
   const root = await fixtureRoot(t);
   await assert.rejects(build({ root, zdata: { big: 'x'.repeat(4096) }, maxBytes: 2048, quiet: true }), /limit/);
+});
+
+// ---------------------------------------------------------------------------
+// 3. The realism scores (SPEC §11.10.2): staleness, the 16 KB limit, the placeholder's place.
+// ---------------------------------------------------------------------------
+async function realismRoot(t, engine, rows) {
+  const root = await fixtureRoot(t);
+  await mkdir(path.join(root, 'tools'), { recursive: true });
+  await writeFile(path.join(root, 'tools', 'realism-v5.json'), JSON.stringify({ engine, rows }));
+  return root;
+}
+const ZFIX = { version: 4, countries: [{ key: '001', name: 'Testland' }], builtAt: 'now' };
+const fixtureRows = () => ZREALISM_ROWS.map((id) => ({ id, label: id, value: 0.5, display: '0.5', target: '≥ 0.4', status: 'PASS', keys: ['A', 'B'], real: [1, 2] }));
+const zrealismOf = async (root) => {
+  const html = await readFile(path.join(root, 'dist', 'index.html'), 'utf8');
+  return JSON.parse(html.match(/<script>window\.ZREALISM=([\s\S]*?);<\/script>/)[1]);
+};
+
+test('realism: fresh when both hashes match, stale when either differs', async (t) => {
+  const simSrc = 'self.ZSim={VERSION:"1"};';
+  const engine = { zsimVersion: '3', simSha256: sha256(Buffer.from(simSrc)), zdataSha256: zdataHash(ZFIX) };
+  const fresh = await realismRoot(t, engine, fixtureRows());
+  await build({ root: fresh, zdata: ZFIX, quiet: true });
+  const Z = await zrealismOf(fresh);
+  assert.equal(Z.stale, false);
+  assert.equal(Z.rows.length, ZREALISM_ROWS.length);
+  assert.ok(Z.rows.every((r) => !('keys' in r) && !('real' in r)), 'per-country arrays are not inlined');
+  // builtAt does not count.
+  await build({ root: fresh, zdata: Object.assign({}, ZFIX, { builtAt: 'later' }), quiet: true });
+  assert.equal((await zrealismOf(fresh)).stale, false);
+  // Another engine, or other data: stale.
+  const staleSim = await realismRoot(t, Object.assign({}, engine, { simSha256: 'x'.repeat(64) }), fixtureRows());
+  await build({ root: staleSim, zdata: ZFIX, quiet: true });
+  assert.equal((await zrealismOf(staleSim)).stale, true);
+  const staleData = await realismRoot(t, engine, fixtureRows());
+  await build({ root: staleData, zdata: Object.assign({}, ZFIX, { version: 5 }), quiet: true });
+  assert.equal((await zrealismOf(staleData)).stale, true);
+  const noHash = await realismRoot(t, { zsimVersion: '3' }, fixtureRows());
+  await build({ root: noHash, zdata: ZFIX, quiet: true });
+  assert.equal((await zrealismOf(noHash)).stale, true);
+});
+
+test('realism: scores over 16 KB fail the build', async (t) => {
+  const rows = fixtureRows().map((r) => Object.assign(r, { label: 'x'.repeat(1200) }));
+  const root = await realismRoot(t, { simSha256: 'a', zdataSha256: 'b' }, rows);
+  await assert.rejects(build({ root, zdata: ZFIX, quiet: true }), /16 KB/);
+});
+
+test('failure: <!--@REALISM--> before <!--@ZDATA--> fails the build', async (t) => {
+  const base = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8');
+  const tpl = base.replace('<!--@REALISM-->\n', '').replace('<!--@ZDATA-->', '<!--@REALISM--><!--@ZDATA-->');
+  const root = await fixtureRoot(t, { template: tpl });
+  await assert.rejects(build({ root, zdata: {}, quiet: true }), /REALISM/);
 });

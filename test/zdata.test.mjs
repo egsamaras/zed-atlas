@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
-import { buildZData, offMainBorders, OVERSEAS_KM, BORDER_ALLOW, THE_ISO3, INTL_SHARE, BORDER_CLASSES, checkClosedClass } from "../tools/zdata.mjs";
+import { buildZData, offMainBorders, OVERSEAS_KM, BORDER_ALLOW, THE_ISO3, INTL_SHARE, BORDER_CLASSES, checkClosedClass, zdataHash, SEA_KINDS } from "../tools/zdata.mjs";
 import { buildBorders, formatBorders } from "../tools/borders.mjs";
+import { buildP3Fixture, FIXTURE_POINTS } from "./p3-fixture.mjs";
 
 const ZSim = createRequire(import.meta.url)("../src/sim.js");
 
@@ -21,10 +22,13 @@ const byIso = new Map(zdata.countries.map((c) => [c.iso3, c]));
 
 const world = ZSim.createWorld(zdata);
 
+// Point countries (realism package 3): rows of data/countries.json with `point: true`, merged after the 177 geometries.
+const NPT = zdata.countries.filter((c) => c.point === true).length;
+
 test("shape: version, topo, builtAt, JSON-serialisable; no air block (the engine builds the network)", () => {
-  assert.equal(zdata.version, 3);
+  assert.equal(zdata.version, 4);
   assert.ok(!("air" in zdata), "ZDATA.air is gone: createWorld builds the air network");
-  assert.ok(Array.isArray(zdata.borders) && Array.isArray(zdata.closedBorders));
+  assert.ok(Array.isArray(zdata.borders) && Array.isArray(zdata.closedBorders) && Array.isArray(zdata.sea));
   const bytes = JSON.stringify(zdata).length;
   assert.ok(bytes < 400e3, `ZDATA ${bytes} bytes`);
   assert.ok(zdata.topo && zdata.topo.objects && zdata.topo.objects.countries);
@@ -33,18 +37,27 @@ test("shape: version, topo, builtAt, JSON-serialisable; no air block (the engine
   assert.equal(round.countries.length, zdata.countries.length);
 });
 
-test("1. geometry order is kept: 177 countries, countries[i].key === key of geometry i", () => {
-  assert.equal(zdata.countries.length, 177);
+test("1. geometry order is kept: 177 geometries are countries 0-176, countries[i].key === key of geometry i; point countries follow", () => {
+  assert.equal(zdata.countries.length, 177 + NPT);
   assert.equal(geoms.length, 177);
   zdata.countries.forEach((c, i) => {
-    assert.equal(c.key, keyOf(geoms[i]), `country ${i}`);
     assert.equal(c.index, i);
-    assert.equal(c.shortName, geoms[i].properties.name);
+    if (i < 177) {
+      assert.equal(c.key, keyOf(geoms[i]), `country ${i}`);
+      assert.equal(c.shortName, geoms[i].properties.name);
+      assert.ok(!("point" in c), `${c.key} is not a point country`);
+    } else {
+      assert.equal(c.point, true, `${c.key} is a point country`);
+      assert.equal(c.shortName, c.name);
+      if (i > 177) assert.ok(zdata.countries[i - 1].key < c.key, "point countries sorted by key");
+    }
+    for (const f of ["src", "landBorders"]) assert.ok(!(f in c), `${c.key}.${f} stays in data/countries.json`);
   });
 });
 
-test("2. 175 countries are inhabited (Antarctica and Fr. S. Antarctic Lands are not)", () => {
-  assert.equal(zdata.countries.filter((c) => c.inhabited).length, 175);
+test("2. 175 mapped countries are inhabited (Antarctica and Fr. S. Antarctic Lands are not), and every point country", () => {
+  assert.equal(zdata.countries.filter((c) => c.inhabited).length, 175 + NPT);
+  assert.equal(zdata.countries.filter((c) => c.inhabited && !c.point).length, 175);
   assert.equal(byKey.get("010").inhabited, false);
   assert.equal(byKey.get("260").inhabited, false);
 });
@@ -84,6 +97,9 @@ test("4. centroids are in range; France's centroid is in Europe", () => {
   const fra = byIso.get("FRA").centroid;
   assert.ok(fra[0] > -5 && fra[0] < 10, `France lon ${fra[0]}`);
   assert.ok(fra[1] > 40 && fra[1] < 52, `France lat ${fra[1]}`);
+  // a point country's centroid is its capital, rounded to 3 decimals
+  for (const c of zdata.countries) if (c.point)
+    assert.deepEqual(c.centroid, [Math.round(c.capital.lon * 1000) / 1000, Math.round(c.capital.lat * 1000) / 1000], c.iso3);
 });
 
 test("5. airports: valid keys and country indices, sorted by paxM; every flying country has one", () => {
@@ -309,7 +325,9 @@ test("7. overseas-territory borders: France no longer borders Brazil or Suriname
 test("8. articles: every country has a boolean `the`, set for the documented names only", () => {
   for (const c of zdata.countries) assert.equal(typeof c.the, "boolean", `${c.key}.the`);
   const withThe = zdata.countries.filter((c) => c.the).map((c) => c.iso3).sort();
-  assert.deepEqual(withThe, [...THE_ISO3].sort());
+  // MDV and MHL (the Maldives, the Marshall Islands) are point countries: listed once the package-3 rows exist
+  assert.deepEqual(withThe, [...THE_ISO3].filter((iso) => byIso.has(iso)).sort());
+  assert.ok(THE_ISO3.includes("MDV") && THE_ISO3.includes("MHL"));
   const names = zdata.countries.filter((c) => c.the).map((c) => c.name);
   for (const n of ["United States", "United Kingdom", "Netherlands", "Philippines", "Central African Republic",
     "Democratic Republic of the Congo", "Republic of the Congo", "Dominican Republic", "Bahamas", "Gambia",
@@ -363,7 +381,7 @@ test("P2. ZDATA v3 without the new border fields: still builds, the fields are a
   const strip = { ...rawBorders, pairs: rawBorders.pairs.map(({ a, b, popA, popB }) => ({ a, b, popA, popB })) };
   const z = withBorders(strip, (dir) => buildZData({ root: dir, quiet: true }));
   return z.then((zd) => {
-    assert.equal(zd.version, 3);
+    assert.equal(zd.version, 4);
     assert.equal(zd.borders.length, zdata.borders.length);
     for (const b of zd.borders) for (const f of P2_FIELDS) assert.ok(!(f in b), `${b.a}-${b.b} has ${f}`);
     assert.deepEqual(zd.closedBorders, zdata.closedBorders);
@@ -391,4 +409,116 @@ test("P2. the closed-class check throws on a mismatched fixture", async () => {
   // an unknown class is refused
   const bad = rawBorders.pairs.map((p, j) => (j === 0 ? { ...p, cls: "porous" } : p));
   await assert.rejects(withBorders({ ...rawBorders, pairs: bad }, (dir) => buildZData({ root: dir, quiet: true })), /cls porous/);
+});
+
+// ------------------------------------------------------------------ realism package 3 (SPEC §11.5.7, §11.4.1, §11.11 P3-9)
+test("P3-9a. ZDATA v4 on a fixture: point countries merged after the geometries, symmetric neighbours and links, sea rows", async () => {
+  const fx = await buildP3Fixture(root);
+  const base = await buildP3Fixture(root, { points: false, sea: false });
+  assert.equal(fx.version, 4);
+  assert.equal(fx.topo.objects.countries.geometries.length, 177, "the topo is unchanged");
+  const pts = fx.countries.slice(177);
+  assert.deepEqual(pts.map((c) => c.iso3), ["HKG", "MLT", "MCO", "SGP"], "key order: 344, 470, 492, 702");
+  assert.deepEqual(fx.countries.slice(0, 177).map((c) => c.key), base.countries.map((c) => c.key));
+  const by = new Map(fx.countries.map((c) => [c.iso3, c]));
+  for (const c of pts) {
+    const src = FIXTURE_POINTS.find((p) => p.iso3 === c.iso3);
+    assert.equal(c.point, true); assert.equal(c.inhabited, true); assert.equal(c.shortName, c.name);
+    assert.deepEqual(c.centroid, [Math.round(src.capital.lon * 1000) / 1000, Math.round(src.capital.lat * 1000) / 1000]);
+    for (const f of ["src", "landBorders"]) assert.ok(!(f in c), f);
+    for (const f of ["pop", "govIndex", "healthIndex", "milIndex", "airPaxM"]) assert.equal(c[f], src[f], `${c.iso3}.${f}`);
+  }
+  // neighbours: a point country's landBorders, symmetrised and sorted by index; links from extraLinks
+  assert.deepEqual(by.get("HKG").neighbors, [by.get("CHN").key]);
+  assert.ok(by.get("CHN").neighbors.includes("344") && by.get("CHN").neighbors.at(-1) === "344");
+  assert.deepEqual(by.get("MCO").neighbors, ["250"]);
+  assert.ok(by.get("FRA").neighbors.includes("492"));
+  assert.deepEqual(by.get("SGP").links, ["458"]); assert.ok(by.get("MYS").links.includes("702"));
+  assert.deepEqual(by.get("MLT").neighbors, []); assert.deepEqual(by.get("MLT").links, []);
+  for (const c of fx.countries) for (const f of ["neighbors", "links"]) {
+    const idx = c[f].map((k) => fx.countries.find((o) => o.key === k).index);
+    assert.deepEqual(idx, [...idx].sort((a, b) => a - b), `${c.iso3}.${f} sorted`);
+    for (const k of c[f]) assert.ok(fx.countries.find((o) => o.key === k)[f].includes(c.key), `${c.iso3}.${f} -> ${k} symmetric`);
+  }
+  // airports re-keyed to the point countries
+  const apt = (iata) => fx.airports.find((a) => a.iata === iata);
+  assert.equal(fx.countries[apt("SIN").country].iso3, "SGP");
+  assert.equal(fx.countries[apt("HKG").country].iso3, "HKG");
+  assert.equal(fx.countries[apt("MLA").country].iso3, "MLT");
+  assert.deepEqual(by.get("MCO").airports, [], "Monaco has no airport (and no virtual one: airPaxM 0)");
+  // the point border pairs pass through like any land pair
+  assert.ok(fx.borders.some((b) => b.a === by.get("CHN").key && b.b === "344" && b.cls === "normal" && b.lenKm === 33));
+  // sea rows: country keys, a before b by index, sorted; vol and ports swap when the index order differs from iso3
+  assert.deepEqual(fx.sea.map((r) => [fx.countries.find((c) => c.key === r.a).iso3, fx.countries.find((c) => c.key === r.b).iso3]),
+    [["USA", "CUB"], ["IDN", "SGP"], ["IND", "LKA"], ["ITA", "MLT"]]);
+  const cu = fx.sea[0];
+  assert.deepEqual({ kind: cu.kind, vol: cu.vol, portA: cu.portA, portB: cu.portB }, { kind: "boat", vol: [0, 3], portA: [-81.8, 24.56], portB: [-82.36, 23.14] });
+  assert.deepEqual(fx.sea[1].vol, [null, null]); assert.deepEqual(fx.sea[2].vol, [20, 20]); assert.deepEqual(fx.sea[3].vol, [480, 480]);
+  for (const r of fx.sea) {
+    assert.ok(fx.countries.find((c) => c.key === r.a).index < fx.countries.find((c) => c.key === r.b).index);
+    assert.deepEqual(Object.keys(r), ["a", "b", "kind", "name", "vol", "portA", "portB"]);
+  }
+  // unchanged polygon couplings: every land and link edge between the 175 mapped countries, and the normalisers
+  const w = ZSim.createWorld(fx), w0 = ZSim.createWorld(base);
+  ZSim.createWorld(zdata);
+  assert.equal(w.borderScale, w0.borderScale); assert.equal(w.proxyK, w0.proxyK); assert.equal(w.zLenNorm, w0.zLenNorm);
+  let n = 0;
+  for (let i = 0; i < 177; i++) for (let e0 = w0.landFrom[i]; e0 < w0.landFrom[i + 1]; e0++) {
+    const j = w0.landTo[e0];
+    let e = -1;
+    for (let f = w.landFrom[i]; f < w.landFrom[i + 1]; f++) if (w.landTo[f] === j) e = f;
+    for (const f of ["landIsLink", "landShare", "landMult", "landB", "landShareE", "landShareZ", "landClass"]) assert.equal(w[f][e], w0[f][e0], `${i}-${j} ${f}`);
+    n++;
+  }
+  assert.equal(n, w0.landTo.length);
+  // zdataHash: sha256 hex of the ZDATA without builtAt
+  assert.match(zdataHash(fx), /^[0-9a-f]{64}$/);
+  assert.equal(zdataHash(fx), zdataHash({ ...fx, builtAt: "x" }));
+  assert.notEqual(zdataHash(fx), zdataHash(base));
+});
+
+test("P3-9a. ZDATA v4 refuses bad point rows and bad sea routes", async () => {
+  const fails = (edit, re) => assert.rejects(buildP3Fixture(root, { edit }), re);
+  await fails((f) => { f.countries.find((c) => c.iso3 === "FRA").point = true; }, /marked point but has a geometry/);
+  await fails((f) => { f.countries.find((c) => c.iso3 === "MCO").landBorders = ["999"]; }, /borders unknown country 999/);
+  await fails((f) => { f.countries.find((c) => c.iso3 === "MCO").landBorders = ["010"]; }, /two inhabited countries/);
+  await fails((f) => { f.countries.find((c) => c.iso3 === "SGP").capital = null; }, /capital/);
+  await fails((f) => { f.sea.routes.push({ a: "BRA", b: "PRY", kind: "boat", name: "x", vol: { BRA: 5 } }); }, /land neighbours without alsoLand/);
+  await fails((f) => { f.sea.routes.push({ a: "ESP", b: "MAR", kind: "ferry", name: "x", vol: { ESP: null, MAR: null } }); }, /duplicates a fixed link/);
+  await fails((f) => { f.sea.routes.push({ a: "AGO", b: "BRA", kind: "raft", name: "x", vol: { AGO: 5 } }); }, /kind raft/);
+  await fails((f) => { f.sea.routes.push({ a: "AGO", b: "BRA", kind: "boat", name: "x", vol: { NGA: 5 } }); }, /volume for NGA/);
+  await fails((f) => { f.sea.routes.push({ a: "AGO", b: "BRA", kind: "boat", name: "x", vol: { AGO: -1 } }); }, /volume -1/);
+  await fails((f) => { f.sea.routes.push({ a: "AGO", b: "BRA", kind: "ferry", name: "x", vol: { AGO: 5 } }); }, /ferry without both directions/);
+  await fails((f) => { f.sea.routes.push({ a: "AGO", b: "BRA", kind: "boat", name: "x", vol: {} }); }, /no documented direction/);
+  await fails((f) => { f.sea.routes.push({ ...f.sea.routes[0] }); }, /listed twice/);
+  await fails((f) => { f.sea.routes.push({ a: "AGO", b: "XXX", kind: "boat", name: "x", vol: { AGO: 1 } }); }, /unknown country/);
+  // alsoLand allows a separate sea corridor between land neighbours
+  const ok = await buildP3Fixture(root, { edit: (f) => { f.sea.routes.push({ a: "GRC", b: "TUR", kind: "ferry", name: "Aegean", vol: { GRC: null, TUR: null }, alsoLand: true }); } });
+  assert.ok(ok.sea.some((r) => r.name === "Aegean" && !("alsoLand" in r)));
+  // without data/sea.json: no routes
+  const none = await buildP3Fixture(root, { sea: false });
+  assert.deepEqual(none.sea, []);
+  assert.deepEqual(SEA_KINDS, ["ferry", "boat"]);
+});
+
+const rawSea = existsSync(resolve(root, "data/sea.json")) ? JSON.parse(readFileSync(resolve(root, "data/sea.json"), "utf8")) : null;
+test("P3-9b. the shipped data: 27 point countries, 41 sea routes, 319 border pairs",
+  { skip: !(NPT > 0 && rawSea) && "the package-3 data (point countries, data/sea.json) have not landed yet (Builder D)" }, () => {
+  assert.equal(NPT, 27);
+  assert.deepEqual(zdata.countries.slice(177).map((c) => c.iso3),
+    ["AND", "ATG", "BHR", "BRB", "CPV", "COM", "DMA", "KIR", "GRD", "HKG", "LIE", "MAC", "MDV", "MLT", "MUS", "MCO", "FSM", "MHL", "KNA", "LCA", "VCT", "SMR", "STP", "SYC", "SGP", "TON", "WSM"]);
+  assert.equal(zdata.sea.length, 41);
+  assert.equal(zdata.sea.filter((r) => r.kind === "ferry").length, 25);
+  assert.equal(zdata.sea.filter((r) => r.kind === "boat").length, 16);
+  assert.equal(zdata.sea.filter((r) => r.vol[0] === 0 || r.vol[1] === 0).length, 12);
+  assert.equal(zdata.borders.length, 319);
+  const open = zdata.borders.filter((b) => b.cls === "open").length;
+  assert.equal(open, 53);
+  const cls = [0, 0, 0, 0];
+  for (let e = 0; e < world.landTo.length; e++) if (!world.landIsLink[e]) cls[world.landClass[e]]++;
+  assert.deepEqual(cls.slice(1), [106, 34, 42], "open, restricted, closed directed edges");
+  // the polygon land pairs are those of package 2
+  const z4 = JSON.parse(readFileSync(resolve(root, "tools/baseline-v4/zdata.json"), "utf8"));
+  const pairs = new Set(z4.borders.map((b) => `${b.a}|${b.b}`));
+  for (const b of zdata.borders) if (!byKey.get(b.a).point && !byKey.get(b.b).point) assert.ok(pairs.has(`${b.a}|${b.b}`), `${b.a}-${b.b}`);
 });

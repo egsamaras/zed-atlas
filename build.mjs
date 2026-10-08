@@ -6,8 +6,14 @@
 //
 // build({root, outFile}) is exported for test/build.test.mjs; the file only runs
 // the build itself when invoked directly.
+//
+// Realism package 3 (SPEC §11.10.2): <!--@REALISM--> (after <!--@ZDATA-->) becomes
+// window.ZREALISM, the harness scores the "How it works" page shows: the rows of
+// ZREALISM_ROWS from tools/realism-v5.json, with the engine and ZDATA hashes they were
+// measured on. `stale` is true when src/sim.js or the ZDATA no longer match them.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,7 +21,22 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const TITLE = '<title>Zed Atlas</title>';
-export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'SIM', 'APP']);
+export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 'APP']);
+// Inline <script> elements in the output: ZDATA, REALISM, SIM, APP.
+export const INLINE_SCRIPTS = 4;
+
+// The realism scores the guide shows (SPEC §11.10.2): only scores, never reference dates.
+export const REALISM_FILE = 'tools/realism-v5.json';
+export const REALISM_MAX_BYTES = 16 * 1024;
+export const ZREALISM_ROWS = Object.freeze([
+  'covid.rho', 'covid.full', 'covid.baseDist', 'covid.basePax',
+  'h1n1.rho', 'h1n1.full', 'h1n1.baseDist', 'h1n1.basePax',
+  'heldout.sarsMap', 'heldout.sarsFull', 'heldout.sarsHK', 'heldout.mpoxMap', 'heldout.mpoxFull', 'heldout.mpoxNGA',
+  'climate.maeAll', 'borders.korPrk', 'borders.indChn', 'borders.usLand', 'flights.bitten1000',
+  'tail.brazil', 'tail.world',
+  'personalities.shambler', 'personalities.sprinter', 'personalities.lurker', 'personalities.revenant',
+  'demo.end',
+]);
 export const CDN_SCRIPTS = Object.freeze([
   '<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>',
   '<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>',
@@ -65,6 +86,57 @@ async function loadZData(root, quiet) {
   return buildZData({ root, quiet });
 }
 
+export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+
+// The ZDATA hash the harness records (tools/zdata.mjs zdataHash: sha256 of the JSON without builtAt).
+async function hashZData(zdata) {
+  const mod = await import('./tools/zdata.mjs');
+  if (typeof mod.zdataHash === 'function') return mod.zdataHash(zdata);
+  const { builtAt, ...rest } = zdata || {};
+  void builtAt;
+  return sha256(JSON.stringify(rest));
+}
+
+/**
+ * window.ZREALISM (SPEC §11.10.2), or null when the scores file is missing.
+ * @returns {Promise<{value: object|null, warnings: string[]}>}
+ */
+export async function realismData({ root, zdata, simBytes }) {
+  const warnings = [];
+  let file;
+  try { file = JSON.parse(await readFile(path.join(root, REALISM_FILE), 'utf8')); } catch (e) {
+    warnings.push(`${REALISM_FILE} is missing or unreadable: the guide's realism section is left out (window.ZREALISM = null)`);
+    return { value: null, warnings };
+  }
+  const eng = (file && file.engine) || {};
+  const simSha256 = sha256(simBytes);
+  const zdataSha256 = await hashZData(zdata);
+  const stale = !eng.simSha256 || !eng.zdataSha256 || eng.simSha256 !== simSha256 || eng.zdataSha256 !== zdataSha256;
+  if (stale) {
+    warnings.push(`${REALISM_FILE} was measured on another src/sim.js or ZDATA: the guide marks its scores as stale. ` +
+      'Regenerate it (node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v5.json) and log the exposure.');
+  }
+  const byId = new Map((Array.isArray(file.rows) ? file.rows : []).map((r) => [r.id, r]));
+  const rows = [];
+  for (const id of ZREALISM_ROWS) {
+    const r = byId.get(id);
+    if (!r) { warnings.push(`${REALISM_FILE} has no row ${id}`); continue; }
+    const o = { id: r.id, label: r.label, value: r.value, display: r.display, target: r.target == null ? null : r.target,
+      status: r.status == null ? null : r.status, heldOut: !!r.heldOut };
+    if (r.rhoDist != null) o.rhoDist = r.rhoDist;
+    if (r.rhoPax != null) o.rhoPax = r.rhoPax;
+    // the score's 90% interval and n (arrival-order and held-out rows), so the guide formats them like the baselines
+    if (Array.isArray(r.ci90) && r.ci90.length === 2) o.ci90 = r.ci90;
+    if (typeof r.n === 'number') o.n = r.n;
+    rows.push(o);
+  }
+  return {
+    value: { version: 1, source: REALISM_FILE, zsimVersion: eng.zsimVersion == null ? null : String(eng.zsimVersion),
+      simSha256: eng.simSha256 || null, zdataSha256: eng.zdataSha256 || null, stale, rows },
+    warnings,
+  };
+}
+
 /**
  * Assemble the fragment.
  * @param {object} o
@@ -89,12 +161,13 @@ export async function build({
 
   const data = zdata ?? (await loadZData(root, quiet));
   const read = (rel) => readFile(path.join(root, rel), 'utf8');
-  const [template, css, sim, app] = await Promise.all([
+  const [template, css, simBytes, app] = await Promise.all([
     read('src/index.html'),
     read('src/styles.css'),
-    read('src/sim.js'),
+    readFile(path.join(root, 'src', 'sim.js')),
     read('src/app.js'),
   ]);
+  const sim = simBytes.toString('utf8');
 
   // ---- template checks -------------------------------------------------------
   for (const name of PLACEHOLDERS) {
@@ -112,26 +185,38 @@ export async function build({
   if (template.indexOf(CDN_SCRIPTS[1]) > template.indexOf('<!--@ZDATA-->')) {
     throw new Error('src/index.html: CDN scripts must come before <!--@ZDATA-->');
   }
+  if (template.indexOf('<!--@REALISM-->') < template.indexOf('<!--@ZDATA-->')) {
+    throw new Error('src/index.html: <!--@REALISM--> must come after <!--@ZDATA-->');
+  }
   if (/<\/style/i.test(css)) throw new Error('src/styles.css must not contain "</style"');
+
+  // ---- realism scores for the guide (SPEC §11.10.2) ---------------------------
+  const realism = await realismData({ root, zdata: data, simBytes });
+  const realismJson = serializeData(realism.value);
+  if (Buffer.byteLength(realismJson, 'utf8') > REALISM_MAX_BYTES) {
+    throw new Error(`window.ZREALISM is ${(Buffer.byteLength(realismJson, 'utf8') / 1024).toFixed(1)} KB, over the 16 KB limit`);
+  }
+  if (!quiet) for (const w of realism.warnings) console.warn('build: warning: ' + w);
 
   // ---- assemble (single pass, so inserted code is never re-scanned) -----------
   const parts = {
     STYLES: '<style>' + css + '</style>',
     ZDATA: '<script>window.ZDATA=' + serializeData(data) + ';</script>',
+    REALISM: '<script>window.ZREALISM=' + realismJson + ';</script>',
     SIM: '<script>' + escapeScript(sim) + '</script>',
     APP: '<script>' + escapeScript(app) + '</script>',
   };
   const fragment = template
     .trimStart()
-    .replace(/<!--@(STYLES|ZDATA|SIM|APP)-->/g, (_, name) => parts[name]);
+    .replace(/<!--@(STYLES|ZDATA|REALISM|SIM|APP)-->/g, (_, name) => parts[name]);
 
   if (/<!--@[A-Za-z0-9_]*-->/.test(fragment.replace(/<script>[\s\S]*?<\/script>/g, ''))) {
     throw new Error('placeholder left in output');
   }
-  // Exactly one `</script` per real script element: 2 CDN + ZDATA + SIM + APP.
+  // Exactly one `</script` per real script element: 2 CDN + ZDATA + REALISM + SIM + APP.
   const closes = (fragment.match(/<\/script/gi) || []).length;
-  if (closes !== CDN_SCRIPTS.length + 3) {
-    throw new Error(`expected ${CDN_SCRIPTS.length + 3} </script> tags in output, found ${closes}`);
+  if (closes !== CDN_SCRIPTS.length + INLINE_SCRIPTS) {
+    throw new Error(`expected ${CDN_SCRIPTS.length + INLINE_SCRIPTS} </script> tags in output, found ${closes}`);
   }
 
   const bytes = Buffer.byteLength(fragment, 'utf8');
@@ -146,6 +231,7 @@ export async function build({
 
   const sizes = {
     zdata: Buffer.byteLength(parts.ZDATA),
+    realism: Buffer.byteLength(parts.REALISM),
     css: Buffer.byteLength(parts.STYLES),
     sim: Buffer.byteLength(parts.SIM),
     app: Buffer.byteLength(parts.APP),
@@ -156,8 +242,10 @@ export async function build({
     console.log(`${rel(outFile).padEnd(22)}${kb(bytes)}  (limit ${kb(maxBytes).trim()})`);
     for (const [k, v] of Object.entries(sizes)) console.log(`  ${k.padEnd(20)}${kb(v)}`);
     console.log(`${rel(previewFile).padEnd(22)}${kb(previewBytes)}`);
+    if (realism.value) console.log(`realism scores: ${realism.value.rows.length} rows, ${realism.value.stale ? 'STALE' : 'fresh'} (${REALISM_FILE})`);
   }
-  return { outFile, previewFile, bytes, previewBytes, sizes };
+  return { outFile, previewFile, bytes, previewBytes, sizes,
+    realism: realism.value ? { stale: realism.value.stale, rows: realism.value.rows.length } : null };
 }
 
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

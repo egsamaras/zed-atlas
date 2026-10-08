@@ -1,10 +1,13 @@
 // Scans seeds for ZSim.DEMO (SPEC §3.1). Usage: node tools/pick-demo.mjs [maxSeed=500] [--show SEED[:DAY]]
-// Hard criteria: at startDay (15..25) 8-16 countries reached in >= 2 regions, >= 1 detected,
+// Hard criteria: at startDay (15..25) 8-16 mapped countries reached in >= 2 regions, >= 1 detected,
 // >= 1 air arrival within the last 3 days; >= 6 `fallen` events by day 120; the run ends `fell`.
 // Preferred (SPEC §3.1): the first frame shows air arrivals on >= 2 continents outside South America, and the
 // run ends `fell` between days 100 and 130 (realism package 1; it was 100-160).
 // Soft ranking: startDay close to 20, more continents and infected-flight arcs on the first frame,
 // ~12 countries tinted, fall day close to 115 (the middle of the window).
+// "Countries reached" counts mapped countries (SPEC §11.5.8): the point countries drawn as dots do not count, so a small
+// country reached early neither helps nor breaks the frame. `node tools/pick-demo.mjs 3` scans seeds 1-3 only. Never
+// reads a held-out reference (SPEC §11.2.1).
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -22,11 +25,12 @@ export const continentOf = (c) =>
 // First-frame facts at the current day of `sim`.
 function frameFacts(world, sim) {
   const d = sim.day, st = sim.state, regions = new Set(), airCont = new Set();
-  let reached = 0, detected = 0;
+  let reached = 0, reachedAll = 0, detected = 0;
   for (let i = 0; i < sim.n; i++) {
     const c = world.countries[i];
     if (st.firstDay[i] >= 0) {
-      reached++; regions.add(c.region);
+      reachedAll++; if (!(world.point && world.point[i])) reached++;
+      regions.add(c.region);
       if (st.via[i] === 2 && continentOf(c) !== "South America") airCont.add(continentOf(c));
     }
     if (st.detectDay[i] >= 0) detected++;
@@ -35,7 +39,7 @@ function frameFacts(world, sim) {
   const arcList = sim.flightsSince(d - 3).filter((f) => f.mode === "air" && f.fromAirport >= 0 && f.toAirport >= 0);
   const arcCont = new Set(arcList.map((f) => continentOf(world.countries[f.to])).filter((c) => c !== "South America"));
   const ok = reached >= 8 && reached <= 16 && regions.size >= 2 && detected >= 1 && airArrivals >= 1;
-  return { startDay: d, ok, reached, regions: regions.size, detected, airArrivals, arcs: arcList.length,
+  return { startDay: d, ok, reached, reachedAll, regions: regions.size, detected, airArrivals, arcs: arcList.length,
     airContinents: airCont.size, arcContinents: arcCont.size, continents: [...airCont].sort(), dispatches: sim.events.length };
 }
 

@@ -1,0 +1,295 @@
+{
+ "name": "mpox 2022: first confirmed case per country, multi-country outbreak (held out)",
+ "source": "World Health Organization, \"Mpox confirmed cases and deaths\", the validated daily series (https://xmart-api-public.who.int/MPX/V_MPX_VALIDATED_DAILY), as republished by Our World in Data.",
+ "url": "https://catalog.ourworldindata.org/explorers/who/latest/monkeypox/monkeypox.csv",
+ "repo": "https://github.com/owid/monkeypox",
+ "licence": "WHO Global Mpox Trends, CC BY-NC-SA 3.0 IGO; republished by Our World in Data",
+ "credit": "WHO, via Our World in Data",
+ "accessed": "2026-10-08",
+ "sha256": "24bd61917dbb15bb71d55fee8dbdfeb225181c8a3fff1dcd08a4ed65bc04a905",
+ "use": "HELD-OUT validation reference for tools/realism.mjs (the heldout.mpox* rows): reported, never targeted, computed only with --heldout, --only heldout or --ladder. Tuning tools may not read it (tools/heldout-guard.mjs). Every computation of a held-out score is logged in `exposures` (SPEC §11.2.1, §11.2.7). Test-only: never inlined into the page. OWID's own CC BY 4.0 does not apply: data it republishes from third parties keep the provider's licence, and this derived first-date file carries WHO's non-commercial, share-alike terms.",
+ "heldOut": true,
+ "exposures": [
+  {
+   "stage": "Design prototype",
+   "date": "2026-10-08",
+   "configs": [
+    "row 1: v4",
+    "row 19: v4",
+    "row 2: small countries only (scored mpox's map set as the full set, n=91)",
+    "row 20: small countries only",
+    "row 3: sea routes alone, first form (shares of a land border: ferry 0.1, boat 0.02, exodus x5)",
+    "row 4: small countries and sea routes",
+    "row 21: small countries and sea routes",
+    "row 8: all of F3 with COVERUP_DAYS 3",
+    "row 18: F3 with COVERUP_DAYS 21",
+    "row 22: F3 with COVERUP_DAYS 21",
+    "row 34: F3 after the coupling isolation of SPEC §11.5.5",
+    "row 35: F3 final"
+   ],
+   "files": [
+    "p3-design/results.jsonl (session scratchpad, outside the repository)"
+   ],
+   "note": "12 of the 35 logged results printed held-out rows beside the bands. Mechanisms changed between these rows: the sea routes went from shares of a land border (row 3) to fixed daily crossings with exodus x10 (row 4 on). The reason recorded for that change is not a held-out one: fixed crossings a day, converted with the BTS factor proxyK, put sea routes on the same measured scale as the US land volumes. No constant, route or variant was chosen by a held-out row; the largest held-out difference between configurations was about 0.03."
+  },
+  {
+   "stage": "Design review",
+   "date": "2026-10-08",
+   "configs": [],
+   "files": [],
+   "note": "None reported. The critique re-ran F3's bands and invariants, checked the reference dates against WHO's table and the OWID CSV, and quoted the design's logged values. The critic's prototype files were deleted."
+  },
+  {
+   "stage": "Design finalisation",
+   "date": "2026-10-08",
+   "configs": [],
+   "files": [],
+   "note": "None. F4 was measured on bands, islands, the tail, the demo, COVID and H1N1 only; the held-out references were removed from the finaliser's copy of the prototype first (SPEC §11.14)."
+  },
+  {
+   "stage": "Step 1: v4 baseline",
+   "date": "2026-10-08",
+   "configs": [
+    "tools/baseline-v4/sim.js + tools/baseline-v4/zdata.json, node tools/realism.mjs --baseline-v4 --heldout --seeds 40: heldout.sarsMap, sarsFull (= map set), mpoxMap, mpoxFull (= map set), mpoxNGA; sarsHK n/a (no Hong Kong)",
+    "while building the harness: one 2-seed --only heldout run on the v4 baseline whose script printed n, keys and status fields only (no score)"
+   ],
+   "files": [
+    "tools/realism-v4-full.json"
+   ],
+   "note": "Before the data freeze (SPEC §11.0, step 1). The harness builder had also read the design prototype values in SPEC §11.2.7. Measured at 2026-10-08T17:57Z, then regenerated once after cosmetic changes to the harness row labels: every value, interval and per-seed array came out identical (the v4 engine is deterministic). Nothing was chosen, tuned or changed by these rows."
+  },
+  {
+   "stage": "Test suite (npm test)",
+   "date": "2026-10-08",
+   "configs": [
+    "test D-6: a 2-seed --heldout run of the current engine",
+    "test D-8: --baseline-v4 --only heldout (2 seeds) and --ladder (2 seeds)"
+   ],
+   "files": [],
+   "note": "Standing entry: every npm test run computes these 2-seed held-out rows in memory and asserts structure and stage agreement only. No value is printed, stored or compared with a threshold."
+  },
+  {
+   "stage": "Step 5: new engine",
+   "date": "2026-10-08",
+   "configs": [
+    "src/sim.js (ZSim.VERSION 3) + ZDATA v4 from tools/zdata.mjs on the frozen data, node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v5.json: heldout.sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull, mpoxNGA",
+    "node tools/realism.mjs --ladder --json tools/heldout-ladder.json (40 seeds): the COVID, H1N1 and held-out rows at the stages v4, + small countries, + sea routes, + announcements"
+   ],
+   "files": [
+    "tools/realism-v5.json",
+    "tools/heldout-ladder.json"
+   ],
+   "note": "The first held-out measurement on the new engine (SPEC §11.0, step 5), measured at 2026-10-08T18:18Z (realism-v5.json) and 2026-10-08T18:19Z (ladder), after the data freeze and after the calibration of SPEC §11.9 was frozen. The calibration ran on the default metric list under tools/heldout-guard.mjs, computed no held-out row and changed no constant, preset, data value or route (every band and all 29 rows with a target passed as built). Before calibrating, the calibration agent had read the v4 baseline's held-out values (tools/realism-v4-full.json, via the harness builder's report) and the design prototype's values in SPEC §11.2.7; nothing was chosen by them. The ladder's frozen block records the sha256 of the ten data and reference files, the ZDATA and src/sim.js. Stages 3 and 4 agree on every row."
+  },
+  {
+   "stage": "Step 7: README",
+   "date": "2026-10-08",
+   "configs": [
+    "node tools/realism.mjs --compare tools/realism-v4-full.json tools/realism-v5.json --heldout (two-stage paired intervals on the map sets)"
+   ],
+   "files": [
+    "README.md"
+   ],
+   "note": "Reported once in README.md (\"Results of realism package 3\") and SPEC §11.2.7, from tools/realism-v5.json and tools/heldout-ladder.json. Nothing was tuned, chosen or changed after the held-out rows were read."
+  },
+  {
+   "stage": "Final review: verification",
+   "date": "2026-10-08",
+   "configs": [
+    "node tools/realism.mjs --compare tools/realism-v4-full.json tools/realism-v5.json --heldout (stored rows only, checked against the files' sha256; nothing recomputed)",
+    "the built page's guide (window.ZREALISM), which shows the six held-out rows"
+   ],
+   "files": [],
+   "note": "Two reviewers read the stored held-out rows of tools/realism-v5.json (Step 5): one printed them with --compare --heldout to check the README and SPEC figures, the other read them in the page's guide to check its tables and verdict sentences. Neither computed a held-out score or changed anything because of one."
+  },
+  {
+   "stage": "Final review: fixes, Steps 5 and 7 repeated",
+   "date": "2026-10-08",
+   "configs": [
+    "node --import ./tools/heldout-guard.mjs tools/realism.mjs --seeds 40 (default list, no held-out row): 29 of 29 rows with a target pass on the corrected data",
+    "node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v5.json: heldout.sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull, mpoxNGA",
+    "node tools/realism.mjs --ladder --seeds 40 --json tools/heldout-ladder.json (stages 3 and 4 agree on every row)",
+    "node tools/realism.mjs --compare tools/realism-v4-full.json tools/realism-v5.json --heldout (README and SPEC)"
+   ],
+   "files": [
+    "tools/realism-v5.json",
+    "tools/heldout-ladder.json",
+    "README.md"
+   ],
+   "note": "The final fixer had read the stored Step 5 held-out values (in the review brief and a listing of tools/realism-v5.json) before making any change. The changes came from the reviewers' issues and were fixed on their own evidence, before this measurement: data/sea.json BHS-USA now carries its operator's published 2023 count (167 a day each way) instead of the flat 2,000 stand-in (a provenance fix, SPEC §11.4.2); five unverified sea volumes gained estimate: true (no ZDATA change); src/sim.js seedOutbreak no longer leaves a planned announcement on an announced country or drives S negative (API only: with the old sea volume every non-perf harness row is identical). Then the rows were re-measured once, at 2026-10-08T19:43Z (tools/realism-v5.json) and 19:44Z (the ladder): SARS unchanged; mpox map and full sets unchanged; the Nigeria variant 0.560 -> 0.561. Nothing was chosen, tuned or changed because of a held-out row."
+  }
+ ],
+ "window": [
+  "2022-05-01",
+  "2022-12-31"
+ ],
+ "origin": "GBR",
+ "month": 4,
+ "t0": "2022-04-01",
+ "originNote": "The United Kingdom was the first country to confirm a case of the multi-country outbreak (7 May 2022; WHO Disease Outbreak News, 16 May 2022) and is among the earliest in WHO's dated series. It is seeded in April 2022 because cases had onsets before the first confirmation. Chosen before any measurement and kept whatever it scores (SPEC §11.2.4).",
+ "variants": [
+  {
+   "id": "nga",
+   "origin": "NGA",
+   "month": 3,
+   "t0": "2022-03-01",
+   "note": "Sensitivity variant: the outbreak's lineage (clade IIb, B.1) descends from the one circulating in Nigeria since 2017. Seeded in Nigeria in March 2022 and scored on the full set. Nigeria is endemic, so it is never a scored country."
+  }
+ ],
+ "fold": {
+  "SGP": "MYS",
+  "HKG": "CHN",
+  "MAC": "CHN"
+ },
+ "excluded": {
+  "endemic": [
+   "BEN",
+   "CAF",
+   "CIV",
+   "CMR",
+   "COD",
+   "COG",
+   "GAB",
+   "GHA",
+   "LBR",
+   "NGA",
+   "SLE",
+   "SSD"
+  ],
+  "aggregated": [
+   "CHN"
+  ],
+  "afterWindow": {
+   "AGO": "2024-11-17",
+   "AZE": "2025-01-10",
+   "BDI": "2024-07-28",
+   "GIN": "2024-01-09",
+   "KEN": "2024-07-28",
+   "KHM": "2023-12-13",
+   "LAO": "2023-09-11",
+   "MUS": "2024-10-27",
+   "MYS": "2023-08-17",
+   "NPL": "2023-06-16",
+   "OMN": "2023-10-12",
+   "PAK": "2023-04-19",
+   "RWA": "2024-07-21",
+   "TTO": "2023-07-18",
+   "UGA": "2024-07-14",
+   "XKX": "2024-12-31",
+   "ZMB": "2024-10-12",
+   "ZWE": "2024-10-13"
+  }
+ },
+ "censoredAtStart": [
+  "CAN"
+ ],
+ "knownDiscrepancies": {
+  "BRA": "Dated 2022-05-10; first confirmed 8-9 June 2022 (the index case's symptom onset was 28 May).",
+  "MEX": "Dated 2022-05-17; confirmed 28 May 2022.",
+  "USA": "Dated 2022-05-10; first case announced 18 May 2022.",
+  "ZAF": "Dated 2022-07-03; NICD confirmation 22-23 June 2022."
+ },
+ "dates": {
+  "ABW": "2022-08-23",
+  "AND": "2022-07-25",
+  "ARE": "2022-05-24",
+  "ARG": "2022-05-24",
+  "AUS": "2022-05-20",
+  "AUT": "2022-05-23",
+  "BEL": "2022-05-19",
+  "BGR": "2022-06-23",
+  "BHR": "2022-09-16",
+  "BHS": "2022-06-07",
+  "BIH": "2022-07-19",
+  "BMU": "2022-07-19",
+  "BOL": "2022-08-02",
+  "BRA": "2022-05-10",
+  "BRB": "2022-07-19",
+  "CAN": "2022-05-01",
+  "CHE": "2022-05-21",
+  "CHL": "2022-05-31",
+  "COL": "2022-05-31",
+  "CRI": "2022-07-12",
+  "CUB": "2022-08-23",
+  "CUW": "2022-08-16",
+  "CYP": "2022-08-03",
+  "CZE": "2022-05-24",
+  "DEU": "2022-05-20",
+  "DNK": "2022-05-23",
+  "DOM": "2022-06-28",
+  "ECU": "2022-06-07",
+  "EGY": "2022-09-27",
+  "ESP": "2022-05-19",
+  "EST": "2022-06-28",
+  "FIN": "2022-05-20",
+  "FRA": "2022-05-20",
+  "GBR": "2022-05-07",
+  "GEO": "2022-06-15",
+  "GIB": "2022-06-02",
+  "GLP": "2022-08-02",
+  "GRC": "2022-06-13",
+  "GRL": "2022-08-10",
+  "GTM": "2022-07-26",
+  "GUM": "2022-09-12",
+  "GUY": "2022-08-16",
+  "HND": "2022-08-09",
+  "HRV": "2022-06-24",
+  "HUN": "2022-05-31",
+  "IDN": "2022-08-22",
+  "IND": "2022-07-14",
+  "IRL": "2022-05-16",
+  "IRN": "2022-08-18",
+  "ISL": "2022-06-13",
+  "ISR": "2022-05-21",
+  "ITA": "2022-05-19",
+  "JAM": "2022-07-05",
+  "JOR": "2022-09-08",
+  "JPN": "2022-07-25",
+  "KOR": "2022-06-22",
+  "LBN": "2022-06-20",
+  "LKA": "2022-11-04",
+  "LTU": "2022-08-04",
+  "LUX": "2022-06-16",
+  "LVA": "2022-06-03",
+  "MAF": "2022-08-02",
+  "MAR": "2022-06-02",
+  "MCO": "2022-08-12",
+  "MDA": "2022-08-09",
+  "MEX": "2022-05-17",
+  "MLT": "2022-05-30",
+  "MNE": "2022-07-31",
+  "MOZ": "2022-10-09",
+  "MTQ": "2022-07-19",
+  "NCL": "2022-07-12",
+  "NLD": "2022-05-22",
+  "NOR": "2022-05-31",
+  "NZL": "2022-07-11",
+  "PAN": "2022-06-28",
+  "PER": "2022-06-14",
+  "PHL": "2022-07-29",
+  "POL": "2022-06-13",
+  "PRT": "2022-05-17",
+  "PRY": "2022-08-23",
+  "QAT": "2022-07-21",
+  "ROU": "2022-06-14",
+  "RUS": "2022-07-12",
+  "SAU": "2022-07-14",
+  "SDN": "2022-08-01",
+  "SGP": "2022-06-21",
+  "SLV": "2022-08-30",
+  "SMR": "2022-10-10",
+  "SRB": "2022-06-17",
+  "SVK": "2022-07-07",
+  "SVN": "2022-05-24",
+  "SWE": "2022-05-18",
+  "THA": "2022-07-21",
+  "TUR": "2022-06-30",
+  "UKR": "2022-09-15",
+  "URY": "2022-07-19",
+  "USA": "2022-05-10",
+  "VEN": "2022-06-14",
+  "VNM": "2022-10-03",
+  "ZAF": "2022-07-03"
+ },
+ "notes": "Extraction (pre-registered, SPEC §11.2.3; `node tools/heldout-refs.mjs --check` rebuilds this file from the unedited CSV, data/raw/owid-mpox.csv): (1) skip aggregate rows (iso_code starting with OWID_, or empty); (2) for each iso_code, the first date with total_cases > 0; (3) keep dates from 2022-05-01 to 2022-12-31, the first year of the multi-country clade IIb outbreak (later first cases, mostly the 2024 clade I spread, are listed in excluded.afterWindow); (4) drop the 12 countries WHO listed in 2022 as having reported mpox before the outbreak (excluded.endemic); (5) drop CHN: WHO reports China with Taiwan, Hong Kong and Macao included and the row cannot be split (its 24 June 2022 date is Taiwan's first case), and TWN, HKG and MAC have no rows of their own; (6) keep the rest, 100 rows. Eight are territories the model does not have (ABW, BMU, CUW, GIB, GLP, GUM, MAF, MTQ); the harness skips them. What the dates mean: the first day WHO's validated series shows a confirmed case for the country. WHO's series mixes report and onset dating by country: the Americas are often dated earlier than announced, and a few countries later. The series starts on 2022-05-01, so any earlier case sits on that date (censoredAtStart: Canada, which announced its first cases on 19 May 2022). Spot checks: the UK (05-07), Singapore (06-21), South Korea (06-22), India (07-14), Japan (07-25) and Viet Nam (10-03) match their announcements; knownDiscrepancies lists four that do not. This affects how the held-out score is read, not the score. No confirmation-date variant is added: it would need a second hand-built date list after the scores had been seen (SPEC §11.14). The CSV served on 8 October 2026 was last modified on 20 February 2025 (7,975,197 bytes), the designer's snapshot; sha256 above."
+}

@@ -1,7 +1,13 @@
-// tools/zdata.mjs: builds the ZDATA object (SPEC §4.1) from the files in data/.
-// Usage as a module: `const zdata = await buildZData({root})`.
+// tools/zdata.mjs: builds the ZDATA object (SPEC §4.1, §11.5.7) from the files in data/.
+// Usage as a module: `const zdata = await buildZData({root})`; `zdataHash(zdata)` is its sha256 without `builtAt`.
 // Usage as a script: `node tools/zdata.mjs [--json out.json]` prints a summary.
+//
+// ZDATA version 4 (realism package 3): geometry i stays country index i (0-176); the rows of data/countries.json with
+// `point: true` (small countries the 110m map does not draw) follow, sorted by key, with their centroid at their
+// capital; and `sea` lists the curated sea routes of data/sea.json with country keys. Without point rows and without
+// data/sea.json the countries are exactly those of version 3 and `sea` is empty.
 import { readFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import topojson from "topojson-client";
@@ -65,7 +71,20 @@ export const THE_ISO3 = Object.freeze([
   "ARE", // the United Arab Emirates
   "GBR", // the United Kingdom
   "USA", // the United States
+  "MDV", // the Maldives (a point country, realism package 3)
+  "MHL", // the Marshall Islands (a point country)
 ]);
+
+// Sea-route kinds (SPEC §11.4.1), the values of `kind` in data/sea.json and ZDATA `sea`.
+export const SEA_KINDS = Object.freeze(["ferry", "boat"]);
+
+// sha256 (hex) of JSON.stringify of a ZDATA object without `builtAt` (SPEC §11.5.7): the harness stores it with its
+// results and build.mjs compares it, so scores measured on other data are flagged as stale.
+export function zdataHash(zdata) {
+  const { builtAt, ...rest } = zdata || {};
+  void builtAt;
+  return createHash("sha256").update(JSON.stringify(rest)).digest("hex");
+}
 
 // Land border openness classes (SPEC §10.4.2), the values of `cls` in data/borders.json and ZDATA `borders`.
 export const BORDER_CLASSES = Object.freeze(["open", "normal", "restricted", "closed"]);
@@ -201,14 +220,32 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
   });
   const missing = keys.filter((k) => !rowByKey.has(k));
   if (missing.length) throw new Error(`zdata: no country row for geometry key(s) ${missing.join(", ")}`);
-  for (const k of rowByKey.keys()) if (!keyToIndex.has(k)) warn(`zdata: country row ${k} has no geometry; ignored`);
+  // Point countries (SPEC §11.5.7): rows with `point: true` and no geometry follow the geometries, sorted by key.
+  const nGeo = geoms.length, pointKeys = [];
+  for (const [k, r] of rowByKey) {
+    if (keyToIndex.has(k)) {
+      if (r.point === true) throw new Error(`zdata: country row ${k} is marked point but has a geometry`);
+      continue;
+    }
+    if (r.point === true) pointKeys.push(k);
+    else warn(`zdata: country row ${k} has no geometry; ignored`);
+  }
+  pointKeys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const k of pointKeys) { keyToIndex.set(k, keys.length); keys.push(k); }
+  const isPoint = (i) => i >= nGeo;
 
-  const n = geoms.length;
+  const n = keys.length;
   const inhabited = keys.map((k) => !UNINHABITED.includes(k));
 
-  // 3. countries, with median fills for missing numeric attributes
-  const base = keys.map((k) => ({ ...rowByKey.get(k) }));
-  const groupMedian = (field, pred) => median(base.filter(pred).map((r) => r[field]));
+  // 3. countries, with median fills for missing numeric attributes (medians over the geometry rows, so point rows
+  // never change a polygon country's values). src and landBorders stay in data/countries.json.
+  const base = keys.map((k) => {
+    const { src, landBorders, ...r } = rowByKey.get(k);
+    void src; void landBorders;
+    return r;
+  });
+  const geoBase = base.slice(0, nGeo);
+  const groupMedian = (field, pred) => median(geoBase.filter(pred).map((r) => r[field]));
   for (const r of base) {
     for (const f of NUMERIC) {
       if (typeof r[f] === "number" && Number.isFinite(r[f])) continue;
@@ -235,8 +272,22 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
     log(`zdata: border ${where}; dropped from neighbors`);
     cut[i].add(j); cut[j].add(i);
   }
-  const neighborIdx = nb.map((list, i) =>
-    inhabited[i] ? [...new Set(list)].filter((j) => j !== i && inhabited[j] && !cut[i].has(j)).sort((a, b) => a - b) : []);
+  const neighborSets = keys.map((k, i) =>
+    new Set(i < nGeo && inhabited[i] ? nb[i].filter((j) => j !== i && inhabited[j] && !cut[i].has(j)) : []));
+  // A point country's land neighbours are its `landBorders` (keys; an iso3 is accepted too), which must be inhabited
+  // countries; they are symmetrised into the other side's list.
+  const isoIdx = new Map(base.map((r, i) => [r.iso3, i]));
+  for (let i = nGeo; i < n; i++) {
+    const r = rowByKey.get(keys[i]), lb = r.landBorders == null ? [] : r.landBorders;
+    if (!Array.isArray(lb)) throw new Error(`zdata: point country ${keys[i]} has invalid landBorders`);
+    for (const k of lb) {
+      const j = keyToIndex.has(k) ? keyToIndex.get(k) : isoIdx.get(k);
+      if (j == null) throw new Error(`zdata: point country ${keys[i]} borders unknown country ${k}`);
+      if (j === i || !inhabited[i] || !inhabited[j]) throw new Error(`zdata: point country ${keys[i]} land border ${k} must join two inhabited countries`);
+      neighborSets[i].add(j); neighborSets[j].add(i);
+    }
+  }
+  const neighborIdx = neighborSets.map((set) => [...set].sort((a, b) => a - b));
 
   // 5. links: symmetrised extraLinks, minus neighbors, inhabited only
   const linkSets = keys.map(() => new Set());
@@ -263,6 +314,12 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
     }
     return [round(c[0], 3), round(c[1], 3)];
   });
+  // a point country's centroid is its capital
+  for (let i = nGeo; i < n; i++) {
+    const cap = base[i].capital;
+    if (!cap || !Number.isFinite(cap.lat) || !Number.isFinite(cap.lon)) throw new Error(`zdata: point country ${keys[i]} has no capital lat/lon`);
+    centroids.push([round(cap.lon, 3), round(cap.lat, 3)]);
+  }
   for (const r of base) {
     if (!r.capital || typeof r.capital.lat !== "number" || typeof r.capital.lon !== "number") {
       const c = centroids[keyToIndex.get(r.key)];
@@ -280,7 +337,8 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
     })
     .map((a, order) => ({ a, order }))
     .sort((x, y) => (y.a.paxM - x.a.paxM) || (x.order - y.order))
-    .map(({ a }) => ({ ...a, country: keyToIndex.get(a.key), virtual: false }));
+    // `src` (package 3: the provenance of a row's passenger count) stays in data/airports.json (SPEC §11.15).
+    .map(({ a }) => { const { src, ...r } = a; void src; return { ...r, country: keyToIndex.get(a.key), virtual: false }; });
   const aptsOf = keys.map(() => []);
   airports.forEach((a, k) => aptsOf[a.country].push(k));
   base.forEach((r, i) => {
@@ -371,7 +429,7 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
       ...r,
       index: i,
       key: keys[i],
-      shortName: geoms[i].properties?.name ?? r.name,
+      shortName: isPoint(i) ? r.name : (geoms[i].properties?.name ?? r.name),
       the: theSet.has(r.iso3),
       inhabited: inhabited[i],
       neighbors: neighborIdx[i].map((j) => keys[j]),
@@ -381,10 +439,54 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
     };
     if (tMonthly[i]) c.tMonthly = tMonthly[i];
     if (Object.prototype.hasOwnProperty.call(INTL_SHARE, r.iso3)) c.intlShare = INTL_SHARE[r.iso3];
+    if (isPoint(i)) c.point = true; else delete c.point;
     return c;
   });
 
-  return { version: 3, topo, countries, airports, borders, closedBorders, builtAt: new Date().toISOString() };
+  // 11. sea routes (data/sea.json, SPEC §11.4.1): rows with country keys, a before b by index, sorted; vol[0] is the
+  // a -> b direction and vol[1] b -> a: a number (documented persons a day), null (documented, the engine's flat
+  // stand-in) or 0 (not documented). Ports swap with a and b when the index order differs from the iso3 order.
+  const sea = [];
+  const seaPath = join(root, "data/sea.json");
+  if (existsSync(seaPath)) {
+    const sj = readJSON(seaPath);
+    const seen = new Set();
+    for (const x of sj.routes || []) {
+      const tag = `sea route ${x.a}-${x.b}`;
+      const i = isoToIdx.get(x.a), j = isoToIdx.get(x.b);
+      if (i == null || j == null) throw new Error(`zdata: ${tag} names an unknown country`);
+      if (i === j || !inhabited[i] || !inhabited[j]) throw new Error(`zdata: ${tag} must join two inhabited countries`);
+      if (!SEA_KINDS.includes(x.kind)) throw new Error(`zdata: ${tag} has kind ${x.kind}; expected ${SEA_KINDS.join(" or ")}`);
+      const id = i < j ? `${i}|${j}` : `${j}|${i}`;
+      if (seen.has(id)) throw new Error(`zdata: ${tag} is listed twice`);
+      seen.add(id);
+      if (linkIdx[i].includes(j)) throw new Error(`zdata: ${tag} duplicates a fixed link`);
+      if (neighborIdx[i].includes(j) && x.alsoLand !== true) throw new Error(`zdata: ${tag} joins land neighbours without alsoLand`);
+      const vol = x.vol || {};
+      for (const k of Object.keys(vol)) {
+        if (k !== x.a && k !== x.b) throw new Error(`zdata: ${tag} has a volume for ${k}`);
+        const v = vol[k];
+        if (v !== null && !(typeof v === "number" && Number.isFinite(v) && v > 0)) throw new Error(`zdata: ${tag} has volume ${v} for ${k}`);
+      }
+      const dir = (iso) => (Object.prototype.hasOwnProperty.call(vol, iso) ? vol[iso] : 0);
+      if (x.kind === "ferry" && (dir(x.a) === 0 || dir(x.b) === 0)) throw new Error(`zdata: ${tag} is a ferry without both directions`);
+      if (dir(x.a) === 0 && dir(x.b) === 0) throw new Error(`zdata: ${tag} has no documented direction`);
+      const port = (p, which) => {
+        if (p == null) return undefined;
+        if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite)) throw new Error(`zdata: ${tag} has an invalid ${which}`);
+        return [round(p[0], 2), round(p[1], 2)];
+      };
+      const pa = port(x.portA, "portA"), pb = port(x.portB, "portB");
+      const swap = i > j;
+      const row = { a: keys[swap ? j : i], b: keys[swap ? i : j], kind: x.kind, name: String(x.name || ""),
+        vol: swap ? [dir(x.b), dir(x.a)] : [dir(x.a), dir(x.b)] };
+      if (pa || pb) { row.portA = swap ? pb : pa; row.portB = swap ? pa : pb; }
+      sea.push(row);
+    }
+    sea.sort((x, y) => (keyToIndex.get(x.a) - keyToIndex.get(y.a)) || (keyToIndex.get(x.b) - keyToIndex.get(y.b)));
+  } else log("zdata: data/sea.json missing; no sea routes");
+
+  return { version: 4, topo, countries, airports, borders, closedBorders, sea, builtAt: new Date().toISOString() };
 }
 
 // CLI: summary (and optional JSON dump)
@@ -394,8 +496,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const inh = z.countries.filter((c) => c.inhabited).length;
   const nVirtual = z.airports.filter((a) => a.virtual).length;
   const nClim = z.countries.filter((c) => c.tMonthly).length;
-  console.log(`countries ${z.countries.length} (inhabited ${inh}, monthly climate ${nClim}), airports ${z.airports.length} (virtual ${nVirtual}), ` +
+  const nPoint = z.countries.filter((c) => c.point).length;
+  console.log(`countries ${z.countries.length} (inhabited ${inh}, point ${nPoint}, monthly climate ${nClim}), airports ${z.airports.length} (virtual ${nVirtual}), ` +
     `border pairs ${z.borders.length}, closed borders ${z.closedBorders.length}`);
+  const kinds = {};
+  for (const r of z.sea) kinds[r.kind] = (kinds[r.kind] || 0) + 1;
+  const oneWay = z.sea.filter((r) => r.vol[0] === 0 || r.vol[1] === 0).length;
+  console.log(`sea routes ${z.sea.length} (${SEA_KINDS.map((k) => `${k} ${kinds[k] || 0}`).join(", ")}; one-way ${oneWay}); zdataHash ${zdataHash(z).slice(0, 12)}…`);
   const cls = {};
   for (const b of z.borders) if (b.cls) cls[b.cls] = (cls[b.cls] || 0) + 1;
   const withLen = z.borders.filter((b) => b.lenKm).length, withVol = z.borders.filter((b) => b.vol).length;

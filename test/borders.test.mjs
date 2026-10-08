@@ -1,4 +1,6 @@
 // SPEC §10.10 (Builder B): data/borders.json and data/reference/bts-border-crossings.json, built by tools/borders.mjs.
+// Realism package 3 (SPEC §11.11 D-4): the 8 land pairs of the small countries drawn as dots (point rows of
+// data/countries.json), POINT_BORDERS and the open group "Open by agreement": 319 pairs, 53 open.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -7,7 +9,7 @@ import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { buildZData } from "../tools/zdata.mjs";
 import {
-  CLOSED, RESTRICTED, OPEN_GROUPS, NORMAL_BLOCS, TERRAIN_OVERRIDES, VOLUMES, buildBorders, formatBorders,
+  CLOSED, RESTRICTED, OPEN_GROUPS, NORMAL_BLOCS, TERRAIN_OVERRIDES, VOLUMES, POINT_BORDERS, buildBorders, formatBorders,
 } from "../tools/borders.mjs";
 
 const root = resolve(fileURLToPath(import.meta.url), "../..");
@@ -23,10 +25,16 @@ const idsOf = (cls) => bj.pairs.filter((p) => p.cls === cls).map((p) => `${p.a}-
 const sortedPairs = (list) => list.every((x, k) => x.a < x.b && (k === 0 || list[k - 1].a < x.a || (list[k - 1].a === x.a && list[k - 1].b < x.b)));
 const SCHENGEN = OPEN_GROUPS.find((g) => g.name === "Schengen").members;
 const OPEN_LISTED = ["GBR-IRL", "BLR-RUS", "IND-NPL", "BTN-IND", "GTM-SLV", "GTM-HND", "HND-SLV", "HND-NIC"];
+const OPEN_BY_AGREEMENT = ["FRA-MCO", "ITA-SMR"];
+const rows = JSON.parse(readFileSync(resolve(root, "data/countries.json"), "utf8"));
+const rowByKey = new Map(rows.map((r) => [r.key, r]));
+const POINT_ISO = new Set(rows.filter((r) => r.point === true).map((r) => r.iso3));
+const POINT_IDS = ["AND-ESP", "AND-FRA", "AUT-LIE", "CHE-LIE", "CHN-HKG", "CHN-MAC", "FRA-MCO", "ITA-SMR"];
+const isPointPair = (p) => POINT_ISO.has(p.a) || POINT_ISO.has(p.b);
 
 test("B1. every pair carries a, b, popA, popB, cls, bloc, lenKm, elev80, terrain (and vol, volSrc) in that order", async () => {
   assert.deepEqual(Object.keys(bj), ["about", "source", "licence", "method", "pairs", "closed", "restricted", "openGroups",
-    "normalBlocs", "terrainOverrides", "volumeSources"]);
+    "normalBlocs", "terrainOverrides", "volumeSources", "pointBorders"]);
   const base = ["a", "b", "popA", "popB", "cls", "bloc", "lenKm", "elev80", "terrain"];
   for (const p of bj.pairs) {
     const keys = Object.keys(p), what = `${p.a}-${p.b}`;
@@ -41,21 +49,35 @@ test("B1. every pair carries a, b, popA, popB, cls, bloc, lenKm, elev80, terrain
     assert.ok(p.terrain >= 0.2 && p.terrain <= 1 && Math.round(p.terrain * 100) / 100 === p.terrain, `${what} terrain ${p.terrain}`);
   }
   assert.ok(sortedPairs(bj.pairs), "pairs: a < b, sorted by a then b, no duplicates");
-  // exactly the engine's land border pairs (ZDATA neighbours)
+  // exactly the engine's land border pairs: ZDATA neighbours between countries drawn as shapes, plus the small
+  // countries' landBorders (from data/countries.json, whether or not tools/zdata.mjs already reads point rows)
   const z = await buildZData({ root, quiet: true });
   const isoOf = new Map(z.countries.map((c) => [c.key, c.iso3]));
-  const ids = new Set();
-  for (const c of z.countries) for (const k of c.neighbors) ids.add(id(c.iso3, isoOf.get(k)));
+  const ids = new Set(), zPoint = new Set();
+  for (const c of z.countries) for (const k of c.neighbors) {
+    const pid = id(c.iso3, isoOf.get(k));
+    if (POINT_ISO.has(c.iso3) || POINT_ISO.has(isoOf.get(k))) zPoint.add(pid); else ids.add(pid);
+  }
+  const fromRows = new Set();
+  for (const r of rows) for (const k of r.landBorders || []) fromRows.add(id(r.iso3, rowByKey.get(k).iso3));
+  assert.deepEqual([...fromRows].sort(), POINT_IDS);
+  if (z.countries.some((c) => c.point)) assert.deepEqual([...zPoint].sort(), POINT_IDS, "ZDATA's point neighbours are the landBorders pairs");
+  for (const k of fromRows) ids.add(k);
   assert.deepEqual([...byId.keys()].sort(), [...ids].sort());
-  assert.equal(bj.pairs.length, 311);
+  assert.equal(bj.pairs.length, 319);
+  assert.equal(bj.pairs.filter((p) => !isPointPair(p)).length, 311, "the v4 pairs between countries drawn as shapes");
 });
 
-test("B2. open class: exactly 49 pairs, the 41 Schengen pairs and the 8 listed", () => {
+test("B2. open class: exactly 53 pairs, the 43 Schengen pairs (41 + Liechtenstein's 2), the 8 listed and the 2 open by agreement", () => {
   const s = new Set(SCHENGEN);
   const schengen = bj.pairs.filter((p) => s.has(p.a) && s.has(p.b)).map((p) => `${p.a}-${p.b}`);
-  assert.equal(schengen.length, 41);
-  for (const k of OPEN_LISTED) assert.ok(byId.has(k), `${k} is a land pair`);
-  assert.deepEqual(idsOf("open"), [...schengen, ...OPEN_LISTED].sort());
+  assert.equal(schengen.length, 43);
+  assert.deepEqual(schengen.filter((k) => k.includes("LIE")), ["AUT-LIE", "CHE-LIE"]);
+  for (const k of [...OPEN_LISTED, ...OPEN_BY_AGREEMENT]) assert.ok(byId.has(k), `${k} is a land pair`);
+  assert.deepEqual(idsOf("open"), [...schengen, ...OPEN_LISTED, ...OPEN_BY_AGREEMENT].sort());
+  assert.equal(idsOf("open").length, 53);
+  for (const k of OPEN_BY_AGREEMENT) assert.equal(byId.get(k).bloc, "Open by agreement", k);
+  assert.deepEqual(bj.openGroups.at(-1), { name: "Open by agreement", pairs: [["FRA", "MCO"], ["ITA", "SMR"]], reason: OPEN_GROUPS.at(-1).reason });
   for (const k of schengen) assert.equal(byId.get(k).bloc, "Schengen", k);
   assert.equal(byId.get("GBR-IRL").bloc, "Common Travel Area");
   assert.equal(byId.get("BLR-RUS").bloc, "Union State");
@@ -172,9 +194,34 @@ test("B7. length, elevation and terrain checkpoints", () => {
     const t = Math.round(Math.max(0.2, Math.exp(-Math.max(0, p.elev80 - 1500) / 2000)) * 100) / 100;
     assert.equal(p.terrain, t, `${p.a}-${p.b}`);
   }
-  // LEN_REF_KM (414) is the median shared border
-  const L = bj.pairs.map((p) => p.lenKm).sort((x, y) => x - y), med = L[L.length >> 1];
+  // LEN_REF_KM (414) is the median shared border between countries drawn as shapes (the engine's normalisers are set
+  // over polygon pairs only, SPEC §11.5.5; the small countries' 3-63 km borders do not move them)
+  const L = bj.pairs.filter((p) => !isPointPair(p)).map((p) => p.lenKm).sort((x, y) => x - y), med = L[L.length >> 1];
   assert.ok(Math.abs(med - 414) <= 0.02 * 414, `median ${med} km`);
+});
+
+test("D-4. the small countries' 8 land pairs: Factbook lengths (POINT_BORDERS), capital-cell elevation, terrain 1.0, classes", () => {
+  assert.deepEqual(bj.pairs.filter(isPointPair).map((p) => `${p.a}-${p.b}`), POINT_IDS);
+  assert.deepEqual(POINT_BORDERS.map(([a, b]) => id(a, b)).sort(), POINT_IDS);
+  assert.deepEqual(bj.pointBorders, POINT_BORDERS.map(([a, b, lenKm, source]) => ({ a, b, lenKm, source })));
+  const len = { "AND-ESP": 63, "AND-FRA": 55, "AUT-LIE": 34, "CHE-LIE": 41, "CHN-HKG": 33, "CHN-MAC": 3, "FRA-MCO": 6, "ITA-SMR": 37 };
+  const cls = { "AND-ESP": "normal", "AND-FRA": "normal", "AUT-LIE": "open", "CHE-LIE": "open", "CHN-HKG": "normal", "CHN-MAC": "normal",
+    "FRA-MCO": "open", "ITA-SMR": "open" };
+  for (const k of POINT_IDS) {
+    const p = byId.get(k);
+    assert.equal(p.lenKm, len[k], `${k} lenKm`);
+    assert.equal(p.terrain, 1, `${k} terrain (with the shipped grid)`);
+    assert.equal(p.cls, cls[k], `${k} cls`);
+    const point = POINT_ISO.has(p.a) ? p.a : p.b;
+    assert.ok((point === p.a ? p.popA : p.popB) > 0, `${k}: the small country's own places`);
+  }
+  assert.equal(byId.get("AND-ESP").elev80, 1358, "Andorra's cell");
+  assert.equal(byId.get("AND-FRA").elev80, 1358);
+  for (const x of bj.pointBorders) assert.match(x.source, /CIA World Factbook/);
+  assert.match(bj.method, /point: ?true/);
+  assert.match(bj.source, /CIA World Factbook/);
+  // directed edges by class (SPEC §11.11 P3-9b): 106 open, 34 restricted, 42 closed
+  assert.deepEqual([idsOf("open").length * 2, idsOf("restricted").length * 2, idsOf("closed").length * 2], [106, 34, 42]);
 });
 
 test("B8. blocs and curated lists: sorted, iso3, the normal blocs as specified", () => {

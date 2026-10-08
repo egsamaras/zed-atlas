@@ -1,0 +1,238 @@
+{
+ "name": "SARS 2003: date of onset of the first probable case per country (held out)",
+ "source": "World Health Organization, \"Summary of probable SARS cases with onset of illness from 1 November 2002 to 31 July 2003\" (based on data as of 31 December 2003; page revised 24 July 2015).",
+ "url": "https://www.who.int/publications/m/item/summary-of-probable-sars-cases-with-onset-of-illness-from-1-november-2002-to-31-july-2003",
+ "urlLegacy": "https://www.who.int/csr/sars/country/table2004_04_21/en/",
+ "asOf": "2003-12-31",
+ "revised": "2015-07-24",
+ "measure": "The table's column \"Date onset first probable case\": a date of illness onset, not of report. 29 rows, transcribed in tools/heldout-refs.mjs (SARS_TABLE) with each row's name in the table; their totals sum to the TOTAL row's 8,096 cases.",
+ "licence": "WHO terms of use (https://www.who.int/about/policies/publishing/copyright). The dates are facts, cited. Test-only: the file is never inlined into the page.",
+ "use": "HELD-OUT validation reference for tools/realism.mjs (the heldout.sars* rows): reported, never targeted, computed only with --heldout, --only heldout or --ladder. Tuning tools may not read it (tools/heldout-guard.mjs). Every computation of a held-out score is logged in `exposures` (SPEC §11.2.1, §11.2.7).",
+ "heldOut": true,
+ "exposures": [
+  {
+   "stage": "Design prototype",
+   "date": "2026-10-08",
+   "configs": [
+    "row 1: v4",
+    "row 19: v4",
+    "row 2: small countries only (scored mpox's map set as the full set, n=91)",
+    "row 20: small countries only",
+    "row 3: sea routes alone, first form (shares of a land border: ferry 0.1, boat 0.02, exodus x5)",
+    "row 4: small countries and sea routes",
+    "row 21: small countries and sea routes",
+    "row 8: all of F3 with COVERUP_DAYS 3",
+    "row 18: F3 with COVERUP_DAYS 21",
+    "row 22: F3 with COVERUP_DAYS 21",
+    "row 34: F3 after the coupling isolation of SPEC §11.5.5",
+    "row 35: F3 final"
+   ],
+   "files": [
+    "p3-design/results.jsonl (session scratchpad, outside the repository)"
+   ],
+   "note": "12 of the 35 logged results printed held-out rows beside the bands. Mechanisms changed between these rows: the sea routes went from shares of a land border (row 3) to fixed daily crossings with exodus x10 (row 4 on). The reason recorded for that change is not a held-out one: fixed crossings a day, converted with the BTS factor proxyK, put sea routes on the same measured scale as the US land volumes. No constant, route or variant was chosen by a held-out row; the largest held-out difference between configurations was about 0.03."
+  },
+  {
+   "stage": "Design review",
+   "date": "2026-10-08",
+   "configs": [],
+   "files": [],
+   "note": "None reported. The critique re-ran F3's bands and invariants, checked the reference dates against WHO's table and the OWID CSV, and quoted the design's logged values. The critic's prototype files were deleted."
+  },
+  {
+   "stage": "Design finalisation",
+   "date": "2026-10-08",
+   "configs": [],
+   "files": [],
+   "note": "None. F4 was measured on bands, islands, the tail, the demo, COVID and H1N1 only; the held-out references were removed from the finaliser's copy of the prototype first (SPEC §11.14)."
+  },
+  {
+   "stage": "Step 1: v4 baseline",
+   "date": "2026-10-08",
+   "configs": [
+    "tools/baseline-v4/sim.js + tools/baseline-v4/zdata.json, node tools/realism.mjs --baseline-v4 --heldout --seeds 40: heldout.sarsMap, sarsFull (= map set), mpoxMap, mpoxFull (= map set), mpoxNGA; sarsHK n/a (no Hong Kong)",
+    "while building the harness: one 2-seed --only heldout run on the v4 baseline whose script printed n, keys and status fields only (no score)"
+   ],
+   "files": [
+    "tools/realism-v4-full.json"
+   ],
+   "note": "Before the data freeze (SPEC §11.0, step 1). The harness builder had also read the design prototype values in SPEC §11.2.7. Measured at 2026-10-08T17:57Z, then regenerated once after cosmetic changes to the harness row labels: every value, interval and per-seed array came out identical (the v4 engine is deterministic). Nothing was chosen, tuned or changed by these rows."
+  },
+  {
+   "stage": "Test suite (npm test)",
+   "date": "2026-10-08",
+   "configs": [
+    "test D-6: a 2-seed --heldout run of the current engine",
+    "test D-8: --baseline-v4 --only heldout (2 seeds) and --ladder (2 seeds)"
+   ],
+   "files": [],
+   "note": "Standing entry: every npm test run computes these 2-seed held-out rows in memory and asserts structure and stage agreement only. No value is printed, stored or compared with a threshold."
+  },
+  {
+   "stage": "Step 5: new engine",
+   "date": "2026-10-08",
+   "configs": [
+    "src/sim.js (ZSim.VERSION 3) + ZDATA v4 from tools/zdata.mjs on the frozen data, node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v5.json: heldout.sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull, mpoxNGA",
+    "node tools/realism.mjs --ladder --json tools/heldout-ladder.json (40 seeds): the COVID, H1N1 and held-out rows at the stages v4, + small countries, + sea routes, + announcements"
+   ],
+   "files": [
+    "tools/realism-v5.json",
+    "tools/heldout-ladder.json"
+   ],
+   "note": "The first held-out measurement on the new engine (SPEC §11.0, step 5), measured at 2026-10-08T18:18Z (realism-v5.json) and 2026-10-08T18:19Z (ladder), after the data freeze and after the calibration of SPEC §11.9 was frozen. The calibration ran on the default metric list under tools/heldout-guard.mjs, computed no held-out row and changed no constant, preset, data value or route (every band and all 29 rows with a target passed as built). Before calibrating, the calibration agent had read the v4 baseline's held-out values (tools/realism-v4-full.json, via the harness builder's report) and the design prototype's values in SPEC §11.2.7; nothing was chosen by them. The ladder's frozen block records the sha256 of the ten data and reference files, the ZDATA and src/sim.js. Stages 3 and 4 agree on every row."
+  },
+  {
+   "stage": "Step 7: README",
+   "date": "2026-10-08",
+   "configs": [
+    "node tools/realism.mjs --compare tools/realism-v4-full.json tools/realism-v5.json --heldout (two-stage paired intervals on the map sets)"
+   ],
+   "files": [
+    "README.md"
+   ],
+   "note": "Reported once in README.md (\"Results of realism package 3\") and SPEC §11.2.7, from tools/realism-v5.json and tools/heldout-ladder.json. Nothing was tuned, chosen or changed after the held-out rows were read."
+  },
+  {
+   "stage": "Final review: verification",
+   "date": "2026-10-08",
+   "configs": [
+    "node tools/realism.mjs --compare tools/realism-v4-full.json tools/realism-v5.json --heldout (stored rows only, checked against the files' sha256; nothing recomputed)",
+    "the built page's guide (window.ZREALISM), which shows the six held-out rows"
+   ],
+   "files": [],
+   "note": "Two reviewers read the stored held-out rows of tools/realism-v5.json (Step 5): one printed them with --compare --heldout to check the README and SPEC figures, the other read them in the page's guide to check its tables and verdict sentences. Neither computed a held-out score or changed anything because of one."
+  },
+  {
+   "stage": "Final review: fixes, Steps 5 and 7 repeated",
+   "date": "2026-10-08",
+   "configs": [
+    "node --import ./tools/heldout-guard.mjs tools/realism.mjs --seeds 40 (default list, no held-out row): 29 of 29 rows with a target pass on the corrected data",
+    "node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v5.json: heldout.sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull, mpoxNGA",
+    "node tools/realism.mjs --ladder --seeds 40 --json tools/heldout-ladder.json (stages 3 and 4 agree on every row)",
+    "node tools/realism.mjs --compare tools/realism-v4-full.json tools/realism-v5.json --heldout (README and SPEC)"
+   ],
+   "files": [
+    "tools/realism-v5.json",
+    "tools/heldout-ladder.json",
+    "README.md"
+   ],
+   "note": "The final fixer had read the stored Step 5 held-out values (in the review brief and a listing of tools/realism-v5.json) before making any change. The changes came from the reviewers' issues and were fixed on their own evidence, before this measurement: data/sea.json BHS-USA now carries its operator's published 2023 count (167 a day each way) instead of the flat 2,000 stand-in (a provenance fix, SPEC §11.4.2); five unverified sea volumes gained estimate: true (no ZDATA change); src/sim.js seedOutbreak no longer leaves a planned announcement on an announced country or drives S negative (API only: with the old sea volume every non-perf harness row is identical). Then the rows were re-measured once, at 2026-10-08T19:43Z (tools/realism-v5.json) and 19:44Z (the ladder): SARS unchanged; mpox map and full sets unchanged; the Nigeria variant 0.560 -> 0.561. Nothing was chosen, tuned or changed because of a held-out row."
+  }
+ ],
+ "origin": "CHN",
+ "month": 11,
+ "t0": "2002-11-01",
+ "originNote": "The first known case had onset in Foshan, Guangdong, on 16 November 2002 (this table). The outbreak is seeded in China at the start of November 2002, the start of WHO's onset window. Chosen before any measurement and kept whatever it scores (SPEC §11.2.4).",
+ "variants": [
+  {
+   "id": "hk",
+   "origin": "HKG",
+   "month": 2,
+   "t0": "2003-02-01",
+   "exclude": [
+    "CHN",
+    "HKG"
+   ],
+   "note": "Sensitivity variant: most of the international spread came from the Metropole Hotel cluster in Hong Kong (a doctor from Guangdong stayed there on 21 February 2003; guests carried the virus to Viet Nam, Singapore, Canada and Ireland). Seeded in Hong Kong in February 2003 and scored on the full set without China and Hong Kong. It needs Hong Kong as a country of the engine, so it is n/a on v4."
+  }
+ ],
+ "fold": {
+  "SGP": "MYS",
+  "HKG": "CHN",
+  "MAC": "CHN"
+ },
+ "dates": {
+  "AUS": "2003-02-26",
+  "CAN": "2003-02-23",
+  "CHN": "2002-11-16",
+  "HKG": "2003-02-15",
+  "MAC": "2003-05-05",
+  "TWN": "2003-02-25",
+  "FRA": "2003-03-21",
+  "DEU": "2003-03-09",
+  "IND": "2003-04-25",
+  "IDN": "2003-04-06",
+  "ITA": "2003-03-12",
+  "KWT": "2003-04-09",
+  "MYS": "2003-03-14",
+  "MNG": "2003-03-31",
+  "NZL": "2003-04-20",
+  "PHL": "2003-02-25",
+  "IRL": "2003-02-27",
+  "KOR": "2003-04-25",
+  "ROU": "2003-03-19",
+  "RUS": "2003-05-05",
+  "SGP": "2003-02-25",
+  "ZAF": "2003-04-03",
+  "ESP": "2003-03-26",
+  "SWE": "2003-03-28",
+  "CHE": "2003-03-09",
+  "THA": "2003-03-11",
+  "GBR": "2003-03-01",
+  "USA": "2003-02-24",
+  "VNM": "2003-02-23"
+ },
+ "names": {
+  "AUS": "Australia",
+  "CAN": "Canada",
+  "CHN": "China",
+  "HKG": "China, Hong Kong SAR",
+  "MAC": "China, Macao SAR",
+  "TWN": "China, Taiwan",
+  "FRA": "France",
+  "DEU": "Germany",
+  "IND": "India",
+  "IDN": "Indonesia",
+  "ITA": "Italy",
+  "KWT": "Kuwait",
+  "MYS": "Malaysia",
+  "MNG": "Mongolia",
+  "NZL": "New Zealand",
+  "PHL": "Philippines",
+  "IRL": "Republic of Ireland",
+  "KOR": "Republic of Korea",
+  "ROU": "Romania",
+  "RUS": "Russian Federation",
+  "SGP": "Singapore",
+  "ZAF": "South Africa",
+  "ESP": "Spain",
+  "SWE": "Sweden",
+  "CHE": "Switzerland",
+  "THA": "Thailand",
+  "GBR": "United Kingdom",
+  "USA": "United States",
+  "VNM": "Viet Nam"
+ },
+ "totals": {
+  "AUS": 6,
+  "CAN": 251,
+  "CHN": 5327,
+  "HKG": 1755,
+  "MAC": 1,
+  "TWN": 346,
+  "FRA": 7,
+  "DEU": 9,
+  "IND": 3,
+  "IDN": 2,
+  "ITA": 4,
+  "KWT": 1,
+  "MYS": 5,
+  "MNG": 9,
+  "NZL": 1,
+  "PHL": 14,
+  "IRL": 1,
+  "KOR": 3,
+  "ROU": 1,
+  "RUS": 1,
+  "SGP": 238,
+  "ZAF": 1,
+  "ESP": 1,
+  "SWE": 5,
+  "CHE": 1,
+  "THA": 9,
+  "GBR": 4,
+  "USA": 27,
+  "VNM": 63
+ },
+ "notes": "Dates are YYYY-MM-DD from the table's day-month-year. Names map to iso3 as China -> CHN, \"China, Hong Kong SAR\" -> HKG, \"China, Macao SAR\" -> MAC, \"China, Taiwan\" -> TWN, Republic of Ireland -> IRL, Republic of Korea -> KOR, Russian Federation -> RUS, Viet Nam -> VNM. The map set (SPEC §11.2.5) folds SGP into MYS and HKG and MAC into CHN, the origin, leaving 25 scored countries; the full set scores every country of the engine (28 with Hong Kong, Macao and Singapore, Taiwan included). The table's footnotes (Taiwan's discarded cases since 11 July 2003, the United States' case definitions) concern totals, not first-onset dates."
+}

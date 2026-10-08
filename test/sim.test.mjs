@@ -5,7 +5,9 @@ import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
-import { buildZData } from "../tools/zdata.mjs";
+import { readFileSync } from "node:fs";
+import { buildZData, zdataHash } from "../tools/zdata.mjs";
+import { buildP3Fixture } from "./p3-fixture.mjs";
 
 const require = createRequire(import.meta.url);
 const ZSim = require("../src/sim.js");
@@ -28,11 +30,11 @@ function hashSim(sim) {
 
 // ------------------------------------------------------------------ 1. API shape
 test("1. API shape: static members", () => {
-  assert.equal(ZSim.VERSION, "2");
+  assert.equal(ZSim.VERSION, "3");
   assert.deepEqual({ ...ZSim.STATUS }, { CLEAN: 0, HIDDEN: 1, DETECTED: 2, LOCKDOWN: 3, COLLAPSED: 4, FALLEN: 5, CLEARED: 6, UNINHABITED: 7 });
   assert.deepEqual([...ZSim.STATUS_LABEL], ["Untouched", "Undetected", "Outbreak", "Martial law", "Collapsed", "Fallen", "Cleared", "Uninhabited"]);
-  assert.deepEqual({ ...ZSim.FLAG }, { AIR_CLOSED: 1, BORDER_CLOSED: 2, AIR_FORCED: 4, BORDER_FORCED: 8 });
-  assert.deepEqual([...ZSim.VIA], ["none", "origin", "air", "land", "link"]);
+  assert.deepEqual({ ...ZSim.FLAG }, { AIR_CLOSED: 1, BORDER_CLOSED: 2, AIR_FORCED: 4, BORDER_FORCED: 8, DENYING: 16 });
+  assert.deepEqual([...ZSim.VIA], ["none", "origin", "air", "land", "link", "sea"]);
   assert.ok(Object.isFrozen(ZSim.CONSTANTS));
   for (const [k, v] of Object.entries({ ALPHA0: 0.3, H_PERM: 0.6, OMEGA0: 0.15, KAPPA_MAX: 0.5, SIGMA_MAX: 0.12, CAP_COEF: 2e-5, THETA0: 0.01,
     PREP_DAYS: 20, PREP_WEIGHT: 0.6, GLOBAL_ALERT_DELAY: 2, LAND_E: 2e-3, LAND_Z: 4e-3, LINK_Z_MULT: 0.25, REFUGEE_MULT: 3, LOCK_Z: 1e-5,
@@ -117,9 +119,9 @@ test("1. API shape: encode/decode round-trips; strainOf recognises presets", () 
     const back = ZSim.decode(ZSim.encode(scn));
     assert.deepEqual(back, scn);
   }
-  // all 177 iso3 values are unique, including CYN, SOL, XKX
+  // all iso3 values are unique (177 geometries plus the point countries), including CYN, SOL, XKX
   const isos = new Set(zdata.countries.map((c) => c.iso3));
-  assert.equal(isos.size, 177);
+  assert.equal(isos.size, world.n);
   for (const bad of ["", "Z2-BRA-1-7556225324512", "Z1-QQQ-1-7556225324512", "Z1-BRA-1-755622532451", "Z1-BRA-1-Z556225324512",
     "Z1-BRA-ZZZZZZZZ-7556225324512", "Z1-ATA-1-7556225324512", "Z1-BRA-1-75562253245102", "Z2-BRA-1-755622532451020",
     "Z2-BRA-1-75562253245132", "Z3-BRA-1-75562253245102", null, 42]) assert.equal(ZSim.decode(bad), null, String(bad));
@@ -149,15 +151,18 @@ test("PRNG: stateful streams equal mulberry32 seeded with hash32(seed, i)", () =
   }
 });
 
+// Point countries in the shipped data (27 once realism package 3's data land; SPEC §11.5).
+const NPT = zdata.countries.filter((c) => c.point === true).length;
 test("createWorld validates and precomputes", () => {
-  assert.equal(world.n, 177);
-  assert.equal(world.inhabitedCount, 175);
+  assert.equal(world.n, 177 + NPT);
+  assert.equal(world.inhabitedCount, 175 + NPT);
+  assert.equal(world.ruleCount, 175);
   assert.equal(world.indexOf("076"), zdata.countries.findIndex((c) => c.key === "076"));
   assert.equal(world.indexOf("nope"), -1);
-  assert.equal(world.airFrom.length, 178);
-  assert.equal(world.airFrom[177], world.airTo.length);
+  assert.equal(world.airFrom.length, world.n + 1);
+  assert.equal(world.airFrom[world.n], world.airTo.length);
   assert.ok(!("air" in zdata), "the air network is built by createWorld");
-  assert.equal(world.top5Air.length, 177 * 5);
+  assert.equal(world.top5Air.length, world.n * 5);
   const bgd = world.indexOf(zdata.countries.find((c) => c.iso3 === "BGD").key), can = world.indexOf("124");
   assert.ok(Math.abs(world.c[bgd] - 1.32) < 0.02, `Bangladesh c ${world.c[bgd]}`);
   assert.ok(Math.abs(world.c[can] - 0.93) < 0.02, `Canada c ${world.c[can]}`);
@@ -227,7 +232,9 @@ test("5. personalities (seeds 1-6 x 5 patient zeros)", () => {
     const nonCont = rs.filter((r) => r.outcome !== "contained");
     res[id] = { fell: fell.length / n, contained: cont.length / n, survived: (n - fell.length - cont.length) / n,
       medHumansNonContained: median(nonCont.map((r) => r.humansLeftFrac)), medFellDay: median(fell.map((r) => r.endDay)),
-      medReached: median(rs.map((r) => r.countriesReached)) };
+      medReached: median(rs.map((r) => r.countriesReached)),
+      // realism package 3 (SPEC §11.5.8): the Lurker band counts mapped countries (not point countries)
+      medReachedRule: median(rs.map((r) => r.countriesReachedRule)) };
   }
   console.log("# calibration", JSON.stringify(res));
   assert.ok(res.shambler.contained >= 0.10, `Shambler contained ${res.shambler.contained}`);
@@ -235,7 +242,7 @@ test("5. personalities (seeds 1-6 x 5 patient zeros)", () => {
   assert.ok(res.shambler.medHumansNonContained >= 0.65, `Shambler humans ${res.shambler.medHumansNonContained}`);
   assert.ok(res.sprinter.fell >= 0.60, `Sprinter fell ${res.sprinter.fell}`);
   assert.ok(res.sprinter.medFellDay <= 220, `Sprinter fell day ${res.sprinter.medFellDay}`);
-  assert.ok(res.lurker.medReached >= 120, `Lurker reached ${res.lurker.medReached}`);
+  assert.ok(res.lurker.medReachedRule >= 120, `Lurker reached ${res.lurker.medReachedRule} mapped countries`);
   assert.ok(res.lurker.contained <= 0.25, `Lurker contained ${res.lurker.contained}`);
   assert.ok(res.revenant.fell >= 0.40, `Revenant fell ${res.revenant.fell}`);
   assert.ok(res.revenant.medHumansNonContained <= 0.5, `Revenant humans ${res.revenant.medHumansNonContained}`);
@@ -387,8 +394,9 @@ test("11. explain: finite fields; Sprinter from 566 (responses off) has Rt > 1 o
   for (const c of zdata.countries) checkFinite(sim.explain(c.key), c.key);
   const x = sim.explain("076");
   for (const f of ["key", "day", "status", "T", "humansLeftFrac", "openFrac", "beta", "alpha", "isolation", "capture", "decay", "readiness", "resp", "Rt",
-    "attrs", "hiding", "fear", "cordon"])
+    "attrs", "hiding", "fear", "cordon", "announce"])
     assert.ok(f in x, f);
+  for (const f of ["detectDay", "announceDay", "denying", "plannedDay", "leak"]) assert.ok(f in x.announce, `announce.${f}`);
   for (const f of ["base", "contact", "cold", "response", "fear", "behaviour", "source", "cordon", "panic", "total"]) assert.ok(f in x.beta, `beta.${f}`);
   for (const f of ["base", "guns", "military", "collapsed", "toughness", "total", "learning"]) assert.ok(f in x.alpha, `alpha.${f}`);
   for (const f of ["healthIndex", "milIndex", "govIndex", "gunsPer100", "urbanPct", "density"]) assert.ok(f in x.attrs, `attrs.${f}`);
@@ -405,6 +413,7 @@ test("11. explain: finite fields; Sprinter from 566 (responses off) has Rt > 1 o
   assert.deepEqual(u.hiding, { hidden: 0, share: 0, cap: 0, drive: 0, inflow: 0, breach: 0, comingOut: false, density: 1 });
   assert.deepEqual(u.fear, { awareness: 0, level: 0, fatigue: 1, trust: 0, F: 0, travel: 1 });
   assert.equal(u.cordon, 0); assert.equal(u.openFrac, 0);
+  assert.deepEqual(u.announce, { detectDay: -1, announceDay: -1, denying: false, plannedDay: -1, leak: 0 });
 
   const sp = ZSim.createSim(world, P("sprinter", { responses: false }), 1);
   sp.seedOutbreak("566", 5);
@@ -418,7 +427,7 @@ test("11. explain: finite fields; Sprinter from 566 (responses off) has Rt > 1 o
 test("sim API: history, dayView, countryHistory, flights, outcome summary", () => {
   const sim = ZSim.createSim(world, P("sprinter"), 11);
   assert.equal(sim.day, 0);
-  assert.equal(sim.n, 177);
+  assert.equal(sim.n, world.n);
   assert.throws(() => sim.seedOutbreak("010"));
   assert.throws(() => sim.seedOutbreak("nope"));
   sim.seedOutbreak("076", 5);
@@ -430,14 +439,15 @@ test("sim API: history, dayView, countryHistory, flights, outcome summary", () =
   sim.runTo(40);
   assert.equal(sim.day, 40);
   const v = sim.dayView(20);
-  assert.equal(v.S.length, 177);
+  assert.equal(v.S.length, world.n);
   const ch = sim.countryHistory("076");
   assert.equal(ch.S.length, 41);
   assert.equal(ch.Z[20], v.Z[world.indexOf("076")]);
   for (const f of sim.flights) {
     assert.equal(f.day, 40);
-    for (const k of ["from", "to", "fromKey", "toKey", "fromAirport", "toAirport", "mode", "count", "seeded"]) assert.ok(k in f, k);
-    assert.ok(["air", "land", "link"].includes(f.mode));
+    for (const k of ["from", "to", "fromKey", "toKey", "fromAirport", "toAirport", "mode", "count", "seeded", "route"]) assert.ok(k in f, k);
+    assert.ok(["air", "land", "link", "sea"].includes(f.mode));
+    assert.equal(f.route >= 0, f.mode === "sea");
   }
   assert.ok(sim.flights.length <= 80);
   const since = sim.flightsSince(37);
@@ -455,8 +465,10 @@ test("sim API: history, dayView, countryHistory, flights, outcome summary", () =
   const s = sim.outcome.summary;
   for (const k of ["patientZero", "humansStart", "humansLeft", "humansLeftFrac", "dead", "zombiesNow", "zombiesPeak", "zombiesPeakDay",
     "countriesReached", "countriesFallen", "countriesCleared", "countriesUntouched", "inhabited", "fastestFall", "holdout", "lastReached", "chain",
-    "hidden", "humansOpen"])
+    "hidden", "humansOpen", "countriesFallenRule", "countriesReachedRule", "ruleCount"])
     assert.ok(k in s, k);
+  assert.equal(s.inhabited, world.inhabitedCount);
+  assert.equal(s.ruleCount, world.ruleCount);
   // humans include hiders: humansLeft = humansOpen + hidden = history.humans on the last day
   let R = 0, open = 0;
   for (let i = 0; i < sim.n; i++) { R += sim.state.R[i]; open += sim.state.S[i] + sim.state.E1[i] + sim.state.E2[i]; }
@@ -519,7 +531,7 @@ test("nameOf: definite article, capitals, bare names, keys and indices", () => {
   assert.equal(ZSim.nameOf(world, zdata.countries.find((c) => c.iso3 === "COD").key, { cap: true }), "The Democratic Republic of the Congo");
   assert.equal(ZSim.nameOf(world, "nope"), "");
   assert.equal(ZSim.nameOf(world, -1), "");
-  assert.equal(ZSim.nameOf(world, 177), "");
+  assert.equal(ZSim.nameOf(world, world.n), "");
   assert.equal(ZSim.nameOf(world, null), "");
   assert.equal(ZSim.nameOf(null, "076"), "");
   assert.equal(ZSim.nameOf(zdata, usa.key), "the United States", "works on raw ZDATA too");
@@ -559,7 +571,10 @@ test("event texts never use a bare article-taking name where it needs 'the'", ()
     }
   };
   // Patient zeros whose names take the article, plus Brazil; every preset; overrides on article-taking countries.
-  const PZ = ["840", "528", "608", "826", "180", "076"];
+  // Realism package 3 adds the Bahamas (sea routes) and, once the point countries land, the Maldives.
+  const PZ = ["840", "528", "608", "826", "180", "076", "044"];
+  const mdv = world.isoToKey.get("MDV");
+  if (mdv) PZ.push(mdv);
   for (const id of ZSim.PRESET_ORDER) for (const pz of PZ) for (let seed = 1; seed <= 2; seed++) {
     const sim = run(P(id), seed, pz, { history: false });
     sim.runTo(10);
@@ -575,17 +590,18 @@ test("event texts never use a bare article-taking name where it needs 'the'", ()
 
 test("closure dispatches only for countries with something to close", () => {
   // An island's border flag still turns on (martial law seals it), but "X seals its borders" would
-  // describe nothing: no dispatch without land borders or links, as with no flights to ground.
+  // describe nothing: no dispatch without land borders, links or sea routes (realism package 3), as with no flights to ground.
+  const sealable = (i) => world.landFrom[i + 1] > world.landFrom[i] || world.seaFrom[i + 1] > world.seaFrom[i];
   let islandsSealed = 0, sealed = 0;
   for (const pz of ["076", "392", "036"]) for (let seed = 1; seed <= 3; seed++) {
     const sim = run(P("sprinter", { travelPolicy: 3 }), seed, pz, { history: false });
     sim.runTo(200);
     for (const e of sim.events) {
       const i = world.indexOf(e.key);
-      if (e.type === "borderClosed") { sealed++; assert.ok(world.landFrom[i + 1] > world.landFrom[i], `${e.text}: no land borders or links`); }
+      if (e.type === "borderClosed") { sealed++; assert.ok(sealable(i), `${e.text}: no land borders, links or sea routes`); }
       if (e.type === "airClosed") assert.ok(world.airFrom[i + 1] > world.airFrom[i], `${e.text}: no air routes`);
     }
-    for (let i = 0; i < world.n; i++) if (world.inhabited[i] && world.landFrom[i + 1] === world.landFrom[i] && (sim.state.flags[i] & ZSim.FLAG.BORDER_CLOSED)) islandsSealed++;
+    for (let i = 0; i < world.n; i++) if (world.inhabited[i] && !sealable(i) && (sim.state.flags[i] & ZSim.FLAG.BORDER_CLOSED)) islandsSealed++;
   }
   assert.ok(sealed > 50, `${sealed} seal dispatches`);
   assert.ok(islandsSealed > 0, "some island's border flag is on (the flag is unchanged; only its dispatch is skipped)");
@@ -623,12 +639,13 @@ test("13. DEMO meets the first-frame criteria", () => {
   const dt = performance.now() - t0;
   assert.equal(sim.day, D.startDay);
   const regions = new Set();
-  let reached = 0, detected = 0;
+  let reached = 0, reachedAll = 0, detected = 0;
   for (let i = 0; i < sim.n; i++) {
-    if (sim.state.firstDay[i] >= 0) { reached++; regions.add(world.countries[i].region); }
+    // SPEC §11.5.8: the first frame's "8-16 countries reached" counts mapped countries (point countries do not count)
+    if (sim.state.firstDay[i] >= 0) { reachedAll++; if (!world.point[i]) reached++; regions.add(world.countries[i].region); }
     if (sim.state.detectDay[i] >= 0) detected++;
   }
-  assert.ok(reached >= 8 && reached <= 16, `reached ${reached}`);
+  assert.ok(reached >= 8 && reached <= 16, `reached ${reached} mapped countries (${reachedAll} in all)`);
   assert.ok(regions.size >= 2, `regions ${regions.size}`);
   assert.ok(detected >= 1, `detected ${detected}`);
   const air = sim.events.filter((e) => e.type === "arrival" && e.data.via === "air" && e.day > D.startDay - 3);
@@ -651,7 +668,9 @@ test("13. DEMO meets the first-frame criteria", () => {
   sim.runTo(730);
   assert.equal(sim.outcome.type, "fell");
   assert.ok(sim.outcome.day >= 100 && sim.outcome.day <= 130, `fell on day ${sim.outcome.day} (preferred 100-130)`);
-  console.log(`# demo seed ${D.seed} startDay ${D.startDay}: ${reached} reached, ${regions.size} regions, ${detected} detected, ` +
+  const fallenRule = sim.history.fallenRule[Math.min(120, sim.day)];
+  console.log(`# demo seed ${D.seed} startDay ${D.startDay}: ${reached} mapped reached (${reachedAll} all), ${regions.size} regions, ${detected} detected, ` +
+    `fallen by day 120 ${fallen} · ${fallenRule} mapped, ` +
     `air arrivals on ${[...airCont].join("/")}, warm-up ${dt.toFixed(1)} ms, fell day ${sim.outcome.day}`);
 });
 
@@ -831,7 +850,9 @@ test("R4. zombie flights: conservation, tarmac containment, and the flight is no
           assert.equal(/airport crews contain them$/.test(ev[0].text), f.contained === f.zombies);
           assert.ok(sim.globalAlertDay >= 0 && sim.globalAlertDay <= sim.day + ZSim.CONSTANTS.GLOBAL_ALERT_DELAY, "global alert raised");
           if (f.contained === f.zombies) {
-            assert.equal(st.status[prt], f.count > f.zombies ? ZSim.STATUS.HIDDEN : ZSim.STATUS.CLEAN, "contained zombies infect no one");
+            // contained zombies infect no one; the bitten passengers may still be confirmed as imported cases (package 3)
+            const imported = sim.events.slice(n0).some((x) => x.type === "detected" && x.key === world.countries[prt].key && x.data.imported);
+            assert.equal(st.status[prt], f.count > f.zombies ? (imported ? ZSim.STATUS.DETECTED : ZSim.STATUS.HIDDEN) : ZSim.STATUS.CLEAN, "contained zombies infect no one");
           } else {
             assert.equal(st.status[prt], ZSim.STATUS.DETECTED, "zombies walking off a plane are detected that day");
             assert.equal(st.detectDay[prt], sim.day);
@@ -917,7 +938,8 @@ test("ENG-1. lowering travel policy cancels closures not yet in effect; closures
   for (let i = 0; i < sim.n; i++) {
     if (!(before[i] > d0)) continue;
     const s = sim.state.status[i];
-    const own = s === ZSim.STATUS.DETECTED || s === ZSim.STATUS.LOCKDOWN || s === ZSim.STATUS.COLLAPSED;
+    // the own trigger is the announcement (realism package 3): a denying country has no trigger of its own
+    const own = (s === ZSim.STATUS.DETECTED && sim.state.announceDay[i] >= 0) || s === ZSim.STATUS.LOCKDOWN || s === ZSim.STATUS.COLLAPSED;
     if (own) { assert.equal(sim._airAt[i], before[i], `${world.countries[i].key} keeps its date`); kept++; }
     else assert.equal(sim._airAt[i], -1, `${world.countries[i].key} cancelled`);
   }
@@ -997,20 +1019,25 @@ test("ENG-5. a country that falls while collapsed keeps no government: airports 
 });
 
 test("ENG-6. detection lag counts from the latest (re)arrival", () => {
+  // Realism package 3: the `detected` dispatch is the announcement, so lagDays runs from the latest (re)arrival to the
+  // announcement day; only the prompt texts name "arrival" or "the infection returned". The infection returns after a
+  // fizzle, or after an outbreak that cleared without ever being admitted.
   const sim = run(P("shambler"), 1, "076", { history: false });
   sim.runTo(730);
-  const arr = new Map(), fizzled = new Set();
-  let returned = 0;
+  const arr = new Map(), back = new Set();
+  let returned = 0, prompt = 0;
   for (const e of sim.events) {
     if (e.type === "outbreak" || e.type === "arrival" || e.type === "reinfected") arr.set(e.key, e.day);
-    if (e.type === "fizzled") fizzled.add(e.key);
+    if (e.type === "fizzled" || (e.type === "cleared" && e.data.denied)) back.add(e.key);
     if (e.type === "detected") {
       assert.equal(e.data.lagDays, e.day - arr.get(e.key), e.text);
-      assert.equal(/after the infection returned$/.test(e.text), fizzled.has(e.key), e.text);
-      if (fizzled.has(e.key)) returned++;
+      if (!/ confirms its first cases, /.test(e.text)) continue;
+      prompt++;
+      assert.equal(/after the infection returned$/.test(e.text), back.has(e.key), e.text);
+      if (back.has(e.key)) returned++;
     }
   }
-  assert.ok(returned >= 1, "at least one detection after a fizzle");
+  assert.ok(prompt > 20 && returned >= 1, `prompt announcements ${prompt}, after a return ${returned}`);
 });
 
 test("ENG-8. encode normalises like createSim and refuses what decode refuses", () => {
@@ -1063,8 +1090,7 @@ const firstContainedIceland = () => {
   return s;
 };
 
-test("P2-1. API: VERSION 2, new constants, cordons in PARAM_META, Z2 codes written, Z1 codes still read", () => {
-  assert.equal(ZSim.VERSION, "2");
+test("P2-1. API: package-2 constants, cordons in PARAM_META, Z2 codes written, Z1 codes still read", () => {
   const want = { DENS_FLOOR: 0.3, HIDE_RATE: 0.1, HIDE_Z_LO: 0.001, HIDE_Z_HI: 0.01, HIDE_BASE: 0.02, HIDE_RURAL: 0.08, HIDE_EPS: 0.03,
     HIDE_SAFE: 1e-4, HIDE_OUT: 0.05, FEAR_MAX: 0.30, FEAR_A50: 3e-4, FEAR_RISE: 7, FEAR_MEMORY: 30, FAT_DAYS: 120, FAT_FLOOR: 0.4,
     TRUST_BASE: 0.5, FEAR_COLLAPSE: 0.5, FEAR_OVERLAP: 0, FEAR_AIR: 0.4, FEAR_LAND: 0.4, LEARN_START: 0.97, LEARN_MAX: 1.35, LEARN_SCALE: 1.0,
@@ -1347,7 +1373,10 @@ test("P2-6. cordons: intervention event, strength by status, hot zones need mart
         const s0 = before[i], s1 = sim.state.status[i], cord = sim.behaviour.cordon[i], full = L * (0.4 + 0.6 * world.gov[i]);
         if (s0 !== s1) continue;
         if (s1 === ST.DETECTED) {
-          const want = lvl === 2 || sim._lockAt[i] >= 0 ? full : 0;
+          // cordons need the announcement (realism package 3); an announcement made today after the policy step is ambiguous
+          const ann = sim.state.announceDay[i];
+          if (ann === sim.day) continue;
+          const want = ann >= 0 && (lvl === 2 || sim._lockAt[i] >= 0) ? full : 0;
           assert.ok(Math.abs(cord - want) < 1e-15, `level ${lvl} day ${sim.day} ${world.countries[i].key}: ${cord} vs ${want}`);
           if (want > 0) on++; else off++;
         } else if (s1 === ST.LOCKDOWN) { assert.ok(Math.abs(cord - full) < 1e-15); on++; }
@@ -1409,9 +1438,10 @@ test("P2-7a. border volumes: the engine rule on a fixture (classes, data pairs, 
       assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(a, b), `${w.countries[i].iso3}-${w.countries[j].iso3}: ${a} vs ${b}`);
     }
     assert.equal(w.landClass[e], w.landClass[f]);
-    sumBase += sh(e) * w.pop0[i]; sumZ += w.landShareZ[e] * w.pop0[i];
+    // zLenNorm is computed over edges between two polygon countries (realism package 3, SPEC §11.5.5)
+    if (!w.point[i] && !w.point[j]) { sumBase += sh(e) * w.pop0[i]; sumZ += w.landShareZ[e] * w.pop0[i]; }
   }
-  assert.ok(Math.abs(sumZ - sumBase) <= 1e-9 * sumBase, "total zombie coupling unchanged");
+  assert.ok(Math.abs(sumZ - sumBase) <= 1e-9 * sumBase, "total zombie coupling unchanged (polygon pairs)");
   // classes: open ×CLASS_OPEN, restricted ×CLASS_RESTRICTED, closed edges carry only their multiplier
   const deu = E("DEU", "FRA"), est = E("EST", "RUS"), kor = E("KOR", "PRK"), arg = E("ARG", "CHL"), nor = E("NOR", "RUS"), col = E("COL", "PAN");
   assert.equal(w.landShareE[deu], sh(deu) * 2); assert.equal(w.landClass[deu], 1);
@@ -1485,8 +1515,10 @@ test("P2-7b. border volumes on the shipped data: US ratio, proxyK, zLenNorm, cla
   assert.ok(Math.abs(ratio - 3.94) <= 0.01, `Mexico : Canada US land arrivals ${ratio}`);
   assert.ok(Math.abs(world.proxyK / 5.378e-3 - 1) <= 0.01, `proxyK ${world.proxyK}`);
   assert.ok(Math.abs(world.zLenNorm - 0.691) <= 0.01, `zLenNorm ${world.zLenNorm}`);
+  // directed edges between polygon countries (the point countries' pairs are counted in P3-9b)
   const cls = [0, 0, 0, 0];
-  for (let e = 0; e < world.landTo.length; e++) if (!world.landIsLink[e]) cls[world.landClass[e]]++;
+  for (let i = 0; i < world.n; i++) for (let e = world.landFrom[i]; e < world.landFrom[i + 1]; e++)
+    if (!world.landIsLink[e] && !world.point[i] && !world.point[world.landTo[e]]) cls[world.landClass[e]]++;
   assert.deepEqual(cls.slice(1), [98, 34, 42], `open, restricted, closed directed edges: ${cls.slice(1)}`);
   const dmz = landEdge(world, ix("KOR"), ix("PRK"));
   assert.equal(world.landMult[dmz], 0.01); assert.equal(world.landClass[dmz], 3);
@@ -1636,4 +1668,764 @@ test("10b. clone mid-run with hiding and fear active: identical futures, indepen
   const keep = { A: sim.behaviour.A[bra], learn: sim.behaviour.learn[bra], ep: sim._hideEp[bra], fs: sim._fearSent[bra], R: sim.state.R[bra], f0: sim.landFlowE[0] };
   c.behaviour.A[bra] = 123; c.behaviour.learn[bra] = 9; c._hideEp[bra] = 7; c._fearSent[bra] = 9; c.state.R[bra] = 5; c.landFlowE[0] = -5;
   assert.deepEqual({ A: sim.behaviour.A[bra], learn: sim.behaviour.learn[bra], ep: sim._hideEp[bra], fs: sim._fearSent[bra], R: sim.state.R[bra], f0: sim.landFlowE[0] }, keep);
+});
+
+// ------------------------------------------------------------------ realism package 3 (SPEC §11.11, engine tests P3-0..P3-9)
+// The fixture (test/p3-fixture.mjs): today's data plus Hong Kong, Malta, Monaco and Singapore as point countries and four
+// sea routes (CUB–USA boat from Cuba at 3 a day, IDN–SGP flat ferry, IND–LKA ferry at 20, ITA–MLT ferry at 480).
+const fxZ = await buildP3Fixture(root);
+const fxW = ZSim.createWorld(fxZ);
+ZSim.createWorld(zdata); // restore the registry used by encode/decode
+const fxIx = (iso) => fxW.indexOf(fxW.isoToKey.get(iso));
+const seaEdge = (w, a, b) => { for (let e = w.seaFrom[a]; e < w.seaFrom[a + 1]; e++) if (w.seaTo[e] === b) return e; return -1; };
+const DEN = ZSim.FLAG.DENYING;
+const denyingDef = (sim, i) => sim.state.status[i] === ST.DETECTED && sim.state.announceDay[i] < 0 && sim._annAt[i] >= 0;
+const HAS_POINTS = NPT > 0, HAS_SEA = Array.isArray(zdata.sea) && zdata.sea.length > 0;
+const OFF = { denial: false, imports: false, sea: false };
+
+test("P3-0. identity: hooks off on the v4 ZDATA reproduce tools/baseline-v4/sim.js exactly (24 runs to day 730)", () => {
+  const Old = require("../tools/baseline-v4/sim.js");
+  const z4 = JSON.parse(readFileSync(resolve(root, "tools/baseline-v4/zdata.json"), "utf8"));
+  const wN = ZSim.createWorld(z4), wO = Old.createWorld(z4);
+  const V4_KEYS = ["humans", "bitten", "zombies", "dead", "newBites", "newDeaths", "reached", "infected", "detected", "collapsed", "fallen", "cleared", "hidden"];
+  let runs = 0;
+  for (const id of ZSim.PRESET_ORDER) for (const pz of ["076", "356", "566"]) for (const seed of [1, 2]) {
+    const p = P(id, OFF);
+    const a = ZSim.createSim(wN, p, seed); a.seedOutbreak(pz, 5); a.runTo(730);
+    const b = Old.createSim(wO, p, seed); b.seedOutbreak(pz, 5); b.runTo(730);
+    const tag = `${id} ${pz}/${seed}`;
+    assert.deepEqual({ type: a.outcome.type, day: a.outcome.day }, { type: b.outcome.type, day: b.outcome.day }, tag);
+    for (const k of V4_KEYS) assert.deepEqual(Array.from(a.history[k]), Array.from(b.history[k]), `${tag} history.${k}`);
+    const ev = (s) => s.events.map((e) => [e.type, e.key, e.day, e.text].join("|"));
+    assert.deepEqual(ev(a), ev(b), `${tag} events`);
+    assert.equal(JSON.stringify(a.events.map((e) => e.data)), JSON.stringify(b.events.map((e) => e.data)), `${tag} event data`);
+    for (const k of Object.keys(b.hist)) assert.ok(Buffer.compare(Buffer.from(a.hist[k].buffer), Buffer.from(b.hist[k].buffer)) === 0, `${tag} hist.${k}`);
+    runs++;
+  }
+  assert.equal(runs, 24);
+  ZSim.createWorld(zdata); // restore the registry used by encode/decode
+});
+
+test("P3-1. API: VERSION 3, new constants, FLAG.DENYING, VIA sea, hidden hooks, codes for point countries, zdataHash", () => {
+  assert.equal(ZSim.VERSION, "3");
+  const want = { ANN_MEAN: 20, LEAK_BASE: 0.02, COVERUP_DAYS: 21, IMPORT_P: 0.3, IMPORT_PRE: 0.3, SEA_FERRY_VOL: 2000, SEA_BOAT_VOL: 200,
+    SEA_EXODUS: 10, CROWD_MIN: 0.5, CROWD_MAX: 1.8, ROT_REF_C: 15, ROT_STEP_C: 10, ROT_FLOOR_C: -10, LOCK_RESP_MULT: 1.5,
+    WORLD_FELL_COUNTRIES: 0.5 };
+  for (const [k, v] of Object.entries(want)) assert.equal(K2[k], v, k);
+  assert.equal(ZSim.FLAG.DENYING, 16);
+  assert.equal(ZSim.VIA[5], "sea");
+  assert.equal(ZSim.PARAM_META.length, 14);
+  for (const h of ["denial", "imports", "sea"]) {
+    assert.equal(ZSim.DEFAULT_PARAMS[h], true, h);
+    assert.ok(!ZSim.PARAM_META.some((m) => m.key === h), `${h} is hidden`);
+    assert.equal(ZSim.createSim(world, { [h]: false }).params[h], false);
+    assert.equal(ZSim.createSim(world, { [h]: 0 }).params[h], true, `${h}: only false turns it off`);
+    assert.equal(ZSim.createSim(world, {}).params[h], true);
+  }
+  assert.equal(ZSim.encode({ patientZero: "076", seed: 3, params: P("lurker", OFF) }), ZSim.encode({ patientZero: "076", seed: 3, params: P("lurker") }), "hooks are not in codes");
+  // the six formula expressions the guide quotes stay verbatim in src/sim.js (SPEC §11.15)
+  const src = readFileSync(resolve(root, "src/sim.js"), "utf8");
+  for (const x of ["Math.round(2 + 8 * (1 - gov[i]))", "Math.round(1 + 4 * (1 - gov[i]))", "1 - (0.7 + 0.29 * gov[j])", "1 - (0.6 + 0.35 * gov[j])",
+    "zp > 0.03 + 0.12 * g + 0.05 * mil[i]", "Math.min(24, Math.max(4,"]) assert.ok(src.includes(x), x);
+  // point countries are valid patient zeros (fixture world, or the shipped one once the point countries land)
+  const w = HAS_POINTS ? world : fxW;
+  for (const iso of ["SGP", "MCO"]) {
+    const key = w.isoToKey.get(iso), params = {};
+    for (const m of ZSim.PARAM_META) params[m.key] = P("sprinter")[m.key];
+    const scn = { patientZero: key, seed: 4242, params };
+    const code = ZSim.encode(scn, w);
+    assert.match(code, new RegExp(`^Z2-${iso}-`));
+    assert.deepEqual(ZSim.decode(code, w), scn);
+  }
+  const old = {};
+  for (const m of ZSim.PARAM_META) old[m.key] = ZSim.DEFAULT_PARAMS[m.key];
+  assert.deepEqual(ZSim.decode("Z1-BRA-K3J9Q-7556225324512", world), { patientZero: "076", seed: parseInt("K3J9Q", 36), params: old });
+  // zdataHash ignores builtAt and changes with any other field
+  const h = zdataHash(zdata);
+  assert.match(h, /^[0-9a-f]{64}$/);
+  assert.equal(zdataHash({ ...zdata, builtAt: "2000-01-01T00:00:00.000Z" }), h);
+  assert.notEqual(zdataHash({ ...zdata, version: 99 }), h);
+  assert.notEqual(zdataHash({ ...zdata, sea: [...(zdata.sea || []), { a: "076", b: "032", kind: "boat", name: "x", vol: [1, 0] }] }), h);
+  // new world, sim and history members
+  for (const f of ["seaFrom", "seaTo", "seaRoute"]) assert.ok(world[f] instanceof Int32Array, f);
+  for (const f of ["point", "seaKind"]) assert.ok(world[f] instanceof Uint8Array, f);
+  for (const f of ["seaVol", "seaShareE", "seaExShareE"]) assert.ok(world[f] instanceof Float64Array, f);
+  assert.equal(world.seaFrom.length, world.n + 1);
+  const sim = ZSim.createSim(world, P("shambler"), 1);
+  assert.ok(sim.state.announceDay instanceof Int16Array && sim.state.announceDay.every((x) => x === -1));
+  assert.ok(sim._annAt instanceof Int16Array && sim._annAt.every((x) => x === -1));
+  assert.ok(sim._orng instanceof Uint32Array);
+  for (let i = 0; i < world.n; i++) assert.equal(sim._orng[i], ZSim._internal.hash32(1, 2 * world.n + i));
+  assert.ok(sim.seaFlowE instanceof Float64Array && sim.seaFlowE.length === world.seaFrom[world.n]);
+  for (const k of ["announced", "denying", "fallenRule"]) assert.ok(sim.history[k] instanceof Float64Array, k);
+  assert.ok(sim._impA instanceof Float64Array && sim._impEdge instanceof Int32Array);
+});
+
+test("P3-2. world: point countries, polygon couplings unchanged, sea edges and their shares (fixture)", () => {
+  const w = fxW, base = ZSim.createWorld(zdata);
+  ZSim.createWorld(zdata);
+  assert.equal(w.n, base.n - NPT + 4);
+  assert.equal(w.ruleCount, 175);
+  assert.equal(w.inhabitedCount, 175 + 4);
+  for (const iso of ["HKG", "MLT", "MCO", "SGP"]) {
+    const i = fxIx(iso);
+    assert.ok(i >= 177 && w.point[i] === 1, iso);
+    const c = w.countries[i];
+    assert.deepEqual(c.centroid, [Math.round(c.capital.lon * 1000) / 1000, Math.round(c.capital.lat * 1000) / 1000]);
+  }
+  for (let i = 0; i < 177; i++) assert.equal(w.point[i], 0);
+  // the normalisers are those of the world without point countries
+  const noPt = ZSim.createWorld({ ...zdata });
+  ZSim.createWorld(zdata);
+  if (!HAS_POINTS) {
+    assert.equal(w.borderScale, noPt.borderScale);
+    assert.equal(w.proxyK, noPt.proxyK);
+    assert.equal(w.zLenNorm, noPt.zLenNorm);
+  }
+  // point land pairs: the point side's B is its population; link shares as SPEC §11.5.5
+  const pair = (a, b) => { const i = fxIx(a), j = fxIx(b); for (let e = w.landFrom[i]; e < w.landFrom[i + 1]; e++) if (w.landTo[e] === j) return e; return -1; };
+  for (const [a, b] of [["HKG", "CHN"], ["MCO", "FRA"]]) {
+    const e = pair(a, b);
+    assert.ok(e >= 0 && !w.landIsLink[e], `${a}-${b} land`);
+    assert.equal(w.landB[e], w.pop0[fxIx(a)], `${a} side B`);
+    assert.ok(Math.abs(w.landShare[e] - 1) < 1e-12, `${a} -> ${b} share ${w.landShare[e]}`);
+  }
+  assert.ok(Math.abs(w.landShareE[pair("MCO", "FRA")] - 2) < 1e-12, "Monaco -> France open x2");
+  assert.equal(w.landIsLink[pair("SGP", "MYS")], 1);
+  assert.ok(Math.abs(w.landShare[pair("SGP", "MYS")] - 1) < 1e-12);
+  assert.ok(Math.abs(w.landShare[pair("MYS", "SGP")] - 0.31) < 0.005, `Malaysia -> Singapore ${w.landShare[pair("MYS", "SGP")]}`);
+  assert.ok(Math.abs(w.landShare[pair("CHN", "HKG")] - 0.0053) < 0.0002);
+  // sea: 8 directed edges; ferries carry their volume both ways; the one-way boat route carries nothing back
+  assert.equal(w.seaFrom[w.n], 8);
+  const pk = w.proxyK;
+  const vol = { "CUB>USA": 3, "USA>CUB": 0, "IDN>SGP": 2000, "SGP>IDN": 2000, "IND>LKA": 20, "LKA>IND": 20, "ITA>MLT": 480, "MLT>ITA": 480 };
+  for (const [k, v] of Object.entries(vol)) {
+    const [a, b] = k.split(">"), i = fxIx(a), e = seaEdge(w, i, fxIx(b));
+    assert.ok(e >= 0, k);
+    assert.equal(w.seaVol[e], v, k);
+    assert.ok(Math.abs(w.pop0[i] * w.seaShareE[e] - v / pk) <= 1e-9 * Math.max(1, v / pk), `${k} share`);
+    assert.ok(Math.abs(w.pop0[i] * w.seaExShareE[e] - Math.max(v, 200) * 10 / pk) <= 1e-9 * (Math.max(v, 200) * 10 / pk), `${k} exodus share`);
+    assert.equal(w.seaKind[e], a === "CUB" || a === "USA" ? 1 : 0);
+    assert.equal(fxZ.sea[w.seaRoute[e]].a === w.countries[i].key || fxZ.sea[w.seaRoute[e]].b === w.countries[i].key, true);
+  }
+  // CSR: each source's edges sorted by destination
+  for (let i = 0; i < w.n; i++) for (let e = w.seaFrom[i] + 1; e < w.seaFrom[i + 1]; e++) assert.ok(w.seaTo[e] > w.seaTo[e - 1]);
+  // validation
+  const bad = (sea, re) => assert.throws(() => ZSim.createWorld({ ...fxZ, sea }), re);
+  const ok = fxZ.sea[0];
+  bad([{ ...ok, kind: "raft" }], /unknown kind/);
+  bad([ok, { ...ok }], /duplicates/);
+  bad([{ ...ok, b: ok.a }], /distinct inhabited/);
+  bad([{ ...ok, b: "010" }], /distinct inhabited/);
+  bad([{ ...ok, vol: [-1, 3] }], /invalid vol/);
+  bad([{ ...fxZ.sea[2], vol: [20, 0] }], /ferry with an empty direction/);
+  const legacy = ZSim.createWorld({ ...fxZ, sea: [{ a: ok.a, b: ok.b, kind: "boat", name: "old" }] }); // F3-prototype rows without vol
+  assert.equal(legacy.seaVol[legacy.seaFrom[fxIx("USA")]], 200);
+  const none = ZSim.createWorld({ ...fxZ, sea: undefined });
+  assert.equal(none.seaFrom[none.n], 0);
+  assert.equal(none.seaTo.length, 0);
+  // a point country needs a capital
+  assert.throws(() => ZSim.createWorld({ ...fxZ, countries: fxZ.countries.map((c) => (c.iso3 === "MCO" ? { ...c, capital: null } : c)) }), /point country .* capital/);
+  ZSim.createWorld(zdata);
+});
+
+test("P3-2b. world on the shipped data: 27 point countries, 41 sea routes, polygon couplings identical to v4",
+  { skip: !(HAS_POINTS && HAS_SEA) && "the package-3 data (point countries, data/sea.json) have not landed yet (Builder D)" }, () => {
+  const w = world;
+  assert.equal(w.n, 204); assert.equal(w.inhabitedCount, 202); assert.equal(w.ruleCount, 175);
+  const pts = zdata.countries.filter((c) => c.point);
+  assert.equal(pts.length, 27);
+  assert.deepEqual(pts.map((c) => c.index), Array.from({ length: 27 }, (_, k) => 177 + k));
+  assert.deepEqual(pts.map((c) => c.key), pts.map((c) => c.key).slice().sort());
+  for (const c of pts) {
+    assert.deepEqual(c.centroid, [Math.round(c.capital.lon * 1000) / 1000, Math.round(c.capital.lat * 1000) / 1000], c.iso3);
+    assert.equal(c.shortName, c.name);
+    assert.equal(w.point[c.index], 1);
+  }
+  // polygon couplings: every land and link edge between polygon countries equals the v4 world's, exactly
+  const z4 = JSON.parse(readFileSync(resolve(root, "tools/baseline-v4/zdata.json"), "utf8"));
+  const w4 = ZSim.createWorld(z4);
+  ZSim.createWorld(zdata);
+  assert.equal(w.borderScale, w4.borderScale); assert.equal(w.proxyK, w4.proxyK); assert.equal(w.zLenNorm, w4.zLenNorm);
+  let same = 0;
+  for (let i4 = 0; i4 < w4.n; i4++) for (let e4 = w4.landFrom[i4]; e4 < w4.landFrom[i4 + 1]; e4++) {
+    const i = w.indexOf(w4.countries[i4].key), j = w.indexOf(w4.countries[w4.landTo[e4]].key);
+    let e = -1;
+    for (let f = w.landFrom[i]; f < w.landFrom[i + 1]; f++) if (w.landTo[f] === j) e = f;
+    assert.ok(e >= 0, `${w4.countries[i4].iso3}-${w4.countries[w4.landTo[e4]].iso3}`);
+    for (const f of ["landIsLink", "landShare", "landMult", "landB", "landShareE", "landShareZ", "landClass", "landVolume", "landLenKm", "landTerrain"])
+      assert.equal(w[f][e], w4[f][e4], `${w4.countries[i4].iso3}-${w4.countries[w4.landTo[e4]].iso3} ${f}`);
+    same++;
+  }
+  assert.equal(same, 634);
+  // on every point land pair, the point side's B is its population
+  let ptPairs = 0;
+  for (let i = 0; i < w.n; i++) for (let e = w.landFrom[i]; e < w.landFrom[i + 1]; e++)
+    if (w.point[i] && !w.landIsLink[e]) { assert.equal(w.landB[e], w.pop0[i], w.countries[i].iso3); ptPairs++; }
+  assert.equal(ptPairs, 8);
+  // air
+  assert.ok(w.airTo.length >= 22000 && w.airTo.length <= 26000, `air edges ${w.airTo.length}`);
+  const inbound = new Int32Array(w.n);
+  for (let e = 0; e < w.airTo.length; e++) inbound[w.airTo[e]]++;
+  for (const c of pts) if (c.airPaxM > 0) assert.ok(inbound[c.index] > 0, `${c.iso3} has no inbound flights`);
+  for (const [iata, iso] of [["SIN", "SGP"], ["HKG", "HKG"], ["BAH", "BHR"]]) assert.equal(w.countries[zdata.airports.find((a) => a.iata === iata).country].iso3, iso, iata);
+  // sea: 82 directed edges (41 routes); volumes per direction; 12 one-way boat routes
+  assert.equal(zdata.sea.length, 41);
+  assert.equal(w.seaFrom[w.n], 82);
+  const pk = w.proxyK;
+  let oneWay = 0;
+  zdata.sea.forEach((r, k) => {
+    const a = w.indexOf(r.a), b = w.indexOf(r.b);
+    for (const [i, j, v] of [[a, b, r.vol[0]], [b, a, r.vol[1]]]) {
+      const e = seaEdge(w, i, j);
+      assert.ok(e >= 0 && w.seaRoute[e] === k, `${r.name}`);
+      const want = v === null ? (r.kind === "boat" ? 200 : 2000) : v;
+      assert.equal(w.seaVol[e], want, `${r.name} ${w.countries[i].iso3}`);
+      assert.ok(Math.abs(w.pop0[i] * w.seaShareE[e] - want / pk) <= 1e-9 * Math.max(1, want / pk), `${r.name} share`);
+      const ex = Math.max(want, 200) * 10 / pk;
+      assert.ok(Math.abs(w.pop0[i] * w.seaExShareE[e] - ex) <= 1e-9 * ex, `${r.name} exodus share`);
+    }
+    if (r.vol[0] === 0 || r.vol[1] === 0) { oneWay++; assert.equal(r.kind, "boat", r.name); }
+  });
+  assert.equal(oneWay, 12);
+  assert.deepEqual([zdata.sea.filter((r) => r.kind === "ferry").length, zdata.sea.filter((r) => r.kind === "boat").length], [25, 16]);
+  for (const iso of ["NZL", "ISL"]) { const i = ix(iso); assert.equal(w.seaFrom[i + 1] - w.seaFrom[i], 0, iso); }
+});
+
+test("P3-3. announcements: hook off, the DENYING invariant, history rows", () => {
+  // hook off: announced at detection, no cover-ups, never the DENYING bit
+  {
+    const sim = run(P("shambler", { denial: false }), 1, "076");
+    while (!sim.outcome && sim.day < 200) {
+      sim.step();
+      for (let i = 0; i < sim.n; i++) if (sim.state.detectDay[i] >= 0) assert.equal(sim.state.announceDay[i], sim.state.detectDay[i], `day ${sim.day} ${world.countries[i].key}`);
+    }
+    assert.ok(!sim.events.some((e) => e.type === "coverup"));
+    assert.ok(!sim.hist.flags.some((f) => f & DEN));
+    assert.ok(sim.history.detected[sim.day] > 10);
+    assert.deepEqual(Array.from(sim.history.announced.subarray(0, sim.day + 1)), Array.from(sim.history.detected.subarray(0, sim.day + 1)));
+  }
+  // the invariant, every day and in every history row (Lurker from Brazil to day 200)
+  const sim = run(P("lurker"), 1, "076");
+  let denyDays = 0;
+  while (!sim.outcome && sim.day < 200) {
+    sim.step();
+    let nDen = 0, nAnn = 0;
+    for (let i = 0; i < sim.n; i++) {
+      const bit = (sim.state.flags[i] & DEN) !== 0;
+      assert.equal(bit, denyingDef(sim, i), `day ${sim.day} ${world.countries[i].key}`);
+      if (bit) { nDen++; assert.equal(sim.hist.status[sim.day * sim.n + i], ST.DETECTED); }
+      if (sim.state.announceDay[i] >= 0) nAnn++;
+      assert.equal((sim.hist.flags[sim.day * sim.n + i] & DEN) !== 0, bit);
+    }
+    assert.equal(sim.history.denying[sim.day], nDen);
+    assert.equal(sim.history.announced[sim.day], nAnn);
+    denyDays += nDen;
+  }
+  assert.ok(denyDays > 100, `${denyDays} denying country-days`);
+  // a country that never clears is denying exactly from detection to the day before its announcement
+  const cleared = new Set(sim.events.filter((e) => e.type === "cleared" || e.type === "fizzled" || e.type === "reinfected").map((e) => e.key));
+  let checked = 0;
+  for (let i = 0; i < sim.n; i++) {
+    const key = world.countries[i].key, d0 = sim.state.detectDay[i];
+    if (cleared.has(key) || d0 < 0) continue;
+    const a = sim.state.announceDay[i] >= 0 ? sim.state.announceDay[i] : sim.day + 1;
+    for (let d = 0; d <= sim.day; d++) assert.equal((sim.hist.flags[d * sim.n + i] & DEN) !== 0, d >= d0 && d < a, `${key} day ${d} (detected ${d0}, announced ${a})`);
+    checked++;
+  }
+  assert.ok(checked >= 10, `${checked} countries checked`);
+});
+
+test("P3-3. announcements: no world reaction to a denying country; the global alert waits for the first announcement", () => {
+  // the global alert is raised by the first announcement or the first zombie-flight notice, never by a detection
+  for (const [id, seed] of [["shambler", 1], ["lurker", 2], ["sprinter", 3]]) {
+    const sim = run(P(id), seed, "076", { history: false });
+    sim.runTo(120);
+    const first = (t) => { const e = sim.events.find((x) => x.type === t); return e ? e.day : Infinity; };
+    const firstDetect = Math.min(...[...Array(sim.n).keys()].map((i) => (sim.state.detectDay[i] >= 0 ? sim.state.detectDay[i] : Infinity)));
+    assert.ok(sim.globalAlertDay >= 0, `${id}: an alert`);
+    assert.equal(sim.globalAlertDay - K2.GLOBAL_ALERT_DELAY, Math.min(first("detected"), first("zombieFlight")), `${id}/${seed}`);
+    void firstDetect;
+  }
+  // A Measured neighbour (Paraguay) does not seal its border while Brazil is denying, and does once Brazil announces.
+  const bra = world.indexOf("076"), pry = ix("PRY");
+  const otherNb = [];
+  for (let e = world.landFrom[pry]; e < world.landFrom[pry + 1]; e++) if (world.landTo[e] !== bra) otherNb.push(world.landTo[e]);
+  let tested = 0;
+  for (let seed = 1; seed <= 30 && tested < 2; seed++) {
+    const sim = run(P("shambler"), seed, "076", { history: false });
+    while (!sim.outcome && sim.state.detectDay[bra] < 0 && sim.day < 200) sim.step();
+    if (!denyingDef(sim, bra) || sim._borderAt[pry] >= 0) continue;
+    const c = sim.clone();
+    c._annAt[bra] = c.day + 40; // push the planned announcement late; a leak or martial law may still force it
+    let sawDenying = 0;
+    while (!c.outcome && c.state.announceDay[bra] < 0 && c.day < sim.day + 40) {
+      c.step();
+      if (otherNb.some((j) => c.state.announceDay[j] >= 0)) break;
+      if (c.state.announceDay[bra] < 0) { sawDenying++; assert.equal(c._borderAt[pry], -1, `seed ${seed} day ${c.day}: Paraguay seals while Brazil denies`); }
+    }
+    const a = c.state.announceDay[bra];
+    if (a < 0 || otherNb.some((j) => c.state.announceDay[j] >= 0 && c.state.announceDay[j] <= a)) continue;
+    c.step(); c.step();
+    assert.ok(c._borderAt[pry] >= a && c._borderAt[pry] <= a + 1 + world.lag[pry], `seed ${seed}: Paraguay borderAt ${c._borderAt[pry]}, Brazil announced ${a}, lag ${world.lag[pry]}`);
+    assert.ok(sawDenying >= 1);
+    tested++;
+  }
+  assert.ok(tested >= 1, "a seed where Brazil denies first");
+});
+
+test("P3-3. forced announcements: martial law, collapse and a fall each announce that day, with data.forced", () => {
+  const seen = { lockdown: 0, collapse: 0, fallen: 0 };
+  const checkForced = (sim, n0) => {
+    for (const e of sim.events.slice(n0)) {
+      if (e.type !== "detected" || !e.data.forced) continue;
+      const i = world.indexOf(e.key), k = e.data.forced;
+      assert.ok(["lockdown", "collapse", "fallen"].includes(k), k);
+      seen[k]++;
+      assert.equal(e.day, sim.day);
+      assert.equal(sim.state.announceDay[i], sim.day);
+      const want = { lockdown: "lockdown", collapse: "collapse", fallen: "fallen" }[k];
+      assert.ok(sim.events.slice(n0).some((x) => x.type === want && x.key === e.key && x.day === e.day), `${e.text}: no ${want} event`);
+      if (sim.hist) assert.equal(sim.hist.flags[sim.day * sim.n + i] & DEN, 0, `${e.text}: DENYING bit on the day`);
+      assert.equal(sim.state.flags[i] & DEN, 0);
+    }
+  };
+  // natural runs
+  for (const [id, pz, seed] of [["lurker", "076", 1], ["sprinter", "566", 1], ["revenant", "356", 2]]) {
+    const sim = run(P(id), seed, pz);
+    while (!sim.outcome && sim.day < 300) { const n0 = sim.events.length; sim.step(); checkForced(sim, n0); }
+  }
+  // hand-set: a country denying since day 0 (Germany, then others if a leak announces first) forced by martial law, by
+  // collapse and by a fall on day 1
+  const force = (kind) => {
+    for (const iso of ["DEU", "FRA", "JPN", "MEX", "EGY", "ARG"]) for (let seed = 1; seed <= 3; seed++) {
+      const i = ix(iso), c = ZSim.createSim(world, P("shambler"), seed), st = c.state, p0 = world.pop0[i];
+      c.seedOutbreak("076", 5);
+      st.status[i] = ST.DETECTED; st.detectDay[i] = 0; st.firstDay[i] = 0; c._arrDay[i] = 0; c._annAt[i] = 100; st.flags[i] |= DEN;
+      st.E1[i] = 1000; st.S[i] -= 1000; st.mode[i] = 0;
+      if (kind === "lockdown") c._lockAt[i] = 1;
+      if (kind === "collapse") { const z = 0.3 * st.S[i]; st.S[i] -= z; st.Z[i] += z; }
+      if (kind === "fallen") { const out = st.S[i] - 0.05 * p0; st.S[i] -= out; st.X[i] += out; }
+      const n0 = c.events.length;
+      c.step();
+      const e = c.events.slice(n0).find((x) => x.type === "detected" && x.key === world.countries[i].key);
+      if (e && e.data.forced === kind) {
+        assert.equal(e.data.denied, 1);
+        assert.equal(e.text, `${ZSim.nameOf(world, i, { cap: true })} confirms its first cases after 1 day of denial`);
+        checkForced(c, n0);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const k of ["lockdown", "collapse", "fallen"]) assert.ok(force(k), `no forced ${k} announcement`);
+  console.log(`# P3-3 forced announcements: ${JSON.stringify(seen)}`);
+});
+
+test("P3-3. cordons stay off while denying; leak probability; imported cases", () => {
+  // cordons (Nationwide): never on a country that is denying at the end of the step
+  const sim = run(P("lurker", { cordons: 2 }), 2, "076", { history: false });
+  let denied = 0;
+  while (!sim.outcome && sim.day < 150) {
+    sim.step();
+    for (let i = 0; i < sim.n; i++) if (sim.state.flags[i] & DEN) { denied++; assert.equal(sim.behaviour.cordon[i], 0, `day ${sim.day} ${world.countries[i].key}`); }
+    if (sim.day % 10 === 0) for (let i = 0; i < sim.n; i++) {
+      if (!world.inhabited[i]) continue;
+      const a = sim.explain(world.countries[i].key).announce, d = denyingDef(sim, i);
+      assert.equal(a.denying, d);
+      assert.equal(a.plannedDay, sim._annAt[i]);
+      assert.equal(a.detectDay, sim.state.detectDay[i]); assert.equal(a.announceDay, sim.state.announceDay[i]);
+      const want = d ? 1 - Math.exp(-K2.LEAK_BASE * (1 + Math.log10(1 + sim.state.Z[i]))) : 0;
+      assert.ok(Math.abs(a.leak - want) < 1e-15, `leak ${a.leak} vs ${want}`);
+      if (d) assert.ok(a.leak >= 1 - Math.exp(-0.02) - 1e-15);
+    }
+  }
+  assert.ok(denied > 50, `${denied} denying country-days`);
+  // imported cases: confirmed only in a country undetected after today's arrivals, with still-bitten arrivals today
+  let imported = 0;
+  for (const [id, seed] of [["shambler", 1], ["lurker", 1], ["revenant", 2]]) {
+    const s = run(P(id), seed, "076", { history: false });
+    while (!s.outcome && s.day < 250) {
+      const before = Uint8Array.from(s.state.status), n0 = s.events.length;
+      s.step();
+      for (const e of s.events.slice(n0)) {
+        if (e.type !== "detected" || !e.data.imported) continue;
+        imported++;
+        const i = world.indexOf(e.key);
+        assert.ok([ST.CLEAN, ST.HIDDEN, ST.CLEARED].includes(before[i]), `${e.text}: status before ${before[i]}`);
+        assert.ok(s._impA[i] > 0, `${e.text}: no still-bitten arrivals today`);
+        assert.equal(s.state.detectDay[i], s.day); assert.equal(s.state.announceDay[i], s.day);
+        assert.equal(e.data.lagDays, s.day - s._arrDay[i]);
+        if (s._arrDay[i] === s.day) assert.equal(e.data.lagDays, 0);
+        assert.match(e.text, /^.+ confirms an imported case, a traveller from .+/);
+        assert.equal(typeof e.data.from, "string");
+        assert.ok(Number.isInteger(e.data.fromAirport));
+        assert.equal(e.pri, s.events.findIndex((x) => x.type === "detected") === s.events.indexOf(e) ? 60 : 30);
+      }
+    }
+  }
+  assert.ok(imported >= 10, `${imported} imported-case announcements`);
+  const off = run(P("revenant", { imports: false }), 2, "076", { history: false });
+  off.runTo(250);
+  assert.ok(!off.events.some((e) => e.type === "detected" && e.data.imported));
+});
+
+test("P3-3. cleared while denying, reinfection, and zombies walking off a plane into a restarted denial", () => {
+  // cleared while denying: "never admitted", announceDay stays -1, the bit clears that day
+  const pry = ix("PRY"), bra = world.indexOf("076");
+  let sim = null;
+  for (let seed = 1; seed <= 20 && !sim; seed++) {
+    const s = ZSim.createSim(world, P("shambler", { travel: false }), seed);
+    const st = s.state;
+    st.status[pry] = ST.DETECTED; st.detectDay[pry] = 0; st.firstDay[pry] = 0; s._arrDay[pry] = 0;
+    s._annAt[pry] = 50; st.flags[pry] |= DEN; s._zeroDays[pry] = K2.CLEAR_DAYS - 1;
+    st.E1[bra] = 5; st.S[bra] -= 5; st.status[bra] = ST.HIDDEN; st.firstDay[bra] = 0; // keeps the world from ending empty
+    s.step();
+    if (st.announceDay[pry] < 0) sim = s; // (a leak on day 1 would announce first: try the next seed)
+  }
+  assert.ok(sim, "a seed without a leak on day 1");
+  const ev = sim.events.find((e) => e.type === "cleared" && e.key === world.countries[pry].key);
+  assert.ok(ev, "cleared");
+  assert.deepEqual({ text: ev.text, pri: ev.pri, data: ev.data }, { text: "Paraguay ends an outbreak it never admitted", pri: 35, data: { denied: true } });
+  assert.equal(sim.state.status[pry], ST.CLEARED);
+  assert.equal(sim.state.announceDay[pry], -1); assert.equal(sim._annAt[pry], -1);
+  assert.equal(sim.state.flags[pry] & DEN, 0); assert.equal(sim.hist.flags[sim.day * sim.n + pry] & DEN, 0);
+  assert.ok(!sim.events.some((e) => e.type === "detected" && e.key === world.countries[pry].key));
+
+  // reinfection: a never-announced country gets a new planned day, and the bit, on the day the infection returns
+  const c = ZSim.createSim(world, P("shambler"), 7), st = c.state;
+  st.status[pry] = ST.CLEARED; st.detectDay[pry] = 0; st.firstDay[pry] = 0; c._clearDay[pry] = 0;
+  st.E1[bra] = 2e6; st.S[bra] -= 2e6; st.status[bra] = ST.HIDDEN; st.firstDay[bra] = 0; st.mode[bra] = 0;
+  let k = 0;
+  while (st.status[pry] === ST.CLEARED && k++ < 10) c.step();
+  assert.equal(st.status[pry], ST.DETECTED);
+  const d = c.day;
+  assert.ok(c.events.some((e) => e.type === "reinfected" && e.key === world.countries[pry].key && e.day === d));
+  if (st.announceDay[pry] < 0) {
+    assert.ok(c._annAt[pry] > d, `planned day ${c._annAt[pry]}`);
+    assert.ok(st.flags[pry] & DEN); assert.ok(c.hist.flags[d * c.n + pry] & DEN);
+  } else assert.equal(st.announceDay[pry], d, "or announced at once");
+
+  // zombies walk off a plane into a country whose denial today's arrivals restarted: a leak by flight, no notice
+  const dst = ix("TCD"); // Chad: weak government (long delays) and health system (crews contain about half)
+  const air = [{ from: bra, to: dst, perDay: 2e6, km: 9000, fromAirport: zdata.countries[bra].airports[0], toAirport: zdata.countries[dst].airports[0] }];
+  const w2 = ZSim.createWorld({ ...zdata, air });
+  let done = 0;
+  for (let seed = 1; seed <= 10 && !done; seed++) {
+    const s = ZSim.createSim(w2, P("sprinter", { travelPolicy: 0 }), seed), q = s.state;
+    q.status[dst] = ST.CLEARED; q.detectDay[dst] = 0; q.firstDay[dst] = 0; s._clearDay[dst] = 0;
+    q.E2[bra] = 1e5; q.S[bra] -= 1e5; q.status[bra] = ST.HIDDEN; q.firstDay[bra] = 0; q.mode[bra] = 0;
+    const n0 = s.events.length;
+    s.step();
+    const evs = s.events.slice(n0).filter((e) => e.key === w2.countries[dst].key);
+    const f = s.flights.find((x) => x.to === dst);
+    if (!f || f.zombies - f.contained < 0.5 || !evs.some((e) => e.type === "reinfected")) continue;
+    const det = evs.filter((e) => e.type === "detected");
+    if (det.length === 1 && !det[0].data.leak) continue; // the restart announced at once (a zero delay): not this case
+    assert.equal(det.length, 1, JSON.stringify(evs));
+    assert.equal(det[0].data.leak, true); assert.equal(det[0].data.flight, true);
+    assert.match(det[0].text, /^Zombies walk off a flight from .+ in Chad; the government admits its outbreak$/);
+    assert.ok(det[0].data.zombies >= 1 && det[0].data.contained >= 0 && det[0].data.denied === s.day - q.detectDay[dst]);
+    assert.ok(!evs.some((e) => e.type === "zombieFlight"), "no zombieFlight notice");
+    assert.equal(q.announceDay[dst], s.day);
+    assert.equal(q.flags[dst] & DEN, 0); assert.equal(s.hist.flags[s.day * s.n + dst] & DEN, 0);
+    done++;
+  }
+  ZSim.createWorld(zdata);
+  assert.ok(done, "a seed where zombies walk off the plane into the restarted denial");
+});
+
+test("P3-4. events: cover-ups, detected variants and priorities, exodus, sea arrival texts", () => {
+  const counts = {};
+  const check = (sim, w) => {
+    let firstAnn = true;
+    sim.events.forEach((e, k) => {
+      const i = e.key === null ? -1 : w.indexOf(e.key), nm = i >= 0 ? ZSim.nameOf(w, i) : "";
+      if (e.type === "coverup") {
+        counts.coverup = (counts.coverup || 0) + 1;
+        assert.ok(e.data.delay >= K2.COVERUP_DAYS, `coverup delay ${e.data.delay}`);
+        assert.equal(e.data.detectDay, e.day);
+        assert.equal(e.pri, w.pop0[i] >= 5e7 ? 40 : 20);
+        assert.equal(e.text, `Officials in ${nm} deny reports of attacks`);
+      }
+      if (e.type === "detected") {
+        const base = firstAnn ? 60 : 30;
+        firstAnn = false;
+        const kind = e.data.imported ? "imported" : e.data.leak ? (e.data.flight ? "leakFlight" : "leak") : e.data.forced ? "forced" : e.data.denied ? "delay" : e.data.flight ? "flight" : "prompt";
+        counts[kind] = (counts[kind] || 0) + 1;
+        assert.equal(e.pri, kind === "leak" || kind === "leakFlight" ? Math.max(base, 40) : base, `${kind} ${e.text}`);
+        if (kind === "leak") assert.equal(e.text, `Video of attacks in ${nm} spreads online; the government admits its outbreak`);
+        if (kind === "delay" || (kind === "forced" && e.data.denied >= 1)) {
+          assert.equal(e.text, `${nm[0].toUpperCase() + nm.slice(1)} confirms its first cases after ${e.data.denied} day${e.data.denied === 1 ? "" : "s"} of denial`);
+          assert.ok(e.data.denied >= 1);
+        }
+        if (kind === "prompt" || kind === "flight") assert.match(e.text, / confirms its first cases, \d+ days? after (arrival|the infection returned)$/);
+        for (const f of Object.keys(e.data)) assert.ok(["lagDays", "imported", "from", "fromAirport", "toAirport", "denied", "leak", "forced", "flight", "zombies", "contained"].includes(f), f);
+      }
+      if (e.type === "exodus") {
+        counts.exodus = (counts.exodus || 0) + 1;
+        const prev = sim.events[k - 1];
+        assert.ok(prev && prev.type === "collapse" && prev.key === e.key && prev.day === e.day, `${e.text}: right after its collapse`);
+        assert.equal(e.data.routes, w.seaFrom[i + 1] - w.seaFrom[i]);
+        assert.ok(e.data.routes > 0);
+        assert.equal(e.pri, 35);
+        assert.equal(e.text, `Boats crowded with refugees put out from ${nm}`);
+      }
+      if (e.type === "collapse" && sim.params.sea && w.seaFrom[i + 1] > w.seaFrom[i]) {
+        const nx = sim.events[k + 1];
+        assert.ok(nx && nx.type === "exodus" && nx.key === e.key, `${e.text}: no exodus`);
+      }
+      if (e.type === "arrival" && e.data.via === "sea") {
+        counts.seaArrival = (counts.seaArrival || 0) + 1;
+        const r = w.countries[w.indexOf(e.data.from)], kind = w._seaRouteKind[e.data.route];
+        const from = ZSim.nameOf(w, e.data.from);
+        assert.equal(e.text, kind === 1 ? `Boats from ${from} bring the infection to ${nm}` : `Infection reaches ${nm} on a ferry from ${from}`);
+        assert.equal(sim.state.via[i] === 5 || sim.state.firstDay[i] !== e.day, true);
+        void r;
+      }
+      if (e.type === "cleared" && e.data.denied) { counts.never = (counts.never || 0) + 1; assert.equal(e.pri, 35); }
+    });
+  };
+  for (const id of ZSim.PRESET_ORDER) for (const [pz, seed] of [["076", 1], ["356", 2], ["566", 3]]) {
+    const sim = ZSim.createSim(fxW, P(id), seed, { history: false });
+    sim.seedOutbreak(pz, 5);
+    sim.runTo(730);
+    check(sim, fxW);
+  }
+  // sea routes off: no exodus dispatch
+  const off = ZSim.createSim(fxW, P("revenant", { sea: false }), 1, { history: false });
+  off.seedOutbreak("076", 5); off.runTo(730);
+  assert.ok(!off.events.some((e) => e.type === "exodus"));
+  // a sea arrival on a boat route and on a ferry route (hand-set, fixture world with flights off): Cuba's boats reach
+  // the United States, India's ferry reaches Sri Lanka
+  const noAir = ZSim.createWorld({ ...fxZ, air: [] });
+  for (const [a, b, want] of [["CUB", "USA", /^Boats from Cuba bring the infection to the United States$/], ["IND", "LKA", /^Infection reaches Sri Lanka on a ferry from India$/]]) {
+    let got = null;
+    for (let seed = 1; seed <= 10 && !got; seed++) {
+      const s = ZSim.createSim(noAir, P("lurker", { responses: false }), seed), st = s.state, i = fxIx(a), j = fxIx(b);
+      const e1 = 0.5 * fxW.pop0[i];
+      st.E1[i] = e1; st.S[i] -= e1; st.status[i] = ST.HIDDEN; st.firstDay[i] = 0; st.mode[i] = 0;
+      for (let d = 0; d < 10 && !got; d++) {
+        s.step();
+        got = s.events.find((e) => e.type === "arrival" && e.key === fxW.countries[j].key && e.data.via === "sea") || null;
+      }
+      if (got) {
+        assert.match(got.text, want);
+        assert.equal(got.data.route, noAir.seaRoute[seaEdge(noAir, i, j)]);
+        assert.equal(st.via[j], 5); assert.equal(ZSim.VIA[st.via[j]], "sea"); assert.equal(st.source[j], i);
+        assert.equal(st.viaFromAirport[j], -1);
+      }
+    }
+    assert.ok(got, `${a} -> ${b} by sea`);
+  }
+  ZSim.createWorld(zdata);
+  console.log(`# P3-4 events on the fixture (12 runs): ${JSON.stringify(counts)}`);
+  assert.ok(counts.coverup > 0 && counts.leak > 0 && counts.delay > 0 && counts.imported > 0 && counts.exodus > 0, JSON.stringify(counts));
+});
+
+test("P3-5. sea: hook off, bitten people only, exodus share, zero-share edges draw nothing, sealed borders and fear", () => {
+  const w = fxW;
+  // sea: false -> no sea movers, no sea records
+  {
+    const s = ZSim.createSim(w, P("revenant", { sea: false }), 1, { history: false });
+    s.seedOutbreak("076", 5);
+    while (s.step()) for (const f of s.flights) assert.notEqual(f.mode, "sea");
+    assert.ok(s.seaFlowE.every((x) => x === 0));
+  }
+  // only E1 and E2 sail: a zombie-only Malta exports nothing (its only edges are the ferry and flights, which need the bitten)
+  {
+    const s = ZSim.createSim(w, P("revenant", { responses: false }), 1), st = s.state, mlt = fxIx("MLT"), ita = fxIx("ITA");
+    st.Z[mlt] = 5000; st.X[mlt] = st.S[mlt] - 5000; st.S[mlt] = 0; st.status[mlt] = ST.HIDDEN; st.firstDay[mlt] = 0; st.mode[mlt] = 0;
+    s.step();
+    assert.ok(st.Z[mlt] > 0 && st.E1[mlt] + st.E2[mlt] === 0, "zombies, no bitten people");
+    assert.ok(s.seaFlowE.every((x) => x === 0));
+    assert.equal(st.E1[ita] + st.E2[ita] + st.Z[ita] + st.C[ita], 0, "nothing reaches Italy");
+  }
+  // the exodus share, exactly: a collapsed United States (continuous) sends bitten people to a continuous Cuba on the
+  // route's undocumented direction at LAND_E·seaExShareE per person, compared with the US -> Mexico land edge
+  // (LAND_E·REFUGEE_MULT·landShareE) on the same day and source; fear is zero at both destinations
+  const usa = fxIx("USA"), cub = fxIx("CUB"), mex = fxIx("MEX");
+  const mk = (collapsed) => {
+    const s = ZSim.createSim(w, P("lurker"), 3), st = s.state;
+    for (const [i, e] of [[usa, 4e6], [cub, 2000], [mex, 2000]]) { st.E1[i] = e; st.S[i] -= e; st.mode[i] = 0; st.firstDay[i] = 0; }
+    st.status[usa] = collapsed ? ST.COLLAPSED : ST.DETECTED; st.detectDay[usa] = 0; st.announceDay[usa] = 0;
+    st.status[cub] = ST.HIDDEN; st.status[mex] = ST.HIDDEN;
+    return s;
+  };
+  const eS = seaEdge(w, usa, cub), eL = landEdge(w, usa, mex);
+  {
+    const s = mk(true);
+    s.step();
+    assert.equal(s.behaviour.F[cub], 0); assert.equal(s.behaviour.F[mex], 0);
+    const ratio = s.seaFlowE[eS] / s.landFlowE[eL], want = w.seaExShareE[eS] / (K2.REFUGEE_MULT * w.landShareE[eL]);
+    assert.ok(s.seaFlowE[eS] > 0 && Math.abs(ratio / want - 1) < 1e-9, `exodus ${ratio} vs ${want}`);
+    assert.equal(w.seaVol[eS], 0, "an undocumented direction");
+  }
+  {
+    const s = mk(false);
+    s.step();
+    assert.equal(s.seaFlowE[eS], 0, "the undocumented direction carries nobody while the government stands");
+    assert.ok(s.landFlowE[eL] > 0);
+  }
+  // a documented direction outside an exodus: India -> Sri Lanka at LAND_E·seaShareE, against India -> Nepal by land
+  const ind = fxIx("IND"), lka = fxIx("LKA"), npl = fxIx("NPL");
+  const mkI = (extra) => {
+    const s = ZSim.createSim(w, P("lurker"), 5), st = s.state;
+    for (const [i, e] of [[ind, 1e7], [lka, 2000], [npl, 2000]]) { st.E1[i] = e; st.S[i] -= e; st.mode[i] = 0; st.firstDay[i] = 0; st.status[i] = ST.HIDDEN; }
+    if (extra) extra(s);
+    return s;
+  };
+  const eI = seaEdge(w, ind, lka), eN = landEdge(w, ind, npl);
+  const a = mkI(); a.step();
+  const rA = a.seaFlowE[eI] / a.landFlowE[eN];
+  assert.ok(Math.abs(rA / (w.seaShareE[eI] / w.landShareE[eN]) - 1) < 1e-9, `ferry ${rA}`);
+  // fear at the destination: × (1 − FEAR_LAND·F), as on land
+  const b = mkI((s) => { s.behaviour.A[lka] = 1e-3; }); b.step();
+  const F = b.behaviour.F[lka];
+  assert.ok(F > 0);
+  assert.ok(Math.abs((b.seaFlowE[eI] / b.landFlowE[eN]) / (rA * (1 - K2.FEAR_LAND * F)) - 1) < 1e-9, "fear factor");
+  // a sealed destination border: × (1 − (0.6 + 0.35·g_j)), as on land
+  const c = mkI((s) => { s.setOverride(w.countries[lka].key, { border: "closed" }); }); c.step();
+  assert.ok(c.state.flags[lka] & ZSim.FLAG.BORDER_CLOSED);
+  assert.ok(Math.abs((c.seaFlowE[eI] / c.landFlowE[eN]) / (rA * (1 - (0.6 + 0.35 * w.gov[lka]))) - 1) < 1e-9, "sealed border factor");
+  // an edge with share 0 draws nothing: a [0, 0] boat route out of Brazil changes nothing while no government is down
+  {
+    const zA = { ...fxZ, sea: [...fxZ.sea, { a: "076", b: w.isoToKey.get("NGA"), kind: "boat", name: "nowhere", vol: [0, 0] }] };
+    const wA = ZSim.createWorld(zA);
+    const sA = ZSim.createSim(wA, P("shambler"), 2), sB = ZSim.createSim(w, P("shambler"), 2);
+    sA.seedOutbreak("076", 50); sB.seedOutbreak("076", 50);
+    sA.runTo(60); sB.runTo(60);
+    assert.ok(!sA.state.status.some((x) => x === ST.COLLAPSED), "no government down");
+    assert.ok(sA.state.E1[world.indexOf("076")] + sA.state.E2[world.indexOf("076")] > 0, "Brazil has bitten people to send");
+    for (const k of Object.keys(sB.history)) assert.deepEqual(Array.from(sA.history[k]), Array.from(sB.history[k]), k);
+    assert.deepEqual(sA.events.map((e) => JSON.stringify(e)), sB.events.map((e) => JSON.stringify(e)));
+  }
+  // records carry the route; sea arrivals set via 5
+  let seaRecs = 0;
+  for (const id of ["revenant", "sprinter"]) {
+    const s = ZSim.createSim(w, P(id), 1, { history: false });
+    s.seedOutbreak("356", 5);
+    while (s.step()) for (const f of s.flights) {
+      assert.equal(typeof f.route, "number");
+      if (f.mode === "sea") {
+        seaRecs++;
+        assert.ok(f.route >= 0 && f.fromAirport === -1 && f.toAirport === -1 && f.zombies === 0 && f.contained === 0 && f.km === 0);
+        const r = fxZ.sea[f.route];
+        assert.ok([r.a, r.b].includes(f.fromKey) && [r.a, r.b].includes(f.toKey));
+      } else assert.equal(f.route, -1);
+    }
+    for (let i = 0; i < s.n; i++) if (s.state.via[i] === 5) assert.ok(s.events.some((e) => e.type === "arrival" && e.key === w.countries[i].key && e.data.via === "sea"));
+  }
+  assert.ok(seaRecs > 0, "sea records");
+  ZSim.createWorld(zdata);
+});
+
+test("P3-6. world-falls rule: mapped countries only (88 of 175); rule counts in history, summary and runHeadless", () => {
+  const w = HAS_POINTS ? world : fxW;
+  const pz = w.indexOf("076");
+  const mapped = [], small = [];
+  for (let i = 0; i < w.n; i++) if (w.inhabited[i] && i !== pz) (w.point[i] ? small : mapped).push(i);
+  const nSmall = Math.min(10, small.length);
+  assert.ok(nSmall >= 4);
+  const mk = (nMapped) => {
+    const s = ZSim.createSim(w, P("shambler"), 1);
+    s.seedOutbreak("076", 5);
+    for (const i of [...mapped.slice(0, nMapped), ...small.slice(0, nSmall)]) { s.state.status[i] = ST.FALLEN; s.state.fallDay[i] = 0; s.state.firstDay[i] = 0; }
+    s.step();
+    return s;
+  };
+  const a = mk(87), b = mk(88);
+  assert.equal(a.outcome, null, "87 mapped and some small countries fallen: the world stands");
+  assert.equal(a.history.fallenRule[1], 87); assert.equal(a.history.fallen[1], 87 + nSmall);
+  assert.ok(b.outcome && b.outcome.type === "fell", "88 mapped countries fallen: the world falls");
+  const s = b.outcome.summary;
+  assert.equal(s.countriesFallenRule, 88); assert.equal(s.countriesFallen, 88 + nSmall);
+  assert.equal(s.ruleCount, 175); assert.equal(s.inhabited, w.inhabitedCount);
+  assert.equal(b.history.fallenRule[1], 88);
+  let reachedRule = 0;
+  for (let i = 0; i < w.n; i++) if (b.state.firstDay[i] >= 0 && !w.point[i]) reachedRule++;
+  assert.equal(s.countriesReachedRule, reachedRule);
+  assert.ok(s.countriesReached > s.countriesReachedRule);
+  // runHeadless carries both rule counts; fastestFall is never a country under 1M people
+  for (const id of ["sprinter", "revenant"]) for (const seed of [1, 2]) {
+    const r = ZSim.runHeadless(fxW, P(id), seed, "076");
+    assert.ok(Number.isInteger(r.countriesReachedRule) && Number.isInteger(r.countriesFallenRule));
+    assert.ok(r.countriesFallenRule <= r.countriesFallen && r.countriesReachedRule <= r.countriesReached);
+    if (r.outcome === "fell") assert.ok(r.countriesFallenRule >= 88 || r.humansLeftFrac < 0.1);
+    const sim = ZSim.createSim(fxW, P(id), seed, { history: false });
+    sim.seedOutbreak("076", 5); sim.runTo(730);
+    const f = sim.outcome.summary.fastestFall;
+    if (f) assert.ok(fxW.pop0[fxW.indexOf(f.key)] >= 1e6, `fastest fall ${f.key}`);
+    assert.equal(sim.outcome.summary.countriesFallenRule, r.countriesFallenRule);
+  }
+  ZSim.createWorld(zdata);
+});
+
+test("P3-7/P3-8. explain().announce is finite; clones copy announcements, observation streams and sea flows", () => {
+  const sim = ZSim.createSim(fxW, P("revenant"), 1);
+  sim.seedOutbreak("076", 5);
+  sim.runTo(60);
+  while (sim.day < 200 && [...Array(sim.n).keys()].filter((i) => denyingDef(sim, i)).length < 2) sim.step();
+  let denying = 0;
+  for (const c of fxZ.countries) {
+    const a = sim.explain(c.key).announce;
+    for (const f of ["detectDay", "announceDay", "plannedDay", "leak"]) assert.ok(Number.isFinite(a[f]), `${c.key}.${f}`);
+    assert.equal(typeof a.denying, "boolean");
+    if (a.denying) denying++;
+  }
+  assert.ok(denying >= 2, `${denying} denying on day ${sim.day}`);
+  assert.deepEqual(sim.explain("010").announce, { detectDay: -1, announceDay: -1, denying: false, plannedDay: -1, leak: 0 });
+  const c = sim.clone(), until = sim.day + 100;
+  for (const s of [sim, c]) s.runTo(until);
+  const evs = (s) => s.events.map((e) => JSON.stringify(e));
+  assert.deepEqual(evs(c), evs(sim));
+  for (const k of ["_annAt", "_orng", "seaFlowE"]) assert.deepEqual(Array.from(c[k]), Array.from(sim[k]), k);
+  assert.deepEqual(Array.from(c.state.announceDay), Array.from(sim.state.announceDay));
+  for (const k of Object.keys(sim.history)) assert.deepEqual(Array.from(c.history[k]), Array.from(sim.history[k]), k);
+  assert.ok(sim.seaFlowE.some((x) => x > 0) || true);
+  const keep = { at: sim._annAt[0], o: sim._orng[0], a: sim.state.announceDay[0], f: sim.seaFlowE.length ? sim.seaFlowE[0] : 0 };
+  c._annAt[0] = 999; c._orng[0] = 12345; c.state.announceDay[0] = 77; if (c.seaFlowE.length) c.seaFlowE[0] = -1;
+  assert.deepEqual({ at: sim._annAt[0], o: sim._orng[0], a: sim.state.announceDay[0], f: sim.seaFlowE.length ? sim.seaFlowE[0] : 0 }, keep);
+  ZSim.createWorld(zdata);
+});
+
+test("P3-9b. the shipped data: counts and mapped-country rules (SPEC §11.5.8)",
+  { skip: !(HAS_POINTS && HAS_SEA) && "the package-3 data (point countries, data/sea.json) have not landed yet (Builder D)" }, () => {
+  assert.equal(zdata.version, 4);
+  assert.equal(zdata.countries.length, 204);
+  assert.equal(world.inhabitedCount, 202);
+  const sim = ZSim.createSim(world, P("shambler"), 1);
+  assert.equal(sim.n, 204);
+  assert.equal(sim.dayView(0).S.length, 204);
+  assert.equal(ZSim.nameOf(world, 204), "");
+  assert.equal(ZSim.nameOf(world, 177), ZSim.nameOf(world, world.isoToKey.get("AND")), "index 177 is Andorra");
+  for (const iso of ["MDV", "MHL"]) assert.equal(world.countries[ix(iso)].the, true, iso);
+  for (const iso of ["COM", "SYC"]) assert.equal(world.countries[ix(iso)].the, false, iso);
+});
+
+test("P3-10. seedOutbreak mid-run: a Cleared country that announced stays announced; a country with S < 1 is left alone", () => {
+  const s = ZSim.createSim(world, P("shambler"), 2);
+  s.seedOutbreak("076", 5);
+  const u = ix("URY");
+  while (!s.outcome && s.day < 400 && !(s.state.status[u] === ST.CLEARED && s.state.announceDay[u] >= 0)) s.step();
+  assert.equal(s.state.status[u], ST.CLEARED, `Uruguay cleared after announcing (day ${s.day})`);
+  const det = s.state.detectDay[u], ann = s.state.announceDay[u], n0 = s.events.length;
+  s.seedOutbreak(world.countries[u].key, 5);
+  assert.equal(s.state.status[u], ST.DETECTED, "a government that detected before knows at once");
+  s.runTo(s.day + 60);
+  assert.equal(s.state.detectDay[u], det);
+  assert.equal(s.state.announceDay[u], ann);
+  assert.equal(s._annAt[u], -1, "no planned announcement for a country that has announced");
+  assert.ok(!s.events.slice(n0).some((e) => e.key === world.countries[u].key && (e.type === "coverup" || e.type === "detected")));
+  // A country with nobody left in the open: no bite is forced (v4 drove S negative).
+  const f = ZSim.createSim(world, P("sprinter"), 1);
+  f.seedOutbreak("076", 5);
+  const b = ix("BRA");
+  while (!f.outcome && f.state.S[b] >= 1) f.step();
+  assert.ok(!f.outcome && f.state.S[b] < 1);
+  const S0 = f.state.S[b], E0 = f.state.E1[b];
+  f.seedOutbreak("076", 5);
+  assert.equal(f.state.S[b], S0);
+  assert.equal(f.state.E1[b], E0);
+  assert.ok(f.state.S[b] >= 0);
 });

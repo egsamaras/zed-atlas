@@ -36,6 +36,18 @@
 //   terrain     TERRAIN_OVERRIDES[pair] ?? max(0.2, exp(−max(0, elev80 − 1500)/2000)), 2 decimals.
 //   vol, volSrc measured inbound persons per day, data pairs only (VOLUMES; BTS, public domain).
 //
+// Small countries (realism package 3, SPEC §11.5.4). The 27 small countries drawn as dots (data/countries.json rows with
+// `point: true`) have no 110m shape, so their land pairs come from the rows' `landBorders` (not from buildZData, whose
+// polygon pairs are used for every other pair) and get the point rule instead of the arc rule:
+//   popA/popB   the point side: every GeoNames place (15,000+) of the point country, at any distance (none of these
+//               countries is more than about 50 km across); the other side: the neighbour's places within 50 km of
+//               the point country's capital.
+//   lenKm       POINT_BORDERS: CIA World Factbook, "Land boundaries" (public domain).
+//   elev80      the elevation of the 0.5° cell that holds the point country's capital (the same grid); terrain by the
+//               same formula.
+//   cls, bloc   the same curated lists: the Schengen group lists LIE, and the open group "Open by agreement" holds
+//               FRA-MCO and ITA-SMR; AND and the Chinese SARs keep their border posts (normal).
+//
 // Not used: OpenStreetMap or OpenFlights data (ODbL); nothing derived from them is shipped or sets a class. Eurostat has
 // no pair-level land-crossing counts inside Schengen (internal borders are not counted), so the open class is a
 // calibration constant judged against the proxy, not data.
@@ -104,7 +116,7 @@ export const RESTRICTED = Object.freeze([
 // lists members (every engine land pair between two members is open) or explicit pairs.
 export const OPEN_GROUPS = Object.freeze([
   { name: "Schengen", members: ["AUT", "BEL", "BGR", "HRV", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC", "HUN", "ISL", "ITA", "LVA", "LIE", "LTU", "LUX", "MLT", "NLD", "NOR", "POL", "PRT", "ROU", "SVK", "SVN", "ESP", "SWE", "CHE"],
-    reason: "Schengen area, members as of 2025 (Bulgaria and Romania fully since January 2025): no routine checks at most internal borders, though several members run temporary checks (Germany at all its land borders since September 2024, the Netherlands since December 2024, Poland on its German and Lithuanian borders since July 2025). Liechtenstein and Malta are not on the 110m map" },
+    reason: "Schengen area, members as of 2025 (Bulgaria and Romania fully since January 2025): no routine checks at most internal borders, though several members run temporary checks (Germany at all its land borders since September 2024, the Netherlands since December 2024, Poland on its German and Lithuanian borders since July 2025). Liechtenstein and Malta are small countries drawn as dots: Liechtenstein's borders with Austria and Switzerland are Schengen borders, and Malta has none" },
   { name: "Common Travel Area", members: ["GBR", "IRL"],
     reason: "Common Travel Area: no routine passport checks between Ireland and Northern Ireland" },
   { name: "Union State", members: ["BLR", "RUS"],
@@ -113,6 +125,8 @@ export const OPEN_GROUPS = Object.freeze([
     reason: "Open borders by treaty: India-Nepal Treaty of Peace and Friendship (1950) and India-Bhutan Friendship Treaty (1949, renewed 2007); citizens cross without passport or visa" },
   { name: "CA-4", members: ["GTM", "SLV", "HND", "NIC"],
     reason: "CA-4 Border Control Agreement (2006): citizens of Guatemala, El Salvador, Honduras and Nicaragua cross with an identity card" },
+  { name: "Open by agreement", pairs: [["FRA", "MCO"], ["ITA", "SMR"]],
+    reason: "Open by bilateral agreement, though Monaco and San Marino are not Schengen members: France and Monaco (the Franco-Monegasque treaties; France carries out Monaco's Schengen controls, and there are none at the land border) and Italy and San Marino (the Convention of Friendship and Good Neighbourliness of 1939; no border controls)" },
 ]);
 
 // Visa-free blocs that keep border posts: class normal, a tag only (the engine ignores bloc).
@@ -128,6 +142,20 @@ export const NORMAL_BLOCS = Object.freeze([
 // [a, b, terrain, reason]: replaces the elevation rule where the border is impassable for another reason.
 export const TERRAIN_OVERRIDES = Object.freeze([
   ["COL", "PAN", 0.2, "Darién Gap: roadless rainforest, no road crossing"],
+]);
+
+// [a, b, lenKm, source]: the land borders of the small countries drawn as dots (SPEC §11.5.4), which the 110m map cannot
+// measure. Every pair here must be a `landBorders` pair of data/countries.json, and every such pair must be here.
+const FACTBOOK = "CIA World Factbook, Land boundaries (public domain)";
+export const POINT_BORDERS = Object.freeze([
+  ["AND", "ESP", 63, `${FACTBOOK}: Andorra, border countries France 55 km, Spain 63 km`],
+  ["AND", "FRA", 55, `${FACTBOOK}: Andorra, border countries France 55 km, Spain 63 km`],
+  ["AUT", "LIE", 34, `${FACTBOOK}: Liechtenstein, border countries Austria 34 km, Switzerland 41 km`],
+  ["CHE", "LIE", 41, `${FACTBOOK}: Liechtenstein, border countries Austria 34 km, Switzerland 41 km`],
+  ["CHN", "HKG", 33, `${FACTBOOK}: Hong Kong, border countries China 33 km`],
+  ["CHN", "MAC", 3, `${FACTBOOK}: Macau, border countries China 3 km`],
+  ["FRA", "MCO", 6, `${FACTBOOK}: Monaco, border countries France 6 km`],
+  ["ITA", "SMR", 37, `${FACTBOOK}: San Marino, border countries Italy 37 km`],
 ]);
 
 // [a, b, persons per day, source id]. U.S. BTS Border Crossing/Entry Data, inbound persons in 2024 (Personal Vehicle
@@ -292,11 +320,53 @@ export async function buildBorders({ root = ROOT } = {}) {
     }
   }
 
-  // every land border pair of the engine (ZDATA neighbours; links are not land borders)
+  // every land border pair of the engine (ZDATA neighbours; links are not land borders). Pairs between two countries
+  // drawn as shapes come from buildZData; the small countries' pairs from data/countries.json `landBorders`, so this
+  // tool does not depend on whether tools/zdata.mjs already reads point rows.
+  const pointRows = rows.filter((r) => r.point === true);
+  const pointIso = new Set(pointRows.map((r) => r.iso3));
   const z = await buildZData({ root, quiet: true });
   const isoOfKey = new Map(z.countries.map((c) => [c.key, c.iso3]));
   const ids = new Set();
-  for (const c of z.countries) for (const k of c.neighbors) ids.add(pairId(c.iso3, isoOfKey.get(k)));
+  for (const c of z.countries) for (const k of c.neighbors) {
+    const other = isoOfKey.get(k);
+    if (!pointIso.has(c.iso3) && !pointIso.has(other)) ids.add(pairId(c.iso3, other));
+  }
+  const pointIds = new Set();
+  for (const r of pointRows) for (const k of r.landBorders || []) {
+    const o = byKey.get(k);
+    if (!o) throw new Error(`borders: ${r.iso3} landBorders names an unknown key ${k}`);
+    pointIds.add(pairId(r.iso3, o.iso3));
+  }
+  const pointLen = new Map();
+  for (const [a, b, lenKm, source] of POINT_BORDERS) {
+    const id = pairId(a, b);
+    if (!pointIds.has(id)) throw new Error(`borders: POINT_BORDERS ${id} is not a landBorders pair of data/countries.json`);
+    if (pointLen.has(id)) throw new Error(`borders: POINT_BORDERS lists ${id} twice`);
+    if (!(Number.isInteger(lenKm) && lenKm > 0) || !source) throw new Error(`borders: POINT_BORDERS ${id} needs a length and a source`);
+    pointLen.set(id, lenKm);
+  }
+  for (const id of pointIds) {
+    if (!pointLen.has(id)) throw new Error(`borders: point pair ${id} has no POINT_BORDERS entry`);
+    if (ids.has(id)) throw new Error(`borders: point pair ${id} is also a map pair`);
+    ids.add(id);
+  }
+  // point side: all the point country's GeoNames places; other side: the neighbour's places within NEAR_KM of the
+  // point country's capital
+  const capOf = new Map(pointRows.map((r) => [r.iso3, r.capital]));
+  const pointSide = new Map(); // id -> {iso: pop}
+  for (const id of pointIds) pointSide.set(id, {});
+  for (const line of read("data/raw/cities15000.txt").split("\n")) {
+    const f = line.split("\t");
+    if (f.length < 15) continue;
+    const la = +f[4], lo = +f[5], pop = +f[14], iso = iso2to3.get(f[8]);
+    if (!iso) continue;
+    for (const id of pointIds) {
+      const [a, b] = id.split("-"), p = pointIso.has(a) ? a : b, o = p === a ? b : a, s = pointSide.get(id);
+      if (iso === p) s[p] = (s[p] || 0) + pop;
+      else if (iso === o && haversineKm(la, lo, capOf.get(p).lat, capOf.get(p).lon) < NEAR_KM) s[o] = (s[o] || 0) + pop;
+    }
+  }
 
   // curated lists -> per-pair class, bloc, terrain override, volume
   const listed = new Map(); // pair id -> which curated list claimed it (closed / restricted), to catch double entries
@@ -382,15 +452,26 @@ export async function buildBorders({ root = ROOT } = {}) {
   }
 
   const pairs = [...ids].sort().map((id) => {
-    const [a, b] = id.split("-"), s = side.get(id) || {}, g = geo.get(id);
-    if (!g || !g.elev.length) throw new Error(`borders: ${id} has no shared 110m border arc`);
-    const elev = g.elev.slice().sort((x, y) => x - y);
-    const elev80 = elev[Math.floor(0.8 * (elev.length - 1))];
+    const [a, b] = id.split("-");
+    let s, lenKm, elev80;
+    if (pointIds.has(id)) {
+      s = pointSide.get(id);
+      const cap = capOf.get(pointIso.has(a) ? a : b);
+      lenKm = pointLen.get(id);
+      elev80 = elevAt(cap.lon, cap.lat);
+    } else {
+      s = side.get(id) || {};
+      const g = geo.get(id);
+      if (!g || !g.elev.length) throw new Error(`borders: ${id} has no shared 110m border arc`);
+      const elev = g.elev.slice().sort((x, y) => x - y);
+      elev80 = elev[Math.floor(0.8 * (elev.length - 1))];
+      lenKm = Math.round(g.len);
+    }
     const terrain = terrainOf.has(id) ? terrainOf.get(id)
       : Math.round(Math.max(0.2, Math.exp(-Math.max(0, elev80 - 1500) / 2000)) * 100) / 100;
     const cls = closedMult.has(id) ? "closed" : restrictedSet.has(id) ? "restricted" : openOf.has(id) ? "open" : "normal";
     const row = { a, b, popA: Math.round(s[a] || 0), popB: Math.round(s[b] || 0), cls, bloc: blocOf(a, b),
-      lenKm: Math.round(g.len), elev80, terrain };
+      lenKm, elev80, terrain };
     if (volOf.has(id)) { row.vol = volOf.get(id)[0]; row.volSrc = volOf.get(id)[1]; }
     return row;
   });
@@ -409,25 +490,29 @@ export async function buildBorders({ root = ROOT } = {}) {
   return {
     about: "Land-border data for the Zed Atlas engine (tools/zdata.mjs, src/sim.js), built by tools/borders.mjs " +
       "(node tools/borders.mjs --check rebuilds it byte for byte). pairs: every land border pair of the engine (Natural " +
-      "Earth 110m neighbours minus overseas-territory borders), iso3 with a < b. Fields: popA/popB, people in cities of " +
-      "15,000 or more within 50 km of the shared border on side a and side b (0 when none); cls, the openness class " +
+      "Earth 110m neighbours minus overseas-territory borders, plus the land borders of the small countries drawn as dots, " +
+      "from their landBorders in data/countries.json), iso3 with a < b. Fields: popA/popB, people in cities of " +
+      "15,000 or more within 50 km of the shared border on side a and side b (0 when none; for a small country, all its " +
+      "places on its own side and the neighbour's places within 50 km of its capital on the other); cls, the openness class " +
       "(open: no routine border checks; normal; restricted: crossings cut back; closed: no regular crossing); bloc, the " +
       "open group or visa-free bloc both sides belong to (a tag; the engine ignores it); lenKm, the length of the shared " +
-      "border; elev80, the 80th percentile of its elevation in metres; terrain, how passable it is on foot (0.2-1, from " +
-      "elev80 or an override); vol, measured persons crossing per day, with volSrc naming the source (CAN-USA and MEX-USA " +
-      "only). closed: the closed pairs, with the multiplier applied to every land crossing of the pair. restricted, " +
-      "openGroups, normalBlocs and terrainOverrides: the curated lists behind cls, bloc and terrain, each with its reason. " +
-      "volumeSources: where vol comes from.",
+      "border; elev80, the 80th percentile of its elevation in metres (for a small country, the elevation of the cell " +
+      "holding its capital); terrain, how passable it is on foot (0.2-1, from elev80 or an override); vol, measured " +
+      "persons crossing per day, with volSrc naming the source (CAN-USA and MEX-USA only). closed: the closed pairs, with " +
+      "the multiplier applied to every land crossing of the pair. restricted, openGroups, normalBlocs and " +
+      "terrainOverrides: the curated lists behind cls, bloc and terrain, each with its reason. volumeSources: where vol " +
+      "comes from. pointBorders: the small countries' border lengths, each with its source.",
     source: "popA/popB: GeoNames cities15000 (https://www.geonames.org/, CC BY 4.0), snapped to the shared Natural Earth " +
       "110m border arcs (public domain). lenKm: the same Natural Earth arcs. elev80, terrain: NOAA ETOPO1 global relief " +
       "(public domain), as 0.5 deg cell means built by tools/climate/grid.py. vol, volSrc: U.S. Bureau of Transportation " +
       "Statistics, Border Crossing/Entry Data 2024 (https://data.bts.gov/Research-and-Statistics/Border-Crossing-Entry-Data/keg4-3bc2, " +
-      "public domain). cls, bloc, closed, restricted, openGroups, normalBlocs, terrainOverrides: curated from public " +
+      "public domain). lenKm of the small countries' borders (pointBorders): CIA World Factbook, Land boundaries (public " +
+      "domain). cls, bloc, closed, restricted, openGroups, normalBlocs, terrainOverrides: curated from public " +
       "reporting on each border and bloc (see each reason). Not used: OpenStreetMap or OpenFlights data (ODbL); Eurostat " +
       "(no pair-level land-crossing counts inside Schengen).",
     licence: "popA/popB derived from GeoNames (CC BY 4.0): attribution GeoNames, https://www.geonames.org/. lenKm (Natural " +
-      "Earth), elev80 and terrain (NOAA ETOPO1) and vol (U.S. BTS) derive from public-domain data. The curated lists are " +
-      "this project's own.",
+      "Earth; the CIA World Factbook for the small countries), elev80 and terrain (NOAA ETOPO1) and vol (U.S. BTS) derive " +
+      "from public-domain data. The curated lists are this project's own.",
     method: `Arcs: every Natural Earth 110m arc owned by exactly the pair's two countries, decoded with the topology ` +
       `transform and sampled every ${SAMPLE_DEG} deg (on each segment, max(1, ceil(hypot(dlon, dlat)/${SAMPLE_DEG})) points ` +
       `at fractions s/steps). popA/popB: each GeoNames city (population >= 15,000) is assigned to the nearest sample of a ` +
@@ -436,7 +521,11 @@ export async function buildBorders({ root = ROOT } = {}) {
       `each read from its 0.5 deg elevation cell (sea = 0 m). terrain: the override if any, else ` +
       `max(0.2, exp(-max(0, elev80 - 1500)/2000)), 2 decimals. cls: closed if listed in closed, else restricted if listed ` +
       `in restricted, else open if in an open group, else normal. bloc: the open group, else the first normal bloc ` +
-      `holding both countries, else null. vol: round(inbound persons in 2024 / 366).`,
+      `holding both countries, else null. vol: round(inbound persons in 2024 / 366). Small countries (rows with point: ` +
+      `true, pairs from their landBorders): popA/popB, every place of the small country on its side (GeoNames lists ` +
+      `districts as places, so this can exceed the country's population; the engine caps that side at it) and the ` +
+      `neighbour's places within ${NEAR_KM} km of its capital on the other; lenKm from pointBorders; elev80, the 0.5 deg ` +
+      `cell holding the capital; terrain, cls and bloc by the same rules.`,
     pairs,
     closed,
     restricted,
@@ -444,6 +533,7 @@ export async function buildBorders({ root = ROOT } = {}) {
     normalBlocs,
     terrainOverrides,
     volumeSources,
+    pointBorders: POINT_BORDERS.map(([a, b, lenKm, source]) => ({ a, b, lenKm, source })).sort(byPair),
   };
 }
 

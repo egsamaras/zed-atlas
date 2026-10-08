@@ -15,11 +15,12 @@
 //     the central Algerian Sahara and one in the Colombian Amazon, both away from towns).
 //  2. Cities: every GeoNames place except sections, historical, abandoned and destroyed places
 //     (PPLX/PPLH/PPLQ/PPLW, which double count or no longer exist). ISO2 -> ISO3 -> our key.
-//     Folded into the country that the map draws them inside, or that the brief names: Hong Kong
-//     and Macau -> China, Singapore -> Malaysia, Bahrain -> Saudi Arabia, French Guiana -> France.
+//     French Guiana is folded into France (the 110m map draws it as part of France). Since realism
+//     package 3 (SPEC §11.5.6) Hong Kong, Macao, Singapore, Bahrain and the other small countries
+//     drawn as dots (rows with point: true) have keys of their own, so their places count for them.
 //     Split by location: Cyprus north of the Green Line -> N. Cyprus; Somalia north of 8N and west
 //     of the old British/Italian Somaliland line (8N 48E to 11.5N 49E) -> Somaliland.
-//     Places in territories that have no key of their own (Reunion, Malta, Aruba, ...) are dropped.
+//     Places in territories that have no key of their own (Reunion, Aruba, Guadeloupe, ...) are dropped.
 //  3. City weight = GeoNames population, scaled down per ISO2 code when its places sum to more than
 //     GeoNames' national population (Hong Kong's districts list 17M people for a 7.5M city).
 //  4. Rural remainder: R = max(0, country pop - sum of city weights) is spread over the same cities
@@ -36,7 +37,8 @@
 //  6. Country monthly = weighted mean over its cities. Countries with no usable city fall back to
 //     their capital point (nearest usable cell within 3 deg), else to the area-weighted mean of the
 //     usable cells inside the 110m polygon, else (Antarctica: GHCN_CAMS stops at 60S) to the NCEP R1
-//     reanalysis point nearest the capital (McMurdo).
+//     reanalysis point nearest the capital (McMurdo). A point country has no polygon, so it goes
+//     straight from its capital's cell to the reanalysis point.
 //  Known residual: GHCN_CAMS 1991-2020 runs warm on some tropical coasts below high ground (Peru's
 //  coast +4..+10 degC: Lima +5; Durban +4; Santa Cruz de la Sierra +5; Delhi and Chennai +2). The
 //  2012 release of its 1981-2010 normals is better there but far worse in data-poor highlands
@@ -68,7 +70,7 @@ const MAX_DZ_M = 2500;
 const MAX_TOWN_ANNUAL_C = 30.5;
 const CAPITAL_DEG = 3; // search radius for the capital-point fallback
 const SKIP_FEATURES = new Set(["PPLX", "PPLH", "PPLQ", "PPLW"]);
-const FOLD = { HK: "CHN", MO: "CHN", SG: "MYS", BH: "SAU", GF: "FRA" };
+const FOLD = { GF: "FRA" }; // package 3: HK, MO, SG and BH are countries of their own (point rows)
 const RAD = Math.PI / 180;
 
 const read = (f) => fs.readFileSync(f, "utf8");
@@ -295,7 +297,7 @@ export function buildClimate({ writeCities = false, log = console.log } = {}) {
       if (cap) {
         monthly = g.monthly(cap.cell); basis = "capital";
         how = ` (${r.capital.name}, GHCN_CAMS cell ${cap.dist.toFixed(2)} deg away)`;
-      } else if ((monthly = polygonMean(g, features.get(r.key)))) {
+      } else if (!r.point && (monthly = polygonMean(g, features.get(r.key)))) {
         basis = "polygon";
       } else if (r.capital) {
         // GHCN_CAMS stops at 60S: use the reanalysis grid point nearest the capital.
@@ -327,8 +329,8 @@ export function buildClimate({ writeCities = false, log = console.log } = {}) {
       "The population not living in those places is spread over the same places in proportion to sqrt(place population). " +
       "Each place takes its 0.5 deg grid cell, or the nearest usable cell within 1.5 deg (cells with a monthly mean above 42 degC are treated as artefacts), " +
       "adjusted by 6.0 degC/km from the cell's mean elevation (ETOPO1, sea = 0 m) to the place's own (GeoNames), and held to an annual mean of at most 30.5 degC. " +
-      "Hong Kong and Macau count as China, Singapore as Malaysia, Bahrain as Saudi Arabia, French Guiana as France; N. Cyprus and Somaliland are split from Cyprus and Somalia by location. " +
-      "A country with no place uses its capital (basis: capital), else its polygon (basis: polygon); Antarctica, outside the grid, uses the reanalysis point nearest McMurdo (basis: reanalysis). " +
+      "French Guiana counts as France; Hong Kong, Macao, Singapore, Bahrain and the other small countries drawn as dots (point rows) count for themselves; N. Cyprus and Somaliland are split from Cyprus and Somalia by location. " +
+      "A country with no place uses its capital (basis: capital), else its polygon (basis: polygon; never for a point country, which has none); Antarctica, outside the grid, uses the reanalysis point nearest McMurdo (basis: reanalysis). " +
       "annual is the mean of the 12 months; nCities counts the places used; popCovered is their share of the population (capped at 1).",
     countries: out,
   };

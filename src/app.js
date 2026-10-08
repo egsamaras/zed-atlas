@@ -183,7 +183,9 @@
   const FLAG = ZSim.FLAG;
   const STATUS_KEYS = ['clean', 'hidden', 'detected', 'lockdown', 'collapsed', 'fallen', 'cleared', 'uninhabited'];
   const STATUS_LABEL = ZSim.STATUS_LABEL;
-  const VIA = ZSim.VIA || ['none', 'origin', 'air', 'land', 'link'];
+  const VIA = ZSim.VIA || ['none', 'origin', 'air', 'land', 'link', 'sea'];
+  // Realism package 3 (SPEC §11.10): every new read is guarded, so the page still runs on the v4 engine.
+  const DENY = (ZSim.FLAG && ZSim.FLAG.DENYING) || 0;
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const SPEED_DPS = [0, 2, 5, 15];
   // Lon/lat boxes for the region chips. Each continent fits the 2.1:1 plate closely enough
@@ -194,7 +196,9 @@
     europe: [[-25, 34], [45, 71]],
     africa: [[-18, -35], [52, 37]],
     asia: [[26, -11], [150, 56]],
-    oceania: [[110, -48], [180, 0]],
+    // East past the antimeridian to 170° W and north to 12° N: Kiribati, the Marshall Islands, Micronesia, Samoa
+    // and Tonga are inside. The projection's cut lies at 169° W, so the box stays contiguous on the plate.
+    oceania: [[110, -48], [190, 12]],
   };
   // Countries whose names take "the" in running text (tables, chips and lists keep the bare name).
   // Only a fallback: ZSim.nameOf (with ZDATA's `the` flag per country) is the authority when present.
@@ -225,19 +229,34 @@
     hideout: (n) => `Survivors hold out in hiding in ${n} fallen countries`,
     reemerged: (n) => `Survivors come out of hiding in ${n} countries`,
     learned: (n) => `Fighters in ${n} countries have learned how to put the dead down`,
+    // Realism package 3 (SPEC §11.10.1): cover-ups, refugee boats, leaks and imported cases.
+    coverup: (n) => `Officials in ${n} countries deny reports of attacks`,
+    exodus: (n) => `Refugee boats put out from ${n} countries`,
+    detectedLeak: (n) => `Leaked videos force ${n} governments to admit their outbreaks`,
+    detectedLeakZ: (n) => `${n} governments admit their outbreaks as zombies walk off flights`,
+    detectedImp: (n) => `${n} countries confirm imported cases`,
+    clearedDenied: (n) => `${n} countries end outbreaks they never admitted`,
   };
   // A zombie flight whose zombies were all held on the tarmac (fewer than half a zombie got past).
   const zfHeld = (e) => !!(e.data && (+e.data.zombies || 0) - (+e.data.contained || 0) < 0.5);
   // The group a dispatch folds into: its type, with held zombie flights apart from those that got through, and
   // arrivals or detections that carry a same-day zombie flight apart from plain ones.
+  // A leaked announcement folds only with other leaks (a flight's apart from a video's), an imported case with other
+  // imported cases, and an outbreak that ended unadmitted with others like it. Sea arrivals fold with the day's arrivals.
   const groupType = (e) => {
     if (e.type === 'zombieFlight') return zfHeld(e) ? 'zombieFlightHeld' : 'zombieFlight';
     if ((e.type === 'arrival' || e.type === 'detected') && zfHost(e)) return e.type + 'Z';
+    const d = e.data;
+    if (e.type === 'detected' && d) {
+      if (d.leak) return d.flight ? 'detectedLeakZ' : 'detectedLeak';
+      if (d.imported) return 'detectedImp';
+    }
+    if (e.type === 'cleared' && d && d.denied) return 'clearedDenied';
     return e.type;
   };
   const groupable = (e) => !!(e.key && prio(e) < 60 && GROUP_TEXT[groupType(e)]);
   const POLICY_HELP = [
-    'Lax: countries close only when their government collapses.',
+    'Lax: no government closes anything on news alone. Borders are sealed only under martial law, and airports shut when a government collapses.',
     'Measured: flights close once cases are confirmed, borders when a neighbour confirms.',
     'Aggressive: also closes when a top air partner confirms cases, with tighter airport screening.',
     'Fortress: every country closes everything after the global alert.',
@@ -272,6 +291,8 @@
     air: '<path d="M8.7 1.3c.4.4.5 1.2.5 2.1v3l5.3 3.1v1.6l-5.3-1.6v3l1.6 1.2v1.1L8 14.1l-2.8.7v-1.1l1.6-1.2v-3l-5.3 1.6V9.5l5.3-3.1v-3c0-.9.1-1.7.5-2.1.4-.4 1-.4 1.4 0z"/>',
     land: '<ellipse cx="5" cy="4.6" rx="2" ry="3"/><circle cx="5" cy="9.4" r="1.3"/><ellipse cx="11" cy="8.6" rx="2" ry="3"/><circle cx="11" cy="13.4" r="1.3"/>',
     link: '<path d="M6.4 9.6l3.2-3.2M5.2 7.4L3.7 8.9a2.4 2.4 0 0 0 3.4 3.4l1.5-1.5M10.8 8.6l1.5-1.5a2.4 2.4 0 0 0-3.4-3.4L7.4 5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    // A boat on a wave: a sea route (realism package 3).
+    sea: '<path d="M3 9.2h10l-1.6 2.6H4.6z"/><path d="M7.4 2.4v6.2H4.2z"/><path d="M1.5 14c1.1 0 1.1-.9 2.2-.9s1.1.9 2.2.9 1.1-.9 2.2-.9 1.1.9 2.2.9 1.1-.9 2.2-.9 1.1.9 2.2.9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
   };
   const glyph = (k) => `<svg class="glyph glyph-${k}" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">${GLYPH[k]}</svg>`;
 
@@ -283,7 +304,9 @@
   let run = null;          // {pz, pzIdx, params0, seed, seedCount, demo}
   let N = 0;               // country count
   let pop0 = null;         // Float64Array, 0 for uninhabited
-  let airDeg = null, landDeg = null;   // Int32Array: air routes in + out, land/sea links
+  // Int32Array per country: air routes in + out; and what a "seal borders" order acts on: land borders, fixed links
+  // and sea routes (realism package 3, SPEC §11.10.1: `sealDeg`, the old `landDeg` plus the sea routes).
+  let airDeg = null, sealDeg = null;
   let scrubDay = null;     // null = live
   let playing = false;
   let speed = 2;
@@ -346,7 +369,7 @@
    * ================================================================ */
   const THEMES = ['system', 'light', 'dark'];
   let theme = 'system';
-  const tok = { zombie: '', surface: '', ink: '', ink2: '', muted: '', zflight: '', held: '' };
+  const tok = { zombie: '', surface: '', ink: '', ink2: '', muted: '', zflight: '', held: '', sea: '' };
 
   function readTokens() {
     const cs = getComputedStyle(document.documentElement);
@@ -359,6 +382,7 @@
     tok.muted = g('--muted');
     tok.zflight = g('--fx-zombie-flight');   // zombies aboard: hollow-square head, flash on landing
     tok.held = g('--fx-held');               // zombies held on the tarmac: the × at the airport
+    tok.sea = g('--fx-sea');                 // sea crossings: dashed curves between the route's ports
   }
   function applyTheme(t, persist) {
     theme = THEMES.indexOf(t) >= 0 ? t : 'system';
@@ -388,10 +412,16 @@
     features: null, fitFC: null, meshGeom: null, gratGeom: null,
     paths: [], cls: [], dstr: [], cxy: [],
     ocean: null, clipRect: null, grat: null, gCountries: null, mesh: null,
-    ovCollapsed: null, ovFallen: null, ovBorder: null, ovBorderHalo: null, ovSig: ['', '', ''],
+    ovCollapsed: null, ovFallen: null, ovBorder: null, ovBorderHalo: null, ovDeny: null, ovDenyHalo: null, ovSig: ['', '', '', ''],
     gAirports: null, apts: [], aptSig: '', aptK: 1, worldScale: 1,
     gPz: null, tween: null,
+    // Small countries (realism package 3): one dot each, in g.points; dotOf[i] for a point country.
+    gPoints: null, dots: [], dotOf: [], ptK: 1,
   };
+  // A small country (ZDATA `point: true`): no shape on the 1:110m map, so it is drawn as a dot (SPEC §11.10.1).
+  const isPoint = (i) => !!(world && world.point && world.point[i]);
+  // Dot radius before the plate scale: 2.5 px for 1M+ people, 2 px below.
+  const dotBase = (i) => (pop0[i] >= 1e6 ? 2.5 : 2);
 
   function hatch(defs, id, size, angle, cls, sw, bg) {
     const p = sv('pattern', { id, patternUnits: 'userSpaceOnUse', width: size, height: size, patternTransform: `rotate(${angle})` }, defs);
@@ -430,7 +460,8 @@
     map.gCountries = sv('g', { class: 'countries' }, svg);
     for (let i = 0; i < N; i++) {
       const c = world.countries[i];
-      if (c.key === '010') { map.paths.push(null); map.cls.push(''); continue; }   // Antarctica is not drawn
+      // Antarctica is not drawn; small countries have no shape (they are dots, below).
+      if (c.key === '010' || !map.features[i] || isPoint(i)) { map.paths.push(null); map.cls.push(''); continue; }
       const cls = 'country ' + (world.inhabited[i] ? 'st-0' : 'uninhabited');
       const p = sv('path', { class: cls, 'data-key': c.key }, map.gCountries);
       p._i = i;
@@ -443,12 +474,43 @@
     map.ovFallen = sv('path', { class: 'overlay-fallen' }, go);
     map.ovBorderHalo = sv('path', { class: 'overlay-border-halo' }, go);
     map.ovBorder = sv('path', { class: 'overlay-border' }, go);
+    // Denying (realism package 3): the dash-dot outline again, on a paper halo above the fills and the sealed-border
+    // dashes, so a country that keeps quiet reads on any fill. While it denies, it takes the place of the sealed cue.
+    map.ovDenyHalo = sv('path', { class: 'overlay-deny-halo' }, go);
+    map.ovDeny = sv('path', { class: 'overlay-deny' }, go);
 
-    // Top 60 real airports by passengers.
+    // Small countries: a dot each, drawn by population, descending, so the smaller dot lies on top. Each dot sits
+    // in its own group with the rings that stand in for the polygons' outlines and overlays: the undetected or
+    // denying ring, the sealed-border ring, the selection ring and the grounded-flights slash. No pointer events:
+    // one handler on #map hit-tests the dots (mapHit).
+    map.gPoints = sv('g', { class: 'points', 'pointer-events': 'none' }, svg);
+    map.dots = [];
+    map.dotOf = [];
+    const ptOrder = [];
+    for (let i = 0; i < N; i++) if (isPoint(i) && world.countries[i].centroid) ptOrder.push(i);
+    ptOrder.sort((a, b) => (pop0[b] - pop0[a]) || (a - b));
+    for (const i of ptOrder) {
+      const key = keyOf(i);
+      const g = sv('g', { class: 'pt', 'data-key': key }, map.gPoints);
+      const D = {
+        i, g, base: dotBase(i), r: 2, x: 0, y: 0, gcls: 'pt', dcls: '',
+        ring: sv('circle', { class: 'pt-ring' }, g),
+        seal: sv('circle', { class: 'pt-seal' }, g),
+        sel: sv('circle', { class: 'pt-sel' }, g),
+        dot: sv('circle', { class: 'country point ' + (world.inhabited[i] ? 'st-0' : 'uninhabited'), 'data-key': key }, g),
+        slash: sv('line', { class: 'pt-slash' }, g),
+      };
+      D.dot._i = i;
+      D.dcls = D.dot.getAttribute('class');
+      map.dots.push(D);
+      map.dotOf[i] = D;
+    }
+
+    // Top 60 real airports by passengers. A small country's airports get no glyph: its dot stands for them.
     map.gAirports = sv('g', { class: 'airports', 'pointer-events': 'none' }, svg);
     world.airports
       .map((a, k) => ({ a, k }))
-      .filter((o) => !o.a.virtual)
+      .filter((o) => !o.a.virtual && !isPoint(typeof o.a.country === 'number' ? o.a.country : world.indexOf(o.a.key)))
       .sort((x, y) => y.a.paxM - x.a.paxM)
       .slice(0, 60)
       .forEach((o, rank) => {
@@ -466,10 +528,10 @@
     sv('text', { class: 'pz-label', x: 8, y: -8 }, map.gPz).textContent = '0';
     setHidden(map.gPz, true);
 
-    map.gCountries.addEventListener('click', onMapClick);
-    map.gCountries.addEventListener('pointermove', onMapMove);
-    map.gCountries.addEventListener('pointerleave', () => setHover(-1));
-    map.ocean.addEventListener('click', () => { if (selIdx >= 0 && !isPhone()) closePanel(); });
+    // One delegated handler serves hover, click and tap for shapes and dots alike (mapHit).
+    map.svg.addEventListener('click', onMapClick);
+    map.svg.addEventListener('pointermove', onMapMove);
+    map.svg.addEventListener('pointerleave', () => { map.svg.classList.remove('on-dot'); setHover(-1); });
   }
 
   function mapContentWidth() {
@@ -561,6 +623,7 @@
     // of rings; phones draw only the 25 busiest airports.
     const zoom = map.worldScale ? map.proj.scale() / map.worldScale : 1;
     map.aptK = clamp(map.w / 1000 * Math.sqrt(zoom), 0.45, 1.15);
+    placeDots(zoom);
     const phone = isPhone();
     for (const a of map.apts) {
       const xy = map.proj([a.lon, a.lat]);
@@ -572,10 +635,33 @@
       a.el.setAttribute('r', r2((a.closed ? 3.5 : 2) * map.aptK));
       if (a.slash) { setHidden(a.slash, a.off); placeSlash(a); }
     }
-    map.ovSig = ['', '', ''];
+    map.ovSig = ['', '', '', ''];
     if (sim) updateOverlays();
     positionPz();
     positionCallout();
+  }
+
+  // Dots: radius 2.5 or 2 px × ptK = clamp(w/1000·√zoom, 0.8, 1.4). At the world view each centre is clamped into the
+  // plate (Samoa sits just past the right edge); in a region view a dot off the plate is clipped like a shape.
+  // Overlapping dots stay as they are (Hong Kong and Macao, the Lesser Antilles): the region views separate them.
+  function placeDots(zoom) {
+    map.ptK = clamp(map.w / 1000 * Math.sqrt(zoom), 0.8, 1.4);
+    const worldView = Math.abs(zoom - 1) < 1e-6;
+    for (const D of map.dots) {
+      const xy = map.proj(world.countries[D.i].centroid);
+      const r = D.base * map.ptK;
+      let x = xy[0], y = xy[1];
+      if (worldView) { x = clamp(x, r + 1, map.w - r - 1); y = clamp(y, r + 1, map.h - r - 1); }
+      D.x = x; D.y = y; D.r = r;
+      map.cxy[D.i] = [x, y];
+      const cx = r2(x), cy = r2(y);
+      for (const [el, rr] of [[D.dot, r], [D.ring, r + 2], [D.sel, r + 3], [D.seal, r + 4]]) {
+        el.setAttribute('cx', cx); el.setAttribute('cy', cy); el.setAttribute('r', r2(rr));
+      }
+      const k = r + 2.2;
+      D.slash.setAttribute('x1', r2(x - k)); D.slash.setAttribute('y1', r2(y + k));
+      D.slash.setAttribute('x2', r2(x + k)); D.slash.setAttribute('y2', r2(y - k));
+    }
   }
 
   function stageClass(i, v) {
@@ -607,6 +693,19 @@
   }
 
   // Batched class updates: compute everything, then write only what changed.
+  // Denying (realism package 3): the government knows but has not told anyone (FLAG.DENYING, set only while DETECTED).
+  const isDenying = (i, v) => !!DENY && v.status[i] === ST.DETECTED && !!(v.flags[i] & DENY);
+  // The classes a country's shape (or dot) carries on the view day.
+  function countryClass(i, v) {
+    const st = v.status[i];
+    let c = 'country ' + (metricHumans ? humClass(i, v) : stageClass(i, v));
+    if (st === ST.HIDDEN) c += ' is-hidden';
+    else if (isDenying(i, v)) c += ' is-denying';
+    else if (st === ST.COLLAPSED) c += ' is-collapsed';
+    if (i === selIdx) c += ' selected';
+    if (i === hoverIdx || i === boardHoverIdx) c += ' is-hover';
+    return c;
+  }
   function updateMapClasses() {
     if (!sim) return;
     const v = viewData();
@@ -614,36 +713,51 @@
     for (let i = 0; i < N; i++) {
       const el = map.paths[i];
       if (!el) continue;
-      const st = v.status[i];
-      let c = 'country ' + (metricHumans ? humClass(i, v) : stageClass(i, v));
-      if (st === ST.HIDDEN) c += ' is-hidden';
-      else if (st === ST.COLLAPSED) c += ' is-collapsed';
-      if (i === selIdx) c += ' selected';
-      if (i === hoverIdx || i === boardHoverIdx) c += ' is-hover';
+      const c = countryClass(i, v);
       if (c !== map.cls[i]) { map.cls[i] = c; pend.push(i); }
     }
     for (const i of pend) map.paths[i].setAttribute('class', map.cls[i]);
+    // A dot carries the same classes as a shape; its group carries the overlays, drawn as rings: undetected
+    // (dotted) or denying (dash-dot) at r + 2, sealed borders at r + 4, selection at r + 3, and the grounded slash.
+    for (const D of map.dots) {
+      const i = D.i, f = v.flags[i];
+      const dc = countryClass(i, v) + ' point';
+      let gc = 'pt';
+      if (v.status[i] === ST.HIDDEN) gc += ' is-hidden';
+      else if (isDenying(i, v)) gc += ' is-denying';
+      if (world.inhabited[i] && (f & FLAG.BORDER_CLOSED) && sealDeg[i]) gc += ' is-sealed';
+      if (world.inhabited[i] && (f & FLAG.AIR_CLOSED) && airDeg[i]) gc += ' is-grounded';
+      if (i === selIdx) gc += ' selected';
+      if (i === hoverIdx || i === boardHoverIdx) gc += ' is-hover';
+      if (dc !== D.dcls) { D.dcls = dc; D.dot.setAttribute('class', dc); }
+      if (gc !== D.gcls) { D.gcls = gc; D.g.setAttribute('class', gc); }
+    }
   }
 
-  // Bring a path to the top so its outline is not hidden by neighbours.
+  // Bring a path (or a dot) to the top so its outline (or ring) is not hidden by neighbours.
   function raise(i) {
     const el = i >= 0 ? map.paths[i] : null;
     if (el && el.nextSibling) map.gCountries.appendChild(el);
+    const D = i >= 0 ? map.dotOf[i] : null;
+    if (D && D.g.nextSibling) map.gPoints.appendChild(D.g);
   }
 
   function updateOverlays() {
     const v = viewData();
-    let a = '', b = '', c = '';
+    let a = '', b = '', c = '', dn = '';
     for (let i = 0; i < N; i++) {
       if (!map.paths[i] || !world.inhabited[i]) continue;
       const st = v.status[i];
       if (st === ST.COLLAPSED) a += i + ',';
       else if (st === ST.FALLEN) b += i + ',';
-      if ((v.flags[i] & FLAG.BORDER_CLOSED) && landDeg[i]) c += i + ',';   // islands have nothing to seal
+      if (isDenying(i, v)) dn += i + ',';
+      // islands with no sea route have nothing to seal
+      else if ((v.flags[i] & FLAG.BORDER_CLOSED) && sealDeg[i]) c += i + ',';
     }
     ovSet(0, a, map.ovCollapsed);
     ovSet(1, b, map.ovFallen);
     if (ovSet(2, c, map.ovBorder)) map.ovBorderHalo.setAttribute('d', map.ovBorder.getAttribute('d') || '');
+    if (ovSet(3, dn, map.ovDeny)) map.ovDenyHalo.setAttribute('d', map.ovDeny.getAttribute('d') || '');
   }
   function ovSet(k, sig, el) {
     if (map.ovSig[k] === sig) return false;
@@ -684,17 +798,42 @@
     setHidden(map.gPz, false);
   }
 
+  // The country under a pointer (SPEC §11.10.1), in plate pixels:
+  //   1. a dot whose drawn radius holds the pointer (the nearest centre);
+  //   2. else the shape under the pointer (dots take no pointer events, so the event's target is the shape);
+  //   3. else, on the sea, the nearest dot centre within 8 CSS px;
+  //   4. else nothing.
+  // Dots win only inside their drawn radius, so Bahrain takes little of Qatar and Monaco little of France.
+  function mapHit(e) {
+    const r = map.svg.getBoundingClientRect();
+    const k = r.width > 0 ? map.w / r.width : 1;   // plate px per CSS px
+    const x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k;
+    let best = -1, bd = Infinity;
+    for (const D of map.dots) {
+      const d = Math.hypot(D.x - x, D.y - y);
+      if (d <= D.r && d < bd) { bd = d; best = D.i; }
+    }
+    if (best >= 0) return { i: best, dot: true };
+    const p = e.target && e.target.closest ? e.target.closest('path.country') : null;
+    if (p && p._i != null) return { i: p._i, dot: false };
+    const lim = 8 * k;
+    for (const D of map.dots) {
+      const d = Math.hypot(D.x - x, D.y - y);
+      if (d <= lim && d < bd) { bd = d; best = D.i; }
+    }
+    return { i: best, dot: best >= 0 };
+  }
   function onMapClick(e) {
-    const p = e.target.closest ? e.target.closest('path.country') : null;
-    if (!p) return;
-    selectCountry(keyOf(p._i), { trigger: null });
+    const h = mapHit(e);
+    if (h.i < 0) return;
+    selectCountry(keyOf(h.i), { trigger: null });
   }
   function onMapMove(e) {
     if (e.pointerType === 'touch') return;
-    const p = e.target.closest ? e.target.closest('path.country') : null;
-    const i = p ? p._i : -1;
-    if (i !== hoverIdx) setHover(i);
-    if (i >= 0) tipMove(e);
+    const h = mapHit(e);
+    map.svg.classList.toggle('on-dot', h.dot);
+    if (h.i !== hoverIdx) setHover(h.i);
+    if (h.i >= 0) tipMove(e);
   }
   function setHover(i) {
     if (i === hoverIdx) return;
@@ -729,8 +868,8 @@
     fillLegendStages();
     fillLegendMarks();
   }
-  function legendItem(row, label, title, build) {
-    const it = hel('div', { class: 'legend-item', title }, null, row);
+  function legendItem(row, label, title, build, wide) {
+    const it = hel('div', { class: 'legend-item' + (wide ? ' legend-item--wide' : ''), title }, null, row);
     const s = sv('svg', { class: 'swatch', viewBox: '0 0 16 10', width: 16, height: 10, 'aria-hidden': 'true' }, it);
     build(s);
     hel('span', null, label, it);
@@ -769,18 +908,32 @@
   function fillLegendMarks() {
     const row = legend.rows[1];
     row.textContent = '';
-    legendItem(row, 'Borders sealed', 'Dashed outline: the country has sealed its land borders',
+    legendItem(row, 'Borders sealed', 'Dashed outline: the country has sealed its borders (land, links and sea routes)',
       (s) => sv('path', { class: 'overlay-border', d: 'M1.5 1.5h13v7h-13z' }, s));
     legendItem(row, 'Flights grounded', 'Slashed ring: airports closed',
       (s) => { sv('circle', { class: 'airport closed', cx: 8, cy: 5, r: 3.6 }, s); sv('line', { class: 'airport-slash', x1: 4.4, y1: 8.6, x2: 11.6, y2: 1.4 }, s); });
     legendItem(row, 'Undetected', 'Dotted outline: infected but not yet noticed',
       (s) => sv('rect', Object.assign({ class: 'is-hidden' }, SW_RECT), s));
+    // Realism package 3: a government that knows but has not told anyone (dash-dot, apart from the dotted
+    // undetected outline in pattern as well as hue).
+    if (DENY) {
+      legendItem(row, 'Denying', 'Dash-dot outline: the government knows of its outbreak but denies it. It may still have sealed its borders or grounded flights because of other countries\' news; the dash-dot then replaces the sealed-border dashes (the tooltip says which)',
+        (s) => sv('rect', Object.assign({ class: 'is-denying' }, SW_RECT), s));
+    }
     legendItem(row, 'Infected flight', 'Arc: bitten travellers in the air',
       (s) => { sv('path', { class: 'arc', d: 'M1 9 Q7 -2 14 5', fill: 'none' }, s); sv('circle', { class: 'arc-head', cx: 14, cy: 5, r: 1.8 }, s); });
     legendItem(row, 'Zombies walk off', 'Hollow square: passengers turned in flight and walked off as zombies',
       (s) => { sv('path', { class: 'arc arc-z', d: 'M1 9 Q7 -2 13 4.5', fill: 'none' }, s); sv('rect', { class: 'arc-zhead', x: 11.2, y: 2.7, width: 3.6, height: 3.6 }, s); });
     legendItem(row, 'Held on landing', '\u00d7: airport crews held the zombies aboard; the arc fades when nobody infected got off',
       (s) => { sv('path', { class: 'arc arc-held', d: 'M1 9 Q6 -1 11 4', fill: 'none' }, s); sv('path', { class: 'held-x', d: 'M10.6 2.1l4 4m0-4l-4 4' }, s); });
+    if (world.seaFrom && world.seaFrom[N] > 0) {
+      legendItem(row, 'Sea crossing', 'Dashed curve: bitten people crossing by ferry or boat',
+        (s) => { sv('path', { class: 'arc-sea', d: 'M1 8.5 Q7.5 0.5 14 7', fill: 'none' }, s); sv('path', { class: 'arc-sea-head', d: 'M11.4 4.4l2.8 2.7-3.6 1', fill: 'none' }, s); });
+    }
+    if (map.dots.length) {
+      legendItem(row, 'Small country (too small to draw)', 'Dot: a country too small for the 1:110m map; it works like any other country',
+        (s) => sv('circle', { class: 'country point st-0', cx: 8, cy: 5, r: 3.2 }, s), true);
+    }
   }
 
   /* ================================================================
@@ -804,11 +957,42 @@
     tip.el.style.top = Math.round(Math.max(4, y)) + 'px';
   }
   const ttRow = (k, v) => `<div class="tt-row"><span class="tt-k">${esc(k)}</span><span class="tt-v">${esc(v)}</span></div>`;
+  // The status chip of a country on the view day: "Denying" replaces "Outbreak" while the government knows but has not
+  // announced (realism package 3, SPEC §11.10.1). Returns [class suffix, label].
+  function chipOf(i, v) {
+    const st = v.status[i];
+    return isDenying(i, v) ? ['denying', 'Denying'] : [STATUS_KEYS[st], STATUS_LABEL[st]];
+  }
+  // The day a country's current denial began (its detection day): the first day of the run of DENYING history rows
+  // that ends on day d, or -1 when it is not denying on day d.
+  function denialStart(i, d) {
+    const h = sim.hist;
+    if (!DENY) return -1;
+    if (!h || !h.flags) return sim.state.detectDay[i];
+    let t = d;
+    if (!(h.flags[t * N + i] & DENY)) return -1;
+    while (t > 0 && (h.flags[(t - 1) * N + i] & DENY)) t--;
+    return t;
+  }
+  // What a denying country has closed anyway (realism package 3): its own outbreak triggers nothing, but its neighbours',
+  // its air partners' announcements and the global alert still do. "sealed its borders", "grounded its flights", both, or ''.
+  function closedByOthers(i, v) {
+    const f = v.flags[i];
+    const b = !!(sealDeg[i] && (f & FLAG.BORDER_CLOSED)), a = !!(airDeg[i] && (f & FLAG.AIR_CLOSED));
+    return b && a ? 'sealed its borders and grounded its flights' : b ? 'sealed its borders' : a ? 'grounded its flights' : '';
+  }
   function renderTip() {
     const i = tip.idx;
     if (i < 0 || !sim || tip.el.hidden && tip.idx < 0) return;
-    const c = world.countries[i], v = viewData(), st = v.status[i];
-    let html = `<div class="tt-name">${esc(c.name)}</div><span class="chip chip--${STATUS_KEYS[st]}">${esc(STATUS_LABEL[st])}</span>`;
+    const c = world.countries[i], v = viewData();
+    const [ck, cl] = chipOf(i, v);
+    let html = `<div class="tt-name">${esc(c.name)}</div><span class="chip chip--${ck}">${esc(cl)}</span>`;
+    if (ck === 'denying') {
+      const since = denialStart(i, viewDay());
+      if (since >= 0) html += `<div class="tt-note">Officials have known since day ${since}</div>`;
+      const shut = closedByOthers(i, v);
+      if (shut) html += `<div class="tt-note">${esc(cap1(shut))} all the same, after other countries' news</div>`;
+    }
     if (!world.inhabited[i]) {
       html += ttRow('Population', 'None');
       setHTML(tip.el, html);
@@ -820,8 +1004,8 @@
     html += ttRow('Zombies', fmtCount(v.Z[i]));
     html += ttRow('First case', firstCaseText(i, viewDay()));
     const f = v.flags[i];
-    // A country with no land borders or sea links has nothing to seal (and none to fly, none to ground).
-    html += ttRow('Borders', !landDeg[i] ? 'None' : f & FLAG.BORDER_CLOSED ? 'Sealed' : 'Open');
+    // A country with no land borders, links or sea routes has nothing to seal (and none to fly, none to ground).
+    html += ttRow('Borders', !sealDeg[i] ? 'None' : f & FLAG.BORDER_CLOSED ? 'Sealed' : 'Open');
     html += ttRow('Flights', !airDeg[i] ? 'None' : f & FLAG.AIR_CLOSED ? 'Grounded' : 'Flying');
     html += sparkSVG(i);
     setHTML(tip.el, html);
@@ -858,10 +1042,53 @@
       if (z >= 0.5) a[f.to] = b >= 0.5 ? 2 : 1;
     }
   }
+  // Sea crossings (realism package 3). The engine's day records keep only the biggest movements of the day, which
+  // leaves out almost every crossing but the seeding ones, so the app reads each day's crossings off sim.seaFlowE
+  // (cumulative bitten movers per sea edge) as the live run steps: one record per directed route that carried at least
+  // half a person that day, flagged `seeded` when the engine's own record says the crossing infected the country.
+  const seaLog = new WeakMap();
+  function noteSea(s) {
+    const w = world, flow = s.seaFlowE;
+    if (!w.seaFrom || !flow || !flow.length) return;
+    let L = seaLog.get(s);
+    if (!L || L.day !== s.day - 1) {
+      // A run this log has not followed day by day starts from its current totals (no crossings recorded today).
+      const fresh = !L && s.day <= 1;
+      L = { prev: fresh ? new Float64Array(flow.length) : Float64Array.from(flow), day: s.day - 1, days: [] };
+      seaLog.set(s, L);
+      if (!fresh) { L.day = s.day; return; }
+    }
+    const recs = [];
+    for (let i = 0; i < N; i++) {
+      for (let e = w.seaFrom[i]; e < w.seaFrom[i + 1]; e++) {
+        const d = flow[e] - L.prev[e];
+        if (d >= 0.5) recs.push({ day: s.day, mode: 'sea', from: i, to: w.seaTo[e], route: w.seaRoute[e], count: d, seeded: false });
+      }
+    }
+    L.prev.set(flow);
+    L.day = s.day;
+    for (const f of s.flights || []) {
+      if (f.mode !== 'sea' || !f.seeded) continue;
+      const r = recs.find((x) => x.from === f.from && x.to === f.to);
+      if (r) r.seeded = true;
+      else recs.push({ day: s.day, mode: 'sea', from: f.from, to: f.to, route: f.route, count: +f.count || 1, seeded: true });
+    }
+    L.days.push({ day: s.day, recs });
+    while (L.days.length > 5) L.days.shift();
+  }
+  // The live run's sea crossings after day `day` (the last five days are kept).
+  function seaSince(day) {
+    const L = sim ? seaLog.get(sim) : null, out = [];
+    if (L) for (const d of L.days) if (d.day > day && d.day <= sim.day) for (const r of d.recs) out.push(r);
+    return out;
+  }
+  // The day's movements to draw: the engine's air and land records, and the sea crossings from the log above.
+  const fxFlights = (day) => sim.flightsSince(day).filter((f) => f.mode !== 'sea').concat(seaSince(day));
   // Every day the live run takes goes through here, so no first arrival is missed (sim.flights holds one day).
   function stepLive(s) {
     const ok = s.step(1);
     noteArrivals(s);
+    noteSea(s);
     return ok;
   }
   // 1: everyone infectious who got off had turned; 2: zombies and still-bitten passengers both got off.
@@ -869,6 +1096,26 @@
   function aptCode(k) {
     const a = world.airports[k];
     return a ? (a.iata || a.city || '') : '';
+  }
+  // Sea routes (realism package 3): the route of a country's first arrival by sea, from its `arrival` event (the
+  // engine's lineage keeps the source and the mode, not the route). Indexed once per run, as events come in.
+  const seaArr = { sim: null, scanned: 0, by: new Map() };
+  function seaRouteOf(i) {
+    if (!sim) return null;
+    if (seaArr.sim !== sim || seaArr.scanned > sim.events.length) { seaArr.sim = sim; seaArr.scanned = 0; seaArr.by = new Map(); }
+    const evs = sim.events;
+    for (let k = seaArr.scanned; k < evs.length; k++) {
+      const e = evs[k];
+      if (e.type === 'arrival' && e.key && e.data && e.data.via === 'sea' && e.data.route != null && !seaArr.by.has(e.key)) seaArr.by.set(e.key, +e.data.route);
+    }
+    seaArr.scanned = evs.length;
+    const r = seaArr.by.get(keyOf(i));
+    return r != null && ZDATA.sea && ZDATA.sea[r] ? ZDATA.sea[r] : null;
+  }
+  // "by boat from Libya (Central Mediterranean)" / "by ferry from Italy (Strait of Sicily: Pozzallo – Valletta)".
+  function seaHow(i, L) {
+    const R = seaRouteOf(i);
+    return R ? `by ${R.kind === 'boat' ? 'boat' : 'ferry'}` : 'by sea';
   }
   function firstCaseText(i, d) {
     const L = lineage(i);
@@ -879,7 +1126,8 @@
       case 2: return (L.fa >= 0 && L.ta >= 0 ? `${day}, flight ${aptCode(L.fa)}→${aptCode(L.ta)}` : `${day}, by air from ${nameIn(L.src)}`) +
         (L.zf ? ' · ' + ARRIVED_AS[L.zf] : '');
       case 3: return `${day}, across the border from ${nameIn(L.src)}`;
-      case 4: return `${day}, by sea or tunnel from ${nameIn(L.src)}`;
+      case 4: return `${day}, by fixed link from ${nameIn(L.src)}`;
+      case 5: { const R = seaRouteOf(i); return `${day} · ${seaHow(i, L)} from ${nameIn(L.src)}${R ? ` (${R.name})` : ''}`; }
       default: return day;
     }
   }
@@ -938,8 +1186,8 @@
    * ================================================================ */
   const fx = {
     canvas: null, ctx: null, dpr: 1, w: 0, h: 0, path: null,
-    arcs: [], chev: [], pulses: [], rings: [],
-    staticList: null, staticKey: '',
+    arcs: [], chev: [], pulses: [], rings: [], sea: [],
+    staticList: null, staticSea: null, staticKey: '',
   };
 
   function initFx() {
@@ -956,6 +1204,59 @@
     fxRender(performance.now());
   }
   const arcCap = () => (isPhone() ? 12 : 40);
+  const seaCap = () => (isPhone() ? 6 : 16);
+  // A sea crossing's ports, from the record's `from` country to its `to` country (null: the countries' centres).
+  function seaPorts(f) {
+    const R = ZDATA.sea && f.route >= 0 ? ZDATA.sea[f.route] : null;
+    if (!R || !R.portA || !R.portB) return { pa: null, pb: null, km: 0 };
+    const fwd = R.a === keyOf(f.from);
+    const pa = fwd ? R.portA : R.portB, pb = fwd ? R.portB : R.portA;
+    return { pa, pb, km: d3.geoDistance(pa, pb) * 6371 };
+  }
+  // The arc of a sea crossing on the plate: a quadratic curve from port to port, bowed 15% of its length to the left
+  // of the direction of travel (so the two directions of a route never share a curve). Anything that hit-tests a sea
+  // arc must use this curve.
+  function seaCurve(a) {
+    const A = a.pa ? map.proj(a.pa) : map.cxy[a.from], B = a.pb ? map.proj(a.pb) : map.cxy[a.to];
+    if (!A || !B) return null;
+    const dx = B[0] - A[0], dy = B[1] - A[1];
+    // A quadratic's sagitta is half its control point's offset: 0.3 × the chord bows the curve by 15% of it.
+    return { A, B, C: [(A[0] + B[0]) / 2 + 0.3 * dy, (A[1] + B[1]) / 2 - 0.3 * dx] };
+  }
+  const qAt = (c, t) => {
+    const u = 1 - t;
+    return [u * u * c.A[0] + 2 * u * t * c.C[0] + t * t * c.B[0], u * u * c.A[1] + 2 * u * t * c.C[1] + t * t * c.B[1]];
+  };
+  // The dashed curve from the start to t (de Casteljau), and a 3 px chevron along the curve at t.
+  function seaStroke(ctx, c, t, alpha, width) {
+    const t1 = Math.min(1, t);
+    const q1 = [c.A[0] + (c.C[0] - c.A[0]) * t1, c.A[1] + (c.C[1] - c.A[1]) * t1], q2 = qAt(c, t1);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = tok.sea;
+    ctx.lineWidth = width;
+    ctx.setLineDash([3.5, 2.5]);
+    ctx.beginPath();
+    ctx.moveTo(c.A[0], c.A[1]);
+    ctx.quadraticCurveTo(q1[0], q1[1], q2[0], q2[1]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  function seaHead(ctx, c, t, alpha) {
+    const p = qAt(c, t), u = 1 - t;
+    const tx = 2 * u * (c.C[0] - c.A[0]) + 2 * t * (c.B[0] - c.C[0]), ty = 2 * u * (c.C[1] - c.A[1]) + 2 * t * (c.B[1] - c.C[1]);
+    const ang = Math.atan2(ty, tx), k = 3 * markScale();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.moveTo(p[0] - k * Math.cos(ang - 0.7), p[1] - k * Math.sin(ang - 0.7));
+    ctx.lineTo(p[0], p[1]);
+    ctx.lineTo(p[0] - k * Math.cos(ang + 0.7), p[1] - k * Math.sin(ang + 0.7));
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = tok.surface;
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = tok.sea;
+    ctx.stroke();
+  }
 
   // What a flight carried on landing (realism package 1: bitten passengers can turn in flight).
   // 0: bitten travellers only; 1: zombies aboard who got past the airport crews; 2: zombies aboard, all held.
@@ -983,13 +1284,28 @@
   function fxAddFlights(list, initial) {
     if (!list || !list.length || reduced() || scrubbing()) return;
     const now = performance.now(), dayMs = 1000 / SPEED_DPS[speed], cap = arcCap();
-    const air = [];
+    const air = [], sea = [];
     for (const f of list) {
       if (f.mode === 'air') {
         if (f.fromAirport >= 0 && f.toAirport >= 0 && (initial || speed < 3 || f.seeded)) air.push(f);
+      } else if (f.mode === 'sea') {
+        // At speed 3 only the crossings that infect a country are drawn, as with flights.
+        if (initial || speed < 3 || f.seeded) sea.push(f);
       } else if (f.seeded) {
         fx.chev.push({ from: f.from, to: f.to, start: initial ? now - Math.random() * 700 : now + Math.random() * dayMs * 0.6 });
       }
+    }
+    // Sea crossings: seeding ones first, then the busiest; duration min(1600, 500 + 0.4·km) ms ÷ speed.
+    sea.sort((a, b) => (b.seeded - a.seeded) || (b.count - a.count));
+    for (const f of sea.slice(0, seaCap())) {
+      const P = seaPorts(f);
+      const dur = Math.min(1600, 500 + 0.4 * P.km) / speed;
+      const start = initial ? now - dur * (0.1 + 0.8 * Math.random()) : now + Math.random() * dayMs * 0.85;
+      fx.sea.push({ from: f.from, to: f.to, pa: P.pa, pb: P.pb, start, dur, seeded: !!f.seeded });
+    }
+    while (fx.sea.length > seaCap()) {
+      const k = fx.sea.findIndex((x) => !x.seeded);
+      fx.sea.splice(k < 0 ? 0 : k, 1);
     }
     // Seeding flights first, then flights with zombies aboard, then the busiest.
     const rank = (f) => (f.seeded ? 4 : 0) + (flightKind(f) === 1 ? 2 : flightKind(f) === 2 ? 1 : 0);
@@ -1022,7 +1338,7 @@
       kick();
     }
   }
-  function fxClearMotion() { fx.arcs.length = 0; fx.chev.length = 0; fx.pulses.length = 0; }
+  function fxClearMotion() { fx.arcs.length = 0; fx.chev.length = 0; fx.pulses.length = 0; fx.sea.length = 0; }
 
   // Draws one frame; returns true while something is still moving.
   function fxRender(now) {
@@ -1036,7 +1352,8 @@
     ctx.lineJoin = 'round';
     drawRings();
     if (reduced()) { drawStaticArcs(); ctx.globalAlpha = 1; return false; }
-    let live = drawArcs(now);
+    let live = drawSea(now);
+    live = drawArcs(now) || live;
     live = drawChevrons(now) || live;
     live = drawPulses(now) || live;
     ctx.globalAlpha = 1;
@@ -1147,6 +1464,23 @@
     }
     return any;
   }
+  // Sea crossings: a dashed curve that grows from port to port behind a chevron, then fades.
+  function drawSea(now) {
+    const ctx = fx.ctx, list = fx.sea;
+    let any = false;
+    for (let k = list.length - 1; k >= 0; k--) {
+      const a = list[k], t = (now - a.start) / a.dur;
+      if (t > 1.6) { list.splice(k, 1); continue; }
+      any = true;
+      if (t <= 0) continue;
+      const c = seaCurve(a);
+      if (!c) continue;
+      const fade = t <= 1 ? 0.95 : 0.95 * (1 - (t - 1) / 0.6);
+      seaStroke(ctx, c, t, fade, a.seeded ? 1.6 : 1.3);
+      if (t <= 1) seaHead(ctx, c, t, 1);
+    }
+    return any;
+  }
   function drawChevrons(now) {
     const ctx = fx.ctx, list = fx.chev;
     let any = false;
@@ -1198,6 +1532,10 @@
     const key = sim.day + ':' + speed + ':' + (isPhone() ? 1 : 0);
     if (fx.staticKey !== key || !fx.staticList) {
       fx.staticKey = key;
+      // Sea crossings of the last 3 sim days: still dashed curves ending in their chevron.
+      fx.staticSea = seaSince(sim.day - 3).filter((f) => speed < 3 || f.seeded)
+        .sort((a, b) => (b.day - a.day) || (b.seeded - a.seeded) || (b.count - a.count)).slice(0, seaCap())
+        .map((f) => Object.assign({ day: f.day, from: f.from, to: f.to, seeded: !!f.seeded }, seaPorts(f)));
       const list = sim.flightsSince(sim.day - 3).filter((f) => f.mode === 'air' && f.fromAirport >= 0 && f.toAirport >= 0);
       list.sort((a, b) => (b.day - a.day) || (b.seeded - a.seeded) || (flightKind(b) === 1) - (flightKind(a) === 1) || (b.count - a.count));
       fx.staticList = list.slice(0, arcCap()).map((f) => {
@@ -1209,6 +1547,13 @@
       });
     }
     const ctx = fx.ctx;
+    for (const a of fx.staticSea || []) {
+      const c = seaCurve(a);
+      if (!c) continue;
+      const alpha = Math.max(0.3, 0.9 * (1 - (sim.day - a.day) / 3));
+      seaStroke(ctx, c, 1, alpha, a.seeded ? 1.6 : 1.3);
+      seaHead(ctx, c, 1, alpha);
+    }
     for (const a of fx.staticList) {
       const age = sim.day - a.day;
       const alpha = Math.max(0.15, 0.85 * (1 - age / 3)) * (a.quiet ? 0.5 : 1);
@@ -1233,13 +1578,20 @@
    * 10. Stat tiles and fallen strip
    * ================================================================ */
   const strip = { svg: null, cells: [], count: -1 };
-  // The world falls when this many countries have fallen (or fewer than 10% of people are left).
-  const worldFallCount = () => Math.ceil(((ZSim.CONSTANTS && ZSim.CONSTANTS.WORLD_FELL_COUNTRIES) || 0.5) * world.inhabitedCount);
+  // The world-falls rule counts the countries drawn as shapes (realism package 3, SPEC §11.5.8): world.ruleCount (175),
+  // not the small countries drawn as dots. An engine without the rule counts every inhabited country.
+  const ruleCount = () => (world.ruleCount > 0 ? world.ruleCount : world.inhabitedCount);
+  // Inhabited small countries (27 with the shipped data; 0 on an engine without them).
+  let pointCount = 0;
+  // The world falls when this many mapped countries have fallen (or fewer than 10% of people are left).
+  const worldFallCount = () => Math.ceil(((ZSim.CONSTANTS && ZSim.CONSTANTS.WORLD_FELL_COUNTRIES) || 0.5) * ruleCount());
   const worldFallHumans = () => (ZSim.CONSTANTS && ZSim.CONSTANTS.WORLD_FELL_HUMANS) || 0.1;
+  // The rule's fallen count on day d (history.fallenRule), or every fallen country on an engine without it.
+  const fallenRuleOn = (H, d) => (H.fallenRule ? H.fallenRule[d] : H.fallen[d]);
 
   function initStrip() {
     const svg = strip.svg = $('fallen-strip');
-    const n = world.inhabitedCount;
+    const n = ruleCount();
     svg.textContent = '';
     svg.setAttribute('viewBox', `0 0 ${n} 8`);
     svg.setAttribute('preserveAspectRatio', 'none');
@@ -1281,9 +1633,13 @@
     const dz = d > 0 ? z - H.zombies[d - 1] : 0;
     setText($('ts-zombies'), peak > 0 ? `${fmtDelta(dz)} today · peak ${fmtCount(peak)} on day ${peakDay}` : 'None yet');
 
-    const fallen = H.fallen[d];
-    setText($('tv-fallen'), `${fallen} / ${world.inhabitedCount}`);
-    setText($('ts-fallen'), `${H.reached[d]} reached · world falls at ${worldFallCount()}`);
+    // "Countries fallen" counts the countries drawn as shapes, the world-falls rule's set (SPEC §11.5.8).
+    const fallen = fallenRuleOn(H, d), small = Math.max(0, H.fallen[d] - fallen), rc = ruleCount(), wf = worldFallCount();
+    setText($('tv-fallen'), `${fallen} / ${rc}`);
+    setText($('ts-fallen'), `${H.reached[d]} of ${world.inhabitedCount} reached · world falls at ${wf} of ${rc}` +
+      (small > 0 ? ` · ${small} small fallen` : ''));
+    setAttr($('tile-fallen'), 'title', `${fallen} of the ${rc} countries drawn as shapes have fallen; the world falls at ${wf}.` +
+      (pointCount ? ` The ${pointCount} small countries drawn as dots don't count towards it.` : ''));
     renderStrip(fallen);
   }
 
@@ -1870,7 +2226,8 @@
       let slot;
       if (e.type === 'arrival' && e.data && e.data.via === 'air') slot = 'arr';
       else if (e.type === 'zombieFlight' && !zfHeld(e)) slot = 'zf';
-      else if (e.type === 'detected' && e.data && e.data.flight) slot = 'det';
+      // (a leak by flight, into a country that was denying, carries its own text and no zombie-flight notice)
+      else if (e.type === 'detected' && e.data && e.data.flight && !e.data.leak) slot = 'det';
       else continue;
       let g = m.by.get(e.key);
       if (!g) m.by.set(e.key, (g = {}));
@@ -1906,7 +2263,7 @@
         : `${nameStart(i)} confirms its first cases as zombies walk off a flight from ${from}`;
     }
     // Zombies walking off a plane gave the outbreak away the day it landed ("0 days after arrival" says it badly).
-    if (e.type === 'detected' && e.key && e.data && e.data.flight && !e.data.lagDays) {
+    if (e.type === 'detected' && e.key && e.data && e.data.flight && !e.data.leak && !e.data.lagDays) {
       return `${nameStart(world.indexOf(e.key))} confirms its first cases as zombies walk off a plane`;
     }
     return e.text;
@@ -1979,7 +2336,13 @@
   const CALLOUT = {
     outbreak: (i) => `Patient zero: ${nameIn(i)}`,
     arrival: (i, e) => (zfHost(e) ? `Zombies fly into ${nameIn(i)}` : `${nameStart(i)}: first cases`),
-    detected: (i, e) => (zfHost(e) ? `Zombies fly into ${nameIn(i)}` : `${nameStart(i)} confirms cases`),
+    detected: (i, e) => {
+      const d = e.data || {};
+      if (zfHost(e)) return `Zombies fly into ${nameIn(i)}`;
+      if (d.leak) return d.flight ? `${nameStart(i)}: zombies walk off a flight` : `${nameStart(i)}: video leaks`;
+      if (d.imported) return `${nameStart(i)}: imported case`;
+      return d.denied ? `${nameStart(i)} admits its outbreak` : `${nameStart(i)} confirms cases`;
+    },
     airClosed: (i) => `${nameStart(i)} grounds flights`, borderClosed: (i) => `${nameStart(i)} seals borders`, lockdown: (i) => `Martial law in ${nameIn(i)}`,
     collapse: (i) => `${nameStart(i)}: government lost`, rebuilt: (i) => `${nameStart(i)} restores order`, fallen: (i) => `${nameStart(i)} falls`,
     cleared: (i) => `${nameStart(i)} is zombie-free`, fizzled: (i) => `${nameStart(i)}: outbreak burns out`, reinfected: (i) => `${nameStart(i)}: infection returns`,
@@ -1987,6 +2350,7 @@
     zombieFlight: (i, e) => (zfHeld(e) ? `${nameStart(i)}: zombies held at the airport` : `Zombies fly into ${nameIn(i)}`),
     fear: (i) => `${nameStart(i)}: streets empty`, hideout: (i) => `${nameStart(i)}: survivors in hiding`,
     reemerged: (i) => `${nameStart(i)}: survivors come out`, learned: (i) => `${nameStart(i)}: fighters learn`,
+    coverup: (i) => `${nameStart(i)} denies attacks`, exodus: (i) => `Refugee boats leave ${nameIn(i)}`,
   };
   function positionCallout() {
     const el = $('callout');
@@ -1994,7 +2358,9 @@
     const e = headline.ev;
     const i = e && e.key ? world.indexOf(e.key) : -1;
     const xy = i >= 0 ? map.cxy[i] : null;
-    if (!sim || !xy || !isDesktop() || scrubbing() || tableOn) { setHidden(el, true); return; }
+    // A headline country off the plate (a region view) gets no callout: it would float over the masthead or the page edge.
+    const off = !xy || xy[0] < 0 || xy[0] > map.w || xy[1] < 0 || xy[1] > map.h;
+    if (!sim || off || !isDesktop() || scrubbing() || tableOn) { setHidden(el, true); return; }
     const fn = CALLOUT[e.type];
     setText(el, fn ? fn(i, e) : nameOf(i));
     const sr = map.svg.getBoundingClientRect(), wr = map.wrap.getBoundingClientRect();
@@ -2185,6 +2551,7 @@
    * 14. Leaderboard
    * ================================================================ */
   const board = { tab: 'hit', list: null, foot: null, items: new Map() };
+  const BOARD_MIN_POP = 1e6;
 
   function initBoard() {
     board.list = $('board-list');
@@ -2244,6 +2611,9 @@
       if (!world.inhabited[i]) continue;
       if (v.status[i] === ST.CLEAN) { untouched++; continue; }
       reached++;
+      // Both tabs rank countries of 1M+ people only, the end card's rule (SPEC §11.5.8): tiny dense states would
+      // otherwise fill the board. The counts in the footer take in every country.
+      if (pop0[i] < BOARD_MIN_POP) continue;
       const left = leftFrac(i, v);
       rows.push({ i, left, lost: 1 - left, z: v.Z[i] });
     }
@@ -2276,9 +2646,9 @@
         if (Math.abs(dy) > 0.5) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' });
       }
     }
-    setText(board.foot, hit
+    setText(board.foot, (hit
       ? (reached ? `${reached} ${reached === 1 ? 'country' : 'countries'} reached` : 'No countries reached yet')
-      : `${untouched} ${untouched === 1 ? 'country' : 'countries'} untouched`);
+      : `${untouched} ${untouched === 1 ? 'country' : 'countries'} untouched`) + ' · ranking countries of 1M+ people');
   }
 
   /* ================================================================
@@ -2354,8 +2724,9 @@
       const c = tr._c, sel = r.i === selIdx;
       setClass(tr, sel ? 'selected' : '');
       if (sel) setAttr(tr, 'aria-selected', 'true'); else if (tr.hasAttribute('aria-selected')) tr.removeAttribute('aria-selected');
-      setClass(c.chip, 'chip chip--' + STATUS_KEYS[r.st]);
-      setText(c.chip, STATUS_LABEL[r.st]);
+      const [ck, cl] = chipOf(r.i, v);
+      setClass(c.chip, 'chip chip--' + ck);
+      setText(c.chip, cl);
       setText(c.left, fmtPct(r.left, 1));
       setText(c.z, fmtCount(r.z));
       setText(c.first, r.first === Infinity ? '—' : 'Day ' + r.first);
@@ -2546,11 +2917,11 @@
   function renderPanel(full) {
     const panel = $('country');
     if (!sim || panel.hidden || selIdx < 0) return;
-    const i = selIdx, c = world.countries[i], v = viewData(), d = viewDay(), st = v.status[i], inh = !!world.inhabited[i];
+    const i = selIdx, c = world.countries[i], v = viewData(), d = viewDay(), inh = !!world.inhabited[i];
     setText($('cp-name'), c.name);
-    const chip = $('cp-status');
-    setClass(chip, 'chip chip--' + STATUS_KEYS[st]);
-    setText(chip, STATUS_LABEL[st]);
+    const chip = $('cp-status'), [ck, cl] = chipOf(i, v);
+    setClass(chip, 'chip chip--' + ck);
+    setText(chip, cl);
     const R = inh ? hiddenOf(i, v) : 0;
     if (inh) {
       setText($('cp-humans'), `${fmtCount(humansOf(i, v))} · ${fmtPct(leftFrac(i, v), 0)}`);
@@ -2593,7 +2964,12 @@
       if (L.zf) how += ` · <span class="zf-note">${esc(ARRIVED_AS[L.zf])}</span>`;
     }
     else if (L.via === 3) how = 'land border';
-    else if (L.via === 4) how = 'by sea or tunnel';
+    else if (L.via === 4) how = 'by fixed link';
+    else if (L.via === 5) {
+      // Realism package 3: "Infected by boat from Libya (Central Mediterranean) · Day 52".
+      const R = seaRouteOf(i);
+      return `Infected ${seaHow(i, L)} from ${src}${R ? ` (${esc(R.name)})` : ''} · Day ${L.first}`;
+    }
     return `Infected via ${src}${how ? ' · ' + how : ''} · Day ${L.first}`;
   }
 
@@ -2668,9 +3044,15 @@
     const s = sim.state, items = [];
     const add = (label, day, cls) => { if (day >= 0 && day <= d) items.push({ label, day, cls }); };
     add('Arrived', s.firstDay[i], 'chip chip--hidden');
-    add('Detected', s.detectDay[i], 'chip chip--detected');
+    // Realism package 3: "Detected", then "Admitted" when the announcement came later (the days between were denial),
+    // and "Imported case" when a traveller caught after entry gave it away.
+    const ann = annInfo(i);
+    const late = ann && ann.day > s.detectDay[i] && s.detectDay[i] >= 0;
+    add('Detected', s.detectDay[i], late && ann.day <= d ? 'chip chip--denying' : 'chip chip--detected');
+    if (late) add('Admitted', ann.day, 'chip chip--detected');
+    if (ann && ann.ev && ann.ev.data && ann.ev.data.imported) add('Imported case', ann.day, 'chip chip--detected');
     if (airDeg[i]) add('Flights grounded', s.airDay[i], 'chip');
-    if (landDeg[i]) add('Borders sealed', s.borderDay[i], 'chip');
+    if (sealDeg[i]) add('Borders sealed', s.borderDay[i], 'chip');
     add('Martial law', s.lockDay[i], 'chip chip--lockdown');
     add('Collapsed', s.collapseDay[i], 'chip chip--collapsed');
     add('Fallen', s.fallDay[i], 'chip chip--fallen');
@@ -2684,6 +3066,23 @@
     if (clearedNow) add('Cleared', ch.last, 'chip chip--cleared');
     items.sort((a, b) => a.day - b.day);
     setHTML($('cp-timeline'), items.map((it) => `<li class="${it.cls}">${esc(it.label)} <span class="chip-day">Day ${it.day}</span></li>`).join(''));
+  }
+
+  // The announcement of a country's current outbreak (realism package 3): its day (state.announceDay) and its
+  // `detected` event, or null before it (or on an engine without announcements).
+  function annInfo(i) {
+    const st = sim.state;
+    if (!st.announceDay) return null;
+    const day = st.announceDay[i];
+    if (day < 0) return null;
+    const key = keyOf(i);
+    let ev = null;
+    for (let k = sim.events.length - 1; k >= 0; k--) {
+      const e = sim.events[k];
+      if (e.day < day) break;
+      if (e.day === day && e.type === 'detected' && e.key === key) { ev = e; break; }
+    }
+    return { day, ev };
   }
 
   // Factors as effects on the bite rate ("martial law cuts bites by 32%"), subject-verb agreed.
@@ -2748,6 +3147,18 @@
         (rt < 0.95 ? (left < 0.2 ? 'The zombies are running out of people to reach.' : 'The defenders are gaining.')
           : knife ? 'Balanced on a knife edge.' : 'Still spreading.') + iso;
     }
+    // Realism package 3: the government's silence, on the view day.
+    const v = viewData(), d = viewDay();
+    if (isDenying(i, v)) {
+      const since = denialStart(i, d);
+      if (since >= 0) txt += ` The government has known since day ${since} but denies it.`;
+      const shut = closedByOthers(i, v);
+      if (shut) txt += ` It has ${shut} all the same, after other countries' news.`;
+    } else {
+      const ann = annInfo(i);
+      const leak = ann && ann.day <= d && ann.ev && ann.ev.data && ann.ev.data.leak;
+      if (leak) txt += ann.ev.data.flight ? ` It admitted the outbreak on day ${ann.day}, after zombies walked off a flight.` : ` It admitted the outbreak on day ${ann.day}, after video leaked.`;
+    }
     if (scrubbing()) txt += ` (Rates as of day ${sim.day}.)`;
     setText(title, head);
     setText(el, txt);
@@ -2808,21 +3219,21 @@
     const ov = (sim.overrides && sim.overrides.get(keyOf(i))) || {};
     const dis = !inh || demoMode || !!sim.outcome || scrubbing();
     const air = $('cp-air'), bor = $('cp-border');
-    // An order with nothing to act on (no air routes, no land borders or sea links) is not offered.
-    const noAir = inh && !airDeg[i], noLand = inh && !landDeg[i];
+    // An order with nothing to act on (no air routes; no land borders, links or sea routes) is not offered.
+    const noAir = inh && !airDeg[i], noLand = inh && !sealDeg[i];
     setAttr(air, 'aria-pressed', ov.air === 'closed');
     setAttr(bor, 'aria-pressed', ov.border === 'closed');
     setDisabled(air, dis || noAir);
     setDisabled(bor, dis || noLand);
     const why = !inh ? 'Nobody lives here' : demoMode ? 'Start your own outbreak to give orders' : sim.outcome ? 'The run has ended' : scrubbing() ? 'Return to live to give orders' : '';
     air.title = why || (noAir ? 'No air routes: there are no flights to ground' : 'Order this country to ground all flights');
-    bor.title = why || (noLand ? 'No land borders or sea links to seal' : 'Order this country to seal its land borders');
+    bor.title = why || (noLand ? 'No land borders, links or sea routes to seal' : 'Order this country to seal its borders');
     // The reasons are visible text too (a title never shows on touch).
     const notes = [];
     if (inh) {
       if (why) notes.push(why + '.');
       if (noAir) notes.push(`${nameStart(i)} has no air routes, so there are no flights to ground.`);
-      if (noLand) notes.push(`${nameStart(i)} has no land borders or sea links to seal.`);
+      if (noLand) notes.push('No land borders, links or sea routes to seal.');
       // The button shows the order; say so when the country already did it without one.
       if (!why) {
         const f = sim.state.flags[i];
@@ -3391,17 +3802,23 @@
     const pzKey = s.patientZero || run.pz, pzI = world.indexOf(pzKey);
     const hold = holdoutOf(s, pzKey), holdI = hold ? world.indexOf(hold.key) : -1;
     const inhab = s.inhabited || world.inhabitedCount, fallen = s.countriesFallen || 0;
+    // The world-falls rule's set: the countries drawn as shapes (realism package 3, SPEC §11.5.8).
+    const fallenRule = s.countriesFallenRule != null ? s.countriesFallenRule : fallen;
+    const rc = s.ruleCount || ruleCount(), smallFallen = Math.max(0, fallen - fallenRule);
     const title = endTitle(o);
     let sub;
     if (o.type === 'fell') {
-      // Say which rule ended it: half the nations gone, or fewer than one person in ten left.
+      // Say which rule ended it: half the countries on the map gone, or fewer than one person in ten left.
       const standing = Math.max(0, inhab - fallen);
       if ((s.humansLeftFrac || 0) < worldFallHumans()) {
         sub = `Fewer than one in ten people are left: ${fmtPop(s.humansLeft)} still hold out.`;
       } else {
-        // "In N countries" counts the people of the countries still standing only: since realism package 2 a fallen
-        // country keeps its survivors in hiding, which the world total (s.humansLeft) includes.
-        sub = `Half the world's nations (${fallen} of ${inhab}) are gone. ${cap1(fmtPop(standingHumans(s)))} people still hold out in ${standing} ${standing === 1 ? 'country' : 'countries'}.`;
+        // "In N countries" counts the people of every country still standing (small ones too): since realism
+        // package 2 a fallen country keeps its survivors in hiding, which the world total (s.humansLeft) includes.
+        // Both counts on one basis: the standing countries, and how many of them are on the map (rc − fallenRule).
+        const standMap = Math.max(0, rc - fallenRule);
+        sub = `Half the countries on the map (${fallenRule} of ${rc}) are gone. ${cap1(fmtPop(standingHumans(s)))} people still hold out in ${standing} ${standing === 1 ? 'country' : 'countries'}` +
+          (standing > standMap ? ` (${standMap} of them on the map).` : '.');
       }
       if (holdI >= 0) sub += ` ${nameStart(holdI)} has held out longest.`;
     } else if (o.type === 'contained') {
@@ -3437,7 +3854,7 @@
     // Survivors in hiding at the end (counted among the humans left), when anyone still hides.
     if (+s.hidden >= 0.5) rows.push(['In hiding', fmtCount(s.hidden)]);
     rows.push(
-      ['Countries fallen', `${fallen} of ${inhab}`],
+      ['Countries fallen', pointCount ? `${fallenRule} of the ${rc} on the map, and ${smallFallen} of ${pointCount} small countries` : `${fallen} of ${inhab}`],
       ['Fastest fall', ffI >= 0 ? `${nameStart(ffI)}: ${ff.days} ${ff.days === 1 ? 'day' : 'days'} from first case` : 'No country fell'],
       lastRow,
     );
@@ -3447,8 +3864,8 @@
     setText($('ec-chain-title'), chain.length > 1 && lastI >= 0 ? `How it reached ${nameIn(lastI)}` : chain.length ? 'Where it began' : '');
     setHTML($('ec-chain'), chain.map((c, k) => {
       const via = typeof c.via === 'number' ? VIA[c.via] : (c.via || (k === 0 ? 'origin' : 'air'));
-      const g = via === 'origin' || k === 0 ? 'origin' : via === 'land' ? 'land' : via === 'link' ? 'link' : 'air';
-      const how = g === 'origin' ? 'Patient zero' : g === 'air' ? 'by air' : g === 'land' ? 'over land' : 'by sea or tunnel';
+      const g = via === 'origin' || k === 0 ? 'origin' : via === 'land' ? 'land' : via === 'link' ? 'link' : via === 'sea' ? 'sea' : 'air';
+      const how = g === 'origin' ? 'Patient zero' : g === 'air' ? 'by air' : g === 'land' ? 'over land' : g === 'sea' ? 'by ferry or boat' : 'by fixed link';
       return `<li class="chain-step">${glyph(g)}<span><span class="sr-only">${how}: </span>${esc(nameOfKey(c.key))} · D${c.day}</span></li>`;
     }).join(''));
     setText($('ec-new'), run && run.demo ? 'Start your own' : 'New seed');
@@ -3797,7 +4214,7 @@
   // Called after the live sim advanced by one or more days.
   function onAdvance() {
     if (!sim) return;
-    const fl = sim.flightsSince(fxDay);
+    const fl = fxFlights(fxDay);
     fxDay = sim.day;
     fxAddFlights(fl, false);
     handleFresh(takeEvents());
@@ -3941,7 +4358,7 @@
     const ok = startRun({ pz: D.patientZero, params, seed: D.seed, seedCount: D.seedCount, demo: true, preDays: D.startDay, autoplay: false });
     if (!ok) return;
     // First frame: the last 3 days of infected flights, already in the air.
-    fxAddFlights(sim.flightsSince(D.startDay - 3), true);
+    fxAddFlights(fxFlights(D.startDay - 3), true);
     fxRender(performance.now());
     if (!reduced()) play();
     else {
@@ -3967,7 +4384,8 @@
   const SHORTCUTS = [
     [['Space'], 'Play or pause'], [['.'], 'Step one day'], [['←', '→'], 'View day −1 / +1 (Shift: ±10)'],
     [['1', '2', '3'], 'Speed'], [['R'], 'Replay (same seed)'], [['N'], 'New seed'], [['/'], 'Find a country'],
-    [['S'], 'Open setup'], [['T'], 'Cycle theme: system, light, dark'], [['Esc'], 'Close sheet, drawer or popover'], [['?'], 'Shortcuts and data sources'],
+    [['S'], 'Open setup'], [['T'], 'Cycle theme: system, light, dark'], [['G'], 'How it works'], [['Esc'], 'Close sheet, drawer or popover'],
+    [['?'], 'Shortcuts and data sources'],
   ];
   function initHelp() {
     $('help-list').innerHTML = SHORTCUTS.map(([keys, what]) =>
@@ -3996,6 +4414,7 @@
   function toggleHelp() { if ($('help').hidden) openHelp(); else closeHelp(true); }
 
   function handleEscape() {
+    if (guideOpen()) { closeGuide(true); return true; }
     if (!$('help').hidden) { closeHelp(true); return true; }
     if (!$('setup').hidden) { closeSetup(true); return true; }
     if (!$('country').hidden) { closePanel(true); return true; }
@@ -4009,6 +4428,8 @@
     const tag = t.tagName;
     if (e.key === 'Escape') { if (handleEscape()) e.preventDefault(); return; }
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || t.isContentEditable) return;
+    // The guide is modal: only Esc and G (which closes it) act while it is open.
+    if (guideOpen()) { if (e.key === 'g' || e.key === 'G') { e.preventDefault(); closeGuide(true); } return; }
     // Inside the setup drawer or the help popover, only Esc and "?" act: R, N, Space and the arrows
     // would otherwise replay, reseed or scrub the run behind the dialog.
     if (t.closest && t.closest('#setup, #help')) { if (e.key === '?') toggleHelp(); return; }
@@ -4032,6 +4453,12 @@
       case '/': e.preventDefault(); if (tableOn) setTable(false); focusEl($('country-search')); break;
       case 's': case 'S': openSetup(document.activeElement); break;
       case 't': case 'T': cycleTheme(); break;
+      case 'g': case 'G': {
+        e.preventDefault();
+        const a = document.activeElement;
+        openGuide(a && a !== document.body ? a : $('btn-guide'));
+        break;
+      }
       case '?': toggleHelp(); break;
       default: break;
     }
@@ -4128,6 +4555,420 @@
   }
 
   /* ================================================================
+   * 25b. How it works: the guide (realism package 3, SPEC §11.10.2)
+   * ================================================================ */
+  // Formula ranges that are not engine constants. Each is read off one expression in src/sim.js, which must still
+  // appear there verbatim (test/build.test.mjs checks it). A package that changes an expression changes its text here
+  // in the same change.
+  const GUIDE_FORMULA_FACTS = Object.freeze({
+    closeLag: { text: 'after 2–10 days', expr: 'Math.round(2 + 8 * (1 - gov[i]))' },
+    lockLag: { text: 'after 1–5 days', expr: 'Math.round(1 + 4 * (1 - gov[i]))' },
+    airKeep: { text: 'keep 1–30% of their traffic', expr: '1 - (0.7 + 0.29 * gov[j])' },
+    borderStop: { text: 'stops 60–95% of bitten people', expr: '1 - (0.6 + 0.35 * gov[j])' },
+    collapseAt: { text: '3–20% of the crowd', expr: 'zp > 0.03 + 0.12 * g + 0.05 * mil[i]' },
+    substeps: { text: 'four to twenty-four small steps', expr: 'Math.min(24, Math.max(4,' },
+  });
+  const ff = (id) => esc(GUIDE_FORMULA_FACTS[id].text);
+  const medianOf = (a) => {
+    const s = a.slice().sort((x, y) => x - y), n = s.length;
+    return !n ? 0 : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+  };
+  const inhabitedGov = () => { const g = []; for (let i = 0; i < N; i++) if (world.inhabited[i]) g.push(+world.gov[i] || 0); return g; };
+  // Numbers the guide derives from the engine's constants and world (smoke test U-5 recomputes each one directly).
+  const GUIDE_DERIVED = Object.freeze({
+    annTypical: { about: 'ANN_MEAN × (1 − the median govIndex of the inhabited countries)', f: (K) => K.ANN_MEAN * (1 - medianOf(inhabitedGov())) },
+    annBest: { about: 'ANN_MEAN × (1 − the largest govIndex)', f: (K) => K.ANN_MEAN * (1 - Math.max(...inhabitedGov())) },
+    // Readiness after the global alert is 1 − exp(−t·(0.2 + govIndex)/PREP_DAYS): 63% of the way after PREP_DAYS/(0.2 + gov) days.
+    prepBest: { about: 'PREP_DAYS / (0.2 + the largest govIndex)', f: (K) => K.PREP_DAYS / (0.2 + Math.max(...inhabitedGov())) },
+    prepTypical: { about: 'PREP_DAYS / (0.2 + the median govIndex)', f: (K) => K.PREP_DAYS / (0.2 + medianOf(inhabitedGov())) },
+    prepWorst: { about: 'PREP_DAYS / (0.2 + the smallest govIndex)', f: (K) => K.PREP_DAYS / (0.2 + Math.min(...inhabitedGov())) },
+    worldFallsAt: { about: 'ceil(WORLD_FELL_COUNTRIES × ruleCount)', f: (K) => Math.ceil(K.WORLD_FELL_COUNTRIES * ruleCount()) },
+    seaExodusMin: { about: 'SEA_BOAT_VOL × SEA_EXODUS', f: (K) => K.SEA_BOAT_VOL * K.SEA_EXODUS },
+    kappaLock: { about: 'KAPPA_MAX × LOCK_RESP_MULT', f: (K) => K.KAPPA_MAX * K.LOCK_RESP_MULT },
+    sigmaLock: { about: 'SIGMA_MAX × LOCK_RESP_MULT', f: (K) => K.SIGMA_MAX * K.LOCK_RESP_MULT },
+  });
+
+  // world.<name>: counts read off the world the page runs on.
+  function guideWorld() {
+    const w = world, nL = w.landFrom[N];
+    let land = 0, link = 0, open = 0, restricted = 0;
+    for (let e = 0; e < nL; e++) {
+      if (w.landIsLink && w.landIsLink[e]) { link++; continue; }
+      land++;
+      const c = w.landClass ? w.landClass[e] : 0;
+      if (c === 1) open++; else if (c === 2) restricted++;
+    }
+    return {
+      inhabitedCount: w.inhabitedCount, ruleCount: ruleCount(), points: pointCount,
+      airEdges: w.airTo.length, airports: w.airports.length,
+      landPairs: land / 2, linkPairs: link / 2, openPairs: open / 2, restrictedPairs: restricted / 2,
+    };
+  }
+  // zdata.<name>: the sea list and the closed borders, from window.ZDATA.
+  function guideZdata() {
+    const sea = ZDATA.sea || [], vol = { ferry: [], boat: [] };
+    for (const r of sea) for (const v of r.vol || []) if (v != null && v > 0 && vol[r.kind]) vol[r.kind].push(+v);
+    const mult = (ZDATA.closedBorders || []).map((b) => +b.mult).filter((m) => isFinite(m));
+    const lo = (a) => (a.length ? Math.min(...a) : NaN), hi = (a) => (a.length ? Math.max(...a) : NaN);
+    return {
+      seaRoutes: sea.length, seaFerryMin: lo(vol.ferry), seaFerryMax: hi(vol.ferry), seaBoatMin: lo(vol.boat), seaBoatMax: hi(vol.boat),
+      closedBorders: (ZDATA.closedBorders || []).length, closedMultMin: lo(mult), closedMultMax: hi(mult),
+    };
+  }
+  // The value behind a data-src: CONSTANTS.<K>, PARAM_META.<key>.<field>, PRESETS.<id>.params.<key>,
+  // DEFAULT_PARAMS.<key>, world.<name>, world.c.<ISO3>, zdata.<name> or derived.<name>.
+  let guideCache = null;
+  function guideValue(src) {
+    const p = src.split('.');
+    if (!guideCache) guideCache = { w: guideWorld(), z: guideZdata() };
+    switch (p[0]) {
+      case 'CONSTANTS': return KC[p[1]];
+      case 'PARAM_META': return META_BY_KEY[p[1]] ? META_BY_KEY[p[1]][p[2]] : undefined;
+      case 'PRESETS': return ZSim.PRESETS[p[1]] ? ZSim.PRESETS[p[1]].params[p[3]] : undefined;
+      case 'DEFAULT_PARAMS': return ZSim.DEFAULT_PARAMS[p[1]];
+      case 'world': {
+        if (p[1] === 'c') { const i = world.countries.findIndex((c) => c.iso3 === p[2]); return i >= 0 ? world.c[i] : undefined; }
+        return guideCache.w[p[1]];
+      }
+      case 'zdata': return guideCache.z[p[1]];
+      case 'derived': return GUIDE_DERIVED[p[1]] ? GUIDE_DERIVED[p[1]].f(KC) : undefined;
+      default: return undefined;
+    }
+  }
+  // Formats: n (as is, thousands separated), pct (×100 with "%"), x ("×" prefix), inv (1/value, thousands separated),
+  // int, days (a whole number of days).
+  function gvFormat(v, fmt) {
+    if (typeof v !== 'number' || !isFinite(v)) return '—';
+    const clean = (x) => +(+x).toPrecision(10);
+    const num = (x) => { x = clean(x); return Math.abs(x) >= 1000 ? x.toLocaleString('en-US', { maximumFractionDigits: 6 }) : String(x); };
+    switch (fmt) {
+      case 'pct': return num(v * 100) + '%';
+      case 'x': return '×' + num(Math.round(v * 100) / 100);
+      case 'inv': return Math.round(1 / v).toLocaleString('en-US');
+      case 'int': return Math.round(v).toLocaleString('en-US');
+      case 'days': return String(Math.round(v));
+      default: return num(v).replace(/^-(?=\d)/, MINUS); // a true minus sign, as in the tables
+    }
+  }
+  const gv = (src, fmt) => `<span class="gv" data-src="${esc(src)}" data-fmt="${fmt || 'n'}">${esc(gvFormat(guideValue(src), fmt || 'n'))}</span>`;
+  const K_ = (k, fmt) => gv('CONSTANTS.' + k, fmt);
+
+  const GUIDE_SECTIONS = [
+    ['g-what', 'What this is'], ['g-day', 'One day'], ['g-people', 'Seven groups'], ['g-rules', 'The rules'],
+    ['g-strains', 'The strains'], ['g-data', 'The data'], ['g-real', 'How realistic'], ['g-unreal', 'Deliberately unrealistic'],
+  ];
+  const gSec = (id, title, body) => `<section class="g-sec" id="${id}" aria-labelledby="${id}-h"><h3 id="${id}-h" tabindex="-1">${esc(title)}</h3>${body}</section>`;
+  const gRule = (title, body) => `<div class="g-rule"><h4>${esc(title)}</h4>${body}</div>`;
+  const gSw = (cls) => `<svg class="g-sw" viewBox="0 0 22 12" width="22" height="12" aria-hidden="true" focusable="false"><rect class="${cls}" x="0.5" y="0.5" width="21" height="11"/>${cls === 'area-bitten' ? '<rect class="area-bitten-hatch" x="0.5" y="0.5" width="21" height="11"/>' : ''}</svg>`;
+  const gChip = (cls, label) => `<span class="chip chip--${cls}">${esc(label)}</span>`;
+  // A table that scrolls sideways inside its own frame on a narrow screen; its title stays outside, always readable.
+  let gTableN = 0;
+  const gTable = (cls, title, head, body) => {
+    const id = 'g-tbl-' + (++gTableN);
+    return (title ? `<p class="g-cap" id="${id}">${esc(title)}</p>` : '') +
+      `<div class="g-table-wrap"><table class="g-table ${cls}"${title ? ` aria-labelledby="${id}"` : ''}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  };
+  // A harness display string, with true minus signs.
+  const dispText = (t) => String(t == null ? '' : t).replace(/(^|[\s[(·])-(?=\d)/g, '$1' + MINUS);
+  const rho = (v) => (typeof v === 'number' && isFinite(v) ? dispText(v.toFixed(2)) : '—');
+  // "0.60 [0.46, 0.71] (n=85)": a score with its 90% interval and n, two decimals like the baselines; '' without an interval.
+  const rhoCI = (r) => (r && typeof r.value === 'number' && Array.isArray(r.ci90) && r.ci90.length === 2
+    ? `${rho(r.value)} [${rho(r.ci90[0])}, ${rho(r.ci90[1])}]${typeof r.n === 'number' ? ` (n=${r.n})` : ''}` : '');
+
+  function guideRealism() {
+    const Z = window.ZREALISM || null;
+    if (!Z || !Array.isArray(Z.rows)) return '<p>The realism scores are not bundled with this build.</p>';
+    const row = (id) => Z.rows.find((r) => r.id === id) || null;
+    let h = '';
+    if (Z.stale) h += '<p class="g-stale" role="note">These scores were measured on an earlier build of the engine or its data.</p>';
+    h += '<p>We let a COVID-like strain spread with no government response and compare the order in which the model reaches countries with the order in which real outbreaks reached them. Spearman\'s ρ is 1 when the order matches and 0 when there is no relation. The bracket shows how much the score depends on which countries are in the reference.</p>';
+    h += '<p>Two naive rules set the bar: <em>distance</em> (the country nearer the origin reports first) and <em>airport size</em> (the country with the bigger airports reports first).</p>';
+    const status = (r) => (r && r.status ? `<span class="g-status g-status--${r.status === 'PASS' ? 'pass' : 'fail'}">${esc(r.status === 'PASS' ? 'Pass' : r.status === 'FAIL' ? 'Fail' : r.status)}</span>` : '');
+    const arrival = [['covid.rho', 'COVID-19, mapped countries'], ['covid.full', 'COVID-19, every country'],
+      ['h1n1.rho', 'H1N1 2009, mapped countries'], ['h1n1.full', 'H1N1 2009, every country']];
+    let tb = '';
+    for (const [id, name] of arrival) {
+      const r = row(id);
+      if (!r) continue;
+      tb += `<tr data-row="${esc(id)}"><th scope="row">${esc(name)}</th><td>${esc(rhoCI(r) || dispText(r.display))}</td><td>${rho(r.rhoDist)}</td><td>${rho(r.rhoPax)}</td><td>${esc(r.target || '')}</td><td>${status(r)}</td></tr>`;
+    }
+    h += gTable('g-num g-arrival', 'Arrival order: outbreaks the air network was chosen on',
+      '<th scope="col">Outbreak</th><th scope="col">Model <span class="nocase">ρ</span> [90% interval] <span class="nocase">(n)</span></th><th scope="col">Distance rule</th><th scope="col">Airport-size rule</th><th scope="col">Target</th><th scope="col"><span class="sr-only">Result</span></th>', tb);
+    const cr = row('covid.rho'), cp = row('covid.basePax') || cr;
+    const paxRho = cp ? (cp.id === 'covid.basePax' ? cp.value : cp.rhoPax) : null;
+    if (cr && typeof paxRho === 'number') {
+      h += paxRho > cr.value
+        ? `<p>On COVID-19, the naive rule “the country with the bigger airports reports first” (${rho(paxRho)}) still beats the model (${rho(cr.value)}).</p>`
+        : `<p>On COVID-19, the model (${rho(cr.value)}) beats the naive rule “the country with the bigger airports reports first” (${rho(paxRho)}).</p>`;
+    }
+    // Held out: never used to tune the model. The verdict sentences are computed from the numbers, never chosen by hand.
+    const held = [['heldout.sarsMap', 'SARS 2003, from China (November 2002), mapped countries'], ['heldout.sarsFull', 'SARS 2003, every country'],
+      ['heldout.sarsHK', 'SARS 2003, from Hong Kong (February 2003)'], ['heldout.mpoxMap', 'mpox 2022, from the United Kingdom (April 2022), mapped countries'],
+      ['heldout.mpoxFull', 'mpox 2022, every country'], ['heldout.mpoxNGA', 'mpox 2022, from Nigeria (March 2022)']];
+    tb = '';
+    for (const [id, name] of held) {
+      const r = row(id);
+      if (!r) continue;
+      const model = rhoCI(r) || dispText(String(r.display || '').split(' · ')[0].replace(/^ρ\s*/, ''));
+      tb += `<tr data-row="${esc(id)}"><th scope="row">${esc(name)}</th><td>${esc(model)}</td><td>${rho(r.rhoDist)}</td><td>${rho(r.rhoPax)}</td></tr>`;
+    }
+    h += gTable('g-num g-held', 'Held out: never used to tune the model',
+      '<th scope="col">Outbreak</th><th scope="col">Model <span class="nocase">ρ</span> [90% interval] <span class="nocase">(n)</span></th><th scope="col">Distance rule</th><th scope="col">Airport-size rule</th>', tb);
+    h += '<ul class="g-list">';
+    // SARS: the sentence follows the numbers (n, the score, the baselines, whether the interval includes zero).
+    const sm = row('heldout.sarsMap');
+    if (sm && typeof sm.value === 'number') {
+      const ci = Array.isArray(sm.ci90) && sm.ci90.length === 2 ? sm.ci90 : null;
+      const spans0 = !!ci && ci[0] < 0 && ci[1] > 0;
+      let t = `${typeof sm.n === 'number' ? `${sm.n} countries` : 'A small set of countries'}. The model scores ${rho(sm.value)}`;
+      if (typeof sm.rhoDist === 'number' && typeof sm.rhoPax === 'number') t += ` against ${rho(sm.rhoDist)} for distance and ${rho(sm.rhoPax)} for airport size`;
+      if (ci) t += spans0 ? ', and its 90% interval includes zero: this test cannot tell the model from chance.' : `; its 90% interval runs from ${rho(ci[0])} to ${rho(ci[1])}.`;
+      else t += '.';
+      h += `<li><strong>SARS:</strong> ${t}</li>`;
+    }
+    const mp = row('heldout.mpoxMap');
+    if (mp && typeof mp.rhoDist === 'number' && typeof mp.rhoPax === 'number') {
+      const beats = mp.value > mp.rhoDist && mp.value > mp.rhoPax;
+      h += `<li><strong>mpox:</strong> ${beats ? 'the model beats both naive rules' : 'the model does not beat both naive rules'} (${rho(mp.value)} against ${rho(mp.rhoDist)} for distance and ${rho(mp.rhoPax)} for airport size).</li>`;
+    }
+    h += '</ul>';
+    // Everything else the harness checks, each as label, value and target.
+    const other = [
+      ['climate.maeAll', 'Monthly temperatures: average error, °C'],
+      ['borders.korPrk', 'A Shambler outbreak in South Korea crossing into North Korea overland'],
+      ['borders.indChn', 'With flights off, an outbreak in India crossing into China overland'],
+      ['borders.usLand', 'US land arrivals from Mexico against Canada (measured crossings, by construction)'],
+      ['flights.bitten1000', 'Passengers who land still only bitten after a medium-haul flight'],
+      ['tail.brazil', 'Sprinter from Brazil at the long night: Brazil\'s humans left'],
+      ['tail.world', 'The same runs: the world\'s humans left'],
+      ['personalities.shambler', 'Shambler: share of runs fallen / contained / survived · fall day · mapped countries reached · humans left, all runs · runs not contained (medians)'],
+      ['personalities.sprinter', 'Sprinter: the same'], ['personalities.lurker', 'Lurker: the same'], ['personalities.revenant', 'Revenant: the same'],
+      ['demo.end', 'The demo outbreak'],
+    ];
+    tb = '';
+    for (const [id, name] of other) {
+      const r = row(id);
+      if (!r) continue;
+      tb += `<tr data-row="${esc(id)}"><th scope="row" title="${esc(r.label || '')}">${esc(name)}</th><td>${esc(dispText(r.display))}</td><td>${esc(r.target || 'report')}</td><td>${status(r)}</td></tr>`;
+    }
+    h += gTable('g-other', 'Other checks', '<th scope="col">Check</th><th scope="col">Value</th><th scope="col">Target</th><th scope="col"><span class="sr-only">Result</span></th>', tb);
+    h += `<p class="g-small">Scores from <code>${esc(Z.source || 'tools/realism-v5.json')}</code>, measured on engine version ${esc(Z.zsimVersion || '?')}.</p>`;
+    return h;
+  }
+
+  // "on day 103, about three and a half months into play", from the bundled scores' demo row (else the target window).
+  function demoFallText() {
+    const Z = window.ZREALISM, r = Z && Array.isArray(Z.rows) ? Z.rows.find((x) => x.id === 'demo.end') : null;
+    const m = r && /fell day (\d+)/.exec(String(r.display || ''));
+    if (!m) return 'between day 100 and day 130 of play';
+    const half = Math.round(+m[1] / (365.25 / 12) * 2) / 2, whole = Math.floor(half);
+    const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+    const words = WORDS[whole] ? WORDS[whole] + (half > whole ? ' and a half' : '') + (half === 1 ? ' month' : ' months') : `${half} months`;
+    return `on day ${m[1]}, about ${words} into play`;
+  }
+  function guideHTML() {
+    const L = (k) => (META_BY_KEY.travelPolicy && META_BY_KEY.travelPolicy.labels ? META_BY_KEY.travelPolicy.labels[k] : '');
+    const C = (k) => (META_BY_KEY.cordons && META_BY_KEY.cordons.labels ? META_BY_KEY.cordons.labels[k] : '');
+    const S = STATUS_LABEL;
+    let h = '<p class="g-lede">Figures <span class="gv-sample">set like this</span> are read from the running simulation, so this page cannot drift from it.</p>';
+
+    h += gSec('g-what', 'What this is',
+      `<p>Zed Atlas simulates a fictional zombie virus spreading through ${gv('world.inhabitedCount', 'int')} countries: ${gv('world.ruleCount', 'int')} drawn as shapes on the map and ${gv('world.points', 'int')} small countries drawn as dots. Each country is one crowd of people, with no regions or cities inside it. Every day, in every country, people are bitten, turn, fight back, hide or die, and some of them travel.</p>` +
+      '<p>The randomness is seeded: the same seed and settings replay exactly, and a scenario code stores both. The virus, the strains and the news are invented. The countries, their people, airports, borders, climate and sea routes are real data.</p>');
+
+    h += gSec('g-day', 'One day in the simulation', '<ol class="g-steps">' +
+      '<li>The calendar moves on, and temperatures follow each country\'s monthly normals.</li>' +
+      `<li>People react: fear rises with the past ${K_('FEAR_RISE')} days' attacks and fades over about ${K_('FEAR_MEMORY')} days, and fighters learn.</li>` +
+      '<li>Governments notice, announce or deny, close airports and borders, declare martial law, or collapse.</li>' +
+      `<li>Each country's outbreak runs in ${ff('substeps')}.</li>` +
+      '<li>People travel: bitten people fly, cross borders, bridges and tunnels, and take ferries and boats; zombies only walk.</li>' +
+      '<li>The news is written.</li>' +
+      '<li>The world is counted, and the end checked.</li></ol>');
+
+    const people = [
+      ['area-humans', 'People in the open', 'Everyone who is neither bitten nor hiding: they can be bitten, and they fight back. Only the bitten travel.'],
+      ['area-bitten', 'Bitten, first stage', 'Still human, still fighting, and they can travel.'],
+      ['area-bitten', 'Bitten, second stage', 'Still human, still fighting, and they can travel, but close to turning.'],
+      ['area-zombies', 'Zombies', 'Walk, never fly or sail.'],
+      ['area-dead', 'Corpses', 'May rise again.'],
+      ['area-dead', 'Removed', 'Destroyed, buried, or isolated for good.'],
+      ['area-hidden', 'In hiding', 'Out of the crowd; they count as humans but never travel or fight.'],
+    ];
+    h += gSec('g-people', 'Seven groups of people', '<p>Every person in a country is in exactly one group. The timeline and the country charts use the same colours.</p>' +
+      gTable('g-people', '', '<th scope="col"><span class="sr-only">Colour</span></th><th scope="col">Group</th><th scope="col">What they do</th>',
+        people.map(([c, n, t]) => `<tr><td>${gSw(c)}</td><th scope="row">${esc(n)}</th><td>${esc(t)}</td></tr>`).join('')));
+
+    let r = '';
+    r += gRule('Bites', `<p>A zombie attacks at the strain's infectivity in a crowd of humans. Crowding scales it from ${K_('CROWD_MIN', 'x')} to ${K_('CROWD_MAX', 'x')} by how closely a country's people live: Bangladesh ${gv('world.c.BGD', 'x')}, Canada ${gv('world.c.CAN', 'x')}. Cold slows zombies of strains that do not tolerate it. Caution cuts contact: curfews ordered by the government, or fear, which on its own cuts contact by up to ${K_('FEAR_MAX', 'pct')} (the larger of the two applies). Cordons cut it further. The strain's lethality is the share of attacks that kill outright instead of infecting.</p>` +
+      `<p>Once fewer than ${K_('DENS_FLOOR', 'pct')} of the people are on the streets, zombies have to search for them.</p>`);
+    r += gRule('Turning and isolation', `<p>Bitten people turn after the strain's incubation, in two stages of equal length; until then they are human and can travel. Health authorities isolate the bitten, at up to ${K_('KAPPA_MAX')} a day at full response in a strong health system, ${K_('LOCK_RESP_MULT', 'x')} under martial law (${gv('derived.kappaLock')} a day). A stealthy strain hides bites from them, and from airport screening.</p>`);
+    r += gRule('Fighting, containment and learning', '<ul class="g-list">' +
+      `<li>People fight back: each zombie is put down at ${K_('ALPHA0')} a day when surrounded by humans, more with guns and an army, less against a tough strain. ${K_('H_PERM', 'pct')} of destroyed zombies are gone for good; the rest are corpses.</li>` +
+      `<li>Containment squads capture up to ${K_('SIGMA_MAX')} of the zombies a day, ${K_('LOCK_RESP_MULT', 'x')} under martial law (${gv('derived.sigmaLock')}), until their capacity saturates: a big outbreak overwhelms them.</li>` +
+      `<li>Fighters learn from their own fight: their skill runs from ${K_('LEARN_START', 'x')} at first to ${K_('LEARN_MAX', 'x')} with experience.</li></ul>`);
+    r += gRule('Rot, weather and seasons', `<p>Zombies rot. The strain's half-life holds at ${K_('ROT_REF_C')} °C; it halves for every ${K_('ROT_STEP_C')} °C warmer and doubles for every ${K_('ROT_STEP_C')} °C colder, down to ${K_('ROT_FLOOR_C')} °C. Frost slows zombies of strains that do not tolerate cold, so a northern winter helps the living. Corpses rise again at the strain's reanimation rate, or are disposed of: up to ${K_('OMEGA0')} of them a day at full capacity.</p>`);
+    r += gRule('Noticing, telling and covering up', '<ul class="g-list">' +
+      '<li><strong>Noticing.</strong> An undetected outbreak is noticed by chance, sooner with more zombies, a stronger health system, wider surveillance and the readiness a global alert brings, later for a stealthy strain.</li>' +
+      `<li><strong>Noticing is not telling.</strong> A government that notices its outbreak waits before announcing it: a random delay with a mean of ${K_('ANN_MEAN')} × (1 − government effectiveness) days, so about ${gv('derived.annTypical', 'days')} days for a typical government and ${gv('derived.annBest', 'days')} for the most effective.</li>` +
+      `<li><strong>Denying.</strong> Meanwhile it fights quietly at home, but takes no public step because of its own outbreak: it does not ground flights or seal its borders for it, impose cordons or declare martial law. Nobody abroad reacts to its outbreak either: it raises no global alert, and no neighbour seals its border because of it. It still closes airports and borders, like any other country, when its neighbours, its air partners or the global alert call for it. The map gives it a dash-dot outline, which then stands in for the sealed-border dashes, and a ${gChip('denying', 'Denying')} chip; the tooltip shows its borders and flights.</li>` +
+      `<li><strong>Leaks.</strong> Each day of denial, video of attacks can leak and force the announcement: a ${K_('LEAK_BASE', 'pct')} chance a day, more with zombies on the streets. A planned silence of ${K_('COVERUP_DAYS')} days or more makes the news as a cover-up.</li>` +
+      '<li><strong>What cannot be hidden.</strong> Martial law, a collapse, a fall, or zombies walking off a plane force the announcement at once.</li>' +
+      `<li><strong>Imported cases.</strong> A bitten traveller who lands can be caught by doctors: a ${K_('IMPORT_P', 'pct')} chance per traveller, scaled by the health system, the strain's stealth and surveillance, and ${K_('IMPORT_PRE', 'x')} before the global alert. An imported case is announced at once.</li>` +
+      '<li><strong>Screening.</strong> Airport screening turns some bitten travellers back before they enter. Nobody diagnoses them, so screening alerts no one. An imported case is different: a traveller who got in and was confirmed by doctors, which the country announces at once.</li>' +
+      `<li><strong>The global alert</strong> sounds ${K_('GLOBAL_ALERT_DELAY')} days after the first announcement anywhere, or after the first plane that lands zombies anywhere, even if airport crews contain them. Every country then gets ready, the more effective governments faster: 63% of the way in about ${gv('derived.prepBest', 'days')} days for the most effective, ${gv('derived.prepTypical', 'days')} for a typical one and ${gv('derived.prepWorst', 'days')} for the least effective.</li>` +
+      '<li>Government effectiveness stands in for honesty; real governments differ.</li></ul>');
+    r += gRule('The government ladder', '<ul class="g-ladder">' +
+      `<li>${gChip('clean', S[0])} No infection yet.</li>` +
+      `<li>${gChip('hidden', S[1])} Infected, and nobody has noticed.</li>` +
+      `<li>${gChip('detected', S[2])} The government knows. While it keeps quiet the chip reads ${gChip('denying', 'Denying')}.</li>` +
+      `<li>${gChip('lockdown', S[3])} Declared once zombies pass one in ${K_('LOCK_Z', 'inv')} people, ${ff('lockLag')}. It seals the borders, and isolation and capture run ${K_('LOCK_RESP_MULT', 'x')}.</li>` +
+      `<li>${gChip('collapsed', S[4])} When zombies reach ${ff('collapseAt')} (more for strong governments and armies). Only civilians fight on, and bitten people flee across land borders at ${K_('REFUGEE_MULT', 'x')} the usual rate. After ${K_('REBUILD_DAYS')} quiet days a government rebuilds.</li>` +
+      `<li>${gChip('fallen', S[5])} Fewer than ${K_('FALL_FRAC', 'pct')} of its people are left on the streets, the bitten included (hiders don't count).</li>` +
+      `<li>${gChip('cleared', S[6])} After ${K_('CLEAR_DAYS')} days with no infection.</li></ul>`);
+    r += gRule('Travel policy', '<ul class="g-list">' +
+      `<li><strong>${esc(L(0))}:</strong> no government closes anything on news alone. Borders are sealed only under martial law, and airports shut when a government collapses.</li>` +
+      `<li><strong>${esc(L(1))}:</strong> a country grounds its flights once it has announced cases, and seals its borders when a neighbour announces.</li>` +
+      `<li><strong>${esc(L(2))}:</strong> it also grounds flights once a top air partner announces cases after the global alert, and screens arrivals harder.</li>` +
+      `<li><strong>${esc(L(3))}:</strong> every country closes everything after the global alert.</li></ul>` +
+      `<p>Closures come ${ff('closeLag')}, sooner for effective governments. Closed airports ${ff('airKeep')}, and a sealed border ${ff('borderStop')}.</p>`);
+    r += gRule('Internal cordons', `<p>${esc(C(0))}, ${esc(C(1))} (only where martial law has been ordered) or ${esc(C(2))} (from a country's announcement). A cordon's strength grows with the government's effectiveness. Crowds mix less, by ${K_('CORDON_BETA', 'pct')} × the strength, and fewer bitten people leave; but health workers on the checkpoints isolate fewer of the bitten, ${K_('CORDON_KAPPA', 'pct')} × the strength fewer. A denying government cannot cordon districts without saying why.</p>`);
+    r += gRule('Travel', '<ul class="g-list">' +
+      `<li><strong>Air.</strong> ${gv('world.airEdges', 'int')} routes join ${gv('world.airports', 'int')} airports, sized by passengers and distance. Bitten passengers can turn in flight: a flight lasts ${K_('FLIGHT_BASE_H')} hours plus an hour for every ${K_('FLIGHT_KMH', 'int')} km, and airport crews hold up to ${K_('TARMAC_MAX', 'pct')} of the zombies who walk off. Zombies never board.</li>` +
+      `<li><strong>Land.</strong> ${gv('world.landPairs', 'int')} borders, each sized by the people living within 50 km of each side, with the same capacity both ways. Open borders carry ${K_('CLASS_OPEN', 'x')}, ${gv('world.restrictedPairs', 'int')} restricted ones ${K_('CLASS_RESTRICTED', 'x')}, and ${gv('zdata.closedBorders', 'int')} closed ones let through ${gv('zdata.closedMultMin', 'pct')}–${gv('zdata.closedMultMax', 'pct')}. The US–Mexico and US–Canada volumes are measured. Zombies walk across land borders too.</li>` +
+      `<li><strong>Fixed links.</strong> ${gv('world.linkPairs', 'int')} tunnels, bridges, causeways and short ferry links, such as the Channel Tunnel and the Singapore causeways.</li>` +
+      `<li><strong>Sea.</strong> ${gv('zdata.seaRoutes', 'int')} routes. Each carries the crossings a day its source documents, in the directions it documents: ferries ${gv('zdata.seaFerryMin')}–${gv('zdata.seaFerryMax')} where operators publish a count, else ${K_('SEA_FERRY_VOL')} each way; boat routes ${gv('zdata.seaBoatMin')}–${gv('zdata.seaBoatMax')}, else ${K_('SEA_BOAT_VOL')}. When a government falls apart, at least ${gv('derived.seaExodusMin')} a day put out on every route, and ${K_('SEA_EXODUS')} times the usual traffic on a busy ferry. Bitten people only. A sealed border cuts them as it cuts land crossings, but a sea route never makes a country seal its border.</li></ul>`);
+    r += gRule('Hiding and fear', '<ul class="g-list">' +
+      `<li>Hiding starts once zombies pass one in ${K_('HIDE_Z_LO', 'inv')} people: up to ${K_('HIDE_BASE', 'pct')} + ${K_('HIDE_RURAL', 'pct')} × the rural share of the people go into hiding. Hideouts are found at ${K_('HIDE_EPS', 'pct')} of the street rate, and people come out once zombies fall below one in ${K_('HIDE_SAFE', 'inv')}.</li>` +
+      `<li>Fear cuts contact by up to ${K_('FEAR_MAX', 'pct')} and travel by up to ${K_('FEAR_AIR', 'pct')}. After months of it, people grow tired of keeping apart.</li></ul>`);
+    r += gRule('How the world ends', '<ul class="g-list">' +
+      `<li><strong>It falls</strong> when fewer than ${K_('WORLD_FELL_HUMANS', 'pct')} of humans are left (hiders count), or when ${gv('derived.worldFallsAt', 'int')} of the ${gv('world.ruleCount', 'int')} countries drawn as shapes have fallen. The ${gv('world.points', 'int')} small countries drawn as dots don't count towards this. The rule keeps the threshold the simulation had before they were added: it is about the map's coverage, not about size.</li>` +
+      '<li><strong>It is contained</strong> once the last infection is gone: “Contained” when almost everyone survived, else “The dead are gone”.</li>' +
+      `<li><strong>The long night</strong> falls on day ${gv('DEFAULT_PARAMS.maxDays', 'int')} if neither has happened.</li></ul>`);
+    h += gSec('g-rules', 'The rules', r);
+
+    // The strains: PRESETS × the strain parameters, labels and units from PARAM_META.
+    const ids = ZSim.PRESET_ORDER || Object.keys(ZSim.PRESETS);
+    let rowsS = '';
+    for (const m of STRAIN_META) {
+      rowsS += `<tr><th scope="row">${esc(m.label)}<span class="g-unit">${esc(m.unit || '')}</span></th>` +
+        ids.map((id) => `<td>${gv('PRESETS.' + id + '.params.' + m.key)}</td>`).join('') + '</tr>';
+    }
+    let st = '<p>A strain is nine settings. The four presets:</p>' +
+      gTable('g-num g-strains', '', '<th scope="col">Setting</th>' + ids.map((id) => `<th scope="col">${esc(ZSim.PRESETS[id].label)}</th>`).join(''), rowsS);
+    st += '<ul class="g-list">' + ids.map((id) => `<li><strong>${esc(ZSim.PRESETS[id].label)}.</strong> ${esc(ZSim.PRESETS[id].blurb)}</li>`).join('') + '</ul>';
+    h += gSec('g-strains', 'The strains', st);
+
+    h += gSec('g-data', 'Where the data comes from', '<ul class="g-list">' +
+      '<li>The map is Natural Earth\'s 1:110m countries (public domain).</li>' +
+      '<li>Climate: monthly temperature normals for 1991–2020 from NOAA PSL\'s GHCN_CAMS (NOAA PSL, Boulder, Colorado, USA, psl.noaa.gov).</li>' +
+      '<li>Where people live, to weight temperatures and size border crossings: GeoNames places of 15,000 people or more (CC BY 4.0, geonames.org).</li>' +
+      '<li>Borders: US land-border crossings from the U.S. Bureau of Transportation Statistics, Border Crossing/Entry Data 2024 (public domain); border elevation from NOAA ETOPO1 (public domain); openness classes curated from public sources (Schengen and other open-border areas, restricted and closed borders).</li>' +
+      `<li>Countries: the attributes are estimates, and the ${gv('world.airports', 'int')} airports carry approximate yearly passengers.</li>` +
+      '<li>Small countries: World Bank World Development Indicators and Worldwide Governance Indicators (CC BY 4.0), the UHC service coverage index (WHO/World Bank), capitals from GeoNames (CC BY 4.0), land boundaries from the CIA World Factbook (public domain), and airports\' 2023 passenger reports.</li>' +
+      '<li>Sea routes: curated from ferry operators and from UNHCR, IOM, the U.S. Coast Guard and national agencies. Each route carries the daily crossings its source reports where one is published.</li>' +
+      '<li>Validation: the first confirmed cases of COVID-19 (JHU CSSE, CC BY 4.0) and of 2009 H1N1. Held out, and test-only: WHO\'s SARS table of probable cases by country, and WHO\'s mpox data (CC BY-NC-SA 3.0 IGO) via Our World in Data. None of their dates are in this page.</li></ul>');
+
+    h += gSec('g-real', 'How realistic it is', guideRealism());
+
+    h += gSec('g-unreal', 'What is deliberately unrealistic', '<ul class="g-list">' +
+      '<li>Zombies never fly or sail.</li>' +
+      '<li>Strains are sliders, not biology.</li>' +
+      '<li>There are no age groups or contact patterns.</li>' +
+      '<li>Each country is one crowd, so there are no travelling fronts and almost no second waves.</li>' +
+      '<li>Every scenario uses today\'s air network.</li>' +
+      '<li>Small countries are dots, and the 1:110m map is coarse.</li>' +
+      '<li>Government effectiveness stands in for honesty.</li>' +
+      '<li>Official figures are not modelled: the map always shows the truth.</li>' +
+      '<li>Ferries without a published count carry a flat stand-in volume.</li>' +
+      `<li>The demo is chosen so that the world falls ${demoFallText()}.</li></ul>`);
+    return h;
+  }
+
+  const guide = { built: false, opener: null, resume: false };
+  function buildGuide() {
+    guideCache = null;
+    gTableN = 0;
+    $('guide-toc').innerHTML = GUIDE_SECTIONS.map(([id, label]) => `<button type="button" data-target="${id}">${esc(label)}</button>`).join('');
+    $('guide-body').innerHTML = guideHTML();
+    guide.built = true;
+  }
+  function initGuide() {
+    const el = $('guide');
+    if (!el) return;
+    $('btn-guide').addEventListener('click', () => (el.hidden ? openGuide($('btn-guide')) : closeGuide(true)));
+    $('guide-close').addEventListener('click', () => closeGuide(true));
+    $('help-guide').addEventListener('click', () => { closeHelp(false); openGuide($('btn-help')); });
+    // TOC: buttons, never "#" links (the URL hash holds scenario codes): each scrolls its section into view.
+    // The index marks the section being read (the last one whose heading has passed under the sticky masthead).
+    let spyRaf = 0;
+    const spy = () => {
+      spyRaf = 0;
+      const top = el.getBoundingClientRect().top + ($('guide-title').closest('.guide-head').offsetHeight || 0) + 24;
+      let cur = GUIDE_SECTIONS[0][0];
+      for (const [id] of GUIDE_SECTIONS) { const sec = $(id); if (sec && sec.getBoundingClientRect().top <= top) cur = id; }
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) cur = GUIDE_SECTIONS[GUIDE_SECTIONS.length - 1][0];
+      for (const b of $('guide-toc').querySelectorAll('button[data-target]')) {
+        if ((b.getAttribute('data-target') === cur) !== (b.getAttribute('aria-current') === 'true')) {
+          if (b.getAttribute('data-target') === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+        }
+      }
+    };
+    el.addEventListener('scroll', () => { if (!spyRaf) spyRaf = requestAnimationFrame(spy); }, { passive: true });
+    guide.spy = spy;
+    $('guide-toc').addEventListener('click', (e) => {
+      const b = e.target.closest ? e.target.closest('button[data-target]') : null;
+      if (!b) return;
+      const sec = $(b.getAttribute('data-target'));
+      if (!sec) return;
+      try { sec.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (err) { sec.scrollIntoView(); }
+      focusEl(sec.querySelector('h3'));
+    });
+    // Tab is trapped inside: past the last control it wraps to the first, and back. Focus may sit on a heading (the
+    // title, or a section the index jumped to), so the next stop is found by document position.
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+      const f = Array.from(el.querySelectorAll('button, [href], input, select, textarea, [tabindex]'))
+        .filter((x) => x.tabIndex >= 0 && focusable(x));
+      if (!f.length) return;
+      const a = document.activeElement;
+      const next = !el.contains(a) ? null : e.shiftKey
+        ? f.filter((x) => x !== a && (a.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING)).pop()
+        : f.find((x) => x !== a && (a.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) && !(a.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_CONTAINED_BY));
+      if (next) return;
+      e.preventDefault();
+      (e.shiftKey ? f[f.length - 1] : f[0]).focus();
+    });
+  }
+  function openGuide(opener) {
+    const el = $('guide');
+    if (!el || !el.hidden) return;
+    if (!guide.built) buildGuide();
+    const a = document.activeElement;
+    guide.opener = opener || (a && a !== document.body ? a : null);
+    // Playback pauses while the guide is open and resumes on close, unless it was already paused.
+    guide.resume = playing;
+    pause();
+    closeHelp(false);
+    el.hidden = false;
+    setAttr($('btn-guide'), 'aria-expanded', 'true');
+    bodyClass('guide-open', true);
+    if (guide.spy) guide.spy();
+    focusEl($('guide-title'));
+  }
+  function closeGuide(restore) {
+    const el = $('guide');
+    if (!el || el.hidden) return;
+    el.hidden = true;
+    setAttr($('btn-guide'), 'aria-expanded', 'false');
+    bodyClass('guide-open', false);
+    if (guide.resume && sim && !sim.outcome) play();
+    guide.resume = false;
+    if (restore !== false) focusEl(focusable(guide.opener) ? guide.opener : $('btn-guide'));
+    guide.opener = null;
+  }
+  const guideOpen = () => !!$('guide') && !$('guide').hidden;
+
+  /* ================================================================
    * 26. Debug hook (automated tests)
    * ================================================================ */
   function exposeDebug() {
@@ -4171,8 +5012,20 @@
         fx.arcs.forEach((a) => { kinds[a.kind]++; });
         (fx.staticList || []).forEach((a) => { still[a.kind]++; });
         const n = arrivedAs.get(sim);
-        return { arcs: fx.arcs.length, kinds, still, arrivedAsZombies: n ? Array.from(n).filter((x) => x > 0).length : 0 };
+        // Sea crossings (realism package 3): moving and still arcs, with the port each starts from.
+        const seaArc = (a) => ({ from: keyOf(a.from), to: keyOf(a.to), start: a.pa || null, seeded: !!a.seeded });
+        return { arcs: fx.arcs.length, kinds, still, arrivedAsZombies: n ? Array.from(n).filter((x) => x > 0).length : 0,
+          sea: fx.sea.map(seaArc), seaStill: (fx.staticSea || []).map(seaArc) };
       },
+      // Client coordinates of a country's centre on the map: its dot (clamped into the plate at the world view), or
+      // its shape's projected centroid.
+      mapXY(key) {
+        const i = world.indexOf(key), xy = i >= 0 ? map.cxy[i] : null;
+        if (!xy) return null;
+        const r = map.svg.getBoundingClientRect(), k = r.width / (map.w || 1);
+        return { x: r.left + xy[0] * k, y: r.top + xy[1] * k };
+      },
+      get guideOpen() { return guideOpen(); },
     };
   }
 
@@ -4183,15 +5036,20 @@
     world = ZSim.createWorld(ZDATA);
     N = world.n;
     pop0 = Float64Array.from(world.countries, (c, i) => (world.inhabited[i] ? +c.pop || 0 : 0));
+    pointCount = 0;
+    for (let i = 0; i < N; i++) if (world.inhabited[i] && isPoint(i)) pointCount++;
+    // Counts written into the page (SPEC §11.5.8): the standfirst and the help's airport count.
+    setText($('standfirst-n'), String(world.inhabitedCount));
+    setText($('about-airports'), String(world.airports.length));
     gunsMax = Math.max(1, ...world.countries.map((c, i) => (world.inhabited[i] ? +c.gunsPer100 || 0 : 0)));
     // Routes per country (air: in + out; land and sea links are symmetric): an order to ground
     // flights or seal borders where there are none would change nothing.
     airDeg = new Int32Array(N);
-    landDeg = new Int32Array(N);
+    sealDeg = new Int32Array(N);
     for (let i = 0; i < N; i++) {
       airDeg[i] += world.airFrom[i + 1] - world.airFrom[i];
       for (let e = world.airFrom[i]; e < world.airFrom[i + 1]; e++) airDeg[world.airTo[e]]++;
-      landDeg[i] = world.landFrom[i + 1] - world.landFrom[i];
+      sealDeg[i] = world.landFrom[i + 1] - world.landFrom[i] + (world.seaFrom ? world.seaFrom[i + 1] - world.seaFrom[i] : 0);
     }
 
     applyTheme(store.get('zed.theme') || 'system', false);
@@ -4214,6 +5072,7 @@
     initOdds();
     initTransport();
     initHelp();
+    initGuide();
     initMapTools();
     document.addEventListener('keydown', onKey);
     setSpeed(speed, false);

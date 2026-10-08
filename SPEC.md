@@ -461,7 +461,26 @@ function hash32(a,b){let h=(a^Math.imul(b+1,0x9E3779B9))>>>0;h=Math.imul(h^(h>>>
 
 ### 2.12 Calibration
 
-The constants and presets were set on a calibration prototype of this model (real data, seeds 1–4, ten patient zeros). The table below is the engine on the §7 test set (seeds 1–6 × patient zeros Brazil, India, Nigeria, Germany and Japan; `node tools/calibrate.mjs`) after realism package 2, with the engine after package 1 (`tools/baseline-v3/`) in brackets. No constant or preset value was changed in the calibration pass after package 2: every band of §7, every package-1 realism target and every package-2 target with a threshold holds with the design values of §10.12 (the F5 settings of §10.8), so the smallest change was none. The final review re-classed six land borders (§10.4.2) and re-measured everything below on that data.
+The constants and presets were set on a calibration prototype of this model (real data, seeds 1–4, ten patient zeros). The first table below is the engine on the §7 test set (seeds 1–6 × patient zeros Brazil, India, Nigeria, Germany and Japan; `node tools/calibrate.mjs`) after realism package 3, with the engine after package 2 (`tools/baseline-v4/`) in brackets. No constant or preset value was changed in the calibration pass after package 3: on the shipped data (204 countries, 27 of them small countries drawn as dots; 41 sea routes) every band of §7, every package-1 and package-2 realism target and the five package-3 targets hold with the F4 design values of §11, so the smallest change was none (§11.9.5). The pass ran on the harness's default metric list under `tools/heldout-guard.mjs`: it neither computed nor read a SARS 2003 or mpox 2022 row (§11.2.1). Those were measured once, after it was frozen (§11.2.7).
+
+"Reached" counts the 175 mapped countries, the countries drawn as shapes, which the world-falls rule uses (§11.5.8).
+
+| Preset | Fell | Contained | Survived | Humans left, non-contained (median) | Notes |
+|---|---|---|---|---|---|
+| Shambler | 0% (0%) | 23% (27%) | 77% (73%) | 0.780 (0.784) | Reaches 171.5 mapped countries (171); 189 of the 202 inhabited ones. Over 200 more runs (seeds 7–46): contained 23.5% (28%), humans left 0.780 (0.781). |
+| Sprinter | 100% (100%) | 0% (0%) | 0% (0%) | 0.363 (0.353) | Median day of fall 106.5 (110); over 200 more runs fell 98.5% (98.5%), day 106 (110). |
+| Lurker | 0% (0%) | 0% (0%) | 100% (100%) | 0.594 (0.593) | Reaches 174 mapped countries (174); 196 of 202. Over 200 more runs: contained 1.0% (1.5%). |
+| Revenant | 90% (93%) | 7% (7%) | 3% (0%) | 0.466 (0.466) | Median day of fall 479 (484). Over 200 more runs: fell 86.5% (88%), humans left 0.471 (0.471), still the thinnest margin of any band (≤ 0.5). |
+
+What moved in package 3, and why (§11.9.1 adds one part at a time on the prototype):
+- **Announcements come later than detection.** The median global-alert day moves 14.5 → 19 (Shambler), 7 → 11.5 (Sprinter) and 27.5 → 32 (Lurker), so the world reacts later: Sprinter's median fall day moves 110 → 106.5 and the demo's 106 → 103. Mean days from detection to announcement by govIndex tercile (low · mid · high): Shambler 7.0 · 2.9 · 1.4, Lurker 8.5 · 5.1 · 2.7. Detection itself comes sooner: the world's median lag from arrival to detection falls from 13 to 9 days (Shambler), mostly through the imported-case checks (about 16 imported-case announcements a run; §11.3.9).
+- **Small countries** add 27 countries that count everywhere except in the world-falls rule (88 of the 175 mapped countries, as in v4). Mapped reach is unchanged (Lurker 174); in all, Lurker reaches 196 of 202. They fall fast: 13.5 of 27 by day 730 in the tail runs.
+- **Sea routes** move few first arrivals (0.66% for Shambler, 0.58% for Revenant), and mostly out of collapsed states: 89% (Sprinter) and 87% (Revenant) of the bitten people at sea left a state whose government was down. With flights off (Revenant, 16 seeds) they carry the infection from India to Sri Lanka in 15 runs, and from Tanzania to Madagascar, Haiti to Jamaica, Libya to Italy, Indonesia to Australia, Italy to Malta and Malaysia to the Philippines in all 16; v4 reached these in 0 of 16 runs (Libya → Italy 2, overland).
+- **Other results** after package 3 (v4 in brackets): New Zealand is reached by day 180 in 1 of 10 runs from Brazil (0 of 10; seeds 1–60: 1 of 60, as in v4) and Paraguay in 10 of 10; with `maxDays` 200 Iceland is contained in 17 of 20 runs (16; seeds 1–60: 49, v4 43) and Nigeria in 1; military ×0.5 → ×2 gives humans left 0.663 → 0.981 (0.67 → 0.98) and travel policy Lax → Fortress 0.766 → 0.803 (0.77 → 0.81); internal cordons Off → Nationwide raise Shambler's humans left 0.787 → 0.858 and lower Lurker's 0.595 → 0.574. The survivor tail (Sprinter from Brazil to day 730): Brazil 1.93% (1.93%), the world 28.7% (29.1%), the median fallen country of 50M+ 2.38% (2.40%), 126.5 countries fallen, 112 of them mapped (110.5; keep ≥ 95). COVID ρ 0.750 (0.739; full set 0.741, n=197) and H1N1 0.732 (0.712; full set 0.753, n=152): the two-stage paired intervals include zero, so no measurable change.
+- **Second waves are report-only, decided by the user (§11.12).** As played there are 2 waves in 8,266 country-epidemics (both in Bulgaria, Shambler; v4: 0 in 7,628). No knob was tuned for them.
+- **Tuning after package 3:** only the constants of §11.9.2, in its order (`SEA_FERRY_VOL` and `SEA_BOAT_VOL`, then `ANN_MEAN` not below 10, then `IMPORT_P`), never the preset values, the sourced sea volumes or any data value, and never because of a held-out row. Record the change in the comment at the top of sim.js with `tools/realism.mjs --compare` rows, then repeat §11.0 steps 5 and 7 and log the exposure.
+
+**After realism package 2** (the engine now frozen in `tools/baseline-v4/`; the engine after package 1, `tools/baseline-v3/`, in brackets). No constant or preset value was changed in the calibration pass after package 2: every band of §7, every package-1 realism target and every package-2 target with a threshold holds with the design values of §10.12 (the F5 settings of §10.8), so the smallest change was none. The final review re-classed six land borders (§10.4.2) and re-measured everything below on that data.
 
 **Fall-based numbers (marked †) changed meaning.** FALLEN is now "fewer than 10% of the people left in the open" (`FALL_FRAC` 0.10; hiders do not count); package 1 used fewer than 1%. A package-2 fall comes earlier in a country's collapse, so fell shares and fall days are not comparable across the two columns, and they do not show collapses coming sooner. At package 1's line the new dynamics collapse more slowly (the last table row). The Sprinter band and the demo's fall window hold because of the redefinition, which the roadmap planned.
 
@@ -479,7 +498,7 @@ What moved in package 2, and why (§10.8.2 switches one mechanism off at a time)
 - **Learning starts at 0.97 × α, not the roadmap's ~0.85.** Starts of 0.85 and 0.90 fail test 6 (a Shambler from Brazil reaches New Zealand by day 180 in 6 and 3 of 10 runs, against at most 2), and 0.95 sits on its limit; 0.97 gives 0 of 10 (1 of 60) (§10.3.6). So learning is close to a flat ×0.97 in play, and its ramp mostly lengthens the survivor tail.
 - **The survivor tail** (Sprinter from Brazil, kept running to day 730 with `runOn`, 6 seeds): Brazil keeps 1.93% of its people (0.0007%), the world 29.1% (16.9%) and the median fallen country † of 50 million or more 2.4% (0.01%); 110.5 countries have fallen † (104), well above the world-fell count of 88. The tail holds for fast-rotting strains only: with Revenant (report only) the median fallen country of 50M+ keeps 0.08% at day 730 (1.5% at the outcome, when most have just fallen), because its slow-rotting horde keeps finding the hideouts (§10.8.4).
 - **Other results** after package 2: New Zealand is reached by day 180 in 0 of 10 runs from Brazil (1 of 60 over seeds 1–60) and Paraguay in 10 of 10; with `maxDays` 200 Iceland is contained in 16 of 20 runs and Nigeria in 1; military ×0.5 → ×2 gives humans left 0.67 → 0.98 and travel policy Lax → Fortress 0.77 → 0.81 (Shambler from Brazil, seeds 1–6); internal cordons Off → Nationwide from Brazil raise Shambler's humans left 0.791 → 0.859 and lower Lurker's 0.595 → 0.575 (§10.3.7).
-- **Not reached: second waves in play** (§10.8.4). As played there are 0 waves in 7,628 country-epidemics (1 in 7,399 on v3). The knobs that could make troughs, re-checked on the final engine and data: `FEAR_OVERLAP` 0.3 gives 5 in 7,506 but the world keeps 35.6% at day 730 (target ≤ 35%) and Sprinter falls on day 132; `FEAR_OVERLAP` 0.5 gives 23 in 7,465 but Sprinter's world never falls (band ≥ 60%), Revenant falls in 37% of runs (band ≥ 40%) and the world keeps 41.7%; `FEAR_MAX` 0.4 gives 1 in 7,636. Whether to accept the waves row as report-only is the user's decision (§10.8.4 lists the options).
+- **Not reached: second waves in play** (§10.8.4). As played there are 0 waves in 7,628 country-epidemics (1 in 7,399 on v3). The knobs that could make troughs, re-checked on the final engine and data: `FEAR_OVERLAP` 0.3 gives 5 in 7,506 but the world keeps 35.6% at day 730 (target ≤ 35%) and Sprinter falls on day 132; `FEAR_OVERLAP` 0.5 gives 23 in 7,465 but Sprinter's world never falls (band ≥ 60%), Revenant falls in 37% of runs (band ≥ 40%) and the world keeps 41.7%; `FEAR_MAX` 0.4 gives 1 in 7,636. The user has since decided to make the waves row report-only (§11.12; §10.8.4 keeps the options as the record).
 - **Tuning after package 2:** the constants of §10.8.3 in the order of its joint procedure (`FALL_FRAC`, `FEAR_MAX`, `LEARN_START` never below 0.95, `HIDE_BASE`/`HIDE_RURAL`, then the tail-only `DENS_FLOOR` and `HIDE_EPS`), never the preset values; record the change in the comment at the top of sim.js with `tools/realism.mjs --compare` rows.
 
 **After realism package 1** (the engine now frozen in `tools/baseline-v3/`; the pre-package-1 engine `tools/baseline-v2/` in brackets). No constant or preset value was changed for package 1 either.
@@ -525,11 +544,11 @@ It has no DOM access and no d3. Tests load it with `createRequire(import.meta.ur
 
 ### 3.1 Static members
 ```
-ZSim.VERSION = "2"                        // "1" before realism package 2
+ZSim.VERSION = "3"                        // "2" before realism package 3, "1" before package 2
 ZSim.STATUS = {CLEAN:0,HIDDEN:1,DETECTED:2,LOCKDOWN:3,COLLAPSED:4,FALLEN:5,CLEARED:6,UNINHABITED:7}
 ZSim.STATUS_LABEL = ["Untouched","Undetected","Outbreak","Martial law","Collapsed","Fallen","Cleared","Uninhabited"]
-ZSim.FLAG = {AIR_CLOSED:1,BORDER_CLOSED:2,AIR_FORCED:4,BORDER_FORCED:8}
-ZSim.VIA = ["none","origin","air","land","link"]
+ZSim.FLAG = {AIR_CLOSED:1,BORDER_CLOSED:2,AIR_FORCED:4,BORDER_FORCED:8,DENYING:16}   // DENYING: §11.3.2
+ZSim.VIA = ["none","origin","air","land","link","sea"]
 ZSim.CONSTANTS = {…§2.3}                  // frozen
 ZSim.PARAM_META = [ {key,label,group:'strain'|'response'|'scenario',advanced:boolean,unit,steps:number[],
                      labels?:string[],decimals:number,help} … ]   // order of §2.3 table
@@ -540,11 +559,11 @@ ZSim.DEMO = {patientZero:"076", preset:"sprinter", seed:<uint32>, startDay:<int 
 ZSim.flightTurn(incubDays, km) → {hours, p1, p2, q12}   // in-flight turning for one trip (§2.8)
 ```
 Engine builder: choose `DEMO.seed` and `startDay` with a Node script (`tools/pick-demo.mjs`) by scanning seeds 1–500. The first frame must show all of:
-- At `startDay`: 8–16 countries reached, in ≥ 2 regions, ≥ 1 detected, and ≥ 1 air arrival within the last 3 days.
+- At `startDay`: 8–16 countries reached (mapped countries: the small countries drawn as dots do not count, §11.5.8), in ≥ 2 regions, ≥ 1 detected, and ≥ 1 air arrival within the last 3 days.
 - By day 120: ≥ 6 `fallen` events.
 - The run ends `fell`.
 
-Among those, prefer a seed whose first frame (startDay about 20) shows air arrivals on ≥ 2 continents outside South America (continent = UN region, with the Americas split at South America), and whose run ends `fell` between days 100 and 130 (100–160 before realism package 1). `tools/pick-demo.mjs` ranks the candidates (startDay near 20, more continents and arcs, about 12 countries tinted, fall day near 115). The current choice (re-picked after realism package 2, top-ranked) is seed 441, startDay 20: 16 countries reached in 4 regions, 13 detected; zombie flights into Thailand (day 17), the United Kingdom, Nigeria, Mexico and Italy (Asia, Europe, Africa and North America), 4 air arrivals within the last 3 days and 5 arcs to draw; every one of them a flight with zombies aboard (airport crews hold the zombies on two more, into Colombia and Japan); 88 `fallen` events by day 120 (a fall at FALLEN's package-2 line, fewer than 10% left in the open; at package 1's 1% line this run would not fall by day 730); the world falls on day 106. 412 of seeds 1–500 meet the criteria and 319 the preferences (re-checked on the final border data). (Seed 401 was the demo after realism package 1, falling on day 114; on the package-2 engine it still meets the criteria, with 12 countries in 2 regions and a fall on day 114, but ranks lower. Seed 483 was the demo until realism package 1; on the new engine it reaches only South America by day 20. Before it, seed 218 was the demo until the overseas-border cut of §4.1; its only case outside the Americas on the first frame came "across the Brazil border" into France.)
+Among those, prefer a seed whose first frame (startDay about 20) shows air arrivals on ≥ 2 continents outside South America (continent = UN region, with the Americas split at South America), and whose run ends `fell` between days 100 and 130 (100–160 before realism package 1). `tools/pick-demo.mjs` ranks the candidates (startDay near 20, more continents and arcs, about 12 countries tinted, fall day near 115). The current choice is seed 441, startDay 20, kept after realism package 3 because it still meets the criteria and the preferences (§11.9.4; on the package-3 engine `pick-demo` ranks seeds 92, 27, 90 and others above it, and 463 of seeds 1–500 meet the criteria, 416 also the preferences). Its first frame: 16 mapped countries reached (no small country) in 4 regions, 12 detected; zombie flights from São Paulo into India (day 14), Thailand (15), China (16), Algeria (17), Russia (19) and the United States (20), every one of them detected that day (Asia, Africa, Europe and North America), with airport crews holding the zombies on flights into the United States (day 18), Mexico and Spain (19); Brazil confirms its cases on day 13 "after 8 days of denial", forced out by its martial law; 2 air arrivals within the last 3 days and 7 arcs to draw; 98 `fallen` events by day 120 (88 of them mapped countries); the world falls on day 103. After realism package 2 (re-picked then, top-ranked) the same seed showed 16 countries in 4 regions and 13 detected, with zombie flights into Thailand (day 17), the United Kingdom, Nigeria, Mexico and Italy, 88 `fallen` events by day 120, and fell on day 106; 412 of seeds 1–500 met the criteria and 319 the preferences. (Seed 401 was the demo after realism package 1, falling on day 114; on the package-2 engine it still meets the criteria, with 12 countries in 2 regions and a fall on day 114, but ranks lower. Seed 483 was the demo until realism package 1; on the new engine it reaches only South America by day 20. Before it, seed 218 was the demo until the overseas-border cut of §4.1; its only case outside the Americas on the first frame came "across the Brazil border" into France.)
 
 ### 3.2 World
 `ZSim.createWorld(zdata) → world`. This validates and precomputes. It throws an `Error` with a clear message if keys are inconsistent.
@@ -1313,7 +1332,7 @@ The second package of the realism roadmap: survivors who hide, behaviour that ad
 - *Survivors who hide (§10.2):* a compartment R per country of people in hiding, filled once zombies are more than 1 in 1,000 of the crowd, up to 2% + 8% × the rural share of the population; hideouts are breached at 3% of the street bite rate, and hiders come out (5% a day) once zombies fall below 1 in 10,000. Hiders count as humans everywhere but never travel or fight. Bites, kills and breaches divide by `max(P, 0.3·pop0)`. FALLEN now means fewer than 10% of the people are left in the open (`FALL_FRAC` 0.10). A hidden test hook, `runOn`, keeps a run going past its outcome (`sim.endedAt`).
 - *Behaviour that adapts (§10.3):* fear from a 7-day average of local attacks, fading over 30 days, worn down by fatigue and scaled by trust in the government, cuts contact by up to 30% (the larger of fear and curfews) and travel demand by up to 40%; the collapse "panic" ×1.15 is gone. Responders learn: α ×0.97 rising towards ×1.35 as a country destroys zombies. A new response lever, internal cordons (Off, Hot zones, Nationwide), at `PARAM_META[12]`; scenario codes are Z2 with 14 digits, and Z1 codes still load with cordons Off. `ZSim.VERSION` is "2".
 - *Border-crossing volumes (§10.4):* bitten people cross US–Mexico and US–Canada in proportion to the 2024 BTS inbound volumes, and every other pair by the package-1 border-population proxy × an openness class (49 open pairs ×2: Schengen, the Common Travel Area, the Union State, India–Nepal, India–Bhutan and CA-4; 224 normal; 17 restricted ×0.3; 21 closed, the package-1 list plus Finland–Russia, Russia–Ukraine, Belarus–Ukraine and Cambodia–Thailand at 0.05). Zombies cross by border length and terrain (the Darién Gap 0.2). ZDATA is version 3.
-- *Calibration (§2.12):* every §7 band, every package-1 target and the package-2 targets with a threshold hold at the design values. DEMO was re-picked: seed 441 (§3.1, §7 test 13). FALLEN changed meaning (fewer than 10% left in the open; package 1 used 1%), so the rows marked † below are not comparable across the columns: at package 1's line the new dynamics collapse more slowly (Sprinter's world never falls, the demo survives). One approved target is not met: second waves in play (§10.8.4; the user decides whether the row becomes report-only).
+- *Calibration (§2.12):* every §7 band, every package-1 target and the package-2 targets with a threshold hold at the design values. DEMO was re-picked: seed 441 (§3.1, §7 test 13). FALLEN changed meaning (fewer than 10% left in the open; package 1 used 1%), so the rows marked † below are not comparable across the columns: at package 1's line the new dynamics collapse more slowly (Sprinter's world never falls, the demo survives). One approved target is not met: second waves in play (§10.8.4). The user has since decided that the row is report-only (§11.12).
 - *Before → after* (`tools/realism-v3-full.json` → `tools/realism-v4.json`; 4 → 0 failing rows of 22; † fall-based):
 
   | Check | Before (v3) | After | Target |
@@ -1330,7 +1349,7 @@ The second package of the realism roadmap: survivors who hide, behaviour that ad
   | Lurker reached · contained | 174 · 0% | 174 · 0% | ≥ 120 · ≤ 25% |
   | Revenant fell † · humans left (non-contained) | 90% · 0.40 | 93% · 0.47 | ≥ 40% · ≤ 0.5 |
   | Package 2 at package 1's FALLEN line (`FALL_FRAC` 0.01): Sprinter fell · Revenant fell · demo | 100% · 90% · falls day 114 | 0% · 93% · survives to day 730 | reading aid, not a target |
-  | Second waves as played (4 strains × 5 patient zeros × 3 seeds) | 1 in 7,399 | 0 in 7,628 | the approved target is not met; report-only is proposed, pending the user's decision (§10.8.4) |
+  | Second waves as played (4 strains × 5 patient zeros × 3 seeds) | 1 in 7,399 | 0 in 7,628 | the approved target is not met; report-only, decided by the user (§11.12) |
   | Epidemic width as played (days at or above half the peak; v3 had it too): Shambler · Sprinter · Lurker · Revenant | 79 · 18 · 86 · 92 | 80 · 17 · 95 · 74 | — |
   | Demo † | seed 401, falls day 114 | seed 441, falls day 106 | days 100–130 |
   | Run with full history: Shambler, Sprinter, Lurker, Revenant | 79, 26, 106, 70 ms | 87, 25, 112, 68 ms | < 250 ms |
@@ -1339,11 +1358,45 @@ The second package of the realism roadmap: survivors who hide, behaviour that ad
 - *Engine facts the UI uses:* §10.6 (API list), §10.9 (UI hooks) and §10.12 (the engine contract).
 - *Data and licences:* U.S. Bureau of Transportation Statistics Border Crossing/Entry Data 2024 (public domain; `data/reference/bts-border-crossings.json`, raw responses in `data/raw/`), border lengths from Natural Earth (public domain), border elevation from NOAA ETOPO1 (public domain), border populations from GeoNames (CC BY 4.0); the openness classes are curated in `tools/borders.mjs`, each with its reason. Eurostat is not used (it has no pair-level counts inside Schengen). Nothing derived from OpenStreetMap or OpenFlights (ODbL) is shipped.
 
+
+**Realism package 3 (engine, data and validation, October 2026; specified in §11, which stays authoritative where it differs from §2–§8)**
+
+The third package, "trust and coverage": held-out validation, announcement delays and cover-ups, sea routes, small countries and an in-app "How it works" guide; second waves stay report-only by the user's decision. The engine after package 2 and its ZDATA are frozen in `tools/baseline-v4/` as the "before", with every package-3 metric, held-out rows included, in `tools/realism-v4-full.json` (`--baseline-v4 --heldout`, 40 seeds); the "after" is `tools/realism-v5.json`, and `tools/heldout-ladder.json` gives the arrival rows stage by stage. No preset value changed, and the calibration pass changed no constant (§2.12, §11.9.5).
+- *Held-out validation (§11.2):* SARS 2003 (WHO's summary table of probable cases, date of onset of the first probable case; WHO terms, test-only) and mpox 2022 (WHO's validated series via Our World in Data, CC BY-NC-SA 3.0 IGO, test-only), scored with the COVID/H1N1 instrument and never targeted: off by default in the harness, unreadable to tuning tools (`tools/heldout-guard.mjs`), every computation in an exposure log, the data frozen and hashed before the first measurement on the new engine. Every arrival row now has a 90% country-bootstrap interval and two naive baselines (distance, airport size); `--compare` gives a two-stage paired interval. COVID and H1N1 gain full-set rows (the small countries unfolded).
+- *Announcements (§11.3):* detection is not announcement. A government that detects its outbreak plans the announcement after Poisson(`ANN_MEAN`·(1 − govIndex)) days (`ANN_MEAN` 20) and is **Denying** until then (`FLAG.DENYING`, `state.announceDay`); a daily leak (`LEAK_BASE` 0.02 × (1 + log10(1 + Z))), martial law, collapse, a fall or zombies walking off a plane force it out. It fights at home from detection, but the global alert, its own closures and cordons, and its neighbours' and air partners' triggers wait for the announcement. Bitten air passengers can be confirmed after entry as imported cases (`IMPORT_P` 0.3, × `IMPORT_PRE` 0.3 before the alert), announced at once. New events `coverup` and the "never admitted" clearing.
+- *Sea routes (§11.4):* `data/sea.json`, 41 curated routes (25 ferry corridors, 16 boat routes, 12 of them one-way), each with its sources, ports and documented daily crossings (flat `SEA_FERRY_VOL` 2,000 or `SEA_BOAT_VOL` 200 where no count is published). Only bitten people sail; from a state whose government is down every route carries max(volume, 200) × `SEA_EXODUS` (10), with an `exodus` dispatch. No route touches New Zealand or Iceland.
+- *Small countries (§11.5):* the 27 UN members and Chinese SARs of 30,000+ people that the 110m map does not draw (Singapore, Hong Kong, Macao, Bahrain, Malta and 22 more) are real countries (indices 177–203, `world.point`), with their own data, climate, airports (SIN, HKG and BAH re-keyed from Malaysia, China and Saudi Arabia), land borders (8 pairs) and links, drawn as dots. The world-falls rule keeps v4's set, the 175 countries drawn as shapes (88 to fall); `fastestFall` and the rankings need 1M+ people. ZDATA is version 4, `ZSim.VERSION` "3"; scenario codes stay Z2.
+- *Before → after* (`tools/realism-v4-full.json` → `tools/realism-v5.json`, as re-measured after the final review's BHS–USA volume fix; 29 of 29 rows with a target pass, 26 of 29 measured on v4, where the other three are n/a):
+
+  | Check | Before (v4) | After | Target |
+  |---|---|---|---|
+  | COVID ρ, map set (n=170) · full set | 0.739 [0.654–0.806] · = map set | 0.750 [0.666–0.814] · 0.741 [0.657–0.806] (n=197) | ≥ 0.70 both |
+  | H1N1 ρ, map set (n=128) · full set | 0.712 [0.624–0.781] · = map set | 0.733 [0.654–0.793] · 0.752 [0.685–0.807] (n=152) | ≥ 0.70 both |
+  | Paired Δ, map sets (two-stage 90%) | — | COVID +0.011 [−0.009, +0.029], H1N1 +0.021 [−0.015, +0.051]: no measurable change | — |
+  | Naive baselines, map set: distance · airport size | COVID 0.361 · 0.772, H1N1 0.376 · 0.652 | unchanged | report |
+  | Held-out SARS 2003, map set (n=25) · full set · Hong Kong variant | 0.184 [−0.228–0.596] · = map set · n/a | 0.178 [−0.239–0.591] · 0.223 [−0.166–0.574] (n=28) · 0.130 [−0.235–0.504] (n=27) | HELD-OUT (report only) |
+  | Held-out mpox 2022, map set (n=85) · full set · Nigeria variant | 0.589 [0.442–0.704] · = map set · 0.507 [0.346–0.650] (n=86) | 0.600 [0.457–0.713] · 0.621 [0.493–0.729] (n=91) · 0.561 [0.411–0.687] (n=92) | HELD-OUT (report only) |
+  | Detection → announcement, mean days by govIndex tercile (low · mid · high): Shambler; Lurker | n/a | 7.0 · 2.9 · 1.4; 8.5 · 5.1 · 2.7 | low > high |
+  | DENYING bit against its definition (Shambler, §7 set) | n/a | 0 of 3,870,084 country-days | 0 |
+  | Global alert, median day: Shambler · Sprinter · Lurker | 14.5 · 7 · 27.5 | 19 · 11.5 · 32 | — |
+  | First arrivals by sea: Shambler · Revenant | n/a | 0.66% · 0.58% | — |
+  | New Zealand by day 180 (seeds 1–10 · 1–60) · Iceland contained (of 20) | 0/10 · 1/60 · 16 | 1/10 · 1/60 · 17 | ≤ 2 · — · ≥ 10 |
+  | World-falls rule: ruleCount · count | n/a | 175 · 88 | 175 · 88 |
+  | Shambler contained · humans left (non-contained) | 27% · 0.784 | 23% · 0.780 | ≥ 10% · ≥ 0.65 |
+  | Sprinter fell · median fall day | 100% · 110 | 100% · 106.5 | ≥ 60% · ≤ 220 |
+  | Lurker mapped countries reached · contained | 174 · 0% | 174 (196 of 202 in all) · 0% | ≥ 120 · ≤ 25% |
+  | Revenant fell · humans left (non-contained) | 93% · 0.466 | 90% · 0.466 | ≥ 40% · ≤ 0.5 |
+  | Survivor tail: Brazil · world · fallen 50M+ · countries fallen (all · mapped) | 1.93% · 29.1% · 2.40% · 110.5 | 1.93% · 28.7% · 2.38% · 126.5 · 112 | 1–5% · 20–35% · 1–5% · mapped ≥ 95 |
+  | Demo (seed 441): first frame · fallen by day 120 (all · mapped) · end | met · 88 · day 106 | met · 98 · 88 · day 103 | days 100–130 |
+  | Run with full history: Shambler, Sprinter, Lurker, Revenant | 89.8, 26.2, 116.8, 70.9 ms | 97.7, 26.9, 130.9, 72.4 ms | < 250 ms |
+
+- *Data and licences:* small-country attributes from the World Bank WDI and WGI (CC BY 4.0), the WHO/World Bank UHC index, the CIA World Factbook (public domain; Monaco's area and the land-border lengths), the Small Arms Survey 2017 annex (cited figures) and GeoNames capitals (CC BY 4.0); airport traffic from the airports' published totals (2023 where available; 16 small airports with no published total keep design estimates, marked `src.estimate: true` in `data/airports.json`); sea routes from operators' timetables and agencies' published counts (the project's own curation, each route with its source in `data/sea.json`). The held-out references are test-only and never inlined: WHO's SARS table (WHO terms) and WHO's mpox data via Our World in Data (CC BY-NC-SA 3.0 IGO; the derived first-date file carries the same terms).
+
 ---
 
 ## 10. Realism package 2
 
-Status: built and calibrated (October 2026). The engine, border data and harness implement this section; the calibration pass (§10.8) changed no constant, and its results are in §2.12, §9 ("Realism package 2") and the README. The final review then re-classed six land borders (Cambodia–Thailand to closed; Azerbaijan–Georgia, Azerbaijan–Iran, Azerbaijan–Russia, Norway–Russia and Djibouti–Eritrea to restricted; §10.4.2) and every built-engine number in this section was re-measured on that data; numbers labelled F5 or F4 are the designer's prototype. One approved target is not met, second waves in play; making its row report-only awaits the user's decision (§10.8.4). Final design, approved scope (the roadmap's three core upgrades), with the design review applied (§10.13). This section is the contract for the package. Where it conflicts with §2–§9, this section wins; the builders fold it into §2–§7 when the package lands, as package 1 did. The "before" of every comparison is the engine as published after package 1, frozen in `tools/baseline-v3/` (`sim.js`, `zdata.json`; never edited) with its harness numbers in `tools/realism-v3.json` (never edited).
+Status: built and calibrated (October 2026). The engine, border data and harness implement this section; the calibration pass (§10.8) changed no constant, and its results are in §2.12, §9 ("Realism package 2") and the README. The final review then re-classed six land borders (Cambodia–Thailand to closed; Azerbaijan–Georgia, Azerbaijan–Iran, Azerbaijan–Russia, Norway–Russia and Djibouti–Eritrea to restricted; §10.4.2) and every built-engine number in this section was re-measured on that data; numbers labelled F5 or F4 are the designer's prototype. One approved target is not met, second waves in play; the user decided to make its row report-only (§11.12). Final design, approved scope (the roadmap's three core upgrades), with the design review applied (§10.13). This section is the contract for the package. Where it conflicts with §2–§9, this section wins; the builders fold it into §2–§7 when the package lands, as package 1 did. The "before" of every comparison is the engine as published after package 1, frozen in `tools/baseline-v3/` (`sim.js`, `zdata.json`; never edited) with its harness numbers in `tools/realism-v3.json` (never edited).
 
 The three upgrades:
 1. **Survivors who hide** (§10.2): people shelter in hideouts (a new compartment R) during any serious local outbreak; hideouts are found at a rate set by zombie density; FALLEN is redefined as "fewer than one in ten people are left in the open". In a country that falls, the hiders are what is left of it.
@@ -1390,7 +1443,7 @@ Nobody edits `tools/baseline-v2/`, `tools/baseline-v3/`, `tools/realism-v3.json`
 | Cordons | A new response lever with three settings: Off, Hot zones and Nationwide. Once an outbreak is confirmed, cordons cut exports of bitten people by 30–60%, cut zombie walk-outs by half that, and cut local mixing by 20% of their strength. The cost: isolation κ falls by 60% of their strength. | Off → Nationwide, mean world humans left, 5 patient zeros × seeds 1–6: Shambler 0.854 → 0.916, Sprinter 0.369 → 0.388 (fell 30 → 23 of 30), Lurker 0.598 → 0.584 (worse), Revenant 0.500 → 0.537. Brazil only, seeds 1–6 (test P2-6): Shambler 0.791 → 0.860, Lurker 0.595 → 0.575. |
 | Border volumes | Bitten flow per land edge = a volume / pop_i. The volume comes from data for two pairs (BTS: US–Mexico and US–Canada) and otherwise from the package-1 border-population proxy × an openness class: open ×2 (Schengen, Common Travel Area, Union State, India–Nepal and India–Bhutan, CA-4), normal ×1, restricted ×0.3 (17 pairs), closed (the package-1 list plus FIN–RUS, RUS–UKR, BLR–UKR and KHM–THA: 21 pairs). The open and restricted multipliers are judgment calls, not checked against data. | The Mexico : Canada ratio of US land arrivals is 3.94, against 3.94 in BTS 2024 (v3: 1.28). This is data plumbing, true by construction. Realised in a run (Lurker from the US, responses off, days 1–120), 78.4% of the bitten people leaving the US by land go to Mexico, against 79.8% at equal prevalence. COVID ρ 0.744 and H1N1 0.719 (F5); built engine 0.739 and 0.712. |
 | Zombie flow | The package-1 population coupling × √(border length / 414 km), clamped to 0.25–3, × terrain (falling with border elevation above 1,500 m; the Darién Gap 0.2). It is renormalised so that total zombie coupling is unchanged (for the same closed list). | Every band holds. KOR → PRK overland stays at 0/16 (1/64). |
-| Waves | Measured as played (up to the outcome) and reported. Second waves do not appear in play, so the approved target is not met; report-only is proposed and awaits the user's decision (§10.8.4). | As played: 0 waves in 5,035 country-epidemics (v3: 1 in 5,030); built engine, 3 seeds: 0 in 7,628 (v3: 1 in 7,399). Epidemic widths as played (days at or above half the peak, which v3 also had, so they do not show plateaus appearing): Lurker 87 → 95 days, Revenant 92 → 73 (narrower, because the world falls earlier at the new FALLEN line). The approved target "plateaus and second waves appear in some countries" is not met; §10.8.4 says why, what would change it, and the decision it needs. |
+| Waves | Measured as played (up to the outcome) and reported. Second waves do not appear in play, so the approved target is not met; the row is report-only, decided by the user (§11.12). | As played: 0 waves in 5,035 country-epidemics (v3: 1 in 5,030); built engine, 3 seeds: 0 in 7,628 (v3: 1 in 7,399). Epidemic widths as played (days at or above half the peak, which v3 also had, so they do not show plateaus appearing): Lurker 87 → 95 days, Revenant 92 → 73 (narrower, because the world falls earlier at the new FALLEN line). The approved target "plateaus and second waves appear in some countries" is not met; §10.8.4 says why, what would change it, and the decision it needs. |
 
 ### 10.2 Survivors who hide (engine)
 
@@ -2006,9 +2059,9 @@ Presets are never tuned. The package-1 rule (§2.12) still holds, extended by th
 - perf under 250 ms;
 - page size under 2 MB.
 
-#### 10.8.4 Known limits: no second waves in play (decision needed), a Revenant tail, and a status-switch artefact
+#### 10.8.4 Known limits: no second waves in play (report-only, decided), a Revenant tail, and a status-switch artefact
 
-**Second waves: the approved target is not met, and the user must decide what replaces it.** The approved target was "plateaus and second waves appear in some countries while strain personalities keep their character". The package keeps the personalities; second waves do not appear in play. This section proposes making the waves row report-only, but that changes an approved target, so it stands as a proposal until the user decides. The options:
+**Second waves: the approved target is not met; the row is report-only, decided by the user (October 2026, option 1 below; §11.12).** The approved target was "plateaus and second waves appear in some countries while strain personalities keep their character". The package keeps the personalities; second waves do not appear in play. This section proposed making the waves row report-only; that changed an approved target, so it was the user's decision, and the user chose option 1. The options, kept as the record:
 1. **Accept report-only**, with the epidemic widths shown. A width is the number of days at or above half a country's peak (a full width at half maximum). v3 had widths too (79 · 18 · 86 · 92 days as played; package 2: 80 · 17 · 95 · 74), so they say how long peaks last; they do not show plateaus appearing, and as played they are cut off at the outcome day.
 2. **Loosen the bands so that fear can carve troughs.** On the built engine and final data, `FEAR_OVERLAP` 0.5 gives 23 waves in 7,465 country-epidemics as played (Saudi Arabia, Niger and Israel), but Sprinter's world never falls (0 of 30, band ≥ 60%), Revenant falls in 37% of runs (band ≥ 40%) and the world keeps 41.7% at day 730 (tail target ≤ 35%); so this needs looser Sprinter and Revenant bands and tail target. `FEAR_OVERLAP` 0.3 gives 5 in 7,506 with every band passing (Sprinter falls on day 132), but the world keeps 35.6% at day 730, just over the tail target. `FEAR_MAX` 0.4 gives 1 in 7,636 and passes everything. The reviewer also found no waves from `HIDE_SAFE` 5e-4, `FEAR_MEMORY` 10 or `FAT_DAYS` 30 with `FAT_FLOOR` 0.2 (0–1 in about 7,600).
 3. **Sub-national structure** in a later package (the roadmap's regions, or urban and rural pools), which gives travelling fronts inside a country.
@@ -2264,3 +2317,1578 @@ Other changes made while finalising:
 - **Event name.** The designer's `holdout` event is renamed `hideout`, because `outcome.summary.holdout` and the end card's "Toughest holdout" already mean something else.
 - **`runOn` and `endedAt`** are specified to the line, including the `survived` case on day `maxDays`, because the harness's as-played views depend on them.
 - **Final settings F5** re-measured end to end: the §7 bands, tests 6–9, the tail, waves as played, hiding scope, cordons, ablations, COVID and H1N1 ρ, KOR → PRK, India → China, the demo seed, invariants and perf. Every band, every package-1 target and every tail target passes.
+
+---
+
+## 11. Package 3: trust and coverage
+
+Status: built and calibrated (October 2026). The engine, data, harness and held-out references implement this section. The calibration pass changed no constant or preset: on the shipped data every band and all 29 harness rows with a target pass with the F4 design values (§11.9.5). The held-out rows were measured once on the built engine, after the data freeze and after calibration was frozen (§11.2.7). Before that: design, approved scope, finalised after review. This section is the contract for package 3. Where it conflicts with §2–§10, this section wins; the builders fold it into §2–§7 after the package, as packages 1 and 2 did. The "before" of every comparison is the engine as published after package 2, frozen in `tools/baseline-v4/` (`sim.js`, `zdata.json`; never edited), with its numbers in `tools/realism-v4.json` (never edited). Its held-out and full-set rows, which that file lacks, go in a new `tools/realism-v4-full.json` (§11.8).
+
+The package has six parts:
+1. **Held-out validation** (§11.2): arrival-order checks on two outbreaks the model was never tuned on, SARS 2003 and mpox 2022. They are reported and never targeted.
+2. **Announcement delays and cover-ups** (§11.3): detecting an outbreak is not announcing it. Announcements come after a delay that is longer where government is weaker. A daily leak can force them out early, and imported cases can be caught at the airport. A country that knows but has not announced is shown as **Denying**.
+3. **Sea routes** (§11.4): a third kind of edge, 41 curated ferry corridors and boat routes. Only bitten people use them. Each route carries the crossings its sources document, in the directions they document (a flat stand-in where no count is published), and anyone may flee a collapsed state by boat.
+4. **Small countries** (§11.5): the 27 states and Chinese special administrative regions that the 110m map is too coarse to draw become real countries, drawn as dots: Singapore, Hong Kong, Macao, Bahrain, Malta and 22 more. The world-falls rule keeps v4's set, the 175 countries drawn as shapes, so the dots do not count towards it.
+5. **How it works** (§11.10.2): an in-app explainer page. Its numbers are read from the engine at runtime and from the harness at build time, and the page says so when the harness scores are older than the engine.
+6. **Second waves stay report-only** (§11.12): this was decided by the user.
+
+**Prototype.** Every constant below was checked on a prototype: `src/sim.js` patched behind switches, plus a wrapper around `tools/zdata.mjs` that appended the small countries and the sea list, run against the real `data/`. With every switch off and the v4 ZDATA, the patched engine reproduced `src/sim.js` exactly: every history row and every event text over 24 runs (4 presets × Brazil, India and Nigeria × seeds 1–2, to day 730). The design values are called **F3** below. Unless a row says otherwise, numbers are F3 on the §7 set (seeds 1–6 × patient zeros Brazil, India, Nigeria, Germany and Japan), and arrival-order numbers use 40 seeds. As required, the prototype was deleted from the repository after measurement. A copy stays outside the repository, in the session scratchpad `p3-design/`: `patch.mjs` builds the patched engine, `p3/` holds the small-country data, climate and sea list, and `ref/` holds the prototype references with the OWID snapshot, sha256 `24bd6191…a905`.
+
+**Finalisation (F4).** A design review followed (§11.14). Its changes were measured on a second prototype, `.design2/` (deleted after use; a copy without any held-out reference is in the session scratchpad `p3-final/`). The final design values are called **F4**. F4 is F3 plus:
+- DENYING-flag hygiene, the fall-forced announcement, and zombie flights into a restarted denial (§11.3.4);
+- six formula numbers moved into `CONSTANTS` (§11.7);
+- the revised sea list: 41 routes, one-way boat routes, sourced volumes and port coordinates (§11.4).
+
+F4 was measured on everything except the held-out rows, which were deliberately not computed (§11.2.7). Where F4 differs from F3, both are given.
+
+### 11.0 Builders, ownership and interfaces
+
+Three builders work in parallel. Each edits only the files it owns.
+
+| Builder | Owns (edits only these) | Implements |
+|---|---|---|
+| **E: Engine** | `src/sim.js`, `tools/zdata.mjs`, `test/sim.test.mjs`, `test/zdata.test.mjs`, `tools/calibrate.mjs`, `tools/pick-demo.mjs`; at the end `tools/realism-v5.json` and `tools/heldout-ladder.json` | §11.3, the engine parts of §11.4 and §11.5, §11.6, §11.7, the E tests of §11.11, the calibration of §11.9 |
+| **D: Data and validation** | `data/countries.json`, `data/airports.json`, `data/climate.json`, `tools/climate/build.mjs`, `tools/climate/validate.mjs`, `data/borders.json`, `tools/borders.mjs`, `data/sea.json` (new), `data/reference/*` (two new files, two extended), `tools/heldout-refs.mjs` (new), `tools/heldout-guard.mjs` (new), `tools/check-data.mjs`, `tools/realism.mjs`, `test/borders.test.mjs`, `test/realism.test.mjs`, `test/data.test.mjs` (new), `tools/realism-v4-full.json` (new), `README.md` | §11.2, the data parts of §11.4 and §11.5, §11.8, the D tests of §11.11, the README (§11.13) |
+| **U: UI** | `src/app.js`, `src/styles.css`, `src/index.html`, `build.mjs`, `tools/smoke.mjs`, `test/build.test.mjs` | §11.10, the U tests of §11.11 |
+
+Nobody edits `tools/baseline-v2/`, `tools/baseline-v3/`, `tools/baseline-v4/`, `tools/realism-baseline.json`, `tools/realism-after.json`, `tools/realism-v3.json`, `tools/realism-v3-full.json` or `tools/realism-v4.json`. `tools/proto-reference.mjs`, package 1's calibration prototype, also stays as it is: its hard-coded 175 describes the world it reproduces.
+
+**Files that hard-code 177 or 175** move to `world.n`, `inhabitedCount` and `ruleCount` (204, 202 and 175 with the shipped data), each with its owner:
+- E: `test/sim.test.mjs` (the iso3 count, `world.n`, `inhabitedCount`, `airFrom[n]`, `top5Air.length`, `sim.n`, `dayView` lengths; `nameOf(world, world.n)` for the out-of-range index, since index 177 is now Andorra) and `test/zdata.test.mjs` tests 1–2 (177 geometries stay; 204 rows, 202 inhabited).
+- D: `tools/check-data.mjs` (204 rows; a row with `point: true` is accepted although its key is not in `data/country-ids.txt`, which lists the 177 geometry keys) and `tools/climate/validate.mjs` ("all 204 keys present").
+- U: `test/build.test.mjs` (204 ZDATA rows), `tools/smoke.mjs` (U-3) and the standfirst in `src/index.html` (§11.5.8).
+
+**Working in parallel.**
+- **E** builds against fixtures that its tests make in memory: today's ZDATA with three point rows (Singapore, Monaco, Hong Kong, with the §11.5 values) and four sea routes (CUB–USA, a boat from CUB at 3 a day; IND–LKA, a ferry at 20 a day each way; ITA–MLT, a ferry at 480; IDN–SGP, a ferry with `vol` null, the flat stand-in). The real-data tests (P3-9b) are written at once and pass once D's data lands.
+- **D** works on files that do not depend on E:
+  - the small-country rows, airports, climate and sea list are plain data;
+  - `tools/borders.mjs` takes point-country land pairs from `data/countries.json` (`landBorders`), not from `buildZData`;
+  - the references and the harness run on `tools/baseline-v4/` first.
+- **U** writes the explainer, the dots and the new chips against §11.7 and §11.15, with every new read guarded (`world.point || zeros`, `x.announce && …`), so the page keeps working on the v4 engine. U's checks that need the new engine (dots, Denying chip, sea arcs, counts) pass once E and D land.
+
+**Integration, in this order.**
+1. D runs `node tools/realism.mjs --baseline-v4 --heldout --seeds 40 --json tools/realism-v4-full.json`. This measures the held-out rows on the v4 baseline; its prototype values are in §11.2.7. D adds the step's entry to the exposure log (§11.2.7).
+2. D's data and E's `tools/zdata.mjs` give ZDATA version 4. `npm test` passes, including P3-9b and D's tests.
+3. **Freeze.** D declares the data final. From here on, any change to a file in `data/` (other than `data/raw/`) means repeating steps 5 and 7 and logging the new held-out measurement.
+4. E runs the calibration (§11.9) with D's harness on its default metric list, which has no held-out rows (§11.2.1).
+5. E writes `tools/realism-v5.json` (`--heldout --seeds 40 --json`) and `tools/heldout-ladder.json` (`--ladder --json`, §11.8; it records the sha256 of the data files, the ZDATA and `src/sim.js`). This is the first held-out measurement on the new engine.
+6. U integrates against the calibrated engine and builds the page: `npm run build`, `npm run smoke`. The build checks that `tools/realism-v5.json` was measured on this engine and ZDATA (§11.10.2).
+7. D writes the README results table from `node tools/realism.mjs --compare tools/realism-v4-full.json tools/realism-v5.json --heldout` and the ladder, and adds the exposure entries for steps 5 and 7.
+
+### 11.1 Decisions at a glance
+
+| Topic | Decision | Prototype evidence (F3, and F4 where it differs) |
+|---|---|---|
+| Held-out outbreaks | SARS 2003 (WHO's table of probable cases, date of onset of the first probable case) and mpox 2022 (WHO's confirmed cases, CC BY-NC-SA 3.0 IGO, as republished by Our World in Data). They use the same instrument as COVID-19 and H1N1: the same custom strain, no response, Lax travel, 20 bitten, 40 seeds, never reached = day 451. Each row gives n, Spearman's ρ with a 90% country-bootstrap interval, and two naive baselines (distance from the origin, airport size). | v4: SARS ρ 0.18 [−0.23, 0.56] (n=25), mpox 0.59 [0.45, 0.71] (n=85). F3: SARS 0.18 [−0.25, 0.56], mpox 0.60 [0.46, 0.71]. Paired Δ F3 − v4 (countries only): SARS −0.01 [−0.10, 0.09], mpox +0.01 [−0.02, 0.04]. SARS is uninformative: its baselines are near zero too. F4: not computed (§11.2.7). **Built engine** (measured once, after calibration was frozen): SARS 0.178 [−0.24, 0.59] (n=25), mpox 0.600 [0.46, 0.71] (n=85); two-stage paired Δ − v4: SARS −0.006 [−0.11, +0.15], mpox +0.011 [−0.04, +0.05], no measurable change (§11.2.7). |
+| Held-out rule | Held-out rows are never targets. No constant, data value, mechanism or variant may be chosen, tuned, kept or dropped because of them. The harness computes them only when asked (`--heldout`, `--only heldout`, `--ladder`), labels them HELD-OUT and gives them no PASS or FAIL. A runtime guard stops tuning tools from reading the reference files, and an exposure log records every computation (§11.2.1, §11.2.7). | The design prototype printed them in 12 of its 35 logged results; nothing was chosen by them (§11.2.7). |
+| Origins | SARS: China (Guangdong), November 2002. Sensitivity: Hong Kong, February 2003 (the Metropole Hotel cluster). mpox: the United Kingdom, April 2022 (the first country to confirm a case of the multi-country outbreak). Sensitivity: Nigeria, March 2022 (the source of the outbreak's lineage). | Hong Kong variant 0.15 [−0.23, 0.51]. Nigeria variant 0.55 [0.41, 0.68] (v4: 0.51). |
+| COVID and H1N1 sets | The existing rows keep their definition, now stated as the **map set**: the countries of the 110m map, with Singapore folded into Malaysia and Hong Kong and Macao into China, on both sides. A test checks that the new engine scores exactly v4's countries. New **full-set** rows score every reference country the engine has. Both keep the ≥ 0.70 target. | Map set: COVID 0.739 → 0.747 (F4 0.744), H1N1 0.712 → 0.735 (F4 0.732). Full set (n=197 and 151): 0.737 and 0.752 (F4 0.734 and 0.751). Paired Δ F4 − v4 with seed noise included: COVID +0.005 [−0.013, +0.027], H1N1 +0.020 [−0.013, +0.051], so no measurable change. The airport-size baseline still beats the model on COVID (0.772). **Built engine:** map sets COVID 0.750, H1N1 0.732; full sets 0.741 (n=197) and 0.753 (n=152); Δ − v4 +0.011 [−0.009, +0.029] and +0.020 [−0.015, +0.050], no measurable change. |
+| Detection vs announcement | A new state, `announceDay`, and a flag, `FLAG.DENYING` (16), rather than a new status code. The flag is set exactly while a country is DETECTED, unannounced and has a planned announcement. On detection the delay is Poisson(`ANN_MEAN`·(1 − govIndex)), with `ANN_MEAN` 20. Every day of denial a leak forces the announcement with probability 1 − e^−`LEAK_BASE`(1 + log10(1 + Z)), with `LEAK_BASE` 0.02. Martial law, collapse, a fall and zombies walking off a plane also force it. The government responds at home from detection. The world, neighbours, air partners, its own travel closures and cordons respond only to the announcement (§11.3.5). | Mean days from detection to announcement by govIndex tercile (low · mid · high): Shambler 7.0 · 3.3 · 1.4, Lurker 8.5 · 5.2 · 2.8. 28–31% of delays of 3 days or more end in a leak. Median global-alert day: Shambler 14.5 → 19, Sprinter 7 → 11.5, Lurker 27.5 → 32. F4: DENYING never disagrees with its definition (F3 had 177 country-days that did, in 36 runs). Every band holds (§11.9). |
+| Imported cases | Bitten passengers who land can be caught: per traveller, `IMPORT_P` (0.3) × healthIndex × (1 − stealth) × surveillance, × `IMPORT_PRE` (0.3) before the global alert. All of a country's arrivals that day are combined into one draw. An imported case is announced at once. Airport screening stays what it was: it turns bitten travellers back undiagnosed and alerts nobody (§11.3.5). | About 16 imported-case detections per Shambler run and 15 per Lurker run. Shambler's median detection lag 13 → 10 days. |
+| Cover-up news | A `coverup` dispatch only when the planned delay is at least `COVERUP_DAYS` (21). Leaks change the text of the announcement ("Video of attacks in X spreads online; the government admits its outbreak"). | Median 3–6 `coverup` dispatches per run. A delay of 3 days or more happens about 60 times per run, so every delay shows as Denying, but only the long ones become news. |
+| Sea routes | A third edge type, `data/sea.json`, with 41 routes: 25 ferry corridors and 16 boat routes (§11.4.2), each with port coordinates. A route carries its documented daily crossings in each documented direction, from its source; with no published count, a ferry carries `SEA_FERRY_VOL` (2,000) and a boat route `SEA_BOAT_VOL` (200). Twelve boat routes are documented in one direction only: the other direction carries nobody unless its government is down. From a state whose government is down, every route carries max(volume, `SEA_BOAT_VOL`) × `SEA_EXODUS` (10). Volumes are turned into the engine's units with the same `proxyK` as the US land volumes. Bitten people only. A sealed destination border, fear at the destination and cordons at the source act as on land. Sea routes never trigger border closures. No route touches New Zealand or Iceland. | F4: 0.8% of first arrivals come by sea (Shambler; 0.6% Revenant). 67–89% of the bitten people who travel by sea leave a collapsed state. With flights off (Revenant, 16 seeds): India → Sri Lanka 15/16, Libya → Italy 16/16, Tanzania → Madagascar 16/16, all by sea; USA → Cuba 0/16 (that route runs from Cuba); v4 0/16 everywhere. |
+| Small countries | 27 point countries: every UN member state or Chinese SAR that the 110m map lacks, with at least 30,000 people (§11.5.1). They are real countries (indices 177–203, in key order) with their own data, climate, airports, land borders and links, drawn as dots. **The world-falls rule keeps v4's set: the 175 countries drawn as shapes** (88 to fall). That is a map-coverage rule, not a size rule: the set includes the Falklands (about 3,700 people) and leaves out Hong Kong (7.5 million). The small countries count everywhere else. Adding them changes no coupling between existing countries (§11.5.5). | Air edges 20,070 → 23,861 (23,873 on the F4 prototype). COVID full-set ranks: Singapore 23 (real 9), Hong Kong 4 (10), Macao 24 (6). New Zealand by day 180: 0/10 (1/60, v4 1/60). Iceland contained 17/20 (49/60). Tail: 124 countries fallen by day 730, 112 of them mapped (F4 111.5; keep ≥ 95). |
+| Scenario codes | `PARAM_META` is unchanged, so codes stay Z2 (Z1 still decodes). A small country can be patient zero (`Z2-SGP-…`). `ZSim.VERSION` is "3". | — |
+| Explainer | A "How it works" page reached from the masthead and from help. Every engine number is read at runtime (`ZSim.CONSTANTS`, `PARAM_META`, `PRESETS`, `DEFAULT_PARAMS`, the world and ZDATA); the few formula ranges that are not constants are checked against the source of `src/sim.js`. The realism scores are inlined at build time from `tools/realism-v5.json` (`window.ZREALISM`), with the hashes of the engine and ZDATA they were measured on; the page says so when they are stale. | — |
+| Second waves | Report-only, as decided. The `waves` rows keep no target, and the README and SPEC say so (§11.12). | — |
+| Cost | Runs with full history: 89, 26, 115 and 70 → 101, 27, 135 and 78 ms (Shambler, Sprinter, Lurker, Revenant). ZDATA +24 KB. | Within the 250 ms budget. F4 on a slower machine: v4 108, 30, 134, 81 → F4 117, 42, 162, 90 ms. |
+
+### 11.2 Held-out validation (D)
+
+#### 11.2.1 The held-out rule
+
+1. **What is held out.** SARS 2003 and mpox 2022 arrival order, every variant and every set of both (the `heldout.*` rows). The model was not selected on them: the dense air network was picked on COVID-19 and H1N1 (§2.12), packages 1 and 2 never computed them, and package 3's design computed them on its prototype while mechanisms were still changing but chose nothing by them. The exposure log (§11.2.7) lists every computation.
+2. **Never targeted.** No constant, data value, curated list entry, mechanism or variant may be chosen, tuned, kept or dropped because of its effect on a held-out row. The origins, start months, strain, seeds, sets and filters in this section were fixed before the first measurement and stay fixed.
+3. **Off by default, and unreadable by tuning tools.**
+   - The harness computes held-out rows only when asked: `--heldout`, `--only heldout` or `--ladder` (§11.8). Its default metric list has none, so a calibration run never prints them.
+   - `tools/calibrate.mjs`, `tools/pick-demo.mjs`, any sweep script, and `tools/realism.mjs` without those flags never open `data/reference/sars-2003*` or `data/reference/mpox-2022*`, nor any file that stores held-out scores. A runtime guard enforces it: `tools/heldout-guard.mjs`, a `node --import` preload that throws on any read of those references and of the harness outputs that hold `heldout.*` rows (`tools/realism-v4-full.json`, `tools/heldout-ladder.json`, `tools/realism-v5.json` and any later `tools/realism-v<N>.json`), and on any `.json` or `.html` file whose bytes carry `"heldOut": true` (the references, those outputs, the built page, or a copy anywhere). It matches the path after resolving it against the working directory and through symbolic links, so `data/reference/../reference/…` and links are caught (final review, issue 1; tests D-6b and D-6f). `build.mjs` is not a tuning tool and reads the page's score slice without the guard.
+   - Tests that touch the held-out rows assert structure and agreement only, and never print a held-out value.
+4. **Labelled.** The harness prints "HELD-OUT (report only)" in the target column, gives these rows no PASS, WARN or FAIL, and leaves them out of the "N/N rows with a target pass" count. Their JSON rows carry `heldOut: true` and no `target`. `--compare` shows them only with `--heldout`, with Δρ and its two-stage paired interval (§11.2.5), labelled the same way.
+5. **Reported at every stage.** The rows are measured on the v4 baseline first (§11.0, step 1) and on the final engine at four stages (`--ladder`, §11.8). The README and §11.2.7 give every stage, good or bad.
+6. **A bad score is a finding, not a defect.** It is reported, never fixed in the package that measured it. A later package that proposes a change motivated by a held-out result must justify it with other evidence and must record, in its section and in the exposure log, that the held-out rows have now been seen.
+7. **Data are frozen before the first held-out measurement on the new engine** (§11.0, step 3). `tools/heldout-ladder.json` records the sha256 of every data file, the ZDATA and `src/sim.js` it was measured on, and test D-6 fails when a data file has changed since.
+
+#### 11.2.2 SARS 2003 reference (`data/reference/sars-2003-first-onset.json`)
+
+- **Source:** World Health Organization, "Summary of probable SARS cases with onset of illness from 1 November 2002 to 31 July 2003" (data as of 31 December 2003; page revised 24 July 2015). Current URL: https://www.who.int/publications/m/item/summary-of-probable-sars-cases-with-onset-of-illness-from-1-november-2002-to-31-july-2003; legacy URL: https://www.who.int/csr/sars/country/table2004_04_21/en/. The reference records both.
+- **Measure:** the column "Date onset first probable case". It is a date of onset, not of report.
+- **Licence:** WHO terms of use. The dates are facts, cited. The file is test-only and never inlined into the page.
+- **Extraction:** the 29 rows are transcribed as a literal in `tools/heldout-refs.mjs`, each with the table's name for the row. Names map to iso3: China → CHN, "China, Hong Kong SAR" → HKG, "China, Macao SAR" → MAC, "China, Taiwan" → TWN, Republic of Ireland → IRL, Republic of Korea → KOR, Russian Federation → RUS, Viet Nam → VNM. The table's TOTAL row (8,096) is checked against the sum of the rows' totals.
+- **Dates** (day-month-year as in the table):
+
+| iso3 | first onset | iso3 | first onset | iso3 | first onset |
+|---|---|---|---|---|---|
+| CHN | 16-Nov-02 (origin) | IND | 25-Apr-03 | ROU | 19-Mar-03 |
+| HKG | 15-Feb-03 | IDN | 06-Apr-03 | RUS | 05-May-03 |
+| MAC | 05-May-03 | ITA | 12-Mar-03 | SGP | 25-Feb-03 |
+| TWN | 25-Feb-03 | KWT | 09-Apr-03 | ZAF | 03-Apr-03 |
+| AUS | 26-Feb-03 | MYS | 14-Mar-03 | ESP | 26-Mar-03 |
+| CAN | 23-Feb-03 | MNG | 31-Mar-03 | SWE | 28-Mar-03 |
+| FRA | 21-Mar-03 | NZL | 20-Apr-03 | CHE | 09-Mar-03 |
+| DEU | 09-Mar-03 | PHL | 25-Feb-03 | THA | 11-Mar-03 |
+| IRL | 27-Feb-03 | KOR | 25-Apr-03 | GBR | 01-Mar-03 |
+| USA | 24-Feb-03 | VNM | 23-Feb-03 | | |
+
+- **Schema:** `{name, source, url, urlLegacy, asOf: "2003-12-31", revised: "2015-07-24", measure, licence, use, heldOut: true, exposures: [{stage, date, configs, files, note}], origin: "CHN", month: 11, t0: "2002-11-01", originNote, variants: [{id: "hk", origin: "HKG", month: 2, t0: "2003-02-01", exclude: ["CHN","HKG"], note}], fold: {SGP: "MYS", HKG: "CHN", MAC: "CHN"}, dates: {iso3: "YYYY-MM-DD"}, names: {iso3: tableName}, totals: {iso3: cases}, notes}`.
+
+#### 11.2.3 mpox 2022 reference (`data/reference/mpox-2022-first-cases.json`)
+
+- **Source:** World Health Organization, "Mpox confirmed cases and deaths" (the validated daily series, https://xmart-api-public.who.int/MPX/V_MPX_VALIDATED_DAILY), as republished by Our World in Data: https://catalog.ourworldindata.org/explorers/who/latest/monkeypox/monkeypox.csv (repository https://github.com/owid/monkeypox). The OWID repository and CSV URLs are kept as provenance.
+- **Licence:** WHO Global Mpox Trends, **CC BY-NC-SA 3.0 IGO**; republished by Our World in Data. OWID's own terms say that data it republishes from third parties keep the original provider's licence, so OWID's CC BY 4.0 does not apply to these rows. (The package's task text said CC BY 4.0; that was wrong.) Credit: "WHO, via Our World in Data". The derived first-date file carries the same non-commercial, share-alike terms. It is test-only and never inlined into the page.
+- **Snapshot:** the CSV is saved unedited as `data/raw/owid-mpox.csv` (gitignored, like the other downloads). The reference records `url`, `accessed` and the CSV's `sha256`. The designer's copy was served on 8 October 2026: last modified 20 February 2025, 7,975,197 bytes, sha256 `24bd61917dbb15bb71d55fee8dbdfeb225181c8a3fff1dcd08a4ed65bc04a905`. If the file has changed since, D uses the new one and records the change in `notes`.
+- **Extraction** (`node tools/heldout-refs.mjs`; `--check` rebuilds both files byte for byte). It is pre-registered and stays as it is:
+  1. Skip aggregate rows (`iso_code` starting with `OWID_`, or empty).
+  2. For each `iso_code`, the date is the first `date` with `total_cases > 0`.
+  3. Keep dates from 2022-05-01 to 2022-12-31: the multi-country clade IIb outbreak's first year. Later first cases (Pakistan in April 2023 through South Sudan in February 2025, mostly the 2024 clade I spread) are a different outbreak. They are listed in `excluded.afterWindow`.
+  4. Drop the 12 countries WHO listed in 2022 as having reported mpox before the outbreak: Benin, Cameroon, the Central African Republic, the Democratic Republic of the Congo, Gabon, Ghana (identified in animals only), Côte d'Ivoire, Liberia, Nigeria, the Republic of the Congo, Sierra Leone and South Sudan. They go in `excluded.endemic`.
+  5. Drop CHN. WHO reports China with Taiwan, Hong Kong and Macao included, and the row cannot be split (its 24 June 2022 date is Taiwan's first case). It goes in `excluded.aggregated`. TWN, HKG and MAC have no rows of their own.
+  6. Keep the rest, 100 rows. Eight are territories the model does not have (ABW, BMU, CUW, GIB, GLP, GUM, MAF, MTQ); the harness skips them.
+- **What the dates mean.** A date is the first day WHO's validated series shows a confirmed case for the country. WHO's series mixes report and onset dating by country: the Americas are often dated earlier than announced, and a few countries later. The series starts on 2022-05-01, so any earlier case sits on that date. Spot checks against public reports:
+  - `censoredAtStart: ["CAN"]`: Canada is dated 2022-05-01, the series floor; it announced its first cases on 19 May. (Five endemic countries share the floor date and are excluded anyway: Cameroon, the Central African Republic, the Republic of the Congo, Ghana and Nigeria.)
+  - `knownDiscrepancies`:
+    - BRA: dated 2022-05-10; first confirmed 8–9 June (the index case's symptom onset was 28 May);
+    - MEX: dated 05-17; confirmed 28 May;
+    - USA: dated 05-10; first case announced 18 May;
+    - ZAF: dated 07-03; NICD confirmation 22–23 June.
+  - The UK (05-07), Singapore (06-21), South Korea (06-22), India (07-14), Japan (07-25) and Viet Nam (10-03) match their announcements.
+  - This affects how the held-out score is read, not the score.
+  - A report-only variant on confirmation dates is not added: it would need a second hand-built date list after the scores had been seen (§11.14).
+- **Schema:** `{name, source, url, repo, licence, credit, accessed, sha256, use, heldOut: true, exposures: [{stage, date, configs, files, note}], window: ["2022-05-01","2022-12-31"], origin: "GBR", month: 4, t0: "2022-04-01", originNote, variants: [{id: "nga", origin: "NGA", month: 3, t0: "2022-03-01", note}], fold, excluded: {endemic: [...], aggregated: ["CHN"], afterWindow: {iso3: date}}, censoredAtStart: ["CAN"], knownDiscrepancies: {iso3: note}, dates, notes}`.
+
+#### 11.2.4 Origins and start months
+
+These were chosen before any measurement and are kept whatever they score.
+
+| Outbreak | Primary origin · month | Why | Sensitivity variant | Why |
+|---|---|---|---|---|
+| SARS 2003 | China · November (t0 2002-11-01) | The first known case had onset in Foshan, Guangdong, on 16 November 2002 (WHO table). | Hong Kong · February (t0 2003-02-01), scored on the full set without CHN and HKG. Needs Hong Kong, so it is n/a on v4. | Most of the international spread came from the Metropole Hotel cluster: a doctor from Guangdong stayed there on 21 February 2003, and guests carried the virus to Viet Nam, Singapore, Canada and Ireland. Seeding Hong Kong tests that route. |
+| mpox 2022 | United Kingdom · April (t0 2022-04-01) | The first country to confirm a case of the multi-country outbreak (7 May 2022; WHO Disease Outbreak News, 16 May 2022) and among the earliest in WHO's dated series. It is seeded in April because cases had onsets before the first confirmation. | Nigeria · March (t0 2022-03-01) | The outbreak's lineage (clade IIb, B.1) descends from the one circulating in Nigeria since 2017. Seeding Nigeria tests the ancestral route. Nigeria is endemic, so it is never in the scored set. |
+
+The strain, response settings, seed count and seeding are the COVID/H1N1 instrument, unchanged (`EPI_STRAIN`, `responses: false`, `travelPolicy: 0`, 20 bitten, 450 days, seeds 1–40). There is no per-outbreak strain: choosing one would be tuning.
+
+#### 11.2.5 Metric definitions (all arrival-order rows, old and new)
+
+- **Simulated day.** For country c in seed s, `firstDay`; a country never reached by day 450 counts as day 451 (as COVID and H1N1 already do). The ensemble value is the mean over seeds 1–40.
+- **Map set**, the original definition made explicit. Map each reference iso3 through `fold` = {SGP→MYS, HKG→CHN, MAC→CHN}. A target is kept when it is an inhabited country of the engine that is **not** a point country. A target's real date is the earliest date folded into it. Its simulated day, per seed, is the minimum over the target and every folded country the engine has. The origin, and any country excluded by the row, is removed.
+  - On v4 this is exactly today's computation. On the new engine it scores the same countries: Singapore's arrival counts for Malaysia, as in the reference, and the other small countries are not scored.
+  - The set is computed without running anything, by `arrivalSet(world, ref, {set, exclude})` (§11.8), which `scoreArrival` uses. Test D-8 checks, on the new engine, that every map-set row has exactly the v4 baseline's keys: COVID 170, H1N1 128, SARS 25 and mpox 85 countries.
+- **Full set.** Every reference iso3 that is an inhabited country of the engine, unfolded. A reference country the engine lacks folds into its parent when `fold` names one, and is otherwise skipped. On v4 the full set equals the map set.
+- **ρ.** Spearman's ρ between the ensemble-mean simulated day and the real date over the set (ties share their mean rank, as today).
+- **90% interval.** A country bootstrap:
+  - B = 2000 resamples of the set's countries, with replacement;
+  - drawn with mulberry32(1), so the interval is reproducible;
+  - ρ on each resample (resamples with a constant column dropped);
+  - the 5th and 95th percentiles (R type 7, `quantile` in the harness).
+  - This measures how much the score depends on which countries happen to be in the reference. The spread over seeds is smaller (about ±0.01 for 40 seeds).
+- **Naive baselines**, each with the same bootstrap:
+  - **distance**: the great-circle distance from the origin's capital to the country's capital (ZDATA `capital`), nearer first;
+  - **airport size**: −Σ `airPaxM` over the target and its folded members, bigger first.
+- **Paired Δ** (`--compare`, COVID/H1N1 rows, and held-out rows with `--heldout`). When both JSON files score the same countries, Δρ = ρ_after − ρ_before. Its 90% interval is a **two-stage** bootstrap, because the before and after runs use different random streams (the air stream id `hash32(seed, n + i)` moves when n goes from 177 to 204), so seed noise is not paired:
+  - B = 2000, mulberry32(1);
+  - in each resample, draw 40 seeds with replacement for the before set and, independently, 40 for the after set, and average each country's simulated day over the drawn seeds;
+  - then draw the countries with replacement, the same indices for both, and take ρ_after − ρ_before;
+  - the 5th and 95th percentiles.
+  - The JSON rows store `keys` (iso3), `sim` (ensemble-mean days), `real` (days since t0) and `simSeeds` (the simulated day of each country in each seed, `[seed][country]`, integers, 451 when never reached), so `--compare` can recompute it.
+  - A change is called a change only when this interval excludes zero; otherwise the README and the guide say "no measurable change".
+  - F4 against v4, for scale: COVID +0.005, two-stage [−0.013, +0.027] (countries only [−0.006, +0.016]); H1N1 +0.020, two-stage [−0.013, +0.051] (countries only [−0.000, +0.042]). Over five blocks of 8 seeds, H1N1's Δ was +0.015, −0.008, −0.004, +0.028 and +0.027.
+- **Rows.**
+  - `heldout.sarsMap`, `heldout.sarsFull`, `heldout.sarsHK` (full set);
+  - `heldout.mpoxMap`, `heldout.mpoxFull`, `heldout.mpoxNGA` (full set);
+  - each displayed as `ρ 0.598 [0.455–0.713] n=85 · distance 0.404 · airport size 0.455`;
+  - for COVID and H1N1, `covid.rho` and `h1n1.rho` (the map set, which keep their ids and targets) and `covid.full` and `h1n1.full`, each with the interval in its display and `ci90` in its JSON, and the report-only baselines `covid.baseDist`, `covid.basePax`, `h1n1.baseDist`, `h1n1.basePax`.
+
+#### 11.2.6 COVID-19 and H1N1 full sets (extensions of the existing reference files)
+
+The existing `dates` objects stay byte-identical. D adds:
+- `fold`: `{"SGP":"MYS","HKG":"CHN","MAC":"CHN"}`, the rule the existing `dates` already follow.
+- `datesFull`: every country with a date, unfolded. It covers the 27 small countries where a date exists, Malaysia's own date, and China's own date where the original folded a special administrative region into it.
+- `dateSourceFull`: the source of each `datesFull` entry that is not in `dates`.
+
+Sources:
+- **COVID-19:** JHU CSSE `time_series_covid19_confirmed_global.csv`, the same rule as the existing file. It is saved unedited as `data/raw/jhu_confirmed_global.csv`. Hong Kong and Macau are provinces of China in it.
+- **H1N1:** the existing Wikipedia table (CC BY-SA 4.0, test-only), plus WHO's Influenza A(H1N1) updates for Hong Kong, Macao and China's own date. A country whose date cannot be sourced is left out and listed in `notesFull`.
+
+The designer's prototype values follow; D re-extracts them and they should match. A difference goes in `notesFull` with its reason.
+
+| iso3 | COVID-19 (JHU) | H1N1 (Wikipedia, WHO) | iso3 | COVID-19 | H1N1 |
+|---|---|---|---|---|---|
+| MYS (own) | 2020-01-25 | 2009-05-17 (own, same as now) | LCA | 2020-03-14 | 2009-07-01 |
+| SGP | 2020-01-23 | 2009-05-27 | GRD | 2020-03-22 | 2009-06-29 |
+| HKG | 2020-01-23 | 2009-05-01 | VCT | 2020-03-14 | 2009-07-10 |
+| MAC | 2020-01-22 | (WHO update; else left out) | ATG | 2020-03-13 | 2009-06-24 |
+| CHN (own) | origin | 2009-05-11 (mainland, WHO) | DMA | 2020-03-22 | 2009-06-08 |
+| BHR | 2020-02-24 | 2009-05-27 | KNA | 2020-03-25 | 2009-07-16 |
+| MLT | 2020-03-07 | 2009-06-03 | WSM | 2020-11-18 | 2009-06-17 |
+| MUS | 2020-03-18 | 2009-07-01 | TON | 2021-10-29 | 2009-07-15 |
+| MDV | 2020-03-08 | 2009-06-27 | KIR | 2021-05-18 | 2009-08-09 |
+| CPV | 2020-03-20 | 2009-06-24 | FSM | 2021-01-21 | 2009-07-22 |
+| COM | 2020-04-30 | — | MHL | 2020-10-28 | 2009-08-09 |
+| SYC | 2020-03-15 | 2009-07-08 | AND | 2020-03-02 | 2009-06-29 |
+| STP | 2020-04-06 | — | MCO | 2020-02-29 | 2009-06-29 |
+| BRB | 2020-03-17 | 2009-06-05 | LIE | 2020-03-04 | 2009-08-09 |
+| | | | SMR | 2020-02-29 | — |
+
+**Targets.** `covid.rho` and `h1n1.rho` (map set) keep ≥ 0.70. `covid.full` and `h1n1.full` get ≥ 0.70 too: the package must keep passing on the countries it adds. The full sets are in-sample in the same sense as the map sets. The small countries were chosen by a population rule (§11.5.1), not by their scores. If a full-set row fails, nothing is tuned for it: the package ships with the failure documented in the README and the guide, and the decision goes to the user (§11.9.2).
+
+#### 11.2.7 Measured (prototype, then the built engine)
+
+The **ladder** is the held-out and COVID/H1N1 rows at each stage. The arrival-order instrument has `responses: false`, so announcements and imported-case checks cannot move these rows: stages 3 and 4 are identical, and the harness prints both as a check.
+
+| Row (n) | v4 | + small countries | + sea routes | + announcements (F3) | Distance · airport size (F3) | F4 (final design) |
+|---|---|---|---|---|---|---|
+| `covid.rho`, map (170) | 0.739 [0.656–0.807] | 0.744 | 0.747 | 0.747 [0.665–0.814] | 0.361 · 0.772 | 0.744 [0.661–0.812] |
+| `covid.full` (197) | = map | 0.735 | 0.737 | 0.737 [0.657–0.803] | 0.378 · 0.745 | 0.734 [0.653–0.801] |
+| `h1n1.rho`, map (128) | 0.712 [0.627–0.781] | 0.728 | 0.735 | 0.735 [0.657–0.797] | 0.376 · 0.652 | 0.732 [0.655–0.794] |
+| `h1n1.full` (151) | = map | 0.748 | 0.752 | 0.752 [0.684–0.806] | 0.249 · 0.690 | 0.751 [0.682–0.805] |
+| `heldout.sarsMap` (25) | 0.184 [−0.228–0.563] | 0.184 | 0.177 | 0.177 [−0.249–0.564] | −0.113 · 0.095 | not computed |
+| `heldout.sarsFull` (28) | = map (25) | 0.250 | 0.221 | 0.221 [−0.181–0.571] | −0.082 · 0.137 | not computed |
+| `heldout.sarsHK` (27) | n/a | 0.123 | 0.150 | 0.150 [−0.230–0.512] | −0.117 · 0.176 | not computed |
+| `heldout.mpoxMap` (85) | 0.589 [0.447–0.707] | 0.596 | 0.598 | 0.598 [0.455–0.713] | 0.404 · 0.455 | not computed |
+| `heldout.mpoxFull` (91) | = map (85) | 0.619 | 0.622 | 0.622 [0.487–0.729] | 0.333 · 0.491 | not computed |
+| `heldout.mpoxNGA` (92; v4 86) | 0.507 [0.348–0.648] | 0.554 | 0.552 | 0.552 [0.413–0.679] | 0.110 · 0.507 | not computed |
+
+Paired Δ, F3 − v4, on the map sets, countries resampled only (the design's method; §11.2.5 now adds seed noise): COVID +0.008 [−0.004, +0.020]; H1N1 +0.023 [+0.003, +0.045]; SARS −0.007 [−0.096, +0.093]; mpox +0.009 [−0.018, +0.035]. With the two-stage interval, F4 − v4 is COVID +0.005 [−0.013, +0.027] and H1N1 +0.020 [−0.013, +0.051].
+
+How to read them:
+- **SARS is uninformative.** Its 25–28 countries were seeded by a few superspreading events, and many had a single imported case. Neither naive baseline does better than chance (−0.11, 0.10), and the model's interval spans zero. SARS can catch a gross failure, not grade a network.
+- **mpox is informative.** On 85–92 countries the model beats both baselines (0.60 against 0.40 and 0.46). Its interval [0.46, 0.71] is wide, so this package neither helped nor hurt it measurably. WHO's dating is mixed (§11.2.3), which adds noise to the reference, not bias towards the model.
+- **COVID is still in-sample, and the airport-size rule still beats the model** (0.772 against 0.744). The explainer and the README say so.
+- **Nothing here was tuned, and nothing changed measurably.** Once seed noise is counted, neither COVID's nor H1N1's change excludes zero. The README and the guide say "no measurable change".
+
+**Built engine** (§11.0 step 5: `tools/heldout-ladder.json` and `tools/realism-v5.json`, 40 seeds, measured once on 8 October 2026 after the data freeze and after the calibration of §11.9 was frozen with no change; ρ [90% country bootstrap]):
+
+| Row (n) | v4 | + small countries | + sea routes | + announcements (built, final) | Distance · airport size (final) |
+|---|---|---|---|---|---|
+| `covid.rho`, map (170) | 0.739 [0.654–0.806] | 0.740 | 0.750 | 0.750 [0.666–0.814] | 0.361 · 0.772 |
+| `covid.full` (197) | = map | 0.732 | 0.741 | 0.741 [0.657–0.806] | 0.378 · 0.745 |
+| `h1n1.rho`, map (128) | 0.712 [0.625–0.781] | 0.729 | 0.733 | 0.733 [0.654–0.793] | 0.376 · 0.652 |
+| `h1n1.full` (152) | = map | 0.750 | 0.752 | 0.752 [0.685–0.807] | 0.249 · 0.689 |
+| `heldout.sarsMap` (25) | 0.184 [−0.228–0.596] | 0.177 | 0.178 | 0.178 [−0.239–0.591] | −0.113 · 0.095 |
+| `heldout.sarsFull` (28) | = map (25) | 0.236 | 0.223 | 0.223 [−0.166–0.574] | −0.082 · 0.137 |
+| `heldout.sarsHK` (27) | n/a | 0.142 | 0.130 | 0.130 [−0.235–0.504] | −0.117 · 0.176 |
+| `heldout.mpoxMap` (85) | 0.589 [0.442–0.704] | 0.593 | 0.600 | 0.600 [0.457–0.713] | 0.404 · 0.455 |
+| `heldout.mpoxFull` (91) | = map (85) | 0.619 | 0.621 | 0.621 [0.493–0.729] | 0.333 · 0.491 |
+| `heldout.mpoxNGA` (92; v4 86) | 0.507 [0.346–0.650] | 0.551 | 0.561 | 0.561 [0.411–0.687] | 0.110 · 0.507 |
+
+Stages 3 and 4 agree on every row, as they must. The built engine reproduces the prototype within 0.02 on every row (H1N1's full set has 152 countries, not 151: D dated Macao from the Macao government's announcement). Paired Δ, final − v4, two-stage 90% interval on the map sets: COVID +0.011 [−0.009, +0.029], H1N1 +0.021 [−0.015, +0.051], SARS −0.006 [−0.110, +0.154], mpox +0.011 [−0.041, +0.054]. None excludes zero: **no measurable change** on any of them.
+
+*Final review re-measurement.* The table is the second measurement on the built engine (8 October 2026, 19:43Z): after the first, the final review replaced BHS–USA's flat ferry volume with its published count (§11.4.2) and fixed `seedOutbreak` (API only), so steps 5 and 7 were repeated and logged. Against the first measurement only H1N1 (0.732 → 0.733 map, 0.753 → 0.752 full) and the Nigeria variant (0.560 → 0.561) moved; SARS, the mpox map and full sets and COVID are identical. Nothing was chosen by these rows: the data fix was decided on its source before the re-measurement.
+
+How to read the built engine's held-out rows (the readings above hold):
+- **SARS stays uninformative.** n = 25–28, both naive baselines are near zero (distance −0.11, airport size 0.10 on the map set) and every interval spans zero. Hong Kong as the seed (the Metropole Hotel cluster) does not score better than Guangdong (0.13 against 0.22 on the full set). It rules out nothing but a gross failure.
+- **mpox is the informative test, and the model does moderately.** On the map set (85 countries) ρ is 0.600 [0.457, 0.713], above both naive baselines (distance 0.404 [0.239, 0.549], airport size 0.455 [0.290, 0.599]); on the full set (91) 0.621 against 0.333 and 0.491. The margin over airport size (0.13–0.15) is about the width of one interval, so "better than airport size alone" is suggestive, not established. Seeding the ancestral lineage in Nigeria scores lower (0.561) and only just above airport size (0.507).
+- **Out of sample it scores below in sample:** 0.60–0.62 on mpox against 0.73–0.75 on COVID and H1N1, which the air network was chosen on. That gap is the expected cost of in-sample selection, and the honest size of the network's skill on an outbreak it never saw.
+- **The package neither helped nor hurt the held-out rows measurably.** The small countries and the sea routes move them by up to about 0.05, and only where the scored set changed (full sets, the Nigeria variant); on the unchanged map sets the paired intervals include zero.
+- **Nothing was chosen by these rows.** They were computed once, after every constant, data value and route was final; nothing changed afterwards.
+
+**Exposure log.** Every computation of a held-out score, recorded in both reference files' `exposures` (D writes the entries below when it creates the files, and adds one at each later stage):
+
+| Stage | Date | What was computed | Note |
+|---|---|---|---|
+| Design prototype | 2026-10-08 | 12 of the 35 logged results in `p3-design/results.jsonl` printed held-out rows beside the bands: rows 1 and 19 (v4), 2 and 20 (small countries only; row 2 scored mpox's map set as the full set, n=91), 3 (sea routes alone, in their first form), 4 and 21 (small countries and sea routes), 8 (all of F3 with `COVERUP_DAYS` 3), 18 and 22 (F3 with 21), 34 (F3 after the coupling isolation of §11.5.5) and 35 (F3 final) | Mechanisms changed between these rows. The sea routes went from shares of a land border (row 3: ferry 0.1, boat 0.02, exodus ×5) to fixed daily crossings with exodus ×10 (row 4 on). The reason recorded for that change is not a held-out one: fixed crossings a day, converted with the BTS factor `proxyK`, put sea routes on the same measured scale as the US land volumes, where a share of a land border had no unit and depended on each country's land neighbours. No constant, route or variant was chosen by a held-out row; the largest held-out difference between configurations was about 0.03. |
+| Design review | 2026-10-08 | None reported. The critique re-ran F3's bands and invariants, checked the reference dates against WHO's table and the OWID CSV, and quoted the design's logged values. | The critic's prototype files were deleted. |
+| Design finalisation | 2026-10-08 | None. F4 was measured on bands, islands, the tail, the demo, COVID and H1N1 only. The held-out references were removed from the finaliser's copy of the prototype first. | §11.14. |
+| Step 1: v4 baseline | 2026-10-08 | `tools/realism-v4-full.json` | Before the data freeze; D has also read the prototype values above. A standing entry "Test suite (npm test)" covers the 2-seed held-out rows that tests D-6 and D-8 compute in memory without printing them. |
+| Step 5: new engine | 2026-10-08 | `tools/realism-v5.json`, `tools/heldout-ladder.json` | After the freeze and after the calibration was frozen with no change (it ran under the guard and computed no held-out row); with the data hashes. The calibration agent had read the v4 and prototype values above before calibrating; nothing was chosen by them. |
+| Step 7: README | 2026-10-08 | `--compare tools/realism-v4-full.json tools/realism-v5.json --heldout` | Reported once in the README and in this section. |
+
+### 11.3 Announcement delays, cover-ups, leaks and imported cases (E)
+
+#### 11.3.1 The idea
+
+Detection (§2.6 rule 1) is when a government learns of its outbreak. Announcement is when the world learns of it. Between the two, the government is **Denying**:
+- it fights the outbreak at home (isolation, containment squads, behaviour orders: `resp` keeps ramping from `detectDay`);
+- but it takes no public step because of its own outbreak: it does not ground flights or seal its borders for it, impose cordons or declare martial law;
+- and the world does not react to it: no global alert, no neighbour seals its border, no air partner grounds flights because of it;
+- it still closes its airports and borders, like any other country, when its land or link neighbours, its air partners (L ≥ 2) or the global alert (L = 3) call for it (§11.3.4 rules 3–4 gate only its own trigger). On the §7 Shambler set, 88% of denying country-days at travel policy 1 have their borders sealed this way, and at policy 2 96% also have their flights grounded. The map's dash-dot outline then stands in for the sealed-border dashes; the tooltip, the why-text and the legend say so (final review, issues 2 and 7).
+
+The delay is drawn when the outbreak is detected, longer where government is weaker. Each day a leak can force it out early ("video goes viral"). Some acts cannot be hidden and force the announcement: martial law, collapse, a fall, and zombies walking off a plane. An imported case caught at the airport is announced at once, since governments readily report a case that came from abroad.
+
+#### 11.3.2 State
+
+- `sim.state.announceDay`: Int16Array(n), -1 until announced. It is added to `STATE_I16`, so `clone()` copies it.
+- `FLAG.DENYING = 16`, a new bit in `state.flags` (and therefore in `hist.flags`, so scrubbing shows it). **Invariant:** at the end of every step, and so in every history row, the bit is set exactly when `status === DETECTED && announceDay < 0 && _annAt ≥ 0`. Three places keep it so:
+  - `startAnnouncement` sets it when it plans a delay;
+  - `announce()` and the cleared-while-denying path clear it (`flags[i] &= ~FLAG.DENYING`);
+  - §2.6 rule 8 recomputes it every day, as today's flags are.
+  - Without the first two, the F3 prototype left the bit on for the day of an announcement made in the status sweep and on countries that cleared or fell: 177 country-days in 36 runs (§11.14).
+- **Status codes are unchanged.** A denying country is DETECTED: the government knows. So `STATUS`, `STATUS_LABEL`, every status range test and the scenario codes are untouched. The UI derives "Denying" from the flag.
+- Private, top-level typed arrays, copied by `clone()`:
+  - `_annAt` Int16Array(n), the planned announcement day, -1 when none is pending;
+  - `_orng` Uint32Array(n), the **observation stream** of each country, seeded with `hash32(seed, 2n + i)`.
+- Scratch (reallocated by `_allocScratch`, not state): `_impA` Float64Array(n), today's still-bitten air arrivals into each country; `_impEdge` Int32Array(n), the air edge that brought the most of them.
+
+#### 11.3.3 Constants (added to `ZSim.CONSTANTS`)
+
+```
+ANN_MEAN 20        // mean days from detection to announcement at govIndex 0: delay ~ Poisson(ANN_MEAN·(1 − govIndex))
+LEAK_BASE 0.02     // daily leak hazard while denying, × (1 + log10(1 + Z)): 2%/day with no zombies on the streets, ~8% at 1,000, ~14% at 1 million
+COVERUP_DAYS 21    // a planned delay of at least this many days makes a `coverup` dispatch
+IMPORT_P 0.3       // chance per still-bitten arriving air passenger that surveillance catches them, × healthIndex × (1 − stealth) × surveillance
+IMPORT_PRE 0.3     // ... × this before the global alert is active
+```
+
+Where the numbers come from:
+- Between 1996 and 2014 the median outbreak took about 20 days to be discovered and 32 to be communicated publicly, a gap of about 12 days (Kluberg et al. 2016). In 2009 the gap was about 6 days, from 13.5 to 19 (Chan et al. 2010, PNAS), and it varied a lot by region. `ANN_MEAN` 20 is the roadmap's value: mean delay 10 days at the median govIndex (0.5), 2 days at Denmark's 0.9 and 17 at 0.15.
+- Niehus et al. (2020) estimated that the world detected Wuhan-exported cases at 38% of Singapore's capacity on average, and at 11% in places with weak surveillance. `IMPORT_P` 0.3 gives a Singapore-like country (health 0.90) about 0.22 per Shambler traveller after the alert, and 0.07 before it.
+- `LEAK_BASE` and `COVERUP_DAYS` are design values (§11.9).
+
+#### 11.3.4 Rules
+
+`announce(i, cause, info)` is a private method:
+1. Set `announceDay[i] = day` and `_annAt[i] = -1`, and clear the DENYING bit: `flags[i] &= ~FLAG.DENYING`.
+2. Emit the `detected` event (§11.3.6), with `lagDays = day − latest (re)arrival day` as today.
+3. If no global alert is set (and responses are on), set `globalAlertDay = day + GLOBAL_ALERT_DELAY`. This line moves here from rule 1 of §2.6.
+4. Mark the first announcement worldwide (`_anyDetected`), which gives priority 60.
+
+`startAnnouncement(i, src)` runs when a country detects:
+- If the hook `params.denial === false`, or `src` is `imported` or `flight`: `announce(i, src)` now.
+- Otherwise draw `d = Poisson(ANN_MEAN·(1 − g_i))` on the observation stream `_orng[i]`.
+  - If `d = 0`: `announce(i, "prompt")`.
+  - Else: `_annAt[i] = day + d` and `flags[i] |= FLAG.DENYING`. If `d ≥ COVERUP_DAYS`, emit `coverup`.
+  - A Poisson(0) draw (govIndex 1) consumes nothing.
+
+**Policy step** (§2.6), per inhabited country *i* in index order, with responses on. New or changed items are marked ★.
+- **0★ Denial.** Only when `params.denial` is on. If `status === DETECTED && announceDay < 0 && _annAt ≥ 0`:
+  - if `day ≥ _annAt`: `announce(i, "delay")`;
+  - else draw `u` on `_orng[i]`; if `u < 1 − exp(−LEAK_BASE·(1 + log10(1 + Z_i)))`: `announce(i, "leak")`.
+  - This runs before rule 1, so a country detected today does not draw a leak today.
+- **1. Detection** (the hazard, drawn on stream *i* as today). On success: status DETECTED, `detectDay = day`, then ★`startAnnouncement(i, "local")`. The `detected` event and the global alert are no longer emitted here: they come with the announcement.
+- **2. Global alert** event: unchanged.
+- **3★ Airports.**
+  - L ≥ 1 and (status DETECTED **with `announceDay ≥ 0`**, or LOCKDOWN, or COLLAPSED);
+  - L ≥ 2, the alert is active and a top-5 air partner has **`announceDay ≥ 0`** (was `detectDay`);
+  - L ≥ 3 and the alert is active (unchanged).
+- **4★ Borders.**
+  - L ≥ 1 and a land or link neighbour *j* has **`announceDay_j ≥ 0`** and status DETECTED…FALLEN;
+  - L ≥ 3 and the alert is active;
+  - the LOCKDOWN seal (unchanged).
+  - **Sea routes never trigger a border closure** (§11.4.3).
+- **5★ Martial law.** `lockAt` is scheduled as today, including while denying (the decision is internal). On the day it takes effect, if `announceDay < 0`: `announce(i, "lockdown")` first, then LOCKDOWN as today.
+- **6★ Collapse.** If `announceDay < 0`: `announce(i, "collapse")` first; then COLLAPSED and the `collapse` event. Then, if the country has a sea route and `params.sea` is on, emit `exodus` (§11.4.3).
+- **7. Rebuild:** unchanged.
+- **8★ Flags:** as today, plus the DENYING bit, set when `status === DETECTED && announceDay < 0 && _annAt ≥ 0`.
+- **Cordons★** (§10.3.7) need `status === DETECTED && announceDay ≥ 0`, or LOCKDOWN. A denying government cannot cordon districts without saying why.
+
+**Status sweep** (§2.5 step 6), in this order:
+1. **Arrivals.** As today. A CLEARED country that returns to DETECTED (it had detected before) and was never announced (`announceDay < 0`, `_annAt < 0`) runs `startAnnouncement(j, "local")` again, so a cover-up can begin anew.
+2. **Zombie flights.** The `watch` set (§2.8) also includes denying countries, so their landings are tallied. For each country *j* with zombies landed today (at least one in all, as today), in index order:
+   - ★If *j* is denying **now** (status DETECTED, `announceDay < 0`, `_annAt ≥ 0`) and at least half a zombie got past the crews today: `announce(j, "leak", {flight: true, edge})`. It emits no `zombieFlight` notice: the announcement carries the route. "Now" includes a denial that today's arrivals restarted in step 1: a country that cleared while denying and is reinfected by an uncontained zombie flight cannot deny while zombies walk off the plane.
+   - Otherwise, for a country whose status before today's arrivals was CLEAN, HIDDEN or CLEARED: the notices are as today. A detection by flight (zombies got through into an Undetected country) now also sets `announceDay = day`, through `announce(j, "flight")`, with the existing text.
+3. ★**Imported-case checks.** These need `params.imports` on, responses on, `IMPORT_P > 0`, and a country *j* whose status is HIDDEN after the arrival bookkeeping, that was CLEAN, HIDDEN or CLEARED before today's arrivals, and with `_impA[j] > 0`:
+   ```
+   p_j = min(1, IMPORT_P · health_j · (1 − stealth) · surveillance · (alertOn ? 1 : IMPORT_PRE))
+   P_j = 1 − (1 − p_j)^(_impA[j])                 // every still-bitten arrival of the day, one draw
+   ```
+   Draw `u` on `_orng[j]`. If `u < P_j`: status DETECTED, `detectDay = day`, `startAnnouncement(j, "imported")`, which announces at once.
+   - `_impA[j]` sums, over today's air moves into *j*, the passengers who landed still bitten (`count − zombies`): integers for drawn moves, real numbers for continuous ones.
+   - `_impEdge[j]` is the edge with the largest such count; its source airport names the traveller's city.
+   - `alertOn` is `globalAlertDay ≥ 0 && day ≥ globalAlertDay`.
+   - Countries are taken in index order.
+4. **CLEARED** (unchanged hysteresis). A country cleared while denying (`_annAt ≥ 0`) never announces: `_annAt = -1`, the DENYING bit is cleared, and its event is `cleared` with the text "{Name} ends an outbreak it never admitted" and `data.denied: true`. Otherwise the `cleared` and `fizzled` texts are unchanged.
+5. **FALLEN.** ★If the country is denying (status DETECTED, `announceDay < 0`, `_annAt ≥ 0`), `announce(i, "fallen")` comes before the `fallen` event, and clears the bit. An undetected country that falls still announces nothing, as today.
+6. The rest of the sweep (`reemerged`, `fear`, `learned`, episode ends) is unchanged.
+
+**Determinism.** The only new draws are:
+- the delay Poisson on `_orng[i]` at detection (denial on);
+- one leak Bernoulli on `_orng[i]` per denying day before the planned day (denial on);
+- one imported-check Bernoulli on `_orng[j]` per candidate country-day (imports on);
+- the sea Poisson draws on stream *j* (§11.4.3).
+
+Detection keeps stream *i*. With `denial`, `imports` and `sea` all false, and a ZDATA without point countries or sea routes, the engine reproduces `tools/baseline-v4/sim.js` exactly (test P3-0).
+
+#### 11.3.5 What uses the announced status and what uses the true one
+
+| Consumer | Uses | Note |
+|---|---|---|
+| Local response `resp`, isolation κ, capture σ, behaviour orders π, tarmac containment | true (`detectDay`) | The government fights quietly. |
+| Global alert, and the readiness `r` and airport screening that follow from it | announced (first announcement anywhere, or the first zombie-flight notice as today) | — |
+| Airport screening at the destination (§2.8, unchanged) | readiness `r` | Screened bitten travellers are turned back before they enter. Nobody diagnoses them, so screening never alerts the destination: they simply stay at home. The imported-case check is a different act: clinical confirmation, after entry, of a bitten traveller who got through. Only it leads to an announcement. The guide says this in those words. |
+| Own airports, travel policy L ≥ 1 | announced (or LOCKDOWN or COLLAPSED) | Grounding flights is public. |
+| Air partners, L ≥ 2 | partner's `announceDay` | — |
+| Land and link neighbours' borders, L ≥ 1 | neighbour's `announceDay` | — |
+| Martial law | scheduled on the true state; forces the announcement when it takes effect | — |
+| Collapse, fall | true state; forces the announcement | — |
+| Cordons | announced, or LOCKDOWN | — |
+| Detection hazard | true (HIDDEN only) | Unchanged. |
+| `zombieFlight` notices | true pre-status (CLEAN, HIDDEN, CLEARED) | Denying countries get a leak instead. |
+| Fear, hiding, learning | true (local attacks) | People see the attacks whatever officials say. |
+| `explain().resp`, the why-text | true | The panel is omniscient, as the map is. |
+| History `detected` | `detectDay ≥ 0` | Unchanged meaning. |
+| History `announced` (new) | `announceDay ≥ 0` | — |
+
+#### 11.3.6 Events (§2.9 additions; text through `nameOf`)
+
+| type | when | pri | data | text |
+|---|---|---|---|---|
+| `detected`, prompt | announced with no delay (local hazard, `d = 0`) | 60 for the first announcement worldwide, else 30 | `{lagDays}` | unchanged: `{Name} confirms its first cases, {lag} after arrival` (or "after the infection returned") |
+| `detected`, flight | detection by zombie flight (§2.8) | as today | `{lagDays, flight: true}` | unchanged |
+| `detected`, imported | imported-case check | 60 / 30 | `{lagDays, imported: true, from: key, fromAirport}` | `{Name} confirms an imported case, a traveller from {city} ({IATA})` (city as in arrival texts; no airport gives `from {fromName}`) |
+| `detected`, after a delay | `delay`, `lockdown`, `collapse` or `fallen` cause with `denied ≥ 1` | 60 / 30 | `{lagDays, denied, forced?: "lockdown"\|"collapse"\|"fallen"}` | `{Name} confirms its first cases after {denied} of denial` (`plural(denied, "day")`) |
+| `detected`, leak | leak draw | max(60 / 30, 40) | `{lagDays, denied, leak: true}` | `Video of attacks in {name} spreads online; the government admits its outbreak` |
+| `detected`, leak by flight | zombies walk off a flight into a denying country | max(60 / 30, 40) | `{lagDays, denied, leak: true, flight: true, fromAirport, toAirport, zombies, contained}` | `Zombies walk off a flight from {city} ({IATA}) in {name}; the government admits its outbreak` |
+| `coverup` | at detection, when the planned delay is at least `COVERUP_DAYS` | 40 if pop0 ≥ 5e7, else 20 | `{delay, detectDay}` | `Officials in {name} deny reports of attacks` |
+| `cleared`, never admitted | cleared while denying | 35 | `{denied: true}` | `{Name} ends an outbreak it never admitted` |
+| `exodus` | right after a `collapse` event, for a country with a sea route and `params.sea` on | 35 | `{routes}` (its number of sea routes) | `Boats crowded with refugees put out from {name}` |
+
+- `denied` is `day − detectDay`. `lagDays` keeps its meaning (days since the latest arrival).
+- Every new type is below priority 60, so the feed folds same-day ones (§9).
+- Frequencies (F3, §7 set, per run):
+  - `coverup`: median 3 (Shambler), 5 (Sprinter), 6 (Lurker, Revenant);
+  - leak announcements: about 25 (Shambler), 29 (Sprinter), 50 (Lurker), 38 (Revenant);
+  - imported-case announcements: about 16 (Shambler), 15 (Lurker), 27 (Revenant), and almost none for Sprinter, whose passengers turn in flight.
+
+#### 11.3.7 `explain`, history and outcome
+
+- `explain(key).announce = {detectDay, announceDay, denying: boolean, plannedDay: _annAt (-1 when none), leak}`, where `leak` is today's leak probability `1 − exp(−LEAK_BASE·(1 + log10(1 + Z)))` while denying, else 0. Every field is finite; for an uninhabited country it is `{-1, -1, false, -1, 0}`.
+- `history.announced` (countries with `announceDay ≥ 0`) and `history.denying` (countries with the DENYING flag), in `HIST_KEYS`.
+- `outcome.summary` is unchanged by this part.
+
+#### 11.3.8 Hooks
+
+`DEFAULT_PARAMS.denial = true` and `DEFAULT_PARAMS.imports = true`, both hidden test hooks like `travel` and `responses`: not in `PARAM_META`, not encoded in scenario codes, and normalised by `clampParams` as `x !== false`.
+- `denial: false` announces at detection: today's behaviour.
+- `imports: false` skips the imported-case checks.
+- The harness uses them for the ladder and the ablations. The app never sets them.
+
+#### 11.3.9 Prototype evidence and known limits
+
+- **Every band and target holds** (§11.9, with the one-at-a-time table). On the v4 data, delays alone move Shambler contained 8 → 7 of 30, Sprinter's fall day 110 → 106.5, Revenant HLnc 0.466 → 0.464, and the demo's fall day 106 → 103. Imported-case checks alone move no band (Shambler contained 8 → 7, Revenant HLnc 0.472).
+- **Announcement lag by government.** Mean days from detection to announcement, govIndex terciles low · mid · high:
+  - Shambler 7.0 · 3.3 · 1.4 (medians 6 · 0 · 0);
+  - Lurker 8.5 · 5.2 · 2.8;
+  - Sprinter 3.7 · 1.5 · 0.8.
+  - They fall short of the draws' means because leaks, martial law, imported cases and zombie flights cut delays short.
+- **What ends a delay** (Shambler, 30 runs): 1,091 delays ran their course, 749 leaked, 287 ended with martial law, 1,740 detections came by zombie flight, 507 announcements were prompt and 494 were imported cases. 6 outbreaks cleared while denied.
+- **The global alert comes later.** Median day: Shambler 14.5 → 19, Sprinter 7 → 11.5, Lurker 27.5 → 32.
+- **Imported-case checks speed up detection** in good health systems. Shambler's median detection lag is 13 → 10 days, Lurker's 37 → 35.
+- **Does the observation layer improve the realism scores? No.** It was tested with a diagnostic (the harness's `observe` row, §11.8): the COVID and H1N1 instrument with responses on (Lax), 20 seeds, scoring each country's simulated first arrival, detection and announcement days. Arrival scores best on both, so the arrival-order metrics stay on first arrival:
+  - v4: COVID 0.761 · 0.749 · 0.749 and H1N1 0.730 · 0.712 · 0.712;
+  - F3: COVID 0.756 · 0.746 · 0.754 and H1N1 0.714 · 0.685 · 0.696.
+- **F4** (§11.14) leaves these within noise: Shambler's lag means 7.0 · 3.1 · 1.4, 32% of delays of 3 days or more end in a leak, alert day 19; Sprinter 3.7 · 1.5 · 0.9, alert day 11.5; Lurker 8.1 · 5.4 · 2.7, alert day 32; about 17 imported-case detections per Shambler run. Over the invariant set (4 presets × Brazil, India and Nigeria × seeds 1–3), the DENYING bit matched its definition on every country-day, and 176 announcements were leaks by flight.
+- **Known limits.**
+  - govIndex measures government effectiveness, not transparency. China (0.72) announces quickly here, which neither 2002–03 (SARS was reported to WHO in February 2003, three months after the first case) nor December 2019 showed. A transparency index would need a source with a clear licence; that is left to a later package.
+  - Officials' figures are not modelled: once announced, the world sees the true state (the roadmap's observation layer, core #7, is not in this package).
+
+### 11.4 Sea routes (D: data; E: engine)
+
+#### 11.4.1 `data/sea.json` (new, D)
+
+```
+{ "about": "...", "source": "Curated for Zed Atlas; each route cites the operator, agency or study that documents it, and the document behind each volume.",
+  "licence": "This project's own curation. The cited sources are references, not data that is copied in.",
+  "method": "Short sea crossings, ferry corridors and documented migrant boat routes between two countries of the engine. kind 'ferry': regular passenger services, both directions. kind 'boat': no regular service; informal or irregular crossings, in the directions the sources document. vol: crossings a day by departure country (the latest full year the source reports, divided by 365), or null where no count is published (then SEA_FERRY_VOL or SEA_BOAT_VOL, src/sim.js CONSTANTS). A direction missing from vol carries nobody unless its government is down (SEA_EXODUS).",
+  "routes": [ {"a": "ALB", "b": "ITA", "kind": "ferry", "name": "Strait of Otranto", "vol": {"ALB": null, "ITA": null},
+               "portA": [19.45, 41.31], "portB": [16.87, 41.13], "portNames": ["Durrës", "Bari"], "source": "..."}, ... ] }
+```
+
+- `a < b` (iso3, alphabetical), sorted by `a` then `b`, one row per pair.
+- `vol`: an object keyed by the iso3 of each **documented departure side**. A ferry row lists both sides. A boat row lists one side (one-way) or both. A value is a number of persons a day (> 0) or `null` (the flat stand-in).
+- `volSource`: required when any `vol` value is a number. It names the document, the year and the arithmetic (for example "Spain, National Security Report 2024: more than 25,000 departures from Mauritania; 25,000 ÷ 365 = 68").
+- `portA`, `portB`: `[lon, lat]` of the terminals named in `portNames` (rounded to 0.01°), on the `a` and `b` sides. Arcs, arc durations and the arc layer's hit area use them (§11.10.1).
+- `alsoLand: true` marks a route between two countries that already share a land border, when the sea crossing is a separate corridor. Any other route between land or link neighbours is a data error, and `tools/zdata.mjs` throws.
+- **ZDATA** gets `sea: [{a, b, kind, name, vol: [ab, ba], portA, portB}]` with country keys, `a` before `b` by index, sorted. When the index order differs from the iso3 order, `vol` and the ports swap with `a` and `b`. `vol[0]` is the `a → b` direction and `vol[1]` the `b → a` direction: a number (documented, persons a day), `null` (documented, flat stand-in) or `0` (not documented). `source`, `volSource`, `portNames` and `alsoLand` stay in `data/sea.json`.
+- `node tools/zdata.mjs` prints the number of routes per kind and the number of one-way directions.
+- Size: about 4.5 KB in ZDATA.
+
+#### 11.4.2 The routes (41: 25 ferry corridors, 16 boat routes)
+
+Sources are named by organisation and document. D adds a URL for each, from the source's own site, when it builds the file, and drops a route whose source cannot be found (recording the drop in this section's fold-in). **Volumes** are the designer's values from the named documents. D checks each against its source, takes the latest full year the source reports, and replaces a value that differs by more than 30%, recording the change. All of this happens before the data freeze (§11.0, step 3). *As shipped (final review, issues 3 and 4):* five sourced volumes could not be re-checked against a published release (CUB–USA, CYP–LBN, DJI–YEM, IND–LKA, SOM–YEM; the DJI/SOM split of IOM's 2024 total is the designer's). They keep the designer's reading, say so in their `volSource` and carry `estimate: true`; the README lists them as estimates. BHS–USA had a published count the design had missed and now carries it (167 a day each way instead of the flat 2,000); DOM–PRI keeps the flat stand-in, which overstates it (see its row). Both changes came after the first freeze, so steps 5 and 7 were repeated on the corrected data and logged in the exposure log.
+
+**Ferry corridors** (both directions; "flat" = no published count, `SEA_FERRY_VOL`):
+
+| a–b | name: ports (A – B) | crossings a day, each way | source |
+|---|---|---|---|
+| ALB–ITA | Strait of Otranto: Durrës – Bari | flat | Ferry operators' timetables (Adria Ferries, GNV); the 1991 exodus: the ship Vlora landed about 20,000 Albanians in Bari on 8 August 1991 |
+| ARE–IRN | Strait of Hormuz: Dubai (Port Rashid) – Bandar Abbas | flat | Valfajre-8 Shipping Co. passenger lines; the dhow trade |
+| BHS–USA | Straits of Florida: Freeport – Fort Lauderdale | 167 | Baleària Caribbean ferries: 122,000 passengers on the Fort Lauderdale–Bahamas runs in 2023 (Florida Trend, "Fast Ferry", 15 May 2024), 122,000 ÷ 2 ÷ 365 = 167 each way; U.S. Coast Guard interdictions of migrant smuggling from the Bahamas. *Final review (issue 3):* it was flat (2,000 each way), which made it the strongest sea coupling in the world (`seaShareE` BHS→USA 0.93). |
+| CHN–KOR | Yellow Sea: Weihai – Incheon | flat | Korea–China international car-ferry lines (Weidong Ferry and others) |
+| CHN–TWN | Taiwan Strait: Xiamen – Kinmen | flat | The "mini three links" ferries (since 2001) |
+| DEU–SWE | Baltic: Rostock – Trelleborg | flat | Stena Line, TT-Line timetables |
+| DNK–NOR | Skagerrak: Hirtshals – Kristiansand | flat | Color Line, Fjord Line, Stena Line, DFDS timetables |
+| DOM–PRI | Mona Passage: Santo Domingo – San Juan | flat | America Cruise Ferries; U.S. Coast Guard interdictions of yolas in the Mona Passage. *Final review:* press reports put the ferry at roughly 100,000 passengers a year (2013), about 140 a day each way, but the reports could not be retrieved and checked, so the flat stand-in stays and knowingly overstates this corridor about 15-fold. |
+| DZA–ESP | Western Mediterranean: Oran – Alicante | flat | Algérie Ferries, Baleària; UNHCR, Western Mediterranean sea arrivals |
+| EGY–JOR | Gulf of Aqaba: Nuweiba – Aqaba | flat | AB Maritime (Arab Bridge Maritime) |
+| EGY–SAU | Red Sea: Safaga – Duba | flat | Red Sea passenger ferries (pilgrim and worker traffic) |
+| EST–SWE | Baltic: Tallinn – Stockholm | flat | Tallink Silja timetables |
+| FIN–SWE (`alsoLand`) | Baltic: Turku – Stockholm (and Helsinki – Stockholm) | flat | Viking Line, Tallink Silja timetables. Separate from the Tornio–Haparanda land border. **New in the review.** |
+| GBR–NLD | North Sea: Harwich – Hook of Holland | flat | Stena Line, P&O Ferries timetables |
+| GRC–ITA | Ionian and Adriatic: Igoumenitsa – Brindisi | flat | Minoan Lines, Superfast Ferries, Anek Lines timetables |
+| GRC–TUR (`alsoLand`) | Aegean: Mytilene (Lesvos) – Ayvalık | flat | Ferry operators; UNHCR, Greece sea arrivals (856,723 in 2015, the Eastern Mediterranean route). Separate from the Evros land border. |
+| IDN–MYS (`alsoLand`) | Strait of Malacca: Dumai – Melaka | flat | Indomal Express and other operators. Separate from the land border on Borneo. |
+| IDN–SGP | Singapore Strait: Batam Centre – HarbourFront | 4,000 | Batam Fast, Majestic Fast Ferry, Bintan Resort Ferries; BP Batam port statistics 2023 (Batam Centre 2.6 million and Harbour Bay 1.3 million international passengers, plus the other terminals and Bintan): about 3 million a year each way |
+| IND–LKA | Palk Strait: Nagapattinam – Kankesanthurai | 20 | The passenger ferry restarted in October 2023 and carried more than 25,000 passengers in its first year and a half, with suspensions (Consulate General of India, Jaffna; Tamil Nadu Maritime Board). Sri Lankan Tamil refugees crossed to Tamil Nadu by boat during the civil war (1983–2009) and the 2022 economic crisis: that is the exodus case. *Estimate:* not re-checked against a published release (`estimate: true` in `data/sea.json`; final review, issue 4). |
+| ITA–MLT | Strait of Sicily: Pozzallo – Valletta | 480 | Virtu Ferries: about 350,000 passengers a year |
+| ITA–TUN | Strait of Sicily: Palermo – La Goulette (Tunis) | flat | Grimaldi Lines, CTN timetables; UNHCR, Central Mediterranean sea arrivals from Tunisia |
+| JPN–KOR | Korea Strait: Fukuoka – Busan | flat | JR Kyushu Jet Ferry, Camellia Line |
+| MYS–PHL | Sulu Sea: Sandakan – Zamboanga | flat | Aleson Shipping Lines; informal Tawi-Tawi – Sabah crossings |
+| POL–SWE | Baltic: Gdynia – Karlskrona | flat | Stena Line, Polferries, Unity Line timetables |
+| SAU–SDN | Red Sea: Jeddah – Port Sudan | flat | Red Sea passenger ferries; in 2023 people fleeing the war were evacuated by sea from Port Sudan to Jeddah |
+
+**Boat routes** (documented directions only; "flat" = `SEA_BOAT_VOL`):
+
+| a–b | name: ports (A – B) | crossings a day, by departure | source |
+|---|---|---|---|
+| AUS–IDN | Timor Sea: Christmas Island – Pelabuhan Ratu (Java) | IDN 0.5 | Parliamentary Library of Australia, "Boat arrivals in Australia since 1976", and Operation Sovereign Borders updates: a handful of boats a year since 2014 |
+| AUS–PNG | Torres Strait: Saibai Island – Daru | AUS 75, PNG 75 | Torres Strait Treaty (1985): traditional visits without passports; about 27,300 visits by PNG inhabitants in 2017–18 (Department of Home Affairs), each a same-day return |
+| BHS–HTI | Windward Passage: Matthew Town (Inagua) – Cap-Haïtien | HTI 8 | Royal Bahamas Defence Force and U.S. Coast Guard interdictions of Haitian sloops (about 3,000 a year) |
+| COM–MDG | Mozambique Channel: Moroni – Mahajanga | COM flat, MDG flat | Boat links between Mahajanga and the Comoros (no published count) |
+| COM–TZA | Moroni – Dar es Salaam | COM flat, TZA flat | Cargo-passenger boats between Moroni and Tanzanian ports (no published count) |
+| CUB–USA | Florida Straits: Havana – Key West | CUB 3 | U.S. Coast Guard, maritime migrant interdictions, fiscal 2024 (about 1,000 Cubans), plus landings. The 1980 Mariel boatlift (about 125,000 people in six months) and the 1994 rafter crisis (about 35,000) are the exodus case. *Estimate:* not re-checked against a published release (`estimate: true` in `data/sea.json`; final review, issue 4). |
+| CYP–LBN | Eastern Mediterranean: Ayia Napa – Tripoli | LBN 7 | Cyprus Ministry of the Interior and UNHCR Cyprus: sea arrivals from Lebanon, 2024 *Estimate:* not re-checked against a published release (`estimate: true` in `data/sea.json`; final review, issue 4). |
+| DJI–YEM | Bab-el-Mandeb: Obock – Ras al-Ara (Lahj) | DJI 55, YEM 10 | IOM Displacement Tracking Matrix, Yemen flow monitoring 2024 (more than 60,000 migrant arrivals in Yemen, by departure country; 3,682 migrants left Yemen for Djibouti) *Estimate:* not re-checked against a published release (`estimate: true` in `data/sea.json`; final review, issue 4). |
+| ESH–ESP | Atlantic route: Laayoune – Arguineguín (Gran Canaria) | ESH 25 | Spain's Ministry of the Interior (46,843 irregular arrivals in the Canary Islands in 2024) and Spain's National Security Report 2024 (departures by country). The Canaries total less the departures from Mauritania, Senegal, the Gambia and Guinea-Bissau leaves about 10,000 from the Atlantic coast of Morocco and Western Sahara; the designer gives Western Sahara 9,000. Renamed in the review from "Tarfaya and Laayoune": Tarfaya is in Morocco. |
+| ESP–MRT | Atlantic route: La Restinga (El Hierro) – Nouadhibou | MRT 68 | Spain's National Security Report 2024 (more than 25,000 departures from Mauritania, the main departure country since 2024); Frontex, Western African route. **New in the review.** |
+| ESP–SEN | Atlantic route: Los Cristianos (Tenerife) – Mbour | SEN 25 | Spain's National Security Report 2024 (8,970 departures from Senegal); the 2006 "cayuco crisis" (about 31,000 arrivals) |
+| GRC–LBY | Tobruk – Gavdos and Crete | LBY 13 | UNHCR, Greece sea arrivals: 4,847 arrivals from Libya in Crete and Gavdos in 2024. **New in the review.** |
+| HTI–JAM | Jamaica Channel: Jérémie – Port Antonio | HTI 1 | Haitian boat arrivals in Jamaica (hundreds a year in 2004 and 2024; Jamaica's Passport, Immigration and Citizenship Agency) |
+| ITA–LBY | Central Mediterranean: Lampedusa – Zuwara | LBY 100 | Italy's Ministry of the Interior (66,317 sea arrivals in 2024) and UNHCR Italy (departures by country: Libya first in 2024) |
+| LBY–MLT | Central Mediterranean: Zuwara – Valletta | LBY 0.65 | Malta's Ministry for Home Affairs: 238 people on six boats in 2024 |
+| SOM–YEM | Gulf of Aden: Bosaso – Bir Ali (Shabwah) | SOM 110 | IOM Displacement Tracking Matrix, Yemen flow monitoring 2024 (arrivals through Shabwah, from Somalia's Bari region) *Estimate:* not re-checked against a published release (`estimate: true` in `data/sea.json`; final review, issue 4). |
+
+Port coordinates, `[lon, lat]` (A, B): ALB–ITA [19.45, 41.31], [16.87, 41.13]; ARE–IRN [55.27, 25.27], [56.28, 27.18]; AUS–IDN [105.67, −10.42], [106.54, −6.99]; AUS–PNG [142.62, −9.38], [143.21, −9.07]; BHS–HTI [−73.68, 20.95], [−72.20, 19.76]; BHS–USA [−78.70, 26.53], [−80.12, 26.09]; CHN–KOR [122.12, 37.51], [126.62, 37.45]; CHN–TWN [118.07, 24.47], [118.32, 24.43]; COM–MDG [43.25, −11.70], [46.32, −15.72]; COM–TZA [43.25, −11.70], [39.29, −6.82]; CUB–USA [−82.36, 23.14], [−81.80, 24.56]; CYP–LBN [33.99, 34.98], [35.83, 34.45]; DEU–SWE [12.10, 54.15], [13.16, 55.37]; DJI–YEM [43.29, 11.96], [43.47, 12.62]; DNK–NOR [9.96, 57.59], [8.00, 58.15]; DOM–PRI [−69.88, 18.47], [−66.11, 18.46]; DZA–ESP [−0.64, 35.71], [−0.48, 38.34]; EGY–JOR [34.66, 29.03], [35.01, 29.45]; EGY–SAU [33.95, 26.75], [35.70, 27.35]; ESH–ESP [−13.42, 27.09], [−15.68, 27.76]; ESP–MRT [−17.98, 27.64], [−17.03, 20.93]; ESP–SEN [−16.73, 28.05], [−16.97, 14.42]; EST–SWE [24.77, 59.45], [18.10, 59.32]; FIN–SWE [22.22, 60.43], [18.10, 59.32]; GBR–NLD [1.25, 51.94], [4.12, 51.98]; GRC–ITA [20.26, 39.50], [17.95, 40.64]; GRC–LBY [24.08, 34.84], [23.98, 32.08]; GRC–TUR [26.56, 39.11], [26.69, 39.32]; HTI–JAM [−74.12, 18.65], [−76.45, 18.18]; IDN–MYS [101.45, 1.68], [102.25, 2.19]; IDN–SGP [104.05, 1.13], [103.82, 1.26]; IND–LKA [79.85, 10.77], [80.05, 9.82]; ITA–LBY [12.61, 35.50], [12.08, 32.93]; ITA–MLT [14.85, 36.72], [14.51, 35.90]; ITA–TUN [13.37, 38.13], [10.31, 36.81]; JPN–KOR [130.40, 33.61], [129.04, 35.10]; LBY–MLT [12.08, 32.93], [14.51, 35.90]; MYS–PHL [118.07, 5.84], [122.07, 6.90]; POL–SWE [18.55, 54.53], [15.59, 56.16]; SAU–SDN [39.17, 21.48], [37.22, 19.61]; SOM–YEM [49.18, 11.28], [48.33, 14.02].
+
+Measured against the 110m shapes (point countries: their capital), every port is within 300 km of its country except five offshore ports the 110m map does not draw: Christmas Island (Australia, 1,551 km from the 110m shape), Matthew Town on Inagua (the Bahamas, 505 km) and the three Canary Islands ports (Spain, 1,293–1,441 km). Test D-3 lists exactly these five as allowed.
+
+**Checked against the existing links**, which are unchanged: FRA–GBR (Channel Tunnel), DNK–SWE (Øresund), EST–FIN, ESP–MAR, CYN–TUR, TTO–VEN. None of the 41 duplicates them.
+- **Left as links, though some are ferries** (EST–FIN, ESP–MAR, CYN–TUR, TTO–VEN): they carry millions of passengers a year, and turning them into sea routes would change package 1–2 calibration for no test.
+- **Not added:** the Irish Sea, already open land (Common Travel Area); Iceland's weekly ferry to Denmark, too small to model and a risk to the Iceland test; anything touching New Zealand (no passenger ferries cross the Tasman); routes between territories the model lacks (Mayotte, Réunion, the French Antilles); and Dominica – Saint Lucia (L'Express des Îles calls at Martinique in between, which the model lacks, and publishes no count for the leg; the flat stand-in would move 3% of Dominica's people a day).
+
+#### 11.4.3 Engine rule (E)
+
+**World** (`createWorld`, from `zdata.sea`):
+- `seaFrom` Int32Array(n+1) (CSR, both directions of every route, each source's edges sorted by destination index), `seaTo` Int32Array, `seaKind` Uint8Array (0 ferry, 1 boat) and `seaRoute` Int32Array (the index into `zdata.sea`).
+- `seaVol[e]` (Float64Array): persons a day in direction *e* outside an exodus: the route's `vol` entry for that direction; `null` gives `SEA_FERRY_VOL` (2,000) or `SEA_BOAT_VOL` (200) by kind; `0` gives 0.
+- `seaShareE[e] = seaVol[e] / proxyK / pop0_i`, the per-person daily factor before `LAND_E`. `proxyK` is the US land data's factor (5.378e-3 with the shipped data; 1 without data pairs).
+- `seaExShareE[e] = max(seaVol[e], SEA_BOAT_VOL) · SEA_EXODUS / proxyK / pop0_i`, the factor when the source's government is down. It applies to every directed edge, documented or not: anyone may flee a collapsed state by boat.
+- Validation: both ends inhabited and distinct, `kind` known, no duplicate pair, each `vol` entry `null` or a finite number ≥ 0, and a ferry with both entries non-zero.
+- `zdata.sea` absent gives empty arrays. A row without `vol` (ZDATA from the F3 prototype) counts as `[null, null]`.
+
+**Flow** (travel step, §2.8): after the land and link edges of source *i*, when `params.sea` is on:
+```
+share_e = govDown_i ? seaExShareE[e] : seaShareE[e]           // an edge with share 0 is skipped: no draw
+rS_e = LAND_E · share_e · (1 − cordon_i)
+       · (BORDER_CLOSED_j ? 1 − (0.6 + 0.35·g_j) : 1) · (1 − FEAR_LAND·F_j)
+```
+- **Bitten people only** (E2 first, then E1, from what earlier edges left). Zombies and hiders never sail.
+- **Draws:** if either end is discrete, `k = min(avail, Poisson(rS·(E1+E2)))` on stream *j*, as on land; otherwise continuous `rS·E1` and `rS·E2`. An edge whose share is 0 draws nothing, so the undocumented direction of a boat route costs no random numbers.
+- **Order:** source ascending; air, land, links, then sea edges in CSR order.
+- `sim.seaFlowE` (Float64Array per sea edge) accumulates the bitten movers, like `landFlowE`.
+- **Flight record:** `mode: "sea"`, `route: seaRoute[e]` (−1 on other records), airports −1, `zombies` 0, `contained` 0, `km` 0 (the UI measures arcs between the route's ports). It is capped and sorted with the others.
+- **Arrival:** `via` 5 (`ZSim.VIA[5] = "sea"`), `source = i`. Text: ferry `Infection reaches {name} on a ferry from {fromName}`; boat `Boats from {fromName} bring the infection to {name}`. `data.via` is `"sea"` and `data.route` the route index. Since a boat route's undocumented direction moves people only out of a collapsed state, "Boats from the United States bring the infection to Cuba" can appear only after the United States' government is down.
+- **Exodus:** the `exodus` event at collapse (§11.3.6).
+
+**What sea routes do not do:**
+- They never trigger a border closure (§2.6 rule 4 counts land and link neighbours only).
+- They do not count in `deg_i`.
+- They carry no zombies.
+- A sealed border at the destination does cut them, as on land.
+- A country with sea routes and no land borders now has something to seal: the `borderClosed` dispatch (§2.6 rule 8), the "Seal borders" button, the map's sealed cue and the tooltip's Borders row apply when the country has land, link **or sea** edges.
+
+**Scale.** A flat ferry corridor (2,000 a day; 372,000 persons-equivalent a day in the engine's units) carries about half of a median land border's capacity: 779,000, quartiles 169,000–2.96 million, between two big countries.
+- The flat 2,000 a day each way sits inside the range the listed operators report, from a few hundred thousand to a few million passengers a year. The ferries with a published count in the list differ from it (Fort Lauderdale–Freeport, 167 each way, was added in the final review): Singapore–Batam about 4,000, Pozzallo–Valletta 480, Nagapattinam–Kankesanthurai 20.
+- The sourced boat volumes run from 0.5 a day (Indonesia to Australia) to 110 (Somalia to Yemen). The flat 200 stands only for the two Comoros routes, which have no published count.
+- From a collapsed state, every route carries at least `SEA_BOAT_VOL × SEA_EXODUS` = 2,000 a day, and `SEA_EXODUS` times its normal traffic when that is larger (20,000 on a flat ferry). That is the order of the 1991 Albanian and 1980 Mariel exoduses.
+
+#### 11.4.4 Island safety
+
+- No route touches New Zealand or Iceland, and test D-3 checks it.
+- §7 test 6: New Zealand reached by day 180 in 0 of 10 runs (1 of 60 over seeds 1–60; v4 1 of 60), Paraguay 10 of 10. F3 and F4 agree.
+- §7 test 7: Iceland contained in 17 of 20 (49 of 60), Nigeria in 1 of 20. F3 and F4 agree.
+- Sea routes alone, on the v4 data: New Zealand 0 of 10 and Iceland 15 of 20 (F3's list and F4's list alike).
+
+#### 11.4.5 Prototype evidence (F4)
+
+- **First arrivals by sea:** 34 of 4,409 (0.8%; Shambler, §7 set) and 35 of 5,471 (0.6%; Revenant). F3 had 46 and 58: one-way boats and sourced volumes leave fewer arrivals by sea outside an exodus.
+- **Exodus** (seeds 1–4 × the five patient zeros):
+
+  | Strain | Bitten people at sea per run | From collapsed states | Largest exoduses (per run) |
+  |---|---|---|---|
+  | Sprinter | 2,332 | 2,077 (89%) | Italy 231, Malaysia 174, Singapore 131 |
+  | Revenant | 13,545 | 11,804 (87%) | Indonesia 1,098, Sudan 961, Jordan 950 |
+  | Shambler | 1,800 | 1,209 (67%) | the Dominican Republic 443, Comoros 315, Haiti 268 |
+
+- **Islands reached with flights off**, by day 365 (16 seeds; v4 0/16 everywhere; every arrival by sea):
+
+  | Pair | Shambler | Revenant |
+  |---|---|---|
+  | India → Sri Lanka | 1 | 15 (day 208) |
+  | Tanzania → Madagascar | 16 | 16 |
+  | Lebanon → Cyprus | 16 | 16 |
+  | Haiti → Jamaica | 16 | 16 |
+  | Libya → Italy | 13 | 16 |
+  | Mauritania → Spain | 13 | 16 |
+  | Indonesia → Australia | 1 | 16 |
+  | Italy → Malta | 0 | 16 |
+  | Malaysia → Philippines | 2 | 16 |
+  | China → Taiwan | 1 | 12 |
+  | South Korea → Japan | 3 | 3 |
+  | USA → Cuba | 0 | 0 |
+
+  Lebanon, Haiti and Tanzania collapse early, so their exoduses carry the infection whatever their normal traffic. The United States does not collapse within the year, and its route to Cuba runs only from Cuba. Shambler is usually contained at home in Korea, the US and China.
+- **Bands:** sea routes alone, on the v4 data, move no band count (Shambler contained 8 → 8 of 30, Revenant fell 28 → 28 of 30) and little else (Sprinter's fall day 110 → 108, Revenant HLnc 0.466 → 0.469, the demo's fall day 106 → 105).
+- **Sensitivity (F3):** ×3 on both flat volumes, or `SEA_EXODUS` 30, changed no band by more than one run in 30 (§11.9).
+
+### 11.5 Small countries (D: data; E: ZDATA and engine; U: map)
+
+#### 11.5.1 Which, and why
+
+**The rule:** every UN member state, and both Chinese special administrative regions, that Natural Earth's 1:110m map does not draw and that has at least 30,000 people (World Bank 2025).
+- That is 27 countries, listed below.
+- Left out: Palau (17,700), Nauru (12,000) and Tuvalu (9,500), as too small; the Holy See (about 800, an observer, not a member); and non-sovereign territories (Aruba, Curaçao, Réunion, Guadeloupe, Martinique, French Polynesia, Guam and others). The map already has a few territories as polygons, and adding them as points is a later decision.
+- In running text these are **"small countries"** (Hong Kong and Macao included, as the app already calls Puerto Rico a country), or "the 27 small countries drawn as dots". In code they are **point countries** (`point: true`).
+- The other 175 inhabited countries are **"mapped countries"** or "the 175 countries drawn as shapes". Never "larger countries": the mapped set is defined by map coverage, not size. It includes the Falklands (about 3,700 people), Greenland, Western Sahara, Iceland and Vanuatu, and leaves out Hong Kong (7.5 million) and Singapore (6.1 million).
+- They are real countries in every rule except the world-falls rule and the counts that are compared with v4 (§11.5.8).
+
+#### 11.5.2 Data rows (D: appended to `data/countries.json`, sorted by key)
+
+Every row has the existing schema plus:
+- `point: true`;
+- `landBorders: [keys]`: land neighbours, which the map cannot give;
+- `extraLinks: [keys]` as for other rows;
+- `src: {field: source}`, which `tools/zdata.mjs` drops.
+
+Keys are ISO 3166-1 numeric codes as strings (none collides with an existing key). Capitals are GeoNames coordinates (CC BY 4.0).
+
+| key | iso3 | name (`the`) | region · subregion | capital (lat, lon) | land borders · links | island |
+|---|---|---|---|---|---|---|
+| 020 | AND | Andorra | Europe · Southern Europe | Andorra la Vella (42.5063, 1.5218) | FRA, ESP · — | false |
+| 028 | ATG | Antigua and Barbuda | Americas · Caribbean | St. John's (17.1274, −61.8468) | — | true |
+| 048 | BHR | Bahrain | Asia · Western Asia | Manama (26.2285, 50.5860) | — · SAU | true |
+| 052 | BRB | Barbados | Americas · Caribbean | Bridgetown (13.0975, −59.6167) | — | true |
+| 132 | CPV | Cabo Verde | Africa · Western Africa | Praia (14.9330, −23.5133) | — | true |
+| 174 | COM | Comoros | Africa · Eastern Africa | Moroni (−11.7172, 43.2473) | — | true |
+| 212 | DMA | Dominica | Americas · Caribbean | Roseau (15.3010, −61.3881) | — | true |
+| 296 | KIR | Kiribati | Oceania · Micronesia | South Tarawa (1.3290, 172.9790) | — | true |
+| 308 | GRD | Grenada | Americas · Caribbean | St. George's (12.0561, −61.7488) | — | true |
+| 344 | HKG | Hong Kong | Asia · Eastern Asia | Hong Kong (22.2793, 114.1628) | CHN · MAC | false |
+| 438 | LIE | Liechtenstein | Europe · Western Europe | Vaduz (47.1410, 9.5209) | AUT, CHE · — | false |
+| 446 | MAC | Macao | Asia · Eastern Asia | Macao (22.1987, 113.5439) | CHN · HKG | false |
+| 462 | MDV | Maldives (the) | Asia · Southern Asia | Malé (4.1755, 73.5093) | — | true |
+| 470 | MLT | Malta | Europe · Southern Europe | Valletta (35.8989, 14.5146) | — | true |
+| 480 | MUS | Mauritius | Africa · Eastern Africa | Port Louis (−20.1609, 57.5012) | — | true |
+| 492 | MCO | Monaco | Europe · Western Europe | Monaco (43.7384, 7.4246) | FRA · — | false |
+| 583 | FSM | Micronesia | Oceania · Micronesia | Palikir (6.9248, 158.1611) | — | true |
+| 584 | MHL | Marshall Islands (the) | Oceania · Micronesia | Majuro (7.0897, 171.3803) | — | true |
+| 659 | KNA | Saint Kitts and Nevis | Americas · Caribbean | Basseterre (17.3026, −62.7177) | — | true |
+| 662 | LCA | Saint Lucia | Americas · Caribbean | Castries (14.0101, −60.9875) | — | true |
+| 670 | VCT | Saint Vincent and the Grenadines | Americas · Caribbean | Kingstown (13.1600, −61.2248) | — | true |
+| 674 | SMR | San Marino | Europe · Southern Europe | San Marino (43.9356, 12.4473) | ITA · — | false |
+| 678 | STP | São Tomé and Príncipe | Africa · Middle Africa | São Tomé (0.3365, 6.7273) | — | true |
+| 690 | SYC | Seychelles | Africa · Eastern Africa | Victoria (−4.6191, 55.4513) | — | true |
+| 702 | SGP | Singapore | Asia · South-eastern Asia | Singapore (1.2903, 103.8520) | — · MYS | true |
+| 776 | TON | Tonga | Oceania · Polynesia | Nuku'alofa (−21.1394, −175.2049) | — | true |
+| 882 | WSM | Samoa | Oceania · Polynesia | Apia (−13.8333, −171.7667) | — | true |
+
+`THE_ISO3` gains MDV ("the Maldives") and MHL ("the Marshall Islands"), whose names are plurals like the Bahamas and the Philippines. Comoros and Seychelles take no article, as in UN usage.
+
+| iso3 | pop (2025) | areaKm2 | urbanPct | gdpPcUsd | govIndex | healthIndex | milIndex | gunsPer100 † | airPaxM | annual T °C ‡ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| AND | 82,904 | 470 | 88.9 | 54,300 | 0.82 | 0.66 | 0.05 | 30 | 0 | 11.1 |
+| ATG | 94,209 | 440 | 24.3 | 24,800 | 0.59 | 0.60 | 0.10 | 6.1 | 1.1 | 27.0 |
+| BHR | 1,600,366 | 800 | 100 | 30,600 | 0.56 | 0.60 | 0.45 | 4.5 | 8.2 | 27.5 |
+| BRB | 282,623 | 430 | 59.7 | 28,400 | 0.62 | 0.60 | 0.15 | 7.9 | 2.2 | 27.5 |
+| CPV | 527,326 | 4,030 | 77.6 | 5,800 | 0.61 | 0.50 | 0.12 | 5.0 | 2.6 | 24.2 |
+| COM | 882,847 | 1,861 | 33.9 | 2,060 | 0.20 | 0.30 | 0.10 | 0.8 | 0.3 | 25.1 |
+| DMA | 65,871 | 750 | 74.0 | 11,000 | 0.50 | 0.32 | 0.05 | 4.0 | 0.15 | 26.4 |
+| KIR | 136,488 | 810 | 63.4 | 2,560 | 0.40 | 0.30 | 0.03 | 0.5 | 0.06 | 28.5 |
+| GRD | 117,303 | 340 | 36.7 | 12,100 | 0.50 | 0.50 | 0.08 | 5.0 | 0.5 | 26.6 |
+| HKG | 7,498,900 | 1,110 | 100 | 57,000 | 0.85 | 0.88 § | 0.35 | 0.4 | 39.5 | 23.2 |
+| LIE | 41,024 | 160 | 14.6 | 220,000 | 0.85 | 0.85 § | 0.05 | 20 | 0 | 9.1 |
+| MAC | 685,900 | 33 | 100 | 75,900 | 0.75 | 0.85 § | 0.20 | 0.5 | 5.15 | 23.4 |
+| MDV | 529,676 | 300 | 42.5 | 14,600 | 0.40 | 0.41 | 0.15 | 1.3 | 5.0 | 29.7 |
+| MLT | 579,704 | 320 | 95.7 | 47,900 | 0.65 | 0.85 | 0.20 | 28.3 | 7.8 | 20.1 |
+| MUS | 1,243,741 | 2,010 | 39.0 | 13,000 | 0.70 | 0.48 | 0.15 | 3.5 | 3.6 | 22.6 |
+| MCO | 38,341 | 2.1 | 100 | 288,000 | 0.85 | 0.85 | 0.10 | 19 | 0 | 14.4 |
+| FSM | 113,683 | 700 | 22.5 | 4,410 | 0.45 | 0.30 | 0.03 | 0.4 | 0.1 | 26.9 |
+| MHL | 36,282 | 180 | 79.1 | 8,490 | 0.40 | 0.40 | 0.03 | 0.5 | 0.06 | 27.9 |
+| KNA | 46,922 | 260 | 31.9 | 25,200 | 0.63 | 0.66 | 0.08 | 4.5 | 0.5 | 26.8 |
+| LCA | 180,149 | 620 | 29.1 | 14,700 | 0.55 | 0.60 | 0.08 | 4.8 | 0.9 | 26.8 |
+| VCT | 99,924 | 390 | 48.0 | 12,600 | 0.52 | 0.50 | 0.08 | 6.0 | 0.25 | 26.4 |
+| SMR | 34,109 | 60 | 97.2 | 59,900 | 0.70 | 0.60 | 0.05 | 30 | 0 | 11.0 |
+| STP | 240,254 | 960 | 69.2 | 4,080 | 0.30 | 0.40 | 0.08 | 1.0 | 0.15 | 25.3 |
+| SYC | 122,730 | 460 | 45.5 | 19,400 | 0.65 | 0.56 | 0.10 | 3.5 | 1.0 | 26.6 |
+| SGP | 6,111,175 | 728 | 100 | 98,800 | 0.93 | 0.90 | 0.60 | 0.3 | 58.9 | 27.7 |
+| TON | 103,742 | 750 | 21.2 | 6,550 | 0.45 | 0.40 | 0.08 | 2.1 | 0.2 | 24.4 |
+| WSM | 219,306 | 2,840 | 17.5 | 5,870 | 0.51 | 0.38 | 0.05 | 1.3 | 0.4 | 27.3 |
+
+- † **Guns** are the designer's placeholders. D replaces each with the Small Arms Survey 2017 civilian-firearms annex estimate per 100 people (the source of the existing rows) and records the change. They move G (civilian firepower) only modestly.
+- ‡ The annual mean of `data/climate.json` (§11.5.6). `tempC` is set to it: the engine uses `tMonthly`, and `tempC` is only a fallback.
+- § No UHC value. Judged from comparable systems: Hong Kong and Macao like Singapore and Japan, Liechtenstein like Switzerland.
+- **Sources** (D records them in each row's `src`):
+  - pop: World Bank WDI SP.POP.TOTL 2025 (CC BY 4.0);
+  - areaKm2: WDI AG.SRF.TOTL.K2 2023, except Monaco (2.1 km², CIA World Factbook, public domain: WDI lists 75);
+  - urbanPct: WDI SP.URB.TOTL.IN.ZS 2025;
+  - gdpPcUsd: WDI NY.GDP.PCAP.CD, latest (unused by the engine);
+  - govIndex: WGI Government Effectiveness 2025, the governance score GOV_WGI_GE.SC, quantile-mapped onto the distribution of the 175 existing rows' govIndex (the existing rows track it with ρ 0.96);
+  - healthIndex: the UHC service coverage index 2021 (WHO / World Bank SH.UHC.SRVS.CV.XD), quantile-mapped the same way (ρ 0.91 with the existing rows);
+  - milIndex: the designer's judgment on the existing scale (Iceland 0.10, Vanuatu 0.08, Luxembourg 0.25, Cyprus 0.35). Singapore 0.6, a large conscript force for its size; Bahrain 0.45, the Bahrain Defence Force; Hong Kong 0.35, a large police force with a garrison but no forces of its own; the rest 0.03–0.20, police or small defence forces (most of these countries have no army);
+  - airPaxM: the sum of the country's airports (§11.5.3).
+- **Pop changes** affect no parent: the existing China, Malaysia and Saudi Arabia rows already exclude Hong Kong, Macao, Singapore and Bahrain. W0 rises by 21.7 million, to 8.129 billion.
+
+#### 11.5.3 Airports (D: `data/airports.json`)
+
+- **Re-keyed** (unchanged otherwise): SIN `458` → `702`, HKG `156` → `344`, BAH `682` → `048`.
+- **Parents' `airPaxM` lose them:** Malaysia 147 → 88.1, China 1,300 → 1,260.5, Saudi Arabia 120 → 111.8. That moves their daily international departures D_i accordingly (Malaysia's falls by 40%), and Singapore, Hong Kong and Bahrain fly on their own.
+- **New rows:** 2023 total passengers in millions, from each operator's or national statistics office's report. D cites each in a `src` field, which ZDATA drops, and replaces a figure that differs by more than 20%.
+
+| iata | name | city | key | lat, lon | paxM |
+|---|---|---|---|---|---|
+| MFM | Macau International | Macao | 446 | 22.1496, 113.5916 | 5.15 |
+| MLA | Malta International | Valletta | 470 | 35.8575, 14.4775 | 7.8 |
+| MLE | Velana International | Malé | 462 | 4.1918, 73.5291 | 5.0 |
+| MRU | Sir Seewoosagur Ramgoolam International | Port Louis | 480 | −20.4302, 57.6836 | 3.6 |
+| SID | Amílcar Cabral International | Sal | 132 | 16.7414, −22.9494 | 1.6 |
+| RAI | Nelson Mandela International | Praia | 132 | 14.9245, −23.4935 | 1.0 |
+| HAH | Prince Said Ibrahim International | Moroni | 174 | −11.5337, 43.2719 | 0.3 |
+| SEZ | Seychelles International | Victoria | 690 | −4.6743, 55.5218 | 1.0 |
+| TMS | São Tomé International | São Tomé | 678 | 0.3782, 6.7121 | 0.15 |
+| BGI | Grantley Adams International | Bridgetown | 052 | 13.0746, −59.4925 | 2.2 |
+| UVF | Hewanorra International | Vieux Fort | 662 | 13.7332, −60.9526 | 0.9 |
+| GND | Maurice Bishop International | St. George's | 308 | 12.0042, −61.7862 | 0.5 |
+| SVD | Argyle International | Kingstown | 670 | 13.1567, −61.1499 | 0.25 |
+| ANU | V. C. Bird International | St. John's | 028 | 17.1367, −61.7927 | 1.1 |
+| DOM | Douglas–Charles | Marigot | 212 | 15.5470, −61.3000 | 0.15 |
+| SKB | Robert L. Bradshaw International | Basseterre | 659 | 17.3112, −62.7187 | 0.5 |
+| APW | Faleolo International | Apia | 882 | −13.8300, −172.0083 | 0.4 |
+| TBU | Fuaʻamotu International | Nuku'alofa | 776 | −21.2412, −175.1496 | 0.2 |
+| TRW | Bonriki International | South Tarawa | 296 | 1.3816, 173.1471 | 0.06 |
+| PNI | Pohnpei International | Palikir | 583 | 6.9851, 158.2090 | 0.1 |
+| MAJ | Marshall Islands International | Majuro | 584 | 7.0648, 171.2720 | 0.06 |
+
+- Andorra, Liechtenstein, Monaco and San Marino have no airport and `airPaxM` 0 (Monaco's heliport is left out). They travel by land only, like Ukraine and Palestine.
+- `INTL_SHARE` gains no rows. The area formula gives about 1.0 for every small country, which overstates the international traffic of the Maldives and Cabo Verde by their domestic island flights; accepted.
+- The air network grows from 20,070 to 23,861 edges on the shipped data (23,873 on the F4 prototype). Building it still takes about 14 ms. Every point country with `airPaxM > 0` has inbound flights (Kiribati 6 partners, Tonga 26; Singapore 189).
+
+#### 11.5.4 Land borders and fixed links (D: `data/countries.json`, `tools/borders.mjs`)
+
+| Pair | Kind | Class | lenKm (World Factbook) | Why |
+|---|---|---|---|---|
+| CHN–HKG | land | normal | 33 | Immigration and customs control at every crossing (Lo Wu, Lok Ma Chau, Shenzhen Bay) |
+| CHN–MAC | land | normal | 3 | Immigration control (Gongbei, Hengqin) |
+| AND–ESP | land | normal | 63 | Andorra is outside Schengen and the EU customs union: customs posts |
+| AND–FRA | land | normal | 55 | The same (Pas de la Casa) |
+| FRA–MCO | land | **open** | 6 | No border controls (Franco-Monegasque treaties) |
+| ITA–SMR | land | **open** | 37 | No border controls (Italy–San Marino treaty, 1939) |
+| AUT–LIE | land | **open** | 34 | Schengen |
+| CHE–LIE | land | **open** | 41 | Schengen; customs union with Switzerland |
+| HKG–MAC | link | — | — | Hong Kong–Zhuhai–Macao Bridge (2018) and ferries |
+| MYS–SGP | link | — | — | Johor–Singapore Causeway (1924) and the Second Link (1998) |
+| BHR–SAU | link | — | — | King Fahd Causeway (1986) |
+
+**`tools/borders.mjs`** writes the 8 land pairs with the pairs (319 in all). Point pairs are taken from `data/countries.json` `landBorders`, so the tool does not depend on E's zdata change.
+- `popA`, `popB`. The point side is the population of the GeoNames places of 15,000+ assigned to the point country (any distance: none of these countries is more than about 50 km across). The other side is the population of the neighbour's places within 50 km of the point country's capital.
+- `lenKm` comes from `POINT_BORDERS`, a new curated constant: CIA World Factbook, "Land boundaries", public domain.
+- `elev80` is the elevation of the 0.5° cell that holds the point country's capital (`ghcncams_elev.i16`). `terrain` follows the existing formula; with the shipped grid it is 1.0 for all 8 (Andorra's cell is 1,358 m).
+- `cls` and `bloc`: the Schengen group already lists LIE, so AUT–LIE and CHE–LIE become open by the existing rule (43 Schengen pairs). A new open group, "Open by agreement", holds FRA–MCO and ITA–SMR. In all there are 53 open pairs (49 before) and 106 open directed edges.
+- `about` and `method` describe the point rule. `--check` stays byte-exact.
+
+#### 11.5.5 Couplings: adding small countries changes no existing edge (E)
+
+Measured on the prototype, adding 8 point pairs and 3 links to the package-1/2 land rules shifted every land coupling in the world. The edges were stable, but the normalisers were not:
+- `borderScale` (the geometric median of estB/B) moved, because estB = reach·pop/deg changed with the degree of France, China, Spain and others;
+- `proxyK` and `zLenNorm` moved with it;
+- the Channel Tunnel's link share (reach/deg) fell, because France's degree grew.
+
+The engine therefore uses three rules:
+1. **Polygon degree.** For a polygon country, `deg_i` in the reach estimate and in the link share counts only its land and link edges to other polygon countries. For a point country, it counts all its edges.
+2. **`borderScale`, `proxyK` and `zLenNorm`** are computed over edges between two polygon countries only. Point edges use them but do not set them.
+3. **Point edges** follow the existing rules with those values. A land pair uses the measured B, and the point side is capped at the point country's population, so in practice every person in a small country lives near its border. A link uses reach/deg, and reach is 1 for every point country.
+
+**Result (prototype):**
+- All 634 land and link edges between polygon countries are identical to v4: `borderScale` 11.258, `proxyK` 5.378e-3 and `zLenNorm` 0.6914 are unchanged.
+- The new per-person bitten shares are:
+
+  | Edge | Share | Reverse |
+  |---|---|---|
+  | Singapore → Malaysia (link) | 1.0 | 0.31 |
+  | Hong Kong → China (land) | 1.0 | 0.0053 |
+  | Macao → China (land) | 1.0 | 0.00049 |
+  | Hong Kong ↔ Macao (link) | 0.5 | 0.5 |
+  | Bahrain → Saudi Arabia (link) | 1.0 | 0.052 |
+  | Andorra → France and Spain | 1.0 | — |
+  | Monaco → France, Liechtenstein → Austria and Switzerland, San Marino → Italy (open ×2) | 2.0 | — |
+
+- Zombie length factors are 0.25–0.39 (borders of 3–63 km).
+- **Known limit:** Hong Kong–Shenzhen and Singapore–Johor are far busier than this proxy (official counts run to hundreds of thousands of crossings a day). As BTS volume pairs they would make Hong Kong and Macao part of China's epidemic within days. That refinement is left to a later package.
+
+#### 11.5.6 Climate (D: `tools/climate/build.mjs`, `data/climate.json`)
+
+- `FOLD` becomes `{GF: "FRA"}`: GeoNames places in HK, MO, SG and BH now count for their own countries.
+- A point country never uses the polygon fallback, since it has no polygon. With no usable place, it takes its capital's cell within 3°, else the NCEP R1 reanalysis point at its capital.
+- **Prototype:** 26 of the 27 have usable places; Samoa uses its capital (cell 2.7° away). The annual means are in the table above.
+- China's, Malaysia's and Saudi Arabia's monthly normals move by at most 0.1 °C.
+- `node tools/climate/build.mjs` rebuilds the file, and `validate.mjs` must still pass.
+
+#### 11.5.7 ZDATA version 4 (E: `tools/zdata.mjs`) and `createWorld`
+
+**Order.** Geometry *i* stays country index *i* (0–176). The rows with `point: true` follow, sorted by key, as indices 177–203: AND, ATG, BHR, BRB, CPV, COM, DMA, KIR, GRD, HKG, LIE, MAC, MDV, MLT, MUS, MCO, FSM, MHL, KNA, LCA, VCT, SMR, STP, SYC, SGP, TON, WSM, in the key order of the table in §11.5.2.
+- A `point` row whose key has a geometry throws.
+- A row with neither a geometry nor `point: true` is still warned about and ignored.
+
+**Steps (changes to §4.1):**
+- 3. Point rows get the same fields as other rows, with `shortName = name` and `point: true`; `src` and `landBorders` are dropped.
+- 4. A point country's neighbours are its `landBorders`, which must be inhabited keys. They are symmetrised into the other side's list and sorted by index.
+- 5. Links: unchanged, and they include point rows' `extraLinks`.
+- 6. A point country's centroid is `[capital.lon, capital.lat]`, rounded to 3 decimals.
+- 10. The point pairs pass through like any land pair.
+- **11 (new).** `sea`, from `data/sea.json` (§11.4.1).
+- **12.** Return `{version: 4, topo, countries, airports, borders, closedBorders, sea, builtAt}`. The topo is unchanged: 177 geometries.
+- Older ZDATA versions (1, 2 and 3) still load: no point rows, and no sea list.
+- **New export** `zdataHash(zdata)`: the sha256 (hex) of `JSON.stringify` of the ZDATA object with `builtAt` left out. The harness stores it in its JSON, and `build.mjs` compares it (§11.10.2).
+
+**`createWorld`:**
+- `world.point` is a Uint8Array set from `countries[i].point === true`.
+- `world.ruleCount` is the number of inhabited countries that are not point countries: 175.
+- A point country must have a capital with a finite lat and lon; it throws otherwise.
+- Everything else works on any n. `world.n` is 204, `inhabitedCount` 202 and `ruleCount` 175.
+
+#### 11.5.8 The world-falls rule and every count
+
+- **Rule.** `fell` when world humans are below `WORLD_FELL_HUMANS`·W0, or when the fallen countries **that are not point countries** reach `WORLD_FELL_COUNTRIES`·`ruleCount` (0.5 × 175: 88, as today). `WORLD_FELL_COUNTRIES` is unchanged.
+- **Why.** This keeps v4's world-falls threshold on v4's set of countries: a map-coverage rule, not a size rule. Small countries fall fast: they are dense, all urban and have small containment capacity. Counting them would end Sprinter worlds earlier for reasons of map coverage, not dynamics. The roadmap also said to exclude very small countries. The mapped fallen count in the tail runs is 112 by day 730 (F4 111.5; keep ≥ 95), out of 124 fallen countries in all.
+- **Counts compared with v4 use the mapped set too** (amendment 14, §11.14), so their meaning and margins do not drift with the small countries:
+  - §3.1's first frame ("8–16 countries reached") and `pick-demo` count mapped countries;
+  - the Lurker band's "median reached ≥ 120" counts mapped countries (F4: 174 of 175; all countries 196 of 202);
+  - the README and the harness report the demo's and the tail's counts as "all · mapped" (F4 demo, fallen by day 120: 101 · 90; v4: 88).
+- **Engine.**
+  - `history.fallenRule` is the fallen count that the rule uses; `history.fallen` still counts every country.
+  - `outcome.summary` gains `countriesFallenRule`, `countriesReachedRule` (reached countries that are not point countries) and `ruleCount`. `countriesFallen` and `countriesReached` count every country, and `inhabited` is 202.
+  - `runHeadless` results gain `countriesReachedRule` and `countriesFallenRule`.
+  - `fastestFall` is now taken over countries of 1M+ people, like `holdout`, so a 34,000-person San Marino does not take it every run. Singapore, Hong Kong, Bahrain and Mauritius still qualify.
+- **Rankings** (U). Every ranking of shares uses the same 1M+ rule: the end card's toughest holdout and fastest fall (engine), and the leaderboard's "Hardest hit" and "Holding out" tabs (app). Tiny dense states (Monaco, San Marino, Andorra, Liechtenstein, Macao) would otherwise crowd the top 8; small polygons such as Iceland leave the board too, consistently with the end card. The board's footer says so (§11.10.1).
+- **Words** (U; the same everywhere):
+
+  | Where | Text |
+  |---|---|
+  | Standfirst | "A fictional zombie virus, simulated across {inhabitedCount} countries." The number is written at runtime into `<span id="standfirst-n">`. |
+  | Tile "Countries fallen" | value `{fallenRule} / {ruleCount}`; the strip has `ruleCount` cells and its tick at `ceil(0.5·ruleCount)`; sub-line "{reached} of {inhabitedCount} reached · world falls at {88} of {175}", plus " · {k} small fallen" when k > 0 small countries have fallen. Title attribute: "{fallenRule} of the {175} countries drawn as shapes have fallen; the world falls at {88}. The {27} small countries drawn as dots don't count towards it." |
+  | End card subtitle (countries rule) | "Half the countries on the map ({fallenRule} of {ruleCount}) are gone. …" (was "Half the world's nations"). The rest is unchanged, and "still hold out in N countries" counts every standing country. |
+  | End card stats | "Countries fallen: {fallenRule} of the {ruleCount} on the map, and {k} of {27} small countries". |
+  | Legend | "● Small country (too small to draw)". |
+  | Leaderboard footer | "{reached} countries reached · ranking countries of 1M+ people" (Hardest hit); "{untouched} countries untouched · ranking countries of 1M+ people" (Holding out). |
+  | Explainer, help | §11.10.2. |
+
+  "Mapped countries" (or "the countries drawn as shapes", "on the map") means the 175; "small countries" the 27 dots. The words "larger countries" appear nowhere in the app or the guide.
+
+#### 11.5.9 Scenario codes
+
+- `PARAM_META` is unchanged (14 entries), so `encode` still writes Z2 and `decode` reads Z1 and Z2. No version bump.
+- Point countries have unique iso3 codes, so `Z2-SGP-…` is a valid code. An old engine rejects it (unknown iso3), which is correct.
+- As after every package, a code replays on the new engine and its run differs from before.
+
+#### 11.5.10 Prototype evidence (F3; F4 where stated)
+
+- **COVID full-set ranks**, simulated (real): Singapore 23 (9), Hong Kong 4 (10), Macao 24 (6), Malaysia 19 (12), Bahrain 67 (37), Malta 85 (93). F4: the same except Bahrain 65 and Malta 88. Singapore was a top-10 COVID country, but the gravity network gives it only its airport's share of China's traffic; on v4 the merged Malaysia ranked 10 (7).
+- **Small countries alone**, on the v4 engine rules, move no band by more than one run in 30:
+  - Shambler contained 8 → 7 of 30;
+  - Sprinter's fall day 110 → 111;
+  - Lurker reaches 195.5 countries (of 202; F4: 196 in all, 174 of the 175 mapped);
+  - Revenant HLnc 0.466 → 0.474;
+  - New Zealand by day 180: 1 of 10 (1 of 60).
+- **Perf** with all of F3 (Node, full history, median of 5): Shambler 101, Sprinter 27, Lurker 135, Revenant 78 ms.
+
+### 11.6 Daily step order (replaces §10.5 where it differs)
+
+1. `day += 1`.
+2. Temperature, readiness, behaviour: unchanged.
+3. **Policy**, per inhabited country in index order:
+   - 0★ denial: the planned announcement or a leak (§11.3.4);
+   - 1 detection, then the delay draw;
+   - 2 the global alert event;
+   - 3–4★ airports and borders on announced triggers;
+   - 5★ martial law, forcing the announcement;
+   - 6★ collapse, forcing the announcement, then `collapse` and `exodus`;
+   - 7 rebuild;
+   - 8★ flags with DENYING (set exactly while DETECTED, unannounced and with a planned day).
+   - Then cordons★, which need the announcement.
+4. **Local dynamics:** unchanged.
+5. **Travel**, per source in index order:
+   - air: `watch`★ includes denying countries, and still-bitten arrivals are tallied into `_impA` and `_impEdge`;
+   - land, then links: unchanged;
+   - ★sea, accumulating `seaFlowE` (the exodus share when the source's government is down; edges with share 0 draw nothing).
+6. **Status sweep**, each part over the countries in index order and finished before the next starts:
+   - arrivals, including by sea; a reinfection of a never-announced country restarts the announcement (and sets DENYING when it plans a delay);
+   - zombie-flight notices, plus leaks by flight into countries denying now, including a denial restarted by today's arrivals;
+   - ★imported-case checks;
+   - cleared and fizzled (a country cleared while denying gets "never admitted", and loses the DENYING bit); fallen (a denying country is forced to announce first), each followed by its `hideout`;
+   - `reemerged`, `fear`, `learned`, episode ends: unchanged.
+7. **Bookkeeping:** the history rows (★`announced`, `denying`, `fallenRule`), `milestone`, `hiding`, `crossover`, then the outcome check with ★the rule-set count.
+
+Invariants (§2.11) are unchanged in form, plus the DENYING invariant (§11.3.2). Sea moves only E1 and E2, so mass is conserved. In F3, with every preset from Brazil and India, run on to day 730, there were 0 violations. In F4, over 4 presets × Brazil, India and Nigeria × seeds 1–3, there were no negative compartments and no DENYING mismatch.
+
+### 11.7 API changes (exact list for E; D and U read these)
+
+| Item | Change |
+|---|---|
+| `ZSim.VERSION` | `"3"` |
+| `ZSim.CONSTANTS` | New: `ANN_MEAN 20`, `LEAK_BASE 0.02`, `COVERUP_DAYS 21`, `IMPORT_P 0.3`, `IMPORT_PRE 0.3`, `SEA_FERRY_VOL 2000`, `SEA_BOAT_VOL 200`, `SEA_EXODUS 10`. **Moved from literals into `CONSTANTS`** (values unchanged, so P3-0 still holds; checked on the prototype: 24 runs identical): `CROWD_MIN 0.5` and `CROWD_MAX 1.8` (the clamp of the crowding factor `c_i` in `createWorld`; `C_MAX = CROWD_MAX · 1.15`), `ROT_REF_C 15`, `ROT_STEP_C 10` and `ROT_FLOOR_C -10` (`mu = ln2/halfLife · 2^((max(T, ROT_FLOOR_C) − ROT_REF_C)/ROT_STEP_C)`, in local dynamics and in `explain`), `LOCK_RESP_MULT 1.5` (martial law's multiplier on isolation κ and capture σ, in both places). Unchanged: everything else, including `WORLD_FELL_COUNTRIES` 0.5, which now applies to `world.ruleCount`. |
+| `ZSim.FLAG` | Adds `DENYING: 16` |
+| `ZSim.VIA` | `["none","origin","air","land","link","sea"]` |
+| `ZSim.STATUS`, `STATUS_LABEL`, `PARAM_META`, `PRESETS`, `DEMO` | Unchanged. `DEMO` keeps seed 441 if it still meets §3.1 and the preferences (§11.9.4). |
+| `ZSim.DEFAULT_PARAMS` | Adds the hidden hooks `denial: true`, `imports: true`, `sea: true` (not in META or codes; `clampParams` makes each `x !== false`) |
+| `encode` / `decode` | Unchanged format (Z2 written, Z1 and Z2 read); point countries are valid patient zeros |
+| `world` | Adds `point` (Uint8Array), `ruleCount`, `seaFrom`, `seaTo`, `seaKind` (0 ferry, 1 boat), `seaRoute` (index into `zdata.sea`), `seaVol` (persons a day in the edge's direction; 0 on a boat route's undocumented direction), `seaShareE`, `seaExShareE` (§11.4.3). `n` 204, `inhabitedCount` 202 with the shipped data. The other world fields are unchanged, and their values for edges between polygon countries are identical to v4 (§11.5.5). |
+| `sim.state` | Adds `announceDay` (Int16Array, -1) |
+| `sim.state.flags` / `hist.flags` | Can carry `FLAG.DENYING`, exactly when `status === DETECTED && announceDay < 0 && _annAt ≥ 0` (§11.3.2) |
+| `sim.seaFlowE` | Float64Array(seaFrom[n]), cumulative bitten persons per sea edge |
+| `sim.history` | Adds `announced`, `denying`, `fallenRule` |
+| `sim.flights` records | `mode` may be `"sea"`; every record gains `route` (the sea route index, else -1) |
+| `sim.explain(key)` | Adds `announce: {detectDay, announceDay, denying, plannedDay, leak}` |
+| `outcome.summary` | Adds `countriesFallenRule`, `countriesReachedRule`, `ruleCount`. `fastestFall` is now over countries of 1M+ people. |
+| `runHeadless(...)` result | Adds `countriesReachedRule`, `countriesFallenRule` |
+| Events | New: `coverup`, `exodus`. `detected` gains variant texts and `data.imported`, `denied`, `leak`, `forced`, `from`. `arrival` gains `via: "sea"` and `data.route`. `cleared` gains the never-admitted variant (`data.denied`). |
+| Private, copied by `clone()` | `_annAt` Int16Array(n), `_orng` Uint32Array(n). Scratch: `_impA`, `_impEdge`. No new per-country state lives outside a top-level typed array. |
+| ZDATA | `version: 4`; countries may carry `point: true`; new top-level `sea: [{a, b, kind, name, vol: [ab, ba], portA, portB}]` |
+| `tools/zdata.mjs` | New export `zdataHash(zdata)` (§11.5.7) |
+
+### 11.8 Harness additions (`tools/realism.mjs`, D)
+
+The harness stays engine-agnostic and detects each new feature:
+- announcements: `!!probe.state.announceDay`;
+- sea routes: `!!world.seaFrom`;
+- small countries: `!!world.point`;
+- hooks: `'denial' in ZSim.DEFAULT_PARAMS`.
+
+Without a feature, its rows print "n/a".
+
+**CLI.**
+- `METRICS`, the default list, gains `denial`, `sea`, `islands`, `micro` and `observe`. **`heldout` is not in it.** It is in `HELD_OUT_METRICS = ["heldout"]`, and `ALL_METRICS = [...METRICS, ...HELD_OUT_METRICS]`. Held-out rows run only with:
+  - `--heldout` (adds them to whatever else runs);
+  - `--only heldout` (`--only` accepts every name in `ALL_METRICS`);
+  - `--ladder`.
+- `loadReferences` reads the COVID, H1N1 and climate references only. `loadHeldOut` is called only when held-out rows are wanted, so a default run never opens the held-out files (§11.2.1; the guard of test D-6 proves it).
+- `--baseline-v4` runs `tools/baseline-v4/sim.js` with `tools/baseline-v4/zdata.json`.
+- `--ladder` prints the COVID, H1N1 and held-out rows on four stages:
+  1. `--baseline-v4`;
+  2. the current engine and ZDATA with `{sea: false, denial: false, imports: false}` ("+ small countries");
+  3. `{denial: false, imports: false}` ("+ sea routes");
+  4. the current engine as it is ("+ announcements").
+  - Stages 3 and 4 must agree on these rows: the instrument has responses off. A difference is a bug.
+  - With `--json`, it writes `{stages: [{name, rows}], generatedAt, frozen}`. `frozen` is `{files: {path: sha256}, zdataSha256, simSha256}`: the sha256 of `data/countries.json`, `data/airports.json`, `data/borders.json`, `data/climate.json`, `data/sea.json`, `data/countries-110m.json` and the four arrival references, and of the ZDATA (`zdataHash`) and `src/sim.js` measured.
+- `--compare before.json after.json` gives Δ for every row both files have; arrival rows get the two-stage paired interval (§11.2.5). Held-out rows are shown only with `--heldout`.
+- Every JSON the harness writes records `engine.simSha256` (the sha256 of the engine file's bytes), `engine.zdataSha256` (`zdataHash` of the ZDATA used) and `options.heldout` (whether held-out rows were computed).
+- Counts scale with `--seeds` through `cap()` as today. The island rows use fixed seed counts, because they mirror §7 tests.
+
+**Rows.** "map" and "full" are the sets of §11.2.5. Every arrival-order row stores `keys`, `sim`, `simSeeds`, `real`, `ci90`, `rhoDist`, `ciDist`, `rhoPax` and `ciPax` in its JSON.
+
+| Row id | Definition | Target |
+|---|---|---|
+| `covid.rho`, `h1n1.rho` | Map set (unchanged on v4); display `ρ [5–95%] (n)` | ≥ 0.70 |
+| `covid.full`, `h1n1.full` | Full set (= map on v4, shown "(= map set)") | ≥ 0.70 |
+| `covid.baseDist`, `covid.basePax`, `h1n1.baseDist`, `h1n1.basePax` | Naive baselines on the map set, with intervals | report |
+| `covid.rhoMedianDay`, `.rhoPerSeed`, `.top20`, `.reached` | As today, on the map set | report |
+| `heldout.sarsMap`, `heldout.sarsFull`, `heldout.sarsHK`, `heldout.mpoxMap`, `heldout.mpoxFull`, `heldout.mpoxNGA` | §11.2.5; only with `--heldout`, `--only heldout` or `--ladder` | **HELD-OUT (report only)**: never PASS or FAIL, not in the pass count, `heldOut: true` |
+| `denial.lagGov` | Shambler and Lurker, §7 set: mean days from detection to announcement by govIndex tercile (terciles of the inhabited countries' govIndex), low · mid · high | design check: low > high for both strains |
+| `denial.lagRegion` | Shambler: median days from arrival to announcement by region, beside the detection lag | report |
+| `denial.causes` | Per run (Shambler), from the `detected` events' data: prompt, after a delay, leak, leak by flight, forced (lockdown, collapse, fallen), flight, imported; plus cleared while never admitted | report |
+| `denial.coverups` | `coverup` events per run (median), and the share of delays of 3 days or more that ended in a leak | report |
+| `denial.alert` | Median global-alert day for Shambler, Sprinter and Lurker (§7 set) | report |
+| `denial.flag` | Over the §7 Shambler set: country-days where the DENYING bit disagrees with its definition (§11.3.2) | data plumbing: 0 |
+| `sea.firstBySea` | Shambler and Revenant, §7 set: countries first reached by sea / all first arrivals | report |
+| `sea.exodus` | Sprinter and Revenant, §7 set: the share of bitten sea movers who left a state whose government was down (from daily `seaFlowE` increments) | report |
+| `sea.reach` | Flights off (empty air list), Revenant, 16 seeds, 365 days: the 12 pairs of §11.4.5, each as reached / reached by sea | report |
+| `islands.nz` | Shambler from Brazil, seeds 1–10: New Zealand by day 180, and Paraguay by day 180 | ≤ 2 and ≥ 6 |
+| `islands.nz60` | The same, seeds 1–60 | report |
+| `islands.origin` | Shambler, `maxDays` 200, 20 seeds: Iceland contained, Nigeria contained | ≥ 10 and ≤ 2 |
+| `micro.rule` | `world.ruleCount` · world-falls count · `inhabitedCount` · point count | data plumbing: 175 · 88 · (any) · (any) |
+| `micro.ranks` | COVID full set: the simulated and real ranks of SGP, HKG, MAC, BHR, MLT | report |
+| `micro.fallen` | Tail runs: small countries fallen by day 730 (median) | report |
+| `observe.covid`, `observe.h1n1` | The instrument with `responses: true`, Lax, `cap(20)` seeds, map set: ρ of first arrival · detection · announcement (`detectDay` where there is no `announceDay`) | report |
+| `personalities.lurker` | "reached" now counts mapped countries (`countriesReachedRule`, else `countriesReached` on older engines) | unchanged: reached ≥ 120, contained ≤ 25% |
+| `demo.frame`, `demo.fallen120` | The first frame's "countries reached" counts mapped countries; `demo.fallen120` is shown as all · mapped (the target, ≥ 6, applies to all) | unchanged |
+| `tail.fallenN` | Shown as all fallen · fallen mapped countries (the rule set) | keep the mapped count ≥ 95 (display, as before) |
+| `waves.*` | Unchanged | report only (decided, §11.12) |
+
+The harness now has 29 rows with a PASS or FAIL target: the 22 of package 2, plus `covid.full`, `h1n1.full`, `denial.lagGov`, `denial.flag`, `islands.nz`, `islands.origin` and `micro.rule`. A row with two checks passes only when both hold.
+
+**The guard** (`tools/heldout-guard.mjs`, D). A module for `node --import`: it wraps `fs.readFileSync`, `fs.readFile`, `fs.promises.readFile`, `fs.openSync`, `fs.open` and `fs.createReadStream` so that any path matching `/data[\\/]reference[\\/](sars-2003|mpox-2022)/` throws `Error("heldout-guard: <path> is a held-out reference")`, then calls `module.syncBuiltinESMExports()` so later ESM imports of `node:fs` see the wrapped functions. It exports nothing. Usage: `node --import ./tools/heldout-guard.mjs tools/calibrate.mjs --quick`. *Final review (issue 1):* the guard resolves each path (against the working directory, then through symbolic links) before matching, and also refuses the harness outputs that store held-out rows (`tools/realism-v4-full.json`, `tools/heldout-ladder.json`, `tools/realism-v<N>.json` for N ≥ 5, which then throw `"… holds held-out rows"`) and any `.json`, `.html` or `.htm` file whose bytes carry `"heldOut": true`. Test D-6f covers a `..` path, a symbolic link, a copy of a held-out row, the harness outputs and the built page.
+
+**Files.**
+- `tools/realism-v4-full.json`: `--baseline-v4 --heldout --seeds 40`, every metric. It is the "before" of package 3, written first.
+- `tools/realism-v5.json`: the calibrated engine, `--heldout --seeds 40`.
+- `tools/heldout-ladder.json`: `--ladder --json`.
+
+`test/realism.test.mjs` adds tests D-6 to D-8 (§11.11).
+
+### 11.9 Calibration (E, with D's harness)
+
+#### 11.9.1 Result on the prototype, one part at a time (§7 set; † fall-based, as in §10)
+
+| Configuration | Shambler contained · HLnc | Sprinter fell · day † · HL | Lurker reached · contained | Revenant fell † · HLnc | NZ by 180 · Iceland | Tail: Brazil · world · big fallen · fallen (mapped) | Demo fall day |
+|---|---|---|---|---|---|---|---|
+| v4 | 8/30 · 0.784 | 30/30 · 110 · 0.353 | 174 · 0 | 28/30 · 0.466 | 0/10 · 16/20 | 1.93% · 29.1% · 2.40% · 110.5 | 106 |
+| + small countries | 7/30 · 0.778 | 30/30 · 111 · 0.359 | 195.5 · 0 | 27/30 · 0.474 | 1/10 · 16/20 | 1.93% · 29.0% · 2.40% · 121.5 (111) | 110 |
+| + sea routes | 5/30 · 0.779 | 30/30 · 109 · 0.355 | 195.5 · 0 | 27/30 · 0.471 | 1/10 · 16/20 | 1.93% · 28.7% · 2.36% · 124 (111.5) | 111 |
+| + announcements and imports (F3) | 6/30 · 0.777 | 30/30 · 106 · 0.364 | 196 · 0 | 27/30 · 0.466 | 0/10 · 17/20 | 1.93% · 28.6% · 2.41% · 124 (112) | 106 |
+| **Final design (F4)** | **6/30 · 0.777** | **30/30 · 106 · 0.363** | **196 (174 mapped) · 0** | **27/30 · 0.466** | **0/10 · 17/20** | **1.93% · 28.7% · 2.41% · 124 (111.5)** | **106** |
+| On the v4 data, F4's sea list only | 8/30 · 0.779 | 30/30 · 108 · 0.356 | 174 · 0 | 28/30 · 0.469 | 0/10 · 15/20 | — | 105 |
+| On the v4 data, sea only | 8/30 · 0.782 | 30/30 · 107 · 0.359 | 174 · 0 | 28/30 · 0.467 | 0/10 · 15/20 | 1.93% · 29.0% · 2.37% · 111.5 | 104 |
+| On the v4 data, delays only | 7/30 · 0.782 | 30/30 · 106.5 · 0.360 | 174 · 0 | 28/30 · 0.464 | 0/10 · 16/20 | 1.93% · 29.1% · 2.32% · 111 | 103 |
+| On the v4 data, imports only | 7/30 · 0.783 | 30/30 · 110 · 0.353 | 174 · 0 | 28/30 · 0.472 | 0/10 · 16/20 | 1.93% · 29.1% · 2.40% · 110.5 | 106 |
+| Bands | ≥ 10%, fell ≤ 10% · ≥ 0.65 | ≥ 60% · ≤ 220 | ≥ 120 · ≤ 25% | ≥ 40% · ≤ 0.5 | ≤ 2 · ≥ 10 | 1–5% · 20–35% · 1–5% · keep ≥ 95 | 100–130 |
+
+**Over 200 more runs** (seeds 7–46 × 5 patient zeros), F3 and F4 against v4:
+
+| Strain | F3 | F4 | v4 |
+|---|---|---|---|
+| Shambler | contained 23.0%, HLnc 0.781 | 23.5%, 0.779 | 28.0%, 0.781 |
+| Sprinter | fell 98.5% on day 105 | 98.5%, day 105 | 98.5%, day 110 |
+| Lurker | contained 1.0% | 1.0% | 1.5% |
+| Revenant | fell 86.0%, HLnc 0.471 | 86.5%, 0.470 | 88.0%, 0.471 |
+
+**Islands:** New Zealand by day 180 in 1 of 60 runs (v4 1/60; F4 1/60); Iceland contained 49/60 (v4 43/60; F4 49/60).
+
+**Other tests and targets, F3 (F4 within 0.004 on every lever):**
+- §7 test 8 (levers): military ×0.5 → ×2 gives humans left 0.662 → 0.982 (F4 0.978); Lax → Fortress 0.769 → 0.808 (F4 0.768 → 0.809); surveillance ×4 contains as many as ×0.25.
+- DMZ 0/16 (North Korea reached in 5); India → China, flights off, 0/16. F4 the same.
+- Climate: CHN, MYS and SAU move by ≤ 0.1 °C. Bitten after a ~1000 km flight: unchanged law.
+- US land ratio: 3.94 (the polygon couplings are identical).
+
+**No constant changed in calibration.** The design values pass everything, so the smallest change is none. No preset value changed either. The review's changes (F4) were checked on the same set and pass everything too.
+
+#### 11.9.2 Tunable constants, effects and sensitivity
+
+These were measured with all of F3 on, before the coupling isolation of §11.5.5 (which moved no band by more than one run in 30); each varies one value from F3. The new constants are tuned in this order and only these; existing constants and presets stay.
+
+| Constant | Raising it… | Sensitivity (Shambler contained · HLnc; Sprinter day; Revenant HLnc; demo fall day; other) |
+|---|---|---|
+| `ANN_MEAN` (20) | Later announcements: later alert and closures, slightly more spread | 10: 6/30 · 0.777; 107; 0.474; 103; leaks 12%, low-tercile lag 4.5 d, alert day 16.5. 30: 6/30 · 0.780; 106; 0.468; 107; leaks 32%, lag 9.4 d. 40: 6/30 · 0.777; 106.5; 0.463; 110; leaks 39%, lag 10.5 d; NZ 1/10. |
+| `LEAK_BASE` (0.02) | Shorter cover-ups, more leak stories | 0.005: 7/30 · 0.778; 107; 0.469; 109; leaks 8%, lag 9.3 d. 0.05: 6/30 · 0.778; 107; 0.466; 105; leaks 47%, lag 5.5 d. |
+| `IMPORT_P` (0.3) | Earlier detection where health is good; a little more containment | 0.1: 6/30 · 0.779; 107; 0.467; 7 imported per run; detection lag 12 d. 0.6: 5/30 · 0.779; 107; 0.474; 32 imported per run; lag 7 d. |
+| `IMPORT_PRE` (0.3) | Imports caught before the alert | Not swept. It acts only before the alert, so it is weaker than `IMPORT_P`. |
+| `SEA_FERRY_VOL`, `SEA_BOAT_VOL` (2,000 and 200) | More sea arrivals on the routes without a published count (21 ferries after the final review, 22 before; the two Comoros boat routes); `SEA_BOAT_VOL` also sets the exodus floor | ×3 both (F3, every route flat): 7/30 · 0.778; 106; 0.473; Iceland 17/20. Sourced `vol` values are data, not knobs: they are never tuned. |
+| `SEA_EXODUS` (10) | Bigger boat exodus from collapsed states | 30: 6/30 · 0.780; 106.5; 0.469. |
+| `COVERUP_DAYS` (21) | Fewer `coverup` dispatches; no effect on dynamics | 3 → about 60 per run; 21 → 3–6 |
+
+**If a check fails** (none did in the prototype):
+1. **Shambler contained < 10%:** lower the flat stand-ins `SEA_FERRY_VOL` and `SEA_BOAT_VOL` (sourced volumes are data and are never tuned), then `ANN_MEAN` (not below 10).
+2. **Revenant HLnc > 0.5:** lower `IMPORT_P` (imports and small countries both raise it slightly).
+3. **The demo falls before day 100:** lower `ANN_MEAN`, or re-pick the seed (§11.9.4).
+4. **New Zealand by day 180 > 2 of 10:** no sea knob applies (no route touches it). Report to the designer, since the cause would be the small countries' air links.
+5. **Iceland contained < 10 of 20:** lower the flat stand-ins, as in item 1.
+6. **COVID or H1N1 full set < 0.70:** report it. Do not tune: the full set is new, and dropping or reshaping small countries to raise it would be fitting the reference. The package then ships with the failure documented in the README and the guide (the row shows FAIL), and the decision goes to the user. That is the one acceptance criterion a builder may not fix.
+7. **The held-out rows** play no part in any of this (§11.2.1).
+
+Record each change, with its reason and the `--compare` rows, in the comment at the top of `src/sim.js` and in the README.
+
+#### 11.9.3 Acceptance
+
+1. Every §7 test, with the bands unchanged.
+2. Every package-1 and package-2 target:
+   - COVID and H1N1 ρ ≥ 0.70 on the map sets and the full sets (a full-set failure is handled by §11.9.2 item 6);
+   - DMZ ≤ 2/16 and India → China ≤ 2/16;
+   - Russia and Canada annual mean > 0 °C;
+   - bitten after about 1000 km < 1%;
+   - the tail targets, with the rule-set fallen count kept ≥ 95;
+   - the US land ratio 1.97–7.88.
+3. The new targets: `denial.lagGov`, `denial.flag`, `islands.nz`, `islands.origin`, `micro.rule`.
+4. P3-0: identity with v4 when the hooks are off.
+5. The demo: the §3.1 first frame and a fall within days 100–130.
+6. Perf < 250 ms; page < 2 MB.
+7. The held-out rows reported at every stage of the ladder. They have no criterion.
+8. The shipped page's `window.ZREALISM.stale` is `false`: its scores were measured on the shipped engine and ZDATA (§11.10.2).
+9. Held-out hygiene: test D-6 passes (the guard, the data hashes) and the exposure log covers every file that holds held-out rows.
+
+**Thin margins**, to check first after any change:
+- Revenant HLnc ≤ 0.5: 0.466 on the §7 set, 0.471 over 200 runs;
+- Shambler containment ≥ 10%: 20% on the §7 set, 23% over 200 runs;
+- the demo's fall day: 106, and delays alone gave 103;
+- New Zealand by day 180: 0/10, 1/60.
+- H1N1 ρ now has more margin (0.735, was 0.712).
+
+#### 11.9.4 Demo
+
+- Seed 441 on F3 still meets §3.1 and the preferences. Its day-20 frame has 16 countries reached in 4 regions, 12 detected, and air arrivals on 4 continents outside South America (India, Thailand, China, Ethiopia, Russia and the United States); 100 countries have fallen by day 120, and it falls on day 106. Thailand still gets a zombie flight on day 15.
+- **F4:** the same frame (16 reached, all 16 of them mapped countries; 12 detected); 101 · 90 fallen by day 120 (all · mapped); it falls on day 106.
+- `pick-demo` now ranks seeds 27, 337 and 206 above it (F3: 464 of seeds 1–500 meet §3.1, 419 the preferences).
+- **Keep 441** if the built engine confirms it, to avoid churn in the smoke tests and the README. Re-pick with `tools/pick-demo.mjs` only if it fails, and update §3.1, the sim.js header and the smoke texts then.
+- `pick-demo` counts **mapped** countries in "8–16 countries reached" (§11.5.8), so a small country reached early neither helps nor breaks the frame; the dots are tinted all the same. Seed 441's frame sits on the upper bound (16), as it did on v4. Small countries reached early no longer count, but a change to their data can still change which mapped countries are reached, so the frame is re-checked once D's data lands.
+- `node tools/pick-demo.mjs 3` scans seeds 1–3 only; test D-6 uses it.
+- **Built engine, shipped data: seed 441 kept.** It meets §3.1 and the preferences: at day 20, 16 mapped countries reached (no small country) in 4 regions, 12 detected, 2 air arrivals in the last 3 days, 7 arcs, air arrivals on 4 continents outside South America (zombie flights into India on day 14, Thailand 15, China 16, Algeria 17, Russia 19 and the United States 20; crews hold those into the United States on day 18 and Mexico and Spain on day 19); Brazil confirms its cases on day 13 "after 8 days of denial", the day its martial law forces the announcement; 98 · 88 fallen by day 120 (all · mapped); the world falls on day 103. `pick-demo` (seeds 1–500, under the guard): 463 seeds meet §3.1 and 416 the preferences; it ranks seeds 92 (falls day 108), 27 (118), 90, 150, 200, 206, 337 and 430 above 441. Thailand's zombie flight moves from day 17 to day 15, and the first zombie flight is now India's (day 14), so the smoke test's demo texts change (U).
+
+#### 11.9.5 Result on the shipped data (built engine)
+
+The calibration ran on the built engine with D's frozen data (204 countries, 27 point; 319 border pairs; 41 sea routes), on the harness's default metric list and every tool under `tools/heldout-guard.mjs`; no held-out row was computed or read until it was frozen. **No constant and no preset value changed**: everything passes as built, so the smallest change was none. The only integration fix was in `tools/zdata.mjs`: airport rows' `src` (provenance) is now dropped from ZDATA, as §11.15 says (5 KB; no engine effect).
+
+| Check | v4 | Built (final) | Band or target |
+|---|---|---|---|
+| Shambler contained · humans left, non-contained (§7 set; 200 more runs) | 8/30 · 0.784 (28.0% · 0.781) | 7/30 · 0.780 (23.5% · 0.780) | ≥ 10%, fell ≤ 10% · ≥ 0.65 |
+| Sprinter fell · median fall day · humans left | 30/30 · 110 · 0.353 (98.5%, day 110) | 30/30 · 106.5 · 0.363 (98.5%, day 106) | ≥ 60% · ≤ 220 |
+| Lurker mapped reached · contained | 174 · 0 (1.5%) | 174 (196 of 202 in all) · 0 (1.0%) | ≥ 120 · ≤ 25% |
+| Revenant fell · humans left, non-contained | 28/30 · 0.466 (88.0% · 0.471) | 27/30 · 0.466 (86.5% · 0.471) | ≥ 40% · ≤ 0.5 |
+| New Zealand by day 180 (seeds 1–10; 1–60) · Paraguay | 0/10 (1/60) · 10/10 | 1/10 (1/60) · 10/10 | ≤ 2 · ≥ 6 |
+| Iceland contained (seeds 1–20; 1–60) · Nigeria | 16/20 (43/60) · 1/20 | 17/20 (49/60) · 1/20 | ≥ 10 · ≤ 2 |
+| KOR → PRK overland · India → China, flights off | 0/16 · 0/16 | 0/16 · 0/16 | ≤ 2/16 |
+| Levers: military ×0.5 → ×2 · Lax → Fortress (humans left) | 0.67 → 0.98 · 0.77 → 0.81 | 0.663 → 0.981 · 0.766 → 0.803 | — |
+| Tail: Brazil · world · fallen 50M+ · countries fallen (all · mapped) | 1.93% · 29.1% · 2.40% · 110.5 | 1.93% · 28.7% · 2.38% · 126.5 · 112 | 1–5% · 20–35% · 1–5% · mapped ≥ 95 |
+| COVID ρ map · full; H1N1 ρ map · full | 0.739 · = map; 0.712 · = map | 0.750 · 0.741; 0.733 · 0.752 | ≥ 0.70 each |
+| Climate · still bitten after ~1000 km · US land ratio | 1.16 °C · 0.43% · 3.94 | 1.17 °C · 0.41% · 3.94 | Russia, Canada > 0 °C · < 1% · 1.97–7.88 |
+| `denial.lagGov` (Shambler; Lurker) · `denial.flag` | n/a | 7.0 · 2.9 · 1.4; 8.5 · 5.1 · 2.7 · 0 of 3.87M country-days | low > high · 0 |
+| `micro.rule` | n/a | 175 · 88 · 202 · 27 | 175 · 88 |
+| Demo seed 441: frame · fallen by day 120 · end | met · 88 · day 106 | met (16 mapped, 12 detected) · 98 · 88 · day 103 | days 100–130 |
+| Perf (730 days, full history): Shambler, Sprinter, Lurker, Revenant | 89.8, 26.2, 116.8, 70.9 ms | 97.7, 26.9, 130.9, 72.4 ms | < 250 ms |
+
+Harness: 29 of 29 rows with a target pass (`tools/realism-v5.json`; on v4, 26 of 29, the other three n/a). The F4 prototype's numbers (§11.9.1) are reproduced within one run in 30 (New Zealand 0 → 1 of 10, Shambler contained 6 → 7) and the demo's fall day within 3 days (106 → 103): the shipped data differ from the prototype's in the small countries' gun figures (Small Arms Survey 2017), Praia's airport (1.0 → 0.67 million), two sea volumes (Singapore–Batam 4,000 → 6,000 a day, Haiti → Jamaica 1 → 0.5) and the capitals' coordinates. Thin margins: Revenant's humans left (0.469, 0.471 over 200 runs; ≤ 0.5), New Zealand (1 of 10; ≤ 2), the demo's fall day (103; ≥ 100).
+
+*Final review (8 October 2026).* The table is on the corrected data: BHS–USA now carries Baleària's published 2023 count (167 a day each way) instead of the flat 2,000 (§11.4.2), five unverified sea volumes carry `estimate: true` (no ZDATA change), and `seedOutbreak` no longer forces a bite where S < 1 or leaves a stale planned announcement (API only; with the old sea volume every non-perf harness row is identical). The default list, run again under the guard, passes 29 of 29; against the calibration's numbers only small rows moved (Revenant humans left 0.469 → 0.466, H1N1 0.732 → 0.733, first arrivals by sea for Revenant 0.55% → 0.58%, second waves 2 in 8,257 → 2 in 8,266). The 200 extra runs per strain (Shambler contained 23.5%, Sprinter 98.5% on day 106, Lurker contained 1.0%, Revenant 0.471), Iceland's 49 of 60 and the demo (day 103) are unchanged. No constant or preset changed. The engine and its ZDATA are frozen in `tools/baseline-v5/` (§11.13).
+
+### 11.10 UI hooks (U)
+
+Every new read is guarded, so the page still works on the v4 engine and ZDATA v3. Examples: `world.point ? world.point[i] : 0`, `x.announce || null`, `world.seaFrom || null`, `ZSim.FLAG.DENYING || 0`, `window.ZREALISM || null`.
+
+#### 11.10.1 Map, panel, feed and counts
+
+**Dots for point countries.**
+- `map.features[i]` exists only for i < 177. For `world.countries[i].point === true`, draw a `circle.country.point` in a new group `g.points`, placed after the overlays and before the airports and the patient-zero marker.
+- **Size:** radius 2.5 px (1M+ people) or 2 px (under 1M), × `map.ptK` = clamp(map.w/1000·√zoom, 0.8, 1.4). A 1 px `--surface` stroke separates the dot from the land under it. Dots are drawn by population, descending, so the smaller dot lies on top.
+- **Position.** At the world view each centre is clamped into the plate, to [r + 1, w − r − 1] × [r + 1, h − r − 1]. Samoa's projected centre is at x = 1,003 on a 1,000 px plate and 1,443 on a 1,440 px one; it moves 6–7 px. In a region view, dots outside the plate are hidden by the map's clip, like the polygons. There is no other displacement: dots that nearly coincide overlap (Hong Kong and Macao are 1.7 px apart at 1,000 px; the Lesser Antilles 2.5–5 px), and the region views separate them.
+- **Pointer.** One delegated handler on `#map` serves hover, click and tap. Dots have `pointer-events: none`, and no hit circles are stacked on the map. For a pointer at (x, y) in plate pixels:
+  1. among the dots whose centre is within their drawn radius r of the pointer, the nearest centre wins;
+  2. otherwise the polygon under the pointer wins (the event's target path, as today);
+  3. otherwise (sea or plate background) the nearest dot centre within 8 CSS px wins;
+  4. otherwise nothing.
+  - Measured with the app's projection (Equal Earth rotated −11°, fitted as `fitTarget('world')` does): at 1,000 px, Bahrain's dot covers 14% of Qatar's polygon, and Liechtenstein's and Monaco's cover 19% of Switzerland's (12% and 18% at 1,440 px). Every polygon's centroid picks that polygon at 1,000 and 1,440 px, and every dot's exact centre picks that dot at every width.
+  - The reviewed rule (dots win within r + 2 px, radii 3 and 2.5 px) handed 75% of Qatar to Bahrain at 1,000 px and sent Qatar's, Switzerland's and Italy's centroids to dots. That is why the radii are smaller and rule 1 uses the drawn radius.
+  - Keyboard and screen-reader users reach every dot through the table, search and `#pz-select`, as for polygons.
+- **Classes** as for paths: stage classes (`st-0`…`st-5`, `cleared`), and `hum-0`…`hum-5` in the humans map mode (`updateMapClasses` gives a dot the same classes as a path). Overlays become rings:
+  - `.is-hidden`: a dotted (`1 2`) `--ink-2` ring at r + 2;
+  - `.is-denying`: a dash-dot (`4 2 1 2`) `--zombie-text` ring at r + 2;
+  - `.is-collapsed`: a 1.5 px `--st-5` stroke;
+  - sealed borders: a dashed `--ink` ring at r + 4;
+  - grounded flights: the airport slash glyph over the dot;
+  - `.selected`: a 2 px `--ink` ring at r + 3.
+- Airports of point countries get no airport glyph: the dot stands for them. Flight arcs still start and end at the airport coordinates.
+- Tooltip, panel, table, search, `#pz-select` and region chips work as for other countries. The leaderboard follows the 1M+ rule (§11.5.8).
+- **Region chips.** `REGION_BOX.oceania` widens to `[[110, -48], [190, 12]]`: east to 170° W, past the antimeridian, and north to 12° N. Kiribati, the Marshall Islands, Micronesia, Samoa and Tonga are then inside it. The projection's cut lies at 169° W, so the box is contiguous on the plate.
+
+**Denying.**
+- The chip `chip--denying` reads "Denying". It shows wherever the status chip shows (panel, tooltip, table Status column) when `flags & FLAG.DENYING`. It replaces "Outbreak" on those days. The flag holds only while the country is DETECTED and unannounced (§11.3.2), so a cleared or fallen country never shows it.
+- On the map, `.is-denying` is a dash-dot outline (`stroke-dasharray: 4 2 1 2`) in `--zombie-text`. The undetected outline stays dotted (`1 2`) in `--ink-2`, so the two differ in pattern as well as hue, for colour-blind viewers and for 1 px strokes on phones. Both apply to polygons and dot rings.
+- The tooltip adds "Officials have known since day {detectDay}".
+- Panel timeline chips: "Detected" (`detectDay`), then "Admitted" (`announceDay`) when it differs, and "Imported case" when the announcement's `data.imported`.
+- The why-text adds: "The government has known since day {d} but denies it." while denying, and "It admitted the outbreak on day {a}, after video leaked." after a leak.
+- Legend row 2 adds "dash-dot outline = denying".
+
+**Sea.**
+- Canvas arcs for flight records with `mode === "sea"`: a dashed quadratic curve between the route's ports (`ZDATA.sea[route].portA` and `portB`, starting at the port of the record's `from` country), bowed 15% of its length, in a new token `--fx-sea` defined in all three theme blocks. Pick a blue-green slate that passes the existing colour-vision check against vermilion; no purple. Without ports (a ZDATA from the F3 prototype), the arc falls back to the two countries' centroids.
+- Head: a 3 px chevron. Duration `min(1600, 500 + 0.4·km)` ms ÷ speed, with km the great-circle distance between the ports. Under reduced motion, a static dashed curve for 3 sim days. At speed 3 only seeding records are drawn, as with flights. Anything that hit-tests arcs uses the same curve.
+- Some ports lie on islands the 110m map does not draw (the Canary Islands, Christmas Island, Inagua, Lesvos, Kinmen). The arc ends at the real port, over the sea.
+- Legend: "dashed curve = sea crossing".
+- First-case line (tooltip and panel): "Day 52 · by boat from Libya (Central Mediterranean)" or "· by ferry from Italy (Strait of Sicily: Pozzallo – Valletta)", using `zdata.sea[route].name`.
+- **Something to seal.** The UI's `landDeg` becomes `sealDeg`: land, link and sea edges together. It drives the tooltip's Borders row ("None" only with none of them, else "Open" or "Sealed"), the map's sealed cue, the "Borders sealed" timeline chip, the "Seal borders" button and `#cp-note`. `#cp-note` for a country with nothing: "No land borders, links or sea routes to seal."
+
+**Dispatch folds** (below priority 60, same type and day, §9):
+- `coverup`: "Officials in N countries deny reports of attacks";
+- `exodus`: "Refugee boats put out from N countries";
+- leak `detected` events fold only with each other: "Leaked videos force N governments to admit their outbreaks";
+- imported `detected` events fold with each other: "N countries confirm imported cases";
+- sea `arrival` events fold with the day's other arrivals, as land arrivals do.
+
+**Counts and words:** the table of §11.5.8, exactly.
+- Tile sub-line and title attribute, standfirst span, strip (`ruleCount` cells, tick at `ceil(0.5·ruleCount)`), end-card subtitle and stats, leaderboard footer.
+- **Leaderboard.** "Hardest hit" and "Holding out" rank only countries of 1M+ people (`world.pop0[i] >= 1e6`), the end card's rule.
+- `#map` `aria-label` counts every country.
+- The table shows `inhabitedCount` rows.
+
+**Help "About the data"** adds:
+- "Small countries: World Bank World Development Indicators and Worldwide Governance Indicators (CC BY 4.0), the UHC service coverage index (WHO/World Bank), capitals from GeoNames (CC BY 4.0), land boundaries from the CIA World Factbook (public domain), and airports' 2023 passenger reports."
+- "Sea routes: curated from ferry operators and from UNHCR, IOM, the U.S. Coast Guard and national agencies. Each route carries the daily crossings its source reports where one is published."
+- The validation note names the held-out references: "SARS 2003 (WHO's table of probable cases) and mpox 2022 (WHO's data, CC BY-NC-SA 3.0 IGO, via Our World in Data) are held out: never used to tune the model, and not in this page."
+- The help list gets a link button "How the simulation works" (`#help-guide`), which opens the guide.
+
+#### 11.10.2 The "How it works" page
+
+**DOM** (U adds it to `src/index.html`):
+- `<button id="btn-guide" aria-expanded="false" aria-controls="guide">How it works</button>` comes first in `.mast-tools`. On screens under 480 px its visible text is "Guide"; `aria-label="How it works"` always.
+- `<div id="guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>` contains:
+  - a header: `<h2 id="guide-title">How it works</h2>` and `<button id="guide-close" aria-label="Close">×</button>`;
+  - `<nav id="guide-toc" aria-label="Sections">`, with buttons, not `#` links: the app reads the URL hash for scenario codes, so the guide must never change it; each button calls `scrollIntoView` on its section;
+  - `<div id="guide-body">`.
+- It is a full-viewport sheet that scrolls inside itself. It opens from `#btn-guide`, `#help-guide` and the shortcut `G` (added to `SHORTCUTS`: "How it works"). Esc or × closes it, and focus returns to the opener. Tab is trapped inside, as in the phone sheets.
+- Playback pauses while it is open and resumes on close, unless the user had paused.
+- The body is built lazily on first open (no load cost), in Newsreader for prose and Archivo for tables and numbers, with the existing tokens. It works in both themes, and at 320 px it has no horizontal scroll (tables scroll inside themselves).
+
+**Numbers.** Every number that exists in the engine or the data is rendered by a helper `gv(src, fmt)` as `<span class="gv" data-src="CONSTANTS.ANN_MEAN" data-fmt="n">20</span>`. Its value is read at runtime from:
+- `CONSTANTS.*`, `PARAM_META`, `PRESETS.*.params.*`, `DEFAULT_PARAMS.*` (`maxDays`);
+- `world.*`: `inhabitedCount`, `ruleCount`, the point count, `airTo.length`, the land pair count (land edges / 2), the link pair count, the counts per class from `landClass`, `airports.length`;
+- `zdata.*`, from `window.ZDATA`: `sea.length` (routes), the documented sea volumes' minimum and maximum by kind (`seaFerryMin`, `seaFerryMax`, `seaBoatMin`, `seaBoatMax`, over the non-null, non-zero `vol` entries), `closedBorders.length`, and the closed borders' `mult` minimum and maximum (`closedMultMin`, `closedMultMax`: 1% and 10% with the shipped data);
+- `world.c[i]` for named countries;
+- `derived.*`, computed in `app.js` from the sources above by the formulas in a constant `GUIDE_DERIVED`:
+  - `annTypical` = `ANN_MEAN`·(1 − the median govIndex of the inhabited countries) and `annBest` = `ANN_MEAN`·(1 − the largest govIndex), formatted as whole days;
+  - `worldFallsAt` = ceil(`WORLD_FELL_COUNTRIES`·`ruleCount`);
+  - `seaExodusMin` = `SEA_BOAT_VOL`·`SEA_EXODUS`;
+  - `kappaLock` = `KAPPA_MAX`·`LOCK_RESP_MULT` and `sigmaLock` = `SIGMA_MAX`·`LOCK_RESP_MULT`.
+- formats: `n` (as is), `pct` (×100 with "%"), `x` ("×" prefix), `inv` (1/value with thousands separators), `int`, `days` (rounded to a whole number of days).
+
+Smoke test U-5 checks every `.gv` span against the engine and ZDATA, recomputing the derived values from `ZSim` and `ZDATA` directly.
+
+Only data-source facts may appear as literal numbers: years ("1991–2020", "2024", "2025", "2023"), "50 km", "15,000" (GeoNames places) and "1:110m". The one other kind of literal number is a formula range that is not a constant. Each lives in one constant, `GUIDE_FORMULA_FACTS`, in `app.js`, with the `src/sim.js` expression it is read from:
+
+| id | Text in the guide | Expression that must appear verbatim in `src/sim.js` |
+|---|---|---|
+| `closeLag` | "after 2–10 days" | `Math.round(2 + 8 * (1 - gov[i]))` |
+| `lockLag` | "after 1–5 days" | `Math.round(1 + 4 * (1 - gov[i]))` |
+| `airKeep` | "keep 1–30% of their traffic" | `1 - (0.7 + 0.29 * gov[j])` |
+| `borderStop` | "stops 60–95% of bitten people" | `1 - (0.6 + 0.35 * gov[j])` |
+| `collapseAt` | "3–20% of the crowd" | `zp > 0.03 + 0.12 * g + 0.05 * mil[i]` |
+| `substeps` | "four to twenty-four small steps" | `Math.min(24, Math.max(4,` |
+
+Test U-1 reads `src/sim.js` and asserts that every expression still appears. E keeps these six expressions verbatim; a change to one updates `GUIDE_FORMULA_FACTS` and the guide in the same change (§11.13). The design's other literals are gone: the crowding range, the rot rule and martial law's multiplier are now constants (§11.7), the "ten days and two days" example is derived, and the closed-border range comes from ZDATA.
+
+**Sections.** ⟨…⟩ marks a `gv` value.
+
+1. **What this is.** "Zed Atlas simulates a fictional zombie virus spreading through ⟨inhabitedCount⟩ countries: ⟨ruleCount⟩ drawn as shapes on the map and ⟨points⟩ small countries drawn as dots. Each country is one crowd of people, with no regions or cities inside it. Every day, in every country, people are bitten, turn, fight back, hide or die, and some of them travel. The randomness is seeded: the same seed and settings replay exactly, and a scenario code stores both. The virus, the strains and the news are invented. The countries, their people, airports, borders, climate and sea routes are real data."
+2. **One day in the simulation** (an ordered list), mirroring §11.6 in plain words:
+   1. The calendar moves on, and temperatures follow each country's monthly normals.
+   2. People react: fear rises with the past ⟨FEAR_RISE⟩ days' attacks and fades over about ⟨FEAR_MEMORY⟩ days, and fighters learn.
+   3. Governments notice, announce or deny, close airports and borders, declare martial law, or collapse.
+   4. Each country's outbreak runs in four to twenty-four small steps.
+   5. People travel: bitten people fly, cross borders, bridges and tunnels, and take ferries and boats; zombies only walk.
+   6. The news is written.
+   7. The world is counted, and the end checked.
+3. **Seven groups of people.** A table with the timeline's swatches and one plain line each:
+   - people in the open;
+   - bitten, first stage and second stage ("still human, still fighting, and they can travel");
+   - zombies ("walk, never fly or sail");
+   - corpses ("may rise again");
+   - removed ("destroyed, buried, or isolated for good");
+   - in hiding ("out of the crowd; they count as humans but never travel or fight").
+4. **The rules**, one short sub-section each, with numbers from the engine:
+   - **Bites.** Infectivity, crowding (from ×⟨CROWD_MIN⟩ to ×⟨CROWD_MAX⟩: Bangladesh ×⟨c BGD⟩, Canada ×⟨c CAN⟩), cold, caution (curfews, and fear cutting contact by up to ⟨pct FEAR_MAX⟩), cordons, lethality. "Once fewer than ⟨pct DENS_FLOOR⟩ of the people are on the streets, zombies have to search for them."
+   - **Turning and isolation.** The incubation is the strain's, in two stages. Isolation reaches up to ⟨KAPPA_MAX⟩ a day at full response in a strong health system, ×⟨LOCK_RESP_MULT⟩ under martial law (⟨kappaLock⟩), and stealth hides bites.
+   - **Fighting, containment and learning.**
+     - Kills: ⟨ALPHA0⟩ per zombie a day when surrounded, scaled by guns, the army and toughness. ⟨pct H_PERM⟩ of destroyed zombies are gone for good.
+     - Squads capture up to ⟨SIGMA_MAX⟩ a day, ×⟨LOCK_RESP_MULT⟩ under martial law (⟨sigmaLock⟩), until their capacity saturates.
+     - Learning runs from ×⟨LEARN_START⟩ to ×⟨LEARN_MAX⟩.
+   - **Rot, weather and seasons.** The strain's half-life holds at ⟨ROT_REF_C⟩ °C; it halves for every ⟨ROT_STEP_C⟩ °C warmer and doubles for every ⟨ROT_STEP_C⟩ °C colder, down to ⟨ROT_FLOOR_C⟩ °C. Frost slows zombies of strains that do not tolerate cold. Corpses rise again or are disposed of (⟨OMEGA0⟩ a day at full capacity).
+   - **Noticing, telling and covering up** (the §11.3.1 text in plain words):
+     - "Noticing is not telling": a mean delay of ⟨ANN_MEAN⟩ × (1 − government effectiveness) days, so "about ⟨annTypical⟩ days for a typical government and ⟨annBest⟩ for the most effective";
+     - "Denying": quiet at home, no public step because of its own outbreak and nobody abroad reacts to it; it still closes airports and borders when neighbours, air partners or the global alert call for it (final review), and the dash-dot then stands in for the sealed dashes;
+     - leaks: ⟨pct LEAK_BASE⟩ a day, more with zombies on the streets;
+     - what forces an announcement: martial law, collapse, a fall, zombies walking off a plane;
+     - imported cases: ⟨pct IMPORT_P⟩ per traveller × health, ×⟨IMPORT_PRE⟩ before the alert, announced at once;
+     - screening, in these words: "Airport screening turns some bitten travellers back before they enter. Nobody diagnoses them, so screening alerts no one. An imported case is different: a traveller who got in and was confirmed by doctors, which the country announces at once.";
+     - the global alert ⟨GLOBAL_ALERT_DELAY⟩ days after the first announcement or the first plane that lands zombies (even contained ones), and readiness 63% of the way after ⟨prepBest⟩, ⟨prepTypical⟩ and ⟨prepWorst⟩ days for the most effective, a typical and the least effective government (PREP_DAYS/(0.2 + govIndex); final review);
+     - one line on the limit: "Government effectiveness stands in for honesty; real governments differ."
+   - **The government ladder.** The `STATUS_LABEL` names in order, with:
+     - martial law above 1 zombie in ⟨inv LOCK_Z⟩ people, after 1–5 days;
+     - collapse when zombies reach 3–20% of the crowd (higher for strong governments and armies);
+     - refugees ×⟨REFUGEE_MULT⟩;
+     - rebuilding after ⟨REBUILD_DAYS⟩ quiet days;
+     - fallen below ⟨pct FALL_FRAC⟩ of its people on the streets, the bitten included (hiders don't count; the guide's "people in the open" group excludes the bitten, so the rung names both);
+     - cleared after ⟨CLEAR_DAYS⟩ days with no infection.
+   - **Travel policy.** The four `PARAM_META.travelPolicy.labels`, each in one sentence (as rules 3–4 of §11.3.4; Lax: "no government closes anything on news alone. Borders are sealed only under martial law, and airports shut when a government collapses", the same text as the slider's help), plus: closures after 2–10 days; closed airports keep 1–30% of their traffic; a sealed border stops 60–95% of bitten people.
+   - **Internal cordons.** The three labels; ×(1 − ⟨CORDON_BETA⟩·strength) on mixing; isolation cost ⟨CORDON_KAPPA⟩.
+   - **Travel.**
+     - Air: ⟨airEdges⟩ routes from ⟨airports⟩ airports; in-flight turning at ⟨FLIGHT_BASE_H⟩ h + 1 h per ⟨FLIGHT_KMH⟩ km; crews hold up to ⟨pct TARMAC_MAX⟩.
+     - Land: ⟨landPairs⟩ borders, by the people living within 50 km of each side, the same capacity both ways; open ×⟨CLASS_OPEN⟩, ⟨restricted⟩ restricted ×⟨CLASS_RESTRICTED⟩, ⟨closedBorders⟩ closed, letting through ⟨pct closedMultMin⟩–⟨pct closedMultMax⟩; the US–Mexico and US–Canada volumes are measured.
+     - Fixed links: ⟨links⟩.
+     - Sea: "⟨seaRoutes⟩ routes. Each carries the crossings a day its source documents, in the directions it documents: ferries ⟨seaFerryMin⟩–⟨seaFerryMax⟩ where operators publish a count, else ⟨SEA_FERRY_VOL⟩ each way; boat routes ⟨seaBoatMin⟩–⟨seaBoatMax⟩, else ⟨SEA_BOAT_VOL⟩. When a government falls apart, at least ⟨seaExodusMin⟩ a day put out on every route, and ⟨SEA_EXODUS⟩ times the usual traffic on a busy ferry. Bitten people only."
+   - **Hiding and fear.**
+     - Hiding starts above 1 zombie in ⟨inv HIDE_Z_LO⟩, up to ⟨pct HIDE_BASE⟩ + ⟨pct HIDE_RURAL⟩ × the rural share; hideouts are found at ⟨pct HIDE_EPS⟩ of the street rate; people come out below 1 in ⟨inv HIDE_SAFE⟩.
+     - Fear cuts travel by up to ⟨pct FEAR_AIR⟩.
+   - **How the world ends.**
+     - It falls when fewer than ⟨pct WORLD_FELL_HUMANS⟩ of humans are left (hiders count), or when ⟨worldFallsAt⟩ of the ⟨ruleCount⟩ countries drawn as shapes have fallen. "The ⟨points⟩ small countries drawn as dots don't count towards this. The rule keeps the threshold the simulation had before they were added: it is about the map's coverage, not about size."
+     - Contained, or "The dead are gone".
+     - The long night on day ⟨maxDays⟩.
+5. **The strains.** A table: `PRESETS` × the nine strain parameters, with `PARAM_META` labels and units, plus each blurb.
+6. **Where the data comes from.** The help credits, in full sentences, plus the small-country and sea-route sources (§11.10.1), and the held-out references with their licences: WHO's SARS table, and WHO's mpox data (CC BY-NC-SA 3.0 IGO) via Our World in Data, both test-only.
+7. **How realistic it is**, from `window.ZREALISM` (absent: "The realism scores are not bundled with this build.").
+   - If `ZREALISM.stale`: a line first, "These scores were measured on an earlier build of the engine or its data."
+   - An explanation: "We let a COVID-like strain spread with no government response and compare the order in which the model reaches countries with the order in which real outbreaks reached them. Spearman's ρ is 1 when the order matches and 0 when there is no relation. The bracket shows how much the score depends on which countries are in the reference."
+   - A table of rows `covid.rho`, `covid.full`, `h1n1.rho`, `h1n1.full` with the two baselines.
+   - A **held-out** table: the six `heldout.*` rows, marked "never used to tune the model", with a sentence each. SARS (computed from `heldout.sarsMap` since the final review: n, the model's ρ against both baselines, and whether its 90% interval includes zero, "this test cannot tell the model from chance"; the page slice carries `ci90` and `n`). mpox (computed from `heldout.mpoxMap`): "the model beats both naive rules" when its ρ exceeds both baselines' ρ, else "the model does not beat both naive rules". The wording is chosen by the numbers, never by hand.
+   - The honest line, also computed: when `covid.basePax`'s ρ exceeds `covid.rho`'s, "On COVID-19, the naive rule 'the country with the bigger airports reports first' (⟨covid.basePax⟩) still beats the model (⟨covid.rho⟩)."; otherwise "On COVID-19, the model (⟨covid.rho⟩) beats the naive rule 'the country with the bigger airports reports first' (⟨covid.basePax⟩)."
+   - Changes since the last version are described as "no measurable change" unless their two-stage interval excludes zero (§11.2.5).
+   - Then climate (`climate.maeAll`), borders (`borders.korPrk`, `borders.indChn`, `borders.usLand` as data plumbing), in-flight turning (`flights.bitten1000`), the survivor tail (`tail.brazil`, `tail.world`), the strain bands (`personalities.*` headline rows) and the demo (`demo.end`), each as label, value and target.
+8. **What is deliberately unrealistic** (fixed text):
+   - zombies never fly or sail;
+   - strains are sliders, not biology;
+   - no age groups or contact matrices;
+   - one crowd per country (so no travelling fronts and almost no second waves; §11.12);
+   - today's air network for every scenario;
+   - small countries are dots, and the 1:110m map is coarse;
+   - government effectiveness stands in for honesty;
+   - official figures are not modelled: the map always shows the truth;
+   - ferries without a published count carry a flat stand-in volume;
+   - the demo is chosen so that the world falls on day ⟨demo.end⟩, said in months ("about three and a half months into play"; final review).
+
+**`window.ZREALISM`** (U: `build.mjs`). A new placeholder `<!--@REALISM-->` sits after `<!--@ZDATA-->` and is replaced with `<script>window.ZREALISM=` + JSON + `;</script>`:
+- The JSON is `{version: 1, source: "tools/realism-v5.json", zsimVersion, simSha256, zdataSha256, stale, rows: [{id, label, value, display, target, status, heldOut, rhoDist, rhoPax, ci90, n}]}` (`rhoDist`, `rhoPax`, `ci90` and `n` on arrival rows only; `ci90` and `n` added in the final review), built from the rows whose id is in `ZREALISM_ROWS`, a constant in `build.mjs`: `covid.rho`, `covid.full`, `covid.baseDist`, `covid.basePax`, `h1n1.rho`, `h1n1.full`, `h1n1.baseDist`, `h1n1.basePax`, the six `heldout.*` rows, `climate.maeAll`, `borders.korPrk`, `borders.indChn`, `borders.usLand`, `flights.bitten1000`, `tail.brazil`, `tail.world`, `personalities.shambler`, `personalities.sprinter`, `personalities.lurker`, `personalities.revenant` and `demo.end`.
+- **Staleness.** `build.mjs` computes the sha256 of `src/sim.js`'s bytes and `zdataHash(ZDATA)` (imported from `tools/zdata.mjs`) and compares them with the file's `engine.simSha256` and `engine.zdataSha256`. `stale` is `true` when either differs or is missing; the build then prints a warning naming the file to regenerate. The page says so (section 7 above). Acceptance requires `stale: false` (§11.9.3).
+- If the file is missing, `window.ZREALISM` is `null` and the build warns. The build fails if the JSON is over 16 KB.
+- `</` is escaped as for other inlined JSON.
+- No reference dates are inlined: only scores.
+
+### 11.11 Performance budget and tests
+
+**Performance** (prototype, Node, full history, median of 5):
+
+| Preset | v4 | F3 | v4 (finaliser's machine) | F4 (finaliser's machine) |
+|---|---|---|---|---|
+| Shambler | 89 ms | 101 ms | 108 ms | 117 ms |
+| Sprinter | 26 ms | 27 ms | 30 ms | 42 ms |
+| Lurker | 115 ms | 135 ms | 134 ms | 162 ms |
+| Revenant | 70 ms | 78 ms | 81 ms | 90 ms |
+
+- Budget: 730-day runs under 250 ms (hard limit 1000 ms). `createWorld` takes about 14 ms. `runHeadless` stays under 200 ms. The 20 futures take +15% and stay under 3 s.
+- Memory: `hist` grows by n (204/177 = +15%), about +0.8 MB per sim at 730 days.
+- Page: ZDATA +24 KB, the engine about +6 KB, the app and guide about +25 KB, so about 740 KB in all.
+
+**E tests** (`test/sim.test.mjs`, `test/zdata.test.mjs`):
+- **P3-0 Identity.** `tools/baseline-v4/zdata.json` with `{denial: false, imports: false, sea: false}`, 4 presets × Brazil, India, Nigeria × seeds 1–2, to day 730 or the end. `history.*` (the v4 keys), every event (type, key, day, text) and `outcome.type`/`day` equal `tools/baseline-v4/sim.js` exactly. The six constants moved out of literals (§11.7) keep this exact: checked on the prototype, 24 runs identical.
+- **P3-1 API.**
+  - `VERSION` is "3".
+  - The new `CONSTANTS` with their values, including `CROWD_MIN`, `CROWD_MAX`, `ROT_REF_C`, `ROT_STEP_C`, `ROT_FLOOR_C` and `LOCK_RESP_MULT`; `FLAG.DENYING` is 16; `VIA[5]` is "sea".
+  - `PARAM_META` still has 14 entries.
+  - The hooks are in `DEFAULT_PARAMS` and `clampParams` normalises them.
+  - `encode`/`decode` round-trip a Singapore and a Monaco patient zero. The §3.6 Z1 example still decodes.
+  - `tools/zdata.mjs` exports `zdataHash`; it ignores `builtAt` and changes with any other field.
+- **P3-2 World (real data).**
+  - n is 204, inhabited 202, `ruleCount` 175; the point countries are at indices 177–203, in key order, with centroid = capital.
+  - Polygon couplings are identical to the v4 world: all 634 land and link edges between polygon countries, exactly, and `borderScale`, `proxyK` and `zLenNorm` equal.
+  - On every point land pair, the point side's B is its population.
+  - 22,000–26,000 air edges; every flying point country has inbound edges; SIN, HKG and BAH belong to Singapore, Hong Kong and Bahrain.
+  - Sea: 82 directed edges (41 routes). For every **ferry** and every two-way boat route, each direction's `pop0_i·seaShareE[i→j]` equals that direction's volume ÷ `proxyK` within 1e-9 (the flat ones `SEA_FERRY_VOL/proxyK` or `SEA_BOAT_VOL/proxyK`, both ways). For each of the 12 **one-way boat routes**, the documented direction carries its volume and the other has `seaVol` 0 and `seaShareE` 0. On every edge, `pop0_i·seaExShareE` equals max(`seaVol`, `SEA_BOAT_VOL`)·`SEA_EXODUS`/`proxyK` within 1e-9. No edge touches New Zealand or Iceland.
+- **P3-3 Announcements** (hand-set states and short runs).
+  - **Hook off.** `announceDay === detectDay` for every detection, and there is no `coverup` event and no DENYING flag.
+  - **The DENYING invariant.** After every step of a Lurker run from Brazil to day 200, for every country: the bit is set ⇔ `status === DETECTED && announceDay < 0 && _annAt ≥ 0`. In particular, on every history day, a set bit implies status DETECTED and `announceDay < 0`. For a country that never clears, the bit is set exactly on days `detectDay … announceDay − 1`.
+  - **No reaction to a denying country.** There is no global alert before the first announcement. A Measured neighbour's `borderAt` stays −1 while the land neighbour is denying and is set within its lag after the announcement. Construct this with Brazil seeded and its planned day pushed late: set `_annAt` on a clone.
+  - **Forced announcements.** Martial law, collapse and a fall each announce on the day they happen, with `data.forced`, and the history row of that day has no DENYING bit.
+  - **Cordons** stay 0 while denying.
+  - **Leak probability.** `explain().announce.leak` equals the formula.
+  - **Imported cases.** Every `detected` event with `data.imported` belongs to a country that was HIDDEN with `_impA > 0` that day, and has `lagDays` 0 when it came on the arrival day. With `imports: false` there is no imported event.
+  - **Cleared while denying.** It gives the "never admitted" text, leaves `announceDay` −1 and clears the bit on the same day.
+  - **Reinfection.** A never-announced country that is reinfected gets a new planned day, and the bit on that day.
+  - **Zombie flight into a restarted denial.** On a clone, hand-set a country that cleared while denying (CLEARED, `detectDay ≥ 0`, `announceDay` −1, `_annAt` −1) and a source whose flights into it carry bitten passengers and enough second-stage bitten people that at least half a zombie gets past the crews on landing (E chooses the states; a long flight and a low-health destination make in-flight turning likely). On the day both land, the country restarts its announcement in the arrivals step and then announces with `data.leak` and `data.flight`, emits no `zombieFlight` notice, and ends the day without the DENYING bit.
+- **P3-4 Events.**
+  - `coverup` only when `data.delay ≥ COVERUP_DAYS`.
+  - Priorities as in §11.3.6.
+  - `exodus` only right after a `collapse` event of a country with sea routes.
+  - Sea arrival texts are right for ferry and boat routes.
+  - Every new text passes the 13b article checks (with patient zeros the Bahamas and the Maldives added).
+- **P3-5 Sea.**
+  - With `sea: false`, `seaFlowE` stays all 0 and there are no `"sea"` records.
+  - Only E1 and E2 move on sea edges: with a hand-set zombie-only source, no Z crosses.
+  - The exodus share is exactly `seaExShareE` (a clone with the source govDown, both ends continuous, within 1e-9), including on a one-way route's undocumented direction, which carries nothing while the source's government stands.
+  - An edge with share 0 draws nothing. Fixture A adds a boat route with `vol: [0, 0]` (allowed by the engine's validation; D-3 forbids it in the shipped data) between two countries; fixture B lacks the route. Over a 60-day Shambler run in which neither government goes down, A and B give identical histories and events.
+  - The sealed-border and fear factors equal the land ones on one edge, as in P2-4.
+  - Records carry `route`; arrivals set `via` 5.
+- **P3-6 World-falls rule** (hand-set statuses).
+  - 87 mapped countries plus 10 small ones fallen: not fell. 88 mapped: fell.
+  - `history.fallenRule`, `summary.countriesFallenRule`, `summary.countriesReachedRule` and `ruleCount` are right; `runHeadless` returns `countriesReachedRule` and `countriesFallenRule`.
+  - `fastestFall` is never a country under 1M people.
+- **P3-7 explain.** The `announce` fields are finite, with the uninhabited defaults.
+- **P3-8 Clone.**
+  - Lurker from Brazil, run to day 60 (several countries are denying), cloned, then both stepped to day 160. Events, `announceDay`, `_annAt`, `_orng`, `seaFlowE` and history are identical.
+  - Writing to the clone's `_annAt` and `_orng` leaves the original unchanged.
+- **P3-9a Fixtures (always run).** ZDATA from `buildZData` with three point rows and four sea routes in memory: the merge order, symmetric neighbours and links, centroids, the `sea` rows (keys in index order, `vol` and ports swapped with `a` and `b` when the index order differs from the iso3 order) and unchanged polygon couplings.
+- **P3-9b Real data** (once D lands):
+  - 27 point countries; 41 routes (25 ferry, 16 boat; 12 one-way); 319 border pairs (53 open pairs; 106 open, 34 restricted and 42 closed directed edges);
+  - §7 tests 5–8 and 13 on the new engine, with the Lurker band and §3.1's frame counting mapped countries.
+- **Existing tests.** The hard-coded 177 and 175 become `world.n`, `inhabitedCount` and `ruleCount`, asserted at 204, 202 and 175 (§11.0 lists each line). R2 and P2-7b are unchanged (polygon couplings are identical). Test 12 runs on the new perf numbers.
+
+**D tests:**
+- **D-1** (`test/data.test.mjs`) The 27 point rows: keys and iso3 as in §11.5.2, `point: true`, every numeric field finite, valid `landBorders` and `extraLinks`, a `src` on each row. `node tools/check-data.mjs` passes with 204 rows.
+- **D-2** Airports: SIN, HKG and BAH re-keyed; 21 new unique IATA codes; every country with `airPaxM > 0` has an airport; the parents' `airPaxM` equal the old value minus the re-keyed airports (±0.05).
+- **D-3** `data/sea.json`:
+  - schema; 41 routes (25 ferry, 16 boat); `a < b`; sorted; kinds;
+  - a `source` on each; no duplicates;
+  - `vol`: keys are `a` or `b`; a ferry lists both and a boat at least one; values `null` or finite > 0; `volSource` present when any value is a number; 12 boat routes list one side;
+  - `portA` and `portB` finite, each within 300 km of its country's 110m shape (a point country: of its capital), except the five allowed offshore ports, by name: Christmas Island (AUS), Matthew Town, Inagua (BHS), and Arguineguín, La Restinga and Los Cristianos (ESP);
+  - `alsoLand` only on land neighbours, and no route duplicating a link;
+  - no route touching NZL or ISL.
+- **D-4** (`test/borders.test.mjs`)
+  - 319 pairs;
+  - the point pairs' fields (`lenKm` from `POINT_BORDERS`, terrain 1.0 with the shipped grid);
+  - 53 open pairs (the 41 + 2 Schengen pairs, the 8 others, the 2 new);
+  - `node tools/borders.mjs --check` byte-exact.
+- **D-5** Climate:
+  - 204 rows;
+  - CHN, MYS and SAU within 0.15 °C of v4's monthly values;
+  - point countries have no `basis: "polygon"`;
+  - `validate.mjs` passes ("all 204 keys present").
+- **D-6** (`test/realism.test.mjs`) Held-out hygiene:
+  - `METRICS` does not contain `heldout`; `HELD_OUT_METRICS` does; a 2-seed default run's JSON has no `heldout.*` row and `options.heldout: false`.
+  - **The guard.** Each of these exits 0 under `node --import ./tools/heldout-guard.mjs`: `tools/calibrate.mjs --quick`, `tools/pick-demo.mjs 3`, and `tools/realism.mjs --seeds 1` (the default list). Control: `tools/realism.mjs --only heldout --seeds 1` under the guard exits non-zero with "heldout-guard" in its stderr. The test prints no held-out value.
+  - Both references carry `heldOut: true` and a non-empty `exposures` list whose entries have `stage`, `date`, `configs`, `files` and `note`; every file in `tools/` that holds `heldout.*` rows (`realism-v4-full.json`, `realism-v5.json`, `heldout-ladder.json`, when present) is named in some entry's `files`.
+  - When `tools/heldout-ladder.json` exists, its `frozen.files` hashes equal the current files' sha256: data changed after the held-out measurement fails the test, with a message to repeat §11.0 steps 5 and 7 and log the exposure.
+  - The harness JSON of a 2-seed `--heldout` run has `heldOut: true` and no `target` on every `heldout.*` row, and they are not in the pass count.
+- **D-7** References:
+  - SARS: 29 rows, CHN on 2002-11-16, totals summing to 8,096; `url` and `urlLegacy` both present;
+  - mpox: 100 dates in the window, no endemic country, no CHN; `licence` names CC BY-NC-SA 3.0 IGO; `censoredAtStart` is `["CAN"]`; `knownDiscrepancies` has BRA, MEX, USA and ZAF;
+  - `tools/heldout-refs.mjs --check`, skipped with a note when `data/raw/owid-mpox.csv` is absent;
+  - COVID and H1N1: `dates` unchanged (sha256 of the canonical JSON equals the v4 file's), and `datesFull` contains every `dates` country after unfolding.
+- **D-8** Harness:
+  - the bootstrap is deterministic, and on a fixed 10-country example its interval matches a hand computation; `bootstrapDelta` on two identical fixed inputs gives [0, 0], and on a hand-built 3-seed × 6-country example its interval matches a hand computation;
+  - on `--baseline-v4`, the map-set ρ equals the old computation (2 seeds);
+  - **Same countries.** On the new engine and ZDATA v4, `arrivalSet(world, ref, {set: "map"})` returns exactly the v4 baseline's keys for COVID (170), H1N1 (128), SARS (25) and mpox (85), in the same order; no point-country iso3 is in any map set; for Malaysia and for China (where not the origin), the map set's real date equals the earliest of the folded `datesFull` dates and the original `dates` value. This runs no simulation. A 2-seed COVID `scoreArrival` on the new engine returns the same keys as `arrivalSet`.
+  - `--ladder` (2 seeds) returns 4 stages, and stages 3 and 4 agree on every arrival row; the test asserts agreement only and prints nothing.
+  - `--baseline-v4 --only heldout` returns all six rows, with `sarsHK` n/a.
+
+**U tests:**
+- **U-1** (`test/build.test.mjs`)
+  - the ids `btn-guide`, `guide`, `guide-title`, `guide-close`, `guide-toc`, `guide-body`, `help-guide` and `standfirst-n` exist;
+  - `<!--@REALISM-->` is replaced, and `window.ZREALISM` is valid JSON or null and under 16 KB;
+  - `ZREALISM.stale` is `true` exactly when `src/sim.js`'s sha256 or `zdataHash(ZDATA)` differs from the file's `engine` hashes (recomputed in the test);
+  - every `GUIDE_FORMULA_FACTS` expression appears verbatim in `src/sim.js`;
+  - the help mentions WHO SARS, Our World in Data and CC BY-NC-SA 3.0 IGO;
+  - ZDATA has 204 country rows;
+  - the page is under 2 MB.
+- **U-2** (`tools/smoke.mjs`) Dots:
+  - 27 `circle.point` elements, none of them with pointer events, and no `circle.point-hit`;
+  - at 1,000 and 1,440 px: hovering Hong Kong's exact dot centre shows Hong Kong's tooltip with its chip; hovering Macao's shows Macao's; hovering Qatar's polygon centroid shows Qatar; hovering Bahrain's centre shows Bahrain; clicking Singapore's centre opens its panel;
+  - at the world view, every dot centre lies inside the plate, at every tested width (320, 375, 1,000, 1,440);
+  - in the humans map mode, dots carry a `hum-*` class.
+- **U-3** Counts:
+  - the tile reads "… / 175", and its sub-line "… of 202 reached · world falls at 88 of 175";
+  - the standfirst reads 202;
+  - the table has `inhabitedCount` rows (replacing the old `=== 175` check);
+  - the leaderboard lists no country under 1M people, and its footer says so.
+- **U-4** Denying and sea:
+  - a scenario code chosen by U (found with the engine) shows a "Denying" chip on a known day, and the `.is-denying` outline with its dash-dot pattern; on the day of its announcement the chip is gone;
+  - another shows a sea arc that starts at the route's port, and the "by boat from …" or "by ferry from …" first-case line;
+  - a country with only sea routes (Malta) shows "Borders: Open" in its tooltip, not "None".
+- **U-5** The guide:
+  - it opens from the masthead, from help and with `G`;
+  - Esc closes it and focus returns to the opener;
+  - every `.gv` span's text equals its formatted engine, ZDATA or derived value;
+  - the TOC buttons do not change `location.hash`;
+  - no horizontal scroll at 320 px; light and dark; the realism tables are rendered; with a hand-made stale `ZREALISM`, the stale line shows.
+- **U-6** The existing checks still pass:
+  - the demo dispatch texts, updated if the seed changes;
+  - no console errors;
+  - performance.
+
+### 11.12 Second waves: report-only (decided)
+
+The user decided (October 2026) to accept option 1 of §10.8.4: second waves are **report-only**. The approved target "plateaus and second waves appear" is withdrawn, not met.
+- The `waves.*` rows keep no target. Their label ends "report only (decided)".
+- The epidemic widths stay as information.
+- No knob is tuned for waves. Options 2 and 3 of §10.8.4 are not taken in this package. Sub-national structure remains on the roadmap, and the explainer lists "one crowd per country" among the deliberate simplifications.
+- D's README edit replaces the paragraph "Decision needed: second waves" with "Decided: second waves are report-only (October 2026)", keeping the measured numbers and the option list as history. The fold-in (§11.13) updates §2.12, §9 and §10.1, §10.8.4 and §10.13 the same way: "decision pending" becomes "report-only, decided by the user".
+
+### 11.13 After the package
+
+- **Fold §11 into §2–§7:**
+  - §2.1: `announceDay`, DENYING;
+  - §2.3: constants and hooks;
+  - §2.5: step order;
+  - §2.6: rule 0 and the announced triggers;
+  - §2.8: sea, imported checks;
+  - §2.9: events;
+  - §2.10: the rule count;
+  - §2.11: the observation stream;
+  - §2.12: the calibration table;
+  - §3: the API;
+  - §4.1: steps 2–12, ZDATA v4;
+  - §5: dots, chips, sea arcs, the guide;
+  - §7: tests.
+  - Add a "Realism package 3" entry to §9, as packages 1 and 2 have.
+  - Update every "175 countries" and "177 rows" to the §11.5.8 words ("mapped countries", "the countries drawn as shapes", "small countries"; never "larger countries"). The world-falls count stays 88 of 175.
+- **Guide formula facts.** If any engine expression behind `GUIDE_FORMULA_FACTS` (§11.10.2) changes in a later package, that package updates the constant and the guide in the same change; test U-1 fails until it does.
+- **Held-out log.** A later package that computes a held-out row adds an `exposures` entry to both reference files.
+- **Freeze** the published engine and ZDATA as `tools/baseline-v5/` (`sim.js`, `zdata.json`): the "before" of the next package. *Done in the final review:* `tools/baseline-v5/sim.js` is byte-identical to the shipped `src/sim.js` (sha256 869a0740…) and `tools/baseline-v5/zdata.json` (`node tools/zdata.mjs --json`) has the ZDATA hash `tools/realism-v5.json` records (570ad9c1…); `node tools/realism.mjs --baseline-v5` runs it. Never edit it.
+- **README (D):**
+  - the opening paragraph ("202 countries");
+  - "Test it": the smoke list;
+  - "Realism checks": the new metrics, the held-out rule (off by default, `--heldout`, the guard, the exposure log), `--baseline-v4` and `--ladder`;
+  - "Results of realism package 3": `--compare tools/realism-v4-full.json tools/realism-v5.json --heldout`, plus the ladder; changes whose two-stage interval includes zero are written "no measurable change"; the demo's and the tail's counts as "all · mapped";
+  - "Data sources and licences": World Bank WDI and WGI (CC BY 4.0), the UHC index, the CIA World Factbook (public domain), the airports' 2023 reports, the sea-route and sea-volume sources, WHO's SARS table (WHO terms, test-only) and WHO's mpox data via Our World in Data (CC BY-NC-SA 3.0 IGO, test-only; the derived first-date file carries the same terms);
+  - "Layout": the new files;
+  - "The model": items for announcements, sea routes and small countries;
+  - second waves decided (§11.12).
+
+### 11.14 Design review
+
+The critic's verdict was "approve with amendments": six must-fix problems, six should-level and six could-level changes. The critic re-ran F3 and reproduced its bands and invariants, and checked both held-out references against their sources. Each amendment, and what this section did with it:
+
+| # | Amendment | Decision | Where |
+|---|---|---|---|
+| 1 | [must] Held-out rows were visible during tuning | **Applied.** `heldout` left out of the default metric list: it runs only with `--heldout`, `--only heldout` or `--ladder`, and the three result files pass it explicitly. D-6's text search is replaced by a runtime guard, a `node --import` preload that throws on any read of the held-out files; the finaliser checked that it blocks both `node:fs` and `node:fs/promises` reads. An exposure log in §11.2.7 and in both reference files lists the 12 prototype results that printed held-out rows and gives the recorded, non-held-out reason for the sea-volume change. §11.2.1 now says "not selected on". The data are frozen before the first held-out measurement on the new engine, and `heldout-ladder.json` records their sha256, which D-6 checks. The finalisation itself computed no held-out row: the references were deleted from its prototype copy first. | §11.0, §11.2.1, §11.2.7, §11.8, §11.11 D-6 |
+| 2 | [must] The SARS/mpox country sets could change silently | **Applied, without running the held-out sets.** The set is now computed by `arrivalSet`, which runs no simulation. D-8 checks, on the new engine and ZDATA v4: the exact v4 keys (COVID 170, H1N1 128, SARS 25, mpox 85), no point-country code in any map set, and Malaysia's and China's dates as the earliest folded date. A 2-seed COVID run checks that `scoreArrival` uses those keys. The critic asked for 2-seed runs of every set; running SARS and mpox inside `npm test` would compute held-out scores during calibration, which amendment 1 forbids. | §11.2.5, §11.8, §11.11 D-8 |
+| 3 | [must] The mpox licence was wrong | **Applied.** WHO Global Mpox Trends is CC BY-NC-SA 3.0 IGO, republished by Our World in Data, credited "WHO, via Our World in Data". The derived first-date file carries the same terms and stays test-only. Corrected in §11.1, §11.2.3, the help line, the guide's data section, the README licence item and test D-7. **The package's task text said CC BY 4.0; that was wrong, and the user should know.** | §11.1, §11.2.3, §11.10, §11.13 |
+| 4 | [must] Dot hit circles broke map clicking | **Applied, with a stricter rule than proposed.** One delegated handler, with no stacked hit circles; the world view clamps Samoa into the plate; dots get `hum-*` classes; U-2 is rewritten. The finaliser measured the critic's rule (dots win within r + 2 px) with the app's projection: it still handed 75% of Qatar to Bahrain at 1,000 px and sent Qatar's, Switzerland's and Italy's centroids to dots. Dots therefore win only within their drawn radius, and the radii drop to 2.5 and 2 px (× `ptK`, floor 0.8). That leaves Qatar 86% of its polygon and Switzerland 81%; every centroid picks its own polygon at 1,000 and 1,440 px. | §11.10.1, §11.11 U-2 |
+| 5 | [must] The guide promised numbers the engine did not expose | **Applied, both ways.** (a) `CROWD_MIN`, `CROWD_MAX`, `ROT_REF_C`, `ROT_STEP_C`, `ROT_FLOOR_C` and `LOCK_RESP_MULT` move into `CONSTANTS`; the prototype gave identical runs (24 of 24). (b) The six remaining formula ranges carry the `src/sim.js` expression they come from, and U-1 checks that each still appears. "Ten days and two" is now derived from `ANN_MEAN` and the world's govIndex, and the closed-border range comes from ZDATA. Isolation and capture read "×⟨LOCK_RESP_MULT⟩ under martial law". `realism-v5.json` stores the engine's and ZDATA's sha256. On a mismatch the build warns and sets `stale`, and the guide says the scores come from an earlier build. Acceptance requires `stale: false`. The finaliser chose a warning over a failed build, so that a late review fix can still be built and tested before the 40-seed rerun. | §11.7, §11.10.2, §11.9.3, §11.11 U-1 |
+| 6 | [must] The Denying flag outlived the denial | **Applied, as an invariant.** `announce()` and the cleared path clear the bit, and `startAnnouncement` sets it when it plans a delay, so the bit equals its definition at the end of every step. Prototype, over 36 runs: F3 had 177 mismatching country-days (the critic's 167 on announcement days and 5 on non-DETECTED countries among them); F4 has 0. P3-3 checks the invariant on every day. | §11.3.2, §11.3.4, §11.11 P3-3 |
+| 7 | [should] Boat routes ran both ways at flat volumes | **Applied, and extended to sourced volumes.** `vol` lists the documented directions. Twelve boat routes are one-way; DJI–YEM has a documented flow each way. Every boat route with a published count, and the three ferries with one, carry the designer's sourced value (D verifies each against its source, within 30%, before the freeze); the rest use the flat stand-ins. When the source's government is down, every directed edge carries max(volume, `SEA_BOAT_VOL`) × `SEA_EXODUS`. That is the critic's "200 × SEA_EXODUS" for a dead direction, and it keeps F3's exodus for flat routes. Measured as F4: no band moved (§11.9.1). | §11.1, §11.4 |
+| 8 | [should] Sea arcs ran between country centres | **Applied.** Every route has `portA`, `portB` and `portNames`. ZDATA carries the coordinates (about 3 KB more), and the UI uses them for arcs and durations. The finaliser measured every port against the 110m shapes: all are within 300 km except five offshore ports the map does not draw, which D-3 lists by name. | §11.4.1, §11.4.2, §11.10.1, §11.11 D-3 |
+| 9 | [should] The mpox dates mix report and onset dating | **Applied:** the dating text is replaced; `censoredAtStart: ["CAN"]` and `knownDiscrepancies` (BRA, MEX, USA, ZAF) are added, and so is the current WHO SARS URL. The extraction is unchanged (pre-registered). **Declined:** the optional confirmation-date variant, because it would mean building a second date list by hand after the scores had been seen. | §11.2.2, §11.2.3 |
+| 10 | [should] The paired intervals ignored seed noise | **Applied.** `--compare` uses a two-stage bootstrap (seeds within each run set, then countries), and the JSON stores `simSeeds`. The wording is "no measurable change" unless the interval excludes zero. Measured on F4: H1N1 +0.020 [−0.013, +0.051] two-stage, against [−0.000, +0.042] for countries only, so the README will not call it an improvement. | §11.2.5, §11.2.7, §11.8 |
+| 11 | [should] "Larger countries" was the wrong word | **Applied.** The text says "mapped countries" or "the 175 countries drawn as shapes", and "small countries drawn as dots"; "larger countries" appears nowhere. The guide explains that the world-falls rule keeps v4's threshold as a map-coverage rule. The tile's sub-line reads "{reached} of {inhabitedCount} reached · world falls at {88} of {175}". | §11.5.1, §11.5.8, §11.10 |
+| 12 | [should] Small countries in rankings and in the tooltip | **Applied, with the 1M+ rule** rather than "not a point country": one rule for the end card, `fastestFall` and both leaderboard tabs, stated in the board's footer. Small polygons such as Iceland leave the board too, which matches the end card. `landDeg` becomes `sealDeg`, which counts sea routes for the tooltip's Borders row, the sealed cue, the timeline chip and the Seal button. | §11.5.8, §11.10.1, §11.11 U-3, U-4 |
+| 13 | [should] Screening, imported checks and the zombie-flight loophole | **Applied, first option:** screening turns bitten travellers back undiagnosed and alerts nobody; the imported check is clinical confirmation after entry. Both §11.3.5 and the guide say so. This changes no dynamics, whereas merging the channels would have. **Loophole closed:** a country that is denying now, including a denial restarted by the day's arrivals, announces when at least half a zombie gets off a plane, and P3-3 has the case. On F3's data, the fix changed no count in the 36-run set: the case is rare. | §11.3.4, §11.3.5, §11.10.2, §11.11 P3-3 |
+| 14 | [could] Count the demo and the Lurker band over the 175 | **Applied.** The engine adds `countriesReachedRule`. §3.1's frame, `pick-demo`, the Lurker band and the README count mapped countries, and the demo and tail report "all · mapped". Seed 441's frame has 16 mapped countries, on its upper bound as on v4. | §11.5.8, §11.8, §11.9.4 |
+| 15 | [could] Owners for files that hard-code 177 | **Applied.** §11.0 lists every line and its owner, and gives `tools/climate/validate.mjs` to D. `tools/proto-reference.mjs` is left alone on purpose. | §11.0 |
+| 16 | [could] Denying vs undetected outlines | **Applied:** Denying is dash-dot (`4 2 1 2`) in `--zombie-text` and undetected stays dotted (`1 2`) in `--ink-2`, on polygons and on dot rings. The legend says "dash-dot outline = denying". | §11.10.1 |
+| 17 | [could] What if a full-set row fails | **Applied, first option.** The full-set targets stay. A failure ships documented in the README and the guide, and the decision goes to the user; nothing is tuned for it. | §11.2.6, §11.9.2, §11.9.3 |
+| 18 | [could] Sea-route curation | **Applied:** ESH–ESP renamed "Laayoune and Dakhla – Canary Islands" (the table names it by its ports); MRT–ESP (boat, from Mauritania), FIN–SWE (ferry, `alsoLand`) and GRC–LBY (boat, Libya to Crete) added, with sources and volumes, before any held-out measurement on the new engine; Oceania box widened to `[[110, -48], [190, 12]]`. **Declined:** DMA–LCA. L'Express des Îles calls at Martinique in between, which the model lacks; the leg has no published count; and the flat stand-in would move 3% of Dominica's people a day. | §11.4.2, §11.10.1 |
+
+Other changes made while finalising:
+- **F4 measured end to end** on the prototype `.design2/` (deleted; copy in the scratchpad `p3-final/`, with no held-out reference). The §7 bands (Shambler 6/30 contained, HLnc 0.777; Sprinter 30/30 on day 106; Lurker 196 reached, 174 mapped; Revenant 27/30, HLnc 0.466), 200 more runs per strain, New Zealand (0/10, 1/60) and Iceland (17/20, 49/60), the levers, KOR → PRK and India → China, the tail, the demo seed (falls on day 106), the announcement statistics, sea use, the exodus, perf, and COVID and H1N1 on both sets (map 0.744 and 0.732; full 0.734 and 0.751). Every band and target passes. No constant changed.
+- **A new data-plumbing row, `denial.flag`,** keeps the DENYING invariant visible in the harness: 29 rows now have a target.
+- **The guide's verdict sentences** about mpox and about COVID's airport-size baseline are computed from the scores, so they cannot claim what the new engine's numbers do not show.
+- **The F3 tables stay** as the design's record; F4 values sit beside them where they differ.
+
+### 11.15 Builder contracts
+
+The names below are exact. A builder that needs anything not listed asks before inventing it.
+
+**E → everyone (`src/sim.js`):**
+- `ZSim.VERSION === "3"`.
+- `CONSTANTS` adds `ANN_MEAN 20`, `LEAK_BASE 0.02`, `COVERUP_DAYS 21`, `IMPORT_P 0.3`, `IMPORT_PRE 0.3`, `SEA_FERRY_VOL 2000`, `SEA_BOAT_VOL 200`, `SEA_EXODUS 10`, and moves into it `CROWD_MIN 0.5`, `CROWD_MAX 1.8`, `ROT_REF_C 15`, `ROT_STEP_C 10`, `ROT_FLOOR_C -10`, `LOCK_RESP_MULT 1.5` (used by `createWorld`, `C_MAX`, local dynamics and `explain`; runs unchanged).
+- These six expressions stay verbatim in `src/sim.js` (the guide checks them): `Math.round(2 + 8 * (1 - gov[i]))`, `Math.round(1 + 4 * (1 - gov[i]))`, `1 - (0.7 + 0.29 * gov[j])`, `1 - (0.6 + 0.35 * gov[j])`, `zp > 0.03 + 0.12 * g + 0.05 * mil[i]`, `Math.min(24, Math.max(4,`.
+- `FLAG.DENYING 16`, set exactly when `status === DETECTED && announceDay < 0 && _annAt ≥ 0` at the end of every step; `VIA[5] "sea"`; `DEFAULT_PARAMS` hooks `denial: true`, `imports: true`, `sea: true` (hidden; `clampParams` → `x !== false`).
+- `world.point` (Uint8Array), `world.ruleCount`, `world.seaFrom` (Int32Array n+1), `seaTo` (Int32Array), `seaKind` (Uint8Array: 0 ferry, 1 boat), `seaRoute` (Int32Array, index into `zdata.sea`), `seaVol` (Float64Array, persons a day; 0 on an undocumented direction), `seaShareE`, `seaExShareE` (Float64Array).
+- `sim.state.announceDay` (Int16Array, −1), `sim.seaFlowE` (Float64Array per sea edge), `history.announced`, `history.denying`, `history.fallenRule` (in `HIST_KEYS`); flight records' `route` (−1 unless `mode === "sea"`).
+- `explain(key).announce = {detectDay, announceDay, denying, plannedDay, leak}`.
+- `outcome.summary.countriesFallenRule`, `countriesReachedRule`, `ruleCount`; `fastestFall` over countries of 1M+ people. `runHeadless` results add `countriesReachedRule`, `countriesFallenRule`.
+- Events: `coverup` `{delay, detectDay}` (pri 20, 40 at pop0 ≥ 5e7); `exodus` `{routes}` (pri 35).
+- `detected.data.{lagDays, imported, from, fromAirport, toAirport, denied, leak, forced: "lockdown"|"collapse"|"fallen", flight, zombies, contained}` (each only where §11.3.6 says); `arrival.data.{via: "sea", route}`; `cleared.data.denied`.
+- Private, top-level typed arrays copied by `clone()`: `_annAt` (Int16Array), `_orng` (Uint32Array, seeded `hash32(seed, 2n + i)`). Scratch: `_impA` (Float64Array), `_impEdge` (Int32Array).
+
+**E → D and U (`tools/zdata.mjs`):**
+- `buildZData({root, quiet})` keeps its signature. D's tools never import E's internals beyond it and `zdataHash`.
+- New export `zdataHash(zdata) → string`: sha256 hex of `JSON.stringify` of the ZDATA without `builtAt`.
+- ZDATA: `{version: 4, topo, countries, airports, borders, closedBorders, sea, builtAt}`. Point countries are at indices 177+ in key order, with `point: true`, `shortName = name` and `centroid = [capital.lon, capital.lat]` rounded to 3 decimals.
+- `sea[]` rows: `{a, b, kind: "ferry"|"boat", name, vol: [ab, ba], portA: [lon, lat], portB: [lon, lat]}`. `a` and `b` are country keys with `a` before `b` by index, and the rows are sorted. `vol[k]` is a number > 0 (documented, persons a day), `null` (documented, flat stand-in) or `0` (not documented). When the index order differs from the iso3 order, `vol` and the ports are swapped with `a` and `b`.
+- `tools/calibrate.mjs --quick` (one seed per preset, for D-6); `tools/pick-demo.mjs 3` scans seeds 1–3. Neither reads a held-out file.
+
+**D → E (data that `tools/zdata.mjs` reads):**
+- `data/countries.json` point rows: the existing schema plus `point: true`, `landBorders: [keys]` and `src: {}` (dropped by zdata).
+- `data/airports.json` rows may carry `src` (dropped by zdata).
+- `data/sea.json`: `{about, source, licence, method, routes}`, where each route is `{a, b, kind: "ferry"|"boat", name, vol: {ISO3: number|null}, volSource?, portA: [lon, lat], portB: [lon, lat], portNames: [string, string], source, alsoLand?: true}`, with iso3 `a < b`, sorted. A ferry's `vol` lists both sides, a boat's one or both. The data have 41 routes (25 ferry, 16 boat, 12 of them one-way).
+- `data/borders.json`: the 8 point pairs in `pairs`, the open group "Open by agreement" in `openGroups`, and a new top-level `pointBorders: [{a, b, lenKm, source}]` after `volumeSources`.
+
+**D → E and U (`tools/realism.mjs` and its files):**
+- `METRICS` (default, no held-out) adds `"denial", "sea", "islands", "micro", "observe"`. `HELD_OUT_METRICS = ["heldout"]`; `ALL_METRICS = [...METRICS, ...HELD_OUT_METRICS]`.
+- CLI: `--baseline-v4`, `--heldout`, `--ladder`, and `--only` over `ALL_METRICS`. `--compare a b` shows held-out rows only with `--heldout`.
+- New exports:
+  - `BASELINE_V4 = {engine: "tools/baseline-v4/sim.js", zdata: "tools/baseline-v4/zdata.json"}`;
+  - `bootstrapRho(sim, real, {B: 2000, seed: 1}) → [lo, hi]`;
+  - `bootstrapDelta(before, after, {B: 2000, seed: 1}) → [lo, hi]`, where each argument is `{simSeeds, real}` over the same keys (the two-stage bootstrap of §11.2.5);
+  - `arrivalSet(world, ref, {set: "map"|"full", exclude}) → {keys, real, members}` (no simulation);
+  - `scoreArrival(ctx, runs, ref, {set, exclude}) → {n, rho, ci90, keys, sim, simSeeds, real, rhoDist, ciDist, rhoPax, ciPax}`;
+  - `loadHeldOut(refDir) → {sars, mpox}` (called only when held-out rows are wanted);
+  - `dataHashes(root) → {path: sha256}` (the ten files of §11.8).
+- Row ids: `covid.rho`, `covid.full`, `covid.baseDist`, `covid.basePax`, `h1n1.rho`, `h1n1.full`, `h1n1.baseDist`, `h1n1.basePax`, `heldout.sarsMap`, `heldout.sarsFull`, `heldout.sarsHK`, `heldout.mpoxMap`, `heldout.mpoxFull`, `heldout.mpoxNGA`, `denial.lagGov`, `denial.lagRegion`, `denial.causes`, `denial.coverups`, `denial.alert`, `denial.flag`, `sea.firstBySea`, `sea.exodus`, `sea.reach`, `islands.nz`, `islands.nz60`, `islands.origin`, `micro.rule`, `micro.ranks`, `micro.fallen`, `observe.covid`, `observe.h1n1`; existing ids unchanged.
+- Result JSON (`tools/realism-v4-full.json`, `tools/realism-v5.json`): as today, plus `engine.simSha256`, `engine.zdataSha256` and `options.heldout`. Rows are `{id, metric, label, value, display, target, status, heldOut?}`, and arrival rows add `keys, sim, simSeeds, real, ci90, rhoDist, ciDist, rhoPax, ciPax`. Held-out rows have `heldOut: true` and no `target`.
+- `tools/heldout-ladder.json`: `{stages: [{name, rows}], generatedAt, frozen: {files: {path: sha256}, zdataSha256, simSha256}}`, with four stages named "v4", "+ small countries", "+ sea routes" and "+ announcements".
+- `tools/heldout-guard.mjs`: a `node --import` preload. It throws `Error("heldout-guard: <path> is a held-out reference")` on reads of paths matching `/data[\\/]reference[\\/](sars-2003|mpox-2022)/`, through `readFileSync`, `readFile`, `promises.readFile`, `openSync`, `open` and `createReadStream`, and calls `syncBuiltinESMExports()`. It exports nothing. From the final review it matches resolved paths and also refuses the stored held-out rows (harness outputs and any `.json`/`.html` carrying `"heldOut": true`); see §11.8.
+
+**D (reference files):**
+- `data/reference/sars-2003-first-onset.json`: `{name, source, url, urlLegacy, asOf, revised, measure, licence, use, heldOut: true, exposures, origin: "CHN", month: 11, t0: "2002-11-01", originNote, variants: [{id: "hk", origin: "HKG", month: 2, t0: "2003-02-01", exclude: ["CHN","HKG"], note}], fold, dates, names, totals, notes}`.
+- `data/reference/mpox-2022-first-cases.json`: `{name, source, url, repo, licence: "WHO Global Mpox Trends, CC BY-NC-SA 3.0 IGO; republished by Our World in Data", credit: "WHO, via Our World in Data", accessed, sha256, use, heldOut: true, exposures, window: ["2022-05-01","2022-12-31"], origin: "GBR", month: 4, t0: "2022-04-01", originNote, variants: [{id: "nga", origin: "NGA", month: 3, t0: "2022-03-01", note}], fold, excluded: {endemic, aggregated: ["CHN"], afterWindow}, censoredAtStart: ["CAN"], knownDiscrepancies: {BRA, MEX, USA, ZAF}, dates, notes}`.
+- `exposures[]` entries: `{stage, date: "YYYY-MM-DD", configs: [string], files: [string], note}`, starting with the three design-stage entries of §11.2.7.
+- `covid-first-cases.json` and `h1n1-first-cases.json` gain `fold: {SGP: "MYS", HKG: "CHN", MAC: "CHN"}`, `datesFull`, `dateSourceFull` and `notesFull`; their `dates` stay byte-identical.
+
+**D → U (`tools/realism-v5.json`, which `build.mjs` reads):** the harness JSON above. U copies `{id, label, value, display, target, status, heldOut, rhoDist, rhoPax}` for the ids in `ZREALISM_ROWS` (§11.10.2), and `engine.zsimVersion`, `engine.simSha256` and `engine.zdataSha256`.
+
+**U (page hooks):**
+- DOM ids: `btn-guide`, `guide`, `guide-title`, `guide-close`, `guide-toc`, `guide-body`, `help-guide`, `standfirst-n`. Shortcut `G`. Placeholder `<!--@REALISM-->` after `<!--@ZDATA-->`.
+- `window.ZREALISM = {version: 1, source: "tools/realism-v5.json", zsimVersion, simSha256, zdataSha256, stale, rows}` or `null`, under 16 KB.
+- Classes: `circle.country.point` in `g.points`; `.is-denying` (dash-dot `4 2 1 2`, `--zombie-text`); `chip--denying`; `hum-0`…`hum-5` and `st-0`…`st-5` on dots as on paths. Token `--fx-sea` in all three theme blocks.
+- Constants in `app.js`: `GUIDE_FORMULA_FACTS` (`closeLag`, `lockLag`, `airKeep`, `borderStop`, `collapseAt`, `substeps`, each `{text, expr}`), `GUIDE_DERIVED` (`annTypical`, `annBest`, `worldFallsAt`, `seaExodusMin`, `kappaLock`, `sigmaLock`), `REGION_BOX.oceania = [[110, -48], [190, 12]]`. In `build.mjs`: `ZREALISM_ROWS`.
+- `.gv` spans: `data-src` is one of `CONSTANTS.<K>`, `PARAM_META.<key>.<field>`, `PRESETS.<id>.params.<key>`, `DEFAULT_PARAMS.<key>`, `world.<name>`, `world.c.<ISO3>`, `zdata.<name>` or `derived.<name>`. `data-fmt` is one of `n`, `pct`, `x`, `inv`, `int`, `days`.
+- Map pointer rule: the drawn dot radius first, then the polygon, then the nearest dot within 8 CSS px. Dot radius 2.5 or 2 px × `ptK` = clamp(map.w/1000·√zoom, 0.8, 1.4); the world view clamps dots into the plate. `sealDeg` = land + link + sea edges.

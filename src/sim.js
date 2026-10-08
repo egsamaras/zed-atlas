@@ -1,5 +1,73 @@
 /* Zed Atlas simulation engine (SPEC §2, §3). UMD, no DOM, no d3, no Math.random.
  *
+ * Realism package 3, "trust and coverage" (SPEC §11; ZSim.VERSION "3"; the engine before it is frozen in
+ * tools/baseline-v4). Design values F4 of SPEC §11; no strain preset and no existing constant was changed.
+ *  1. Announcements (§11.3): detection is not announcement. A local detection plans the announcement after
+ *     d ~ Poisson(ANN_MEAN·(1 − govIndex)) days, drawn on the country's observation stream (hash32(seed, 2n + i),
+ *     state _orng); until then the country is DETECTED with state.announceDay −1 and the planned day in _annAt, and
+ *     FLAG.DENYING is set exactly while status === DETECTED && announceDay < 0 && _annAt ≥ 0 (every step, every history
+ *     row). Each denying day a leak forces the announcement with probability 1 − e^−LEAK_BASE·(1 + log10(1 + Z));
+ *     martial law, collapse, a fall and zombies walking off a plane (≥ 0.5 past the crews) force it too. The government
+ *     fights at home from detection (resp, isolation, capture, behaviour orders, tarmac crews), but its own airport and
+ *     border closures, its cordons, the global alert, its land/link neighbours' border triggers and its air partners'
+ *     triggers wait for the announcement. Bitten air passengers who land still bitten in an undetected country can be
+ *     confirmed after entry (imported-case check, one draw per country-day: 1 − (1 − p)^A with
+ *     p = IMPORT_P·health·(1 − stealth)·surveillance, × IMPORT_PRE before the alert) and are announced at once. Airport
+ *     screening is unchanged: it turns bitten travellers back undiagnosed and alerts nobody. A planned delay of at least
+ *     COVERUP_DAYS makes a `coverup` dispatch; a country cleared while denying "ends an outbreak it never admitted", and a
+ *     reinfection restarts its announcement. Hooks params.denial / params.imports (hidden, default true).
+ *  2. Sea routes (§11.4): a third edge type from zdata.sea (data/sea.json, curated ferry corridors and boat routes, each
+ *     direction with its documented persons a day, a flat SEA_FERRY_VOL / SEA_BOAT_VOL stand-in, or 0 when undocumented).
+ *     Only bitten people sail, at LAND_E·seaShareE (vol/proxyK/pop0, the US land volumes' scale) × the source's cordon,
+ *     a sealed destination border and fear at the destination as on land; from a state whose government is down every
+ *     direction carries max(vol, SEA_BOAT_VOL)·SEA_EXODUS (an `exodus` dispatch at collapse). Sea routes never trigger a
+ *     border closure and carry no zombies. Records have mode "sea" and `route`; arrivals via 5. Hook params.sea.
+ *  3. Small countries (§11.5): ZDATA rows with `point: true` (indices 177+, no geometry, drawn as dots) are real countries
+ *     (world.point). Polygon couplings are unchanged: a polygon country's degree counts only edges to polygon countries,
+ *     and borderScale, proxyK and zLenNorm are computed over polygon pairs only. The world-falls rule counts the
+ *     countries that are not point countries (world.ruleCount, 175: 88 to fall; history.fallenRule,
+ *     summary.countriesFallenRule / countriesReachedRule); fastestFall, like the holdout, needs 1M+ people.
+ *  4. Six formula numbers moved into CONSTANTS with their values (CROWD_MIN/MAX, ROT_REF_C/STEP_C/FLOOR_C,
+ *     LOCK_RESP_MULT). With the three hooks off and the v4 ZDATA, the engine reproduces tools/baseline-v4/sim.js exactly
+ *     (test P3-0: 24 runs to day 730, every history row, event and hist array).
+ *  5. seedOutbreak (API only; the app seeds at day 0): a Cleared country becomes DETECTED when it had detected before,
+ *     as the arrival sweep does, and replans an announcement it never made; a country with S < 1 is left alone (v4
+ *     forced one bite and drove S negative). _startAnnouncement does nothing for a country that has announced.
+ *  Engine check against the design: on the finaliser's F4 prototype data (its 27 point rows, climate and 41-route sea
+ *  list in Builder D's file format) this engine gives, on the §7 set, Shambler contained 6/30 (humans left non-contained
+ *  0.777), Sprinter fell 30/30 on day 106, Lurker reached 196 (174 mapped), Revenant fell 27/30 (0.466), New Zealand by
+ *  day 180 0/10, Iceland contained 17/20, and DEMO seed 441's day-20 frame 16 mapped countries, falling on day 106: the
+ *  F4 numbers of SPEC §11.9.1. The calibration on the shipped data is recorded in SPEC §11.9 and the README.
+ *
+ * Calibration pass after realism package 3 (SPEC §11.9; `node tools/realism.mjs --compare tools/realism-v4-full.json
+ * tools/realism-v5.json`). NO constant was changed: the package-3 constants are the F4 design values (ANN_MEAN 20,
+ * LEAK_BASE 0.02, COVERUP_DAYS 21, IMPORT_P 0.3, IMPORT_PRE 0.3, SEA_FERRY_VOL 2000, SEA_BOAT_VOL 200, SEA_EXODUS 10),
+ * no older constant and no strain preset changed. On the shipped data (204 countries: 175 mapped, 27 point, 2
+ * uninhabited; 41 sea routes) every §7 band and all 29 harness rows with a target pass as built. The calibration ran
+ * on the default metric list under tools/heldout-guard.mjs: the held-out SARS 2003 and mpox 2022 rows were neither
+ * computed nor read while it ran, and were measured once afterwards (README, SPEC §11.2.7). On the §7 set (seeds 1-6 x
+ * patient zeros 076/356/566/276/392; `node tools/calibrate.mjs`), v4 -> package 3, with 200 more runs (seeds 7-46) in
+ * brackets:
+ *   Shambler  contained 27% -> 23% (28% -> 23.5%)  humans left (non-contained) 0.784 -> 0.780 (0.781 -> 0.780)
+ *   Sprinter  fell 100% -> 100% (98.5% -> 98.5%)  median fall day 110 -> 106.5 (110 -> 106)  humans left 0.353 -> 0.363
+ *   Lurker    median mapped countries reached 174 -> 174 (196 of 202 in all)  contained 0% -> 0% (1.5% -> 1.0%)
+ *   Revenant  fell 93% -> 90% (88% -> 86.5%)  humans left (non-contained) 0.466 -> 0.469 (0.471 -> 0.471)
+ *   Islands: New Zealand by day 180 0/10 -> 1/10 (seeds 1-60: 1/60 -> 1/60), Paraguay 10/10; Iceland contained
+ *   16/20 -> 17/20 (seeds 1-60: 43/60 -> 49/60), Nigeria 1/20. Levers: military x0.5 -> x2 humans left 0.663 -> 0.981;
+ *   travel Lax -> Fortress 0.766 -> 0.803.
+ * COVID rho (map set, n=170) 0.739 -> 0.750, full set 0.741 (n=197); H1N1 (n=128) 0.712 -> 0.732, full set 0.753
+ * (n=152); two-stage paired deltas +0.011 [-0.009, +0.029] and +0.020 [-0.015, +0.050]: no measurable change. DMZ 0/16,
+ * India -> China 0/16, US land 3.94, still bitten after ~1000 km 0.41%, tail (Sprinter BRA, day 730) Brazil 1.93%,
+ * world 28.7%, fallen 50M+ 2.38%, 126.5 countries fallen (112 mapped; keep >= 95). Global alert (median day) Shambler
+ * 14.5 -> 19, Sprinter 7 -> 11.5, Lurker 27.5 -> 32. Thinnest margins: Revenant humans left 0.469 (<= 0.5), New
+ * Zealand 1/10 (<= 2), the demo's fall day 103 (>= 100).
+ * DEMO: seed 441, startDay 20, kept (SPEC §11.9.4: it still meets §3.1 and the preferences; 463 of seeds 1-500 meet
+ * §3.1 and 416 also the preferences). The first frame: 16 mapped countries reached (no small country) in 4 regions,
+ * 12 detected; zombie flights from São Paulo into India (day 14), Thailand (15), China (16), Algeria (17), Russia (19)
+ * and the United States (20), with crews containing those into the United States (18), Mexico and Spain (19);
+ * Brazil confirms its cases on day 13 "after 8 days of denial" as martial law is declared; 98 countries fallen by day
+ * 120 (88 of them mapped); the world falls on day 103 (v4: 106).
+ *
  * Realism package 2 (SPEC §10; ZSim.VERSION "2"; the engine before it is frozen in tools/baseline-v3). Design values
  * F5 of SPEC §10.8; no strain preset was changed.
  *  1. Survivors who hide (§10.2): a new compartment state.R per country. People in the open (S) shelter once zombies
@@ -227,10 +295,11 @@ function binom(rs, i, nn, p) {
 // ---------------------------------------------------------------- static tables
 const STATUS = Object.freeze({CLEAN:0,HIDDEN:1,DETECTED:2,LOCKDOWN:3,COLLAPSED:4,FALLEN:5,CLEARED:6,UNINHABITED:7});
 const STATUS_LABEL = Object.freeze(["Untouched","Undetected","Outbreak","Martial law","Collapsed","Fallen","Cleared","Uninhabited"]);
-const FLAG = Object.freeze({AIR_CLOSED:1,BORDER_CLOSED:2,AIR_FORCED:4,BORDER_FORCED:8});
-const VIA = Object.freeze(["none","origin","air","land","link"]);
+// DENYING (realism package 3, SPEC §11.3.2): set exactly while status is DETECTED, unannounced and with a planned announcement.
+const FLAG = Object.freeze({AIR_CLOSED:1,BORDER_CLOSED:2,AIR_FORCED:4,BORDER_FORCED:8,DENYING:16});
+const VIA = Object.freeze(["none","origin","air","land","link","sea"]);
 const CLEAN = 0, HIDDEN = 1, DETECTED = 2, LOCKDOWN = 3, COLLAPSED = 4, FALLEN = 5, CLEARED = 6, UNINHABITED = 7;
-const AIR_CLOSED = 1, BORDER_CLOSED = 2, AIR_FORCED = 4, BORDER_FORCED = 8;
+const AIR_CLOSED = 1, BORDER_CLOSED = 2, AIR_FORCED = 4, BORDER_FORCED = 8, DENYING = 16;
 
 const CONSTANTS = Object.freeze({
   ALPHA0: 0.30, H_PERM: 0.60, OMEGA0: 0.15, KAPPA_MAX: 0.50, SIGMA_MAX: 0.12, CAP_COEF: 2e-5,
@@ -268,11 +337,22 @@ const CONSTANTS = Object.freeze({
   CORDON_BETA: 0.2, CORDON_KAPPA: 0.6, CORDON_ZOMBIE: 0.5,
   // border-crossing volumes (§10.4)
   CLASS_OPEN: 2.0, CLASS_RESTRICTED: 0.3,
-  LEN_REF_KM: 414, LEN_MIN: 0.25, LEN_MAX: 3
+  LEN_REF_KM: 414, LEN_MIN: 0.25, LEN_MAX: 3,
+  // Realism package 3 (SPEC §11): announcements, cover-ups, leaks and imported cases (§11.3.3)
+  ANN_MEAN: 20,             // mean days from detection to announcement at govIndex 0: delay ~ Poisson(ANN_MEAN·(1 − govIndex))
+  LEAK_BASE: 0.02,          // daily leak hazard while denying, × (1 + log10(1 + Z))
+  COVERUP_DAYS: 21,         // a planned delay of at least this many days makes a `coverup` dispatch
+  IMPORT_P: 0.3,            // chance per still-bitten arriving air passenger that surveillance catches them (× health × (1 − stealth) × surveillance)
+  IMPORT_PRE: 0.3,          // ... × this before the global alert is active
+  // sea routes (§11.4.3): persons a day on a route direction without a published count, and the exodus multiplier
+  SEA_FERRY_VOL: 2000, SEA_BOAT_VOL: 200, SEA_EXODUS: 10,
+  // formula numbers moved out of literals (§11.7; values unchanged): the crowding clamp of c_i, the rot law
+  // mu = ln2/halfLife·2^((max(T, ROT_FLOOR_C) − ROT_REF_C)/ROT_STEP_C), and martial law's multiplier on isolation and capture
+  CROWD_MIN: 0.5, CROWD_MAX: 1.8, ROT_REF_C: 15, ROT_STEP_C: 10, ROT_FLOOR_C: -10, LOCK_RESP_MULT: 1.5
 });
-// Sub-step bound on the contact factor (c_i <= 1.8; the ×1.15 was the collapse panic, removed in realism package 2 but
-// kept in the bound so sub-step counts do not change): no β exceeds beta0·1.8.
-const C_MAX = 1.8 * 1.15;
+// Sub-step bound on the contact factor (c_i <= CROWD_MAX; the ×1.15 was the collapse panic, removed in realism package 2
+// but kept in the bound so sub-step counts do not change): no β exceeds beta0·1.8.
+const C_MAX = CONSTANTS.CROWD_MAX * 1.15;
 const K = CONSTANTS;
 
 function seq(a, b, step, dec) {
@@ -349,7 +429,7 @@ const PRESETS = Object.freeze({
 const PRESET_ORDER = Object.freeze(["shambler","sprinter","lurker","revenant"]);
 const DEFAULT_PARAMS = Object.freeze(Object.assign({}, PRESETS.shambler.params,
   {surveillance: 1, military: 1, travelPolicy: 1, cordons: 0, startMonth: 3, maxDays: 730, substeps: 0, travel: true, responses: true,
-    runOn: false}));
+    runOn: false, denial: true, imports: true, sea: true}));
 // Chosen by tools/pick-demo.mjs (scan of seeds 1-500, SPEC §3.1 criteria and preferences).
 const DEMO = Object.freeze({patientZero: "076", preset: "sprinter", seed: 441, startDay: 20, seedCount: 5});
 
@@ -427,6 +507,10 @@ function clampParams(p) {
   out.responses = out.responses !== false;
   // Hidden test hook (SPEC §10.2.5): keep running past the outcome to maxDays. Not in PARAM_META or scenario codes.
   out.runOn = out.runOn === true;
+  // Hidden hooks of realism package 3 (SPEC §11.3.8, §11.4): announcement delays, imported-case checks, sea routes.
+  out.denial = out.denial !== false;
+  out.imports = out.imports !== false;
+  out.sea = out.sea !== false;
   return Object.freeze(out);
 }
 function nearestStep(m, v) {
@@ -582,9 +666,18 @@ function createWorld(zdata) {
   const intlShare = new Float64Array(n), airDaily = new Float64Array(n);
   const lag = new Int16Array(n), lockLag = new Int16Array(n), region = new Int16Array(n);
   const regionNames = [];
-  let W0 = 0, inhabitedCount = 0;
+  // Realism package 3 (SPEC §11.5.7): point countries (no geometry, drawn as dots) and the world-falls rule set, the
+  // inhabited countries that are not point countries.
+  const point = new Uint8Array(n);
+  let W0 = 0, inhabitedCount = 0, ruleCount = 0;
   countries.forEach((r, i) => {
     const inh = r.inhabited === undefined ? !(r.key === "010" || r.key === "260") : !!r.inhabited;
+    if (r.point === true) {
+      point[i] = 1;
+      const cp = r.capital;
+      if (!cp || typeof cp.lat !== "number" || !Number.isFinite(cp.lat) || typeof cp.lon !== "number" || !Number.isFinite(cp.lon))
+        throw new Error(`ZSim.createWorld: point country ${r.key} has no capital with a finite lat and lon`);
+    }
     const num = (f) => {
       const v = r[f];
       if (inh && (typeof v !== "number" || !Number.isFinite(v))) throw new Error(`ZSim.createWorld: country ${r.key} has invalid ${f}`);
@@ -596,6 +689,7 @@ function createWorld(zdata) {
     region[i] = rid;
     if (!inh) return;
     inhabited[i] = 1; inhabitedCount++;
+    if (!point[i]) ruleCount++;
     const pop = num("pop"), area = num("areaKm2"), urban = num("urbanPct");
     const lat = r.capital && typeof r.capital.lat === "number" ? r.capital.lat : (r.centroid ? r.centroid[1] : 0);
     if (!(pop > 0)) throw new Error(`ZSim.createWorld: inhabited country ${r.key} has no population`);
@@ -603,7 +697,7 @@ function createWorld(zdata) {
     gov[i] = num("govIndex"); health[i] = num("healthIndex"); mil[i] = num("milIndex");
     tempC[i] = num("tempC"); latSign[i] = Math.sign(lat);
     const u = urban / 100, dens = pop / Math.max(area, 1);
-    c[i] = Math.min(1.8, Math.max(0.5, (0.55 + 0.9 * u) * Math.pow(dens / 60, 0.12)));
+    c[i] = Math.min(K.CROWD_MAX, Math.max(K.CROWD_MIN, (0.55 + 0.9 * u) * Math.pow(dens / 60, 0.12)));
     q[i] = 0.3 + 0.7 * (1 - u);
     G[i] = Math.log(1 + num("gunsPer100") / 10) / Math.log(13);
     reach[i] = Math.min(1, 300 / Math.sqrt(Math.max(area, 1e-9) / Math.PI));
@@ -709,12 +803,22 @@ function createWorld(zdata) {
     if (!(m >= 0 && m <= 1)) throw new Error(`ZSim.createWorld: closed border ${b.a}-${b.b} has an invalid mult`);
     bMult.set(pairKey(i, j), m); bMult.set(pairKey(j, i), m);
   }
-  const degOf = (i) => landFrom[i + 1] - landFrom[i];
+  // Realism package 3 (SPEC §11.5.5): adding point countries changes no coupling between polygon countries. A polygon
+  // country's degree counts only its land and link edges to other polygon countries (a point country's counts all of
+  // its edges), and borderScale, proxyK and zLenNorm are computed over edges between two polygon countries only.
+  const polyPair = (i, j) => !point[i] && !point[j];
+  const degArr = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    let d = 0;
+    for (let e = landFrom[i]; e < landFrom[i + 1]; e++) if (point[i] || !point[landTo[e]]) d++;
+    degArr[i] = d;
+  }
+  const degOf = (i) => degArr[i];
   const estB = (i) => reach[i] * pop0[i] / Math.max(1, degOf(i));
   // borderScale: geometric median of estimate/measured over the measured border sides, so the two kinds of B mix.
   const logs = [];
   for (let i = 0; i < n; i++) for (let e = landFrom[i]; e < landFrom[i + 1]; e++) {
-    const v = landIsLink[e] ? 0 : bPop.get(pairKey(i, landTo[e]));
+    const v = landIsLink[e] || !polyPair(i, landTo[e]) ? 0 : bPop.get(pairKey(i, landTo[e]));
     if (v > 0) logs.push(Math.log(estB(i) / v));
   }
   logs.sort((a, b) => a - b);
@@ -763,7 +867,7 @@ function createWorld(zdata) {
       if (info.terrain > 0) landTerrain[e] = info.terrain;
       if (info.vol > 0) {
         landVolume[e] = info.vol;
-        if (i < j && landBmin[e] > 0) { volLogs += Math.log(info.vol / landBmin[e]); volN++; }
+        if (i < j && landBmin[e] > 0 && polyPair(i, j)) { volLogs += Math.log(info.vol / landBmin[e]); volN++; }
       }
       if (info.lenKm > 0 && info.terrain > 0) {
         const lf = Math.sqrt(info.lenKm / K.LEN_REF_KM);
@@ -775,7 +879,7 @@ function createWorld(zdata) {
   const proxyK = volN > 0 ? Math.exp(volLogs / volN) : 1;
   let zNum = 0, zDen = 0, anyLZ = false;
   for (let i = 0; i < n; i++) for (let e = landFrom[i]; e < landFrom[i + 1]; e++) {
-    if (landIsLink[e]) continue;
+    if (landIsLink[e] || !polyPair(i, landTo[e])) continue;
     const base = landShare[e] * landMult[e] * pop0[i];
     zNum += base; zDen += base * landLZ[e];
     if (landLZ[e] !== 1) anyLZ = true;
@@ -791,6 +895,49 @@ function createWorld(zdata) {
   // Hideout capacity (SPEC §10.2.1): pop0·(HIDE_BASE + HIDE_RURAL·(1 − urbanPct/100)); 0 for uninhabited countries.
   const hideCap = new Float64Array(n);
   for (let i = 0; i < n; i++) if (inhabited[i]) hideCap[i] = pop0[i] * (K.HIDE_BASE + K.HIDE_RURAL * (1 - (+countries[i].urbanPct || 0) / 100));
+
+  // Sea routes (realism package 3, SPEC §11.4.3): a third edge type from zdata.sea, both directions of every route in a
+  // CSR (each source's edges sorted by destination index). seaVol is persons a day in the edge's direction outside an
+  // exodus (a documented count; null in ZDATA gives SEA_FERRY_VOL or SEA_BOAT_VOL by kind; 0, an undocumented
+  // direction, gives 0). seaShareE = seaVol/proxyK/pop0_i is the per-person daily factor before LAND_E, as the US land
+  // volumes are; seaExShareE = max(seaVol, SEA_BOAT_VOL)·SEA_EXODUS/proxyK/pop0_i applies when the source's government
+  // is down, on every directed edge, documented or not.
+  const seaL = countries.map(() => []);
+  const seaRows = Array.isArray(zdata.sea) ? zdata.sea : [];
+  const seaRouteKind = new Uint8Array(seaRows.length);
+  const seaSeen = new Set();
+  seaRows.forEach((sx, r) => {
+    const what = `sea route ${r}`;
+    if (!sx) throw new Error(`ZSim.createWorld: ${what} is empty`);
+    const i = idxOf(sx.a, what), j = idxOf(sx.b, what);
+    if (i === j || !inhabited[i] || !inhabited[j]) throw new Error(`ZSim.createWorld: ${what} ${sx.a}-${sx.b} needs two distinct inhabited countries`);
+    if (sx.kind !== "ferry" && sx.kind !== "boat") throw new Error(`ZSim.createWorld: ${what} ${sx.a}-${sx.b} has an unknown kind ${sx.kind}`);
+    const pk = pairKey(Math.min(i, j), Math.max(i, j));
+    if (seaSeen.has(pk)) throw new Error(`ZSim.createWorld: ${what} ${sx.a}-${sx.b} duplicates another route`);
+    seaSeen.add(pk);
+    const kd = sx.kind === "boat" ? 1 : 0, vv = sx.vol == null ? [null, null] : sx.vol;
+    if (!Array.isArray(vv) || vv.length !== 2) throw new Error(`ZSim.createWorld: ${what} ${sx.a}-${sx.b} has an invalid vol`);
+    const dir = vv.map((v) => {
+      if (v === null) return kd ? K.SEA_BOAT_VOL : K.SEA_FERRY_VOL;
+      if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw new Error(`ZSim.createWorld: ${what} ${sx.a}-${sx.b} has an invalid vol ${v}`);
+      return v;
+    });
+    if (!kd && !(dir[0] > 0 && dir[1] > 0)) throw new Error(`ZSim.createWorld: ${what} ${sx.a}-${sx.b} is a ferry with an empty direction`);
+    seaRouteKind[r] = kd;
+    seaL[i].push([j, kd, dir[0], r]); seaL[j].push([i, kd, dir[1], r]);
+  });
+  seaL.forEach((l) => l.sort((a, b) => a[0] - b[0]));
+  const seaFrom = new Int32Array(n + 1);
+  seaL.forEach((l, i) => { seaFrom[i + 1] = seaFrom[i] + l.length; });
+  const nS = seaFrom[n];
+  const seaTo = new Int32Array(nS), seaKind = new Uint8Array(nS), seaRoute = new Int32Array(nS);
+  const seaVol = new Float64Array(nS), seaShareE = new Float64Array(nS), seaExShareE = new Float64Array(nS);
+  seaL.forEach((l, i) => l.forEach(([j, kd, v, r], k) => {
+    const e = seaFrom[i] + k;
+    seaTo[e] = j; seaKind[e] = kd; seaRoute[e] = r; seaVol[e] = v;
+    seaShareE[e] = v / proxyK / pop0[i];
+    seaExShareE[e] = Math.max(v, K.SEA_BOAT_VOL) * K.SEA_EXODUS / proxyK / pop0[i];
+  }));
 
   const inh = countries.filter((r, i) => inhabited[i]);
   const medians = {
@@ -817,6 +964,11 @@ function createWorld(zdata) {
     // border length (km, 0 without data) and terrain (1 without data); the proxy and zombie-length normalisers; and
     // the hideout capacity per country.
     landShareE, landShareZ, landClass, landVolume, landLenKm, landTerrain, proxyK, zLenNorm, hideCap,
+    // realism package 3 (read-only): point countries (1: no geometry, drawn as a dot), the world-falls rule count (inhabited
+    // countries that are not point countries), and the sea edges (CSR: destination, kind 0 ferry / 1 boat, route index into
+    // zdata.sea, persons a day, and the per-person daily factors before LAND_E outside and during an exodus).
+    point, ruleCount, seaFrom, seaTo, seaKind, seaRoute, seaVol, seaShareE, seaExShareE,
+    _seaRouteKind: seaRouteKind,
     // engine internals (read-only)
     pop0, gov, health, mil, tempC, latSign, lag, lockLag, region, regionNames, isoToKey, keyToIso,
     _turnCache: new Map(),
@@ -829,11 +981,13 @@ function createWorld(zdata) {
 }
 
 // ---------------------------------------------------------------- simulation (SPEC §3.3)
-const HIST_KEYS = ["humans","bitten","zombies","dead","newBites","newDeaths","reached","infected","detected","collapsed","fallen","cleared","hidden"];
+const HIST_KEYS = ["humans","bitten","zombies","dead","newBites","newDeaths","reached","infected","detected","collapsed","fallen","cleared","hidden",
+  "announced","denying","fallenRule"];
 const STATE_F64 = ["S","E1","E2","Z","C","X","R"];
 const BEHAVIOUR_KEYS = ["A","D","F","fatigue","learn","K","cordon"];
 const STATE_U8 = ["mode","status","flags","via"];
-const STATE_I16 = ["firstDay","detectDay","lockDay","collapseDay","fallDay","airDay","borderDay","source","viaFromAirport","viaToAirport"];
+const STATE_I16 = ["firstDay","detectDay","lockDay","collapseDay","fallDay","airDay","borderDay","source","viaFromAirport","viaToAirport",
+  "announceDay"];
 const MILESTONES = [[1e3, "1 thousand"], [1e6, "1 million"], [1e8, "100 million"], [1e9, "1 billion"]];
 const OV_CODE = {auto: 0, closed: 1, open: 2};
 const OV_NAME = ["auto", "closed", "open"];
@@ -882,6 +1036,8 @@ function createSim(world, params, seed, opts) {
   for (let i = 0; i < n; i++) beh.learn[i] = world.inhabited[i] ? K.LEARN_START : 1;
   s.behaviour = beh;
   s.landFlowE = new Float64Array(world.landFrom[n]); // cumulative bitten land movers per land/link edge (SPEC §10.4.5)
+  // cumulative bitten movers per sea edge (SPEC §11.4.3); a ZDATA without sea routes gives an empty array
+  s.seaFlowE = new Float64Array(world.seaFrom ? world.seaFrom[n] : 0);
   s.endedAt = null;                                   // {type, day} of the outcome under params.runOn (SPEC §10.2.5)
   // internals
   s._rng = new Uint32Array(n);
@@ -913,6 +1069,11 @@ function createSim(world, params, seed, opts) {
   s._relR = new Float64Array(n);      // hiders before the release that opened the episode
   s._fearSent = new Uint8Array(n);    // 1: `fear` sent (reset by `cleared`)
   s._learnSent = new Uint8Array(n);   // 1: `learned` sent (once per run)
+  // Realism package 3 (SPEC §11.3.2): the planned announcement day of a denying country (-1 when none is pending), and
+  // each country's observation stream (hash32(seed, 2n + i)): announcement delays, leaks and imported-case checks.
+  s._annAt = new Int16Array(n).fill(-1);
+  s._orng = new Uint32Array(n);
+  for (let i = 0; i < n; i++) s._orng[i] = hash32(s.seed, 2 * n + i);
   s._hidingSent = 0;                  // 1: world `hiding` milestone sent
   s._milestones = 0;
   s._crossover = false;
@@ -934,6 +1095,9 @@ Sim.prototype._allocScratch = function () {
   this._aF = new Float64Array(n); this._inF = new Float64Array(n); this._pcA = new Float64Array(n); this._watch = new Uint8Array(n);
   this._zfTot = new Float64Array(n); this._zfCont = new Float64Array(n); this._zfBest = new Float64Array(n);
   this._zfEdge = new Int32Array(n); this._zfFrom = new Int32Array(n); this._preStatus = new Uint8Array(n);
+  // imported-case checks (SPEC §11.3.4): today's still-bitten air arrivals per country, the edge that brought the most
+  // of them, and that edge's count
+  this._impA = new Float64Array(n); this._impEdge = new Int32Array(n); this._impMax = new Float64Array(n);
   let maxDeg = 1;
   for (let i = 0; i < n; i++) maxDeg = Math.max(maxDeg, w.airFrom[i + 1] - w.airFrom[i]);
   this._rateBuf = new Float64Array(maxDeg); this._edgeBuf = new Int32Array(maxDeg); this._cntBuf = new Int32Array(maxDeg);
@@ -985,6 +1149,90 @@ Sim.prototype._idx = function (key, what) {
   return j;
 };
 
+// ---------------------------------------------------------------- announcements (realism package 3, SPEC §11.3.4)
+// Detection is when a government learns of its outbreak; announcement is when the world does. announce() makes the
+// country's outbreak public: announceDay, the `detected` dispatch (its text by cause), the global alert if none is set
+// (responses on) and the first-announcement priority. Causes: "local" and "prompt" (no delay), "flight" (zombies got off
+// a plane into an undetected country), "imported" (a bitten traveller confirmed after entry; info.edge), "delay" (the
+// planned day), "leak" (the daily leak draw, or info.flight with info.edge/from/zombies/contained), and the forced
+// "lockdown", "collapse" and "fallen".
+Sim.prototype._announce = function (i, cause, info) {
+  const st = this.state, w = this.world, day = this.day;
+  info = info || {};
+  st.announceDay[i] = day;
+  this._annAt[i] = -1;
+  st.flags[i] &= ~DENYING;
+  // lagDays: days since the latest (re)arrival, as before the package
+  const back = this._arrDay[i] >= 0 && this._arrDay[i] > st.firstDay[i];
+  const lagD = day - (this._arrDay[i] >= 0 ? this._arrDay[i] : st.firstDay[i]);
+  const denied = st.detectDay[i] >= 0 ? day - st.detectDay[i] : 0;
+  const base = this._anyDetected ? 30 : 60;
+  const prompt = `${this._name(i, CAP)} confirms its first cases, ${plural(lagD, "day")} after ${back ? "the infection returned" : "arrival"}`;
+  const airCity = (e, src) => {
+    const fa = e >= 0 ? w.airFromApt[e] : -1, a = fa >= 0 ? w.airports[fa] : null;
+    return (a ? (a.city || a.name) : this._name(src)) + (a && a.iata ? ` (${a.iata})` : "");
+  };
+  let text = prompt, pri = base;
+  const data = {lagDays: lagD};
+  if (cause === "flight") data.flight = true;
+  else if (cause === "imported") {
+    const e = info.edge == null ? -1 : info.edge, src = info.from == null ? -1 : info.from;
+    text = `${this._name(i, CAP)} confirms an imported case, a traveller from ${airCity(e, src)}`;
+    data.imported = true;
+    data.from = src >= 0 ? w.countries[src].key : null;
+    data.fromAirport = e >= 0 ? w.airFromApt[e] : -1;
+  } else if (cause === "leak") {
+    if (pri < 40) pri = 40;
+    data.denied = denied;
+    data.leak = true;
+    if (info.flight) {
+      const e = info.edge, src = info.from;
+      text = `Zombies walk off a flight from ${airCity(e, src)} in ${this._name(i)}; the government admits its outbreak`;
+      data.flight = true;
+      data.fromAirport = e >= 0 ? w.airFromApt[e] : -1;
+      data.toAirport = e >= 0 ? w.airToApt[e] : -1;
+      data.zombies = info.zombies;
+      data.contained = info.contained;
+    } else text = `Video of attacks in ${this._name(i)} spreads online; the government admits its outbreak`;
+  } else if (cause === "delay" || cause === "lockdown" || cause === "collapse" || cause === "fallen") {
+    if (denied >= 1) {
+      text = `${this._name(i, CAP)} confirms its first cases after ${plural(denied, "day")} of denial`;
+      data.denied = denied;
+    }
+    if (cause !== "delay") data.forced = cause;
+  }
+  this._emit("detected", i, text, pri, data);
+  if (this.params.responses && this.globalAlertDay < 0) this.globalAlertDay = day + K.GLOBAL_ALERT_DELAY;
+  this._anyDetected = true;
+};
+// A country has just detected its outbreak (status DETECTED, detectDay set). With the denial hook on, a local detection
+// plans its announcement after d ~ Poisson(ANN_MEAN·(1 − govIndex)) days, drawn on the country's observation stream
+// (a Poisson(0) draw consumes nothing); meanwhile the country is Denying. Imported cases and zombie flights are
+// announced at once, as is everything with the hook off.
+Sim.prototype._startAnnouncement = function (i, src, info) {
+  if (this.state.announceDay[i] >= 0) return; // already public: nothing to plan, deny or announce again
+  if (!this.params.denial || src === "imported" || src === "flight") { this._announce(i, src, info); return; }
+  const d = poisson(this._orng, i, K.ANN_MEAN * (1 - this.world.gov[i]));
+  if (d <= 0) { this._announce(i, "prompt", info); return; }
+  this._annAt[i] = this.day + d;
+  this.state.flags[i] |= DENYING;
+  if (d >= K.COVERUP_DAYS)
+    this._emit("coverup", i, `Officials in ${this._name(i)} deny reports of attacks`, this.world.pop0[i] >= 5e7 ? 40 : 20,
+      {delay: d, detectDay: this.state.detectDay[i]});
+};
+// Denying now: the government knows (DETECTED), has not announced and has a planned day.
+Sim.prototype._denying = function (i) {
+  return this.state.status[i] === DETECTED && this.state.announceDay[i] < 0 && this._annAt[i] >= 0;
+};
+
+// The source country of air edge e (binary search over the CSR offsets).
+Sim.prototype._airSource = function (e) {
+  const af = this.world.airFrom;
+  let lo = 0, hi = this.n - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (af[mid] <= e) lo = mid; else hi = mid - 1; }
+  return lo;
+};
+
 Sim.prototype._startDoy = function () { return MONTH_START[this.params.startMonth - 1]; };
 Sim.prototype._tempAt = function (i, day) { return this.world.tempAt(i, (this._startDoy() + day) % 365); };
 Sim.prototype._readiness = function (i, day) {
@@ -1004,12 +1252,21 @@ Sim.prototype.seedOutbreak = function (key, count) {
   const i = this._idx(key, "seedOutbreak");
   if (this.outcome) return this; // a finished run is read-only
   const st = this.state;
+  // Nobody left in the open to bite (a fallen or empty country): nothing to seed, and S never goes negative.
+  if (!(st.S[i] >= 1)) return this;
   let k = count === undefined ? 5 : Math.round(+count);
   if (!Number.isFinite(k)) k = 5;
   k = Math.max(1, Math.min(1000, k, Math.floor(st.S[i])));
   st.S[i] -= k;
   st.E1[i] += k;
-  if (st.status[i] === CLEAN || st.status[i] === CLEARED) { st.status[i] = HIDDEN; this._arrDay[i] = this.day; }
+  if (st.status[i] === CLEAN) { st.status[i] = HIDDEN; this._arrDay[i] = this.day; }
+  else if (st.status[i] === CLEARED) {
+    // As the arrival sweep does: a government that detected an earlier outbreak knows at once, and one that never
+    // admitted it plans an announcement again (realism package 3, SPEC §11.3.4).
+    st.status[i] = st.detectDay[i] >= 0 ? DETECTED : HIDDEN;
+    this._arrDay[i] = this.day;
+    if (st.status[i] === DETECTED && st.announceDay[i] < 0 && this._annAt[i] < 0) this._startAnnouncement(i, "local");
+  }
   if (st.firstDay[i] < 0) {
     st.firstDay[i] = this.day; st.via[i] = 1; st.source[i] = -1;
     st.viaFromAirport[i] = -1; st.viaToAirport[i] = -1;
@@ -1077,47 +1334,47 @@ Sim.prototype._stepOne = function () {
     this._emit("globalAlert", -1, "Global alert: health authorities warn of a spreading outbreak", 85, {});
   const airAt = this._airAt, borderAt = this._borderAt, lockAt = this._lockAt, lowDays = this._lowDays;
   const airPend = this._airPend, borderPend = this._borderPend;
-  const detectDay = st.detectDay;
+  const detectDay = st.detectDay, annDay = st.announceDay, annAt = this._annAt, orng = this._orng;
   for (let i = 0; i < n; i++) {
     if (!inhab[i]) continue;
     let s = status[i];
     if (respOn) {
       const g = gov[i];
-      // 1. detection
+      // 0. denial (realism package 3, SPEC §11.3.4): the planned announcement, or a leak ("video goes viral"). Before
+      // detection, so a country detected today draws no leak today.
+      if (P.denial && s === DETECTED && annDay[i] < 0 && annAt[i] >= 0) {
+        if (day >= annAt[i]) this._announce(i, "delay");
+        else if (rnd(orng, i) < 1 - Math.exp(-K.LEAK_BASE * (1 + Math.log10(1 + Z[i])))) this._announce(i, "leak");
+      }
+      // 1. detection; the announcement follows at once or after a delay (_startAnnouncement)
       if (s === HIDDEN) {
         const haz = K.THETA0 * (0.15 + health[i]) * (1 + 3 * rA[i]) * (1 - 0.8 * P.stealth) * P.surveillance * (Z[i] + 0.1 * (E1[i] + E2[i]));
         const u = rnd(rs, i);
         if (u < 1 - Math.exp(-haz)) {
           s = status[i] = DETECTED;
           detectDay[i] = day;
-          // Lag from the latest (re)arrival: after a fizzle the clock restarts when the infection returns.
-          const back = this._arrDay[i] >= 0 && this._arrDay[i] > st.firstDay[i];
-          const lagD = day - (this._arrDay[i] >= 0 ? this._arrDay[i] : st.firstDay[i]);
-          this._emit("detected", i, `${this._name(i, CAP)} confirms its first cases, ${plural(lagD, "day")} after ${back ? "the infection returned" : "arrival"}`,
-            this._anyDetected ? 30 : 60, {lagDays: lagD});
-          this._anyDetected = true;
-          if (this.globalAlertDay < 0) this.globalAlertDay = day + K.GLOBAL_ALERT_DELAY;
+          this._startAnnouncement(i, "local");
         }
       }
       const alertOn = this.globalAlertDay >= 0 && day >= this.globalAlertDay;
-      // 3. airports
+      // 3. airports: grounding flights is public, so the country's own trigger and its partners' are the announcements
       if (airAt[i] < 0) {
-        let trig = L >= 1 && (s === DETECTED || s === LOCKDOWN || s === COLLAPSED);
+        let trig = L >= 1 && ((s === DETECTED && annDay[i] >= 0) || s === LOCKDOWN || s === COLLAPSED);
         if (!trig && L >= 2 && alertOn) {
-          for (let k = 0; k < 5; k++) { const j = w.top5Air[i * 5 + k]; if (j >= 0 && detectDay[j] >= 0) { trig = true; break; } }
+          for (let k = 0; k < 5; k++) { const j = w.top5Air[i * 5 + k]; if (j >= 0 && annDay[j] >= 0) { trig = true; break; } }
         }
         if (!trig && L >= 3 && alertOn) trig = true;
         // A closure cancelled by a policy cut keeps its original date if its trigger still holds now.
         if (trig) airAt[i] = airPend[i] >= 0 ? Math.min(airPend[i], day + w.lag[i]) : day + w.lag[i];
       }
       airPend[i] = -1;
-      // 4. borders
+      // 4. borders: land and link neighbours' announcements (sea routes never trigger a closure)
       if (borderAt[i] < 0) {
         let trig = false;
         if (L >= 1) {
           for (let e = w.landFrom[i]; e < w.landFrom[i + 1]; e++) {
             const j = w.landTo[e], sj = status[j];
-            if (detectDay[j] >= 0 && sj >= DETECTED && sj <= FALLEN) { trig = true; break; }
+            if (annDay[j] >= 0 && sj >= DETECTED && sj <= FALLEN) { trig = true; break; }
           }
         }
         if (!trig && L >= 3 && alertOn) trig = true;
@@ -1129,6 +1386,7 @@ Sim.prototype._stepOne = function () {
       const zp = Pp > 0 ? Z[i] / Pp : 0;
       if (s === DETECTED && zp > K.LOCK_Z && lockAt[i] < 0) lockAt[i] = day + w.lockLag[i];
       if (s === DETECTED && lockAt[i] >= 0 && day >= lockAt[i]) {
+        if (annDay[i] < 0) this._announce(i, "lockdown"); // martial law cannot be hidden
         s = status[i] = LOCKDOWN;
         if (st.lockDay[i] < 0) st.lockDay[i] = day; // keep the first declaration (chip date, curfew ramp)
         this._emit("lockdown", i, `Martial law declared in ${this._name(i)}`, 30, {});
@@ -1136,10 +1394,13 @@ Sim.prototype._stepOne = function () {
       }
       // 6. collapse
       if ((s === DETECTED || s === LOCKDOWN) && zp > 0.03 + 0.12 * g + 0.05 * mil[i]) {
+        if (annDay[i] < 0) this._announce(i, "collapse"); // nor can a collapse
         s = status[i] = COLLAPSED;
         st.collapseDay[i] = day;
         lowDays[i] = 0;
         this._emit("collapse", i, `Contact lost with the government of ${this._name(i)}`, pop0[i] >= 5e7 ? 70 : 55, {});
+        const nSea = w.seaFrom ? w.seaFrom[i + 1] - w.seaFrom[i] : 0;
+        if (P.sea && nSea > 0) this._emit("exodus", i, `Boats crowded with refugees put out from ${this._name(i)}`, 35, {routes: nSea});
       }
       // 7. rebuild
       if (s === COLLAPSED) {
@@ -1163,6 +1424,7 @@ Sim.prototype._stepOne = function () {
     if (ovB ? ovB === 1 : borderRoute) f |= BORDER_CLOSED;
     if (ovA) f |= AIR_FORCED;
     if (ovB) f |= BORDER_FORCED;
+    if (status[i] === DETECTED && annDay[i] < 0 && annAt[i] >= 0) f |= DENYING;
     flags[i] = f;
     if ((f & AIR_CLOSED) && st.airDay[i] < 0) st.airDay[i] = day;
     if ((f & BORDER_CLOSED) && st.borderDay[i] < 0) st.borderDay[i] = day;
@@ -1173,18 +1435,19 @@ Sim.prototype._stepOne = function () {
     }
     if (borderRoute && !ovB && !(this._bits[i] & 2)) {
       this._bits[i] |= 2;
-      // An island with no land borders or links has nothing to seal: the flag is set, the dispatch is not.
-      if (w.landFrom[i + 1] > w.landFrom[i])
+      // An island with no land borders, links or sea routes has nothing to seal: the flag is set, the dispatch is not.
+      if (w.landFrom[i + 1] > w.landFrom[i] || (P.sea && w.seaFrom && w.seaFrom[i + 1] > w.seaFrom[i]))
         this._emit("borderClosed", i, `${this._name(i, CAP)} seals its borders`, pop0[i] >= 5e7 ? 35 : 20, {});
     }
   }
 
   // 3b. internal cordons (SPEC §10.3.7): a government measure, once an outbreak is confirmed. Hot zones act only once
-  // martial law has been ordered; Nationwide from detection. None in collapsed, fallen, cleared or undetected countries.
+  // martial law has been ordered; Nationwide from the announcement (a denying government cannot cordon districts without
+  // saying why, SPEC §11.3.4). None in collapsed, fallen, cleared, undetected or denying countries.
   const cordLvl = K.CORDON_LEVEL[P.cordons] || 0;
   for (let i = 0; i < n; i++) {
     const s = status[i];
-    cordA[i] = respOn && cordLvl > 0 && inhab[i] && (s === DETECTED || s === LOCKDOWN) && (P.cordons === 2 || s === LOCKDOWN || lockAt[i] >= 0)
+    cordA[i] = respOn && cordLvl > 0 && inhab[i] && ((s === DETECTED && annDay[i] >= 0) || s === LOCKDOWN) && (P.cordons === 2 || s === LOCKDOWN || lockAt[i] >= 0)
       ? cordLvl * (0.4 + 0.6 * gov[i]) : 0;
   }
 
@@ -1215,7 +1478,7 @@ Sim.prototype._stepOne = function () {
     // 4.3 rates (fear and cordons in β, learning in α, the cordon cost in κ)
     const s = status[i], g = gov[i], Hx = health[i], r = rA[i], T = Tt[i];
     const coll = govDown(i), lock = s === LOCKDOWN, cord = cordA[i];
-    const mu = muBase * Math.pow(2, (Math.max(T, -10) - 15) / 10);
+    const mu = muBase * Math.pow(2, (Math.max(T, K.ROT_FLOOR_C) - K.ROT_REF_C) / K.ROT_STEP_C);
     const resp = respOn ? Math.max(K.PREP_WEIGHT * r, ramp(detectDay[i], day)) : 0;
     const pi = 0.15 * g * resp + (lock ? 0.25 * g * ramp(st.lockDay[i], day) : 0);
     const phiF = K.FEAR_MAX * Fl[i] * (coll ? K.FEAR_COLLAPSE : 1);
@@ -1224,7 +1487,7 @@ Sim.prototype._stepOne = function () {
     const m = lock ? 1 : 0.3 + 0.3 * r;
     const F = coll ? 0.5 + 0.5 * w.G[i] : 0.8 + 0.45 * w.G[i] + 0.5 * mil[i] * m * P.military;
     const alpha = K.ALPHA0 * F / P.toughness * learnA[i];
-    const lockM = lock ? 1.5 : 1;
+    const lockM = lock ? K.LOCK_RESP_MULT : 1;
     const kappa = (coll || !respOn) ? 0 : K.KAPPA_MAX * Hx * (0.3 + 0.7 * g) * resp * lockM * (1 - 0.7 * P.stealth) * (1 - K.CORDON_KAPPA * cord);
     const sigma = (coll || !respOn) ? 0 : K.SIGMA_MAX * (0.3 + 0.7 * g) * resp * lockM;
     const Zcap = K.CAP_COEF * p0 * (0.2 + g) * (0.2 + Hx) * P.military;
@@ -1343,10 +1606,13 @@ Sim.prototype._stepOne = function () {
   let hSize = 0, ord = 0;
   const zfTot = this._zfTot, zfCont = this._zfCont, zfBest = this._zfBest, zfEdge = this._zfEdge, zfFrom = this._zfFrom;
   zfTot.fill(0); zfCont.fill(0); zfBest.fill(0); zfEdge.fill(-1); zfFrom.fill(-1);
-  const MODES = ["air", "land", "link"];
+  const MODES = ["air", "land", "link", "sea"];
   const makeRec = (i, j, md, e, cnt, zt, zc, seeded) => ({day, from: i, to: j, fromKey: w.countries[i].key, toKey: w.countries[j].key,
     fromAirport: md === 0 ? w.airFromApt[e] : -1, toAirport: md === 0 ? w.airToApt[e] : -1, mode: MODES[md], count: cnt, seeded,
-    zombies: zt, contained: zc, km: md === 0 ? w.airKm[e] : 0});
+    zombies: zt, contained: zc, km: md === 0 ? w.airKm[e] : 0, route: md === 3 ? w.seaRoute[e] : -1});
+  // imported-case checks (SPEC §11.3.4): still-bitten air arrivals into each country today, and the edge with the most
+  const impA = this._impA, impEdge = this._impEdge, impMax = this._impMax;
+  impA.fill(0); impEdge.fill(-1); impMax.fill(0);
   if (P.travel) {
     const dE1 = this._dE1, dE2 = this._dE2, dZ = this._dZ, dX = this._dX;
     dE1.fill(0); dE2.fill(0); dZ.fill(0); dX.fill(0);
@@ -1357,9 +1623,11 @@ Sim.prototype._stepOne = function () {
     // Per-destination factors for the day: aF = airport opening (aOut/aIn), inF = aIn·(1 − screening), pcA = tarmac
     // containment of passengers who turned in flight (0 without responses or a government).
     const aF = this._aF, inF = this._inF, pcA = this._pcA, watch = this._watch;
+    const annDay = st.announceDay, annAt = this._annAt;
     for (let j = 0; j < n; j++) {
       const sj = status[j];
-      watch[j] = sj === CLEAN || sj === HIDDEN || sj === CLEARED ? 1 : 0; // zombie flights are news here (step 6)
+      // zombie flights are news here (step 6): undetected countries, and denying ones (a leak by flight)
+      watch[j] = sj === CLEAN || sj === HIDDEN || sj === CLEARED || (sj === DETECTED && annDay[j] < 0 && annAt[j] >= 0) ? 1 : 0;
       if (!inhab[j]) { aF[j] = 0; inF[j] = 0; pcA[j] = 0; continue; }
       const down = govDown(j);
       const a = ovAir[j] === 2 ? 1 : (down ? 0.02 : ((flags[j] & AIR_CLOSED) ? 1 - (0.7 + 0.29 * gov[j]) : 1));
@@ -1416,6 +1684,8 @@ Sim.prototype._stepOne = function () {
     const airFrom = w.airFrom, airTo = w.airTo, perDayA = w.airPerDay;
     const landFrom = w.landFrom, landTo = w.landTo, landIsLink = w.landIsLink, landShareE = w.landShareE, landShareZ = w.landShareZ;
     const flowE = this.landFlowE;
+    const seaOn = P.sea && !!w.seaFrom, seaFrom = w.seaFrom, seaTo = w.seaTo, seaShA = w.seaShareE, seaExA = w.seaExShareE;
+    const seaFlowE = this.seaFlowE;
     let turned = 0;
     for (let i = 0; i < n; i++) {
       if (!inhab[i]) continue;
@@ -1441,7 +1711,11 @@ Sim.prototype._stepOne = function () {
           sc += pdi;
           dE1[j] += m1 - z1 - prog; dE2[j] += m2 - z2 + prog; dZ[j] += zt - zc; dX[j] += zc;
           turned += zt;
-          if (watch[j] === 1 && zt > 0) notice(i, j, e, zt, zc);
+          if (watch[j] === 1) {
+            if (zt > 0) notice(i, j, e, zt, zc);
+            const b = m1 + m2 - zt;
+            if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
+          }
           const cnt = m1 + m2;
           if (cnt >= 1 && (hSize < cap || cnt > hCount[hp[0]])) record(i, j, 0, e, cnt, zt, zc);
         }
@@ -1482,7 +1756,11 @@ Sim.prototype._stepOne = function () {
               dE1[i] -= k1; dE2[i] -= k2;
               dE1[j] += k1 - z1 - prog; dE2[j] += k2 - z2 + prog; dZ[j] += zt - zc; dX[j] += zc;
               turned += zt;
-              if (watch[j] === 1 && zt > 0) notice(i, j, e, zt, zc);
+              if (watch[j] === 1) {
+                if (zt > 0) notice(i, j, e, zt, zc);
+                const b = c - zt;
+                if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
+              }
               record(i, j, 0, e, c, zt, zc);
             }
           }
@@ -1524,6 +1802,39 @@ Sim.prototype._stepOne = function () {
           }
         }
       }
+      // Sea routes (realism package 3, SPEC §11.4.3): bitten people only (zombies and hiders never sail), E2 first, from
+      // what the earlier edges left; drawn on the destination's stream when either end is discrete. The source's
+      // cordons, a sealed border and fear at the destination act as on land; from a state whose government is down every
+      // route carries the exodus share. An edge with share 0 (an undocumented direction) draws nothing.
+      if (seaOn && Ei > 0 && seaFrom[i + 1] > seaFrom[i]) {
+        const down = govDown(i);
+        const baseS = K.LAND_E * (1 - cordA[i]);
+        for (let e = seaFrom[i]; e < seaFrom[i + 1]; e++) {
+          const share = down ? seaExA[e] : seaShA[e];
+          if (!(share > 0)) continue;
+          const j = seaTo[e];
+          const bc = (flags[j] & BORDER_CLOSED) !== 0;
+          const rS = baseS * share * (bc ? 1 - (0.6 + 0.35 * gov[j]) : 1) * (1 - K.FEAR_LAND * Fl[j]);
+          if (di || mode[j] === 1) {
+            let kE = poisson(rs, j, rS * Ei);
+            if (kE <= 0) continue;
+            const a2 = Math.max(0, Math.floor(e2 - t2)), a1 = Math.max(0, Math.floor(e1 - t1));
+            if (kE > a1 + a2) kE = a1 + a2;
+            if (kE <= 0) continue;
+            const k2 = kE < a2 ? kE : a2, k1 = kE - k2;
+            seaFlowE[e] += kE;
+            t1 += k1; t2 += k2;
+            dE1[i] -= k1; dE2[i] -= k2; dE1[j] += k1; dE2[j] += k2;
+            record(i, j, 3, e, kE, 0, 0);
+          } else {
+            const m1 = rS * e1, m2 = rS * e2;
+            seaFlowE[e] += m1 + m2;
+            t1 += m1; t2 += m2;
+            dE1[i] -= m1; dE2[i] -= m2; dE1[j] += m1; dE2[j] += m2;
+            if (m1 + m2 >= 1) record(i, j, 3, e, m1 + m2, 0, 0);
+          }
+        }
+      }
     }
     for (let i = 0; i < n; i++) {
       if (dE1[i] !== 0) E1[i] += dE1[i];
@@ -1542,7 +1853,7 @@ Sim.prototype._stepOne = function () {
     if (sj === CLEAN) {
       status[j] = HIDDEN;
       st.firstDay[j] = day; st.source[j] = i; this._arrDay[j] = day;
-      const via = f.mode === "air" ? 2 : (f.mode === "land" ? 3 : 4);
+      const via = f.mode === "air" ? 2 : (f.mode === "land" ? 3 : (f.mode === "sea" ? 5 : 4));
       st.via[j] = via;
       st.viaFromAirport[j] = f.mode === "air" ? f.fromAirport : -1;
       st.viaToAirport[j] = f.mode === "air" ? f.toAirport : -1;
@@ -1555,13 +1866,19 @@ Sim.prototype._stepOne = function () {
         const city = a ? (a.city || a.name) : this._name(i);
         text = `Infection lands in ${this._name(j)} on a flight from ${city}${a && a.iata ? ` (${a.iata})` : ""}`;
       } else if (f.mode === "land") text = `${this._name(j, CAP)} reports cases across the ${this._name(i, BARE)} border`;
+      else if (f.mode === "sea") text = w._seaRouteKind[f.route] === 1 ? `Boats from ${this._name(i)} bring the infection to ${this._name(j)}`
+        : `Infection reaches ${this._name(j)} on a ferry from ${this._name(i)}`;
       else text = `Infection crosses into ${this._name(j)} from ${this._name(i)} by fixed link`;
-      this._emit("arrival", j, text, pri, {from: w.countries[i].key, via: f.mode, fromAirport: f.fromAirport, toAirport: f.toAirport, n: f.count});
+      const ad = {from: w.countries[i].key, via: f.mode, fromAirport: f.fromAirport, toAirport: f.toAirport, n: f.count};
+      if (f.mode === "sea") ad.route = f.route;
+      this._emit("arrival", j, text, pri, ad);
     } else if (sj === CLEARED) {
       status[j] = detectDay[j] >= 0 ? DETECTED : HIDDEN;
       this._arrDay[j] = day;
       const quick = this._clearDay[j] >= 0 && day - this._clearDay[j] <= 30;
       this._emit("reinfected", j, `Infection returns to ${this._name(j)}`, quick ? 15 : 30, {});
+      // A government that never admitted its earlier outbreak may cover this one up too (SPEC §11.3.4)
+      if (status[j] === DETECTED && st.announceDay[j] < 0 && this._annAt[j] < 0) this._startAnnouncement(j, "local");
     }
   }
   // Zombie flights (realism package 1): passengers who turned in flight are seen on landing. A country that had not
@@ -1570,10 +1887,16 @@ Sim.prototype._stepOne = function () {
   // the airport crews). The first notice anywhere raises the global alert, and uncontained zombies make an undetected
   // country detect the outbreak that day. Each country reports once per kind until it is next declared Cleared: a
   // contained flight, then zombies getting through (only the second can follow the first).
+  // Realism package 3 (SPEC §11.3.4): zombies walking off a plane into a country that is denying now (including a denial
+  // that today's arrivals restarted) force its announcement, a leak by flight, instead of a zombieFlight notice.
   const zfDay = this._zfDay, zfKind = this._zfKind;
   for (let j = 0; j < n; j++) {
     const zt = zfTot[j];
     if (!(zt >= 1)) continue;
+    if (respOn && P.denial && this._denying(j) && zt - zfCont[j] >= 0.5) {
+      this._announce(j, "leak", {flight: true, edge: zfEdge[j], from: zfFrom[j], zombies: zt, contained: zfCont[j]});
+      continue;
+    }
     const sj = preStatus[j];
     if (sj !== CLEAN && sj !== HIDDEN && sj !== CLEARED) continue;
     const zc = zfCont[j], allC = zt - zc < 0.5, kind = allC ? 1 : 2;
@@ -1592,11 +1915,30 @@ Sim.prototype._stepOne = function () {
     if (respOn && !allC && status[j] === HIDDEN) {
       status[j] = DETECTED;
       detectDay[j] = day;
-      const back = this._arrDay[j] >= 0 && this._arrDay[j] > st.firstDay[j];
-      const lagD = day - (this._arrDay[j] >= 0 ? this._arrDay[j] : st.firstDay[j]);
-      this._emit("detected", j, `${this._name(j, CAP)} confirms its first cases, ${plural(lagD, "day")} after ${back ? "the infection returned" : "arrival"}`,
-        this._anyDetected ? 30 : 60, {lagDays: lagD, flight: true});
-      this._anyDetected = true;
+      this._startAnnouncement(j, "flight"); // announced at once: zombies walked off the plane
+    }
+  }
+  // Imported-case checks (SPEC §11.3.4): bitten passengers who landed still bitten can be confirmed after entry. One draw
+  // per candidate country (undetected after today's arrivals, untouched, undetected or cleared before them) on its
+  // observation stream, over all of the day's arrivals: P = 1 − (1 − p)^A with p = IMPORT_P·health·(1 − stealth)·
+  // surveillance (× IMPORT_PRE before the global alert). An imported case is announced at once.
+  if (respOn && P.imports && K.IMPORT_P > 0) {
+    const alertOn = this.globalAlertDay >= 0 && day >= this.globalAlertDay;
+    const pBase = K.IMPORT_P * (1 - P.stealth) * P.surveillance * (alertOn ? 1 : K.IMPORT_PRE);
+    const impA = this._impA, impEdge = this._impEdge, orng = this._orng;
+    for (let j = 0; j < n; j++) {
+      const A = impA[j];
+      if (!(A > 0) || status[j] !== HIDDEN) continue;
+      const sj = preStatus[j];
+      if (sj !== CLEAN && sj !== HIDDEN && sj !== CLEARED) continue;
+      const p = Math.min(1, pBase * health[j]);
+      const Pj = 1 - Math.pow(1 - p, A);
+      if (rnd(orng, j) < Pj) {
+        status[j] = DETECTED;
+        detectDay[j] = day;
+        const e = impEdge[j];
+        this._startAnnouncement(j, "imported", {edge: e, from: e >= 0 ? this._airSource(e) : -1});
+      }
     }
   }
   // CLEARED needs CLEAR_DAYS consecutive sweeps with M === 0 (a stray import during the wait just resets the
@@ -1613,7 +1955,13 @@ Sim.prototype._stepOne = function () {
         zeroDays[i] = 0; this._clearDay[i] = day;
         lockAt[i] = -1; lowDays[i] = 0; // a returning infection must earn martial law again (Z/P > LOCK_Z)
         this._zfKind[i] = 0;            // a cleared country reports zombie flights afresh
-        if (detectDay[i] >= 0) {
+        if (this._annAt[i] >= 0) {
+          // cleared while denying: the outbreak is never announced (SPEC §11.3.4)
+          this._annAt[i] = -1;
+          st.flags[i] &= ~DENYING;
+          this._emit("cleared", i, `${this._name(i, CAP)} ends an outbreak it never admitted`, 35, {denied: true});
+          this._fearSent[i] = 0;
+        } else if (detectDay[i] >= 0) {
           this._emit("cleared", i, `${this._name(i, CAP)} declares itself zombie-free`, 35, {});
           this._fearSent[i] = 0;        // fear may be reported again if the dead return
         } else this._emit("fizzled", i, `An unnoticed outbreak in ${this._name(i)} burns out`, 15, {});
@@ -1621,6 +1969,7 @@ Sim.prototype._stepOne = function () {
     } else zeroDays[i] = 0;
     // FALLEN (SPEC §10.2.4): fewer than FALL_FRAC of the people are left in the open (hiders don't count)
     if (status[i] !== FALLEN && S[i] + E1[i] + E2[i] < K.FALL_FRAC * pop0[i]) {
+      if (this._denying(i)) this._announce(i, "fallen"); // a fall cannot be denied (SPEC §11.3.4)
       gd[i] = status[i] === COLLAPSED ? 1 : 0;
       status[i] = FALLEN;
       st.fallDay[i] = day;
@@ -1684,7 +2033,8 @@ Sim.prototype._stepOne = function () {
   if (zom > this._zPeak) { this._zPeak = zom; this._zPeakDay = day; }
   let type = null;
   if (sums.mass === 0) type = "contained";
-  else if (sums.humans < K.WORLD_FELL_HUMANS * w.W0 || sums.fallen >= K.WORLD_FELL_COUNTRIES * w.inhabitedCount) type = "fell";
+  // The world-falls rule counts the countries that are not point countries (SPEC §11.5.8): 88 of the 175 mapped ones.
+  else if (sums.humans < K.WORLD_FELL_HUMANS * w.W0 || sums.fallenRule >= K.WORLD_FELL_COUNTRIES * w.ruleCount) type = "fell";
   else if (day >= P.maxDays) type = "survived";
   if (!P.runOn) {
     if (type) this._finish(type, sums);
@@ -1701,17 +2051,20 @@ Sim.prototype._writeRow = function () {
   const st = this.state, n = this.n, d = this.day, w = this.world;
   const S = st.S, E1 = st.E1, E2 = st.E2, Z = st.Z, C = st.C, X = st.X, R = st.R, status = st.status;
   let hum = 0, bit = 0, zom = 0, dead = 0, mass = 0, reached = 0, infected = 0, detected = 0, collapsed = 0, fallen = 0, cleared = 0;
-  let hid = 0, open = 0;
-  const H = this.hist, off = d * n;
+  let hid = 0, open = 0, announced = 0, denying = 0, fallenRule = 0, reachedRule = 0;
+  const H = this.hist, off = d * n, pt = w.point, ann = st.announceDay, flags = st.flags;
   for (let i = 0; i < n; i++) {
     const e = E1[i] + E2[i], M = e + Z[i] + C[i];
     hum += S[i] + e + R[i]; bit += e; zom += Z[i]; dead += C[i] + X[i]; mass += M;
     hid += R[i]; open += S[i] + e;
-    if (st.firstDay[i] >= 0) reached++;
+    const rule = !pt || pt[i] === 0;
+    if (st.firstDay[i] >= 0) { reached++; if (rule) reachedRule++; }
     if (M > 0) infected++;
     if (st.detectDay[i] >= 0) detected++;
+    if (ann[i] >= 0) announced++;
+    if (flags[i] & DENYING) denying++;
     const s = status[i];
-    if (s === COLLAPSED) collapsed++; else if (s === FALLEN) fallen++; else if (s === CLEARED) cleared++;
+    if (s === COLLAPSED) collapsed++; else if (s === FALLEN) { fallen++; if (rule) fallenRule++; } else if (s === CLEARED) cleared++;
     if (H) {
       H.S[off + i] = S[i]; H.E[off + i] = e; H.Z[off + i] = Z[i]; H.D[off + i] = C[i] + X[i];
       H.status[off + i] = s; H.flags[off + i] = st.flags[i]; H.R[off + i] = R[i];
@@ -1723,8 +2076,9 @@ Sim.prototype._writeRow = function () {
   h.reached[d] = reached; h.infected[d] = infected; h.detected[d] = detected;
   h.collapsed[d] = collapsed; h.fallen[d] = fallen; h.cleared[d] = cleared;
   h.hidden[d] = hid;
-  void w;
-  return {humans: hum, bitten: bit, zombies: zom, dead, mass, reached, fallen, cleared, hidden: hid, humansOpen: open};
+  h.announced[d] = announced; h.denying[d] = denying; h.fallenRule[d] = fallenRule;
+  return {humans: hum, bitten: bit, zombies: zom, dead, mass, reached, fallen, cleared, hidden: hid, humansOpen: open,
+    fallenRule, reachedRule};
 };
 
 Sim.prototype._finish = function (type, sums) {
@@ -1736,8 +2090,9 @@ Sim.prototype._finish = function (type, sums) {
     const fd = st.firstDay[i];
     if (fd < 0) { untouched++; continue; }
     if (st.status[i] === FALLEN && st.fallDay[i] >= 0) {
+      // fastest fall: countries of 1M+ people, like the holdout (SPEC §11.5.8)
       const dd = st.fallDay[i] - fd;
-      if (!fastest || dd < fastest.days) fastest = {key: w.countries[i].key, days: dd};
+      if (w.pop0[i] >= 1e6 && (!fastest || dd < fastest.days)) fastest = {key: w.countries[i].key, days: dd};
     } else if (i !== pz && w.pop0[i] >= 1e6 && (!holdout || fd < holdout.firstDay)) { // patient zero is never the holdout
       holdout = {key: w.countries[i].key, firstDay: fd};
     }
@@ -1763,6 +2118,8 @@ Sim.prototype._finish = function (type, sums) {
     dead: sums.dead, zombiesNow: sums.zombies, zombiesPeak: this._zPeak, zombiesPeakDay: this._zPeakDay,
     countriesReached: sums.reached, countriesFallen: sums.fallen, countriesCleared: sums.cleared,
     countriesUntouched: untouched, inhabited: w.inhabitedCount,
+    // realism package 3: the counts over the world-falls rule set (countries that are not point countries)
+    countriesFallenRule: sums.fallenRule, countriesReachedRule: sums.reachedRule, ruleCount: w.ruleCount,
     fastestFall: fastest, holdout, lastReached: last, chain,
     hidden: sums.hidden, humansOpen: sums.humansOpen  // realism package 2: world ΣR and Σ(S+E1+E2); humansLeft includes R
   };
@@ -1892,12 +2249,13 @@ Sim.prototype.explain = function (key) {
       isolation: 0, capture: 0, decay: 0, readiness: 0, resp: 0, Rt: 0, attrs,
       hiding: {hidden: 0, share: 0, cap: 0, drive: 0, inflow: 0, breach: 0, comingOut: false, density: 1},
       fear: {awareness: 0, level: 0, fatigue: 1, trust: 0, F: 0, travel: 1},
-      cordon: 0};
+      cordon: 0,
+      announce: {detectDay: -1, announceDay: -1, denying: false, plannedDay: -1, leak: 0}};
   }
   const g = w.gov[i], Hx = w.health[i], p0 = w.pop0[i];
   const T = this._tempAt(i, day);
   const cold = 1 - 0.85 * (1 - P.coldTol) / (1 + Math.exp(T / 3));
-  const mu = Math.LN2 / P.halfLife * Math.pow(2, (Math.max(T, -10) - 15) / 10);
+  const mu = Math.LN2 / P.halfLife * Math.pow(2, (Math.max(T, K.ROT_FLOOR_C) - K.ROT_REF_C) / K.ROT_STEP_C);
   const r = this._readiness(i, day);
   const respOn = P.responses;
   const coll = s === COLLAPSED || (s === FALLEN && this._govDown[i] === 1), lock = s === LOCKDOWN;
@@ -1915,12 +2273,13 @@ Sim.prototype.explain = function (key) {
   const guns = coll ? 0.5 + 0.5 * w.G[i] : 0.8 + 0.45 * w.G[i];
   const milF = coll ? 0 : 0.5 * w.mil[i] * m * P.military;
   const alpha = K.ALPHA0 * (guns + milF) / P.toughness * learn;
-  const lockM = lock ? 1.5 : 1;
+  const lockM = lock ? K.LOCK_RESP_MULT : 1;
   const kappa = (coll || !respOn) ? 0 : K.KAPPA_MAX * Hx * (0.3 + 0.7 * g) * resp * lockM * (1 - 0.7 * P.stealth) * (1 - K.CORDON_KAPPA * cord);
   const sigma = (coll || !respOn) ? 0 : K.SIGMA_MAX * (0.3 + 0.7 * g) * resp * lockM;
   const Zcap = K.CAP_COEF * p0 * (0.2 + g) * (0.2 + Hx) * P.military;
   const omega = K.OMEGA0 * (coll ? 0.15 : 0.3 + 0.7 * g);
   const S = st.S[i], Ho = S + st.E1[i] + st.E2[i], Z = st.Z[i], Rh = st.R[i], Pp = Ho + Z;
+  const denying = this._denying(i);
   const Pd = Math.max(Pp, K.DENS_FLOOR * p0);
   const capture = sigma / (1 + Z / Zcap);
   const rho2 = 2 / P.incubDays;
@@ -1944,7 +2303,11 @@ Sim.prototype.explain = function (key) {
     hiding: {hidden: Rh, share: Rh / p0, cap: w.hideCap[i] / p0, drive, inflow: K.HIDE_RATE * drive, breach: beta * K.HIDE_EPS * zp,
       comingOut: zp < K.HIDE_SAFE && Rh > 0, density: Pp > 0 ? Pd / Pp : 1},
     fear: {awareness: bh.A[i], level: Fi / (fat * trust), fatigue: fat, trust, F: Fi, travel: 1 - K.FEAR_AIR * Fi},
-    cordon: cord};
+    cordon: cord,
+    // Announcement (realism package 3, SPEC §11.3.7): plannedDay is -1 when none is pending; leak is today's leak
+    // probability while denying, else 0.
+    announce: {detectDay: st.detectDay[i], announceDay: st.announceDay[i], denying,
+      plannedDay: this._annAt[i], leak: denying ? 1 - Math.exp(-K.LEAK_BASE * (1 + Math.log10(1 + Z))) : 0}};
 };
 
 Sim.prototype.massError = function () {
@@ -1993,7 +2356,8 @@ function runHeadless(world, params, seed, patientZeroKey, opts) {
   while (!sim.outcome) sim._stepOne();
   const o = sim.outcome;
   return {outcome: o.type, humansLeftFrac: o.summary.humansLeftFrac, zombiesPeak: o.summary.zombiesPeak,
-    countriesReached: o.summary.countriesReached, countriesFallen: o.summary.countriesFallen, endDay: o.day};
+    countriesReached: o.summary.countriesReached, countriesFallen: o.summary.countriesFallen, endDay: o.day,
+    countriesReachedRule: o.summary.countriesReachedRule, countriesFallenRule: o.summary.countriesFallenRule};
 }
 
 // ---------------------------------------------------------------- scenario code (SPEC §3.6)
@@ -2036,7 +2400,7 @@ function decode(code, world) {
 }
 
 const ZSim = {
-  VERSION: "2", STATUS, STATUS_LABEL, FLAG, VIA, CONSTANTS, PARAM_META, DEFAULT_PARAMS, PRESETS, PRESET_ORDER, DEMO,
+  VERSION: "3", STATUS, STATUS_LABEL, FLAG, VIA, CONSTANTS, PARAM_META, DEFAULT_PARAMS, PRESETS, PRESET_ORDER, DEMO,
   createWorld, createSim, runHeadless, strainOf, fmtCount, fmtPop, nameOf, encode, decode, flightTurn,
   // exposed for tests and tools
   _internal: {mulberry32, hash32, rnd, poisson, binom, monthBlend, haversineKm, MONTH_MID}
