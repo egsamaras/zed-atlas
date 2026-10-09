@@ -97,7 +97,13 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.deepEqual(Z.rows.map((r) => r.id), ZREALISM_ROWS.filter((id) => Z.rows.some((r) => r.id === id)));
     for (const r of Z.rows) {
       assert.deepEqual(Object.keys(r).filter((k) => !['id', 'label', 'value', 'display', 'target', 'status', 'heldOut', 'rhoDist', 'rhoPax', 'ci90', 'n', 'ge15', 'ge120', 'usa',
-        'never', 'allOverrun', 'leftOut', 'origins'].includes(k)), [], r.id);
+        'never', 'allOverrun', 'leftOut', 'origins', 'preRegistered'].includes(k)), [], r.id);
+    }
+    // Decision D1 (SPEC §12.5.3): the slope rows' pre-registered target, numbers and flags only.
+    for (const r of Z.rows.filter((x) => x.preRegistered)) {
+      assert.ok(['regions.timingOff', 'regions.timingOn'].includes(r.id), r.id);
+      assert.deepEqual(Object.keys(r.preRegistered), ['target', 'met', 'carriesTarget'], r.id);
+      assert.ok(r.preRegistered.target === null || typeof r.preRegistered.target === 'number', r.id);
     }
     // The final review's extras: the holdout's day-730 sentinel count, its all-overrun median and the countries left out
     // (iso3 codes), and the shares behind regions.origins (numbers only).

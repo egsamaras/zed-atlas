@@ -48,6 +48,7 @@ export const ZREALISM_ROWS = Object.freeze([
 // leftOut). usa: {on, off} medians of the United States' last stand (regions.holdoutDetail); ge15 / ge120: counts behind
 // a median; never, allOverrun {median, n}, leftOut [iso3]: the holdout's runs whose last region is never overrun (day
 // 730), its median over the runs in which every region is overrun, and the countries with no measured run.
+// preRegistered {target, met, carriesTarget}: the slope rows' pre-registered target under decision D1 (SPEC §12.5.3).
 export const CDN_SCRIPTS = Object.freeze([
   '<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>',
   '<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>',
@@ -150,6 +151,13 @@ export async function realismData({ root, zdata, simBytes }) {
       const cell = (x) => (x && typeof x === 'object' ? { contained: +x.contained || 0, fell: +x.fell || 0 } : null);
       o.origins = Object.fromEntries(Object.entries(r.origins).map(([iso, v]) => [iso, { region: v && v.region != null ? String(v.region) : null,
         presets: Object.fromEntries(Object.entries((v && v.presets) || {}).map(([id, c]) => [id, { regions: cell(c && c.regions), onePool: cell(c && c.onePool) }])) }]));
+    }
+    // regions.timingOff/On under decision D1 option (a) (SPEC §12.5.3): the pre-registered target of a report row, whether
+    // it was met, and whether the row still carries it; the guide says plainly that it failed, with the row's values.
+    if (r.preRegistered && typeof r.preRegistered === 'object') {
+      const pr = r.preRegistered;
+      o.preRegistered = { target: typeof pr.target === 'number' ? pr.target : null, met: typeof pr.met === 'boolean' ? pr.met : null,
+        carriesTarget: !!pr.carriesTarget };
     }
     if (r.byCountry && typeof r.byCountry === 'object' && typeof r.never === 'number') {
       o.leftOut = Object.keys(r.byCountry).filter((c) => r.byCountry[c] && !(+r.byCountry[c].n > 0)).sort();

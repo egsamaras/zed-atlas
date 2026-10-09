@@ -184,6 +184,35 @@
     "SPEC.md"
    ],
    "note": "The final fixer had read the stored Step 6 held-out values (in the review brief) before making any change. The changes came from the reviewers' issues and were made on their own evidence: region names take \"the\" in running text (tools/zdata.mjs THE_REGION_IDS, a 12th element of each ZDATA region row, world.rThe and ZSim.regionNameOf; event text only), the harness's holdout display and a new report row (regions.origins), and page and documentation fixes. No constant, preset value, data file, curation entry or mechanism changed, and the instrument origin rule was not revisited. Because the bytes of src/sim.js and of the ZDATA changed, the rows were measured again, once, between 2026-10-09T06:30Z and 06:33Z (tools/realism-v6.json, then the ladder): every held-out row is unchanged (SARS map 0.253, mpox map 0.601). Nothing was chosen, tuned or changed because of a held-out row."
+  },
+  {
+   "stage": "package-4 approved fixes: reads and in-memory computations before the freeze",
+   "date": "2026-10-09",
+   "configs": [
+    "SPEC §12.6.7 and README.md \"Results of realism package 4\" (the stored held-out rows of the package-4 engine before the fixes), read as instructed by the engine fixer, the calibration agent, both verifiers and the final fixer",
+    "npm test after the re-calibration's constant was frozen (2026-10-09T20:42Z, calibration agent; 21:09Z, UI agent; and the verifiers' runs): test/realism.test.mjs D-6e and the ladder test computed 2-seed held-out rows in memory on the post-fix engine, without printing them",
+    "scratch builds of the page by the calibration agent (smoke test, 20:39Z), the UI agent and the second verifier, which bundled the held-out rows stored in tools/realism-v6.json before the fixes; their smoke runs rendered the guide's held-out table; only row counts were printed"
+   ],
+   "files": [],
+   "note": "Logged at the final fix of the approved items (verification issue 8). No tuning run computed a held-out score: every harness and calibration run while items 3 and 4 were built and re-calibrated ran under tools/heldout-guard.mjs, and REG_LOCK 0.5 -> 0.6 was chosen on the Sprinter tail row and test P2-2 alone. Nothing was chosen, tuned or changed because of a held-out row."
+  },
+  {
+   "stage": "package-4 approved fixes: Steps 6 and 8 repeated",
+   "date": "2026-10-09",
+   "configs": [
+    "node --import ./tools/heldout-guard.mjs tools/realism.mjs --seeds 40 (default list, no held-out row): all 173 non-perf rows equal the re-calibration's run; 34 of 34 rows with a target pass",
+    "node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v6.json (2026-10-09T22:13Z to 22:16Z): heldout.sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull, mpoxNGA",
+    "node tools/realism.mjs --ladder --seeds 40 --json tools/heldout-ladder.json (22:16Z; stages v5 and regions off agree on every row)",
+    "node tools/realism.mjs --compare tools/realism-v5.json tools/realism-v6.json --heldout (22:17Z; the paired changes reported in README.md and SPEC.md)",
+    "after the measurement: npm test three times (22:17Z to 22:22Z; 2-seed held-out rows computed in memory, not printed), npm run build (the page bundles the six held-out rows for its guide), node tools/smoke.mjs (renders the guide's held-out table, 22:25Z) and one guide-text extraction of the regions section from the built page"
+   ],
+   "files": [
+    "tools/realism-v6.json",
+    "tools/heldout-ladder.json",
+    "README.md",
+    "SPEC.md"
+   ],
+   "note": "The held-out measurement after the four approved items and the re-calibration (REG_LOCK 0.6), made once after the engine, the data, the constant and the demo were frozen (src/sim.js sha256 351b491d…, ZDATA e125cde4…, unchanged since the final review). The final fixer had read the stored held-out values of the engine before the fixes (README, SPEC §12.6.7, the brief) before changing anything. Its changes came from the verifiers' issues: a population-share fallback for a split country with no airport group (never reached by the shipped data, so no harness value moved: the 173 non-perf rows above are identical), engine header text, guide wording and documentation. The origin rule was not revisited; the timing and holdout instrument follows the new default region (SPEC §12.17). Every held-out row moved by at most 0.010 from the engine before the fixes, and no paired change against v5 is measurable (SARS map 0.249 [-0.134, 0.622], mpox map 0.599 [0.457, 0.711]). Nothing was chosen, tuned or changed because of a held-out row."
   }
  ],
  "origin": "CHN",

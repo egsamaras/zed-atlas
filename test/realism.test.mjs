@@ -201,12 +201,16 @@ const GUARD = ["--import", "./tools/heldout-guard.mjs"];
 const REGION_ROWS = ["regions.timingOff", "regions.timingOn", "regions.timingStepOff", "regions.timingStepOn", "regions.timingPooledOff",
   "regions.timingPooledOn", "regions.timingDetail", "regions.holdout", "regions.holdoutDetail", "regions.world", "regions.data",
   "waves.split", "perf.futures"];
-const TARGET_ROWS = ["covid.rho", "covid.full", "h1n1.rho", "h1n1.full", "climate.annualRUS", "climate.annualCAN", "borders.korPrk",
+// The timing pair that carries the target follows decision D1 (TIMING_TARGET, SPEC §12.5.3): "step" since 2026-10-09.
+// targetRows(t) gives the list for a given setting, so a result file written under the other setting (tools/regions-v5.json,
+// written while TIMING_TARGET was still "slope") is checked against the setting it records (metrics.regions.timingTarget).
+const targetRows = (t) => ["covid.rho", "covid.full", "h1n1.rho", "h1n1.full", "climate.annualRUS", "climate.annualCAN", "borders.korPrk",
   "borders.indChn", "borders.usLand", "flights.bitten1000", "personalities.shambler", "personalities.sprinter", "personalities.lurker",
   "personalities.revenant", "demo.end", "demo.frame", "demo.fallen120", "perf.shambler", "perf.sprinter", "perf.lurker", "perf.revenant",
   "tail.brazil", "tail.world", "tail.bigFallen", "denial.lagGov", "denial.flag", "islands.nz", "islands.origin", "micro.rule",
-  TIMING_TARGET === "step" ? "regions.timingStepOff" : "regions.timingOff", TIMING_TARGET === "step" ? "regions.timingStepOn" : "regions.timingOn",
+  t === "step" ? "regions.timingStepOff" : "regions.timingOff", t === "step" ? "regions.timingStepOn" : "regions.timingOn",
   "regions.holdout", "regions.data", "perf.futures"];
+const TARGET_ROWS = targetRows(TIMING_TARGET);
 const runNode = (args) => new Promise((done) => {
   const p = spawn(process.execPath, args, { cwd: root });
   let out = "", err = "";
@@ -702,8 +706,13 @@ test("H-3 --baseline-v5: the pooled rows compute (OLS 8.0 and 9.4), the paired, 
   assert.match(og.display, /^CHN: Sha — \/ \d+·\d+/);
   assert.ok(m.runs.off.every((r) => r.over === null && r.half.length === 5));
   // H-7: TIMING_TARGET selects the targeted pair
+  // (decision D1 recorded 2026-10-09: option (a), "step"; the slope rows report the pre-registered target and its result)
   const slope = TIMING_TARGET === "slope";
-  for (const id of ["timingOff", "timingOn"]) assert.equal(byId.get(`regions.${id}`).target, slope ? "≥ 15 d per tenfold area" : "report");
+  assert.equal(TIMING_TARGET, "step", "decision D1 (SPEC §12.5.3) is option (a)");
+  for (const id of ["timingOff", "timingOn"]) {
+    assert.equal(byId.get(`regions.${id}`).target, slope ? "≥ 15 d per tenfold area" : "report (pre-registered target ≥ 15 d per tenfold area)", "n/a on v5");
+    assert.equal(byId.get(`regions.${id}`).status, slope ? "n/a" : null);
+  }
   for (const id of ["timingStepOff", "timingStepOn"]) assert.equal(byId.get(`regions.${id}`).target, slope ? "report" : "≥ 15 days");
   // the split rule names the 37 countries of SPEC §12.2.1 on the v5 data
   const v5 = await loadEngine({ ...BASELINE_V5 }), si = splitInfo(v5.world);
@@ -727,7 +736,9 @@ test("H-6 tools/regions-v5.json: every default row, no held-out row, the baselin
   const c = passCount(j.rows);
   assert.deepEqual([c.withTarget, c.na], [34, 4], "34 rows with a target, the 4 package-4 ones n/a on v5");
   const withTarget = j.rows.filter((r) => !r.hidden && r.status && !r.heldOut).map((r) => r.id).sort();
-  assert.deepEqual(withTarget, [...TARGET_ROWS].sort());
+  // written before decision D1 was recorded: its targeted timing pair is the one its own TIMING_TARGET named
+  assert.ok(["slope", "step"].includes(j.metrics.regions.timingTarget));
+  assert.deepEqual(withTarget, [...targetRows(j.metrics.regions.timingTarget)].sort());
   const r = spawnSync(process.execPath, [...GUARD, "-e", "require('fs').readFileSync('tools/regions-v5.json'); console.log('read')"], { cwd: root, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^read/);

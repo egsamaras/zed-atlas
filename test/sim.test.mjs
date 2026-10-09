@@ -117,7 +117,8 @@ test("1. API shape: encode/decode round-trips; strainOf recognises presets", () 
     for (const m of ZSim.PARAM_META) params[m.key] = m.steps[Math.floor(rng() * m.steps.length)];
     const scn = { patientZero: inhabited[Math.floor(rng() * inhabited.length)], seed: Math.floor(rng() * 4294967296), params };
     const back = ZSim.decode(ZSim.encode(scn));
-    assert.deepEqual(back, { ...scn, region: 0 }); // package 4: decode adds the region index (0 for Z1/Z2)
+    // package 4: decode adds the region index; for Z1/Z2 the country's default region (SPEC §12.3.10; 0 for a one-pool country)
+    assert.deepEqual(back, { ...scn, region: ZSim.defaultRegion(world, scn.patientZero) });
   }
   // all iso3 values are unique (177 geometries plus the point countries), including CYN, SOL, XKX
   const isos = new Set(zdata.countries.map((c) => c.iso3));
@@ -289,16 +290,24 @@ test("7. origin matters: Iceland contained >= 50%, Nigeria <= 10% (maxDays 200, 
 });
 
 // ------------------------------------------------------------------ 8. Levers matter
-test("8. levers matter: military, surveillance, travel policy", () => {
+// The surveillance check is judged on the standard §7 set (the 5 patient zeros × seeds 1-6 = 30 runs) since package 4
+// (approved by the user, SPEC §7 test 8 and §12.6.7). Its original definition was Brazil, seeds 1-6, like the other two
+// checks; on the package-4 engine it gave contained 1 -> 0 by chance (seed 2 at surveillance 0.25 dies out by itself on
+// day 11 in São Paulo's pool, before anything travels), while the §7 set gave 4 -> 7 (4 -> 8 after the re-calibration
+// of the approved fixes) and 300 Brazil seeds 8 -> 16. The change was made after that failure was seen. The military and travel-policy checks keep Brazil, seeds 1-6.
+test("8. levers matter: military, surveillance (the §7 set), travel policy", () => {
   const runs = (extra) => { const rs = []; for (let seed = 1; seed <= 6; seed++) rs.push(ZSim.runHeadless(world, P("shambler", extra), seed, "076")); return rs; };
+  const PZ7 = ["076", "356", "566", "276", "392"]; // the §7 set's patient zeros (test 5)
+  const runs7 = (extra) => { const rs = []; for (const pz of PZ7) for (let seed = 1; seed <= 6; seed++) rs.push(ZSim.runHeadless(world, P("shambler", extra), seed, pz)); return rs; };
   const hl = (rs) => mean(rs.map((r) => r.humansLeftFrac));
   const cont = (rs) => rs.filter((r) => r.outcome === "contained").length;
   const m05 = runs({ military: 0.5 }), m2 = runs({ military: 2 });
-  const s025 = runs({ surveillance: 0.25 }), s4 = runs({ surveillance: 4 });
+  const s025 = runs7({ surveillance: 0.25 }), s4 = runs7({ surveillance: 4 });
   const t0 = runs({ travelPolicy: 0 }), t3 = runs({ travelPolicy: 3 });
-  console.log(`# levers military ${hl(m05).toFixed(3)} -> ${hl(m2).toFixed(3)}; surveillance contained ${cont(s025)} -> ${cont(s4)}; travel ${hl(t0).toFixed(3)} -> ${hl(t3).toFixed(3)}`);
+  assert.equal(s025.length, 30);
+  console.log(`# levers military ${hl(m05).toFixed(3)} -> ${hl(m2).toFixed(3)}; surveillance contained ${cont(s025)} -> ${cont(s4)} of 30 (§7 set); travel ${hl(t0).toFixed(3)} -> ${hl(t3).toFixed(3)}`);
   assert.ok(hl(m2) - hl(m05) >= 0.15, `military ${hl(m05)} -> ${hl(m2)}`);
-  assert.ok(cont(s4) >= cont(s025), `surveillance ${cont(s025)} -> ${cont(s4)}`);
+  assert.ok(cont(s4) >= cont(s025), `surveillance ${cont(s025)} -> ${cont(s4)} of 30`);
   assert.ok(hl(t3) >= hl(t0), `travel ${hl(t0)} -> ${hl(t3)}`);
 });
 

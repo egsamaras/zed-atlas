@@ -21,7 +21,7 @@
 // the isolated instrument of the `regions` rows uses its fixed 5 seeds (SPEC §12.5.2).
 //
 // PACKAGE 4, REGIONS (SPEC §12.5). The `regions` metric runs the isolated instrument (every mapped country of 1M+
-// people alone: Sprinter, March, 5 bitten in region 0, seeds 1-5, to day 730, responses off and on; the split countries
+// people alone: Sprinter, March, 5 bitten in the default region, seeds 1-5, to day 730, responses off and on; the split countries
 // again with {regions: false}) and gives the timing rows (the paired added delay within split countries, its slope on
 // log10(area) and its median; pooled cross-country slopes as report rows), the holdout rows (days between a big
 // country's first and last regional overrun) and two report rows (regions.world from the waves runs, regions.data,
@@ -92,9 +92,11 @@ export const REGIONS_FILE = "data/regions.json";
 // The documented first-case unit of each in-sample and held-out reference whose origin is a split country (SPEC §12.5.1,
 // pre-registered before any held-out measurement on the package-4 engine; never revisited). NE admin-1 `adm1_code`s.
 export const ORIGIN_UNITS = Object.freeze({ covid: "CHN-1807", h1n1: "MEX-2734", sars: "CHN-1180" });
-// Decision D1 (SPEC §12.5.3): which pair of timing rows carries the "≥ 15" target. "slope" (the pre-registered
-// definition; options b and c) is the default until the user decides; "step" is option (a).
-export const TIMING_TARGET = "slope";
+// Decision D1 (SPEC §12.5.3): which pair of timing rows carries the "≥ 15" target. "slope" is the pre-registered
+// definition (options b and c); "step" is option (a). Recorded by the user on 2026-10-09: option (a), "step". The slope
+// rows (regions.timingOff/On) stay as report rows whose target column says that the pre-registered target failed (or was
+// met) and by how much: they are never counted as PASS or FAIL.
+export const TIMING_TARGET = "step";
 // SPEC §12.2.1: a country is split when mapped, inhabited and (area ≥ 1M km² and pop ≥ 1M) or pop ≥ 80M. The harness uses
 // the rule only on an engine without regions, to name the same 37 countries there (the engine splits what its data says).
 export const SPLIT_RULE = Object.freeze({ areaKm2: 1e6, minPop: 1e6, pop: 8e7 });
@@ -1433,10 +1435,11 @@ function isoCountries(ctx) {
 }
 // One country's runs: Sprinter preset values, startMonth 3, runOn, maxDays 730, international movement off ({intl:
 // false}, or {travel: false} on an engine without the hook, the same thing on a one-pool engine), responses off or on,
-// no history, 5 bitten in region 0, seeds 1…S. Each run steps until day 730, or until its national half-loss day and
-// every region's overrun day are known (nothing later changes them). Half-loss: the first day with S+E1+E2+R <
-// 0.5·pop0 (national; R = 0 without hiders), 731 if none. Overrun of region r (split countries, regions on): the first
-// day with S_r+E1_r+E2_r < REG_OVERRUN·pop0_r, -1 if none.
+// no history, 5 bitten in the country's default region (seedOutbreak(key, 5) without a region: since the package-4 fix of
+// item 3 the region holding its busiest airport, before it region 0; SPEC §12.5.2), seeds 1…S. Each run steps until day
+// 730, or until its national half-loss day and every region's overrun day are known (nothing later changes them).
+// Half-loss: the first day with S+E1+E2+R < 0.5·pop0 (national; R = 0 without hiders), 731 if none. Overrun of region r
+// (split countries, regions on): the first day with S_r+E1_r+E2_r < REG_OVERRUN·pop0_r, -1 if none.
 function isoCountry(ctx, i, { responses, seeds, regions }) {
   return cached(ctx, `iso1|${i}|${responses}|${seeds}|${regions}`, () => {
     const { ZSim, world, features: f } = ctx;
@@ -1711,8 +1714,10 @@ function regionsDataCheck(ctx) {
 
 // regions.origins (report; added at the package-4 final review): how regions change the outcome of an outbreak that
 // starts in one of the biggest split countries. Per origin (ORIGIN_ISO) and preset, runHeadless from the default region
-// (region 0, the most populous) with seeds 1…S, once as the engine is and once with {regions: false} (one pool, which
-// is v5 by P4-0): the shares of runs contained and fallen. On an engine without regions only the one-pool runs exist.
+// with seeds 1…S, once as the engine is and once with {regions: false} (one pool, which is v5 by P4-0): the shares of
+// runs contained and fallen. On an engine without regions only the one-pool runs exist. The default region is the
+// engine's (ZSim.defaultRegion: the region holding the country's busiest airport since the package-4 fix of item 3;
+// region 0, the most populous, on an engine without it), and the row names it.
 export const ORIGIN_ISO = Object.freeze(["CHN", "USA", "IND", "RUS"]);
 function regionOrigins(ctx, seeds) {
   const { ZSim, world, P, features: f } = ctx;
@@ -1729,7 +1734,8 @@ function regionOrigins(ctx, seeds) {
     const key = ctx.isoKey.get(iso), i = key == null ? -1 : world.indexOf(key);
     if (i < 0) continue;
     const split = f.regions && engineSplit(ctx, i);
-    const o = { region: split ? String(world.rName[world.rFirst[i]]) : null, presets: {} };
+    const dr = split && typeof ctx.ZSim.defaultRegion === "function" ? ctx.ZSim.defaultRegion(world, key) : 0;
+    const o = { region: split ? String(world.rName[world.rFirst[i] + dr]) : null, regionIndex: split ? dr : null, presets: {} };
     for (const id of ZSim.PRESET_ORDER) {
       o.presets[id] = { regions: split ? tally(key, id, {}) : null, onePool: tally(key, id, f.regionsHook ? { regions: false } : {}) };
     }
@@ -2105,15 +2111,19 @@ function regionRows(m, row) {
   const slopeT = TIMING_TARGET === "slope", stepT = TIMING_TARGET === "step";
   const tgt = (on, text) => (on ? text : "report");
   const st = (on, ok, v, op, lim) => (on ? (ok ? check(v, op, lim) : NA) : null);
-  // 1. the paired slope (Theil–Sen of the added delay on log10 area, within split countries)
+  // 1. the paired slope (Theil–Sen of the added delay on log10 area, within split countries). Under D1 option (a)
+  // (TIMING_TARGET "step") it is a report row, and its target column keeps the pre-registered target with its result.
+  const preReg = (ok, v) => (ok && Number.isFinite(v) ? `report (pre-registered target ≥ 15 d per tenfold area: ${v >= TIMING_MIN ? "met" : "failed"})`
+    : "report (pre-registered target ≥ 15 d per tenfold area)");
   for (const set of ["off", "on"]) {
     const p = m.timing[set].paired, ok = av.paired;
     row(`timing${set === "off" ? "Off" : "On"}`, set === "off"
       ? "isolated, responses off: regions' added delay per tenfold area, within split countries (Theil–Sen) [90%]"
       : "  same, responses on",
     ok ? rnd(p.theilSen, 3) : null, ok ? `${f1(p.theilSen)} ${ci1(p.ci90)} (n ${p.n}; censored: ${isoList(p.censored)})` : naPaired,
-    tgt(slopeT, "≥ 15 d per tenfold area"), st(slopeT, ok, p.theilSen, ">=", TIMING_MIN),
-    ok ? { ci90: p.ci90.map((x) => rnd(x, 3)), n: p.n, censored: p.censored } : {});
+    slopeT ? "≥ 15 d per tenfold area" : preReg(ok, p.theilSen), st(slopeT, ok, p.theilSen, ">=", TIMING_MIN),
+    ok ? { ci90: p.ci90.map((x) => rnd(x, 3)), n: p.n, censored: p.censored,
+      preRegistered: { target: TIMING_MIN, met: Number.isFinite(p.theilSen) ? p.theilSen >= TIMING_MIN : null, carriesTarget: slopeT } } : {});
   }
   // 2. the step (median added delay)
   for (const set of ["off", "on"]) {
@@ -2195,7 +2205,7 @@ function regionRows(m, row) {
     if (o) for (const v of Object.values(o.origins)) for (const c of Object.values(v.presets)) {
       if (c.regions && c.onePool) big = Math.max(big ?? 0, Math.abs(c.regions.contained - c.onePool.contained), Math.abs(c.regions.fell - c.onePool.fell));
     }
-    row("origins", `outbreaks from the biggest split countries, default region, seeds 1–${o ? o.seeds : "?"}: % contained · % fell, with regions / one pool (largest shift in the value)`,
+    row("origins", `outbreaks from the biggest split countries, default region (named), seeds 1–${o ? o.seeds : "?"}: % contained · % fell, with regions / one pool (largest shift in the value)`,
       big == null ? null : rnd(big, 3),
       o ? Object.entries(o.origins).map(([iso, v]) => `${iso}${v.region ? ` (${v.region})` : ""}: ` +
         Object.entries(v.presets).map(([id, c]) => `${short[id] || id} ${p(c.regions)} / ${p(c.onePool)}`).join(", ")).join("; ") : naReg,

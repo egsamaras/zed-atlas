@@ -89,8 +89,9 @@ test("P4-0. identity: without regions, or with regions: false, the engine is too
 // ------------------------------------------------------------------ P4-1 API
 test("P4-1. API: VERSION 4, REG_* constants, VIA, hidden hooks, PARAM_META and presets unchanged, Z1/Z2/Z3 codes", () => {
   assert.equal(ZSim.VERSION, "4");
-  // design values of SPEC §12.3.2, except REG_WALK_KMD, calibrated 20 -> 23 (SPEC §12.6.2, inside its range 15-25)
-  const want = { REG_OPEN_E: 2.0, REG_WALK: 1.0, REG_LOCK: 0.5, REG_ROAD_KMH: 60, REG_WALK_KMD: 23, REG_DELAY_MAX: 120, REG_AIR_MIX: 0.25,
+  // design values of SPEC §12.3.2, except REG_WALK_KMD, calibrated 20 -> 23 (SPEC §12.6.2, inside its range 15-25), and
+  // REG_LOCK, re-calibrated 0.5 -> 0.6 after the approved fixes of items 3 and 4 (inside its range 0.3-1; SPEC §12.6.7)
+  const want = { REG_OPEN_E: 2.0, REG_WALK: 1.0, REG_LOCK: 0.6, REG_ROAD_KMH: 60, REG_WALK_KMD: 23, REG_DELAY_MAX: 120, REG_AIR_MIX: 0.25,
     REG_AIR_IN_MIX: 0, REG_DOM_AIR: 1, REG_OVERRUN: 0.5 };
   for (const [k, v] of Object.entries(want)) assert.equal(K[k], v, k);
   for (const [k, v] of Object.entries(Old.CONSTANTS)) assert.deepEqual(K[k], v, `${k} unchanged`);
@@ -138,6 +139,21 @@ test("P4-1. API: VERSION 4, REG_* constants, VIA, hidden hooks, PARAM_META and p
   assert.throws(() => ZSim.encode({ ...scn, region: nb }, W), /no region/);
   assert.throws(() => ZSim.encode({ ...scn, patientZero: "250", region: 1 }, W), /no region/);
   assert.equal(ZSim.decode(z2 + "-1AB", W), null, "a Z2 code carries no region");
+  // a country whose default region (the busiest airport's, SPEC §12.3.10) is not region 0: Z2 is the default region,
+  // region 0 writes a Z3 code, and Z2 decodes to the default region's index
+  const ind = ixOf(W, "IND"), dI = ZSim.defaultRegion(W, "356");
+  assert.equal(dI, W.rDefault[ind] - W.rFirst[ind]);
+  assert.equal(ZSim.defaultRegion(W, ind), dI);
+  assert.equal(ZSim.defaultRegion(W, "250"), 0, "a one-pool country: 0");
+  if (dI !== 0) {
+    const si = { ...scn, patientZero: "356" }, z2i = ZSim.encode(si, W);
+    assert.match(z2i, /^Z2-IND-/);
+    assert.equal(ZSim.encode({ ...si, region: dI }, W), z2i, "the default region writes Z2");
+    assert.deepEqual(ZSim.decode(z2i, W), { ...si, region: dI });
+    const z30 = ZSim.encode({ ...si, region: 0 }, W);
+    assert.match(z30, /^Z3-IND-/); assert.equal(z30.at(-3), "0");
+    assert.deepEqual(ZSim.decode(z30, W), { ...si, region: 0 });
+  }
   ZSim.createWorld(zdata);
 });
 
@@ -430,6 +446,217 @@ test("P4-5. exactness: uniform prevalence in every region of Brazil and India gi
   ZSim.createWorld(zdata);
 });
 
+// P4-5b: the same on the shipped regions, whose routes carry per-airport-group shares (SPEC §12.3.7, airport fix): every
+// one-pool country receives exactly the one-pool flows when every region of every split country has the same prevalence
+test("P4-5b. exactness on the shipped regions: uniform prevalence gives the one-pool flows into every one-pool country (1e-9)", { skip: NO_REGIONS }, () => {
+  // the shipped regions with their country's climate, so the continuous local dynamics stay proportional
+  const z = JSON.parse(JSON.stringify(zdata));
+  for (const row of z.regions.rows) row[10] = z.countries.find((c) => c.key === row[0]).tMonthly.slice();
+  const w = ZSim.createWorld(z), n = w.n;
+  const mk = (regions) => {
+    const s = ZSim.createSim(w, P("lurker", { responses: false, regions }), 7);
+    for (let i = 0; i < n; i++) {
+      if (!w.inhabited[i]) continue;
+      s.state.status[i] = ST.HIDDEN; s.state.firstDay[i] = 0;
+      if (regions && w.split[i]) {
+        for (let r = w.rFirst[i]; r < w.rFirst[i + 1]; r++) { const q = w.rPop0[r]; setRegion(s, r, { E1: 1e-3 * q, E2: 5e-4 * q }, 0); }
+      } else { const p = w.pop0[i]; s._nE1[i] = 1e-3 * p; s._nE2[i] = 5e-4 * p; s._nS[i] = p - 1.5e-3 * p; s._nMode[i] = 0; }
+    }
+    return s;
+  };
+  const a = mk(true), b = mk(false);
+  a.step(); b.step();
+  let worst = 0, checked = 0;
+  for (let i = 0; i < n; i++) {
+    if (!w.inhabited[i] || w.split[i]) continue;
+    for (const c of ["E1", "E2", "Z", "X", "S"]) { if (b.state[c][i] > 0) { worst = Math.max(worst, relErr(a.state[c][i], b.state[c][i])); checked++; } }
+  }
+  assert.ok(checked > 500 && worst < 1e-9, `arrivals into one-pool countries: worst relative difference ${worst}`);
+  assert.ok(a.massError() < 1e-9 && a.regionError() < 1e-9);
+  ZSim.createWorld(zdata);
+});
+
+// ------------------------------------------------------------------ P4-13 air routes attached to the regions owning the airports
+// SPEC §12.3.7 (package 4 fix): each route touching a split country is split by airport group (the regions that list an
+// airport; a one-pool country is one group); departures use the route's departure shares, arrivals land in the group
+// holding the arrival airport, and a flight record names the airport pair of the groups it used.
+const ownerOf = (w) => { const o = new Int32Array(w.airports.length).fill(-1); for (let r = 0; r < w.nR; r++) for (const a of w._rApts[r]) o[a] = r; return o; };
+test("P4-13. route blocks: shares sum to 1, row and column sums, transposes, record airports in their groups, minor-route means", { skip: NO_REGIONS }, () => {
+  const w = world, n = w.n, own = ownerOf(w), MIX = K.REG_AIR_MIX, minorPD = ZSim._internal.AIR_MINOR_PER_DAY;
+  const src = new Int32Array(w.airTo.length);
+  for (let i = 0; i < n; i++) for (let e = w.airFrom[i]; e < w.airFrom[i + 1]; e++) src[e] = i;
+  const nG = (i) => (w.split[i] ? w.agFrom[i + 1] - w.agFrom[i] : 1);
+  const groupOK = (c, g, apt) => (w.split[c] ? own[apt] === w.agReg[w.agFrom[c] + g] : w.airports[apt].country === c);
+  const byPair = new Map();
+  let routes = 0, minor = 0;
+  for (let e = 0; e < w.airTo.length; e++) {
+    const i = src[e], j = w.airTo[e];
+    if (!(w.split[i] || w.split[j])) { assert.equal(w.arOff[e + 1] - w.arOff[e], 0); continue; }
+    routes++;
+    const mi = nG(i), mj = nG(j), o = w.arOff[e];
+    assert.equal(w.arOff[e + 1] - o, mi * mj);
+    let tot = 0;
+    for (let a = 0; a < mi; a++) for (let b = 0; b < mj; b++) {
+      const k = o + a * mj + b;
+      assert.ok(w.arW[k] >= 0); tot += w.arW[k];
+      assert.ok(groupOK(i, a, w.arP[k]) && groupOK(j, b, w.arQ[k]), `route ${w.countries[i].iso3}-${w.countries[j].iso3} cell ${a},${b}: airports in their groups`);
+    }
+    assert.ok(Math.abs(tot - 1) < 1e-12, `block sums to 1 (${tot})`);
+    if (w.split[i]) {
+      let accMean = 0;
+      for (let a = 0; a < mi; a++) {
+        let rs = 0; for (let b = 0; b < mj; b++) rs += w.arW[o + a * mj + b];
+        assert.ok(Math.abs(rs - w.adW[w.adOff[e] + a]) < 1e-12);
+      }
+      // per-person access a_er = MIX + (1 − MIX)·w_er·pop0_i/pop0_r has population-weighted mean 1 on every route
+      for (let r = w.rFirst[i]; r < w.rFirst[i + 1]; r++) {
+        const g = w.rGroup[r];
+        accMean += w.rPop0[r] * (MIX + (g >= 0 ? (1 - MIX) * w.adW[w.adOff[e] + g] * w.pop0[i] / w.rPop0[r] : 0));
+      }
+      assert.ok(Math.abs(accMean / w.pop0[i] - 1) < 1e-12, "route access mean 1");
+    }
+    if (w.split[j]) for (let b = 0; b < mj; b++) {
+      let cs = 0; for (let a = 0; a < mi; a++) cs += w.arW[o + a * mj + b];
+      assert.ok(Math.abs(cs - w.aaW[w.aaOff[e] + b]) < 1e-12);
+    }
+    assert.equal(w.aMinor[e], w.airPerDay[e] < minorPD ? 1 : 0);
+    if (w.aMinor[e]) minor++;
+    byPair.set(i * n + j, e);
+  }
+  // the block of j → i is the transpose of i → j (gravity weights are symmetric)
+  let transposed = 0;
+  for (const [key, e] of byPair) {
+    const i = Math.floor(key / n), j = key - i * n, e2 = byPair.get(j * n + i);
+    if (e2 == null) continue;
+    const mi = nG(i), mj = nG(j);
+    for (let a = 0; a < mi; a++) for (let b = 0; b < mj; b++) {
+      assert.ok(Math.abs(w.arW[w.arOff[e] + a * mj + b] - w.arW[w.arOff[e2] + b * mi + a]) < 1e-12);
+      assert.equal(w.arP[w.arOff[e] + a * mj + b], w.arQ[w.arOff[e2] + b * mi + a]);
+    }
+    transposed++;
+  }
+  // minor-route means are shares: they sum to 1 per split country
+  for (let i = 0; i < n; i++) {
+    if (!w.split[i]) continue;
+    let sd = 0, sa = 0;
+    for (let g = w.agFrom[i]; g < w.agFrom[i + 1]; g++) { sd += w.adBar[g]; sa += w.aaBar[g]; }
+    assert.ok(Math.abs(sd - 1) < 1e-12 && Math.abs(sa - 1) < 1e-12, w.countries[i].iso3);
+  }
+  // gravity at work: Hawaii's share of the US route to Japan exceeds its share of the US route to Mexico
+  const usa = ixOf(w, "USA"), hi = w.rName.indexOf("Hawaii"), g = w.rGroup[hi];
+  const shareTo = (iso) => w.adW[w.adOff[byPair.get(usa * n + ixOf(w, iso))] + g];
+  assert.ok(g >= 0 && shareTo("JPN") > 3 * shareTo("MEX"), `Hawaii: JPN ${shareTo("JPN")}, MEX ${shareTo("MEX")}`);
+  console.log(`# P4-13 ${routes} routes touch a split country (${minor} minor, under ${minorPD} a day), ${transposed} with both directions; ` +
+    `${w.agReg.length} airport groups; block cells ${w.arW.length}`);
+  ZSim.createWorld(zdata);
+});
+
+test("P4-13. flight records: every air arrival into a split country names an airport of the region it landed in; integer arrivals land there", { skip: NO_REGIONS }, () => {
+  const w = world, n = w.n, own = ownerOf(w);
+  let arr = 0, dep = 0, catchment = 0, seededChecked = 0;
+  for (const [id, pz, seed, days] of [["sprinter", "076", 1, 120], ["sprinter", "076", 2, 120], ["lurker", "156", 1, 150], ["shambler", "840", 3, 150]]) {
+    const s = ZSim.createSim(w, P(id), seed, { history: false });
+    s.seedOutbreak(pz, 5);
+    while (!s.outcome && s.day < days) {
+      s.step();
+      for (const f of s.flights) {
+        if (f.mode !== "air") continue;
+        assert.equal(w.airports[f.fromAirport].country, f.from); assert.equal(w.airports[f.toAirport].country, f.to);
+        if (w.split[f.to]) { arr++; assert.equal(own[f.toAirport], f.toRegion, `${id} ${pz}: ${f.fromKey}->${f.toKey} lands in ${w.rName[f.toRegion]} at ${w.airports[f.toAirport].iata}`); }
+        if (w.split[f.from]) {
+          dep++;
+          assert.ok(own[f.fromAirport] >= w.rFirst[f.from] && own[f.fromAirport] < w.rFirst[f.from + 1], "departure airport in a region of the source");
+          if (own[f.fromAirport] !== f.fromRegion) catchment++; // travellers who reached another region's airport (REG_AIR_MIX)
+        }
+      }
+      for (const e of s.events) {
+        if (e.day !== s.day || e.type !== "arrival" || e.data.via !== "air") continue;
+        const j = w.indexOf(e.key);
+        if (!w.split[j]) continue;
+        assert.equal(own[e.data.toAirport], e.data.region, "the arrival event's airport is in its region");
+        assert.equal(s.rFirstDay[e.data.region], s.day);
+        seededChecked++;
+      }
+    }
+  }
+  assert.ok(arr > 200 && dep > 200 && seededChecked > 20, `${arr} arrivals, ${dep} departures, ${seededChecked} first arrivals`);
+  console.log(`# P4-13 records: ${arr} air arrivals into split countries, 0 outside the landing region; ${dep} departures, ${catchment} from another region's airport (REG_AIR_MIX catchment, ${(100 * catchment / dep).toFixed(1)}%)`);
+  // integer arrivals: a continuous one-pool source sends whole travellers to clean (discrete) countries; in every split
+  // destination exactly the regions its records name receive them, and each in one draw per route
+  for (const seed of [1, 2, 3]) {
+    const s = ZSim.createSim(w, P("lurker", { responses: false }), seed, { history: false });
+    const gbr = ixOf(w, "GBR");
+    s.state.status[gbr] = ST.HIDDEN; s.state.firstDay[gbr] = 0;
+    s._nE2[gbr] = 40000; s._nS[gbr] -= 40000; s._nMode[gbr] = 0;
+    s.step();
+    const named = new Map();
+    for (const f of s.flights) if (f.mode === "air" && f.from === gbr && w.split[f.to]) {
+      assert.equal(own[f.toAirport], f.toRegion);
+      if (!named.has(f.to)) named.set(f.to, new Set());
+      named.get(f.to).add(f.toRegion);
+    }
+    assert.ok(named.size > 3, `seed ${seed}: arrivals into ${named.size} split countries`);
+    for (let j = 0; j < n; j++) {
+      if (!w.split[j]) continue;
+      for (let r = w.rFirst[j]; r < w.rFirst[j + 1]; r++) {
+        const k = n + r, m = s._nE1[k] + s._nE2[k] + s._nZ[k] + s._nC[k] + s._nX[k];
+        const want = named.has(j) && named.get(j).has(r);
+        assert.equal(m > 0, want, `seed ${seed}: ${w.rName[r]} (${w.countries[j].iso3}) received ${m}, named ${want}`);
+        if (m > 0) assert.ok(w._rApts[r].length > 0, "only regions with an airport receive international air arrivals");
+      }
+    }
+    assert.ok(invariants(s, `gbr seed ${seed}`) === null);
+  }
+  ZSim.createWorld(zdata);
+});
+
+// P4-13c (final fix): a split country none of whose regions lists an airport (not the case in the shipped data) keeps
+// its air flows: every region is an airport group with population shares, so uniform prevalence still gives the one-pool
+// flows and every arrival reaches a region (before the fix such a country had no group: its departures shrank to the
+// REG_AIR_MIX share and its continuous arrivals reached no region)
+test("P4-13c. a split country with no airport in any region: population shares, exact flows, arrivals reach its regions", async () => {
+  const z = await buildP4Fixture(root, { regions: (cs) => {
+    const r = fixtureRegions(cs);
+    for (const x of r.regions) {
+      x.tMonthly = cs.find((c) => c.iso3 === x.iso3).tMonthly.map((t) => Math.round(t * 10) / 10);
+      if (x.iso3 === "IND") x.airports = [];
+    }
+    return r;
+  } });
+  const w = ZSim.createWorld(z), n = w.n, ind = ixOf(w, "IND");
+  assert.equal(w.split[ind], 1);
+  assert.equal(w.agFrom[ind + 1] - w.agFrom[ind], w.rFirst[ind + 1] - w.rFirst[ind], "every region of India is a group");
+  assert.equal(w.rDefault[ind], w.rFirst[ind], "no airport: the default region is region 0");
+  for (let e = w.airFrom[ind]; e < w.airFrom[ind + 1]; e++)
+    for (let a = 0; a < w.agFrom[ind + 1] - w.agFrom[ind]; a++)
+      assert.ok(Math.abs(w.adW[w.adOff[e] + a] - w.rPop0[w.agReg[w.agFrom[ind] + a]] / w.pop0[ind]) < 1e-12, "departure shares by people");
+  const mk = (regions) => {
+    const s = ZSim.createSim(w, P("lurker", { responses: false, regions }), 7);
+    for (let i = 0; i < n; i++) {
+      if (!w.inhabited[i]) continue;
+      s.state.status[i] = ST.HIDDEN; s.state.firstDay[i] = 0;
+      if (regions && w.split[i]) {
+        for (let r = w.rFirst[i]; r < w.rFirst[i + 1]; r++) { const q = w.rPop0[r]; setRegion(s, r, { E1: 1e-3 * q, E2: 5e-4 * q }, 0); }
+      } else { const p = w.pop0[i]; s._nE1[i] = 1e-3 * p; s._nE2[i] = 5e-4 * p; s._nS[i] = p - 1.5e-3 * p; s._nMode[i] = 0; }
+    }
+    return s;
+  };
+  const a = mk(true), b = mk(false);
+  a.step(); b.step();
+  let worst = 0;
+  for (let i = 0; i < n; i++) {
+    if (!w.inhabited[i] || w.split[i]) continue;
+    for (const c of ["E1", "E2", "Z", "X", "S"]) if (b.state[c][i] > 0) worst = Math.max(worst, relErr(a.state[c][i], b.state[c][i]));
+  }
+  assert.ok(worst < 1e-9, `one-pool countries receive the one-pool flows: worst ${worst}`);
+  assert.ok(a.regionError() < 1e-12 && a.massError() < 1e-9, `regionError ${a.regionError()}`);
+  // an outbreak from India by the integer and continuous paths: the invariants hold and arrivals reach India's regions
+  const s = ZSim.createSim(w, P("sprinter"), 3, { history: false });
+  s.seedOutbreak("356", 5);
+  for (let d = 0; d < 90 && !s.outcome; d++) { s.step(); const bad = invariants(s, `day ${s.day}`); assert.equal(bad, null); }
+  ZSim.createWorld(zdata);
+});
+
 // ------------------------------------------------------------------ P4-6 determinism and clone
 test("P4-6. determinism and clone: same seed, same run; a clone with walkers in transit has the same future; streams copied", () => {
   const pz = HAS_REGIONS ? "643" : "076", i = W.indexOf(pz), n = W.n, nR = W.nR;
@@ -470,8 +697,9 @@ test("P4-6. determinism and clone: same seed, same run; a clone with walkers in 
 });
 
 // ------------------------------------------------------------------ P4-7 seeding
-test("P4-7. seeding: region 0 by default, by index and by name; errors; one-pool countries; outbreak text and data", () => {
+test("P4-7. seeding: the default region (the busiest airport's), by index and by name; errors; one-pool countries; outbreak text and data", () => {
   const bra = ixOf(W, "BRA"), r0 = W.rFirst[bra], nb = W.rFirst[bra + 1] - r0, n = W.n;
+  assert.equal(W.rDefault[bra], r0, "Brazil's busiest airport (GRU) is in its most populous region");
   const seeded = (opts) => { const s = ZSim.createSim(W, P("shambler"), 1); s.seedOutbreak("076", 5, opts); return s; };
   const s0 = seeded();
   assert.equal(s0._nE1[n + r0], 5); assert.equal(s0.state.E1[bra], 5); assert.equal(s0.rFirstDay[r0], 0); assert.equal(s0.rVia[r0], 1);
@@ -504,6 +732,52 @@ test("P4-7. seeding: region 0 by default, by index and by name; errors; one-pool
   assert.throws(() => ZSim.createSim(W, P("shambler", { regions: false }), 1).seedOutbreak("076", 5, { region: 1 }), /one pool/);
   // runHeadless passes opts.region through
   assert.ok(Number.isFinite(ZSim.runHeadless(W, P("sprinter"), 1, "076", { region: last, maxDays: 5 }).humansLeftFrac));
+  // with regions off a split country also accepts its default region's index (what decode returns for a Z2 code)
+  const ind = ixOf(W, "IND"), dI = W.rDefault[ind] - W.rFirst[ind];
+  ZSim.createSim(W, P("shambler", { regions: false }), 1).seedOutbreak("356", 5, { region: dI });
+  ZSim.createWorld(zdata);
+});
+
+// SPEC §12.3.10 (package 4 fix): a country-level patient zero starts in the region holding the country's busiest
+// airport (non-domestic first), computed here from the airport rows; an explicit region is unchanged
+test("P4-7b. default seeding region = the region of the busiest airport, for every split country; explicit regions unchanged", { skip: NO_REGIONS }, () => {
+  const n = world.n;
+  let differ = 0;
+  for (let i = 0; i < n; i++) {
+    if (!world.split[i]) { assert.equal(world.rDefault[i], -1); continue; }
+    let best = -1;
+    world.airports.forEach((a, k) => {
+      if (a.country !== i || a.virtual) return;
+      const B = best >= 0 ? world.airports[best] : null;
+      if (!B || (!a.domestic && B.domestic) || (!!a.domestic === !!B.domestic && a.paxM > B.paxM)) best = k;
+    });
+    let want = world.rFirst[i];
+    if (best >= 0) for (let r = world.rFirst[i]; r < world.rFirst[i + 1]; r++) if (world._rApts[r].includes(best)) want = r;
+    const key = world.countries[i].key, iso = world.countries[i].iso3;
+    assert.equal(world.rDefault[i], want, `${iso}: default region ${world.rName[world.rDefault[i]]}, busiest airport ${best >= 0 ? world.airports[best].iata : "none"}`);
+    if (want !== world.rFirst[i]) differ++;
+    // seedOutbreak and runHeadless seed it by default; {region: 0} still seeds the most populous region
+    const s = ZSim.createSim(world, P("shambler"), 1, { history: false });
+    s.seedOutbreak(key, 5);
+    assert.equal(s._nE1[n + want], 5, `${iso} default seed`);
+    assert.equal(s.events.find((e) => e.type === "outbreak").data.region, want);
+    const s0 = ZSim.createSim(world, P("shambler"), 1, { history: false });
+    s0.seedOutbreak(key, 5, { region: 0 });
+    assert.equal(s0._nE1[n + world.rFirst[i]], 5, `${iso} region 0`);
+    const sn = ZSim.createSim(world, P("shambler"), 1, { history: false });
+    sn.seedOutbreak(key, 5, { region: world.rName[world.rFirst[i] + 1] });
+    assert.equal(sn._nE1[n + world.rFirst[i] + 1], 5, `${iso} by name`);
+  }
+  // the countries the fix moves (SPEC §12.12 item 4: China, the United States, India among them)
+  assert.equal(world.rName[world.rDefault[ixOf(world, "CHN")]], "Guangdong and Hainan");
+  assert.equal(world.rName[world.rDefault[ixOf(world, "USA")]], "South Atlantic");
+  assert.equal(world.rName[world.rDefault[ixOf(world, "IND")]], "Delhi and the Northwest");
+  assert.equal(world.rDefault[ixOf(world, "RUS")], world.rFirst[ixOf(world, "RUS")], "Moscow is both");
+  console.log(`# P4-7b default region differs from region 0 in ${differ} of ${world.splitCount} split countries`);
+  // runHeadless without a region equals an explicit default region, and differs from region 0 for China
+  const chn = ixOf(world, "CHN"), dC = world.rDefault[chn] - world.rFirst[chn];
+  const a = ZSim.runHeadless(world, P("shambler"), 3, "156", { maxDays: 60 }), b = ZSim.runHeadless(world, P("shambler"), 3, "156", { region: dC, maxDays: 60 });
+  assert.deepEqual(a, b);
   ZSim.createWorld(zdata);
 });
 
@@ -625,7 +899,7 @@ test("P4-8. article checks with the patient zeros the United States, the Philipp
       if (e.type.startsWith("region") || e.type === "lastRegion" || (e.type === "outbreak" && e.data.region >= 0)) regional++;
     }
     const o = s.events.find((e) => e.type === "outbreak");
-    assert.equal(o.text, `Patient zero: 5 people bitten in ${ZSim.regionNameOf(world, world.rFirst[world.indexOf(pz)])}, ${ZSim.nameOf(world, pz, { article: false })}`);
+    assert.equal(o.text, `Patient zero: 5 people bitten in ${ZSim.regionNameOf(world, world.rDefault[world.indexOf(pz)])}, ${ZSim.nameOf(world, pz, { article: false })}`);
   }
   assert.deepEqual(problems.slice(0, 10), []);
   assert.ok(regional > 100, `${regional} regional texts`);
@@ -653,8 +927,11 @@ test("P4-8. region names in running text: regionNameOf adds 'the' where the ZDAT
   // without the flag (the fixture's 11-element rows) every name is plain
   for (let r = 0; r < fxW.nR; r++) assert.equal(ZSim.regionNameOf(fxW, r), fxW.rName[r]);
   const s = ZSim.createSim(world, P("shambler"), 1, { history: false });
-  s.seedOutbreak("840", 5);
+  s.seedOutbreak("840", 5, { region: 0 });
   assert.equal(s.events.find((e) => e.type === "outbreak").text, "Patient zero: 5 people bitten in the Northeast, United States");
+  const sd = ZSim.createSim(world, P("shambler"), 1, { history: false });
+  sd.seedOutbreak("840", 5); // the default region holds Atlanta (ATL)
+  assert.equal(sd.events.find((e) => e.type === "outbreak").text, "Patient zero: 5 people bitten in the South Atlantic, United States");
   ZSim.createWorld(zdata);
 });
 

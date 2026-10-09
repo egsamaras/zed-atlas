@@ -16,16 +16,50 @@
  *     zombies walking between region centroids at REG_WALK_KMD km a day in a transit ring, rotting on the way. Every
  *     draw on the country's domestic stream (hash32(seed, 3n + nR + i)).
  *  4. International movement (§12.3.7, step 5b): national edges, volumes and rates as before; departures from a split
- *     country use access-weighted counts (air: rAirAcc, land and links: border weights b = f·pop0_i/pop0_r, sea: the
- *     port region), so a uniform prevalence gives exactly the national flows; arrivals land in an airport region, a
- *     border-facing region or the port region. Integer draws are capped by Σ floor(avail) and allocated by sequential
- *     binomials on the country's allocation stream (hash32(seed, 4n + nR + i)); discrete regions holding fractions
- *     after travel are rounded at random on the domestic stream (§12.3.8).
+ *     country use access-weighted counts (air: the route's departure shares, below; land and links: border weights
+ *     b = f·pop0_i/pop0_r, sea: the port region), so a uniform prevalence gives exactly the national flows; arrivals
+ *     land in the region holding the route's arrival airport, a border-facing region or the port region. Integer draws
+ *     are capped by Σ floor(avail) and allocated by sequential binomials on the country's allocation stream
+ *     (hash32(seed, 4n + nR + i)); discrete regions holding fractions after travel are rounded at random on the
+ *     domestic stream (§12.3.8).
  *  5. Region stamps and events (§12.3.11): rFirstDay, rOverDay, rFallDay, rVia; regionReached, regionFallen,
  *     lastRegion; history rows hist.rZ / hist.rO; explain(key).regions and .walking, with Rt and the hiding rates
  *     weighted over the regions (§12.3.12); outcome.summary.lastStand; Z3 scenario codes for a non-default region.
  *  Hidden hooks params.regions (false: every country one pool, identical to the v5 engine, test P4-0) and params.intl
  *  (false: no international movement of any kind; domestic movement continues).
+ *  Package-4 fixes (approved items 3 and 4; no constant, preset value, data file or ZDATA byte changed):
+ *  - Patient zero (item 3, SPEC §12.3.10). A country-level patient zero (seedOutbreak without opts.region, runHeadless,
+ *    DEMO, Z1/Z2 codes) starts in world.rDefault[i], the region holding the country's busiest airport (largest paxM,
+ *    airports marked domestic only when the country has no other), not in region 0, the most populous. Evidence
+ *    (regions.origins, seeds 1-15): region 0 of China (Henan and Shanxi) has no airport and no international border,
+ *    so a Shambler outbreak there was contained in 10 of 15 runs (one pool: 2; from Guangdong, CAN: 2), because in the
+ *    pool 11 of 15 first exports were overland (Russia 8) and from Guangdong 10 of 15 go overland to Hong Kong and
+ *    Macao; region 0 of the United States (the Northeast) holds the most US air traffic but is cold in March (4.6 °C,
+ *    country 9.9), so a Sprinter outbreak there was contained in 11 of 15 runs, 1 of 15 with the national climate in
+ *    the same region, 1 of 15 from the South Atlantic (ATL, 10.2 °C). The default differs from region 0 in 15 of the
+ *    37 split countries (China, the United States, India among them). opts.region (index or name), Z3 codes and the
+ *    instrument origins that name a region are unchanged; encode writes Z2 for the default region and Z3 for any
+ *    other (region 0 included), decode returns the default region's index for Z1 and Z2 (ZSim.defaultRegion).
+ *    Airports are not the mechanism: the rule works for China through Guangdong's land link to Hong Kong and Macao, and
+ *    for a US Sprinter outbreak through the South Atlantic's warmer March. The gap left in the United States (Revenant
+ *    contained in 87% of 15 runs, 40% as one pool; Sprinter 20% against 0%) comes from that default region, which has
+ *    no land border: the regions bordering Mexico give 11-16 of 40 Revenant runs contained (one pool 18, the South
+ *    Atlantic 32). No other simple rule tried (most international departures, busiest airport among border regions,
+ *    the capital) matched the one-pool outcomes on every strain (SPEC §12.17, final fix).
+ *  - Air routes (item 4, SPEC §12.3.7). Before, a split country's air departures used one access vector (rAirAcc) for
+ *    every route and its arrivals landed by airport weight (rAirIn) independently of the route, so 413 of 879 air
+ *    records into split countries (47%; Sprinter from Brazil, seeds 1-10, to day 120) named a destination airport
+ *    outside the landing region. Now each route touching a split country is split by airport group (the regions that
+ *    list an airport; a one-pool country is one group) with the gravity weights of its airport pairs (world.arW, rows
+ *    adW, columns aaW): departures use a_er = REG_AIR_MIX + (1 − REG_AIR_MIX)·w_er·pop0_i/pop0_r for that route,
+ *    arrivals land in the group holding the arrival airport (continuous: by the groups that took off; integer: one
+ *    joint draw of the departure and arrival groups for the lead region), and a record names the busiest airport pair
+ *    of the two groups (arP, arQ). After: 0 air arrivals outside the landing region; departures whose airport lies in
+ *    another region than the travellers' are the REG_AIR_MIX catchment (2.5-7% of departure records). Uniform prevalence gives the national
+ *    flows exactly (P4-5, P4-5b). Minor routes (AIR_MINOR_PER_DAY) move their continuous flows by mean shares: a cost
+ *    device. Land, link and sea attachments had no mismatch (every record's regions are the edge's attachments).
+ *    A split country none of whose regions lists an airport (not in the shipped data) makes every region a group with
+ *    population shares (final fix), so its air flows stay exact and its arrivals reach its regions (test P4-13c).
  *  Small, documented interpretations of SPEC §12:
  *  - Local dynamics run country by country (a split country's regions in index order at its place); every node draws
  *    on its own stream and reads only start-of-day national values, so this equals the node-order loop of §12.3.1
@@ -78,6 +112,32 @@
  *  United States and Kazakhstan (19), Tunisia, the United Arab Emirates and India (20); 101 fallen (89 mapped) by day
  *  120; the world falls on day 117. A 730-day run with full history from Brazil (quiet machine): Shambler 163,
  *  Sprinter 55, Lurker 243, Revenant 156 ms (v5 101/28/147/83); 10 Lurker futures 2.36 s; createWorld 10-20 ms.
+ *  Re-calibration after the approved fixes of items 3 and 4 (October 2026; SPEC §12.6.7 "Re-calibration after the
+ *  approved fixes" and §12.17; the same procedure: default metric list, every tool under tools/heldout-guard.mjs,
+ *  compared with tools/regions-v5.json and the frozen package-4 engine, no held-out row computed while tuning). With the fixes at the calibrated values
+ *  every §7 band passed on the §7 set and on 230 runs, and every harness row with a target but one: the Sprinter tail
+ *  (Brazil at day 730, seeds 1-6) 5.10% against 1-5%, and test P2-2 (seeds 1-3, each 1-5%) failed with 2.97, 5.64,
+ *  5.59%. Over seeds 1-36 the high mode is as common as before (10 of 36, 9 before the fixes): the 6-seed median is
+ *  the per-seed coin flip of SPEC §12.6.1 (thin margin 3). The ladder, one lever at a time from the calibrated
+ *  setting, judged on the row and on P2-2: REG_WALK_KMD 15/16/17/18/19/20/21/22/23/24/25 gave the tail's median
+ *  5.62/5.60/5.62/5.61/5.58/5.60/5.41/5.59/5.10/4.00/5.29% and P2-2 failed at every value (24 passes the row, but
+ *  seeds 1 and 3 are 5.60 and 5.63%); at 23, REG_OPEN_E 1/1.25/1.5/1.75 gave 3.98/4.01/3.99/4.97% and REG_AIR_MIX
+ *  0/0.1/0.2/0.3/0.4/0.5/0.75/1 4.13/4.50/4.16/4.21/4.06/4.43/4.45/3.10%, all with P2-2 failing; REG_LOCK
+ *  0.3/0.4/0.55/0.6/0.65/0.7/0.75/0.8/0.9/1 gave 4.01/4.00/4.26/3.24/3.26/3.26/3.95/4.24/4.14/4.22%, and only
+ *  0.6, 0.65 and 0.7 pass P2-2 as well. ONE constant changed: REG_LOCK 0.5 -> 0.6 (martial law's multiplier on bitten
+ *  road movement between regions; range 0.3-1), the smallest step that passes; 0.65 and 0.7 also pass every band.
+ *  At 0.6: tail 3.24% (seeds 1-3: 2.93, 2.86, 3.55%), 2 of seeds 1-12 and 7 of seeds 1-36 high. Final
+ *  (`node tools/calibrate.mjs`; §7 set, 230-run set in brackets): Shambler contained 23% (23%), fell 0%, humans left
+ *  non-contained 0.829 (0.828); Sprinter fell 100% on day 119.5 (120); Lurker 174 mapped reached, contained 0% (0%);
+ *  Revenant fell 83% (87%), humans left non-contained 0.482 (0.486); New Zealand by day 180 0/10, Paraguay 7/10;
+ *  Iceland 18/20, Nigeria 0/20; levers: military 0.674 -> 1.000, travel 0.833 -> 0.886, surveillance on the §7 set
+ *  (SPEC §7 test 8, re-based with the user's approval) 4 -> 8 of 30 (Brazil alone 1 -> 0 of 6). Harness: 34 of 34
+ *  rows with a target pass with decision D1 recorded as option (a) (TIMING_TARGET "step"): added delay 17.0 (off) and
+ *  23.0 (on) days; the pre-registered slope rows (report) 4.2 and 9.5 days per tenfold area, failed; holdout 126 days
+ *  (n 35, 21 >= 120; 8 runs at the day-730 sentinel; 119 over the 27 runs in which every region is overrun); COVID
+ *  0.798 (full 0.778), H1N1 0.712 (0.734). DEMO kept (seed 436, startDay 20: SPEC §3.1 and the preferences hold,
+ *  11 mapped countries on 3 continents on the first frame, the world falls on day 110, 100 fallen (89 mapped) by day
+ *  120). Quiet machine: Shambler 180, Sprinter 68-77, Lurker 269-273, Revenant 163 ms; 10 Lurker futures 2.58-2.60 s.
  *
  * Realism package 3, "trust and coverage" (SPEC §11; ZSim.VERSION "3"; the engine before it is frozen in
  * tools/baseline-v4). Design values F4 of SPEC §11; no strain preset and no existing constant was changed.
@@ -430,16 +490,17 @@ const CONSTANTS = Object.freeze({
   // mu = ln2/halfLife·2^((max(T, ROT_FLOOR_C) − ROT_REF_C)/ROT_STEP_C), and martial law's multiplier on isolation and capture
   CROWD_MIN: 0.5, CROWD_MAX: 1.8, ROT_REF_C: 15, ROT_STEP_C: 10, ROT_FLOOR_C: -10, LOCK_RESP_MULT: 1.5,
   // Package 4 (SPEC §12.3.2): regions. Design values except REG_WALK_KMD (20 -> 23 in calibration, SPEC §12.6.2: the
-  // Sprinter tail); they move only by SPEC §12.6.2 (ranges REG_WALK_KMD 15–25, REG_OPEN_E 1–2, REG_AIR_MIX 0–1,
+  // Sprinter tail) and REG_LOCK (0.5 -> 0.6 in the re-calibration after the approved fixes of items 3 and 4, the Sprinter
+  // tail again); they move only by SPEC §12.6.2 (ranges REG_WALK_KMD 15–25, REG_OPEN_E 1–2, REG_AIR_MIX 0–1,
   // REG_LOCK 0.3–1), recorded in the header.
   REG_OPEN_E: 2.0,          // internal boundary multiplier on LAND_E (an open border, CLASS_OPEN)
   REG_WALK: 1.0,            // internal boundary multiplier on LAND_Z
-  REG_LOCK: 0.5,            // martial law's multiplier on bitten road movement between regions
+  REG_LOCK: 0.6,            // martial law's multiplier on bitten road movement between regions (calibrated; design value 0.5)
   REG_ROAD_KMH: 60,         // road speed: a trip is half the centroid distance at this speed
   REG_WALK_KMD: 23,         // walking zombies cover this many km a day between centroids (calibrated; design value 20)
   REG_DELAY_MAX: 120,       // ... and arrive after at most this many days (at least 1)
   REG_AIR_MIX: 0.25,        // share of a split country's international air access spread evenly over its people
-  REG_AIR_IN_MIX: 0,        // share of international air arrivals spread by population (the rest by airport weight)
+  REG_AIR_IN_MIX: 0,        // share of international air arrivals spread by population (the rest land in the region owning the route's arrival airport)
   REG_DOM_AIR: 1,           // scale on domestic air volume (1 = the data: airPaxM·(1 − intlShare))
   REG_OVERRUN: 0.5          // a region is overrun when its open people (S+E1+E2) fall below this share of its people
 });
@@ -748,6 +809,14 @@ function denseAir(countries, airports, inhabited, airDaily, n) {
   return {airFrom, airTo, airPerDay, airFromApt, airToApt, airKm};
 }
 
+// Package 4 airport fix (SPEC §12.3.7): minor routes. A route touching a split country that carries fewer than
+// AIR_MINOR_PER_DAY travellers a day (about 60% of those routes, 1.9% of the traffic out of and 1.5% into split
+// countries) computes its bitten travellers from the mean departure shares of its source's minor routes, and moves its
+// continuous arrivals by the mean arrival shares of its destination's minor routes; its integer draws (the regions that
+// pay, where they land, the airports of the record) use the route's own shares, as every other route does. A cost
+// device, not a model constant (the per-route shares cost about 85 ms per 730-day run without it): the means are still
+// airport shares with row sums 1, so uniform prevalence still gives the national flows exactly.
+const AIR_MINOR_PER_DAY = 50;
 // Regions (package 4, SPEC §12.3.3). ZDATA `regions` (tools/zdata.mjs, SPEC §12.15): rows [countryKey, id, name, pop,
 // areaKm2, urbanPct, lon, lat, capital0or1, [airport indices], [12 tMonthly]] in engine order (country index, then
 // people descending); adj [ra, rb, kmCentroid, bandA, bandB, kind (0 land, 1 strait)]; borders [r, neighbourKey, f];
@@ -757,7 +826,8 @@ function denseAir(countries, airports, inhabited, airDaily, n) {
 // world's region fields; with no `regions` block nR is 0 and the world is the v5 world.
 function buildRegions(zdata, X) {
   const {n, countries, airports, idxOf, inhabited, point, pop0, hideCap, intlShare, airFrom, airTo, airPerDay,
-    landFrom, landTo, landIsLink, landShareE, landShareZ, seaFrom, seaTo, seaRoute, seaShareE, seaExShareE} = X;
+    airFromApt, airToApt, legacy, landFrom, landTo, landIsLink, landShareE, landShareZ, seaFrom, seaTo, seaRoute, seaShareE,
+    seaExShareE} = X;
   const RB = zdata.regions;
   const rows = RB && Array.isArray(RB.rows) ? RB.rows : [];
   const nR = rows.length;
@@ -955,10 +1025,158 @@ function buildRegions(zdata, X) {
       for (let e2 = seaFrom[j]; e2 < seaFrom[j + 1]; e2++) if (seaTo[e2] === i && seaRoute[e2] === seaRoute[e]) { seaRev[e] = e2; break; }
     }
   }
-  const airInTop = new Int32Array(n).fill(-1), airIn = new Uint8Array(n);
+  const airIn = new Uint8Array(n);
   for (let e = 0; e < airTo.length; e++) airIn[airTo[e]] = 1;
-  for (let i = 0; i < n; i++) if (split[i])
-    for (let r = rFirst[i]; r < rFirst[i + 1]; r++) if (airInTop[i] < 0 || rAirIn[r] > rAirIn[airInTop[i]]) airInTop[i] = r;
+  // Default patient-zero region (package 4 fix, SPEC §12.3.10): the region holding the country's busiest airport (largest
+  // paxM; airports marked `domestic` only when the country has no other; ties: the earlier region), region 0 when no
+  // region lists an airport. −1 for a one-pool country.
+  const rDefault = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    if (!split[i]) continue;
+    let bestR = rFirst[i], bestPax = -1, bestRank = -1;
+    for (let r = rFirst[i]; r < rFirst[i + 1]; r++) for (const a of rApts[r]) {
+      const A = airports[a], pax = Math.max(0, +A.paxM || 0), rank = A.domestic ? 0 : 1;
+      if (rank > bestRank || (rank === bestRank && pax > bestPax)) { bestRank = rank; bestPax = pax; bestR = r; }
+    }
+    rDefault[i] = bestR;
+  }
+  // International air routes attached to the regions that own the airports (package 4 fix, SPEC §12.3.7). A split
+  // country's airport groups are its regions that list an airport (agFrom/agReg CSR, rGroup[r] = the region's index in
+  // its country's groups, −1 without an airport); a one-pool country is one group of all its airports. Each air edge e
+  // touching a split country carries the block arW[arOff[e] + a·nB + b] = K_ab/Σ K over source group a and destination
+  // group b, K_ab = Σ paxM_p·paxM_q/(d_pq + AIR_D0_KM) over airports p of a and q of b (the gravity weights of SPEC
+  // §2.8 split by airport owner), with its row sums adW (departure share of a source group, split sources only) and
+  // column sums aaW (arrival share of a destination group, split destinations only). An old-format edge list attaches each
+  // edge to the regions owning its fromAirport/toAirport (else by rAirW and rAirIn). A split country none of whose regions
+  // lists an airport (not the case in the shipped data) makes every region a group: its blocks then have no gravity weight
+  // and fall back to rAirW and rAirIn, which are population shares there, so its air flows go by people and stay exact.
+  const agFrom = new Int32Array(n + 1), rGroup = new Int32Array(nR).fill(-1), agL = [];
+  for (let i = 0; i < n; i++) {
+    if (split[i]) {
+      for (let r = rFirst[i]; r < rFirst[i + 1]; r++) if (rApts[r].length > 0) { rGroup[r] = agL.length - agFrom[i]; agL.push(r); }
+      if (agL.length === agFrom[i]) for (let r = rFirst[i]; r < rFirst[i + 1]; r++) { rGroup[r] = agL.length - agFrom[i]; agL.push(r); }
+    }
+    agFrom[i + 1] = agL.length;
+  }
+  const agReg = Int32Array.from(agL);
+  const aptsOf = Array.from({length: n}, () => []);
+  airports.forEach((a, k) => { if (a.country >= 0 && a.country < n) aptsOf[a.country].push(k); });
+  const groupApts = (i, a) => (split[i] ? rApts[agReg[agFrom[i] + a]] : aptsOf[i]);
+  const nG = (i) => (split[i] ? agFrom[i + 1] - agFrom[i] : 1);
+  const nA = airTo.length;
+  const airSrc = new Int32Array(nA);
+  for (let i = 0; i < n; i++) for (let e = airFrom[i]; e < airFrom[i + 1]; e++) airSrc[e] = i;
+  const arOff = new Int32Array(nA + 1), adOff = new Int32Array(nA + 1), aaOff = new Int32Array(nA + 1);
+  for (let e = 0; e < nA; e++) {
+    const i = airSrc[e], j = airTo[e], on = split[i] || split[j];
+    arOff[e + 1] = arOff[e] + (on ? nG(i) * nG(j) : 0);
+    adOff[e + 1] = adOff[e] + (split[i] ? nG(i) : 0);
+    aaOff[e + 1] = aaOff[e] + (split[j] ? nG(j) : 0);
+  }
+  const arW = new Float64Array(arOff[nA]), adW = new Float64Array(adOff[nA]), aaW = new Float64Array(aaOff[nA]);
+  // each block cell's busiest airport pair (flight records name it), preferring airports with international flights
+  const arP = new Int32Array(arOff[nA]).fill(-1), arQ = new Int32Array(arOff[nA]).fill(-1);
+  const cellBest = (A, B, k) => {
+    let best = -1, bestRank = -1;
+    for (const p of A) {
+      const PA = airports[p];
+      for (const q of B) {
+        const QB = airports[q];
+        const kk = (PA.paxM * QB.paxM) / (haversineKm(PA.lat, PA.lon, QB.lat, QB.lon) + K.AIR_D0_KM);
+        const rank = PA.domestic || QB.domestic ? 0 : 1;
+        if (rank > bestRank || (rank === bestRank && kk > best)) { bestRank = rank; best = kk; arP[k] = p; arQ[k] = q; }
+      }
+    }
+  };
+  const aTop = new Int32Array(nA).fill(-1); // the destination group with the largest arrival share (continuous records)
+  const sharesOf = (i, wR) => { // fallback shares over the groups of i from a per-region weight (rAirW or rAirIn)
+    const m = nG(i), out = new Float64Array(m);
+    if (!split[i]) { out[0] = 1; return out; }
+    let t = 0;
+    for (let a = 0; a < m; a++) { out[a] = wR[agReg[agFrom[i] + a]]; t += out[a]; }
+    for (let a = 0; a < m; a++) out[a] = t > 0 ? out[a] / t : 1 / m;
+    return out;
+  };
+  const done = new Map(); // unordered country pair -> the edge whose block was computed (the reverse edge transposes it)
+  for (let e = 0; e < nA; e++) {
+    const i = airSrc[e], j = airTo[e];
+    if (!(split[i] || split[j])) continue;
+    const mi = nG(i), mj = nG(j), o = arOff[e];
+    if (legacy) {
+      const own = (apt, c) => (apt >= 0 && split[c] && airports[apt] && aptRegion[apt] >= 0 && rGroup[aptRegion[apt]] >= 0 ? rGroup[aptRegion[apt]] : -1);
+      const fa = own(airFromApt[e], i), ta = own(airToApt[e], j);
+      const ri = fa >= 0 ? null : sharesOf(i, rAirW), rj = ta >= 0 ? null : sharesOf(j, rAirIn);
+      for (let a = 0; a < mi; a++) for (let b = 0; b < mj; b++) {
+        arW[o + a * mj + b] = (ri ? ri[a] : (a === fa ? 1 : 0)) * (rj ? rj[b] : (b === ta ? 1 : 0));
+        cellBest(groupApts(i, a), groupApts(j, b), o + a * mj + b);
+      }
+    } else {
+      const pk = Math.min(i, j) * n + Math.max(i, j), e2 = done.get(pk);
+      if (e2 != null) { // the reverse edge: transpose its block
+        const o2 = arOff[e2];
+        for (let a = 0; a < mi; a++) for (let b = 0; b < mj; b++) {
+          const k = o + a * mj + b, k2 = o2 + b * mi + a;
+          arW[k] = arW[k2]; arP[k] = arQ[k2]; arQ[k] = arP[k2];
+        }
+      } else {
+        let tot = 0;
+        for (let a = 0; a < mi; a++) for (let b = 0; b < mj; b++) {
+          let kk = 0, best = -1, bestRank = -1;
+          const c = o + a * mj + b;
+          for (const p of groupApts(i, a)) {
+            const A = airports[p];
+            for (const q of groupApts(j, b)) {
+              const B = airports[q];
+              const k1 = (A.paxM * B.paxM) / (haversineKm(A.lat, A.lon, B.lat, B.lon) + K.AIR_D0_KM);
+              kk += k1;
+              const rank = A.domestic || B.domestic ? 0 : 1;
+              if (rank > bestRank || (rank === bestRank && k1 > best)) { bestRank = rank; best = k1; arP[c] = p; arQ[c] = q; }
+            }
+          }
+          arW[c] = kk; tot += kk;
+        }
+        if (tot > 0 && Number.isFinite(tot)) for (let k = o; k < o + mi * mj; k++) arW[k] /= tot;
+        else { // no weight at all (airports without passengers): the fallback shares
+          const ri = sharesOf(i, rAirW), rj = sharesOf(j, rAirIn);
+          for (let a = 0; a < mi; a++) for (let b = 0; b < mj; b++) arW[o + a * mj + b] = ri[a] * rj[b];
+        }
+        done.set(pk, e);
+      }
+    }
+    if (split[i]) for (let a = 0; a < mi; a++) {
+      let s = 0;
+      for (let b = 0; b < mj; b++) s += arW[o + a * mj + b];
+      adW[adOff[e] + a] = s;
+    }
+    if (split[j]) for (let b = 0; b < mj; b++) {
+      let s = 0;
+      for (let a = 0; a < mi; a++) s += arW[o + a * mj + b];
+      aaW[aaOff[e] + b] = s;
+      if (aTop[e] < 0 || s > aaW[aaOff[e] + aTop[e]]) aTop[e] = b;
+    }
+  }
+  // Minor routes (AIR_MINOR_PER_DAY): the flag per route, and per airport group the volume-weighted mean of the minor
+  // routes' departure shares (adBar, split sources) and arrival shares (aaBar, split destinations); aaBarTop[j] the
+  // destination group with the largest mean arrival share.
+  const nGT = agReg.length, aMinor = new Uint8Array(nA), adBar = new Float64Array(nGT), aaBar = new Float64Array(nGT);
+  const adBarV = new Float64Array(n), aaBarV = new Float64Array(n), aaBarTop = new Int32Array(n).fill(-1);
+  for (let e = 0; e < nA; e++) {
+    const i = airSrc[e], j = airTo[e];
+    if (!(split[i] || split[j]) || !(airPerDay[e] < AIR_MINOR_PER_DAY)) continue;
+    aMinor[e] = 1;
+    const v = airPerDay[e];
+    if (split[i]) { adBarV[i] += v; for (let a = 0; a < nG(i); a++) adBar[agFrom[i] + a] += v * adW[adOff[e] + a]; }
+    if (split[j]) { aaBarV[j] += v; for (let b = 0; b < nG(j); b++) aaBar[agFrom[j] + b] += v * aaW[aaOff[e] + b]; }
+  }
+  for (let i = 0; i < n; i++) {
+    if (!split[i]) continue;
+    const g0 = agFrom[i], m = nG(i);
+    for (let a = 0; a < m; a++) adBar[g0 + a] = adBarV[i] > 0 ? adBar[g0 + a] / adBarV[i] : 1 / m;
+    for (let b = 0; b < m; b++) {
+      aaBar[g0 + b] = aaBarV[i] > 0 ? aaBar[g0 + b] / aaBarV[i] : 1 / m;
+      if (aaBarTop[i] < 0 || aaBar[g0 + b] > aaBar[g0 + aaBarTop[i]]) aaBarTop[i] = b;
+    }
+  }
   // Every region needs a way in: an internal edge, an international land or link attachment, a sea route or an airport.
   const way = new Uint8Array(nR);
   for (let r = 0; r < nR; r++) if (riFrom[r + 1] > riFrom[r] || rApts[r].length > 0 || (rAirIn[r] > 0 && airIn[rCountry[r]])) way[r] = 1;
@@ -972,9 +1190,16 @@ function buildRegions(zdata, X) {
   for (let r = 0; r < nR; r++) for (let e = riFrom[r]; e < riFrom[r + 1]; e++) { dbB[r] += riG[e] * K.REFUGEE_MULT + riA[e]; dbZ[r] += riZ[e]; }
   for (let i = 0; i < n; i++) {
     if (!split[i]) continue;
+    // air: a_er = REG_AIR_MIX + (1 − REG_AIR_MIX)·w_er·pop0_i/pop0_r per route (w_er: the region's departure share)
     let air = 0;
-    for (let e = airFrom[i]; e < airFrom[i + 1]; e++) air += airPerDay[e];
-    for (let r = rFirst[i]; r < rFirst[i + 1]; r++) dbB[r] += rAirAcc[r] * air / pop0[i];
+    for (let e = airFrom[i]; e < airFrom[i + 1]; e++) {
+      air += airPerDay[e];
+      for (let a = 0; a < agFrom[i + 1] - agFrom[i]; a++) {
+        const r = agReg[agFrom[i] + a];
+        dbB[r] += (1 - K.REG_AIR_MIX) * adW[adOff[e] + a] * airPerDay[e] / rPop0[r];
+      }
+    }
+    for (let r = rFirst[i]; r < rFirst[i + 1]; r++) dbB[r] += K.REG_AIR_MIX * air / pop0[i];
     for (let e = landFrom[i]; e < landFrom[i + 1]; e++) for (let q = lrFrom[e]; q < lrFrom[e + 1]; q++) {
       dbB[lrReg[q]] += K.LAND_E * K.REFUGEE_MULT * landShareE[e] * lrB[q];
       dbZ[lrReg[q]] += K.LAND_Z * landShareZ[e] * (landIsLink[e] ? K.LINK_Z_MULT : 1) * lrB[q];
@@ -1003,9 +1228,10 @@ function buildRegions(zdata, X) {
   };
   return {nR, N, split, splitCount, rFirst, rCountry, nodeCountry, rName, rId, rPop0, rArea, rUrban, rLat, rLon, rHideCap,
     rTM, rAirW, rAirAcc, rAirIn, rCapital, rThe, riFrom, riTo, riG, riZ, riA, riKm, riD, lrFrom, lrReg, lrF, lrB, srFrom, srReg,
-    rDebitMax, rTempAt,
+    rDebitMax, rTempAt, rDefault, agFrom, agReg, rGroup, arOff, arW, adOff, adW, aaOff, aaW, arP, arQ, aMinor, adBar, aaBar,
+    _aTop: aTop, _aaBarTop: aaBarTop,
     _rApts: rApts, _nodePop0: nodePop0, _nodeHideCap: nodeHideCap, _landRev: landRev, _seaRev: seaRev, _lrTop: lrTop,
-    _airInTop: airInTop, _rTurnCache: new Map()};
+    _rTurnCache: new Map()};
 }
 
 // Road and domestic-flight turning per internal edge (package 4, SPEC §12.3.6), cached on the world per incubDays:
@@ -1342,7 +1568,8 @@ function createWorld(zdata) {
   });
   // Package 4 (SPEC §12.3.3): regions. No national field changes.
   const regions = buildRegions(zdata, {n, countries, airports, idxOf, inhabited, point, pop0, hideCap, intlShare, airFrom, airTo,
-    airPerDay, landFrom, landTo, landIsLink, landShareE, landShareZ, seaFrom, seaTo, seaRoute, seaShareE, seaExShareE});
+    airPerDay, airFromApt, airToApt, legacy: Array.isArray(zdata.air), landFrom, landTo, landIsLink, landShareE, landShareZ,
+    seaFrom, seaTo, seaRoute, seaShareE, seaExShareE});
 
   const world = {
     n, countries, airports, keyToIndex, inhabited, inhabitedCount, W0,
@@ -1371,6 +1598,12 @@ function createWorld(zdata) {
     // takes "the" in running text, regionNameOf); internal edges
     // riFrom/riTo/riG/riZ/riA/riKm/riD; international attachments lrFrom/lrReg/lrF/lrB (per land or link edge) and
     // srFrom/srReg (per sea edge, the port region); rDebitMax (worst-case daily debit shares); rTempAt(r, doy).
+    // Package-4 fixes: rDefault (the default patient-zero region of a split country, −1 otherwise); airport groups
+    // agFrom/agReg (CSR per country) and rGroup (a region's index among its country's groups, −1 without an airport);
+    // per air route touching a split country the block arW (arOff; source group × destination group shares, sum 1) with
+    // its busiest airport pairs arP/arQ, row sums adW (adOff, split sources) and column sums aaW (aaOff, split
+    // destinations); aMinor (1: under AIR_MINOR_PER_DAY a day) and the minor routes' mean shares adBar, aaBar per group.
+    // rAirW, rAirAcc and rAirIn keep their values (a country-level summary; rAirAcc > 0 marks the regions that can fly).
     ...regions,
     // engine internals (read-only)
     pop0, gov, health, mil, tempC, latSign, lag, lockLag, region, regionNames, isoToKey, keyToIso,
@@ -1548,7 +1781,16 @@ Sim.prototype._allocScratch = function () {
   let maxOut = 1;
   if (nR > 0) for (let r = 0; r < nR; r++) maxOut = Math.max(maxOut, w.riFrom[r + 1] - w.riFrom[r]);
   this._wBuf = new Float64Array(maxOut); this._kBuf = new Int32Array(maxOut); this._kBuf2 = new Int32Array(maxOut);
-  this._hFR = new Int32Array(cap); this._hTR = new Int32Array(cap);
+  this._hFR = new Int32Array(cap); this._hTR = new Int32Array(cap); this._hDG = new Int32Array(cap);
+  // package 4 airport fix (SPEC §12.3.7), per airport group of a split source: Σ pdi·w over its continuous routes (accA)
+  // and the prevalences E1/pop0, E2/pop0 (gX1, gX2; 0 when none); per destination group the sums of a split-to-split
+  // route (gY1, gY2); per region Σ pdi·w (accR) and a route's access (wDep); continuous air arrivals per group (aqG)
+  let maxG = 1;
+  if (nR > 0) for (let i = 0; i < n; i++) maxG = Math.max(maxG, w.agFrom[i + 1] - w.agFrom[i]);
+  this._accA = new Float64Array(maxG); this._gX1 = new Float64Array(maxG); this._gX2 = new Float64Array(maxG);
+  this._gY1 = new Float64Array(maxG); this._gY2 = new Float64Array(maxG);
+  this._accR = new Float64Array(nR); this._wDep = new Float64Array(nR);
+  this._aqG = new Float64Array(4 * (nR > 0 ? w.agReg.length : 0)); // per airport group: E1, E2, Z, X
   this._dE1 = new Float64Array(n); this._dE2 = new Float64Array(n); this._dZ = new Float64Array(n); this._dX = new Float64Array(n);
   this._aF = new Float64Array(n); this._inF = new Float64Array(n); this._pcA = new Float64Array(n); this._watch = new Uint8Array(n);
   this._zfTot = new Float64Array(n); this._zfCont = new Float64Array(n); this._zfBest = new Float64Array(n);
@@ -1559,6 +1801,7 @@ Sim.prototype._allocScratch = function () {
   let maxDeg = 1;
   for (let i = 0; i < n; i++) maxDeg = Math.max(maxDeg, w.airFrom[i + 1] - w.airFrom[i]);
   this._rateBuf = new Float64Array(maxDeg); this._edgeBuf = new Int32Array(maxDeg); this._cntBuf = new Int32Array(maxDeg);
+  this._mq = new Float64Array(4 * n); // package 4 airport fix: continuous arrivals of minor routes per country (E1, E2, Z, X)
   // Flight-record selection: a min-heap of the day's largest non-seeding moves (slot data + heap of slot ids).
   this._hp = new Int32Array(cap); this._hFrom = new Int32Array(cap); this._hTo = new Int32Array(cap); this._hEdge = new Int32Array(cap);
   this._hMode = new Uint8Array(cap); this._hOrd = new Int32Array(cap);
@@ -1706,18 +1949,20 @@ Sim.prototype.monthOf = function (day) {
   return 11;
 };
 
-// The region of country i that opts.region names (package 4, SPEC §12.3.10): an index into the country's regions (0, the
-// most populous, by default) or a region name (exact, case-insensitive). Returns the global region index, or −1 for a
-// one-pool country (or any country while regions are off), where only 0 or undefined is accepted. Throws otherwise.
+// The region of country i that opts.region names (package 4, SPEC §12.3.10): an index into the country's regions (0 is
+// the most populous) or a region name (exact, case-insensitive); by default (undefined or null) world.rDefault[i], the
+// region holding the country's busiest airport. Returns the global region index, or −1 for a one-pool country (or any
+// country while regions are off), where only 0 or undefined is accepted. Throws otherwise.
 Sim.prototype._regionOf = function (i, region, what) {
   const w = this.world;
   const sp = this._regOn && w.split[i] === 1;
   if (!sp) {
-    if (region === undefined || region === null || region === 0) return -1;
+    // a split country run with regions off also accepts its default region's index (what decode returns for a Z2 code)
+    if (region === undefined || region === null || region === 0 || (w.split[i] === 1 && region === defaultRegionIndex(w, i))) return -1;
     throw new Error(`ZSim.${what}: ${w.countries[i].key} is one pool; region ${region} does not exist`);
   }
   const r0 = w.rFirst[i], k = w.rFirst[i + 1] - r0;
-  if (region === undefined || region === null) return r0;
+  if (region === undefined || region === null) return w.rDefault[i] >= r0 ? w.rDefault[i] : r0;
   if (typeof region === "number") {
     if (Number.isInteger(region) && region >= 0 && region < k) return r0 + region;
     throw new Error(`ZSim.${what}: ${w.countries[i].key} has regions 0-${k - 1}, not ${region}`);
@@ -2179,9 +2424,24 @@ Sim.prototype._stepOne = function () {
   zfTot.fill(0); zfCont.fill(0); zfBest.fill(0); zfEdge.fill(-1); zfFrom.fill(-1);
   const MODES = ["air", "land", "link", "sea"];
   // Flight records gain fromRegion and toRegion (package 4): the global region index at each end, −1 for a one-pool end.
-  const makeRec = (i, j, md, e, cnt, zt, zc, seeded, fr, tr) => ({day, from: i, to: j, fromKey: w.countries[i].key, toKey: w.countries[j].key,
-    fromAirport: md === 0 ? w.airFromApt[e] : -1, toAirport: md === 0 ? w.airToApt[e] : -1, mode: MODES[md], count: cnt, seeded,
-    zombies: zt, contained: zc, km: md === 0 ? w.airKm[e] : 0, route: md === 3 ? w.seaRoute[e] : -1, fromRegion: fr, toRegion: tr});
+  // An air record touching a split country names the airport pair actually flown (SPEC §12.3.7, airport fix): the
+  // busiest pair between the airport group it took off from (dg: a region of a split source; the whole country otherwise)
+  // and the group it landed in (toRegion; the whole country for a one-pool destination), preferring airports with
+  // international flights as the national label does. Its km stays the route's (the distance of in-flight turning).
+  const makeRec = (i, j, md, e, cnt, zt, zc, seeded, fr, tr, dg) => {
+    let fa = md === 0 ? w.airFromApt[e] : -1, ta = md === 0 ? w.airToApt[e] : -1;
+    if (md === 0 && regOn && (split[i] === 1 || split[j] === 1)) {
+      // the block cell of (the group flown from, the group landed in): its busiest airport pair (world.arP, arQ)
+      const a = split[i] === 1 ? (dg >= 0 ? w.rGroup[dg] : -1) : 0, b = split[j] === 1 ? (tr >= 0 ? w.rGroup[tr] : -1) : 0;
+      if (a >= 0 && b >= 0) {
+        const nGj = split[j] === 1 ? w.agFrom[j + 1] - w.agFrom[j] : 1, c = w.arOff[e] + a * nGj + b;
+        if (w.arP[c] >= 0) { fa = w.arP[c]; ta = w.arQ[c]; }
+      }
+    }
+    return {day, from: i, to: j, fromKey: w.countries[i].key, toKey: w.countries[j].key,
+      fromAirport: fa, toAirport: ta, mode: MODES[md], count: cnt, seeded,
+      zombies: zt, contained: zc, km: md === 0 ? w.airKm[e] : 0, route: md === 3 ? w.seaRoute[e] : -1, fromRegion: fr, toRegion: tr};
+  };
   // imported-case checks (SPEC §11.3.4): still-bitten air arrivals into each country today, and the edge with the most
   const impA = this._impA, impEdge = this._impEdge, impMax = this._impMax;
   impA.fill(0); impEdge.fill(-1); impMax.fill(0);
@@ -2225,12 +2485,14 @@ Sim.prototype._stepOne = function () {
         const t = hp[k]; hp[k] = hp[m]; hp[m] = t; k = m;
       }
     };
-    const record = (i, j, md, e, cnt, zt, zc, fr, tr) => {
+    const hDG = this._hDG;
+    const record = (i, j, md, e, cnt, zt, zc, fr, tr, dg) => {
       const o = ord++;
       const sj = status[j];
+      if (dg === undefined) dg = -1;
       if ((sj === CLEAN || sj === CLEARED) && seedDay[j] !== day && cnt - zc > 0) { // a fully contained flight infects no one
         seedDay[j] = day;
-        seededRecs.push(makeRec(i, j, md, e, cnt, zt, zc, true, fr, tr));
+        seededRecs.push(makeRec(i, j, md, e, cnt, zt, zc, true, fr, tr, dg));
         return;
       }
       let slot;
@@ -2239,14 +2501,14 @@ Sim.prototype._stepOne = function () {
         hp[hSize] = slot;
         let k = hSize++;
         hFrom[slot] = i; hTo[slot] = j; hMode[slot] = md; hEdge[slot] = e; hCount[slot] = cnt; hZ[slot] = zt; hC[slot] = zc; hOrd[slot] = o;
-        hFR[slot] = fr; hTR[slot] = tr;
+        hFR[slot] = fr; hTR[slot] = tr; hDG[slot] = dg;
         while (k > 0) { const pk = (k - 1) >> 1; if (!worse(hp[k], hp[pk])) break; const t = hp[k]; hp[k] = hp[pk]; hp[pk] = t; k = pk; }
         return;
       }
       slot = hp[0];
       if (!(cnt > hCount[slot])) return; // ties keep the earlier record
       hFrom[slot] = i; hTo[slot] = j; hMode[slot] = md; hEdge[slot] = e; hCount[slot] = cnt; hZ[slot] = zt; hC[slot] = zc; hOrd[slot] = o;
-      hFR[slot] = fr; hTR[slot] = tr;
+      hFR[slot] = fr; hTR[slot] = tr; hDG[slot] = dg;
       siftDown(0);
     };
     const notice = (i, j, e, zt, zc) => {
@@ -2263,7 +2525,8 @@ Sim.prototype._stepOne = function () {
     let turned = 0;
 
     // ---- package 4: region bookkeeping. rd*: region deltas; t*: amounts taken from a region today (5a and 5b); aq*:
-    // continuous air arrivals into a split country, pooled and spread ∝ rAirIn after travel; rv*: outbreak mass delivered
+    // the REG_AIR_IN_MIX share of continuous air arrivals into a split country, pooled and spread by people after travel
+    // (aqR*: the rest, pooled per region, SPEC §12.3.7); rv*: outbreak mass delivered
     // today to regions not yet reached, by kind of arrival (an index into VIA), and the largest integer delivery's source.
     const rdE1 = this._rdE1, rdE2 = this._rdE2, rdZ = this._rdZ, rdX = this._rdX, tE1 = this._tE1, tE2 = this._tE2, tZ = this._tZ;
     const aqE1 = this._aqE1, aqE2 = this._aqE2, aqZ = this._aqZ, aqX = this._aqX;
@@ -2272,6 +2535,7 @@ Sim.prototype._stepOne = function () {
     if (regOn) {
       rdE1.fill(0); rdE2.fill(0); rdZ.fill(0); rdX.fill(0); tE1.fill(0); tE2.fill(0); tZ.fill(0);
       aqE1.fill(0); aqE2.fill(0); aqZ.fill(0); aqX.fill(0); rvSum.fill(0); rvMax.fill(0); rvFrom.fill(-1);
+      this._aqG.fill(0); this._mq.fill(0);
     }
     const deliver = (s, kind, from, d1, d2, dz, dx) => {
       rdE1[s] += d1; rdE2[s] += d2; rdZ[s] += dz; rdX[s] += dx;
@@ -2506,8 +2770,14 @@ Sim.prototype._stepOne = function () {
 
     // 5b. International movement (SPEC §2.8, §10.4, §11.4; package 4 §12.3.7). Edges, volumes and rates are national;
     // a split country's departures use access-weighted counts and are taken from its regions, arrivals land in regions.
-    const rAirAcc = w.rAirAcc, rAirIn = w.rAirIn, lrFrom = w.lrFrom, lrReg = w.lrReg, lrB = w.lrB, lrF = w.lrF;
-    const srFrom = w.srFrom, srReg = w.srReg, landRev = w._landRev, seaRev = w._seaRev, lrTop = w._lrTop, airInTop = w._airInTop;
+    const rAirAcc = w.rAirAcc, lrFrom = w.lrFrom, lrReg = w.lrReg, lrB = w.lrB, lrF = w.lrF;
+    const srFrom = w.srFrom, srReg = w.srReg, landRev = w._landRev, seaRev = w._seaRev, lrTop = w._lrTop;
+    // package 4 airport fix: route blocks and per-source scratch (SPEC §12.3.7)
+    const MIX = K.REG_AIR_MIX, rPop0 = w.rPop0, agFrom = w.agFrom, agReg = w.agReg, rGroup = w.rGroup;
+    const arOff = w.arOff, arW = w.arW, adOff = w.adOff, adW = w.adW, aaOff = w.aaOff, aaW = w.aaW, aTop = w._aTop;
+    const aMinor = w.aMinor, adBar = w.adBar, aaBar = w.aaBar, aaBarTop = w._aaBarTop, mq = this._mq;
+    const accA = this._accA, accR = this._accR, wDep = this._wDep, gX1 = this._gX1, gX2 = this._gX2, gY1 = this._gY1, gY2 = this._gY2;
+    const aqG = this._aqG;
     for (let i = 0; P.intl && i < n; i++) {
       if (!inhab[i]) continue;
       const e1 = E1[i], e2 = E2[i], z = Z[i], Ei = e1 + e2;
@@ -2518,47 +2788,171 @@ Sim.prototype._stepOne = function () {
       // Air. Moves between two continuous countries are expected values. Every edge with a discrete end is drawn
       // as integers: one Poisson draw for the source's total (the sum of the per-edge Poissons), split over those
       // edges in proportion to their rates (exactly the per-edge Poisson law), so a negligible edge costs nothing.
-      // A split country's rates use the access-weighted bitten counts Σ a_r·E_r.
-      if (spI) eff3(ra0, ra1, null, rAirAcc);
-      const ae1 = spI ? effB[0] : e1, ae2 = spI ? effB[1] : e2;
-      const aEi = spI ? ae1 + ae2 : Ei;
+      // Package 4 (SPEC §12.3.7, airport fix): a route touching a split country is the sum of its airport pairs. A split
+      // source's route e uses ẽ_e = MIX·E_i + (1 − MIX)·pop0_i·Σ_a w_ea·E_a/pop0_a over its airport groups a (w_ea = adW,
+      // the share of the route's gravity weight from airports of a; MIX = REG_AIR_MIX), so a region r gives
+      // a_er = MIX + (1 − MIX)·w_er·pop0_i/pop0_r per bitten person and a uniform prevalence gives the national flow.
+      // Arrivals in a split destination land in the group b holding the arrival airport, by the route's block arW
+      // (s_ab) from the groups that took off: continuous MIX·E_i·v_b + (1 − MIX)·pop0_i·Σ_a s_ab·E_a/pop0_a (v = aaW);
+      // integer one joint draw of (a, b) for the lead region (§12.3.8). REG_AIR_IN_MIX of the arrivals land by people.
+      let ae1 = e1, ae2 = e2, aEi = Ei, nInf = 0, rb1 = 0, rb2 = 0; // nInf: airport groups holding bitten people
+      const gI0 = spI ? agFrom[i] : 0, nGi = spI ? agFrom[i + 1] - gI0 : 1, p0i = pop0[i], mx = (1 - MIX) * p0i;
+      if (spI) {
+        let sb1 = 0, sb2 = 0;
+        for (let a = 0; a < nGi; a++) {
+          const r = agReg[gI0 + a], k = n + r, x1 = E1[k], x2 = E2[k];
+          accA[a] = 0;
+          if (!(x1 + x2 > 0)) { gX1[a] = 0; gX2[a] = 0; continue; }
+          const y1 = x1 / rPop0[r], y2 = x2 / rPop0[r], wb = adBar[gI0 + a];
+          gX1[a] = y1; gX2[a] = y2;
+          nInf++;
+          sb1 += wb * y1; sb2 += wb * y2;
+        }
+        ae1 = MIX * e1; ae2 = MIX * e2; aEi = MIX > 0 ? Ei : (nInf > 0 ? 1 : 0); // aEi > 0: some route can carry bitten people
+        rb1 = ae1 + mx * sb1; rb2 = ae2 + mx * sb2; // a minor route's bitten counts (the minor routes' mean shares)
+      }
       if (aEi > 0 && airFrom[i + 1] > airFrom[i]) {
         // frightened people cancel trips; cordons hold the bitten in (SPEC §10.3.5, §10.3.7)
         const cI = aF[i] * (1 - K.FEAR_AIR * Fl[i]) * (1 - cordA[i]) / pop0[i], c1 = cI * ae1, c2 = cI * ae2;
-        let frC = spI ? -2 : -1; // the continuous moves' fromRegion, found when a record needs it
-        let nd = 0, Rd = 0, sc = 0;
-        for (let e = airFrom[i]; e < airFrom[i + 1]; e++) {
-          const j = airTo[e];
-          const pdi = perDayA[e] * inF[j];
-          if (!(pdi > 0)) continue;
-          if (di || mode[j] === 1) { const rate = cI * pdi; rateBuf[nd] = rate; edgeBuf[nd++] = e; Rd += rate; continue; }
-          // both ends continuous (so j is neither Untouched nor Cleared: no seeding)
-          const m1 = c1 * pdi, m2 = c2 * pdi;
-          const z1 = m1 * p1A[e], z2 = m2 * p2A[e], prog = (m1 - z1) * q12A[e], zt = z1 + z2, zc = zt * pcA[j];
-          sc += pdi;
-          dE1[j] += m1 - z1 - prog; dE2[j] += m2 - z2 + prog; dZ[j] += zt - zc; dX[j] += zc;
-          const spJ = regOn && split[j] === 1;
-          if (spJ) { aqE1[j] += m1 - z1 - prog; aqE2[j] += m2 - z2 + prog; aqZ[j] += zt - zc; aqX[j] += zc; }
-          turned += zt;
-          if (watch[j] === 1) {
-            if (zt > 0) notice(i, j, e, zt, zc);
-            const b = m1 + m2 - zt;
-            if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
+        let nd = 0, Rd = 0, sc = 0, sm1 = 0, sm2 = 0, minP = 0;
+        const inMix = K.REG_AIR_IN_MIX, km = 1 - inMix;
+        if (!spI) {
+          // a one-pool source (every source while regions are off: the v5 loop, plus the arrivals in split destinations)
+          for (let e = airFrom[i]; e < airFrom[i + 1]; e++) {
+            const j = airTo[e];
+            const pdi = perDayA[e] * inF[j];
+            if (!(pdi > 0)) continue;
+            if (di || mode[j] === 1) { const rate = cI * pdi; rateBuf[nd] = rate; edgeBuf[nd++] = e; Rd += rate; continue; }
+            // both ends continuous (so j is neither Untouched nor Cleared: no seeding)
+            const m1 = c1 * pdi, m2 = c2 * pdi;
+            const z1 = m1 * p1A[e], z2 = m2 * p2A[e], prog = (m1 - z1) * q12A[e], zt = z1 + z2, zc = zt * pcA[j];
+            sc += pdi;
+            dE1[j] += m1 - z1 - prog; dE2[j] += m2 - z2 + prog; dZ[j] += zt - zc; dX[j] += zc;
+            let tr = -1;
+            if (regOn && split[j] === 1) {
+              // arrivals by the destination's airport groups: the route's shares (the block's single row), or for a minor
+              // route pooled per country and spread by the minor routes' mean shares after travel
+              const q1 = km * (m1 - z1 - prog), q2 = km * (m2 - z2 + prog), qz = km * (zt - zc), qx = km * zc;
+              if (inMix > 0) { aqE1[j] += inMix * (m1 - z1 - prog); aqE2[j] += inMix * (m2 - z2 + prog); aqZ[j] += inMix * (zt - zc); aqX[j] += inMix * zc; }
+              const gJ0 = agFrom[j];
+              if (aMinor[e] === 1) {
+                const q = 4 * j;
+                mq[q] += q1; mq[q + 1] += q2; mq[q + 2] += qz; mq[q + 3] += qx;
+                tr = agReg[gJ0 + aaBarTop[j]];
+              } else {
+                const o = arOff[e];
+                for (let g = gJ0, g4 = 4 * gJ0, b = 0; g < agFrom[j + 1]; g++, g4 += 4, b++) {
+                  const v = arW[o + b];
+                  aqG[g4] += q1 * v; aqG[g4 + 1] += q2 * v; aqG[g4 + 2] += qz * v; aqG[g4 + 3] += qx * v;
+                }
+                tr = agReg[gJ0 + aTop[e]];
+              }
+            }
+            turned += zt;
+            if (watch[j] === 1) {
+              if (zt > 0) notice(i, j, e, zt, zc);
+              const b = m1 + m2 - zt;
+              if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
+            }
+            const cnt = m1 + m2;
+            if (cnt >= 1 && (hSize < cap || cnt > hCount[hp[0]])) record(i, j, 0, e, cnt, zt, zc, -1, tr, -1);
           }
-          const cnt = m1 + m2;
-          if (cnt >= 1 && (hSize < cap || cnt > hCount[hp[0]])) {
-            if (frC === -2) frC = topW(ra0, ra1, null, rAirAcc);
-            record(i, j, 0, e, cnt, zt, zc, frC, spJ ? airInTop[j] : -1);
+        } else {
+          // a split source: each route's bitten counts ẽ1, ẽ2 from its departure shares (a minor continuous route: the
+          // mean shares); on a continuous route Σ pdi·w_ea per infected group a (accA; minP on minor routes), for the debits
+          for (let e = airFrom[i]; e < airFrom[i + 1]; e++) {
+            const j = airTo[e];
+            const pdi = perDayA[e] * inF[j];
+            if (!(pdi > 0)) continue;
+            const cont = !(di || mode[j] === 1), minor = aMinor[e] === 1;
+            let re1, re2;
+            if (minor || nGi === 1) { re1 = rb1; re2 = rb2; if (cont) minP += pdi; } // one group: every route's share is 1
+            else {
+              let s1 = 0, s2 = 0;
+              const o = adOff[e];
+              if (cont) for (let a = 0; a < nGi; a++) { const wv = adW[o + a]; s1 += wv * gX1[a]; s2 += wv * gX2[a]; accA[a] += pdi * wv; }
+              else for (let a = 0; a < nGi; a++) { const wv = adW[o + a]; s1 += wv * gX1[a]; s2 += wv * gX2[a]; }
+              re1 = ae1 + mx * s1; re2 = ae2 + mx * s2;
+            }
+            if (!cont) { const rate = cI * pdi * (re1 + re2); if (rate > 0) { rateBuf[nd] = rate; edgeBuf[nd++] = e; Rd += rate; } continue; }
+            const m1 = cI * pdi * re1, m2 = cI * pdi * re2;
+            const z1 = m1 * p1A[e], z2 = m2 * p2A[e], prog = (m1 - z1) * q12A[e], zt = z1 + z2, zc = zt * pcA[j];
+            sc += pdi; sm1 += m1; sm2 += m2;
+            const q1 = m1 - z1 - prog, q2 = m2 - z2 + prog, qz = zt - zc;
+            dE1[j] += q1; dE2[j] += q2; dZ[j] += qz; dX[j] += zc;
+            let tr = -1;
+            if (split[j] === 1) {
+              // arrivals by the destination's airport groups, from the groups that took off (spreadBlock), or for a minor
+              // route pooled per country and spread by the minor routes' mean shares after travel
+              const gJ0 = agFrom[j];
+              if (inMix > 0) { aqE1[j] += inMix * q1; aqE2[j] += inMix * q2; aqZ[j] += inMix * qz; aqX[j] += inMix * zc; }
+              if (minor) {
+                const q = 4 * j;
+                mq[q] += km * q1; mq[q + 1] += km * q2; mq[q + 2] += km * qz; mq[q + 3] += km * zc;
+                tr = agReg[gJ0 + aaBarTop[j]];
+              } else {
+                // group b receives E1 boarders f1·(ae1·v_b + mx·Σ_a s_ab·x1_a) and E2 boarders f2·(ae2·v_b + mx·Σ_a s_ab·x2_a)
+                // (s: the route's block, row-major; v: its arrival shares), turned in flight and on the tarmac as the route's total
+                const nGj = agFrom[j + 1] - gJ0, oa = aaOff[e];
+                for (let b = 0; b < nGj; b++) { gY1[b] = 0; gY2[b] = 0; }
+                for (let a = 0, ro = arOff[e]; a < nGi; a++, ro += nGj) {
+                  const xa1 = gX1[a], xa2 = gX2[a];
+                  if (xa1 === 0 && xa2 === 0) continue;
+                  for (let b = 0; b < nGj; b++) { const sv = arW[ro + b]; gY1[b] += sv * xa1; gY2[b] += sv * xa2; }
+                }
+                const f1 = re1 > 0 ? km * m1 / re1 : 0, f2 = re2 > 0 ? km * m2 / re2 : 0, p1e = p1A[e], p2e = p2A[e], q12e = q12A[e], pcj = pcA[j];
+                let bv = -1;
+                for (let b = 0, g4 = 4 * gJ0; b < nGj; b++, g4 += 4) {
+                  const vb = aaW[oa + b], b1 = f1 * (ae1 * vb + mx * gY1[b]), b2 = f2 * (ae2 * vb + mx * gY2[b]);
+                  if (!(b1 + b2 > 0)) continue;
+                  const bz1 = b1 * p1e, bz2 = b2 * p2e, bpr = (b1 - bz1) * q12e, bzt = bz1 + bz2, bzc = bzt * pcj;
+                  aqG[g4] += b1 - bz1 - bpr; aqG[g4 + 1] += b2 - bz2 + bpr; aqG[g4 + 2] += bzt - bzc; aqG[g4 + 3] += bzc;
+                  if (b1 + b2 > bv) { bv = b1 + b2; tr = agReg[gJ0 + b]; }
+                }
+              }
+            }
+            turned += zt;
+            if (watch[j] === 1) {
+              if (zt > 0) notice(i, j, e, zt, zc);
+              const b = m1 + m2 - zt;
+              if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
+            }
+            const cnt = m1 + m2;
+            if (cnt >= 1 && (hSize < cap || cnt > hCount[hp[0]])) {
+              // the home region giving the most (a_er·(E1 + E2)) and the airport group flying the most, by the shares used
+              const wS = minor ? adBar : adW, o = minor ? gI0 : adOff[e];
+              let fr = -1, dg = -1, bv = 0, gv = -1;
+              for (let r = ra0; r < ra1; r++) {
+                const g = rGroup[r], a = MIX + (g >= 0 ? (1 - MIX) * wS[o + g] * p0i / rPop0[r] : 0), v = a * (E1[n + r] + E2[n + r]);
+                if (v > bv) { bv = v; fr = r; }
+              }
+              for (let a = 0; a < nGi; a++) {
+                const r = agReg[gI0 + a], v = wS[o + a] * (MIX * Ei + mx * (E1[n + r] + E2[n + r]) / rPop0[r]);
+                if (v > gv) { gv = v; dg = r; }
+              }
+              record(i, j, 0, e, cnt, zt, zc, fr, tr, dg);
+            }
           }
         }
         if (sc > 0) {
-          const m1 = c1 * sc, m2 = c2 * sc; t1 += m1; t2 += m2; dE1[i] -= m1; dE2[i] -= m2;
-          if (spI) takeCont(cI * sc, cI * sc, 0, ra0, ra1, null, rAirAcc);
+          if (spI) {
+            // each region pays its own share: rate_r = cI·(MIX·Σ pdi + (1 − MIX)·(pop0_i/pop0_r)·Σ pdi·w_er) per bitten person
+            t1 += sm1; t2 += sm2; dE1[i] -= sm1; dE2[i] -= sm2;
+
+            for (let r = ra0; r < ra1; r++) accR[r] = 0;
+            for (let a = 0; a < nGi; a++) accR[agReg[gI0 + a]] = accA[a] + minP * adBar[gI0 + a];
+            for (let r = ra0; r < ra1; r++) {
+              const k = n + r, x1 = E1[k], x2 = E2[k];
+              if (!(x1 + x2 > 0)) continue;
+              const rate = cI * (MIX * sc + (1 - MIX) * (p0i / rPop0[r]) * accR[r]), d1 = rate * x1, d2 = rate * x2;
+              tE1[r] += d1; rdE1[r] -= d1; tE2[r] += d2; rdE2[r] -= d2;
+            }
+          } else { const m1 = c1 * sc, m2 = c2 * sc; t1 += m1; t2 += m2; dE1[i] -= m1; dE2[i] -= m2; }
         }
         if (Rd > 0) {
           let a2 = spI ? availOf(E2, tE2, ra0, ra1, null, rAirAcc) : Math.max(0, Math.floor(e2 - t2));
           const a1 = spI ? availOf(E1, tE1, ra0, ra1, null, rAirAcc) : Math.max(0, Math.floor(e1 - t1));
-          let kT = poisson(ar, i, Rd * aEi);
+          let kT = spI ? poisson(ar, i, Rd) : poisson(ar, i, Rd * aEi);
           if (kT > a1 + a2) kT = a1 + a2;
           if (kT > 0) {
             for (let k = 0; k < nd; k++) cntBuf[k] = 0;
@@ -2584,11 +2978,46 @@ Sim.prototype._stepOne = function () {
               const k2 = c < a2 ? c : a2, k1 = c - k2; // bitten travellers come from E2 first
               a2 -= k2;
               t1 += k1; t2 += k2;
-              let fr = -1;
+              let fr = -1, dg = -1, ga = -1, gb = -1;
+              const spJ = regOn && split[j] === 1;
               if (spI) {
-                takeInt(i, E2, tE2, rdE2, k2, ra0, ra1, null, rAirAcc);
-                takeInt(i, E1, tE1, rdE1, k1, ra0, ra1, null, rAirAcc);
+                // the route's per-person access of every region, then the capped allocation (§12.3.8)
+                const o = adOff[e];
+                for (let r = ra0; r < ra1; r++) { const g = rGroup[r]; wDep[r] = MIX + (g >= 0 ? (1 - MIX) * adW[o + g] * p0i / rPop0[r] : 0); }
+                takeInt(i, E2, tE2, rdE2, k2, ra0, ra1, null, wDep);
+                takeInt(i, E1, tE1, rdE1, k1, ra0, ra1, null, wDep);
                 fr = topGive(ra0, ra1, null);
+                // the airport group they fly from (a) and, into a split country, the group they land in (b): one draw of
+                // (a, b) ∝ s_ab·(MIX + (1 − MIX)·(pop0_i/pop0_fr)·[a is fr's group]) on the source's allocation stream;
+                // into a one-pool country, the most likely a (no draw)
+                const gf = fr >= 0 ? rGroup[fr] : -1, own = gf >= 0 ? (1 - MIX) * p0i / rPop0[fr] : 0;
+                const nGj = spJ ? agFrom[j + 1] - agFrom[j] : 1, ob = arOff[e];
+                if (spJ) {
+                  let W = 0;
+                  for (let a = 0; a < nGi; a++) W += adW[o + a] * (MIX + (a === gf ? own : 0));
+                  const flat = !(W > 0); // (REG_AIR_MIX 0 and a lead region without an airport) the route's own shares
+                  if (flat) W = 1;
+                  let u = rnd(grng, i) * W, hit = false;
+                  for (let a = 0; a < nGi && !hit; a++) {
+                    const f = flat ? 1 : MIX + (a === gf ? own : 0);
+                    if (!(f > 0)) continue;
+                    for (let b = 0; b < nGj; b++) {
+                      const v = arW[ob + a * nGj + b] * f;
+                      if (!(v > 0)) continue;
+                      ga = a; gb = b; u -= v;
+                      if (u < 0) { hit = true; break; }
+                    }
+                  }
+                } else {
+                  let bv = -1;
+                  for (let a = 0; a < nGi; a++) { const v = adW[o + a] * (MIX + (a === gf ? own : 0)); if (v > bv) { bv = v; ga = a; } }
+                }
+                if (ga >= 0) dg = agReg[gI0 + ga];
+              } else if (spJ) {
+                // from a one-pool country: the landing group ∝ the route's arrival shares, on the destination's stream
+                const nGj = agFrom[j + 1] - agFrom[j], ob = arOff[e];
+                let u = rnd(grng, j);
+                for (let b = 0; b < nGj; b++) { const v = arW[ob + b]; if (!(v > 0)) continue; gb = b; u -= v; if (u < 0) break; }
               }
               const z2 = k2 > 0 ? binom(ar, i, k2, p2A[e]) : 0;
               const z1 = k1 > 0 ? binom(ar, i, k1, p1A[e]) : 0;
@@ -2597,8 +3026,10 @@ Sim.prototype._stepOne = function () {
               dE1[i] -= k1; dE2[i] -= k2;
               dE1[j] += k1 - z1 - prog; dE2[j] += k2 - z2 + prog; dZ[j] += zt - zc; dX[j] += zc;
               let tr = -1;
-              if (regOn && split[j] === 1) {
-                tr = pickR(j, rFirst[j], rFirst[j + 1], null, rAirIn);
+              if (spJ) {
+                tr = gb >= 0 ? agReg[agFrom[j] + gb] : rFirst[j];
+                // REG_AIR_IN_MIX (0 as shipped): that share of arrivals lands by people instead
+                if (K.REG_AIR_IN_MIX > 0 && rnd(grng, j) < K.REG_AIR_IN_MIX) tr = pickR(j, rFirst[j], rFirst[j + 1], null, rPop0);
                 deliver(tr, 2, i, k1 - z1 - prog, k2 - z2 + prog, zt - zc, zc);
               }
               turned += zt;
@@ -2607,7 +3038,7 @@ Sim.prototype._stepOne = function () {
                 const b = c - zt;
                 if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
               }
-              record(i, j, 0, e, c, zt, zc, fr, tr);
+              record(i, j, 0, e, c, zt, zc, fr, tr, dg);
             }
           }
         }
@@ -2717,11 +3148,24 @@ Sim.prototype._stepOne = function () {
       if (dX[i] !== 0) X[i] += dX[i];
     }
     if (regOn) {
-      // pooled continuous air arrivals, spread ∝ rAirIn
+      // continuous air arrivals, pooled per region (each route's arrivals by the groups holding its arrival airports),
+      // and the REG_AIR_IN_MIX share (0 as shipped) pooled per country and spread by people
+      for (let j = 0; j < n; j++) { // minor routes' arrivals, by the mean arrival shares
+        const q = 4 * j;
+        if (mq[q] === 0 && mq[q + 1] === 0 && mq[q + 2] === 0 && mq[q + 3] === 0) continue;
+        for (let g = agFrom[j], g4 = 4 * g; g < agFrom[j + 1]; g++, g4 += 4) {
+          const v = aaBar[g];
+          aqG[g4] += mq[q] * v; aqG[g4 + 1] += mq[q + 1] * v; aqG[g4 + 2] += mq[q + 2] * v; aqG[g4 + 3] += mq[q + 3] * v;
+        }
+      }
+      for (let g = 0, nG = aqG.length >> 2; g < nG; g++) {
+        const q1 = aqG[4 * g], q2 = aqG[4 * g + 1], qz = aqG[4 * g + 2], qx = aqG[4 * g + 3];
+        if (q1 !== 0 || q2 !== 0 || qz !== 0 || qx !== 0) deliver(agReg[g], 2, -1, q1, q2, qz, qx);
+      }
       for (let j = 0; j < n; j++) {
         if (split[j] !== 1) continue;
         const q1 = aqE1[j], q2 = aqE2[j], qz = aqZ[j], qx = aqX[j];
-        if (q1 !== 0 || q2 !== 0 || qz !== 0 || qx !== 0) giveCont(j, q1, q2, qz, qx, rFirst[j], rFirst[j + 1], null, rAirIn, 2);
+        if (q1 !== 0 || q2 !== 0 || qz !== 0 || qx !== 0) giveCont(j, q1, q2, qz, qx, rFirst[j], rFirst[j + 1], null, w.rPop0, 2);
       }
       for (let r = 0; r < nR; r++) {
         const k = n + r;
@@ -2919,7 +3363,7 @@ Sim.prototype._stepOne = function () {
     const slots = Array.from(hp.subarray(0, hSize)).sort((a, b) => (hCount[b] - hCount[a]) || (hOrd[a] - hOrd[b]));
     for (const sl of slots) {
       if (fl.length >= cap) break;
-      fl.push(makeRec(hFrom[sl], hTo[sl], hMode[sl], hEdge[sl], hCount[sl], hZ[sl], hC[sl], false, this._hFR[sl], this._hTR[sl]));
+      fl.push(makeRec(hFrom[sl], hTo[sl], hMode[sl], hEdge[sl], hCount[sl], hZ[sl], hC[sl], false, this._hFR[sl], this._hTR[sl], this._hDG[sl]));
     }
   }
   this.flights = fl;
@@ -3489,8 +3933,13 @@ function fnv1a32(str) {
   return h >>> 0;
 }
 const regionCheck = (id) => (fnv1a32(id) % 1296).toString(36).toUpperCase().padStart(2, "0");
-// Z2 for the default region (region absent or 0: byte-identical to package 3); Z3-{ISO3}-{seed36}-{14 digits}-{r36}{cc}
-// for another region of a split country, r36 its index in the country's list and cc two check characters from its id.
+// The default patient-zero region of country i as an index into its regions (world.rDefault, the region holding its
+// busiest airport); 0 for a one-pool country.
+function defaultRegionIndex(w, i) { return w.split && w.split[i] === 1 && w.rDefault ? w.rDefault[i] - w.rFirst[i] : 0; }
+// Z2 for the default region (region absent, or the country's default region: byte-identical to package 3);
+// Z3-{ISO3}-{seed36}-{14 digits}-{r36}{cc} for another region of a split country, r36 its index in the country's list
+// and cc two check characters from its id. Region 0 (the most populous) of a country whose default is another region
+// writes a Z3 code.
 function encode(scn, world) {
   const w = world || lastWorld;
   if (!w) throw new Error("ZSim.encode: call ZSim.createWorld first");
@@ -3505,7 +3954,7 @@ function encode(scn, world) {
   const digits = PARAM_META.map((m) => nearestStep(m, p[m.key]).toString(36)).join("").toUpperCase();
   const base = `${iso}-${seed.toString(36).toUpperCase()}-${digits}`;
   const rg = scn.region;
-  if (rg === undefined || rg === null || rg === 0) return `Z2-${base}`;
+  if (rg === undefined || rg === null || rg === defaultRegionIndex(w, i)) return `Z2-${base}`;
   const k = w.split && w.split[i] === 1 ? w.rFirst[i + 1] - w.rFirst[i] : 0;
   if (!Number.isInteger(rg) || rg < 0 || rg >= k || rg > 35)
     throw new Error(`ZSim.encode: ${scn.patientZero} has no region ${rg}`);
@@ -3514,8 +3963,10 @@ function encode(scn, world) {
 // Z2 codes carry one digit per PARAM_META entry (14). Z1 codes (before realism package 2) carry 13: the same entries
 // without `cordons`, which decodes as 0 (Off). A Z1 code replays on the new engine, so its run differs from before.
 const Z1_META = PARAM_META.filter((m) => m.key !== "cordons");
-// Returns {patientZero, seed, params, region} (region 0 for Z1 and Z2) or null. A Z3 code is refused (null) when its
-// country is not split, its index is out of range or its check characters do not match the region now at that index.
+// Returns {patientZero, seed, params, region} or null; region is the index of the region the code starts in: the
+// country's default region for Z1 and Z2 (defaultRegionIndex: 0 for a one-pool country), Z3's digit otherwise. A Z3
+// code is refused (null) when its country is not split, its index is out of range or its check characters do not match
+// the region now at that index.
 function decode(code, world) {
   const w = world || lastWorld;
   if (!w || typeof code !== "string") return null;
@@ -3537,7 +3988,7 @@ function decode(code, world) {
     if (!(d >= 0 && d < m.steps.length)) return null;
     params[m.key] = m.steps[d];
   }
-  let region = 0;
+  let region = defaultRegionIndex(w, w.keyToIndex.get(key));
   if (z3) {
     const i = w.keyToIndex.get(key);
     const nr = w.split && w.split[i] === 1 ? w.rFirst[i + 1] - w.rFirst[i] : 0;
@@ -3551,7 +4002,9 @@ function decode(code, world) {
 const ZSim = {
   VERSION: "4", STATUS, STATUS_LABEL, FLAG, VIA, CONSTANTS, PARAM_META, DEFAULT_PARAMS, PRESETS, PRESET_ORDER, DEMO,
   createWorld, createSim, runHeadless, strainOf, fmtCount, fmtPop, nameOf, regionNameOf, encode, decode, flightTurn,
+  // the default patient-zero region of a country (key or index) as an index into its regions; 0 for a one-pool country
+  defaultRegion: (world, key) => defaultRegionIndex(world, typeof key === "number" ? key : world.indexOf(key)),
   // exposed for tests and tools
-  _internal: {mulberry32, hash32, rnd, poisson, binom, monthBlend, haversineKm, MONTH_MID, fnv1a32, regionTurn}
+  _internal: {mulberry32, hash32, rnd, poisson, binom, monthBlend, haversineKm, MONTH_MID, fnv1a32, regionTurn, AIR_MINOR_PER_DAY}
 };
 return ZSim;});

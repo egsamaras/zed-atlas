@@ -11,7 +11,9 @@
 // mapped countries, Denying and sea crossings, and the "How it works" guide.
 // Package 4 (SPEC §12.10 U4-2 to U4-8): region dots (shown, sized, inside their countries, never overlapping), the
 // region tooltip and pointer rule, the Regions list, "Start in" and Z3 codes, the guide's Regions section and fresh
-// scores, the wording rule (region text only inside [data-regional]) and the Odds panel's 10 futures.
+// scores, the wording rule (region text only inside [data-regional]) and the Odds panel's 10 futures. The four items the
+// user approved (SPEC §12.17): a US start seeds the busiest airport's region, arcs into split countries end at the region
+// holding their arrival airport, and the guide words decision D1 (the failed pre-registered slope) plainly.
 
 import puppeteer from 'puppeteer-core';
 import { mkdir } from 'node:fs/promises';
@@ -1195,13 +1197,38 @@ async function guideRegionChecks(page, label) {
     }
     const text = sec.textContent.replace(/\s+/g, ' '), all = document.getElementById('guide-body').textContent.replace(/\s+/g, ' ');
     const fmt1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(/^-/, '−');
-    const on = Z.rows.find((r) => r.id === 'regions.timingOn');
+    const on = Z.rows.find((r) => r.id === 'regions.timingOn'), off = Z.rows.find((r) => r.id === 'regions.timingOff');
     const tenfold = [...all.matchAll(/([−\-\d.]+) days per tenfold area/g)].map((m) => m[1]);
     const data = document.getElementById('g-data').textContent.replace(/\s+/g, ' ');
     return {
       badZr, nZr: document.querySelectorAll('#guide-body .zr').length, rule, ruleBad, regional: sec.hasAttribute('data-regional'),
-      step: /losing half the people takes a median [\d.]+ days longer than it would as one crowd \([\d.]+ with responses off\)/.test(text),
-      slope: on && on.value < 15 ? /The delay grows only a little with area: [−\d.]+ days per tenfold area with responses on and [−\d.]+ with them off, short of the 15 targeted/.test(text) : /grows with area/.test(text),
+      step: /losing half the people takes a median [\d.]+ days longer than it would as one crowd \([\d.]+ with responses off\)\. That added delay is what regions claim/.test(text),
+      // Decision D1 (option (a), SPEC §12.5.3): said plainly, from the bundled rows: the pre-registered target (the
+      // row's preRegistered field, or the number in its target text) failed, and, when both slopes' 90% intervals reach
+      // zero, "It does not grow measurably with area within the split countries."; with the step rows carrying the
+      // target, that the added delay became the target after the pre-registered one failed (final fix, issue 12)
+      slope: (() => {
+        const pre = on && on.preRegistered && typeof on.preRegistered.target === 'number' ? on.preRegistered.target : on ? +(/≥\s*([\d.]+)/.exec(String(on.target)) || [])[1] : NaN;
+        if (!on || !off || !(pre > 0)) return false;
+        if (on.value >= pre || off.value >= pre) return /Within those countries the delay grows with area/.test(text);
+        const zero = on.ci90[0] <= 0 && off.ci90[0] <= 0;
+        // the table: a slope row that no longer carries its target shows the pre-registered one and its result
+        const rowOk = (r) => {
+          if (r.status || !r.preRegistered || r.preRegistered.carriesTarget) return true;
+          const tr = sec.querySelector(`tr[data-row="${r.id}"]`), td = tr ? tr.querySelectorAll('td') : [];
+          return td.length === 3 && td[1].textContent === `Pre-registered: ≥ ${pre} d per tenfold area (report)` && td[2].textContent === (r.preRegistered.met ? 'Met' : 'Failed');
+        };
+        const stepT = (r) => !!(r && r.target && r.target !== 'report' && r.status);
+        const stepOn = Z.rows.find((r) => r.id === 'regions.timingStepOn'), stepOff = Z.rows.find((r) => r.id === 'regions.timingStepOff');
+        return new RegExp(`${zero ? 'It does not grow measurably with area within the split countries\\.' : 'It grows far less with area than we set out to show\\.'} Before building regions we set ourselves a target of ${pre} days more for every tenfold increase in a split country's area, and that target failed: the delay changes by [−\\d.]+ days per tenfold area with responses on and [−\\d.]+ with them off`).test(text) &&
+          (!zero || /the 90% intervals of both reach zero/.test(text)) && rowOk(on) && rowOk(off) &&
+          (!(stepT(stepOn) && stepT(stepOff)) || /Regions add a step, not a slope, so after that failure the added delay itself became the target\./.test(text));
+      })(),
+      // Item 3: where it starts; item 4: where flights land (and the arcs), in the engine's terms and region names.
+      starts: /A patient zero starts in the region holding the country's busiest airport, unless the setup's “Start in” picks another/.test(text) &&
+        text.includes(`in China that is ${window.ZSim.regionNameOf(w, w.rFirst[w.indexOf('156')] + window.ZSim.defaultRegion(w, '156'))}`) &&
+        text.includes(`in the United States ${window.ZSim.regionNameOf(w, w.rFirst[w.indexOf('840')] + window.ZSim.defaultRegion(w, '840'))}`) && !/most populous region/.test(text),
+      abroad: /A flight takes off from the region holding its departure airport and lands in the region holding its arrival airport/.test(text) && !/drawn by its share of the country's airport traffic/.test(text),
       // the holdout's day-730 sentinel and the median over the runs in which every region is overrun (final review)
       sentinel: /or is never overrun by day 730, which then counts as day 730: that is the case in \d+ of those \d+ runs\. Over the \d+ runs in which every region is overrun, the median is \d+ days/.test(text),
       tenfold, tenfoldOk: tenfold.length >= 1 && tenfold.every((x) => x === fmt1(on.value)),
@@ -1215,13 +1242,14 @@ async function guideRegionChecks(page, label) {
   });
   await shot(page, `guide-regions-${label}`);
   await page.keyboard.press('Escape');
-  check(`[${label}] U4-5: the guide's Regions section: engine numbers, the split rule against the world, scores equal to ZREALISM, the step's words, calibrated holdout, GHS-POP credit`,
+  check(`[${label}] U4-5: the guide's Regions section: engine numbers, the split rule against the world, scores equal to ZREALISM, the step's words and the failed pre-registered slope (D1), the busiest airport's region, flights landing by airport, calibrated holdout, GHS-POP credit`,
     !g.missing && g.regional && g.badZr.length === 0 && g.nZr >= 5 && g.ruleBad.length === 0 && g.rule === '1 million km² | 1 million people | 80 million people' &&
-    g.step && g.slope && g.sentinel && g.tenfoldOk && g.pooled === 0 && g.calibrated && g.usa && g.closures && g.table === 8 && g.credit,
+    g.step && g.slope && g.starts && g.abroad && g.sentinel && g.tenfoldOk && g.pooled === 0 && g.calibrated && g.usa && g.closures && g.table === 8 && g.credit,
     JSON.stringify(Object.assign({}, g, { tenfold: g.tenfold.join(',') })).slice(0, 400));
 }
 
-// U4-4: "Start in" and Z3 codes: a non-default region writes a Z3 code, the run starts there, and the code replays it.
+// U4-4: "Start in" and Z3 codes: the default region (the busiest airport's, the approved fix of item 3) first; a
+// non-default region writes a Z3 code, the run starts there, and the code replays it.
 async function regionSetupChecks(page, label) {
   await page.click('#btn-setup');
   await page.select('#pz-select', '076');
@@ -1229,13 +1257,14 @@ async function regionSetupChecks(page, label) {
   const f = await page.evaluate(() => {
     const row = document.getElementById('setup-region-row'), sel = document.getElementById('setup-region');
     return { shown: !row.hidden && row.getClientRects().length > 0, n: sel.options.length, first: sel.options[0] ? sel.options[0].textContent : '',
-      third: sel.options[2] ? sel.options[2].textContent : '', code: document.getElementById('code-input').value };
+      third: sel.options[2] ? sel.options[2].textContent : '', code: document.getElementById('code-input').value, value: sel.value,
+      def: window.ZSim.defaultRegion(window.ZedDebug.world, '076') };
   });
   await page.select('#setup-region', '2');
   await sleep(100);
   const code = await page.evaluate(() => document.getElementById('code-input').value);
-  check(`[${label}] U4-4: "Start in" lists Brazil's regions, most populous first; a non-default region writes a Z3 code`,
-    f.shown && f.n === 13 && f.first === 'Most populous: São Paulo' && /^Z2-BRA-/.test(f.code) && /^Z3-BRA-[0-9A-Z]+-[0-9A-Z]{14}-2[0-9A-Z]{2}$/.test(code),
+  check(`[${label}] U4-4: "Start in" lists Brazil's regions, the busiest airport's first and chosen; a non-default region writes a Z3 code`,
+    f.shown && f.n === 13 && f.def === 0 && f.value === '0' && f.first === 'Busiest airport: São Paulo' && /^Z2-BRA-/.test(f.code) && /^Z3-BRA-[0-9A-Z]+-[0-9A-Z]{14}-2[0-9A-Z]{2}$/.test(code),
     `${JSON.stringify(f)} -> ${code}`);
   await page.click('#btn-start');
   await sleep(300);
@@ -1265,6 +1294,99 @@ async function regionSetupChecks(page, label) {
     `${JSON.stringify(z)}; ${bad} -> aria-invalid ${inv}`);
   reportLog(p2);
   await p2.close();
+}
+
+// The approved fixes of items 3 and 4 (SPEC §12.17), on the page. (a) A Sprinter outbreak started in the United States
+// from the setup seeds the region holding the country's busiest airport (the South Atlantic): "Start in" shows it first
+// as "Busiest airport: {Region}", the code is Z2, the outbreak event, the crosshair and the Regions list name it. (b) At
+// the Asia zoom, every arc into a split country ends at the dot of the region holding its arrival airport, which is the
+// region the travellers landed in (toRegion), and China's first arrival lands in the region of its airport.
+async function hubAndArcChecks(page, label) {
+  await page.evaluate(() => window.ZedDebug.pause());
+  await page.click('#btn-setup');
+  await page.select('#pz-select', '840');
+  await sleep(100);
+  const f = await page.evaluate(() => {
+    const w = window.ZedDebug.world, i = w.indexOf('840'), sel = document.getElementById('setup-region');
+    // the United States' busiest airport (largest paxM; airports marked domestic only when there is no other) and its region
+    let best = -1;
+    w.airports.forEach((a, k) => {
+      if (a.country !== i || a.virtual) return;
+      const rank = (x) => (x.domestic ? 0 : 1);
+      if (best < 0 || rank(a) > rank(w.airports[best]) || (rank(a) === rank(w.airports[best]) && +a.paxM > +w.airports[best].paxM)) best = k;
+    });
+    let hub = -1;
+    window.ZDATA.regions.rows.forEach((row, r) => { if (Array.isArray(row[9]) && row[9].includes(best)) hub = r; });
+    return { def: window.ZSim.defaultRegion(w, '840'), hub: hub - w.rFirst[i], hubName: hub >= 0 ? w.rName[hub] : '', iata: w.airports[best] ? w.airports[best].iata : '',
+      value: sel.value, first: sel.options[0] ? sel.options[0].textContent : '', n: sel.options.length, code: document.getElementById('code-input').value };
+  });
+  await page.evaluate(() => document.querySelector('#preset-options input[value="sprinter"]').click());
+  await page.click('#btn-start');
+  await sleep(300);
+  await page.evaluate(() => { window.ZedDebug.pause(); const i = document.getElementById('country-search'); i.value = 'United States'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await waitFor(page, () => document.getElementById('cp-name').textContent === 'United States');
+  await sleep(400);
+  const s = await page.evaluate(() => {
+    const D = window.ZedDebug, sim = D.sim, w = sim.world, i = w.indexOf('840'), ev = sim.events.find((e) => e.type === 'outbreak');
+    const r = w.rFirst[i] + window.ZSim.defaultRegion(w, '840');
+    const pz = document.querySelector('#map .pz-marker').getAttribute('transform') || '';
+    const m = /translate\(([-\d.]+),([-\d.]+)\)/.exec(pz), dot = D.regionDots().find((x) => x.r === r);
+    const tag = [...document.querySelectorAll('#cp-regions-list li')].find((li) => li.querySelector('.rg-tag--pz'));
+    return { region: D.runRegion, evRegion: ev && ev.data.region, want: r, text: ev && ev.text, name: window.ZSim.regionNameOf(w, r), strain: window.ZSim.strainOf(sim.params),
+      hash: decodeURIComponent(location.hash), pzAt: m ? [+m[1], +m[2]] : null, dot: dot ? [dot.px, dot.py] : null, pzRow: tag ? tag.textContent.replace(/\s+/g, ' ') : '',
+      origin: document.getElementById('cp-origin').textContent.replace(/\s+/g, ' ') };
+  });
+  await shot(page, `us-start-${label}`);
+  check(`[${label}] item 3: a US Sprinter start from the setup seeds the busiest airport's region ("Busiest airport: {Region}" first, Z2, event, crosshair, Regions list)`,
+    f.def >= 0 && f.def === f.hub && f.value === String(f.def) && f.first === `Busiest airport: ${f.hubName}` && f.n >= 2 && /^Z2-USA-/.test(f.code) &&
+    s.strain === 'sprinter' && s.region === f.def && s.evRegion === s.want && s.text === `Patient zero: 5 people bitten in ${s.name}, United States` &&
+    /^#Z2-USA-/.test(s.hash) && !!s.dot && !!s.pzAt && Math.hypot(s.pzAt[0] - s.dot[0], s.pzAt[1] - s.dot[1]) < 0.6 && s.pzRow.includes(f.hubName) &&
+    s.origin.includes(`Patient zero in ${s.name}`),
+    `${f.hubName} (${f.iata}) index ${f.hub}; select ${f.value} "${f.first}" ${f.code}; run ${JSON.stringify(s).slice(0, 300)}`);
+  // The setup form keeps the run's region.
+  const back = await page.evaluate(() => { document.getElementById('btn-setup').click(); const v = document.getElementById('setup-region').value; document.getElementById('setup-close').click(); return v; });
+  check(`[${label}] item 3: after the run starts, "Start in" still shows the run's region`, back === String(f.def), back);
+  await page.evaluate(() => { const c = document.getElementById('cp-close'); if (c) c.click(); });
+  // (b) Arcs at the Asia zoom: the same US Sprinter scenario by code, seeds in turn until flights reach China.
+  await page.evaluate(() => document.querySelector('#region-chips button[data-region="asia"]').click());
+  await sleep(1000);
+  let arcs = [], chn = [], seed = 0, ev = null;
+  for (const sd of [3, 1, 2, 4, 5]) {
+    seed = sd;
+    await page.evaluate((x) => { window.location.hash = window.ZSim.encode({ patientZero: '840', seed: x, params: Object.assign({}, window.ZSim.DEFAULT_PARAMS, window.ZSim.PRESETS.sprinter.params) }); }, sd);
+    await waitFor(page, (x) => window.ZedDebug.sim.seed === x, sd);
+    await page.evaluate(() => window.ZedDebug.pause());
+    await sleep(200);
+    arcs = []; chn = [];
+    // to the first arc into China at a drawn dot, and 5 days on (more arcs into other split countries)
+    let d0 = -1;
+    for (let d = 1; d <= 60 && (d0 < 0 || d <= d0 + 5); d++) {
+      const r = await page.evaluate((day) => {
+        window.ZedDebug.runTo(day);
+        const w = window.ZedDebug.world;
+        return window.ZedDebug.arcEnds().filter((a) => w.split[w.indexOf(a.to)] === 1);
+      }, d);
+      arcs.push(...r);
+      chn.push(...r.filter((a) => a.to === '156' && a.endR >= 0));
+      if (d0 < 0 && chn.length) d0 = d;
+    }
+    if (chn.length) break;
+  }
+  ev = await page.evaluate(() => {
+    const s = window.ZedDebug.sim, w = s.world, e = s.events.find((x) => x.type === 'arrival' && x.key === '156' && x.data.via === 'air');
+    if (!e) return null;
+    let apR = -1;
+    window.ZDATA.regions.rows.forEach((row, r) => { if (Array.isArray(row[9]) && row[9].includes(e.data.toAirport)) apR = r; });
+    return { region: e.data.region, apR, name: w.rName[e.data.region], apt: w.airports[e.data.toAirport] ? w.airports[e.data.toAirport].iata : '', day: e.day };
+  });
+  await sleep(150);
+  await shot(page, `asia-arcs-${label}`);
+  const near = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+  const bad = arcs.filter((a) => !(a.toRegion >= 0 && a.aptRegion === a.toRegion && (a.endR < 0 ? near(a.end, a.apt) : a.endR === a.toRegion && near(a.end, a.dot))));
+  check(`[${label}] item 4: at the Asia zoom every arc into a split country ends at the dot of the region holding its arrival airport, where the travellers land`,
+    chn.length >= 1 && bad.length === 0 && !!ev && ev.region >= 0 && ev.region === ev.apR,
+    `seed ${seed}: ${arcs.length} arcs into split countries, ${chn.length} into China at a drawn dot, bad ${JSON.stringify(bad.slice(0, 2))}; China's first arrival ${JSON.stringify(ev)}`);
+  await page.evaluate(() => document.querySelector('#region-chips button[data-region="world"]') && document.querySelector('#region-chips button[data-region="world"]').click());
 }
 
 // U4-8: the Odds panel at 1,440 px: "Run 10 futures"; from a Lurker run in Brazil they finish in under 3 s and match
@@ -1399,6 +1521,7 @@ async function main() {
     await attempt('[regions] U4-5 guide', () => guideRegionChecks(rg, 'regions'));
     await attempt('[regions] U4-4 setup and Z3', () => regionSetupChecks(rg, 'regions'));
     await attempt('[regions] U4-8 odds', () => oddsRegionChecks(rg, 'regions'));
+    await attempt('[regions] items 3 and 4: hub start and arcs', () => hubAndArcChecks(rg, 'regions'));
     reportLog(rg);
     await rg.close();
 
@@ -1496,17 +1619,36 @@ async function main() {
       });
       check('[tablet] demo end: "still hold out in N countries" counts the standing countries\' people, not the hiders in fallen ones',
         ec.sub.includes(ec.want) && ec.fallenH > 1e6, `"${ec.sub}" (want "${ec.want}"; world ${ec.total}, ${Math.round(ec.fallenH / 1e6)}M in fallen countries)`);
-      // While scrubbing, the why-text's head count of hiders is the view day's, like the "In hiding" row.
+      // While scrubbing, the why-text's head count of hiders is the view day's, like the "In hiding" row. The view day is
+      // fall day + 5, or the day before the run's end when that is sooner: a past day on which the country has fallen,
+      // so the country is the one with the most hiders among those that fell before the run's last day.
+      const fs = await tab.evaluate(() => {
+        const s = window.ZedDebug.sim, w = s.world, st = s.state;
+        let best = null;
+        for (let i = 0; i < w.n; i++) {
+          if (!w.inhabited[i] || (w.point && w.point[i]) || st.status[i] !== window.ZSim.STATUS.FALLEN || !(st.fallDay[i] < s.day - 1)) continue;
+          if (!best || st.R[i] > st.R[best.i]) best = { i, key: w.countries[i].key, name: w.countries[i].name };
+        }
+        return best;
+      });
+      if (fs && fs.key !== fk.key) {
+        await tab.click('#country-search', { clickCount: 3 });
+        await tab.type('#country-search', fs.name);
+        await tab.keyboard.press('Enter');
+        await waitFor(tab, (n) => document.getElementById('cp-name').textContent === n, fs.name);
+        await sleep(300);
+      }
       const sc = await tab.evaluate((fkey) => {
-        const s = window.ZedDebug.sim, i = s.world.indexOf(fkey), fd = s.state.fallDay[i];
-        window.ZedDebug.view(fd + 5);
+        const s = window.ZedDebug.sim, i = s.world.indexOf(fkey), fd = s.state.fallDay[i], day = Math.min(fd + 5, s.day - 1);
+        window.ZedDebug.view(day);
         const row = document.getElementById('cp-hidden').textContent, why = document.getElementById('cp-why-text').textContent;
-        const R = s.dayView(fd + 5).R[i];
+        const R = s.dayView(day).R[i];
         window.ZedDebug.view(s.day);
-        return { row, why, want: `${window.ZSim.fmtPop(R)} people hide.`, day: fd + 5 };
-      }, fk.key);
+        return { row, why, want: `${window.ZSim.fmtPop(R)} people hide.`, day, fd, name: s.world.countries[i].name };
+      }, (fs || fk).key);
       check('[tablet] scrubbing a fallen country: the why-text\'s hiders match the "In hiding" row of the view day',
-        sc.why.toLowerCase().includes(sc.want.toLowerCase()) && /\(Rates as of day \d+\.\)$/.test(sc.why), `day ${sc.day}: row ${sc.row} | ${sc.why.slice(-70)}`);
+        !!fs && sc.day > sc.fd && sc.why.toLowerCase().includes(sc.want.toLowerCase()) && /\(Rates as of day \d+\.\)$/.test(sc.why),
+        `${sc.name}, fell day ${sc.fd}, day ${sc.day}: row ${sc.row} | ${sc.why.slice(-70)}`);
       // Same-day fear dispatches fold into one line, as other dispatches below priority 60 do.
       const g = await tab.evaluate(() => {
         const by = new Map();

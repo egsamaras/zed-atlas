@@ -94,12 +94,18 @@ if (!QUICK) personalities(46, "the 230-run set (§7 set plus seeds 7-46)");
     `high mode (> 5%) in ${high} of ${vals.length} seeds`);
   console.log("  " + vals.map((v) => `s${v.seed} ${(100 * v.share).toFixed(2)}%${v.collapse >= 0 ? ` c${v.collapse}` : ""} f${v.fall}`).join(" | "));
 }
-// levers
+// levers (SPEC §7 test 8): military and travel policy on Brazil, seeds 1-6; surveillance on the §7 set (the 5 patient
+// zeros × seeds 1-6, 30 runs; re-based in package 4 with the user's approval), with the original Brazil 6-run count
+// printed for information
 {
   const run = (extra) => { const rs = []; for (let seed = 1; seed <= NS(6); seed++) rs.push(ZSim.runHeadless(world, P("shambler", extra), seed, "076")); return rs; };
+  const run7 = (extra) => { const rs = []; for (const pz of PZ) for (let seed = 1; seed <= NS(6); seed++) rs.push(ZSim.runHeadless(world, P("shambler", extra), seed, pz)); return rs; };
   const mean = (rs) => rs.reduce((s, r) => s + r.humansLeftFrac, 0) / rs.length;
   const cont = (rs) => rs.filter((r) => r.outcome === "contained").length;
-  const m05 = run({ military: 0.5 }), m2 = run({ military: 2 }), s025 = run({ surveillance: 0.25 }), s4 = run({ surveillance: 4 }), t0_ = run({ travelPolicy: 0 }), t3 = run({ travelPolicy: 3 });
+  const m05 = run({ military: 0.5 }), m2 = run({ military: 2 }), t0_ = run({ travelPolicy: 0 }), t3 = run({ travelPolicy: 3 });
+  const s025 = run7({ surveillance: 0.25 }), s4 = run7({ surveillance: 4 });
+  const bra = (rs) => cont(rs.slice(0, NS(6))); // Brazil comes first in PZ: its seeds 1-6 are the original 6-run check
   console.log(`Levers: military 0.5 -> 2 humans ${mean(m05).toFixed(3)} -> ${mean(m2).toFixed(3)} (diff ${(mean(m2) - mean(m05)).toFixed(3)});` +
-    ` surveillance 0.25 -> 4 contained ${cont(s025)} -> ${cont(s4)}; travel 0 -> 3 humans ${mean(t0_).toFixed(3)} -> ${mean(t3).toFixed(3)}`);
+    ` surveillance 0.25 -> 4 contained ${cont(s025)} -> ${cont(s4)} of ${s025.length} (§7 set; ${cont(s4) >= cont(s025) ? "PASS" : "FAIL"}; Brazil alone ${bra(s025)} -> ${bra(s4)} of ${NS(6)});` +
+    ` travel 0 -> 3 humans ${mean(t0_).toFixed(3)} -> ${mean(t3).toFixed(3)}`);
 }

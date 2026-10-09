@@ -362,6 +362,21 @@
   const rFirstOf = (i) => (isSplit(i) ? world.rFirst[i] : 0);
   const rEndOf = (i) => (isSplit(i) ? world.rFirst[i + 1] : 0);
   const rCount = (i) => rEndOf(i) - rFirstOf(i);
+  // Patient zero's default region in country i, as an index within the country: the region holding the country's
+  // busiest airport (ZSim.defaultRegion, the approved fix of item 3, SPEC §12.17); 0 for a one-pool country and on an
+  // engine without it (where region 0, the most populous, was the default).
+  function defRegion(i) {
+    if (!isSplit(i)) return 0;
+    let k = 0;
+    try { k = typeof ZSim.defaultRegion === 'function' ? +ZSim.defaultRegion(world, i) : 0; } catch (e) { k = 0; }
+    return Number.isInteger(k) && k >= 0 && k < rCount(i) ? k : 0;
+  }
+  // The start region of a run in country i, as an index within it: `region` when it names one of the country's
+  // regions, else the default (defRegion); 0 for a one-pool country.
+  function startRegion(i, region) {
+    if (!isSplit(i)) return 0;
+    return Number.isInteger(region) && region >= 0 && region < rCount(i) ? region : defRegion(i);
+  }
   const rName = (r) => (r >= 0 && world.rName ? String(world.rName[r]) : '');
   // In running text: "the Northeast" mid-sentence, "The Urals" at the start (ZSim.regionNameOf; the plain name on an
   // engine without it).
@@ -516,7 +531,7 @@
     // Sub-national regions (package 4): one circle.region per region in g.regions; rdots[r] = {r, i, el, base, x, y,
     // rad, on, cls}; rLL[r] the dot's lon/lat (inside its country's polygon); rxy[r] its projected point (every region,
     // shown or not: arcs, rings and the callout use it); rApt[r] its busiest airport (−1 for none).
-    gRegions: null, rdots: [], rLL: [], rxy: [], rApt: [], rApts: [], rShowAll: false,
+    gRegions: null, rdots: [], rLL: [], rxy: [], rApt: [], rApts: [], aptR: null, rShowAll: false, rGen: 0,
   };
   // Phones (< 600 px) and coarse pointers: region dots are display-only (SPEC §12.7); the Regions list picks a region.
   const MQ_NARROW = mq('(max-width: 599px)');
@@ -794,6 +809,8 @@
   // the coarse map cuts off) moves to the nearest point inside it, found on rings of 0.05° steps out to 6°.
   function initRegionGeo() {
     map.rLL = []; map.rApt = []; map.rApts = []; map.rxy = [];
+    // aptR[k]: the region holding airport k (the ZDATA region rows), −1 outside the split countries.
+    map.aptR = new Int32Array(world.airports.length).fill(-1);
     const rows = ZDATA.regions && Array.isArray(ZDATA.regions.rows) ? ZDATA.regions.rows : [];
     for (let r = 0; r < NR; r++) {
       const i = rCountryOf(r), f = map.features[i];
@@ -824,6 +841,7 @@
       if (row && row[1] === world.rId[r] && Array.isArray(row[9])) {
         for (const k of row[9]) {
           const a = world.airports[k];
+          if (k >= 0 && k < map.aptR.length) map.aptR[k] = r;
           if (!a || a.virtual) continue;
           list.push(k);
           if ((+a.paxM || 0) > pax) { pax = +a.paxM || 0; best = k; }
@@ -836,13 +854,21 @@
   }
   // Where a region sits on the plate now (shown or not).
   const regionXY = (r) => (r >= 0 && map.rxy[r] ? map.rxy[r] : null);
-  // The airport a flight's arc ends at. The engine keeps the route's airports in its records, but lands a split
-  // country's arrivals in a region drawn by airport weight (toRegion), which may hold another airport (GRU→DEL can
-  // land in Southern India): the arc then ends at that region's busiest airport, where the infection appears.
-  function arcEndAirport(f) {
-    const r = f.toRegion;
-    if (!(r >= 0) || !map.rApts[r] || !map.rApts[r].length || map.rApts[r].indexOf(f.toAirport) >= 0) return f.toAirport;
-    return map.rApt[r] >= 0 ? map.rApt[r] : f.toAirport;
+  // Where a flight's arc starts or ends (lon/lat). Since the approved fix of item 4 (SPEC §12.17) a flight record names
+  // the airports actually flown, and a split country's arrivals land in the region holding the arrival airport
+  // (toRegion), where the arrival's ring and the region's first cases appear. An end in a split country whose region
+  // dots are drawn goes to the dot of the region holding the airport (on arrival, toRegion), since the dots cover that
+  // country's airports (styles.css: .under-regions); otherwise it is the airport itself.
+  function aptRegionOf(k) { return NR && map.aptR && k >= 0 && k < map.aptR.length ? map.aptR[k] : -1; }
+  function arcEndRegion(f, end) {
+    const r = end && f.toRegion >= 0 && regOn() ? f.toRegion : aptRegionOf(end ? f.toAirport : f.fromAirport);
+    return r >= 0 && regOn() && map.rdots[r] && map.rdots[r].on ? r : -1;
+  }
+  function arcEnd(f, end) {
+    const r = arcEndRegion(f, end);
+    if (r >= 0) return map.rLL[r];
+    const A = world.airports[end ? f.toAirport : f.fromAirport];
+    return A ? [A.lon, A.lat] : null;
   }
 
   // When region dots show (SPEC §12.7): the selected country's always; every split country's when the map is zoomed
@@ -875,7 +901,7 @@
     const under = new Set();
     for (const D of map.rdots) {
       const on = D.want && D.rad >= 1;
-      if (on !== D.on) { D.on = on; setHidden(D.el, !on); setHidden(D.halo, !on); }
+      if (on !== D.on) { D.on = on; setHidden(D.el, !on); setHidden(D.halo, !on); map.rGen++; }
       if (!on) continue;
       under.add(D.i);
       const cx = r2(D.x), cy = r2(D.y);
@@ -1641,14 +1667,14 @@
     const rank = (f) => (f.seeded ? 4 : 0) + (flightKind(f) === 1 ? 2 : flightKind(f) === 2 ? 1 : 0);
     air.sort((a, b) => (rank(b) - rank(a)) || (b.count - a.count));
     for (const f of air.slice(0, cap)) {
-      const A = world.airports[f.fromAirport], B = world.airports[arcEndAirport(f)];
-      if (!A || !B) continue;
-      const a = [A.lon, A.lat], b = [B.lon, B.lat];
+      const a = arcEnd(f, false), b = arcEnd(f, true);
+      if (!a || !b) continue;
       const km = +f.km > 0 ? +f.km : d3.geoDistance(a, b) * 6371;
       const dur = Math.min(1800, 600 + 0.08 * km) / speed;
       const start = initial ? now - dur * (0.1 + 0.8 * Math.random()) : now + Math.random() * dayMs * 0.85;
       const kind = flightKind(f);
-      fx.arcs.push({ ip: d3.geoInterpolate(a, b), start, dur, seeded: !!f.seeded, kind, quiet: quietHeld(f), turn: kind ? turnPoint(km) : 2 });
+      fx.arcs.push({ ip: d3.geoInterpolate(a, b), start, dur, seeded: !!f.seeded, kind, quiet: quietHeld(f), turn: kind ? turnPoint(km) : 2,
+        to: f.to, toAirport: f.toAirport, toRegion: f.toRegion >= 0 ? f.toRegion : -1, end: b, endR: arcEndRegion(f, true) });
     }
     while (fx.arcs.length > cap) {
       const k = fx.arcs.findIndex((x) => !x.seeded);
@@ -1861,7 +1887,8 @@
   // Reduced motion: still arcs from the last 3 sim days, alpha by age. A flight whose zombies walked off ends in
   // a hollow square at its airport; a held one ends in an × (fainter when nobody infectious got off).
   function drawStaticArcs() {
-    const key = sim.day + ':' + speed + ':' + (isPhone() ? 1 : 0);
+    // map.rGen: which region dots are drawn (an arc into a split country ends at its region's dot while that is drawn)
+    const key = sim.day + ':' + speed + ':' + (isPhone() ? 1 : 0) + ':' + map.rGen;
     if (fx.staticKey !== key || !fx.staticList) {
       fx.staticKey = key;
       // Sea crossings of the last 3 sim days: still dashed curves ending in their chevron.
@@ -1871,12 +1898,13 @@
       const list = sim.flightsSince(sim.day - 3).filter((f) => f.mode === 'air' && f.fromAirport >= 0 && f.toAirport >= 0);
       list.sort((a, b) => (b.day - a.day) || (b.seeded - a.seeded) || (flightKind(b) === 1) - (flightKind(a) === 1) || (b.count - a.count));
       fx.staticList = list.slice(0, arcCap()).map((f) => {
-        const A = world.airports[f.fromAirport], B = world.airports[arcEndAirport(f)];
-        const ip = d3.geoInterpolate([A.lon, A.lat], [B.lon, B.lat]);
+        const a = arcEnd(f, false), b = arcEnd(f, true);
+        if (!a || !b) return null;
+        const ip = d3.geoInterpolate(a, b);
         const coords = [];
         for (let k = 0; k <= 24; k++) coords.push(ip(k / 24));
-        return { day: f.day, kind: flightKind(f), quiet: quietHeld(f), end: [B.lon, B.lat], line: { type: 'LineString', coordinates: coords } };
-      });
+        return { day: f.day, kind: flightKind(f), quiet: quietHeld(f), end: b, line: { type: 'LineString', coordinates: coords } };
+      }).filter(Boolean);
     }
     const ctx = fx.ctx;
     for (const a of fx.staticSea || []) {
@@ -3152,7 +3180,7 @@
       if (selIdx < 0 || !world.inhabited[selIdx]) return;
       const key = keyOf(selIdx);
       setup.pz = key;
-      setup.region = 0;
+      setup.region = defRegion(selIdx);
       keepFocus(() => {
         if (isPhone()) closePanel(false);
         // During the demo, "here" means the outbreak the visitor just watched: the demo's strain.
@@ -3165,7 +3193,7 @@
     $('cp-strain').addEventListener('click', () => {
       if (selIdx < 0) return;
       setup.pz = keyOf(selIdx);
-      setup.region = 0;
+      setup.region = defRegion(selIdx);
       const q = quickStrain();
       STRAIN_META.forEach((m) => { if (q[m.key] != null) setup.strain[m.key] = q[m.key]; });
       const phone = isPhone();
@@ -3973,7 +4001,8 @@
   /* ================================================================
    * 18. Setup drawer
    * ================================================================ */
-  // region: patient zero's region, as an index within the country (0 = the most populous; package 4, Z3 codes).
+  // region: patient zero's region, as an index within the country (package 4, Z3 codes); by default the region holding
+  // the country's busiest airport (defRegion; the approved fix of item 3), 0 for a one-pool country.
   const setup = { pz: '076', region: 0, strain: {}, month: 3, seed: 1, resp: {} };
   let setupReturn = null;
 
@@ -3985,22 +4014,23 @@
     setup.month = ZSim.DEFAULT_PARAMS.startMonth || 3;
     setup.seed = randSeed();
     setup.pz = '076';
+    setup.region = defRegion(world.indexOf(setup.pz));
 
     const sel = $('pz-select');
     const opts = world.countries.map((c, i) => ({ c, i })).filter((o) => world.inhabited[o.i])
       .sort((a, b) => a.c.name.localeCompare(b.c.name));
     sel.innerHTML = opts.map((o) => `<option value="${o.c.key}">${esc(o.c.name)}</option>`).join('');
-    sel.addEventListener('change', () => { setup.pz = sel.value; setup.region = 0; fillRegionSelect(); updateCode(); });
+    sel.addEventListener('change', () => { setup.pz = sel.value; setup.region = defRegion(world.indexOf(setup.pz)); fillRegionSelect(); updateCode(); });
     // "Start in" (package 4, SPEC §12.7): patient zero's region in a split country; a non-default choice writes a Z3 code.
     const rs = $('setup-region');
-    if (rs) rs.addEventListener('change', () => { setup.region = Math.max(0, +rs.value || 0); updateCode(); });
+    if (rs) rs.addEventListener('change', () => { setup.region = startRegion(world.indexOf(setup.pz), +rs.value); updateCode(); });
     $('pz-random').addEventListener('click', () => {
       let total = 0;
       const w = opts.map((o) => { const v = Math.max(0, +o.c.airPaxM || 0); total += v; return v; });
       let r = Math.random() * total, pick = opts[0];
       for (let k = 0; k < opts.length; k++) { r -= w[k]; if (r <= 0) { pick = opts[k]; break; } }
       setup.pz = pick.c.key;
-      setup.region = 0;
+      setup.region = defRegion(pick.i);
       sel.value = setup.pz;
       fillRegionSelect();
       updateCode();
@@ -4055,7 +4085,7 @@
       // does after Enter: updateCode() leaves a focused field alone, so Copy would hand out the old form.
       inp.value = encodeCode(setup.pz, setup.seed, setupParams(), setup.region) || inp.value;
       flashButton($('code-load'), 'Loaded');
-      const where = dec.region > 0 ? `${rName(rFirstOf(world.indexOf(dec.pz)) + dec.region)}, ${nameOfKey(dec.pz)}` : nameOfKey(dec.pz);
+      const di = world.indexOf(dec.pz), where = isSplit(di) ? `${rName(rFirstOf(di) + dec.region)}, ${nameOfKey(dec.pz)}` : nameOfKey(dec.pz);
       codeStatus(`Scenario loaded: ${where}, ${strainName(setup.strain)} strain, seed ${seedStr(dec.seed)}.`);
     });
     $('code-input').addEventListener('input', () => { $('code-input').removeAttribute('aria-invalid'); codeStatus(''); });
@@ -4111,7 +4141,9 @@
     setAttr(el, 'aria-label', `${label}: ${Math.round(v * 10)} out of 10`);
   }
 
-  // The "Start in" select: the regions of patient zero's country, the most populous first; hidden for a one-pool country.
+  // The "Start in" select: the regions of patient zero's country, its default region first ("Busiest airport:
+  // {Region}", the region holding the country's busiest airport; the approved fix of item 3), then the others, the most
+  // populous first. Option values are indexes within the country. Hidden for a one-pool country.
   function fillRegionSelect() {
     const row = $('setup-region-row'), rs = $('setup-region');
     if (!row || !rs) return;
@@ -4120,14 +4152,14 @@
     if (!on) { setup.region = 0; rs.textContent = ''; rs._for = null; return; }
     if (rs._for !== setup.pz) {
       rs._for = setup.pz;
-      let h = '';
-      for (let r = rFirstOf(i); r < rEndOf(i); r++) {
-        const k = r - rFirstOf(i);
-        h += `<option value="${k}">${esc(k === 0 ? `Most populous: ${rName(r)}` : rName(r))}</option>`;
-      }
+      // (an engine without ZSim.defaultRegion starts in region 0, the most populous)
+      const r0 = rFirstOf(i), dk = defRegion(i), hub = map.rApts[r0 + dk] && map.rApts[r0 + dk].length > 0;
+      const tag = typeof ZSim.defaultRegion !== 'function' ? 'Most populous' : hub ? 'Busiest airport' : 'Default';
+      let h = `<option value="${dk}">${esc(`${tag}: ${rName(r0 + dk)}`)}</option>`;
+      for (let r = r0; r < rEndOf(i); r++) if (r - r0 !== dk) h += `<option value="${r - r0}">${esc(rName(r))}</option>`;
       rs.innerHTML = h;
     }
-    if (!(setup.region >= 0 && setup.region < rCount(i))) setup.region = 0;
+    setup.region = startRegion(i, setup.region);
     rs.value = String(setup.region);
   }
   function syncSetupForm() {
@@ -4143,9 +4175,10 @@
     updateCode();
   }
 
-  // Z2 for the default region, Z3 for another region of a split country (package 4, SPEC §12.8).
+  // Z2 for the default region, Z3 for another region of a split country (package 4, SPEC §12.8; since the fix of item 3
+  // the default is the busiest airport's region, so region 0 can write a Z3 code). A one-pool country passes no region.
   function encodeCode(pz, seed, params, region) {
-    const rg = region > 0 && isSplit(world.indexOf(pz)) ? region : 0;
+    const i = world.indexOf(pz), rg = isSplit(i) ? startRegion(i, region) : undefined;
     try { return ZSim.encode({ patientZero: pz, seed: seed >>> 0, params, region: rg }); } catch (e) { return ''; }
   }
   function updateCode() {
@@ -4169,12 +4202,12 @@
     if (!d) return null;
     const key = toKey(d.patientZero);
     if (!key || !world.inhabited[world.indexOf(key)]) return null;
-    const rg = d.region > 0 && isSplit(world.indexOf(key)) && d.region < rCount(world.indexOf(key)) ? d.region : 0;
-    return { pz: key, seed: d.seed >>> 0, params: d.params || {}, region: rg };
+    // Z1 and Z2 decode with the default region's index (the engine's decode), Z3 with its own.
+    return { pz: key, seed: d.seed >>> 0, params: d.params || {}, region: startRegion(world.indexOf(key), d.region) };
   }
   function loadIntoSetup(dec) {
     setup.pz = dec.pz;
-    setup.region = dec.region || 0;
+    setup.region = startRegion(world.indexOf(dec.pz), dec.region);
     setup.seed = dec.seed;
     STRAIN_META.forEach((m) => { if (dec.params[m.key] != null) setup.strain[m.key] = dec.params[m.key]; });
     RESPONSE_META.forEach((m) => { if (dec.params[m.key] != null) setup.resp[m.key] = dec.params[m.key]; });
@@ -4808,7 +4841,7 @@
       return false;
     }
     sim = s;
-    run = { pz: cfg.pz, pzIdx: world.indexOf(cfg.pz), region: seedOpts(cfg.pz, cfg.region) ? cfg.region : 0,
+    run = { pz: cfg.pz, pzIdx: world.indexOf(cfg.pz), region: startRegion(world.indexOf(cfg.pz), cfg.region),
       params0: Object.assign({}, sim.params), seed: sim.seed, seedCount: cfg.seedCount || 5, demo: !!cfg.demo };
     selRegion = -1;
     feed.open.clear();
@@ -4869,9 +4902,11 @@
     return true;
   }
 
-  // The seeding options for patient zero's region: {region} for a non-default region of a split country, else none.
+  // The seeding options for patient zero's region: in a split country always {region}, the chosen region or else the
+  // default one (startRegion), so the run starts where the setup and the code say; none for a one-pool country.
   function seedOpts(pz, region) {
-    return region > 0 && isSplit(world.indexOf(pz)) && region < rCount(world.indexOf(pz)) ? { region } : undefined;
+    const i = world.indexOf(pz);
+    return isSplit(i) ? { region: startRegion(i, region) } : undefined;
   }
   function replay() {
     if (!run) return;
@@ -4887,7 +4922,7 @@
   function adoptRunSetup() {
     if (!run) return;
     setup.pz = run.pz;
-    setup.region = run.region || 0;
+    setup.region = startRegion(run.pzIdx, run.region);
     fillRegionSelect();
     STRAIN_META.forEach((m) => { if (run.params0[m.key] != null) setup.strain[m.key] = run.params0[m.key]; });
     if (run.params0.startMonth != null) setup.month = run.params0.startMonth;
@@ -5352,6 +5387,17 @@
   // "A, B and C"; and a capitalised first letter ("The United States ...").
   const listAnd = (a) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
   const capFirst = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+  // The countries a split country's region r borders by land or fixed link (the engine's border attachments,
+  // world.lrReg), or with r = −1 every country that country i borders; sorted by name.
+  function landNeighbours(i, r) {
+    const w = world, out = new Set();
+    for (let e = w.landFrom[i]; e < w.landFrom[i + 1]; e++) {
+      if (r < 0) { out.add(w.landTo[e]); continue; }
+      if (!w.lrFrom || !w.lrReg) continue;
+      for (let q = w.lrFrom[e]; q < w.lrFrom[e + 1]; q++) if (w.lrReg[q] === r && (!w.lrF || w.lrF[q] > 0)) out.add(w.landTo[e]);
+    }
+    return [...out].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  }
   function guideRegions() {
     const R = (k, fmt) => K_(k, fmt);
     let h = `<p>The ${gv('world.splitCount', 'int')} largest countries are split into ${gv('world.nR', 'int')} regions: states and provinces, grouped, ${gv('world.regionsMin', 'int')} to ${gv('world.regionsMax', 'int')} per country, most populous first. ` +
@@ -5362,56 +5408,86 @@
     // The internal road rate is LAND_E × REG_OPEN_E × the people near the boundary: the rate of an open border (CLASS_OPEN)
     // when the two multipliers are equal, as shipped.
     const openSame = +KC.REG_OPEN_E === +KC.CLASS_OPEN;
+    // An engine with the approved fixes of items 3 and 4 (SPEC §12.17) exposes ZSim.defaultRegion; on one without them (the
+    // package-4 engine before the fixes) patient zero starts in region 0 and arrivals do not follow the route's airport.
+    const airFix = typeof ZSim.defaultRegion === 'function';
     h += '<ul class="g-list">' +
       `<li><strong>By road.</strong> Bitten people cross into neighbouring regions at ${R('REG_OPEN_E', 'x')} the rate of a normal border with as many people near it${openSame ? ', as across an open border' : ''}. A trip takes half the distance between the regions' centres at ${R('REG_ROAD_KMH')} km/h, and only those who will still be bitten when they arrive set out. Martial law cuts road travel to ${R('REG_LOCK', 'x')}.</li>` +
       '<li><strong>By domestic flight.</strong> Bitten passengers fly between regions with airports, and can turn in flight. When a country grounds its flights, its domestic flights stop too.</li>' +
       `<li><strong>On foot.</strong> Zombies walk to neighbouring regions at ${R('REG_WALK_KMD')} km a day, centre to centre, taking at most ${R('REG_DELAY_MAX')} days, and rot on the way.</li>` +
-      `<li><strong>Abroad.</strong> International routes and volumes are the country's own, as before. Departures are weighted toward regions with airports, border regions and ports (${R('REG_AIR_MIX', 'pct')} of air travellers leave from anywhere, in proportion to its people); arrivals land in them. A flight's arrivals land in a region drawn by its share of the country's airport traffic, not by the route's destination airport, so the map draws the arc to the busiest airport of the region where they land.</li></ul>`;
+      (airFix
+        ? `<li><strong>Abroad.</strong> International routes and volumes are the country's own, as before. A flight takes off from the region holding its departure airport and lands in the region holding its arrival airport${+KC.REG_AIR_IN_MIX > 0 ? ` (${R('REG_AIR_IN_MIX', 'pct')} of arrivals are spread over the country by population instead)` : ''}, so a country's first cases appear around the airport they flew into. ${R('REG_AIR_MIX', 'pct')} of a country's air travellers come from anywhere in it, in proportion to its people, so a region without an airport still sends travellers abroad through another region's airport. Land crossings use the regions along that border, and boats the region of their port. On the map a flight's arc ends at its airport, or at the dot of the region holding it while the country's dots show.</li></ul>`
+        : `<li><strong>Abroad.</strong> International routes and volumes are the country's own, as before. Departures are weighted toward regions with airports, border regions and ports (${R('REG_AIR_MIX', 'pct')} of air travellers leave from anywhere, in proportion to its people); arrivals land in them. Land crossings use the regions along that border, and boats the region of their port.</li></ul>`);
     h += `<p>A region is <em>overrun</em> once fewer than ${R('REG_OVERRUN', 'pct')} of its people are in the open, and <em>falls</em> below ${R('FALL_FRAC', 'pct')}. A country falls on its totals, so a region holding more than ${R('FALL_FRAC', 'pct')} of the country's people in the open keeps it standing.</p>`;
-    // Where an outbreak starts now matters: the default (most populous) region of China and of the United States, and the
-    // strain whose containment moves most there with regions (regions.origins, from the bundled scores).
+    // Where it starts (the approved fix of item 3, SPEC §12.17): the default region of China and of the United States, the
+    // region holding the busiest airport (live, from the engine), and how much the share of contained runs moves there
+    // with regions (regions.origins, from the bundled scores: quoted only when they were measured from that region).
     const pzNote = (iso) => {
       const i = world.countries.findIndex((c) => c.iso3 === iso);
       if (!isSplit(i)) return null;
-      const r = rFirstOf(i), row = ZDATA.regions && ZDATA.regions.rows ? ZDATA.regions.rows[r] : null;
-      const apts = row && row[1] === world.rId[r] && Array.isArray(row[9]) ? row[9].length : -1;
-      // mid-March temperatures, the region's and the country's (the default start month is March)
-      const doy = 74, tR = typeof world.rTempAt === 'function' ? world.rTempAt(r, doy) : NaN, tC = typeof world.tempAt === 'function' ? world.tempAt(i, doy) : NaN;
-      const og = zrRow('regions.origins'), cells = og && og.origins && og.origins[iso] ? og.origins[iso].presets || {} : {};
+      const r = rFirstOf(i) + defRegion(i), k = map.rApt[r], A = k >= 0 ? world.airports[k] : null;
+      const og = zrRow('regions.origins'), o = og && og.origins ? og.origins[iso] : null;
+      const cells = o && o.region === rName(r) ? o.presets || {} : {};
       let best = null, gain = 0;
       for (const [id, c] of Object.entries(cells)) {
         if (!c || !c.regions || !c.onePool) continue;
         const g = c.regions.contained - c.onePool.contained;
-        if (g > gain) { gain = g; best = id; }
+        if (best === null || Math.abs(g) > Math.abs(gain)) { gain = g; best = id; }
       }
-      return { iso, name: rNameIn(r), apts, country: nameIn(i), tR, tC, best };
+      return { iso, i, r, name: rNameIn(r), city: A ? String(A.city || A.name || '') : '', country: nameIn(i), best, gain,
+        nb: landNeighbours(i, r), all: landNeighbours(i, -1) };
     };
     const chn = pzNote('CHN'), usa = pzNote('USA');
     if (chn && usa) {
-      const deg = (t) => `${dispText(String(Math.round(t)))} °C`;
-      // the region's own handicap: no airport (no domestic flights, and air travel abroad at REG_AIR_MIX of the
-      // country's rate per person), else a colder spring than the country's
-      const what = (p) => (p.apts === 0
-        ? `, which has no airport in the data: no domestic flight leaves it, and its people fly abroad at ${R('REG_AIR_MIX', 'pct')} of the country's rate per person`
-        : p.tR < p.tC - 2 ? `, which is colder in mid-March (${esc(deg(p.tR))}) than the country as a whole (${esc(deg(p.tC))})` : '');
-      const one = (p) => `${esc(p.country)} it is ${esc(p.name)}${what(p)}`;
-      const shift = (p) => (p.best ? `a ${esc(ZSim.PRESETS[p.best] ? ZSim.PRESETS[p.best].label : p.best)} outbreak from ${esc(p.country)} is contained in ${zr('regions.origins', `origins.${p.iso}.presets.${p.best}.regions.contained`, 0, 100)}% of runs, against ${zr('regions.origins', `origins.${p.iso}.presets.${p.best}.onePool.contained`, 0, 100)}% as one crowd` : '');
-      const shifts = [shift(chn), shift(usa)].filter(Boolean);
-      h += `<p><strong>Where it starts.</strong> A patient zero starts in a country's most populous region unless the setup's “Start in” picks another, and that region now matters. In ${one(chn)}; in ${one(usa)}.` +
-        (shifts.length ? ` So ${shifts.join(', and ')}. The row “Outbreaks from the biggest countries” below gives every strain.</p>` : '</p>');
+      const at = (p) => `${esc(p.name)}${p.city ? ` (${esc(p.city)})` : ''}`;
+      const strain = (id) => esc(ZSim.PRESETS[id] ? ZSim.PRESETS[id].label : id);
+      // A shift of a quarter of the runs or more is quoted with both shares and, when the default region has no land
+      // border while the country has, that is said; a smaller one is given as the largest shift over the strains.
+      const shift = (p) => {
+        if (!p.best) return '';
+        if (Math.abs(p.gain) < 0.25) return `From ${esc(p.country)}, no strain's share of contained runs moves by more than ${Math.round(Math.abs(p.gain) * 100)} points with regions.`;
+        const why = p.gain > 0 && p.nb.length === 0 && p.all.length > 0
+          ? `: ${esc(p.name)} has no land border, while the whole country borders ${esc(listAnd(p.all.map((j) => nameIn(j))))}` : '';
+        return `A ${strain(p.best)} outbreak from ${esc(p.country)} is contained in ${zr('regions.origins', `origins.${p.iso}.presets.${p.best}.regions.contained`, 0, 100)}% of runs, against ${zr('regions.origins', `origins.${p.iso}.presets.${p.best}.onePool.contained`, 0, 100)}% as one crowd${why}.`;
+      };
+      const shifts = [shift(usa), shift(chn)].filter(Boolean);
+      h += `<p><strong>Where it starts.</strong> A patient zero starts in ${airFix ? 'the region holding the country\'s busiest airport' : 'the country\'s most populous region'}, unless the setup's “Start in” picks another: in ${esc(chn.country)} that is ${at(chn)}, and in ${esc(usa.country)} ${at(usa)}. That region matters, because it has only its own climate, airports and borders, where one crowd has the whole country's.` +
+        (shifts.length ? ` ${shifts.join(' ')} The row “Outbreaks from the biggest countries” below gives every strain.</p>` : '</p>');
     }
     const Z = window.ZREALISM;
     if (!Z || !Array.isArray(Z.rows) || !zrRow('regions.timingStepOn')) {
       h += '<p>The region scores are not bundled with this build.</p>';
       return h;
     }
-    // Timing: the added delay (a step), over the split countries that lose half their people both ways; then how little
-    // it grows with area within those countries.
-    const slopeOn = zrGet('regions.timingOn');
+    // Timing (decision D1, option (a), SPEC §12.5.3): the added delay (a step), over the split countries that lose half
+    // their people both ways, is what regions claim; then, plainly, that it does not grow with area and that the target
+    // pre-registered for that growth failed, with its values (from the bundled scores, never typed in).
+    const stepOn = zrRow('regions.timingStepOn'), stepOff = zrRow('regions.timingStepOff');
+    const slOn = zrRow('regions.timingOn'), slOff = zrRow('regions.timingOff');
+    const stepT = (r) => !!(r && r.target && r.target !== 'report' && r.status);
+    const stepClaim = stepT(stepOn) && stepT(stepOff)
+      ? (stepOn.status === 'PASS' && stepOff.status === 'PASS' ? `, and it meets its target (${esc(dispText(stepOn.target))}) with responses on and off` : `; its target (${esc(dispText(stepOn.target))}) is ${stepOn.status === 'PASS' ? 'met' : 'missed'} with responses on and ${stepOff.status === 'PASS' ? 'met' : 'missed'} with them off`)
+      : '';
+    // The pre-registered target of the slope rows: their preRegistered field, else the number in their target text.
+    const preOf = (r) => {
+      if (r && r.preRegistered && typeof r.preRegistered.target === 'number') return r.preRegistered.target;
+      const m = r ? /≥\s*([\d.]+)/.exec(String(r.target || '')) : null;
+      return m ? +m[1] : null;
+    };
+    const metOf = (r, t) => (r && r.preRegistered && typeof r.preRegistered.met === 'boolean' ? r.preRegistered.met
+      : r && typeof r.value === 'number' && t != null ? r.value >= t : null);
+    const pre = preOf(slOn), preTxt = slOn && slOn.preRegistered && typeof slOn.preRegistered.target === 'number'
+      ? zr('regions.timingOn', 'preRegistered.target', 0) : esc(String(pre));
+    const failed = pre != null && metOf(slOn, pre) === false && metOf(slOff, pre) === false;
+    const lo = (r) => (r && Array.isArray(r.ci90) && typeof r.ci90[0] === 'number' ? r.ci90[0] : null);
+    const zeroBoth = lo(slOn) != null && lo(slOff) != null && lo(slOn) <= 0 && lo(slOff) <= 0;
     h += `<p><strong>Time to fall.</strong> Measured on each country alone with a Sprinter outbreak, in the ${zr('regions.timingStepOn', 'n', 0)} split countries that lose half their people both as regions and as one crowd with responses on (${zr('regions.timingStepOff', 'n', 0)} with responses off), losing half the people takes a median ${zr('regions.timingStepOn', 'value', 1)} days longer than it would as one crowd (${zr('regions.timingStepOff', 'value', 1)} with responses off). ` +
-      (slopeOn != null && slopeOn < 15
-        ? `The delay grows only a little with area: ${zr('regions.timingOn', 'value', 1)} days per tenfold area with responses on and ${zr('regions.timingOff', 'value', 1)} with them off, short of the 15 targeted before regions were built. Regions add a step more than a slope.</p>`
-        : `Within those countries the delay grows with area: ${zr('regions.timingOn', 'value', 1)} days per tenfold area.</p>`);
+      `That added delay is what regions claim${stepClaim}. ` +
+      (failed
+        ? `${zeroBoth ? 'It does not grow measurably with area within the split countries.' : 'It grows far less with area than we set out to show.'} Before building regions we set ourselves a target of ${preTxt} days more for every tenfold increase in a split country's area, and that target failed: the delay changes by ${zr('regions.timingOn', 'value', 1)} days per tenfold area with responses on and ${zr('regions.timingOff', 'value', 1)} with them off` +
+          (zeroBoth ? `, and the 90% intervals of both reach zero (from ${zr('regions.timingOn', 'ci90.0', 1)} and ${zr('regions.timingOff', 'ci90.0', 1)}).` : '.') +
+          (stepT(stepOn) && stepT(stepOff) ? ' Regions add a step, not a slope, so after that failure the added delay itself became the target.</p>' : ' Regions add a step, not a slope.</p>')
+        : `Within those countries the delay grows with area: ${zr('regions.timingOn', 'value', 1)} days per tenfold area${pre != null ? `, meeting the target of ${preTxt} set before regions were built` : ''}.</p>`);
     // Holdout: calibrated by the walking speed; runs whose last region is never overrun count as day 730.
     const ho = zrRow('regions.holdout');
     const left = ho && Array.isArray(ho.leftOut) ? ho.leftOut.map((iso) => world.countries.findIndex((c) => c.iso3 === iso)).filter((i) => i >= 0) : [];
@@ -5433,11 +5509,21 @@
       ['regions.origins', 'Outbreaks from the biggest countries: % contained · % fallen, with regions / as one crowd'],
       ['regions.data', 'Region data: regions · split countries · people sum error · regions with no way in · worst daily debit'],
     ];
+    // A slope row that no longer carries its target (decision D1, option (a)) shows the target it was pre-registered with
+    // and that target's result: "Pre-registered: ≥ 15 d per tenfold area (report)" and "Failed".
+    const preCell = (r) => {
+      if (!r || !/^regions\.timing(On|Off)$/.test(r.id) || r.status || (r.preRegistered && r.preRegistered.carriesTarget)) return null;
+      const t = preOf(r), met = metOf(r, t);
+      if (t == null || met == null) return null;
+      return { target: `Pre-registered: ≥ ${dispText(String(t))} d per tenfold area (report)`,
+        status: `<span class="g-status g-status--${met ? 'pass' : 'fail'}" title="The target set before regions were built">${met ? 'Met' : 'Failed'}</span>` };
+    };
     let tb = '';
     for (const [id, name] of rows) {
       const r = zrRow(id);
       if (!r) continue;
-      tb += `<tr data-row="${esc(id)}"><th scope="row" title="${esc(r.label || '')}">${esc(name)}</th><td>${esc(dispText(r.display))}</td><td>${esc(r.target || 'report')}</td><td>${status(r)}</td></tr>`;
+      const pc = preCell(r);
+      tb += `<tr data-row="${esc(id)}"><th scope="row" title="${esc(r.label || '')}">${esc(name)}</th><td>${esc(dispText(r.display))}</td><td>${esc(pc ? pc.target : r.target || 'report')}</td><td>${pc ? pc.status : status(r)}</td></tr>`;
     }
     h += gTable('g-other g-regions', 'Region checks', '<th scope="col">Check</th><th scope="col">Value</th><th scope="col">Target</th><th scope="col"><span class="sr-only">Result</span></th>', tb);
     h += '<p class="g-small">On the map, a split country\'s regions show as dots when you zoom in to a continent, or when the country is selected: a plain dot is untouched, a dot ringed in red infected, a solid red dot overrun, and a dot in the colour of the text fallen. A blue ring marks a country\'s last free region, and the crosshair the region where patient zero began. The country\'s own colour stays national, from its totals. On a phone only the selected country\'s dots show, often under its panel: its Regions list is the way to follow them there.</p>';
@@ -5713,6 +5799,12 @@
         const seaArc = (a) => ({ from: keyOf(a.from), to: keyOf(a.to), start: a.pa || null, seeded: !!a.seeded });
         return { arcs: fx.arcs.length, kinds, still, arrivedAsZombies: n ? Array.from(n).filter((x) => x > 0).length : 0,
           sea: fx.sea.map(seaArc), seaStill: (fx.staticSea || []).map(seaArc) };
+      },
+      // Package 4 (the approved fix of item 4): the moving arcs and where they end (lon/lat: the arrival airport, or the dot
+      // of the region holding it while that dot is drawn), with the region each landed in and the region of its airport.
+      arcEnds() {
+        return fx.arcs.map((a) => ({ to: keyOf(a.to), toAirport: a.toAirport, toRegion: a.toRegion, aptRegion: aptRegionOf(a.toAirport),
+          endR: a.endR, end: a.end, dot: a.endR >= 0 ? map.rLL[a.endR] : null, apt: world.airports[a.toAirport] ? [world.airports[a.toAirport].lon, world.airports[a.toAirport].lat] : null }));
       },
       // Client coordinates of a country's centre on the map: its dot (clamped into the plate at the world view), or
       // its shape's projected centroid.
