@@ -2,6 +2,9 @@
 // Usage: node tools/calibrate.mjs [--quick]
 // --quick: one seed per preset and per check (a smoke run; SPEC §11.15, used by test D-6 under the held-out guard).
 // Never reads a held-out reference (SPEC §11.2.1). "reached (mapped)" counts the countries the world-falls rule uses.
+// Package 4 (SPEC §12.6.2): every §7 band is judged on the §7 set (seeds 1-6) and on the 230-run set (seeds 1-46 × the 5
+// patient zeros), with PASS/FAIL; the Sprinter tail (Brazil, day 730) is printed per seed on seeds 1-12 with the count of
+// seeds in its high mode (> 5% of Brazil's people left, the band's upper limit) and Brazil's collapse and fall days.
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -18,18 +21,35 @@ const QUICK = process.argv.includes("--quick");
 const NS = (n) => (QUICK ? 1 : n); // seeds per check
 const rule = (r) => (r.countriesReachedRule ?? r.countriesReached);
 const PZ = ["076", "356", "566", "276", "392"];
-console.log(`Personalities (seeds 1-${NS(6)} x`, PZ.join(","), ")");
-const t0 = performance.now();
-for (const id of ZSim.PRESET_ORDER) {
-  const rs = [];
-  for (const pz of PZ) for (let seed = 1; seed <= NS(6); seed++) rs.push(ZSim.runHeadless(world, P(id), seed, pz));
-  const fell = rs.filter((r) => r.outcome === "fell"), cont = rs.filter((r) => r.outcome === "contained"), surv = rs.filter((r) => r.outcome === "survived");
-  const nc = rs.filter((r) => r.outcome !== "contained");
-  console.log(`  ${id.padEnd(9)} fell ${pct(fell.length, rs.length).padStart(4)} contained ${pct(cont.length, rs.length).padStart(4)} survived ${pct(surv.length, rs.length).padStart(4)}` +
-    ` | medHL(all) ${med(rs.map((r) => r.humansLeftFrac)).toFixed(2)} medHL(non-cont) ${med(nc.map((r) => r.humansLeftFrac)).toFixed(2)}` +
-    ` | medFellDay ${med(fell.map((r) => r.endDay))} | medReached ${med(rs.map((r) => r.countriesReached))} (mapped ${med(rs.map(rule))})`);
-}
-console.log(`  (${(performance.now() - t0).toFixed(0)} ms for ${4 * PZ.length * NS(6)} runs)`);
+// SPEC §7 test 5 bands (the share and median definitions of test/sim.test.mjs)
+const BANDS = {
+  shambler: (s) => [["contained >= 10%", s.contained >= 0.10], ["fell <= 10%", s.fell <= 0.10], ["HL non-contained >= 0.65", s.hlnc >= 0.65]],
+  sprinter: (s) => [["fell >= 60%", s.fell >= 0.60], ["median fall day <= 220", s.fellDay <= 220]],
+  lurker: (s) => [["median mapped reached >= 120", s.reached >= 120], ["contained <= 25%", s.contained <= 0.25]],
+  revenant: (s) => [["fell >= 40%", s.fell >= 0.40], ["HL non-contained <= 0.5", s.hlnc <= 0.5]],
+};
+const personalities = (maxSeed, label) => {
+  console.log(`Personalities, ${label} (seeds 1-${maxSeed} x`, PZ.join(","), `: ${PZ.length * maxSeed} runs per strain)`);
+  const t0 = performance.now(), fails = [];
+  for (const id of ZSim.PRESET_ORDER) {
+    const rs = [];
+    for (const pz of PZ) for (let seed = 1; seed <= maxSeed; seed++) rs.push(ZSim.runHeadless(world, P(id), seed, pz));
+    const fell = rs.filter((r) => r.outcome === "fell"), cont = rs.filter((r) => r.outcome === "contained"), surv = rs.filter((r) => r.outcome === "survived");
+    const nc = rs.filter((r) => r.outcome !== "contained");
+    const st = { fell: fell.length / rs.length, contained: cont.length / rs.length, hlnc: med(nc.map((r) => r.humansLeftFrac)),
+      fellDay: med(fell.map((r) => r.endDay)), reached: med(rs.map(rule)) };
+    const bands = BANDS[id](st);
+    for (const [b, ok] of bands) if (!ok) fails.push(`${id} ${b}`);
+    console.log(`  ${id.padEnd(9)} fell ${pct(fell.length, rs.length).padStart(4)} contained ${pct(cont.length, rs.length).padStart(4)} survived ${pct(surv.length, rs.length).padStart(4)}` +
+      ` | medHL(all) ${med(rs.map((r) => r.humansLeftFrac)).toFixed(3)} medHL(non-cont) ${st.hlnc.toFixed(3)}` +
+      ` | medFellDay ${st.fellDay} | medReached ${med(rs.map((r) => r.countriesReached))} (mapped ${st.reached})` +
+      ` | regions overrun ${med(rs.map((r) => r.regionsOverrun ?? 0))}, fallen ${med(rs.map((r) => r.regionsFallen ?? 0))}` +
+      ` | bands ${bands.map(([b, ok]) => `${b} ${ok ? "PASS" : "FAIL"}`).join(", ")}`);
+  }
+  console.log(`  (${(performance.now() - t0).toFixed(0)} ms; ${fails.length ? `FAIL: ${fails.join("; ")}` : "every band passes"})`);
+};
+personalities(NS(6), "the §7 set");
+if (!QUICK) personalities(46, "the 230-run set (§7 set plus seeds 7-46)");
 
 // atto-zombies
 {
@@ -58,6 +78,21 @@ console.log(`  (${(performance.now() - t0).toFixed(0)} ms for ${4 * PZ.length * 
 {
   const c = (pz) => { let k = 0; for (let seed = 1; seed <= NS(20); seed++) if (ZSim.runHeadless(world, P("shambler"), seed, pz, { maxDays: 200 }).outcome === "contained") k++; return k; };
   console.log(`Origin (maxDays 200): Iceland contained ${c("352")}/${NS(20)}, Nigeria ${c("566")}/${NS(20)}`);
+}
+// the Sprinter tail (SPEC §12.6.1 thin margin 3): Brazil's people left at day 730 per seed, collapse and fall days, and the
+// number of seeds in the high mode (> 5%); the row's seeds are 1-6 (median, band 1-5%), the mode count uses seeds 1-12
+{
+  const bra = world.indexOf("076"), vals = [];
+  for (let seed = 1; seed <= NS(12); seed++) {
+    const s = ZSim.createSim(world, P("sprinter", { runOn: true }), seed, { history: false });
+    s.seedOutbreak("076", 5); s.runTo(730);
+    const st = s.state;
+    vals.push({ seed, share: (st.S[bra] + st.E1[bra] + st.E2[bra] + st.R[bra]) / world.pop0[bra], collapse: st.collapseDay[bra], fall: st.fallDay[bra] });
+  }
+  const m6 = med(vals.slice(0, 6).map((v) => v.share)), high = vals.filter((v) => v.share > 0.05).length;
+  console.log(`Tail (Sprinter from Brazil, day 730): median of seeds 1-${Math.min(6, vals.length)} ${(100 * m6).toFixed(2)}% (band 1-5%: ${m6 >= 0.01 && m6 <= 0.05 ? "PASS" : "FAIL"}); ` +
+    `high mode (> 5%) in ${high} of ${vals.length} seeds`);
+  console.log("  " + vals.map((v) => `s${v.seed} ${(100 * v.share).toFixed(2)}%${v.collapse >= 0 ? ` c${v.collapse}` : ""} f${v.fall}`).join(" | "));
 }
 // levers
 {

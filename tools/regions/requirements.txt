@@ -1,0 +1,6 @@
+# Python 3.12 (tools/regions/grid.py and build.py assert the minor version; byte-exact rebuilds need these exact pins)
+numpy==2.5.3
+scipy==1.18.1
+pyshp==3.1.6
+tifffile==2026.9.20
+imagecodecs==2026.8.16

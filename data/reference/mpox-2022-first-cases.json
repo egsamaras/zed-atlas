@@ -117,6 +117,73 @@
     "README.md"
    ],
    "note": "The final fixer had read the stored Step 5 held-out values (in the review brief and a listing of tools/realism-v5.json) before making any change. The changes came from the reviewers' issues and were fixed on their own evidence, before this measurement: data/sea.json BHS-USA now carries its operator's published 2023 count (167 a day each way) instead of the flat 2,000 stand-in (a provenance fix, SPEC §11.4.2); five unverified sea volumes gained estimate: true (no ZDATA change); src/sim.js seedOutbreak no longer leaves a planned announcement on an announced country or drives S negative (API only: with the old sea volume every non-perf harness row is identical). Then the rows were re-measured once, at 2026-10-08T19:43Z (tools/realism-v5.json) and 19:44Z (the ladder): SARS unchanged; mpox map and full sets unchanged; the Nigeria variant 0.560 -> 0.561. Nothing was chosen, tuned or changed because of a held-out row."
+  },
+  {
+   "stage": "package-4 design",
+   "date": "2026-10-09",
+   "configs": [],
+   "files": [
+    "tools/realism-v5.json"
+   ],
+   "note": "a text search printed only waves.pooled lines; no held-out value was seen"
+  },
+  {
+   "stage": "package-4 design: instrument origin rule",
+   "date": "2026-10-09",
+   "configs": [],
+   "files": [],
+   "note": "seed region pre-registered (SPEC §12.5.1): SARS in the region holding CHN-1180 (Guangdong), the Nigeria variant in region 0; fixed before any held-out measurement on the package-4 engine"
+  },
+  {
+   "stage": "package-4 Step 6: new engine",
+   "date": "2026-10-09",
+   "configs": [
+    "src/sim.js (ZSim.VERSION 4, sha256 64a781a9…, REG_WALK_KMD 23 after calibration) + ZDATA v5 from tools/zdata.mjs on the frozen data (data/regions.json sha256 540fbeba…), node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v6.json: heldout.sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull, mpoxNGA",
+    "node tools/realism.mjs --ladder --seeds 40 --json tools/heldout-ladder.json: the COVID, H1N1 and held-out rows at the stages v5, regions off, + regions (stages v5 and regions off agree on every row)"
+   ],
+   "files": [
+    "tools/realism-v6.json",
+    "tools/heldout-ladder.json"
+   ],
+   "note": "The first held-out measurement on the package-4 engine (SPEC §12.6.5, §12.11 step 6), made once at 2026-10-09T04:41Z (tools/realism-v6.json) and 04:42Z (the ladder), after the data and the calibration were frozen. The calibration (REG_WALK_KMD 20 -> 23, DEMO seed 441 -> 436) ran on the default metric list with every tool under tools/heldout-guard.mjs, compared only with tools/regions-v5.json; no held-out value was read or printed before this measurement (corrected at the final review: the pre-freeze npm test runs at 04:02Z and 04:32Z computed the 2-seed held-out rows in memory, through D-8e/H-4's runLadder({seeds: 2}), without printing them, as the standing \"Test suite (npm test)\" entry records). SARS seeded in the region holding CHN-1180 and the Nigeria variant in region 0, as pre-registered. Nothing was chosen, tuned or changed because of a held-out row."
+  },
+  {
+   "stage": "package-4 Step 8: README",
+   "date": "2026-10-09",
+   "configs": [
+    "node tools/realism.mjs --compare tools/realism-v5.json tools/realism-v6.json --heldout (two-stage paired intervals on the map sets; the only print of tools/realism-v5.json's held-out rows in package 4. Corrected at the final review: the design stage's text search over the file, logged above, printed only waves.pooled lines, and the page builds read the file through build.mjs while it was still the guide's scores file)"
+   ],
+   "files": [
+    "README.md",
+    "SPEC.md"
+   ],
+   "note": "Reported once in README.md (\"Results of realism package 4\") and SPEC §12.6.7, from tools/realism-v6.json and tools/heldout-ladder.json, after the calibration was frozen. Nothing was tuned, chosen or changed after the held-out rows were read."
+  },
+  {
+   "stage": "package-4 final review: verification",
+   "date": "2026-10-09",
+   "configs": [
+    "the built page's guide (window.ZREALISM), which shows the six held-out rows of tools/realism-v6.json",
+    "the calibration report handed to the reviewers and the final fixer, which quoted the stored v5 and v6 held-out rows (README.md \"Results of realism package 4\", SPEC §12.6.7)"
+   ],
+   "files": [],
+   "note": "Two verifiers checked the calibration and UI reports after Step 8: one re-ran the default metrics and the bands under tools/heldout-guard.mjs, the other checked the built page, its guide included, against tools/realism-v6.json. Both, and the final fixer, saw the stored held-out values in the reports. Nobody computed a held-out score at this stage, and none of the 14 issues raised concerns a held-out row."
+  },
+  {
+   "stage": "package-4 final review: fixes, Steps 6 and 8 repeated",
+   "date": "2026-10-09",
+   "configs": [
+    "node --import ./tools/heldout-guard.mjs tools/realism.mjs --seeds 40 (default list, no held-out row): every one of the 170 non-perf rows of the Step 6 file is unchanged; 32 of 34 rows with a target pass",
+    "node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v6.json: heldout.sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull, mpoxNGA",
+    "node tools/realism.mjs --ladder --seeds 40 --json tools/heldout-ladder.json (stages v5 and regions off agree on every row)"
+   ],
+   "files": [
+    "tools/realism-v6.json",
+    "tools/heldout-ladder.json",
+    "README.md",
+    "SPEC.md"
+   ],
+   "note": "The final fixer had read the stored Step 6 held-out values (in the review brief) before making any change. The changes came from the reviewers' issues and were made on their own evidence: region names take \"the\" in running text (tools/zdata.mjs THE_REGION_IDS, a 12th element of each ZDATA region row, world.rThe and ZSim.regionNameOf; event text only), the harness's holdout display and a new report row (regions.origins), and page and documentation fixes. No constant, preset value, data file, curation entry or mechanism changed, and the instrument origin rule was not revisited. Because the bytes of src/sim.js and of the ZDATA changed, the rows were measured again, once, between 2026-10-09T06:30Z and 06:33Z (tools/realism-v6.json, then the ladder): every held-out row is unchanged (SARS map 0.253, mpox map 0.601). Nothing was chosen, tuned or changed because of a held-out row."
   }
  ],
  "window": [

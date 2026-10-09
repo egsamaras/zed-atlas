@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// tools/realism.mjs: the realism harness (realism roadmap, packages 1 to 3). It gives before/after numbers for every
+// tools/realism.mjs: the realism harness (realism roadmap, packages 1 to 4). It gives before/after numbers for every
 // change to the engine or its data.
 //
 // Usage:
-//   node tools/realism.mjs [--engine <sim.js>] [--zdata <zdata.json>] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5]
+//   node tools/realism.mjs [--engine <sim.js>] [--zdata <zdata.json>] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6]
 //                          [--seeds 40] [--only covid,h1n1,...] [--heldout] [--json out.json]
 //   node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
 //   node tools/realism.mjs --compare before.json after.json [--heldout]
@@ -11,12 +11,24 @@
 // Default: the current engine (src/sim.js) with ZDATA built by tools/zdata.mjs. `--baseline` is shorthand for the
 // frozen pre-package-1 engine (tools/baseline-v2/sim.js + zdata.json), `--baseline-v3` for the engine as published
 // after package 1 (the "before" of package 2), `--baseline-v4` for the engine as published after package 2 (the
-// "before" of package 3) and `--baseline-v5` for the engine as published after package 3 (the "before" of the next).
+// "before" of package 3), `--baseline-v5` for the engine as published after package 3 (the "before" of package 4) and
+// `--baseline-v6` for the engine as published after package 4 (the "before" of the next package).
 // `--seeds N` sets the size of the arrival-order ensembles (40). A smaller N scales the other metrics' counts down in
 // proportion (at 40: borders 16 seeds, flights 24, detection, personalities, denial and sea 6 per patient zero, perf 5
-// repeats, tail 6 (Sprinter, and Revenant report only), waves 3 per patient zero, cordons 6, the US land-flow
-// diagnostic 6, sea reach 16, observe 20), for quick runs; the targets are meant for the full counts. The island rows
-// use fixed seed counts (10, 60 and 20), because they mirror SPEC §7 tests 6 and 7.
+// repeats and the page's 20 or 10 futures, tail 6 (Sprinter, and Revenant report only), waves 3 per patient zero,
+// cordons 6, the US land-flow diagnostic 6, sea reach 16, observe 20), for quick runs; the targets are meant for the
+// full counts. The island rows use fixed seed counts (10, 60 and 20), because they mirror SPEC §7 tests 6 and 7, and
+// the isolated instrument of the `regions` rows uses its fixed 5 seeds (SPEC §12.5.2).
+//
+// PACKAGE 4, REGIONS (SPEC §12.5). The `regions` metric runs the isolated instrument (every mapped country of 1M+
+// people alone: Sprinter, March, 5 bitten in region 0, seeds 1-5, to day 730, responses off and on; the split countries
+// again with {regions: false}) and gives the timing rows (the paired added delay within split countries, its slope on
+// log10(area) and its median; pooled cross-country slopes as report rows), the holdout rows (days between a big
+// country's first and last regional overrun) and two report rows (regions.world from the waves runs, regions.data,
+// data plumbing). TIMING_TARGET (decision D1, SPEC §12.5.3) selects which timing pair carries the ≥ 15 target. The
+// arrival-order instruments seed a split origin in the region holding the documented first-case unit (ORIGIN_UNITS,
+// the pre-registered rule of SPEC §12.5.1), read from data/regions.json. On an engine without regions (v5) the paired,
+// holdout, world and data rows print "n/a"; the pooled rows and waves.split use the countries the split rule names.
 //
 // HELD-OUT ROWS (SPEC §11.2.1). The SARS 2003 and mpox 2022 arrival-order rows (`heldout.*`) are reported, never
 // targeted: they have no PASS or FAIL and are not in the pass count. They are not in the default metric list
@@ -25,17 +37,18 @@
 // under tools/heldout-guard.mjs, which makes those files unreadable. Every computation of a held-out score is logged
 // in the reference files' `exposures`.
 //
-// `--ladder` prints the COVID, H1N1 and held-out rows on four stages: the v4 baseline, then the current engine with
-// {sea: false, denial: false, imports: false} ("+ small countries"), {denial: false, imports: false} ("+ sea routes")
-// and as it is ("+ announcements"). The arrival-order instrument has responses off, so stages 3 and 4 must agree; a
-// difference is a bug. With --json it writes {stages, generatedAt, frozen}, where `frozen` holds the sha256 of the data
-// files (dataHashes), of the ZDATA (zdataHash) and of src/sim.js.
+// `--ladder` prints the COVID, H1N1 and held-out rows on three stages (SPEC §12.5.6): the v5 baseline ("v5"), the
+// current engine with {regions: false} ("regions off") and as it is, with the origin rule ("+ regions"). Stages "v5"
+// and "regions off" must agree on every arrival row (identity); a difference is a bug. With --json it writes {stages,
+// generatedAt, frozen}, where `frozen` holds the sha256 of the data files (dataHashes), of the ZDATA (zdataHash) and of
+// src/sim.js.
 //
 // The harness is engine-agnostic: it uses only the public ZSim API (createWorld, createSim, seedOutbreak,
 // step/runTo, events, flights, state, hist, explain(key).T, runHeadless, PRESETS, DEFAULT_PARAMS, PARAM_META, DEMO),
 // so the same code measures the baselines and the current engine. Package-2 rows detect their engine feature
 // (SPEC §10.12, H: runOn, state.R, world.landShareE, sim.landFlowE, the cordons lever, sim.behaviour) and package-3 rows
-// theirs (SPEC §11.8: state.announceDay, world.seaFrom, world.point, the `denial` hook in DEFAULT_PARAMS); without a
+// theirs (SPEC §11.8: state.announceDay, world.seaFrom, world.point, the `denial` hook in DEFAULT_PARAMS) and package-4
+// rows theirs (SPEC §12.5: regions world.nR > 0, the `regions` and `intl` hooks in DEFAULT_PARAMS); without a
 // feature a row prints "n/a" and, where it has a target, its status is "n/a" (not counted as PASS or FAIL). Two
 // package-3 rows read documented private arrays when present (SPEC §11.15): sim._annAt (denial.flag, the planned
 // delays of denial.coverups) and sim._govDown (who left a collapsed state, sea.exodus). README.md ("Realism checks")
@@ -57,7 +70,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const REF_DIR = resolve(ROOT, "data/reference");
 export const METRICS = Object.freeze(["covid", "h1n1", "climate", "borders", "flights", "detection", "personalities", "demo", "perf",
-  "tail", "waves", "cordons", "behaviour", "denial", "sea", "islands", "micro", "observe"]);
+  "tail", "waves", "cordons", "behaviour", "denial", "sea", "islands", "micro", "observe", "regions"]);
 // Held-out metrics are never in the default list (SPEC §11.2.1).
 export const HELD_OUT_METRICS = Object.freeze(["heldout"]);
 export const ALL_METRICS = Object.freeze([...METRICS, ...HELD_OUT_METRICS]);
@@ -66,12 +79,25 @@ export const BASELINE_V3 = Object.freeze({ engine: "tools/baseline-v3/sim.js", z
 export const BASELINE_V4 = Object.freeze({ engine: "tools/baseline-v4/sim.js", zdata: "tools/baseline-v4/zdata.json" });
 // The engine as published after package 3 (the "before" of the next package; SPEC §11.13).
 export const BASELINE_V5 = Object.freeze({ engine: "tools/baseline-v5/sim.js", zdata: "tools/baseline-v5/zdata.json" });
+// The engine as published after package 4 (SPEC §12.11 step 9, §12.16): the engine and ZDATA tools/realism-v6.json measured.
+export const BASELINE_V6 = Object.freeze({ engine: "tools/baseline-v6/sim.js", zdata: "tools/baseline-v6/zdata.json" });
 export const BTS_FILE = "bts-border-crossings.json";
 export const HELD_OUT_FILES = Object.freeze({ sars: "sars-2003-first-onset.json", mpox: "mpox-2022-first-cases.json" });
-// The files whose hashes the ladder freezes (SPEC §11.8): the data the new engine reads and the four arrival references.
+// The files whose hashes the ladder freezes (SPEC §11.8, §12.5.6): the data the new engine reads (data/regions.json from
+// package 4 on) and the four arrival references.
 export const DATA_FILES = Object.freeze(["data/countries.json", "data/airports.json", "data/borders.json", "data/climate.json",
   "data/sea.json", "data/countries-110m.json", "data/reference/covid-first-cases.json", "data/reference/h1n1-first-cases.json",
-  `data/reference/${HELD_OUT_FILES.sars}`, `data/reference/${HELD_OUT_FILES.mpox}`]);
+  `data/reference/${HELD_OUT_FILES.sars}`, `data/reference/${HELD_OUT_FILES.mpox}`, "data/regions.json"]);
+export const REGIONS_FILE = "data/regions.json";
+// The documented first-case unit of each in-sample and held-out reference whose origin is a split country (SPEC §12.5.1,
+// pre-registered before any held-out measurement on the package-4 engine; never revisited). NE admin-1 `adm1_code`s.
+export const ORIGIN_UNITS = Object.freeze({ covid: "CHN-1807", h1n1: "MEX-2734", sars: "CHN-1180" });
+// Decision D1 (SPEC §12.5.3): which pair of timing rows carries the "≥ 15" target. "slope" (the pre-registered
+// definition; options b and c) is the default until the user decides; "step" is option (a).
+export const TIMING_TARGET = "slope";
+// SPEC §12.2.1: a country is split when mapped, inhabited and (area ≥ 1M km² and pop ≥ 1M) or pop ≥ 80M. The harness uses
+// the rule only on an engine without regions, to name the same 37 countries there (the engine splits what its data says).
+export const SPLIT_RULE = Object.freeze({ areaKm2: 1e6, minPop: 1e6, pop: 8e7 });
 const LONG_DAYS = 730; // the long night: tail, waves and behaviour runs go this far, past the outcome
 const HELD_OUT_TARGET = "HELD-OUT (report only)";
 
@@ -272,14 +298,16 @@ export async function loadEngine({ engine, zdata, root = ROOT } = {}) {
   return { ZSim, world, zdata: z, enginePath, zdataSrc, root };
 }
 
-function context(eng) {
+// The harness context of a loaded engine (loadEngine): lookups, feature flags, the split countries, caches.
+export function context(eng) {
   const { ZSim, world } = eng;
   const isoKey = new Map(world.countries.map((c) => [c.iso3, c.key]));
   const idxOfIso = (iso) => { const k = isoKey.get(iso); return k == null ? -1 : world.indexOf(k); };
   const P = (id, extra = {}) => ({ ...ZSim.DEFAULT_PARAMS, ...ZSim.PRESETS[id].params, ...extra });
   const isPoint = (i) => !!(world.point && world.point[i]);
   const ruleCount = typeof world.ruleCount === "number" ? world.ruleCount : world.inhabitedCount;
-  return { ...eng, isoKey, idxOfIso, P, isPoint, ruleCount, features: features(ZSim, world), cache: new Map(), instrumentExtra: {} };
+  return { ...eng, isoKey, idxOfIso, P, isPoint, ruleCount, features: features(ZSim, world), cache: new Map(), instrumentExtra: {},
+    split: splitInfo(world), origins: new Map(), warnings: [] };
 }
 const cached = (ctx, key, f) => { if (!ctx.cache.has(key)) ctx.cache.set(key, f()); return ctx.cache.get(key); };
 
@@ -298,6 +326,10 @@ function features(ZSim, world) {
     sea: !!world.seaFrom,
     point: !!world.point,
     hooks: "denial" in ZSim.DEFAULT_PARAMS,
+    // package 4 (SPEC §12.5): sub-national regions in this world, and the two hidden hooks
+    regions: world.nR > 0 && !!world.rFirst && !!probe.rstate,
+    regionsHook: "regions" in ZSim.DEFAULT_PARAMS,
+    intl: "intl" in ZSim.DEFAULT_PARAMS,
   };
 }
 
@@ -329,11 +361,13 @@ function runLong(ctx, params, seed, pz, { history = false, days = LONG_DAYS, see
 // A run stops once every inhabited country has been reached (every first day is then known), as before. With
 // {observe: true} (the `observe` metric: responses on) it runs to day 450 or the outcome and also returns detectDay and
 // announceDay (announceDay is null on an engine without announcements). ctx.instrumentExtra (the ladder's hooks) is
-// merged into the parameters.
-function instrument(ctx, { origin, month, seeds, responses = false, observe = false }) {
+// merged into the parameters. `unit` (ORIGIN_UNITS) is the reference's documented first-case unit: with regions on, a
+// split origin is seeded in the region holding it (originRegion, SPEC §12.5.1); without one, in region 0.
+function instrument(ctx, { origin, month, seeds, responses = false, observe = false, unit = null }) {
   const { ZSim, world, isoKey } = ctx;
   const extra = ctx.instrumentExtra || {};
-  const key = `instr|${origin}|${month}|${seeds}|${responses}|${observe}|${JSON.stringify(extra)}`;
+  const o = originRegion(ctx, origin, unit, { regions: extra.regions !== false });
+  const key = `instr|${origin}|${month}|${seeds}|${responses}|${observe}|${o.r}|${JSON.stringify(extra)}`;
   return cached(ctx, key, () => {
     const pzKey = isoKey.get(origin), pz = pzKey == null ? -1 : world.indexOf(pzKey);
     if (pz < 0 || !world.inhabited[pz]) return null;
@@ -343,7 +377,7 @@ function instrument(ctx, { origin, month, seeds, responses = false, observe = fa
     const first = [], det = [], ann = [];
     for (let s = 1; s <= seeds; s++) {
       const sim = ZSim.createSim(world, params, s, { history: false });
-      sim.seedOutbreak(pzKey, EPI_SEED_COUNT);
+      seedOrigin(sim, pzKey, EPI_SEED_COUNT, o);
       const fd = sim.state.firstDay;
       while (!sim.outcome && sim.day < EPI_DAYS) {
         if (!sim.step()) break;
@@ -360,6 +394,54 @@ function instrument(ctx, { origin, month, seeds, responses = false, observe = fa
     }
     return observe ? { first, det, ann } : first;
   });
+}
+
+// The instrument origins (SPEC §12.5.1). With regions on (world.nR > 0 and no {regions: false} in the run), a split origin
+// is seeded in the region of data/regions.json whose `units` hold `unit`, found in the world through its id
+// (world.rId) as the index within the country; without a unit (a reference that documents no sub-national place), in
+// region 0. With regions off, on an engine without regions or in a one-pool country, the country is seeded as before.
+// Returns {iso3, unit, region (index within the country), r (global region index; -1 = seed the country), name, status}
+// and records it in ctx.origins (the JSON's `instrumentOrigins`). A unit that cannot be resolved falls back to region 0
+// with a warning in ctx.warnings: on the package-4 engine and data that is a bug (R-2 puts each unit in one region).
+function regionsFile(ctx) {
+  if (ctx.regionsFile === undefined) {
+    try { ctx.regionsFile = JSON.parse(readFileSync(resolve(ctx.root || ROOT, REGIONS_FILE), "utf8")); } catch { ctx.regionsFile = null; }
+  }
+  return ctx.regionsFile;
+}
+export function originRegion(ctx, origin, unit = null, { regions = true } = {}) {
+  const { world } = ctx;
+  const i = ctx.idxOfIso(origin);
+  const out = { iso3: origin, unit: unit || null, region: 0, r: -1, name: null, status: "one pool" };
+  const done = (o) => {
+    const k = `${origin}|${o.unit}|${regions}`;
+    if (!ctx.origins.has(k)) {
+      ctx.origins.set(k, o);
+      if (/^unresolved/.test(o.status)) ctx.warnings.push(`origin rule: ${origin} ${o.unit}: ${o.status}`);
+    }
+    return o;
+  };
+  if (i < 0) return done({ ...out, status: "not in the engine" });
+  if (!(world.nR > 0) || !world.rFirst) return done({ ...out, status: "no regions" });
+  const a = world.rFirst[i], b = world.rFirst[i + 1];
+  if (b - a < 2) return done(out);
+  if (regions === false) return done({ ...out, status: "regions off" });
+  const nameOf = (r) => (world.rName ? String(world.rName[r]) : `region ${r - a}`);
+  const zero = { ...out, region: 0, r: a, name: nameOf(a) };
+  if (!unit) return done({ ...zero, status: "region 0 (no documented unit)" });
+  const data = regionsFile(ctx);
+  const rows = data && Array.isArray(data.regions)
+    ? data.regions.filter((x) => x && x.iso3 === origin && Array.isArray(x.units) && x.units.includes(unit)) : [];
+  if (rows.length !== 1) return done({ ...zero, status: `unresolved: ${unit} is in ${rows.length} regions of ${REGIONS_FILE}; region 0` });
+  let r = -1;
+  if (world.rId) for (let q = a; q < b; q++) if (String(world.rId[q]) === String(rows[0].id)) { r = q; break; }
+  if (r < 0) return done({ ...zero, status: `unresolved: region ${rows[0].id} is not a region of ${origin} in this world; region 0` });
+  return done({ ...out, region: r - a, r, name: nameOf(r), status: `the region holding ${unit}` });
+}
+// Seeds an instrument run: {region} only for a split origin with regions on (o.r ≥ 0), else exactly as before.
+function seedOrigin(sim, key, count, o) {
+  if (o && o.r >= 0) sim.seedOutbreak(key, count, { region: o.region });
+  else sim.seedOutbreak(key, count);
 }
 
 // The scored countries of an arrival-order row, without simulating anything (SPEC §11.2.5).
@@ -439,9 +521,9 @@ const scoreSummary = (s) => (s ? { set: s.set, n: s.n, seeds: s.seeds, rho: rnd(
 
 // COVID-19 and H1N1 (in-sample): the map set (the package-1 rows, unchanged on v4), the full set, the naive baselines,
 // and the package-1 extras on the map set.
-function arrivalOrder(ctx, ref, { origin, month, seeds }) {
+function arrivalOrder(ctx, ref, { origin, month, seeds, unit = null }) {
   const { world, isPoint } = ctx;
-  const runs = instrument(ctx, { origin, month, seeds });
+  const runs = instrument(ctx, { origin, month, seeds, unit });
   const map = scoreArrival(ctx, runs, ref, { set: "map" }), full = scoreArrival(ctx, runs, ref, { set: "full" });
   const { keys, real, simSeeds, sim: meanDay } = map;
   const medDay = keys.map((_, c) => median(simSeeds.map((row) => row[c])));
@@ -475,11 +557,14 @@ function arrivalOrder(ctx, ref, { origin, month, seeds }) {
 
 // Held-out rows (SPEC §11.2): SARS 2003 and mpox 2022, each on the map and full sets, plus a sensitivity variant
 // (SARS seeded in Hong Kong, February 2003, full set without CHN and HKG; mpox seeded in Nigeria, March 2022, full set).
+// Origins under the pre-registered rule of SPEC §12.5.1: SARS in the region holding Guangdong (ORIGIN_UNITS.sars), the
+// Hong Kong and United Kingdom origins one pool, the Nigeria variant in region 0 (no documented place).
 function heldoutRows(ctx, held, seeds) {
   const one = (ref, vid, set) => {
     const v = vid ? ref.variants.find((x) => x.id === vid) : null;
     const r = v ? { ...ref, origin: v.origin, t0: v.t0 } : ref;
-    const runs = instrument(ctx, { origin: r.origin, month: v ? v.month : ref.month, seeds });
+    const unit = !v && ref === held.sars ? ORIGIN_UNITS.sars : null;
+    const runs = instrument(ctx, { origin: r.origin, month: v ? v.month : ref.month, seeds, unit });
     if (!runs) return { na: `n/a (the engine has no ${r.origin === "HKG" ? "Hong Kong" : r.origin} to seed)` };
     return scoreArrival(ctx, runs, r, { set, exclude: v && v.exclude ? v.exclude : [] });
   };
@@ -803,8 +888,9 @@ function personalities(ctx, seedsPer) {
 }
 
 // ------------------------------------------------------------------ 8. demo
-// The first frame's "countries reached" counts mapped countries (SPEC §11.5.8; every country on v4); regions and
-// detections count every country. Fallen by day 120 is given as all · mapped (the target, ≥ 6, applies to all).
+// The first frame's "countries reached" counts mapped countries (SPEC §11.5.8; every country on v4); continents
+// (world.region, the UN regions) and detections count every country. Fallen by day 120 is given as all · mapped (the
+// target, ≥ 6, applies to all).
 function demo(ctx) {
   const { ZSim, world, P, isPoint } = ctx;
   const D = ZSim.DEMO;
@@ -833,7 +919,11 @@ function demo(ctx) {
 }
 
 // ------------------------------------------------------------------ 9. perf
-function perf(ctx, reps) {
+// Per strain: ms for createSim, seeding and 730 steps with full history from Brazil, median of `reps`. Package 4 adds the
+// Odds panel's futures (SPEC §12.5.5, §12.9): from Brazil, one thread, runHeadless with seeds 1…K, K = 10 on an engine
+// with regions and 20 without (as the page runs them); per strain the total ms after one warm-up run (seed 999), and
+// the slowest strain's total. A quick run (`futures` < K) measures that many and scales the total to K (an estimate).
+function perf(ctx, reps, futuresN = null) {
   const { ZSim, world, P } = ctx;
   const one = (id) => {
     const t0 = performance.now();
@@ -849,6 +939,18 @@ function perf(ctx, reps) {
     for (let k = 0; k < reps; k++) { const [t, d] = one(id); ts.push(t); days = d; }
     out[id] = { ms: rnd(median(ts), 1), days, reps };
   }
+  const K = world.nR > 0 ? 10 : 20, k = Math.max(1, Math.min(K, futuresN == null ? K : futuresN(K)));
+  const fut = { futures: K, measured: k, patientZero: "BRA", presets: {} };
+  for (const id of ZSim.PRESET_ORDER) {
+    ZSim.runHeadless(world, P(id), 999, "076"); // warm-up
+    const t0 = performance.now();
+    for (let s = 1; s <= k; s++) ZSim.runHeadless(world, P(id), s, "076");
+    const ms = performance.now() - t0;
+    fut.presets[id] = { ms: rnd(ms * K / k, 0), measuredMs: rnd(ms, 0) };
+  }
+  const slow = ZSim.PRESET_ORDER.reduce((a, b) => (fut.presets[b].ms > fut.presets[a].ms ? b : a));
+  fut.slowest = slow; fut.ms = fut.presets[slow].ms;
+  out.futures = fut;
   return out;
 }
 
@@ -967,13 +1069,17 @@ export function waveStats(z, T, pop0) {
 // gives both views (as played: T = E; long night: T = 730) and, on an engine with sim.behaviour, the behaviour numbers
 // (as played): the median learning factor at day E over the countries reached by then, and the largest fear F over
 // countries and days ≤ E.
-function longRuns(ctx, seedsPer, { waves: doWaves = true } = {}) {
+function longRuns(ctx, seedsPer, { waves: doWaves = true, regions: doRegions = false } = {}) {
   const { ZSim, world, features: f } = ctx;
-  const n = world.n, z = new Float64Array(LONG_DAYS + 1);
+  const n = world.n, z = new Float64Array(LONG_DAYS + 1), split = ctx.split.split;
+  // regions.world (SPEC §12.5.5): the split countries of 2M km² or more, on an engine with regions
+  const big = [];
+  if (doRegions && f.regions) for (let i = 0; i < n; i++) if (engineSplit(ctx, i) && +world.countries[i].areaKm2 >= 2e6) big.push(i);
+  const view0 = () => ({ epidemics: 0, waves: 0, countries: new Map(), widths: [], split: { epidemics: 0, waves: 0 }, onePool: { epidemics: 0, waves: 0 } });
   const presets = {};
   for (const id of ZSim.PRESET_ORDER) {
-    const acc = { runs: 0, endDays: [], played: { epidemics: 0, waves: 0, countries: new Map(), widths: [] },
-      night: { epidemics: 0, waves: 0, countries: new Map(), widths: [] }, learn: [], peakF: [] };
+    const acc = { runs: 0, endDays: [], played: view0(), night: view0(), learn: [], peakF: [],
+      world: big.length ? { played: holdAcc(), night: holdAcc() } : null };
     for (const pz of PZ5) for (let s = 1; s <= seedsPer; s++) {
       let peakF = 0, learnE = NaN;
       const onDay = f.behaviour ? (sim, played) => {
@@ -986,9 +1092,10 @@ function longRuns(ctx, seedsPer, { waves: doWaves = true } = {}) {
         for (let i = 0; i < n; i++) if (world.inhabited[i] && st.firstDay[i] >= 0) L.push(sim.behaviour.learn[i]);
         learnE = median(L);
       } : null;
-      const { sim, E } = runLong(ctx, ctx.P(id), s, pz, { history: doWaves, onDay, onEnd });
+      const { sim, E } = runLong(ctx, ctx.P(id), s, pz, { history: doWaves || big.length > 0, onDay, onEnd });
       acc.runs++; acc.endDays.push(E);
       if (f.behaviour) { acc.learn.push(learnE); acc.peakF.push(peakF); }
+      if (acc.world && sim.hist && sim.hist.rO) worldHoldout(ctx, sim, E, big, acc.world);
       if (!doWaves) continue;
       const H = sim.hist, fd = sim.state.firstDay;
       for (let i = 0; i < n; i++) {
@@ -1000,7 +1107,9 @@ function longRuns(ctx, seedsPer, { waves: doWaves = true } = {}) {
           const w = waveStats(z, T, world.pop0[i]), a = acc[view];
           if (!w.epidemic) continue;
           a.epidemics++; a.widths.push(w.width);
-          if (w.wave) { a.waves++; a.countries.set(iso, (a.countries.get(iso) || 0) + 1); }
+          const g = split[i] ? a.split : a.onePool;
+          g.epidemics++;
+          if (w.wave) { a.waves++; g.waves++; a.countries.set(iso, (a.countries.get(iso) || 0) + 1); }
         }
       }
     }
@@ -1008,17 +1117,24 @@ function longRuns(ctx, seedsPer, { waves: doWaves = true } = {}) {
   }
   return presets;
 }
-function wavesOf(runs, seedsPer) {
+function wavesOf(runs, seedsPer, splitBy = "rule") {
   const view = (a) => ({ epidemics: a.epidemics, waves: a.waves, share: a.epidemics ? a.waves / a.epidemics : NaN,
     countries: [...a.countries.entries()].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1)).map((x) => x[0]),
-    width: median(a.widths) });
+    width: median(a.widths), split: { ...a.split }, onePool: { ...a.onePool } });
   const out = { seedsPer, patientZeros: PZ5, presets: {} };
   let ep = 0, wv = 0;
+  const sp = { epidemics: 0, waves: 0 }, op = { epidemics: 0, waves: 0 };
   for (const [id, a] of Object.entries(runs)) {
     out.presets[id] = { runs: a.runs, outcomeDay: median(a.endDays), played: view(a.played), night: view(a.night) };
     ep += a.played.epidemics; wv += a.played.waves;
+    sp.epidemics += a.played.split.epidemics; sp.waves += a.played.split.waves;
+    op.epidemics += a.played.onePool.epidemics; op.waves += a.played.onePool.waves;
   }
   out.pooled = { epidemics: ep, waves: wv, share: ep ? wv / ep : NaN };
+  // SPEC §12.5.5 waves.split: as played, all strains, split countries against one-pool countries (on an engine without
+  // regions, the countries the split rule names)
+  out.split = { by: splitBy, split: { ...sp, share: sp.epidemics ? sp.waves / sp.epidemics : NaN },
+    onePool: { ...op, share: op.epidemics ? op.waves / op.epidemics : NaN } };
   return out;
 }
 function behaviourOf(ctx, runs, seedsPer) {
@@ -1256,7 +1372,7 @@ function micro(ctx, covidRef, seeds, tailSeeds) {
     inhabitedCount: world.inhabitedCount, points: nPoint } : null;
   let ranks = null;
   if (f.point) {
-    const runs = instrument(ctx, { origin: "CHN", month: 12, seeds });
+    const runs = instrument(ctx, { origin: "CHN", month: 12, seeds, unit: ORIGIN_UNITS.covid });
     const full = scoreArrival(ctx, runs, covidRef, { set: "full", ci: false });
     const rs = rank(full.sim), rr = rank(full.real);
     ranks = { n: full.n, countries: MICRO_RANKS.map((iso) => {
@@ -1278,13 +1394,393 @@ function micro(ctx, covidRef, seeds, tailSeeds) {
 function observe(ctx, refs, seeds) {
   const out = { seeds, available: ctx.features.announce };
   for (const [name, ref, origin, month] of [["covid", refs.covid, "CHN", 12], ["h1n1", refs.h1n1, "MEX", 4]]) {
-    const r = instrument(ctx, { origin, month, seeds, responses: true, observe: true });
+    const r = instrument(ctx, { origin, month, seeds, responses: true, observe: true, unit: ORIGIN_UNITS[name] });
     const annRuns = r.ann.map((a, k) => (a ? a.map((d, i) => (d >= 0 ? d : r.det[k][i])) : r.det[k]));
     const one = (runs) => scoreArrival(ctx, runs, ref, { set: "map", ci: false });
     const A = one(r.first), D = one(r.det), N = one(annRuns);
     out[name] = { n: A.n, arrival: rnd(A.rho), detection: rnd(D.rho), announcement: rnd(N.rho) };
   }
   return out;
+}
+
+// ------------------------------------------------------------------ 19. regions (package 4, SPEC §12.5)
+const ISO_DAYS = 730, ISO_CENS = ISO_DAYS + 1, ISO_SEEDS = 5;
+const TIMING_MIN = 15, HOLDOUT_MIN = 120;
+const DETAIL_ISO = ["CHN", "IND", "USA", "RUS", "BRA", "NLD"]; // regions.timingDetail's countries (SPEC §12.5.2)
+const overrunShare = (ZSim) => (ZSim.CONSTANTS && Number.isFinite(ZSim.CONSTANTS.REG_OVERRUN) ? ZSim.CONSTANTS.REG_OVERRUN : 0.5);
+// Is country i split into regions in this world (two or more)? Engines without regions: never.
+const engineSplit = (ctx, i) => !!(ctx.world.nR > 0 && ctx.world.rFirst && ctx.world.rFirst[i + 1] - ctx.world.rFirst[i] >= 2);
+
+// The split countries: the engine's (two or more regions) when the world has regions, else the countries the split rule
+// of SPEC §12.2.1 names (mapped, inhabited, area ≥ 1M km² and pop ≥ 1M, or pop ≥ 80M: 37 on the v5 data), so the
+// pooled rows and waves.split measure the same countries on v5. {split: Uint8Array(n), by: "engine" | "rule", count}.
+export function splitInfo(world) {
+  const n = world.n, split = new Uint8Array(n), engine = world.nR > 0 && !!world.rFirst;
+  for (let i = 0; i < n; i++) {
+    if (engine) { if (world.rFirst[i + 1] - world.rFirst[i] >= 2) split[i] = 1; continue; }
+    if (!world.inhabited[i] || (world.point && world.point[i])) continue;
+    const a = +world.countries[i].areaKm2 || 0, p = world.pop0[i];
+    if ((a >= SPLIT_RULE.areaKm2 && p >= SPLIT_RULE.minPop) || p >= SPLIT_RULE.pop) split[i] = 1;
+  }
+  return { split, by: engine ? "engine" : "rule", count: split.reduce((t, x) => t + x, 0) };
+}
+
+// The isolated instrument (SPEC §12.5.2): every mapped (not point), inhabited country with pop0 ≥ 1e6, alone.
+function isoCountries(ctx) {
+  const { world, isPoint } = ctx, out = [];
+  for (let i = 0; i < world.n; i++) if (world.inhabited[i] && !isPoint(i) && world.pop0[i] >= 1e6) out.push(i);
+  return out;
+}
+// One country's runs: Sprinter preset values, startMonth 3, runOn, maxDays 730, international movement off ({intl:
+// false}, or {travel: false} on an engine without the hook, the same thing on a one-pool engine), responses off or on,
+// no history, 5 bitten in region 0, seeds 1…S. Each run steps until day 730, or until its national half-loss day and
+// every region's overrun day are known (nothing later changes them). Half-loss: the first day with S+E1+E2+R <
+// 0.5·pop0 (national; R = 0 without hiders), 731 if none. Overrun of region r (split countries, regions on): the first
+// day with S_r+E1_r+E2_r < REG_OVERRUN·pop0_r, -1 if none.
+function isoCountry(ctx, i, { responses, seeds, regions }) {
+  return cached(ctx, `iso1|${i}|${responses}|${seeds}|${regions}`, () => {
+    const { ZSim, world, features: f } = ctx;
+    const c = world.countries[i], p0 = world.pop0[i];
+    const reg = regions !== false && f.regions && engineSplit(ctx, i);
+    const a = reg ? world.rFirst[i] : 0, m = reg ? world.rFirst[i + 1] - a : 0;
+    const thr = overrunShare(ZSim), rPop0 = world.rPop0;
+    const params = { ...ZSim.DEFAULT_PARAMS, ...ZSim.PRESETS.sprinter.params, startMonth: 3, maxDays: ISO_DAYS, responses,
+      ...(f.runOn ? { runOn: true } : {}), ...(f.intl ? { intl: false } : { travel: false }), ...(regions === false ? { regions: false } : {}) };
+    const half = [], over = reg ? [] : null;
+    for (let s = 1; s <= seeds; s++) {
+      const sim = ZSim.createSim(world, params, s, { history: false });
+      sim.seedOutbreak(c.key, 5);
+      if (!f.runOn) sim._finish = () => {}; // older engines: the test-only shim (file header) keeps the run going
+      const st = sim.state, R = st.R, rs = reg ? sim.rstate : null;
+      const ov = reg ? new Array(m).fill(-1) : null;
+      let hd = ISO_CENS, left = m;
+      while (sim.day < ISO_DAYS) {
+        if (!sim.step()) break;
+        if (hd === ISO_CENS && st.S[i] + st.E1[i] + st.E2[i] + (R ? R[i] : 0) < 0.5 * p0) hd = sim.day;
+        if (left) {
+          for (let k = 0; k < m; k++) {
+            if (ov[k] >= 0) continue;
+            const r = a + k;
+            if (rs.S[r] + rs.E1[r] + rs.E2[r] < thr * rPop0[r]) { ov[k] = sim.day; left--; }
+          }
+        }
+        if (hd !== ISO_CENS && left === 0) break;
+      }
+      half.push(hd);
+      if (reg) over.push(ov);
+    }
+    return { key: c.key, iso3: c.iso3, area: +c.areaKm2, pop: p0, split: !!ctx.split.split[i], half, over,
+      regPop: reg ? Array.from(rPop0.subarray(a, a + m)) : null };
+  });
+}
+// SPEC §12.15: [{key, iso3, area, pop, split, half: [S], over: [[overrun day per region, -1 none] per seed] | null,
+// regPop: [people per region] | null}] in the world's country order. With {regions: false} (the paired runs): null on
+// an engine without the `regions` hook; a one-pool country reuses its regions-on runs (identical by P4-0).
+export function isolatedRuns(ctx, { responses = false, seeds = ISO_SEEDS, regions = true } = {}) {
+  if (regions === false && !ctx.features.regionsHook) return null;
+  return isoCountries(ctx).map((i) => isoCountry(ctx, i, { responses, seeds,
+    regions: regions === false && !engineSplit(ctx, i) ? true : regions }));
+}
+
+// A country's value: the median of its runs' half-loss days (the 3rd smallest of 5; the lower middle for an even count).
+export const countryValue = (half) => { const v = [...half].sort((a, b) => a - b); return v[(v.length - 1) >> 1]; };
+// Theil–Sen: the median of the pairwise slopes over the pairs with distinct x (an even count takes the mean of the two
+// middle values). pts: [[x, y]]. NaN with no such pair.
+export function theilSen(pts) {
+  const s = [];
+  for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) {
+    if (pts[b][0] !== pts[a][0]) s.push((pts[b][1] - pts[a][1]) / (pts[b][0] - pts[a][0]));
+  }
+  return s.length ? median(s) : NaN;
+}
+// Ordinary least squares slope of y on x. NaN with fewer than 2 points or no spread in x.
+export function olsSlope(pts) {
+  const n = pts.length;
+  if (n < 2) return NaN;
+  let mx = 0, my = 0;
+  for (const [x, y] of pts) { mx += x; my += y; }
+  mx /= n; my /= n;
+  let sxy = 0, sxx = 0;
+  for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; }
+  return sxx > 0 ? sxy / sxx : NaN;
+}
+// OLS of y on x and a 0/1 indicator s: y = a + slope·x + step·s. pts: [[x, y, s]]. NaNs when the design is singular
+// (s constant, or too few points).
+export function olsSplit(pts) {
+  const n = pts.length;
+  if (n < 3) return { slope: NaN, step: NaN };
+  let mx = 0, my = 0, ms = 0;
+  for (const [x, y, s] of pts) { mx += x; my += y; ms += s; }
+  mx /= n; my /= n; ms /= n;
+  let sxx = 0, sss = 0, sxs = 0, sxy = 0, ssy = 0;
+  for (const [x, y, s] of pts) {
+    const dx = x - mx, dy = y - my, ds = s - ms;
+    sxx += dx * dx; sss += ds * ds; sxs += dx * ds; sxy += dx * dy; ssy += ds * dy;
+  }
+  const det = sxx * sss - sxs * sxs;
+  if (!(Math.abs(det) > 1e-12 * Math.max(1, sxx * sss))) return { slope: NaN, step: NaN };
+  return { slope: (sxy * sss - ssy * sxs) / det, step: (ssy * sxx - sxy * sxs) / det };
+}
+// 90% interval of a statistic over country resamples (SPEC §12.5.2): B resamples of the items with replacement, drawn
+// with mulberry32(seed) (index = floor(u·n)), the statistic recomputed on each (non-finite results dropped), and the
+// 5th and 95th percentiles (R type 7).
+export function bootstrapStat(items, stat, { B = 1000, seed = 1 } = {}) {
+  const n = items.length, rng = mulberry32(seed), out = [];
+  if (!n) return [NaN, NaN];
+  const sample = new Array(n);
+  for (let b = 0; b < B; b++) {
+    for (let k = 0; k < n; k++) sample[k] = items[Math.floor(rng() * n)];
+    const v = stat(sample);
+    if (Number.isFinite(v)) out.push(v);
+  }
+  return [quantile(out, 0.05), quantile(out, 0.95)];
+}
+
+// The timing statistics (SPEC §12.5.2) of one response set. `runs`: isolatedRuns with regions on; `pairedRuns`: the
+// same with {regions: false} (null on an engine without the hook). A country's value v is countryValue(half); it is
+// censored when v = 731.
+//  paired (split countries with a paired run): Δ = v(regions on) − v(regions: false), defined when both are uncensored;
+//    theilSen of Δ on log10(area) [ci90], n, censored (iso3 of the split countries censored in either), step (median Δ)
+//    [stepCi90], ge15 (countries with Δ ≥ 15), theilSenBig (countries of 1M km² or more), and the points;
+//  pooled (every country, a cross-country association, not growth with area): OLS of v on log10(area) over the
+//    uncensored [olsCi90]; theilSen; split: OLS with a split indicator {slope, step}; theilSen731 (censored at 731);
+//    without80M (without the split countries under 1M km², split by the 80M rule): {ols, theilSen}; regionsFalse: the
+//    OLS with the split countries' paired values (null without paired runs).
+export function timingStats(runs, pairedRuns = null, { B = 1000, seed = 1 } = {}) {
+  const x = (r) => Math.log10(r.area);
+  const P = pairedRuns ? new Map(pairedRuns.map((r) => [r.key, r])) : null;
+  const pts = [], censored = [], censoredOn = [], censoredOff = [];
+  let splitN = 0;
+  for (const r of runs) {
+    if (!r.split || !P || !P.has(r.key)) continue;
+    splitN++;
+    const on = countryValue(r.half), off = countryValue(P.get(r.key).half);
+    if (on > ISO_DAYS) censoredOn.push(r.iso3);
+    if (off > ISO_DAYS) censoredOff.push(r.iso3);
+    if (on <= ISO_DAYS && off <= ISO_DAYS) pts.push({ iso3: r.iso3, area: r.area, x: x(r), on, off, delta: on - off });
+    else censored.push(r.iso3);
+  }
+  const ts = (s) => theilSen(s.map((p) => [p.x, p.delta])), med = (s) => median(s.map((p) => p.delta));
+  const big = pts.filter((p) => p.area >= 1e6);
+  const paired = {
+    available: splitN > 0, theilSen: ts(pts), ci90: bootstrapStat(pts, ts, { B, seed }), n: pts.length, censored,
+    step: med(pts), stepCi90: bootstrapStat(pts, med, { B, seed }), ge15: pts.filter((p) => p.delta >= TIMING_MIN).length,
+    theilSenBig: ts(big), nBig: big.length, splitCountries: splitN, censoredOn, censoredOff, points: pts,
+  };
+  const all = runs.map((r) => ({ iso3: r.iso3, area: r.area, x: x(r), v: countryValue(r.half), s: r.split ? 1 : 0 }));
+  const unc = all.filter((p) => p.v <= ISO_DAYS);
+  const ols = (s) => olsSlope(s.map((p) => [p.x, p.v]));
+  const tsv = (s) => theilSen(s.map((p) => [p.x, p.v]));
+  const w8 = unc.filter((p) => !(p.s && p.area < 1e6));
+  let regionsFalse = null;
+  if (P) {
+    const alt = runs.map((r) => ({ x: x(r), v: r.split && P.has(r.key) ? countryValue(P.get(r.key).half) : countryValue(r.half) }))
+      .filter((p) => p.v <= ISO_DAYS);
+    regionsFalse = { ols: ols(alt), n: alt.length };
+  }
+  const pooled = {
+    n: unc.length, countries: all.length, ols: ols(unc), olsCi90: bootstrapStat(unc, ols, { B, seed }), theilSen: tsv(unc),
+    split: olsSplit(unc.map((p) => [p.x, p.v, p.s])), theilSen731: tsv(all.map((p) => ({ ...p, v: Math.min(ISO_CENS, p.v) }))),
+    without80M: { ols: ols(w8), theilSen: tsv(w8), n: w8.length, excluded: all.filter((p) => p.s && p.area < 1e6).map((p) => p.iso3) },
+    regionsFalse, censored: all.filter((p) => p.v > ISO_DAYS).map((p) => p.iso3),
+    censoredSplit: all.filter((p) => p.s && p.v > ISO_DAYS).map((p) => p.iso3),
+  };
+  return { paired, pooled };
+}
+
+// One holdout measurement (SPEC §12.5.4) of one run of a split country, over days 0…T: over (overrun day per region, -1
+// none; a day after T counts as none), regPop (people per region), pop (the country's people), half (its half-loss day,
+// 731 none). Runs with no overrun region by T: {skip: "noOverrun"}; with one but no national half-loss by T (with
+// needHalf): {skip: "censored"}. Otherwise F1 = the first overrun day of any region; Last = the latest overrun day among
+// the regions of ≥ minRegionPop people, T for one never overrun; H = Last − F1; standing = the share of the country's
+// people in regions not overrun at F1 + 120 (overrun after that day, or never); never = true when some region of
+// ≥ minRegionPop people is never overrun by T, so that Last is the day-T sentinel rather than an overrun day.
+export function holdoutOne(over, regPop, pop, half, { T = ISO_DAYS, minRegionPop = 1e5, needHalf = true } = {}) {
+  const day = (d) => (d >= 0 && d <= T ? d : -1);
+  let F1 = Infinity;
+  for (const d0 of over) { const d = day(d0); if (d >= 0 && d < F1) F1 = d; }
+  if (F1 === Infinity) return { skip: "noOverrun" };
+  if (needHalf && !(half >= 0 && half <= T)) return { skip: "censored" };
+  let last = -Infinity, standing = 0, never = false;
+  for (let k = 0; k < over.length; k++) {
+    const d = day(over[k]);
+    if (regPop[k] >= minRegionPop) { last = Math.max(last, d < 0 ? T : d); if (d < 0) never = true; }
+    if (d < 0 || d > F1 + 120) standing += regPop[k];
+  }
+  if (last === -Infinity) return { skip: "noRegion" };
+  return { H: last - F1, F1, last, standing: standing / pop, never };
+}
+// Holdout accumulators: per measurement {H, standing, never} or a skip, tallied over runs and by country. Hall holds
+// the H of the runs in which every region of ≥ minRegionPop people is overrun (no day-T sentinel).
+const holdAcc = () => ({ H: [], Hall: [], stand: [], never: 0, censored: 0, noOverrun: 0, noRegion: 0, by: {}, standBy: {},
+  neverBy: {}, censoredBy: {}, noOverrunBy: {} });
+function holdAdd(acc, iso, o) {
+  if (o.skip) {
+    acc[o.skip] = (acc[o.skip] || 0) + 1;
+    if (o.skip === "censored") acc.censoredBy[iso] = (acc.censoredBy[iso] || 0) + 1;
+    if (o.skip === "noOverrun") acc.noOverrunBy[iso] = (acc.noOverrunBy[iso] || 0) + 1;
+    return;
+  }
+  acc.H.push(o.H); acc.stand.push(o.standing);
+  (acc.by[iso] ||= []).push(o.H); (acc.standBy[iso] ||= []).push(o.standing);
+  if (o.never) { acc.never++; acc.neverBy[iso] = (acc.neverBy[iso] || 0) + 1; } else acc.Hall.push(o.H);
+}
+function holdSummary(acc) {
+  const countries = [...new Set([...Object.keys(acc.by), ...Object.keys(acc.censoredBy), ...Object.keys(acc.noOverrunBy)])].sort();
+  const byCountry = Object.fromEntries(countries.map((c) => [c, { median: acc.by[c] ? median(acc.by[c]) : null,
+    n: acc.by[c] ? acc.by[c].length : 0, never: acc.neverBy[c] || 0, censored: acc.censoredBy[c] || 0, noOverrun: acc.noOverrunBy[c] || 0 }]));
+  return {
+    median: median(acc.H), n: acc.H.length, ge120: acc.H.filter((h) => h >= HOLDOUT_MIN).length,
+    // the runs whose last region of 100,000+ people is never overrun (Last = the day-T sentinel), and the median over
+    // the runs in which every such region is overrun
+    never: acc.never, neverBy: { ...acc.neverBy },
+    allOverrun: { median: acc.Hall.length ? median(acc.Hall) : null, n: acc.Hall.length, ge120: acc.Hall.filter((h) => h >= HOLDOUT_MIN).length },
+    censored: acc.censored, noOverrun: acc.noOverrun, censoredBy: { ...acc.censoredBy }, noOverrunBy: { ...acc.noOverrunBy },
+    byCountry, standing120: { median: median(acc.stand), byCountry: Object.fromEntries(Object.entries(acc.standBy).map(([c, v]) => [c, median(v)])) },
+    H: acc.H,
+  };
+}
+// SPEC §12.15: the holdout over isolatedRuns, split countries with area ≥ minArea, every run (seed) as one measurement.
+// {median, n, ge120, censored, noOverrun, byCountry: {iso3: {median, n, censored, noOverrun}}, standing120: {median,
+// byCountry}} (plus the H values and the iso3 counts behind `censored` and `noOverrun`).
+export function holdoutStats(runs, { minArea = 2e6, minRegionPop = 1e5, needHalf = true } = {}) {
+  const acc = holdAcc();
+  for (const r of runs || []) {
+    if (!r.split || !r.over || !(r.area >= minArea)) continue;
+    r.over.forEach((ov, s) => holdAdd(acc, r.iso3, holdoutOne(ov, r.regPop, r.pop, r.half[s], { minRegionPop, needHalf })));
+  }
+  return holdSummary(acc);
+}
+// regions.world (SPEC §12.5.5): one waves run (history on). Per split country of 2M km² or more: each region's overrun
+// day from hist.rO and the national half-loss day from hist (S+E+R), then the holdout as played (T = E) and over the
+// long night (T = 730).
+function worldHoldout(ctx, sim, E, big, acc) {
+  const { ZSim, world } = ctx, H = sim.hist, n = world.n, nR = world.nR, thr = overrunShare(ZSim);
+  const last = Math.min(LONG_DAYS, sim.day);
+  for (const i of big) {
+    const a = world.rFirst[i], m = world.rFirst[i + 1] - a, over = new Array(m).fill(-1), regPop = new Array(m);
+    for (let k = 0; k < m; k++) {
+      const r = a + k, lim = thr * world.rPop0[r];
+      regPop[k] = world.rPop0[r];
+      for (let d = 0; d <= last; d++) if (H.rO[d * nR + r] < lim) { over[k] = d; break; }
+    }
+    let half = LONG_DAYS + 1;
+    for (let d = 0; d <= last; d++) {
+      const o = d * n + i;
+      if (H.S[o] + H.E[o] + (H.R ? H.R[o] : 0) < 0.5 * world.pop0[i]) { half = d; break; }
+    }
+    const iso = world.countries[i].iso3;
+    holdAdd(acc.played, iso, holdoutOne(over, regPop, world.pop0[i], half, { T: E }));
+    holdAdd(acc.night, iso, holdoutOne(over, regPop, world.pop0[i], half, { T: LONG_DAYS }));
+  }
+}
+
+// regions.data (SPEC §12.5.5, data plumbing): nR, the split countries, the largest |Σ rPop0 − pop0| over them, the
+// regions with no way in (no internal edge into them, no international land or link attachment, no sea route and no
+// airport: the region's airports in ZDATA, else rAirIn > 0) and world.rDebitMax.
+function regionsDataCheck(ctx) {
+  const { world, zdata } = ctx;
+  if (!ctx.features.regions) return { available: false };
+  const n = world.n, nR = world.nR, rf = world.rFirst;
+  let split = 0, maxErr = 0, errIso = null;
+  for (let i = 0; i < n; i++) {
+    if (rf[i + 1] - rf[i] < 2) continue;
+    split++;
+    let t = 0;
+    for (let r = rf[i]; r < rf[i + 1]; r++) t += world.rPop0[r];
+    const e = Math.abs(t - world.pop0[i]);
+    if (e > maxErr) { maxErr = e; errIso = world.countries[i].iso3; }
+  }
+  const way = new Uint8Array(nR), rates = [world.riG, world.riZ, world.riA].filter(Boolean);
+  // an internal edge exists when any of its rates is > 0 (SPEC §12.3.3)
+  if (world.riTo) for (let e = 0; e < world.riTo.length; e++) if (!rates.length || rates.some((x) => x[e] > 0)) way[world.riTo[e]] = 1;
+  if (world.lrReg) for (const r of world.lrReg) way[r] = 1;
+  if (world.srReg) for (const r of world.srReg) way[r] = 1;
+  const rows = zdata && zdata.regions && Array.isArray(zdata.regions.rows) && zdata.regions.rows.length === nR ? zdata.regions.rows : null;
+  for (let r = 0; r < nR; r++) {
+    if (way[r]) continue;
+    if (rows ? Array.isArray(rows[r][9]) && rows[r][9].length > 0 : world.rAirIn && world.rAirIn[r] > 0) way[r] = 1;
+  }
+  const noWay = [];
+  for (let r = 0; r < nR; r++) if (!way[r]) noWay.push(`${world.rName ? world.rName[r] : r} (${world.countries[world.rCountry ? world.rCountry[r] : 0].iso3})`);
+  const d = world.rDebitMax || null, nm = (r) => (r >= 0 && world.rName ? String(world.rName[r]) : null);
+  return { available: true, nR, splitCount: typeof world.splitCount === "number" ? world.splitCount : split, splitFound: split,
+    maxSumError: maxErr, maxSumErrorIso: errIso, noWayIn: noWay,
+    debit: d ? { bitten: d.bitten, zombies: d.zombies, rBitten: d.rBitten, rZombies: d.rZombies, nameBitten: nm(d.rBitten), nameZombies: nm(d.rZombies) } : null };
+}
+
+// regions.origins (report; added at the package-4 final review): how regions change the outcome of an outbreak that
+// starts in one of the biggest split countries. Per origin (ORIGIN_ISO) and preset, runHeadless from the default region
+// (region 0, the most populous) with seeds 1…S, once as the engine is and once with {regions: false} (one pool, which
+// is v5 by P4-0): the shares of runs contained and fallen. On an engine without regions only the one-pool runs exist.
+export const ORIGIN_ISO = Object.freeze(["CHN", "USA", "IND", "RUS"]);
+function regionOrigins(ctx, seeds) {
+  const { ZSim, world, P, features: f } = ctx;
+  const tally = (key, id, extra) => {
+    let c = 0, fl = 0;
+    for (let s = 1; s <= seeds; s++) {
+      const r = ZSim.runHeadless(world, P(id, extra), s, key);
+      if (r.outcome === "contained") c++; else if (r.outcome === "fell") fl++;
+    }
+    return { contained: c / seeds, fell: fl / seeds };
+  };
+  const origins = {};
+  for (const iso of ORIGIN_ISO) {
+    const key = ctx.isoKey.get(iso), i = key == null ? -1 : world.indexOf(key);
+    if (i < 0) continue;
+    const split = f.regions && engineSplit(ctx, i);
+    const o = { region: split ? String(world.rName[world.rFirst[i]]) : null, presets: {} };
+    for (const id of ZSim.PRESET_ORDER) {
+      o.presets[id] = { regions: split ? tally(key, id, {}) : null, onePool: tally(key, id, f.regionsHook ? { regions: false } : {}) };
+    }
+    origins[iso] = o;
+  }
+  return { seeds, origins };
+}
+
+// The `regions` metric: the isolated instrument (off and on, with the paired runs), the timing and holdout statistics,
+// regions.world from the waves runs, the outcome by origin and the data plumbing.
+function regionsMetric(ctx, longRunsOnce, originSeeds = 15) {
+  const { features: f } = ctx;
+  const paired = f.regions && f.regionsHook;
+  const sets = {};
+  for (const [name, responses] of [["off", false], ["on", true]]) {
+    const runs = isolatedRuns(ctx, { responses });
+    const pr = paired ? isolatedRuns(ctx, { responses, regions: false }) : null;
+    sets[name] = { runs, paired: pr, timing: timingStats(runs, pr) };
+  }
+  const hold = (name, minArea) => (f.regions ? holdoutStats(sets[name].runs, { minArea }) : null);
+  const holdout = { on: hold("on", 2e6), off: hold("off", 2e6), on1M: hold("on", 1e6), off1M: hold("off", 1e6) };
+  let world = null;
+  if (f.regions) {
+    const long = longRunsOnce();
+    world = { presets: {} };
+    const pooled = holdAcc();
+    for (const [id, a] of Object.entries(long)) {
+      if (!a.world) continue;
+      world.presets[id] = { played: holdSummary(a.world.played), night: holdSummary(a.world.night) };
+      for (const k of ["H", "stand"]) pooled[k].push(...a.world.played[k]);
+    }
+    world.pooledPlayed = { median: median(pooled.H), n: pooled.H.length, ge120: pooled.H.filter((h) => h >= HOLDOUT_MIN).length };
+  }
+  const detail = {};
+  for (const iso of DETAIL_ISO) {
+    const one = (name) => {
+      const s = sets[name], r = s.runs.find((x) => x.iso3 === iso);
+      if (!r) return null;
+      const p = s.paired ? s.paired.find((x) => x.iso3 === iso) : null;
+      const v = countryValue(r.half), w = p ? countryValue(p.half) : null;
+      return { v, vOnePool: w, delta: w != null && v <= ISO_DAYS && w <= ISO_DAYS ? v - w : null };
+    };
+    detail[iso] = { off: one("off"), on: one("on") };
+  }
+  return {
+    available: { regions: f.regions, paired, intl: f.intl }, splitBy: ctx.split.by, splitCount: ctx.split.count,
+    countries: sets.off.runs.length, seeds: ISO_SEEDS, timingTarget: TIMING_TARGET, overrunShare: overrunShare(ctx.ZSim),
+    timing: { off: sets.off.timing, on: sets.on.timing }, detail, holdout, world, origins: regionOrigins(ctx, originSeeds),
+    data: regionsDataCheck(ctx),
+    runs: { off: sets.off.runs, on: sets.on.runs, offPaired: sets.off.paired, onPaired: sets.on.paired },
+  };
 }
 
 // ------------------------------------------------------------------ rows (table and --compare)
@@ -1357,7 +1853,7 @@ function rowsFor(key, m) {
       m.available ? lg.shambler.mean[0] : null, m.available ? `${lgs("shambler")}; ${lgs("lurker")}` : na,
       "low > high, both", m.available ? (ok ? "PASS" : "FAIL") : NA, { note: `terciles of the inhabited countries' govIndex: ≤ ${m.terciles[0]}, > ${m.terciles[1]}` });
     const w = m.lagRegion.World;
-    row("lagRegion", "Shambler: median days arrival → announcement (→ detection), world", m.available && w ? w.announce : null,
+    row("lagRegion", "Shambler: median days arrival → announcement (→ detection) by continent; world", m.available && w ? w.announce : null,
       m.available && w ? `${fmt(w.announce, 1)} (${fmt(w.detect, 1)}) n=${w.n}` : na, "report");
     if (m.available) {
       for (const [r, v] of Object.entries(m.lagRegion)) {
@@ -1506,6 +2002,13 @@ function rowsFor(key, m) {
     // Second waves are report-only, decided by the user in October 2026 (SPEC §11.12): no target.
     row("pooled", `all strains, as played (5 patient zeros × ${seedsN(m.seedsPer)} each): waves / country-epidemics, report only (decided)`,
       m.pooled.share, `${m.pooled.waves}/${m.pooled.epidemics} (${pctS(m.pooled.share)})`, "report only (decided)");
+    // Package 4 (SPEC §12.5.5): the same, split countries against one-pool countries (report only, decided).
+    const sp = m.split;
+    if (sp) {
+      const one = (v) => `${v.waves}/${v.epidemics} (${pctS(v.share)})`;
+      row("split", `  as played: waves / epidemics in split countries${sp.by === "rule" ? " (named by the split rule: no regions)" : ""} · in one-pool countries`,
+        sp.split.share, `${one(sp.split)} · ${one(sp.onePool)}`, "report only (decided)");
+    }
   } else if (key === "cordons") {
     const na = "n/a (engine has no cordons lever)";
     for (const id of PRESET_IDS(m)) {
@@ -1564,18 +2067,151 @@ function rowsFor(key, m) {
     const inWindow = m.outcome === "fell" && m.endDay >= 100 && m.endDay <= 130;
     row("end", `DEMO ${m.preset} ${m.patientZero} seed ${m.seed}: end`, m.endDay, `${m.outcome} day ${m.endDay}`,
       "fell, day 100–130", inWindow ? "PASS" : "FAIL");
-    row("frame", `day ${m.startDay}: mapped countries reached · regions · detected · air ≤ 3 d`, m.frame.reached,
+    row("frame", `day ${m.startDay}: mapped countries reached · continents · detected · air ≤ 3 d`, m.frame.reached,
       `${m.frame.reached} · ${m.frame.regions} · ${m.frame.detected} · ${m.frame.airArrivalsLast3}`, "SPEC §3.1",
       m.frame.ok ? "PASS" : "FAIL");
     row("fallen120", "fallen events by day 120: all · mapped", m.fallenBy120,
       `${fmt(m.fallenBy120)} · ${fmt(m.fallenBy120Mapped ?? m.fallenBy120)}`, "≥ 6 (all)", check(m.fallenBy120, ">=", 6));
+  } else if (key === "regions") {
+    regionRows(m, row);
   } else if (key === "perf") {
+    // SPEC §12.9: the budget is restated to < 300 ms (hard limit 1000 ms) for package 4.
     for (const [id, v] of Object.entries(m)) {
+      if (id === "futures") continue;
       row(id, `${id}: ms per run to day 730, full history (median of ${v.reps})`, v.ms, `${fmt(v.ms, 1)} ms (${v.days} d)`,
-        "< 250 (hard 1000)", v.ms < 250 ? "PASS" : v.ms < 1000 ? "WARN" : "FAIL");
+        "< 300 (hard 1000)", v.ms < 300 ? "PASS" : v.ms < 1000 ? "WARN" : "FAIL");
+    }
+    const f = m.futures;
+    if (f) {
+      const est = f.measured < f.futures ? `, est. from ${f.measured}` : "";
+      row("futures", `Odds panel: ${f.futures} futures from Brazil (runHeadless, one thread, engine time in Node after a warm-up run; a fresh browser page takes longer the first time, SPEC §12.9), total ms: slowest strain (Shambler · Sprinter · Lurker · Revenant)`,
+        f.ms, `${fmt(f.ms, 0)} ms ${f.slowest}${est} (${Object.values(f.presets).map((p) => fmt(p.ms, 0)).join(" · ")})`,
+        "< 3000", f.ms < 3000 ? "PASS" : "WARN");
     }
   }
   return R;
+}
+
+// The `regions` rows (SPEC §12.5.2-§12.5.5). Targets: the timing pair TIMING_TARGET selects (≥ 15), regions.holdout
+// (≥ 120 days) and regions.data (data plumbing); the others report. Without the feature a targeted row is "n/a".
+const f1 = (v) => (v == null || !Number.isFinite(v) ? "n/a" : v.toFixed(1));
+const ci1 = (c) => (c && Number.isFinite(c[0]) ? `[${f1(c[0])}–${f1(c[1])}]` : "[n/a]");
+const isoList = (a) => (a && a.length ? a.join(" ") : "none");
+const isoCounts = (o) => { const k = Object.keys(o || {}).sort(); return k.length ? `: ${k.map((c) => (o[c] > 1 ? `${c} ×${o[c]}` : c)).join(" ")}` : ""; };
+function regionRows(m, row) {
+  const av = m.available || {};
+  const naPaired = !av.regions ? "n/a (engine has no regions)" : "n/a (engine has no `regions` hook)";
+  const naReg = "n/a (engine has no regions)";
+  const slopeT = TIMING_TARGET === "slope", stepT = TIMING_TARGET === "step";
+  const tgt = (on, text) => (on ? text : "report");
+  const st = (on, ok, v, op, lim) => (on ? (ok ? check(v, op, lim) : NA) : null);
+  // 1. the paired slope (Theil–Sen of the added delay on log10 area, within split countries)
+  for (const set of ["off", "on"]) {
+    const p = m.timing[set].paired, ok = av.paired;
+    row(`timing${set === "off" ? "Off" : "On"}`, set === "off"
+      ? "isolated, responses off: regions' added delay per tenfold area, within split countries (Theil–Sen) [90%]"
+      : "  same, responses on",
+    ok ? rnd(p.theilSen, 3) : null, ok ? `${f1(p.theilSen)} ${ci1(p.ci90)} (n ${p.n}; censored: ${isoList(p.censored)})` : naPaired,
+    tgt(slopeT, "≥ 15 d per tenfold area"), st(slopeT, ok, p.theilSen, ">=", TIMING_MIN),
+    ok ? { ci90: p.ci90.map((x) => rnd(x, 3)), n: p.n, censored: p.censored } : {});
+  }
+  // 2. the step (median added delay)
+  for (const set of ["off", "on"]) {
+    const p = m.timing[set].paired, ok = av.paired;
+    row(`timingStep${set === "off" ? "Off" : "On"}`, set === "off" ? "  regions' added delay in split countries, median days [90%], responses off" : "  same, responses on",
+      ok ? p.step : null, ok ? `${f1(p.step)} ${ci1(p.stepCi90)} (n ${p.n}; ${p.ge15} of ${p.n} gain ≥ 15 d)` : naPaired,
+      tgt(stepT, "≥ 15 days"), st(stepT, ok, p.step, ">=", TIMING_MIN),
+      ok ? { ci90: p.stepCi90.map((x) => rnd(x, 3)), n: p.n, ge15: p.ge15 } : {});
+  }
+  // 3. the pooled cross-country association (report)
+  for (const set of ["off", "on"]) {
+    const q = m.timing[set].pooled, by = m.splitBy === "rule" ? " (by the split rule)" : "";
+    row(`timingPooled${set === "off" ? "Off" : "On"}`, set === "off"
+      ? "  days to half-loss on log10(area), all countries: cross-country association (not growth with area), responses off"
+      : "  same, responses on",
+    rnd(q.ols, 3), `OLS ${f1(q.ols)} ${ci1(q.olsCi90)} (n ${q.n} of ${q.countries}) · split${by} ${f1(q.split.slope)}, step ${f1(q.split.step)} · ` +
+      `TS ${f1(q.theilSen)} · 731: ${f1(q.theilSen731)} · w/o 8: OLS ${f1(q.without80M.ols)}, TS ${f1(q.without80M.theilSen)} · ` +
+      `regions: false OLS ${q.regionsFalse ? f1(q.regionsFalse.ols) : "n/a"}`, "report", null,
+    { ci90: q.olsCi90.map((x) => rnd(x, 3)), n: q.n });
+  }
+  // 4. detail (report)
+  {
+    const p0 = m.timing.off.paired, p1 = m.timing.on.paired, ok = av.paired;
+    const dv = (iso) => {
+      const d = m.detail[iso];
+      if (!d || !d.off) return `${iso} —`;
+      const one = (x) => `${x.v > ISO_DAYS ? "731" : x.v}${x.delta == null ? (ok && x.vOnePool != null ? " (Δ —)" : "") : ` (Δ ${x.delta})`}`;
+      return `${iso} ${one(d.off)} · ${one(d.on)}`;
+    };
+    // censored split countries: with regions / as one pool (the paired runs); without regions, the one-pool runs themselves
+    const cen = (set) => (ok ? `${isoList(m.timing[set].paired.censoredOn)} / one pool ${isoList(m.timing[set].paired.censoredOff)}`
+      : `${isoList(m.timing[set].pooled.censoredSplit)} (one pool)`);
+    row("timingDetail", "  split countries ≥ 1M km², Theil–Sen off · on; censored split countries, off; on; v (Δ) off · on",
+      ok ? rnd(p0.theilSenBig, 3) : null,
+      `≥ 1M km² ${ok ? `${f1(p0.theilSenBig)} (n ${p0.nBig}) · ${f1(p1.theilSenBig)} (n ${p1.nBig})` : "n/a"}; censored off: ${cen("off")}; on: ${cen("on")}; ` +
+      DETAIL_ISO.map(dv).join("; "), "report", null, { detail: m.detail });
+  }
+  // 5. holdout
+  const h = m.holdout || {}, okH = av.regions && h.on;
+  // The display says how many runs take Last from a region never overrun (day 730, the sentinel), the median over the runs
+  // in which every region of 100,000+ people is overrun, and which countries are left out (censored, no overrun).
+  const hd = (x) => `${f1(x.median)} (n ${x.n}; ${x.ge120} ≥ 120; last never overrun, counted as day 730: ${x.never}${isoCounts(x.neverBy)}; ` +
+    `all overrun: ${f1(x.allOverrun.median)} (n ${x.allOverrun.n}); censored ${x.censored}${isoCounts(x.censoredBy)}; no overrun ${x.noOverrun}${isoCounts(x.noOverrunBy)})`;
+  row("holdout", "isolated, responses on, split ≥ 2M km², runs with half-loss: days first → last regional overrun (100k+; day 730 if never), median",
+    okH ? h.on.median : null, okH ? hd(h.on) : naReg, "≥ 120 days", okH ? check(h.on.median, ">=", HOLDOUT_MIN) : NA,
+    okH ? { n: h.on.n, ge120: h.on.ge120, never: h.on.never, neverBy: h.on.neverBy, allOverrun: h.on.allOverrun,
+      censored: h.on.censored, noOverrun: h.on.noOverrun, byCountry: h.on.byCountry } : {});
+  {
+    const usa = (x) => {
+      const c = x && x.byCountry.USA;
+      return c ? { median: c.median, n: c.n, censored: c.censored, noOverrun: c.noOverrun } : null;
+    };
+    const us = (c) => (!c ? "—" : c.n ? `${f1(c.median)} (n ${c.n})` : `none (${c.noOverrun} no overrun, ${c.censored} censored)`);
+    const extra = okH ? { usa: { on: usa(h.on), off: usa(h.off) }, off: { median: h.off.median, n: h.off.n, ge120: h.off.ge120,
+      never: h.off.never, allOverrun: h.off.allOverrun },
+      on1M: { median: h.on1M.median, n: h.on1M.n }, off1M: { median: h.off1M.median, n: h.off1M.n },
+      standing120: { on: h.on.standing120, off: h.off.standing120 }, byCountry: { on: h.on.byCountry, off: h.off.byCountry } } : {};
+    row("holdoutDetail", "  responses off · split ≥ 1M km² on · off · the United States on · off · people standing at F1 + 120 d on · off",
+      okH ? h.off.median : null,
+      okH ? `off ${f1(h.off.median)} (n ${h.off.n}; ${h.off.ge120} ≥ 120; ${h.off.never} never overrun; all overrun ${f1(h.off.allOverrun.median)}) · ≥ 1M km² ${f1(h.on1M.median)} (n ${h.on1M.n}) · ${f1(h.off1M.median)} (n ${h.off1M.n}) · ` +
+        `USA ${us(extra.usa.on)} · ${us(extra.usa.off)} · standing ${pctS(h.on.standing120.median)} · ${pctS(h.off.standing120.median)}` : naReg,
+      "report", null, extra);
+  }
+  // 6. regions.world (report)
+  {
+    const w = m.world, short = { shambler: "Sha", sprinter: "Spr", lurker: "Lur", revenant: "Rev" };
+    const one = (x) => (x.n ? `${f1(x.median)} (${x.ge120}/${x.n})` : "— (0)");
+    row("world", "waves runs (§7 set), split ≥ 2M km² with half-loss: last-stand days, median (≥ 120/n), as played · long night",
+      w ? w.pooledPlayed.median : null,
+      w ? Object.entries(w.presets).map(([id, v]) => `${short[id] || id} ${one(v.played)} · ${one(v.night)}`).join("; ") : naReg,
+      "report", null, w ? { presets: Object.fromEntries(Object.entries(w.presets).map(([id, v]) => [id,
+        { played: { median: v.played.median, n: v.played.n, ge120: v.played.ge120 }, night: { median: v.night.median, n: v.night.n, ge120: v.night.ge120 } }])) } : {});
+  }
+  // 6b. regions.origins (report): contained · fell per preset, with regions / as one pool
+  {
+    const o = m.origins, short = { shambler: "Sha", sprinter: "Spr", lurker: "Lur", revenant: "Rev" };
+    const p = (x) => (x ? `${Math.round(100 * x.contained)}·${Math.round(100 * x.fell)}` : "—");
+    let big = null;
+    if (o) for (const v of Object.values(o.origins)) for (const c of Object.values(v.presets)) {
+      if (c.regions && c.onePool) big = Math.max(big ?? 0, Math.abs(c.regions.contained - c.onePool.contained), Math.abs(c.regions.fell - c.onePool.fell));
+    }
+    row("origins", `outbreaks from the biggest split countries, default region, seeds 1–${o ? o.seeds : "?"}: % contained · % fell, with regions / one pool (largest shift in the value)`,
+      big == null ? null : rnd(big, 3),
+      o ? Object.entries(o.origins).map(([iso, v]) => `${iso}${v.region ? ` (${v.region})` : ""}: ` +
+        Object.entries(v.presets).map(([id, c]) => `${short[id] || id} ${p(c.regions)} / ${p(c.onePool)}`).join(", ")).join("; ") : naReg,
+      "report", null, o ? { seeds: o.seeds, origins: o.origins } : {});
+  }
+  // 7. regions.data (data plumbing)
+  {
+    const d = m.data || {}, ok = av.regions && d.available;
+    const db = d.debit;
+    const good = ok && d.maxSumError < 0.5 && d.noWayIn.length === 0 && db && db.bitten < 0.5 && db.zombies < 0.5;
+    row("data", "nR · split countries · max |Σ rPop0 − pop0| · regions with no way in · worst debit share, bitten · zombies",
+      ok && db ? rnd(Math.max(db.bitten, db.zombies), 4) : null,
+      ok ? `${d.nR} · ${d.splitCount} · ${fmt(d.maxSumError, 2)} · ${d.noWayIn.length}${d.noWayIn.length ? ` (${d.noWayIn.slice(0, 4).join(", ")})` : ""} · ` +
+        (db ? `${fmt(db.bitten, 3)} (${db.nameBitten}) · ${fmt(db.zombies, 3)} (${db.nameZombies})` : "n/a (no world.rDebitMax)") : naReg,
+      "data plumbing: 0 · 0 · both < 0.5", ok ? (good ? "PASS" : "FAIL") : NA);
+  }
 }
 
 // ------------------------------------------------------------------ main entry
@@ -1600,22 +2236,22 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
   // The defaults are the counts at --seeds 40; fewer seeds scale every metric down in proportion (quick runs).
   const cap = (k) => Math.max(1, Math.min(k, Math.round(k * seeds / 40)));
   const metrics = {}, timings = {};
-  // The waves runs feed both `waves` and `behaviour`; they are made once (with history only when waves is wanted),
-  // and only for behaviour when the engine has sim.behaviour.
+  // The waves runs feed `waves`, `behaviour` and regions.world; they are made once (with history only when waves is
+  // wanted, or regions on an engine with regions), and only for behaviour when the engine has sim.behaviour.
   let long = null;
-  const longRunsOnce = () => (long ||= longRuns(ctx, cap(3), { waves: want.includes("waves") }));
+  const longRunsOnce = () => (long ||= longRuns(ctx, cap(3), { waves: want.includes("waves"), regions: want.includes("regions") }));
   const runners = {
-    covid: () => arrivalOrder(ctx, refs.covid, { origin: "CHN", month: 12, seeds }),
-    h1n1: () => arrivalOrder(ctx, refs.h1n1, { origin: "MEX", month: 4, seeds }),
+    covid: () => arrivalOrder(ctx, refs.covid, { origin: "CHN", month: 12, seeds, unit: ORIGIN_UNITS.covid }),
+    h1n1: () => arrivalOrder(ctx, refs.h1n1, { origin: "MEX", month: 4, seeds, unit: ORIGIN_UNITS.h1n1 }),
     climate: () => climate(ctx, refs.climate),
     borders: () => borders(ctx, cap(16), cap(6), bts),
     flights: () => flights(ctx, cap(24)),
     detection: () => detection(ctx, cap(6)),
     personalities: () => personalities(ctx, cap(6)),
     demo: () => demo(ctx),
-    perf: () => perf(ctx, cap(5)),
+    perf: () => perf(ctx, cap(5), cap),
     tail: () => tail(ctx, cap(6)),
-    waves: () => wavesOf(longRunsOnce(), cap(3)),
+    waves: () => wavesOf(longRunsOnce(), cap(3), ctx.split.by),
     cordons: () => cordons(ctx, cap(6)),
     behaviour: () => (ctx.features.behaviour ? behaviourOf(ctx, longRunsOnce(), cap(3)) : behaviourOf(ctx, null, cap(3))),
     denial: () => denial(ctx, cap(6)),
@@ -1624,6 +2260,7 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
     micro: () => micro(ctx, refs.covid, seeds, cap(6)),
     observe: () => observe(ctx, refs, cap(20)),
     heldout: () => heldoutRows(ctx, held, seeds),
+    regions: () => regionsMetric(ctx, longRunsOnce, cap(15)),
   };
   for (const k of want) {
     const t = performance.now();
@@ -1631,6 +2268,7 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
     timings[k] = Math.round(performance.now() - t);
     log(`${k} ${timings[k]} ms`);
   }
+  for (const w of ctx.warnings) log(`warning: ${w}`);
   const rows = want.flatMap((k) => rowsFor(k, metrics[k]));
   // The JSON's metrics keep summaries; the arrays (keys, sim, simSeeds, real) live in the rows.
   for (const k of ["covid", "h1n1"]) {
@@ -1646,7 +2284,7 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
   const hasher = await zdataHasher(root);
   const rel = (p) => { const r = relative(root, p); return r && !r.startsWith("..") ? r : p; };
   return {
-    harness: "zed-atlas-realism", version: 3,
+    harness: "zed-atlas-realism", version: 4,
     engine: {
       sim: rel(eng.enginePath), zdata: zdata ? rel(eng.zdataSrc) : `${rel(eng.zdataSrc)} buildZData()`, zsimVersion: ZSim.VERSION,
       zdataVersion: z.version ?? null,
@@ -1663,19 +2301,22 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
       heldOut: held ? Object.values(HELD_OUT_FILES).map((f) => `data/reference/${f}`) : null,
     },
     options: { seeds, only: want, heldout: want.includes("heldout") },
+    // SPEC §12.5.1: where each arrival-order instrument seeded its origin (region index within the country, or -1 r)
+    instrumentOrigins: [...ctx.origins.values()].filter((o) => o.unit || o.r >= 0),
+    warnings: [...ctx.warnings],
     runtimeMs: Math.round(performance.now() - t0), timings,
     rows,
     metrics,
   };
 }
 
-// The held-out ladder (SPEC §11.8): the COVID, H1N1 and held-out rows on four stages. Stages 3 and 4 must agree (the
-// instrument has responses off, so announcements and imported-case checks cannot act); `agree` records it.
+// The held-out ladder (SPEC §11.8, §12.5.6): the COVID, H1N1 and held-out rows on three stages: the v5 baseline, this
+// engine with {regions: false} and this engine as it is (the origin rule of §12.5.1). Stages "v5" and "regions off" must
+// agree (identity: package 4 changes nothing without regions); `agree` records it.
 export const LADDER_STAGES = Object.freeze([
-  { name: "v4", ...BASELINE_V4, params: null },
-  { name: "+ small countries", params: { sea: false, denial: false, imports: false } },
-  { name: "+ sea routes", params: { denial: false, imports: false } },
-  { name: "+ announcements", params: null },
+  { name: "v5", ...BASELINE_V5, params: null },
+  { name: "regions off", params: { regions: false } },
+  { name: "+ regions", params: null },
 ]);
 export async function runLadder({ seeds = 40, root = ROOT, log = () => {} } = {}) {
   const stages = [];
@@ -1684,19 +2325,20 @@ export async function runLadder({ seeds = 40, root = ROOT, log = () => {} } = {}
     log(`stage "${s.name}"`);
     const res = await runRealism({ engine: s.engine, zdata: s.zdata, seeds, only: ["covid", "h1n1", "heldout"], root,
       instrumentExtra: s.params, log: (x) => log(`  ${x}`) });
-    // simSeeds stay out of the ladder file (the per-seed arrays are in tools/realism-v4-full.json and realism-v5.json)
+    // simSeeds stay out of the ladder file (the per-seed arrays are in the realism-v<N>.json files)
     const rows = res.rows.map(({ simSeeds, ...r }) => r);
     stages.push({ name: s.name, params: s.params, engine: { sim: res.engine.sim, zdata: res.engine.zdata, zsimVersion: res.engine.zsimVersion,
-      simSha256: res.engine.simSha256, zdataSha256: res.engine.zdataSha256, features: res.engine.features }, rows });
+      simSha256: res.engine.simSha256, zdataSha256: res.engine.zdataSha256, features: res.engine.features },
+      instrumentOrigins: res.instrumentOrigins, rows });
     last = res;
   }
   const key = (r) => JSON.stringify([r.value, r.display, r.keys || null, r.sim || null]);
-  const A = new Map(stages[2].rows.map((r) => [r.id, key(r)]));
-  const diff = stages[3].rows.filter((r) => A.get(r.id) !== key(r)).map((r) => r.id);
+  const A = new Map(stages[0].rows.map((r) => [r.id, key(r)]));
+  const diff = stages[1].rows.filter((r) => A.get(r.id) !== key(r)).map((r) => r.id);
   return {
-    harness: "zed-atlas-realism-ladder", version: 1, options: { seeds, heldout: true },
+    harness: "zed-atlas-realism-ladder", version: 2, options: { seeds, heldout: true },
     stages,
-    agree: { stages: [stages[2].name, stages[3].name], ok: diff.length === 0, differing: diff },
+    agree: { stages: [stages[0].name, stages[1].name], ok: diff.length === 0, differing: diff },
     generatedAt: new Date().toISOString(),
     frozen: { files: dataHashes(root), zdataSha256: last.engine.zdataSha256, simSha256: last.engine.simSha256,
       note: "sha256 of each file's bytes; the two held-out references without their `exposures` log (dataHashes)" },
@@ -1817,6 +2459,7 @@ export function parseArgs(argv) {
     else if (a === "--baseline-v3") { o.engine = resolve(ROOT, BASELINE_V3.engine); o.zdata = resolve(ROOT, BASELINE_V3.zdata); }
     else if (a === "--baseline-v4") { o.engine = resolve(ROOT, BASELINE_V4.engine); o.zdata = resolve(ROOT, BASELINE_V4.zdata); }
     else if (a === "--baseline-v5") { o.engine = resolve(ROOT, BASELINE_V5.engine); o.zdata = resolve(ROOT, BASELINE_V5.zdata); }
+    else if (a === "--baseline-v6") { o.engine = resolve(ROOT, BASELINE_V6.engine); o.zdata = resolve(ROOT, BASELINE_V6.zdata); }
     else if (a === "--seeds") o.seeds = Math.max(1, parseInt(v(), 10) || 40);
     else if (a === "--only") o.only = v().split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--heldout") o.heldout = true;
@@ -1834,7 +2477,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   let o;
   try { o = parseArgs(process.argv.slice(2)); } catch (err) { console.error(String(err.message)); process.exit(2); }
   if (o.help) {
-    console.log(`node tools/realism.mjs [--engine sim.js] [--zdata zdata.json] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5]
+    console.log(`node tools/realism.mjs [--engine sim.js] [--zdata zdata.json] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6]
                        [--seeds 40] [--only ${ALL_METRICS.join(",")}] [--heldout] [--json out.json]
 node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
 node tools/realism.mjs --compare before.json after.json [--heldout]
@@ -1842,8 +2485,9 @@ node tools/realism.mjs --compare before.json after.json [--heldout]
   --baseline-v3  the engine as published after package 1 (${BASELINE_V3.engine} + ${BASELINE_V3.zdata})
   --baseline-v4  the engine as published after package 2 (${BASELINE_V4.engine} + ${BASELINE_V4.zdata})
   --baseline-v5  the engine as published after package 3 (${BASELINE_V5.engine} + ${BASELINE_V5.zdata})
+  --baseline-v6  the engine as published after package 4 (${BASELINE_V6.engine} + ${BASELINE_V6.zdata})
   --heldout      also compute the HELD-OUT rows (SARS 2003, mpox 2022): report only, never targets (SPEC §11.2.1)
-  --ladder       COVID, H1N1 and held-out rows on four stages: v4, + small countries, + sea routes, + announcements
+  --ladder       COVID, H1N1 and held-out rows on three stages: v5, regions off, + regions
   default metrics: ${METRICS.join(", ")}`);
     process.exit(0);
   }
@@ -1868,7 +2512,7 @@ node tools/realism.mjs --compare before.json after.json [--heldout]
     res = await runRealism({ ...o, root: ROOT, log });
   } catch (err) {
     console.error(`realism: ${err && err.stack || err}`);
-    if (!o.engine && !/heldout-guard/.test(String(err && err.message))) console.error("(the current engine or tools/zdata.mjs failed; `--baseline-v4` runs the frozen one)");
+    if (!o.engine && !/heldout-guard/.test(String(err && err.message))) console.error("(the current engine or tools/zdata.mjs failed; `--baseline-v5` runs the frozen one)");
     process.exit(1);
   }
   console.log(formatTable(res));

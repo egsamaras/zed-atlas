@@ -26,7 +26,7 @@ const world = ZSim.createWorld(zdata);
 const NPT = zdata.countries.filter((c) => c.point === true).length;
 
 test("shape: version, topo, builtAt, JSON-serialisable; no air block (the engine builds the network)", () => {
-  assert.equal(zdata.version, 4);
+  assert.equal(zdata.version, 5);
   assert.ok(!("air" in zdata), "ZDATA.air is gone: createWorld builds the air network");
   assert.ok(Array.isArray(zdata.borders) && Array.isArray(zdata.closedBorders) && Array.isArray(zdata.sea));
   const bytes = JSON.stringify(zdata).length;
@@ -381,7 +381,7 @@ test("P2. ZDATA v3 without the new border fields: still builds, the fields are a
   const strip = { ...rawBorders, pairs: rawBorders.pairs.map(({ a, b, popA, popB }) => ({ a, b, popA, popB })) };
   const z = withBorders(strip, (dir) => buildZData({ root: dir, quiet: true }));
   return z.then((zd) => {
-    assert.equal(zd.version, 4);
+    assert.equal(zd.version, 5);
     assert.equal(zd.borders.length, zdata.borders.length);
     for (const b of zd.borders) for (const f of P2_FIELDS) assert.ok(!(f in b), `${b.a}-${b.b} has ${f}`);
     assert.deepEqual(zd.closedBorders, zdata.closedBorders);
@@ -415,7 +415,7 @@ test("P2. the closed-class check throws on a mismatched fixture", async () => {
 test("P3-9a. ZDATA v4 on a fixture: point countries merged after the geometries, symmetric neighbours and links, sea rows", async () => {
   const fx = await buildP3Fixture(root);
   const base = await buildP3Fixture(root, { points: false, sea: false });
-  assert.equal(fx.version, 4);
+  assert.equal(fx.version, 5);
   assert.equal(fx.topo.objects.countries.geometries.length, 177, "the topo is unchanged");
   const pts = fx.countries.slice(177);
   assert.deepEqual(pts.map((c) => c.iso3), ["HKG", "MLT", "MCO", "SGP"], "key order: 344, 470, 492, 702");
@@ -521,4 +521,88 @@ test("P3-9b. the shipped data: 27 point countries, 41 sea routes, 319 border pai
   const z4 = JSON.parse(readFileSync(resolve(root, "tools/baseline-v4/zdata.json"), "utf8"));
   const pairs = new Set(z4.borders.map((b) => `${b.a}|${b.b}`));
   for (const b of zdata.borders) if (!byKey.get(b.a).point && !byKey.get(b.b).point) assert.ok(pairs.has(`${b.a}|${b.b}`), `${b.a}-${b.b}`);
+});
+
+// ------------------------------------------------------------------ package 4 (SPEC §12.15, §12.10 P4-10)
+// The fixture P4-9a: hand-made regions for Brazil (3) and India (2) in the data/regions.json schema.
+const { buildP4Fixture } = await import("./p4-fixture.mjs");
+const captured = async (fn) => {
+  const warn = console.warn, log = console.log, lines = [];
+  console.warn = (m) => lines.push(String(m)); console.log = (m) => lines.push(String(m));
+  try { return { value: await fn(), lines }; } finally { console.warn = warn; console.log = log; }
+};
+test("P4-10. ZDATA v5: regions in engine order with resolved airport, sea, neighbour and link references; zdataHash", async () => {
+  const fx = await buildP4Fixture(root);
+  const none = await buildP4Fixture(root, { regions: null });
+  assert.equal(fx.version, 5);
+  assert.deepEqual(Object.keys(fx), ["version", "topo", "countries", "airports", "borders", "closedBorders", "sea", "regions", "builtAt"]);
+  assert.deepEqual(none.regions, { version: 1, rows: [], adj: [], borders: [], links: [], sea: [] }, "no data/regions.json: an empty block");
+  const { builtAt: b1, regions: r1, ...rest1 } = fx, { builtAt: b2, regions: r2, ...rest2 } = none;
+  void b1; void b2; void r2;
+  assert.deepEqual(rest1, rest2, "the block changes no other field");
+  assert.notEqual(zdataHash(fx), zdataHash(none), "zdataHash changes with the block");
+  const R = r1, idx = new Map(fx.countries.map((c, i) => [c.key, i]));
+  assert.deepEqual(R.rows.map((x) => x[1]), ["BRA-F1", "BRA-F2", "BRA-F3", "IND-F1", "IND-F2"], "country index, then people descending");
+  for (let r = 1; r < R.rows.length; r++) {
+    const a = R.rows[r - 1], b = R.rows[r];
+    assert.ok(idx.get(a[0]) < idx.get(b[0]) || (a[0] === b[0] && a[3] >= b[3]));
+  }
+  for (const [key, id, name, pop, area, urban, lon, lat, cap, apts, tm] of R.rows) {
+    assert.ok(typeof id === "string" && typeof name === "string" && Number.isInteger(pop) && area > 0 && urban >= 0 && Number.isFinite(lon) && Number.isFinite(lat));
+    assert.ok(cap === 0 || cap === 1); assert.equal(tm.length, 12);
+    for (const a of apts) { assert.equal(fx.airports[a].country, idx.get(key), `${id} airport ${a}`); assert.ok(!fx.airports[a].virtual); }
+  }
+  assert.deepEqual(R.rows[0][9].map((a) => fx.airports[a].iata).sort(), ["CGH", "CNF", "GIG", "GRU", "VCP"]);
+  for (const [ra, rb, km, bA, bB, kind] of R.adj) { assert.ok(ra < rb && R.rows[ra][0] === R.rows[rb][0] && km > 0 && bA >= 0 && bB >= 0 && (kind === 0 || kind === 1)); }
+  assert.deepEqual(R.adj[0], [0, 1, 980, 9000000, 7000000, 0]);
+  for (const [r, nk, f] of R.borders) assert.ok(fx.countries[idx.get(R.rows[r][0])].neighbors.includes(nk) && f > 0);
+  for (const [r, s] of R.sea) { const x = fx.sea[s]; assert.ok(x.a === R.rows[r][0] || x.b === R.rows[r][0]); }
+  assert.deepEqual(R.sea.map(([r, s]) => [R.rows[r][1], fx.countries[idx.get(fx.sea[s].a)].iso3, fx.countries[idx.get(fx.sea[s].b)].iso3].join(" ")), ["IND-F2 IND LKA"]);
+  const w = ZSim.createWorld(fx);
+  assert.equal(w.nR, 5); assert.equal(w.splitCount, 2);
+  ZSim.createWorld(zdata);
+});
+
+test("P4-10. ZDATA v5 drops unknown references with a warning, and a split country left with one region whole", async () => {
+  const { value: z, lines } = await captured(() => buildP4Fixture(root, { quiet: false, edit: (r) => {
+    r.regions.push({ ...r.regions[0], id: "XXX-1", iso3: "XXX" });
+    r.regions[0].airports.push("ZZZ");
+    r.regions[1].ports.push("BRA-ZZZ");
+    r.borders.push(["BRA-F1", "FRA", 1]);
+    r.adj.push(["BRA-F1", "NOPE-1", 10, 10, 1, 1, 0]);
+    r.links.push(["BRA-F2", "ARG"]);
+    r.regions = r.regions.filter((x) => x.id !== "IND-F2");
+  } }));
+  const want = [/region XXX-1 names an unknown country XXX; dropped/, /lists airport ZZZ, which BRA does not have; dropped/,
+    /lists sea route BRA-ZZZ, unknown for BRA; dropped/, /border row BRA-F1-FRA: FRA is not a land neighbour of BRA here; dropped/,
+    /adjacency BRA-F1-NOPE-1 names a region not kept; dropped/, /link row BRA-F2-ARG: ARG is not a link partner of BRA here; dropped/,
+    /IND has 1 region left; dropped whole/];
+  for (const re of want) assert.ok(lines.some((l) => re.test(l)), String(re));
+  assert.deepEqual(z.regions.rows.map((x) => x[1]), ["BRA-F1", "BRA-F2", "BRA-F3"]);
+  assert.ok(z.regions.borders.every(([r]) => r < 3) && z.regions.adj.length === 3 && z.regions.sea.length === 0 && z.regions.links.length === 0);
+  assert.ok(!z.regions.rows[0][9].some((a) => z.airports[a].iata === "ZZZ"));
+  assert.equal(ZSim.createWorld(z).splitCount, 1);
+  ZSim.createWorld(zdata);
+});
+
+const hasRegions = existsSync(resolve(root, "data/regions.json"));
+test("P4-10. the shipped data/regions.json: every reference resolves; every v4 field equals tools/baseline-v5/zdata.json",
+  { skip: !hasRegions && "data/regions.json has not landed (Builder R)" }, async () => {
+  const R = JSON.parse(readFileSync(resolve(root, "data/regions.json"), "utf8"));
+  const { lines } = await captured(() => buildZData({ root }));
+  assert.deepEqual(lines.filter((l) => /^zdata: .*(region|adjacency|border row|link row).*dropped/.test(l)), [], "nothing dropped");
+  assert.equal(zdata.regions.rows.length, R.regions.length);
+  assert.equal(zdata.regions.adj.length, R.adj.length);
+  assert.equal(zdata.regions.borders.length, R.borders.length);
+  assert.equal(zdata.regions.links.length, R.links.length);
+  assert.equal(zdata.regions.sea.length, R.regions.reduce((a, x) => a + x.ports.length, 0));
+  assert.equal(zdata.regions.rows.reduce((a, x) => a + x[9].length, 0), R.regions.reduce((a, x) => a + x.airports.length, 0));
+  assert.equal(new Set(zdata.regions.rows.map((x) => x[0])).size, 37);
+  const z5 = JSON.parse(readFileSync(resolve(root, "tools/baseline-v5/zdata.json"), "utf8"));
+  const { builtAt, regions, version, ...v4 } = zdata, { builtAt: bt5, version: v5, ...old } = z5;
+  void builtAt; void regions; void bt5;
+  assert.equal(version, 5); assert.equal(v5, 4);
+  assert.deepEqual(JSON.parse(JSON.stringify(v4)), old, "package 4 changes no national field of ZDATA");
+  const bytes = JSON.stringify(zdata.regions).length;
+  console.log(`# P4-10 ZDATA regions block ${bytes} bytes; ZDATA ${JSON.stringify(zdata).length} bytes`);
 });

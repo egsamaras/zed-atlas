@@ -32,7 +32,7 @@
       <button id="final-pill" type="button" hidden>Final edition <span class="pill-arrow" aria-hidden="true">↓</span></button>
     </div>
     <div id="map-tools">
-      <div id="region-chips" role="group" aria-label="Zoom to region">
+      <div id="region-chips" role="group" aria-label="Zoom to continent">
         <button data-region="world" aria-pressed="true">World</button><button data-region="n-america" aria-pressed="false" aria-label="North America">N. America</button><button data-region="s-america" aria-pressed="false" aria-label="South America">S. America</button><button data-region="europe" aria-pressed="false">Europe</button><button data-region="africa" aria-pressed="false">Africa</button><button data-region="asia" aria-pressed="false">Asia</button><button data-region="oceania" aria-pressed="false">Oceania</button>
       </div>
       <label class="search"><span>Find country</span><input id="country-search" list="country-options" autocomplete="off"></label>
@@ -60,7 +60,7 @@
     <section id="endcard" class="panel" hidden aria-labelledby="ec-title">
       <p id="ec-kicker" class="kicker"></p><h2 id="ec-title"></h2><p id="ec-sub"></p>
       <dl id="ec-stats"></dl><h3 id="ec-chain-title" class="ec-chain-title"></h3><ol id="ec-chain" aria-labelledby="ec-chain-title"></ol>
-      <div class="actions"><button id="ec-replay">Replay</button><button id="ec-new" class="primary">New seed</button><button id="ec-odds">Run 20 futures</button><button id="ec-close" aria-label="Close">×</button></div>
+      <div class="actions"><button id="ec-replay">Replay</button><button id="ec-new" class="primary">New seed</button><button id="ec-odds">Run 10 futures</button><button id="ec-close" aria-label="Close">×</button></div>
     </section>
     <section id="country" class="panel" hidden aria-labelledby="cp-name">
       <header class="panel-head"><h2 id="cp-name"></h2><span id="cp-status" class="chip"></span><button id="cp-close" aria-label="Close country panel">×</button></header>
@@ -73,6 +73,12 @@
       <p id="cp-origin"></p>
       <svg id="cp-chart" aria-hidden="true"></svg>
       <ol id="cp-timeline" class="chips" aria-label="Response timeline"></ol>
+      <section id="panel-regions" class="cp-regions" data-regional hidden aria-labelledby="cp-regions-title">
+        <h3 id="cp-regions-title">Regions</h3><p id="cp-regions-sum" class="cp-regions-sum"></p>
+        <ol id="cp-regions-list" class="rg-list"></ol>
+        <button id="cp-regions-more" type="button" class="link rg-more" aria-controls="cp-regions-list" aria-expanded="false" hidden>Show all</button>
+        <details id="cp-regions-news" class="rg-news"><summary>Regional dispatches</summary><ol class="rg-news-list"></ol></details>
+      </section>
       <div id="cp-why"><h3 id="cp-why-title">Why it held or fell</h3><p id="cp-why-text"></p><div id="cp-bars"></div><div id="cp-behaviour" hidden></div></div>
       <div class="actions"><button id="cp-air" aria-pressed="false">Ground flights</button><button id="cp-border" aria-pressed="false">Seal borders</button><button id="cp-start" class="primary">Start outbreak here</button></div>
       <p id="cp-note" class="cp-note" hidden></p>
@@ -92,10 +98,10 @@
     <section id="odds" class="panel" aria-labelledby="odds-title">
       <h2 id="odds-title">Was it luck?</h2>
       <div class="odds-stage">
-        <p id="odds-figure" class="odds-figure is-empty" aria-hidden="true"><span id="odds-num" class="odds-num">20</span><span id="odds-unit" class="odds-unit">futures</span></p>
-        <p id="odds-blurb" class="odds-blurb">Replay this outbreak 20 times from day 0, with the same settings and different luck.</p>
+        <p id="odds-figure" class="odds-figure is-empty" aria-hidden="true"><span id="odds-num" class="odds-num">10</span><span id="odds-unit" class="odds-unit">futures</span></p>
+        <p id="odds-blurb" class="odds-blurb">Replay this outbreak 10 times from day 0, with the same settings and different luck.</p>
         <div id="odds-bar" aria-hidden="true"></div><p id="odds-text" aria-live="polite"></p>
-        <button id="odds-run">Run 20 futures</button>
+        <button id="odds-run">Run 10 futures</button>
       </div>
     </section>
   </div>
@@ -103,6 +109,7 @@
 <div id="setup" class="drawer" role="dialog" aria-modal="false" aria-labelledby="setup-title" hidden>
   <header class="panel-head"><h2 id="setup-title">New outbreak</h2><button id="setup-close" aria-label="Close setup">×</button></header>
   <div class="row"><label for="pz-select">Patient zero</label><select id="pz-select"></select><button id="pz-random">Random by air traffic</button></div>
+  <div class="row" id="setup-region-row" data-regional hidden><label for="setup-region">Start in</label><select id="setup-region"></select></div>
   <fieldset id="preset-group"><legend>Strain</legend><div id="preset-options"></div></fieldset>
   <div id="strain-card"><div class="bar" id="bar-spread"></div><div class="bar" id="bar-ferocity"></div><div class="bar" id="bar-endurance"></div></div>
   <div id="strain-sliders"></div>
@@ -124,6 +131,7 @@
       <div><dt>Borders</dt><dd>US land-border crossings: U.S. Bureau of Transportation Statistics, Border Crossing/Entry Data <span class="nw">2024</span> (public domain). Border elevation: NOAA ETOPO1 (public domain). Border openness classes: curated (Schengen and other open-border areas, restricted and closed borders) from public sources.</dd></div>
       <div><dt>Countries</dt><dd>Country attributes are estimates, and the <span id="about-airports">383</span> airports carry approximate yearly passengers.</dd></div>
       <div><dt>Small countries</dt><dd>World Bank World Development Indicators and Worldwide Governance Indicators (CC&nbsp;BY&nbsp;4.0), the UHC service coverage index (WHO/World Bank), capitals from GeoNames (CC&nbsp;BY&nbsp;4.0), land boundaries from the CIA World Factbook (public domain), and airports' <span class="nw">2023</span> passenger reports.</dd></div>
+      <div data-regional><dt>Regions</dt><dd>States and provinces from Natural Earth admin-1 v5.1.1 (public domain), grouped into regions. Regional populations derived from GHS-POP R2023A (European Commission, Joint Research Centre; Schiavina et al. 2023), CC&nbsp;BY&nbsp;4.0.</dd></div>
       <div><dt>Sea routes</dt><dd>Curated from ferry operators and from UNHCR, IOM, the U.S. Coast Guard and national agencies. Each route carries the daily crossings its source reports where one is published.</dd></div>
     </dl>
     <p class="about-note">Realism checks compare the order in which the model reaches countries with the real first confirmed cases of COVID-19 (JHU CSSE, CC&nbsp;BY&nbsp;4.0) and of 2009&nbsp;H1N1. Those dates are test data only; this page does not contain them. SARS 2003 (WHO's table of probable cases) and mpox 2022 (WHO's data, <span class="nw">CC BY-NC-SA 3.0 IGO</span>, via Our World in Data) are held out: never used to tune the model, and not in this page.</p>

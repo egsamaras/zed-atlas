@@ -9,8 +9,10 @@
 //
 // Realism package 3 (SPEC §11.10.2): <!--@REALISM--> (after <!--@ZDATA-->) becomes
 // window.ZREALISM, the harness scores the "How it works" page shows: the rows of
-// ZREALISM_ROWS from tools/realism-v5.json, with the engine and ZDATA hashes they were
+// ZREALISM_ROWS from REALISM_FILE, with the engine and ZDATA hashes they were
 // measured on. `stale` is true when src/sim.js or the ZDATA no longer match them.
+// Package 4 (SPEC §12.7, §12.15): the scores come from tools/realism-v6.json and add the region rows; the
+// holdout detail row carries the United States' medians (`usa`), which the guide's text quotes.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -26,7 +28,7 @@ export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 
 export const INLINE_SCRIPTS = 4;
 
 // The realism scores the guide shows (SPEC §11.10.2): only scores, never reference dates.
-export const REALISM_FILE = 'tools/realism-v5.json';
+export const REALISM_FILE = 'tools/realism-v6.json';
 export const REALISM_MAX_BYTES = 16 * 1024;
 export const ZREALISM_ROWS = Object.freeze([
   'covid.rho', 'covid.full', 'covid.baseDist', 'covid.basePax',
@@ -36,7 +38,16 @@ export const ZREALISM_ROWS = Object.freeze([
   'tail.brazil', 'tail.world',
   'personalities.shambler', 'personalities.sprinter', 'personalities.lurker', 'personalities.revenant',
   'demo.end',
+  // Package 4 (SPEC §12.15): the region rows and the Odds panel's budget.
+  'regions.timingOff', 'regions.timingOn', 'regions.timingStepOff', 'regions.timingStepOn',
+  'regions.holdout', 'regions.holdoutDetail', 'regions.data', 'perf.futures',
+  // The package-4 final review: outbreaks from the biggest split countries, with regions and as one crowd (report).
+  'regions.origins',
 ]);
+// Row fields copied besides the scores, when present: per-row extras the guide reads (numbers only, no arrays, except
+// leftOut). usa: {on, off} medians of the United States' last stand (regions.holdoutDetail); ge15 / ge120: counts behind
+// a median; never, allOverrun {median, n}, leftOut [iso3]: the holdout's runs whose last region is never overrun (day
+// 730), its median over the runs in which every region is overrun, and the countries with no measured run.
 export const CDN_SCRIPTS = Object.freeze([
   '<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>',
   '<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>',
@@ -114,7 +125,7 @@ export async function realismData({ root, zdata, simBytes }) {
   const stale = !eng.simSha256 || !eng.zdataSha256 || eng.simSha256 !== simSha256 || eng.zdataSha256 !== zdataSha256;
   if (stale) {
     warnings.push(`${REALISM_FILE} was measured on another src/sim.js or ZDATA: the guide marks its scores as stale. ` +
-      'Regenerate it (node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v5.json) and log the exposure.');
+      `Regenerate it (default metrics under tools/heldout-guard.mjs, then the held-out rows once, logged; see SPEC §12.6) into ${REALISM_FILE}.`);
   }
   const byId = new Map((Array.isArray(file.rows) ? file.rows : []).map((r) => [r.id, r]));
   const rows = [];
@@ -128,6 +139,26 @@ export async function realismData({ root, zdata, simBytes }) {
     // the score's 90% interval and n (arrival-order and held-out rows), so the guide formats them like the baselines
     if (Array.isArray(r.ci90) && r.ci90.length === 2) o.ci90 = r.ci90;
     if (typeof r.n === 'number') o.n = r.n;
+    if (typeof r.ge15 === 'number') o.ge15 = r.ge15;
+    if (typeof r.ge120 === 'number') o.ge120 = r.ge120;
+    if (typeof r.never === 'number') o.never = r.never;
+    if (r.allOverrun && typeof r.allOverrun === 'object') {
+      o.allOverrun = { median: typeof r.allOverrun.median === 'number' ? r.allOverrun.median : null, n: +r.allOverrun.n || 0 };
+    }
+    // regions.origins: the shares behind the row (per origin and preset, with regions and as one crowd)
+    if (r.origins && typeof r.origins === 'object') {
+      const cell = (x) => (x && typeof x === 'object' ? { contained: +x.contained || 0, fell: +x.fell || 0 } : null);
+      o.origins = Object.fromEntries(Object.entries(r.origins).map(([iso, v]) => [iso, { region: v && v.region != null ? String(v.region) : null,
+        presets: Object.fromEntries(Object.entries((v && v.presets) || {}).map(([id, c]) => [id, { regions: cell(c && c.regions), onePool: cell(c && c.onePool) }])) }]));
+    }
+    if (r.byCountry && typeof r.byCountry === 'object' && typeof r.never === 'number') {
+      o.leftOut = Object.keys(r.byCountry).filter((c) => r.byCountry[c] && !(+r.byCountry[c].n > 0)).sort();
+    }
+    if (r.usa && typeof r.usa === 'object') {
+      const side = (x) => (x && typeof x === 'object' ? { median: typeof x.median === 'number' ? x.median : null, n: +x.n || 0,
+        censored: +x.censored || 0, noOverrun: +x.noOverrun || 0 } : null);
+      o.usa = { on: side(r.usa.on), off: side(r.usa.off) };
+    }
     rows.push(o);
   }
   return {

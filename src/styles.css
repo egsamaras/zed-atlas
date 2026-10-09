@@ -71,6 +71,16 @@
   --fx-sea: #2b7a8c;
   /* Small countries' dots: untouched land, a shade darker so a 2 px dot still reads on the ocean. */
   --land-dot: color-mix(in srgb, var(--land) 70%, var(--ink-2));
+  /* Region dots (package 4): form as well as colour, on a paper halo, so they read on any country fill. Untouched: a
+     paper dot with a hairline; infected: a paper dot ringed in the alarm colour; overrun: solid, the fallen-country
+     shade; fallen: solid ink. Plain references to base tokens, so they follow the theme (in dark the solid ones are
+     the light end of the ramp). A blue halo (humans) marks a country's last free region. */
+  --rg-0: var(--surface);
+  --rg-0-edge: var(--ink-2);
+  --rg-1: var(--zombie);
+  --rg-2: var(--st-5);
+  --rg-3: var(--ink);
+  --rg-last: var(--human);
 
   --font-ui: Archivo, "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --font-news: Newsreader, Georgia, "Times New Roman", serif;
@@ -603,6 +613,34 @@ path.country {
 .pt.is-hover:not(.selected) .pt-sel { display: inline; stroke: var(--ink); stroke-width: 1.25; }
 .pt.is-grounded .pt-slash { display: inline; stroke: var(--ink); stroke-width: 1; stroke-linecap: square; }
 
+/* Region dots (package 4, SPEC §12.7): a split country's regions, sized by people, coloured by phase (rg-0 untouched,
+   rg-1 infected, rg-2 overrun, rg-3 fallen) with a paper edge that keeps them apart from the country's fill. No pointer
+   events: app.js hit-tests them within their drawn radius (never on phones, where they are display-only). */
+#map .regions { pointer-events: none; }
+#map circle.region {
+  fill: var(--rg-0); stroke: var(--rg-0-edge); stroke-width: 0.75;
+  vector-effect: non-scaling-stroke;
+  transition: fill 0.3s linear;
+}
+#map circle.region.rg-1 { fill: var(--rg-0); stroke: var(--rg-1); stroke-width: 1.6; }
+#map circle.region.rg-2 { fill: var(--rg-2); stroke: none; }
+#map circle.region.rg-3 { fill: var(--rg-3); stroke: none; }
+/* The paper halo under each dot (1.25 px wider): blue for the last free region, ink when picked or pointed at. */
+#map circle.rg-halo { fill: var(--surface); stroke: none; }
+#map circle.rg-halo.is-pz { fill: var(--ink); }
+#map circle.rg-halo.is-last { fill: var(--rg-last); }
+#map circle.rg-halo.is-hover { fill: var(--ink-2); }
+#map circle.rg-halo.is-sel { fill: var(--ink); }
+/* Under the region dots of a split country, its open airports step back (a closed one keeps its slashed ring). */
+#map .airport.under-regions:not(.closed) { display: none; }
+body.metric-humans #map circle.region:is(.hum-1, .hum-2, .hum-3, .hum-4, .hum-5) { stroke: none; }
+body.metric-humans #map circle.region.hum-1 { fill: var(--hum-1); }
+body.metric-humans #map circle.region.hum-2 { fill: var(--hum-2); }
+body.metric-humans #map circle.region.hum-3 { fill: var(--hum-3); }
+body.metric-humans #map circle.region.hum-4 { fill: var(--hum-4); }
+body.metric-humans #map circle.region.hum-5 { fill: var(--hum-5); }
+#map circle.rg-halo.is-sel { filter: drop-shadow(0 0 1px var(--surface)); }
+
 /* Airports: muted dots; grounded = hollow ring + 45° slash. */
 .airport { fill: var(--muted); stroke: var(--surface); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
 .airport.closed { fill: none; stroke: var(--ink); stroke-width: 1; }
@@ -642,6 +680,11 @@ path.country {
 /* A long key (the small countries' dot) spans the block, so it never widens a column over South America. */
 .legend-item--wide { grid-column: 1 / -1; }
 svg.swatch { display: block; flex: none; width: 16px; height: 10px; overflow: visible; }
+svg.swatch--wide { width: 32px; }
+.swatch circle.region { fill: var(--rg-0); stroke: var(--rg-0-edge); stroke-width: 0.75; }
+.swatch circle.region.rg-1 { fill: var(--rg-0); stroke: var(--rg-1); stroke-width: 1.5; }
+.swatch circle.region.rg-2 { fill: var(--rg-2); stroke: none; }
+.swatch circle.region.rg-3 { fill: var(--rg-3); stroke: none; }
 .swatch rect { stroke: var(--line-2); stroke-width: 0.5; }
 .swatch .arc, .swatch .flight-arc { fill: none; stroke: var(--zombie); stroke-width: 1.25; }
 .swatch .arc-head { fill: var(--zombie); stroke: var(--surface); stroke-width: 1; }
@@ -698,6 +741,9 @@ svg.swatch { display: block; flex: none; width: 16px; height: 10px; overflow: vi
 .tt-k { color: var(--ink-2); }
 .tt-v { font-weight: 600; text-align: right; }
 svg.tt-spark { display: block; width: 200px; max-width: 100%; height: 44px; margin-top: 7px; }
+/* A region dot's tooltip: one line of facts under the phase chip. */
+.tt-line { margin-bottom: 4px; color: var(--ink-2); }
+#tooltip .tt-note + .tt-note { margin-top: 0; }
 
 /* Callout (desktop ≥ 1100 only). app.js sets left/top to the centroid in px;
    CSS lifts the label up-right and draws the hairline leader to the anchor. */
@@ -1172,6 +1218,11 @@ svg.minibar { display: block; width: 56px; height: 8px; }
   color: var(--ink-2);
   background: repeating-linear-gradient(45deg, transparent 0 3px, var(--line) 3px 5px);
 }
+/* Region phases (package 4): the region tooltip's chip and the Regions list's day chips. */
+.chip--rg-0 { color: var(--ink-2); }
+.chip--rg-1 { color: var(--zombie-text); border-color: var(--zombie-text); }
+.chip--rg-2 { color: var(--surface); background: var(--rg-2); border-color: var(--rg-2); }
+.chip--rg-3 { color: var(--surface); background: var(--rg-3); border-color: var(--rg-3); }
 
 /* ---------- 15. End card ----------------------------------------------- */
 #endcard { border: 2px solid var(--ink); border-top-width: 6px; padding: 14px 18px 18px; }
@@ -1279,6 +1330,65 @@ svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: current
   font-size: 11px; font-weight: 600; font-stretch: 87.5%;
   border: 1px solid var(--line-2); white-space: nowrap;
 }
+/* Regions list (package 4, #panel-regions): one row per region, by people; the open-humans bar is survivor blue. */
+.cp-regions { margin-bottom: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+#cp-regions-title {
+  margin-bottom: 2px;
+  font-size: 11px; font-weight: 800; font-stretch: 87.5%; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-2);
+}
+.cp-regions-sum { margin-bottom: 6px; font-family: var(--font-news); font-size: 13.5px; line-height: 1.35; text-wrap: pretty; }
+.rg-list { border-top: 1px solid var(--line-2); }
+.rg-list > li { border-bottom: 1px solid var(--line); }
+#country button.rg-row {
+  white-space: normal;
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(76px, 38%); align-items: center; gap: 1px 8px;
+  width: 100%; min-height: 0; padding: 5px 4px 6px;
+  font-weight: 400; font-stretch: 100%; letter-spacing: 0; text-align: left;
+  color: var(--ink); background: transparent; border: 0; border-radius: 0;
+}
+#country button.rg-row:hover:not(:disabled) { background: var(--wash); border: 0; }
+#country button.rg-row[aria-pressed="true"], #country button.rg-row[aria-pressed="true"]:hover:not(:disabled) {
+  color: var(--ink); background: var(--wash-2); border: 0; box-shadow: inset 0 0 0 1px var(--ink);
+}
+#country button.rg-row:focus-visible { outline-offset: -2px; }
+.rg-item.is-last { box-shadow: inset 3px 0 0 var(--rg-last); }
+.rg-dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--rg-0); box-shadow: inset 0 0 0 1px var(--rg-0-edge);
+}
+.rg-dot.rg-1 { background: var(--rg-0); box-shadow: inset 0 0 0 2px var(--rg-1); }
+.rg-dot.rg-2 { background: var(--rg-2); box-shadow: none; }
+.rg-dot.rg-3 { background: var(--rg-3); box-shadow: none; }
+.rg-name { min-width: 0; font-size: 13px; font-weight: 600; font-stretch: 87.5%; line-height: 1.25; overflow-wrap: anywhere; }
+.rg-open { display: grid; grid-template-columns: minmax(0, 1fr) 3.1em; align-items: center; gap: 6px; }
+.rg-track { position: relative; height: 6px; background: var(--grid); }
+.rg-fill { position: absolute; left: 0; top: 0; bottom: 0; display: block; background: var(--human); }
+.rg-pct { font-size: 12px; font-weight: 700; font-stretch: 87.5%; text-align: right; color: var(--human-text); }
+.rg-meta { grid-column: 2 / -1; font-size: 11.5px; line-height: 1.45; color: var(--ink-2); }
+.rg-meta .rg-z { color: var(--zombie-text); font-weight: 600; }
+.rg-tag { font-weight: 700; font-stretch: 87.5%; }
+.rg-tag--last { color: var(--human-text); }
+.rg-tag--pz { color: var(--ink); }
+.rg-chips { display: inline; margin-left: 3px; }
+.rg-chips .chip { margin: 1px 0 1px 3px; padding: 0 4px; font-size: 9.5px; letter-spacing: 0.08em; vertical-align: 1px; }
+.rg-chips .chip-day { font-weight: 600; letter-spacing: 0.04em; }
+.rg-walk {
+  display: flex; justify-content: space-between; gap: 10px; padding: 6px 4px 7px 22px;
+  font-size: 12.5px; color: var(--ink-2);
+}
+.rg-walk .rg-name { font-weight: 600; color: var(--ink-2); }
+.rg-walk .rg-z { font-weight: 700; color: var(--zombie-text); white-space: nowrap; }
+.rg-more { margin-top: 6px; font-size: 13px; }
+.rg-news { margin-top: 8px; font-size: 12.5px; }
+.rg-news > summary {
+  cursor: pointer; padding: 3px 0;
+  font-size: 11px; font-weight: 800; font-stretch: 87.5%; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2);
+}
+.rg-news-list { max-height: 220px; overflow-y: auto; margin-top: 4px; padding-right: 4px; }
+.rg-news-list > li { padding: 3px 0; border-bottom: 1px solid var(--line); font-family: var(--font-news); font-size: 13px; line-height: 1.35; }
+.rg-news-list .stamp { margin-right: 6px; font-family: var(--font-ui); font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink-2); }
+
 #cp-why { padding-top: 10px; border-top: 1px solid var(--line); }
 #cp-why h3 {
   margin-bottom: 4px;
@@ -1671,9 +1781,11 @@ body.metric-humans #tile-humans .tile-label::before { box-shadow: 0 0 0 2px var(
       "origin why"
       "chart why"
       "tl why"
+      "regions regions"
       "actions actions"
       "note note";
   }
+  #country > #panel-regions { grid-area: regions; }
   #country > .panel-head { grid-area: head; }
   #country > .cp-lead { grid-area: lead; }
   #country > .cp-stats { grid-area: stats; }
@@ -1828,6 +1940,8 @@ body.metric-humans #tile-humans .tile-label::before { box-shadow: 0 0 0 2px var(
   .actions > button { flex: 1 1 auto; }
   #cp-start { flex-basis: 100%; margin-left: 0; }
   .cp-lead #cp-start { flex-basis: 100%; }
+  #country button.rg-row { min-height: 44px; }
+  .rg-more { display: inline-flex; align-items: center; min-height: 44px; }
   .cp-lead #cp-strain { display: inline-flex; align-items: center; min-height: 44px; }
 
   /* Setup: full-screen sheet. */

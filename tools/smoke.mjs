@@ -9,6 +9,9 @@
 // screenshots, prints one PASS/FAIL line per check and exits non-zero on any FAIL.
 // Realism package 3 (SPEC §11.11 U-2 to U-5): small countries' dots, the counts over the
 // mapped countries, Denying and sea crossings, and the "How it works" guide.
+// Package 4 (SPEC §12.10 U4-2 to U4-8): region dots (shown, sized, inside their countries, never overlapping), the
+// region tooltip and pointer rule, the Regions list, "Start in" and Z3 codes, the guide's Regions section and fresh
+// scores, the wording rule (region text only inside [data-regional]) and the Odds panel's 10 futures.
 
 import puppeteer from 'puppeteer-core';
 import { mkdir } from 'node:fs/promises';
@@ -493,22 +496,22 @@ async function interactionChecks(page) {
     check('help: "About the data" credits the sources', about.length === 0, about.length ? 'missing: ' + about.join(', ') : 'Natural Earth, NOAA PSL, GeoNames (CC BY 4.0), JHU CSSE, H1N1, BTS, ETOPO1, border classes, small countries, sea routes, SARS/mpox held out');
   });
 
-  // 11. Odds.
-  await attempt('odds: 20 futures', async () => {
-    // Before a run: the empty state says what 20 futures are, with the placeholder bar and the button.
+  // 11. Odds: 10 futures on an engine with regions (20 without; SPEC §12.7, U4-8).
+  await attempt('odds: 10 futures', async () => {
+    // Before a run: the empty state says what 10 futures are, with the placeholder bar and the button.
     const e = await page.evaluate(() => ({
       fig: document.getElementById('odds-figure').className, num: document.getElementById('odds-num').textContent,
       blurb: document.getElementById('odds-blurb').textContent, bar: document.getElementById('odds-bar').children.length,
       btn: !!document.querySelector('#odds .odds-stage #odds-run'),
     }));
-    check('odds: empty state (outlined "20 futures", one sentence, placeholder bar, button)',
-      /is-empty/.test(e.fig) && e.num === '20' && /20 times/.test(e.blurb) && e.bar === 0 && e.btn, JSON.stringify(e));
+    check('odds: empty state (outlined "10 futures", one sentence, placeholder bar, button)',
+      /is-empty/.test(e.fig) && e.num === '10' && /10 times/.test(e.blurb) && e.bar === 0 && e.btn, JSON.stringify(e));
     const t0 = Date.now();
     await page.click('#odds-run');
     const ok = await waitFor(page, () => /^In \d+ futures/.test(document.getElementById('odds-text').textContent), null, 30000);
     const s = await page.evaluate(() => ({ text: document.getElementById('odds-text').textContent, segs: document.querySelectorAll('#odds-bar .seg').length,
       num: document.getElementById('odds-num').textContent, unit: document.getElementById('odds-unit').textContent }));
-    check('odds: 20 futures', ok && /^In 20 futures/.test(s.text) && s.segs >= 1 && /^\d+%$/.test(s.num) && /^of futures /.test(s.unit),
+    check('odds: 10 futures', ok && /^In 10 futures/.test(s.text) && s.segs >= 1 && /^\d+%$/.test(s.num) && /^of futures /.test(s.unit),
       `${s.num} ${s.unit} / ${s.text} (${Date.now() - t0} ms)`);
     // BEH-8: a mid-run change makes those odds stale, so they are cleared.
     await page.evaluate(() => {
@@ -557,11 +560,25 @@ async function endcardChecks(page, label) {
     // "In hiding" joins the five rows while anyone hides at the end (realism package 2).
     hid: +(window.ZedDebug.sim.outcome.summary.hidden || 0) >= 0.5,
     hidRow: [...document.querySelectorAll('#ec-stats dt')].some((d) => d.textContent === 'In hiding'),
+    // Package 4: "Last stand: {Region}, {Country} ({open}% in the open)" joins them when the summary has one.
+    ls: window.ZedDebug.sim.outcome.summary.lastStand || null,
+    lsRow: [...document.querySelectorAll('#ec-stats > div')].filter((d) => d.querySelector('dt').textContent === 'Last stand')
+      .map((d) => ({ text: d.querySelector('dd').textContent, regional: d.hasAttribute('data-regional') }))[0] || null,
     ended: document.body.classList.contains('is-ended'),
     playing: document.body.classList.contains('is-playing'),
   }));
-  check(`[${label}] runToEnd -> end card`, s.type && e.visible && e.title && e.ended && !e.playing && e.chain >= 1 && e.stats === 5 + (e.hid ? 1 : 0) && e.hidRow === e.hid,
-    `${s.type} day ${s.day}: "${e.title}" / "${e.kicker}", chain ${e.chain}, ${e.stats} rows${e.hid ? ' with "In hiding"' : ''}`);
+  check(`[${label}] runToEnd -> end card`, s.type && e.visible && e.title && e.ended && !e.playing && e.chain >= 1 &&
+    e.stats === 5 + (e.hid ? 1 : 0) + (e.ls ? 1 : 0) && e.hidRow === e.hid && !!e.lsRow === !!e.ls,
+    `${s.type} day ${s.day}: "${e.title}" / "${e.kicker}", chain ${e.chain}, ${e.stats} rows${e.hid ? ' with "In hiding"' : ''}${e.lsRow ? `, last stand "${e.lsRow.text}"` : ''}`);
+  if (e.ls) {
+    const want = await page.evaluate((ls) => {
+      const w = window.ZedDebug.world, i = w.rCountry[ls.region], p = ls.openFrac * 100;
+      const pct = p <= 0 ? '0%' : p >= 100 ? '100%' : (p > 99 ? '>99' : p < 1 ? '<1' : String(Math.round(p))) + '%';
+      // the region with its article where it takes one, capitalised ("The Northeast, United States (…)")
+      return `${window.ZSim.regionNameOf(w, ls.region, { cap: true })}, ${w.countries[i].name} (${pct} in the open)`;
+    }, e.ls);
+    check(`[${label}] U4: the end card's last stand names the region and its country, as region text`, e.lsRow.text === want && e.lsRow.regional, `${e.lsRow.text} (want ${want})`);
+  }
   // The chart closes in on a finished run: the last day sits in the right part of the plot.
   const xMax = await page.evaluate(() => window.ZedDebug.timelineMax);
   const full = s.day > 330 ? 730 : 365;
@@ -575,7 +592,8 @@ async function endcardChecks(page, label) {
     const sim = window.ZedDebug.sim, pz = sim.outcome.summary.patientZero;
     return { rows, type: sim.outcome.type, pzName: sim.world.countries[sim.world.indexOf(pz)].name };
   });
-  const last = r.rows[r.rows.length - 1] || ['', ''];
+  // The country row the outcome calls for (package 4's "Last stand" region row may follow it).
+  const last = r.rows.find((x) => x[0] === 'Last to clear' || x[0] === 'Toughest holdout') || ['', ''];
   const okRow = r.type === 'contained' ? last[0] === 'Last to clear' && /, on day \d+$/.test(last[1])
     : last[0] === 'Toughest holdout' && !last[1].replace(/^The /, '').startsWith(r.pzName + ',');
   check(`[${label}] end card's last row fits the outcome (${r.type})`, okRow, last.join(': '));
@@ -586,7 +604,9 @@ async function articleChecks(page, label) {
   const r = await page.evaluate(() => {
     const w = window.ZedDebug.world, bad = [];
     let seen = 0;
+    // Region dispatches name "{Region}, {Country}", the address form with the bare name (SPEC §12.3.11): exempt.
     for (const b of document.querySelectorAll('#feed .is-group .dispatch-text button[data-key], #cp-origin button[data-key]')) {
+      if (b.closest('[data-regional]')) continue;
       const c = w.countries[w.indexOf(b.getAttribute('data-key'))];
       if (!c || !c.the) continue;
       seen++;
@@ -598,6 +618,7 @@ async function articleChecks(page, label) {
     const names = w.countries.filter((c) => c.the).map((c) => c.name).sort((a, b) => b.length - a.length);
     const sel = '#headline, #ts-day, #feed .dispatch-text, #ec-sub, #ec-stats dd, #ec-chain-title, #cp-origin, #cp-note, #cp-why-text, #resp-result, #callout, #live, #timeline-svg .ghost-label';
     for (const el of document.querySelectorAll(sel)) {
+      if (el.closest('[data-regional]')) continue;
       let t = el.textContent.replace(/\s+/g, ' ');
       for (const n of names) {
         if (!t.includes(n)) continue;
@@ -707,8 +728,17 @@ const gvCheck = (page) => page.evaluate(() => {
   const vol = { ferry: [], boat: [] };
   for (const r of ZD.sea || []) for (const v of r.vol || []) if (v != null && v > 0) vol[r.kind].push(v);
   const mult = (ZD.closedBorders || []).map((b) => b.mult);
+  // Package 4: regions, split countries, those split by the 80M rule though under 1M km², regions per country.
+  let splitSmall = 0, rMin = Infinity, rMax = 0;
+  for (let i = 0; i < N; i++) {
+    if (!(w.split && w.split[i] === 1)) continue;
+    if (+w.countries[i].areaKm2 < 1e6) splitSmall++;
+    const k = w.rFirst[i + 1] - w.rFirst[i];
+    rMin = Math.min(rMin, k); rMax = Math.max(rMax, k);
+  }
   const W = { inhabitedCount: inh.length, ruleCount: rule, points: inh.length - rule, airEdges: w.airTo.length, airports: ZD.airports.length,
-    landPairs: land / 2, linkPairs: link / 2, restrictedPairs: restricted / 2 };
+    landPairs: land / 2, linkPairs: link / 2, restrictedPairs: restricted / 2,
+    nR: w.nR || 0, splitCount: w.splitCount || 0, splitSmall, regionsMin: rMin, regionsMax: rMax };
   const ZZ = { seaRoutes: (ZD.sea || []).length, seaFerryMin: Math.min(...vol.ferry), seaFerryMax: Math.max(...vol.ferry), seaBoatMin: Math.min(...vol.boat),
     seaBoatMax: Math.max(...vol.boat), closedBorders: (ZD.closedBorders || []).length, closedMultMin: Math.min(...mult), closedMultMax: Math.max(...mult) };
   const DV = { annTypical: K.ANN_MEAN * (1 - med), annBest: K.ANN_MEAN * (1 - Math.max(...gov)), worldFallsAt: Math.ceil(K.WORLD_FELL_COUNTRIES * rule),
@@ -756,7 +786,7 @@ async function guideChecks(page, label) {
     playing: document.body.classList.contains('is-playing'), exp: document.getElementById('btn-guide').getAttribute('aria-expanded'),
     modal: document.getElementById('guide').getAttribute('aria-modal'), built: document.querySelectorAll('#guide-body .g-sec').length }));
   check(`[${label}] U-5: "How it works" opens from the masthead as a modal dialog, takes focus and pauses playback`,
-    o.open && o.focus === 'guide-title' && !o.playing && o.exp === 'true' && o.modal === 'true' && o.built === 8, JSON.stringify(o));
+    o.open && o.focus === 'guide-title' && !o.playing && o.exp === 'true' && o.modal === 'true' && o.built === 9, JSON.stringify(o));
   const gv = await gvCheck(page);
   check(`[${label}] U-5: every engine number in the guide (.gv) equals the engine's, the world's, ZDATA's or the derived value`,
     gv.n >= 80 && gv.bad.length === 0 && gv.sources >= 6, gv.bad.slice(0, 4).join('; ') || `${gv.n} spans from ${gv.sources} kinds of source`);
@@ -916,6 +946,363 @@ async function scenarioChecks(page) {
   await page.evaluate(() => window.ZedDebug.view(window.ZedDebug.sim.day));
 }
 
+
+// ---------------------------------------------------------------- package 4: regions (SPEC §12.10 U4-2 … U4-8)
+// The shown region dots, from the DOM: none hidden counted; overlaps beyond half the smaller radius; centres outside
+// their country's polygon (SVG isPointInFill on the country's path) or off the plate.
+const regionDotState = (page) => page.evaluate(() => {
+  const svg = document.getElementById('map'), vb = svg.viewBox.baseVal;
+  const dots = [...document.querySelectorAll('#map circle.region')].filter((c) => !c.hasAttribute('hidden'))
+    .map((c) => ({ r: +c.getAttribute('data-r'), key: c.getAttribute('data-key'), x: +c.getAttribute('cx'), y: +c.getAttribute('cy'), rad: +c.getAttribute('r') }));
+  const bad = [];
+  for (let a = 0; a < dots.length; a++) {
+    for (let b = a + 1; b < dots.length; b++) {
+      const A = dots[a], B = dots[b], ov = A.rad + B.rad - Math.hypot(A.x - B.x, A.y - B.y);
+      if (ov > 0.5 * Math.min(A.rad, B.rad)) bad.push(`${A.r}×${B.r} by ${ov.toFixed(2)} px`);
+    }
+  }
+  const out = [];
+  for (const D of dots) {
+    const p = document.querySelector(`#map path.country[data-key="${D.key}"]`);
+    const pt = svg.createSVGPoint();
+    pt.x = D.x; pt.y = D.y;
+    if (!p || !p.isPointInFill(pt)) out.push(`${D.r} (${D.key})`);
+  }
+  const off = dots.filter((D) => D.x < 0 || D.y < 0 || D.x > vb.width || D.y > vb.height).map((D) => D.r);
+  const by = {};
+  for (const D of dots) by[D.key] = (by[D.key] || 0) + 1;
+  return { n: dots.length, by, bad, out, off, small: dots.filter((D) => D.rad < 1).length, w: vb.width,
+    zoom: window.ZedDebug.world ? null : null };
+});
+const CHIPS = ['world', 'n-america', 's-america', 'europe', 'africa', 'asia', 'oceania'];
+async function chip(page, id) {
+  await page.evaluate((c) => document.querySelector(`#region-chips button[data-region="${c}"]`).click(), id);
+  await sleep(750);   // the zoom tween (600 ms; instant under reduced motion)
+}
+
+// U4-2: the dots at the world view and at every continent zoom.
+async function regionDotChecks(page, label, { phone = false } = {}) {
+  const issues = [];
+  let total = 0;
+  for (const c of CHIPS) {
+    await chip(page, c);
+    const st = await regionDotState(page);
+    total += st.n;
+    if (st.bad.length) issues.push(`${c}: overlap ${st.bad.slice(0, 3).join(', ')}`);
+    if (st.out.length) issues.push(`${c}: outside its country ${st.out.slice(0, 4).join(', ')}`);
+    if (st.off.length) issues.push(`${c}: off the plate ${st.off.length}`);
+    if (st.small) issues.push(`${c}: ${st.small} under 1 px`);
+    if (c === 'world' && st.n) issues.push(`world view shows ${st.n} dots`);
+    if (phone && st.n) issues.push(`${c}: ${st.n} dots on a phone with nothing selected`);
+    if (!phone && c === 's-america') {
+      const nb = await page.evaluate(() => { const W = window.ZedDebug.world, i = W.indexOf('076'); return W.rFirst[i + 1] - W.rFirst[i]; });
+      if (st.by['076'] !== nb) issues.push(`s-america: Brazil ${st.by['076']}/${nb} dots`);
+    }
+    if (!phone && c === 'asia') {
+      const w = await page.evaluate(() => { const W = window.ZedDebug.world, k = (key) => { const i = W.indexOf(key); return W.rFirst[i + 1] - W.rFirst[i]; }; return { chn: k('156'), ind: k('356') }; });
+      if (st.by['156'] !== w.chn || st.by['356'] !== w.ind) issues.push(`asia: China ${st.by['156']}/${w.chn}, India ${st.by['356']}/${w.ind} dots`);
+    }
+  }
+  await chip(page, 'world');
+  check(`[${label}] U4-2: region dots: none at the world view${phone ? ' or on a phone with nothing selected' : ', every split country\'s at a continent zoom (Brazil, China, India all)'}; no overlap, none outside its country or under 1 px`,
+    issues.length === 0 && (phone || total > 0), issues.slice(0, 4).join('; ') || `${total} dots over ${CHIPS.length} views`);
+}
+
+// U4-2 / U4-3 on a phone: only the selected country's dots, and they are display-only (a tap hits the country).
+async function regionPhoneChecks(page, label) {
+  await page.evaluate(() => { const i = document.getElementById('country-search'); i.value = 'Brazil'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await waitFor(page, () => document.getElementById('cp-name').textContent === 'Brazil');
+  await sleep(400);
+  const st = await regionDotState(page);
+  const keys = Object.keys(st.by);
+  check(`[${label}] U4-2: with Brazil selected only Brazil's region dots show, apart and inside it`,
+    st.n >= 1 && keys.length === 1 && keys[0] === '076' && !st.bad.length && !st.out.length, `${st.n} dots ${JSON.stringify(st.by)}; ${st.bad.concat(st.out).slice(0, 3).join(', ')}`);
+  // Tap the biggest dot that is not under the sheet: the country is hit, no region is picked.
+  await page.evaluate(() => { const m = document.getElementById('map'); window.scrollTo(0, m.getBoundingClientRect().top + window.scrollY - 4); });
+  await sleep(200);
+  const d = await page.evaluate(() => window.ZedDebug.regionDots().filter((x) => {
+    const e = document.elementFromPoint(x.x, x.y);
+    return e && e.closest && e.closest('#map');
+  }).sort((a, b) => b.rad - a.rad)[0] || null);
+  if (!d) { check(`[${label}] U4-3: a tap on a region dot opens its country, display-only`, false, 'no dot clear of the sheet'); return; }
+  await page.evaluate(() => document.getElementById('cp-close').click());
+  await page.evaluate(() => { const i = document.getElementById('country-search'); i.value = 'Brazil'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await sleep(300);
+  await page.evaluate(() => { const m = document.getElementById('map'); window.scrollTo(0, m.getBoundingClientRect().top + window.scrollY - 4); });
+  await sleep(200);
+  await page.touchscreen.tap(d.x, d.y);
+  await sleep(300);
+  const r = await page.evaluate(() => ({ name: document.getElementById('cp-name').textContent, open: !document.getElementById('country').hidden,
+    sel: window.ZedDebug.selRegion, pressed: document.querySelectorAll('#cp-regions-list button[aria-pressed="true"]').length,
+    tip: !document.getElementById('tooltip').hidden }));
+  check(`[${label}] U4-3: a tap on a region dot opens its country's panel; dots are display-only`, r.open && r.name === 'Brazil' && r.sel === -1 && r.pressed === 0 && !r.tip,
+    `${d.name}: ${JSON.stringify(r)}`);
+  // The list on a phone: the 8 largest, then "Show all (13)".
+  const l = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('#cp-regions-list > li.rg-item')];
+    const more = document.getElementById('cp-regions-more');
+    return { rows: rows.length, shown: rows.filter((li) => !li.hidden).length, more: !more.hidden ? more.textContent : '' };
+  });
+  await page.evaluate(() => document.getElementById('cp-regions-more').click());
+  const all = await page.evaluate(() => [...document.querySelectorAll('#cp-regions-list > li.rg-item')].filter((li) => !li.hidden).length);
+  check(`[${label}] U4-4: on a phone the Regions list shows the 8 largest and "Show all (N)"`, l.shown === 8 && l.more === `Show all (${l.rows})` && all === l.rows,
+    JSON.stringify(l) + ` -> ${all}`);
+  await page.evaluate(() => document.getElementById('cp-close').click());
+}
+
+// U4-3 on a desktop: hovering a Russian region dot shows its tooltip; clicking it opens Russia with the row picked;
+// a click just outside a dot's radius picks no region.
+async function regionPointerChecks(page, label) {
+  let d = null;
+  for (const c of ['asia', 'europe']) {
+    await chip(page, c);
+    d = await page.evaluate(() => window.ZedDebug.regionDots().filter((x) => x.key === '643' && x.rad >= 2.5).find((x) => {
+      const e = document.elementFromPoint(x.x, x.y);
+      return e && (e.id === 'map' || (e.closest && e.closest('#map') && !e.closest('.points')));
+    }) || null);
+    if (d) break;
+  }
+  if (!d) { check(`[${label}] U4-3: a Russian region dot`, false, 'none shown'); return; }
+  await page.mouse.move(d.x, d.y);
+  await waitFor(page, () => !document.getElementById('tooltip').hidden, null, 1500);
+  const t = await page.evaluate(() => {
+    const el = document.getElementById('tooltip');
+    return { hidden: el.hidden, name: (el.querySelector('.tt-name') || {}).textContent || '', line: (el.querySelector('.tt-line') || {}).textContent || '',
+      regional: el.hasAttribute('data-regional'), cls: (document.querySelector('#map circle.region.is-hover') || { getAttribute: () => '' }).getAttribute('data-r') };
+  });
+  check(`[${label}] U4-3: hovering a Russian region dot shows "{Region}, Russia · people · % in the open · reached day / untouched"`,
+    !t.hidden && t.name === `${d.name}, Russia` && t.regional && /^[\d.,]+ ?\w* people · (>?\d+|<1)% in the open · (reached day \d+|untouched)/.test(t.line) && +t.cls === d.r,
+    `${t.name} | ${t.line}`);
+  await page.mouse.click(d.x, d.y);
+  await waitFor(page, () => document.getElementById('cp-name').textContent === 'Russia', null, 2000);
+  await sleep(300);
+  const c = await page.evaluate((r) => ({ name: document.getElementById('cp-name').textContent, sel: window.ZedDebug.selRegion,
+    row: (() => { const li = document.querySelector(`#cp-regions-list li[data-r="${r}"]`); return li ? { sel: li.classList.contains('is-sel'), pressed: li.querySelector('button').getAttribute('aria-pressed') } : null; })(),
+    dot: (document.querySelector(`#map circle.region[data-r="${r}"]`) || { getAttribute: () => '' }).getAttribute('class') }), d.r);
+  check(`[${label}] U4-3: clicking it opens Russia's panel with its row picked and its dot marked`,
+    c.name === 'Russia' && c.sel === d.r && c.row && c.row.sel && c.row.pressed === 'true' && /\bis-sel\b/.test(c.dot), JSON.stringify(c));
+  await shot(page, `regions-russia-${label}`);
+  // Just outside the drawn radius (and clear of every other dot), the click goes to the shape below: no region picked.
+  const miss = await page.evaluate((D) => {
+    const all = window.ZedDebug.regionDots();
+    for (const a of [0, 1.57, 3.14, 4.71]) {
+      const x = D.x + Math.cos(a) * (D.rad + 2), y = D.y + Math.sin(a) * (D.rad + 2);
+      if (all.every((o) => Math.hypot(o.x - x, o.y - y) > o.rad + 0.5)) {
+        const e = document.elementFromPoint(x, y);
+        if (e && e.matches && e.matches('path.country')) return { x, y, key: e.getAttribute('data-key') };
+      }
+    }
+    return null;
+  }, d);
+  if (miss) {
+    await page.mouse.click(miss.x, miss.y);
+    await sleep(250);
+    const m = await page.evaluate(() => ({ sel: window.ZedDebug.selRegion, name: document.getElementById('cp-name').textContent }));
+    check(`[${label}] U4-3: a click just outside a region dot's radius picks no region`, m.sel === -1, JSON.stringify(m));
+  }
+  await page.evaluate(() => { if (!document.getElementById('country').hidden) document.getElementById('cp-close').click(); });
+  await chip(page, 'world');
+}
+
+// U4-4: Brazil's Regions list on the view day: one row per region by people, the walking row, the zombies summing to
+// the country's; a row picks its dot.
+async function regionListChecks(page, label) {
+  await page.evaluate(() => { const i = document.getElementById('country-search'); i.value = 'Brazil'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await waitFor(page, () => document.getElementById('cp-name').textContent === 'Brazil');
+  await sleep(400);
+  const r = await page.evaluate(() => {
+    const D = window.ZedDebug, s = D.sim, w = s.world, i = w.indexOf('076'), d = D.viewDay;
+    const box = document.getElementById('panel-regions');
+    const rows = [...document.querySelectorAll('#cp-regions-list > li.rg-item')];
+    const walk = document.querySelector('#cp-regions-list > li.rg-walk');
+    const zs = rows.reduce((a, li) => a + +li.getAttribute('data-z'), 0) + (walk ? +walk.getAttribute('data-z') : NaN);
+    const want = s.hist.Z[d * w.n + i];
+    const order = rows.map((li) => +li.getAttribute('data-r'));
+    return { shown: !box.hidden && box.hasAttribute('data-regional'), rows: rows.length, k: w.rFirst[i + 1] - w.rFirst[i],
+      sorted: order.every((r, k) => k === 0 || w.rPop0[order[k - 1]] >= w.rPop0[r]) && order[0] === w.rFirst[i],
+      walk: walk ? walk.textContent : '', zs, want, sum: document.getElementById('cp-regions-sum').textContent,
+      names: rows.slice(0, 2).map((li) => li.querySelector('.rg-name').textContent) };
+  });
+  check(`[${label}] U4-4: Brazil's Regions list: a row per region by people, the walking row, zombies summing to the country's`,
+    r.shown && r.rows === r.k && r.sorted && /^Walking between regions[\d.]+[KMB]? zombies?$/.test(r.walk) && Math.abs(r.zs - r.want) <= Math.max(0.5, 1e-5 * r.want) &&
+    new RegExp(`^${r.k} regions: \\d+ reached, \\d+ overrun, \\d+ fallen`).test(r.sum), `${r.rows}/${r.k} rows (${r.names.join(', ')}…), "${r.walk}", Σ ${r.zs.toFixed(1)} vs ${r.want.toFixed(1)}; "${r.sum}"`);
+  await page.click('#cp-regions-list li.rg-item:nth-child(3) button');
+  const p = await page.evaluate(() => {
+    const li = document.querySelector('#cp-regions-list li.rg-item:nth-child(3)'), r = +li.getAttribute('data-r');
+    return { r, sel: window.ZedDebug.selRegion, pressed: li.querySelector('button').getAttribute('aria-pressed'),
+      dot: (document.querySelector(`#map circle.region[data-r="${r}"]`) || { getAttribute: () => 'missing' }).getAttribute('class') };
+  });
+  check(`[${label}] U4-4: a row picks its region's dot on the map`, p.sel === p.r && p.pressed === 'true' && /\bis-sel\b/.test(p.dot), JSON.stringify(p));
+  await shot(page, `regions-brazil-${label}`);
+}
+
+// U4-7: region text only inside [data-regional] (every visible text node and every aria-label).
+const wordingScan = (page) => page.evaluate(() => {
+  const RX = /\bregions?\b/i, bad = [];
+  const name = (el) => el.id || (el.className && el.className.baseVal != null ? el.className.baseVal : el.className) || el.tagName;
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+    if (!RX.test(n.textContent)) continue;
+    const el = n.parentElement;
+    if (!el || el.closest('script, style, [hidden]') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+    if (!el.closest('[data-regional]')) bad.push(`text in ${name(el)}: "${n.textContent.trim().slice(0, 50)}"`);
+  }
+  for (const el of document.querySelectorAll('[aria-label]')) {
+    if (RX.test(el.getAttribute('aria-label')) && !el.closest('[data-regional]')) bad.push(`aria-label on ${name(el)}: "${el.getAttribute('aria-label')}"`);
+  }
+  return bad;
+});
+async function wordingChecks(page, label) {
+  const chips = await page.evaluate(() => document.getElementById('region-chips').getAttribute('aria-label'));
+  await page.evaluate(() => { const i = document.getElementById('country-search'); i.value = 'Brazil'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await waitFor(page, () => document.getElementById('cp-name').textContent === 'Brazil');
+  await page.evaluate(() => { document.getElementById('cp-regions-news').open = true; });
+  await sleep(300);
+  const a = await wordingScan(page);
+  await page.evaluate(() => document.getElementById('cp-close').click());
+  await page.click('#btn-guide');
+  await sleep(300);
+  const b = await wordingScan(page);
+  await page.keyboard.press('Escape');
+  check(`[${label}] U4-7: "Zoom to continent"; region text only inside [data-regional], with Brazil's panel open and with the guide open`,
+    chips === 'Zoom to continent' && a.length === 0 && b.length === 0, `${chips}; ${a.concat(b).slice(0, 4).join('; ') || 'clean'}`);
+}
+
+// U4-5: the guide's Regions section against the engine and the bundled scores.
+async function guideRegionChecks(page, label) {
+  await page.click('#btn-guide');
+  await sleep(300);
+  await page.evaluate(() => document.querySelector('#guide-toc button[data-target="guide-regions"]').click());
+  await sleep(500);
+  const g = await page.evaluate(() => {
+    const sec = document.getElementById('guide-regions'), Z = window.ZREALISM, w = window.ZSim.createWorld(window.ZDATA);
+    if (!sec) return { missing: true };
+    const badZr = [];
+    for (const el of document.querySelectorAll('#guide-body .zr')) {
+      const row = Z.rows.find((r) => r.id === el.dataset.zr), dg = +el.dataset.digits, sc = +(el.dataset.scale || 1);
+      let v = row;
+      for (const k of el.dataset.zk.split('.')) v = v != null ? v[k] : null;
+      const want = typeof v === 'number' ? (Math.round(v * sc * 10 ** dg) / 10 ** dg).toFixed(dg).replace(/^-/, '−') : '—';
+      if (el.textContent !== want) badZr.push(`${el.dataset.zr}.${el.dataset.zk}: ${el.textContent} ≠ ${want}`);
+    }
+    // The split rule as the guide states it, against the world: mapped, inhabited, and (1M km² and 1M people) or 80M.
+    const rule = [...sec.querySelectorAll('[data-rule]')].map((e) => e.textContent).join(' | ');
+    const ruleBad = [];
+    for (let i = 0; i < w.n; i++) {
+      const c = w.countries[i];
+      if (!w.inhabited[i] || (w.point && w.point[i])) continue;
+      if (((+c.areaKm2 >= 1e6 && +c.pop >= 1e6) || +c.pop >= 8e7) !== (w.split[i] === 1)) ruleBad.push(c.iso3);
+    }
+    const text = sec.textContent.replace(/\s+/g, ' '), all = document.getElementById('guide-body').textContent.replace(/\s+/g, ' ');
+    const fmt1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(/^-/, '−');
+    const on = Z.rows.find((r) => r.id === 'regions.timingOn');
+    const tenfold = [...all.matchAll(/([−\-\d.]+) days per tenfold area/g)].map((m) => m[1]);
+    const data = document.getElementById('g-data').textContent.replace(/\s+/g, ' ');
+    return {
+      badZr, nZr: document.querySelectorAll('#guide-body .zr').length, rule, ruleBad, regional: sec.hasAttribute('data-regional'),
+      step: /losing half the people takes a median [\d.]+ days longer than it would as one crowd \([\d.]+ with responses off\)/.test(text),
+      slope: on && on.value < 15 ? /The delay grows only a little with area: [−\d.]+ days per tenfold area with responses on and [−\d.]+ with them off, short of the 15 targeted/.test(text) : /grows with area/.test(text),
+      // the holdout's day-730 sentinel and the median over the runs in which every region is overrun (final review)
+      sentinel: /or is never overrun by day 730, which then counts as day 730: that is the case in \d+ of those \d+ runs\. Over the \d+ runs in which every region is overrun, the median is \d+ days/.test(text),
+      tenfold, tenfoldOk: tenfold.length >= 1 && tenfold.every((x) => x === fmt1(on.value)),
+      pooled: document.querySelectorAll('#guide-body tr[data-row^="regions.timingPooled"]').length,
+      calibrated: /set by the walking speed \(\d+ km a day\), which is calibrated, not measured/.test(text),
+      usa: /the United States shows (no last stand|a last stand of \d+ days) with responses on/.test(text),
+      closures: /When a country grounds its flights, its domestic flights stop too/.test(text),
+      table: sec.querySelectorAll('tbody tr').length,
+      credit: /Regional populations derived from GHS-POP R2023A \(European Commission, Joint Research Centre; Schiavina et al\. 2023\), CC BY 4\.0/.test(data) && /Natural Earth admin-1/.test(data),
+    };
+  });
+  await shot(page, `guide-regions-${label}`);
+  await page.keyboard.press('Escape');
+  check(`[${label}] U4-5: the guide's Regions section: engine numbers, the split rule against the world, scores equal to ZREALISM, the step's words, calibrated holdout, GHS-POP credit`,
+    !g.missing && g.regional && g.badZr.length === 0 && g.nZr >= 5 && g.ruleBad.length === 0 && g.rule === '1 million km² | 1 million people | 80 million people' &&
+    g.step && g.slope && g.sentinel && g.tenfoldOk && g.pooled === 0 && g.calibrated && g.usa && g.closures && g.table === 8 && g.credit,
+    JSON.stringify(Object.assign({}, g, { tenfold: g.tenfold.join(',') })).slice(0, 400));
+}
+
+// U4-4: "Start in" and Z3 codes: a non-default region writes a Z3 code, the run starts there, and the code replays it.
+async function regionSetupChecks(page, label) {
+  await page.click('#btn-setup');
+  await page.select('#pz-select', '076');
+  await sleep(100);
+  const f = await page.evaluate(() => {
+    const row = document.getElementById('setup-region-row'), sel = document.getElementById('setup-region');
+    return { shown: !row.hidden && row.getClientRects().length > 0, n: sel.options.length, first: sel.options[0] ? sel.options[0].textContent : '',
+      third: sel.options[2] ? sel.options[2].textContent : '', code: document.getElementById('code-input').value };
+  });
+  await page.select('#setup-region', '2');
+  await sleep(100);
+  const code = await page.evaluate(() => document.getElementById('code-input').value);
+  check(`[${label}] U4-4: "Start in" lists Brazil's regions, most populous first; a non-default region writes a Z3 code`,
+    f.shown && f.n === 13 && f.first === 'Most populous: São Paulo' && /^Z2-BRA-/.test(f.code) && /^Z3-BRA-[0-9A-Z]+-[0-9A-Z]{14}-2[0-9A-Z]{2}$/.test(code),
+    `${JSON.stringify(f)} -> ${code}`);
+  await page.click('#btn-start');
+  await sleep(300);
+  const s = await page.evaluate(() => {
+    const D = window.ZedDebug, sim = D.sim, w = sim.world, ev = sim.events.find((e) => e.type === 'outbreak');
+    const r = w.rFirst[w.indexOf('076')] + 2;
+    const pz = document.querySelector('#map .pz-marker').getAttribute('transform') || '';
+    const dot = window.ZedDebug.regionDots().find((x) => x.r === r);
+    return { region: D.runRegion, evRegion: ev && ev.data.region, text: ev && ev.text, want: r, name: w.rName[r], hash: decodeURIComponent(location.hash),
+      first: sim.rFirstDay[r], pz, pzAt: (() => { const m = /translate\(([-\d.]+),([-\d.]+)\)/.exec(pz); return m ? [+m[1], +m[2]] : null; })(),
+      dot: dot ? [dot.px, dot.py] : null };
+  });
+  check(`[${label}] U4-4: the run starts in that region ("Patient zero: 5 people bitten in {Region}, Brazil"), the crosshair on it`,
+    s.region === 2 && s.evRegion === s.want && s.first === 0 && s.text === `Patient zero: 5 people bitten in ${s.name}, Brazil` && s.hash === '#' + code &&
+    (!s.dot || (s.pzAt && Math.hypot(s.pzAt[0] - s.dot[0], s.pzAt[1] - s.dot[1]) < 0.6)), JSON.stringify(s));
+  // The code replays from its region on a fresh page; a code whose check characters do not match is refused.
+  const p2 = await openPage(page.browser(), `${label}-z3`, { view: VIEW.desktop, hash: '#' + code });
+  await sleep(400);
+  const z = await p2.evaluate(() => ({ region: window.ZedDebug.runRegion, demo: document.body.classList.contains('is-demo'),
+    ev: (window.ZedDebug.sim.events.find((e) => e.type === 'outbreak') || {}).text, sel: document.getElementById('setup-region').value }));
+  const bad = code.slice(0, -1) + (code.slice(-1) === 'A' ? 'B' : 'A');
+  await p2.evaluate(() => document.getElementById('btn-setup').click());
+  await p2.evaluate((c) => { const i = document.getElementById('code-input'); i.value = c; i.dispatchEvent(new Event('input', { bubbles: true })); }, bad);
+  await p2.click('#code-load');
+  const inv = await p2.evaluate(() => document.getElementById('code-input').getAttribute('aria-invalid'));
+  check(`[${label}] U4-4: a Z3 code replays from its region; a wrong check character is refused`, z.region === 2 && !z.demo && z.sel === '2' && inv === 'true',
+    `${JSON.stringify(z)}; ${bad} -> aria-invalid ${inv}`);
+  reportLog(p2);
+  await p2.close();
+}
+
+// U4-8: the Odds panel at 1,440 px: "Run 10 futures"; from a Lurker run in Brazil they finish in under 3 s and match
+// 10 runHeadless calls with the same seeds.
+async function oddsRegionChecks(page, label) {
+  await page.evaluate(() => {
+    window.location.hash = window.ZSim.encode({ patientZero: '076', seed: 5, params: Object.assign({}, window.ZSim.DEFAULT_PARAMS, window.ZSim.PRESETS.lurker.params) });
+  });
+  await waitFor(page, () => window.ZSim.strainOf(window.ZedDebug.sim.params) === 'lurker' && window.ZedDebug.sim.day === 0, null, 5000);
+  await page.evaluate(() => window.ZedDebug.pause());
+  const b = await page.evaluate(() => [document.getElementById('odds-run').textContent, document.getElementById('ec-odds').textContent]);
+  // Twice. The first batch in a fresh page also pays for the browser optimising the engine (about a second more in
+  // headless Chrome): SPEC §12.9 states it as "under 5 s the first time, under 3 s after", and both are checked.
+  const times = [];
+  let ok = false;
+  for (let k = 0; k < 2; k++) {
+    if (k) await page.evaluate(() => { document.getElementById('odds-text').textContent = ''; });
+    const t0 = Date.now();
+    await page.click('#odds-run');
+    ok = await waitFor(page, () => /^In \d+ futures/.test(document.getElementById('odds-text').textContent), null, 30000);
+    times.push(Date.now() - t0);
+  }
+  const ms = times[1], first = times[0];
+  const r = await page.evaluate(() => {
+    const D = window.ZedDebug, s = D.sim, n = { fell: 0, survived: 0, contained: 0 }, left = [];
+    for (let k = 0; k < 10; k++) {
+      const h = window.ZSim.runHeadless(D.world, Object.assign({}, s.params), (s.seed + k + 1) >>> 0, '076', { seedCount: 5 });
+      n[h.outcome]++; left.push(h.humansLeftFrac);
+    }
+    left.sort((a, b2) => a - b2);
+    const med = (left[4] + left[5]) / 2, pct = (k) => Math.round(100 * k / 10);
+    return { text: document.getElementById('odds-text').textContent,
+      want: `In 10 futures: fell ${pct(n.fell)}%, long night ${pct(n.survived)}%, contained ${pct(n.contained)}%. Median humans left ${Math.round(med * 100)}%.` };
+  });
+  check(`[${label}] U4-8: "Run 10 futures"; 10 Lurker futures from Brazil in under 5 s the first time and under 3 s the second, matching 10 runHeadless calls`,
+    b[0] === 'Run 10 futures' && b[1] === 'Run 10 futures' && ok && first < 5000 && ms < 3000 && r.text === r.want, `${b.join(' / ')}; ${times.join(' then ')} ms; "${r.text}" vs "${r.want}"`);
+}
+
 // ---------------------------------------------------------------- main
 async function main() {
   if (opt.shots) await mkdir(opt.shots, { recursive: true });
@@ -993,6 +1380,28 @@ async function main() {
     reportLog(k1);
     await k1.close();
 
+    // U4-2 at 1,280 px (a map plate under 1,000 px wide): every continent chip still shows the split countries' dots.
+    const k2 = await openPage(browser, 'desktop-1280', { view: { width: 1280, height: 800, deviceScaleFactor: 1 } });
+    await k2.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(60); });
+    await sleep(300);
+    await attempt('[desktop-1280] U4-2 dots', () => regionDotChecks(k2, 'desktop-1280'));
+    reportLog(k2);
+    await k2.close();
+
+    // Package 4 (U4-2 … U4-8) on the demo at day 60, at 1,440 px.
+    const rg = await openPage(browser, 'regions', { view: VIEW.desktop });
+    await rg.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(60); });
+    await sleep(300);
+    await attempt('[regions] U4-2 dots', () => regionDotChecks(rg, 'regions'));
+    await attempt('[regions] U4-3 pointer', () => regionPointerChecks(rg, 'regions'));
+    await attempt('[regions] U4-4 list', () => regionListChecks(rg, 'regions'));
+    await attempt('[regions] U4-7 wording', () => wordingChecks(rg, 'regions'));
+    await attempt('[regions] U4-5 guide', () => guideRegionChecks(rg, 'regions'));
+    await attempt('[regions] U4-4 setup and Z3', () => regionSetupChecks(rg, 'regions'));
+    await attempt('[regions] U4-8 odds', () => oddsRegionChecks(rg, 'regions'));
+    reportLog(rg);
+    await rg.close();
+
     // U-4: Denying and sea crossings on a scenario code.
     const sc = await openPage(browser, 'scenario', { view: VIEW.desktop });
     await attempt('[scenario] U-4', () => scenarioChecks(sc));
@@ -1024,12 +1433,22 @@ async function main() {
     // Realism package 2 on the demo's end card: survivors in hiding in the tile, the end card, a fallen country's
     // panel and the timeline (a dotted overlay inside the humans band), and the new dispatches.
     await attempt('[tablet] demo end: survivors in hiding', async () => {
+      // The fallen mapped country with the most people in hiding at the end (Brazil stands at the end of demo 436).
+      const fk = await tab.evaluate(() => {
+        const s = window.ZedDebug.sim, w = s.world, st = s.state;
+        let best = null;
+        for (let i = 0; i < w.n; i++) {
+          if (!w.inhabited[i] || (w.point && w.point[i]) || st.status[i] !== window.ZSim.STATUS.FALLEN) continue;
+          if (!best || st.R[i] > st.R[best.i]) best = { i, key: w.countries[i].key, name: w.countries[i].name };
+        }
+        return best;
+      });
       await tab.click('#country-search', { clickCount: 3 });
-      await tab.type('#country-search', 'Brazil');
+      await tab.type('#country-search', fk.name);
       await tab.keyboard.press('Enter');
-      await waitFor(tab, () => document.getElementById('cp-name').textContent === 'Brazil');
+      await waitFor(tab, (n) => document.getElementById('cp-name').textContent === n, fk.name);
       await sleep(300);
-      const r = await tab.evaluate(() => {
+      const r = await tab.evaluate((fkey) => {
         const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
         const txt = (id) => document.getElementById(id).textContent.replace(/\s+/g, ' ').trim();
         const ends = (el) => {
@@ -1040,7 +1459,7 @@ async function main() {
         const svg = document.getElementById('timeline-svg');
         const hid = svg.querySelector('.area-hidden'), hum = svg.querySelector('.area-humans');
         const lab = [...svg.querySelectorAll('.band-label')].find((t) => t.textContent === 'In hiding');
-        const s = window.ZedDebug.sim, st = s.state.status[s.world.indexOf('076')];
+        const s = window.ZedDebug.sim, st = s.state.status[s.world.indexOf(fkey)];
         return {
           fallen: st === window.ZSim.STATUS.FALLEN,
           row: vis(document.getElementById('cp-hidden-row')) ? txt('cp-hidden-row') : '',
@@ -1051,10 +1470,10 @@ async function main() {
           feed: [...document.querySelectorAll('#feed .dispatch-text')].map((x) => x.textContent).filter((t) => /survivors hold out in hiding/i.test(t)),
           hid: ends(hid), hum: ends(hum), fill: hid ? getComputedStyle(hid).fill : '', label: vis(lab),
         };
-      });
-      check('[tablet] demo end: a fallen country\'s panel shows "In hiding", its why-text and fear meter',
-        r.fallen && /^In hiding ?[\d.]+[KMB]? · [\d.]+%$/.test(r.row) && /people hide\.$/.test(r.why) && /^Fear/.test(r.meters),
-        `${r.row} | ${r.why.slice(-40)} | ${r.meters}`);
+      }, fk.key);
+      check(`[tablet] demo end: a fallen country's panel shows "In hiding", its why-text and fear meter (${fk.name})`,
+        r.fallen && /^In hiding ?[\d.]+[KMB]? · [\d.]+%$/.test(r.row) && /people hides?\.( |$)/.test(r.why) && /^Fear/.test(r.meters),
+        `${r.row} | ${r.why.slice(-70)} | ${r.meters}`);
       const inside = !!(r.hid && r.hum) && Math.abs(r.hid.top[0] - r.hum.top[0]) < 0.05 && Math.abs(r.hid.top[1] - r.hum.top[1]) < 0.05 &&
         r.hid.bot[1] - r.hid.top[1] >= 2 && r.hid.bot[1] <= r.hum.bot[1] + 0.05;
       check('[tablet] demo end: the timeline draws .area-hidden inside the humans area, labelled "In hiding"',
@@ -1078,14 +1497,14 @@ async function main() {
       check('[tablet] demo end: "still hold out in N countries" counts the standing countries\' people, not the hiders in fallen ones',
         ec.sub.includes(ec.want) && ec.fallenH > 1e6, `"${ec.sub}" (want "${ec.want}"; world ${ec.total}, ${Math.round(ec.fallenH / 1e6)}M in fallen countries)`);
       // While scrubbing, the why-text's head count of hiders is the view day's, like the "In hiding" row.
-      const sc = await tab.evaluate(() => {
-        const s = window.ZedDebug.sim, i = s.world.indexOf('076'), fd = s.state.fallDay[i];
+      const sc = await tab.evaluate((fkey) => {
+        const s = window.ZedDebug.sim, i = s.world.indexOf(fkey), fd = s.state.fallDay[i];
         window.ZedDebug.view(fd + 5);
         const row = document.getElementById('cp-hidden').textContent, why = document.getElementById('cp-why-text').textContent;
         const R = s.dayView(fd + 5).R[i];
         window.ZedDebug.view(s.day);
         return { row, why, want: `${window.ZSim.fmtPop(R)} people hide.`, day: fd + 5 };
-      });
+      }, fk.key);
       check('[tablet] scrubbing a fallen country: the why-text\'s hiders match the "In hiding" row of the view day',
         sc.why.toLowerCase().includes(sc.want.toLowerCase()) && /\(Rates as of day \d+\.\)$/.test(sc.why), `day ${sc.day}: row ${sc.row} | ${sc.why.slice(-70)}`);
       // Same-day fear dispatches fold into one line, as other dispatches below priority 60 do.
@@ -1173,6 +1592,11 @@ async function main() {
       await sleep(500);
       await noOverflow(np, `phone-${w}`);
       if (w !== 360) await dotsInPlate(np, `phone-${w}`);
+      if (w === 375) {
+        await np.evaluate(() => window.ZedDebug.pause());
+        await attempt('[phone-375] U4-2 dots', () => regionDotChecks(np, 'phone-375', { phone: true }));
+        await attempt('[phone-375] U4-2/3 selected country', () => regionPhoneChecks(np, 'phone-375'));
+      }
       if (w === 320) await attempt('[phone-320] U-5 guide', () => guideNarrowChecks(np, 'phone-320'));
       const m = await np.evaluate(() => {
         const R = (s) => document.querySelector(s).getBoundingClientRect();
@@ -1202,7 +1626,7 @@ async function main() {
       await pf.click('#odds-run');
       const ok = await waitFor(pf, () => /^In \d+ futures/.test(document.getElementById('odds-text').textContent), null, 30000);
       const lt = await pf.evaluate(() => window.__long.slice());
-      check('[perf] 20 futures while playing: done, no long tasks from the batch', ok && lt.filter((x) => x > 50).length <= 2, `long tasks [${lt.join(', ')}]`);
+      check('[perf] 10 futures while playing: done, no long tasks from the batch', ok && lt.filter((x) => x > 50).length <= 2, `long tasks [${lt.join(', ')}]`);
       const h = await pf.evaluate(async () => {
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
         document.dispatchEvent(new Event('visibilitychange'));
@@ -1273,11 +1697,11 @@ async function main() {
     check('[reduced-motion] demo paused on startDay, no autoplay', r.day === r.start && !r.playing, `day ${r.day}, playing ${r.playing}`);
     check('[reduced-motion] Play is focused', r.focus === 'btn-play', r.focus);
     await shot(rm, 'reduced-motion');
-    // Zombie flights (realism package 1) on the demo's paused first frame, which is deterministic (seed 441, realism
-    // package 3 engine): India (day 14, the run's first zombie flight), Thailand (15), China (16), Algeria (17), Russia (19)
-    // and the United States (20) receive flights with zombies aboard. Each landing is one dispatch: the arrival hosts the
-    // zombie-flight notice and the detection it caused. No day of the first frame has two such landings, so the grouped
-    // line is checked on a later day of the same run.
+    // Zombie flights (realism package 1) on the demo's paused first frame, which is deterministic (seed 436, package 4
+    // engine): the United Kingdom (day 12, the run's first zombie flight), South Korea (15), France (16), Mexico and Turkey
+    // (17), Japan (18), the United States and Kazakhstan (19), Tunisia, the United Arab Emirates and India (20) receive
+    // flights from São Paulo with zombies aboard. Each landing is one dispatch: the arrival hosts the zombie-flight notice
+    // and the detection it caused. The grouped line is checked on a later day of the same run.
     await attempt('[reduced-motion] zombie flights', async () => {
       const z = await rm.evaluate(() => {
         const items = [...document.querySelectorAll('#feed > li')];
@@ -1304,24 +1728,24 @@ async function main() {
       });
       check('[reduced-motion] zombie-flight arcs drawn still, ending in their marks', z.st.still[1] >= 1 && z.st.arrivedAsZombies >= 1, JSON.stringify(z.st));
       check('[reduced-motion] the first zombie-flight landing is one high-priority dispatch with its flight; a later one is one plain line',
-        z.hi.includes('India confirms its first cases as zombies walk off a flight from São Paulo (GRU)') &&
-        z.plain.includes('Thailand confirms its first cases as zombies walk off a flight from São Paulo (GRU)'),
+        z.hi.includes('The United Kingdom confirms its first cases as zombies walk off a flight from São Paulo (GRU)') &&
+        z.plain.includes('France confirms its first cases as zombies walk off a flight from São Paulo (GRU)'),
         `high: ${z.hi.join(' | ')}; plain: ${z.plain.join(' | ')}`);
       check('[reduced-motion] one dispatch per landing: no country named twice on a day, no separate zombie-flight line',
         z.dup.length === 0 && z.zf.length === 0, `duplicates ${z.dup.join(', ') || 'none'}; separate ${z.zf.join(' | ') || 'none'}`);
       check('[reduced-motion] grouped dispatches keep "the" with its country name', z.orphan.length === 0, z.orphan.join(' | ') || 'none');
-      const pt = await countryPoint(rm, '764');
+      const pt = await countryPoint(rm, '410');
       await rm.mouse.move(pt.x, pt.y);
       await waitFor(rm, () => !document.getElementById('tooltip').hidden);
       const tt = await rm.evaluate(() => document.getElementById('tooltip').textContent);
       await rm.mouse.move(5, 5);
-      check('[reduced-motion] tooltip first case: "flight GRU→BKK · arrived as zombies"', /Day 15, flight GRU→BKK · arrived as zombies/.test(tt), tt.replace(/\s+/g, ' ').slice(0, 120));
+      check('[reduced-motion] tooltip first case: "flight GRU→ICN · arrived as zombies"', /Day 15, flight GRU→ICN · arrived as zombies/.test(tt), tt.replace(/\s+/g, ' ').slice(0, 120));
       await rm.focus('#country-search');
-      await rm.keyboard.type('Thailand');
+      await rm.keyboard.type('South Korea');
       await rm.keyboard.press('Enter');
       await waitFor(rm, () => !document.getElementById('country').hidden);
       const org = await rm.evaluate(() => document.getElementById('cp-origin').textContent);
-      check('[reduced-motion] panel origin: "flight GRU→BKK · arrived as zombies"', /^Infected via Brazil · flight GRU→BKK · arrived as zombies · Day 15$/.test(org), org);
+      check('[reduced-motion] panel origin: "flight GRU→ICN · arrived as zombies"', /^Infected via Brazil · flight GRU→ICN · arrived as zombies · Day 15$/.test(org), org);
       // Later zombie-flight landings on one day fold into a group ("Zombies fly into N more countries: …").
       const g = await rm.evaluate(() => {
         const D = window.ZedDebug, sim = D.sim;
@@ -1345,10 +1769,12 @@ async function main() {
     reportLog(rm);
     await rm.close();
 
-    // A Sprinter run mid-way: bitten passengers turn in flight, so arcs carry zombies (hollow-square heads).
-    const sp = await openPage(browser, 'sprinter', { view: VIEW.desktop, hash: '#Z1-USA-2-I02130A204512' });
+    // A Sprinter run mid-way: bitten passengers turn in flight, so arcs carry zombies (hollow-square heads). From the
+    // United Kingdom, seed 1: on day 26 sixteen flights land zombies (Z1-USA-2 now starts in the cold Northeast, whose
+    // airports close on day 14).
+    const sp = await openPage(browser, 'sprinter', { view: VIEW.desktop, hash: '#Z2-GBR-1-I02130A2045102' });
     await attempt('[sprinter] zombie-flight arcs', async () => {
-      await sp.evaluate(() => { window.ZedDebug.runTo(30); window.ZedDebug.setSpeed(1); });
+      await sp.evaluate(() => { window.ZedDebug.runTo(25); window.ZedDebug.setSpeed(1); });
       await sp.evaluate(() => document.activeElement && document.activeElement.blur());
       await sp.keyboard.press('.');
       const st = await sp.evaluate(() => window.ZedDebug.fxStats());

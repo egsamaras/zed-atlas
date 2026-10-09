@@ -23,18 +23,18 @@ const run = (params, seed, pz, opts) => { const s = ZSim.createSim(world, params
 function hashSim(sim) {
   const h = createHash("sha256");
   for (const k of Object.keys(sim.history).sort()) h.update(Buffer.from(sim.history[k].buffer));
-  if (sim.hist) for (const k of Object.keys(sim.hist).sort()) h.update(Buffer.from(sim.hist[k].buffer));
+  if (sim.hist) for (const k of Object.keys(sim.hist).sort()) if (sim.hist[k]) h.update(Buffer.from(sim.hist[k].buffer));
   h.update(JSON.stringify(sim.events));
   return h.digest("hex");
 }
 
 // ------------------------------------------------------------------ 1. API shape
 test("1. API shape: static members", () => {
-  assert.equal(ZSim.VERSION, "3");
+  assert.equal(ZSim.VERSION, "4");
   assert.deepEqual({ ...ZSim.STATUS }, { CLEAN: 0, HIDDEN: 1, DETECTED: 2, LOCKDOWN: 3, COLLAPSED: 4, FALLEN: 5, CLEARED: 6, UNINHABITED: 7 });
   assert.deepEqual([...ZSim.STATUS_LABEL], ["Untouched", "Undetected", "Outbreak", "Martial law", "Collapsed", "Fallen", "Cleared", "Uninhabited"]);
   assert.deepEqual({ ...ZSim.FLAG }, { AIR_CLOSED: 1, BORDER_CLOSED: 2, AIR_FORCED: 4, BORDER_FORCED: 8, DENYING: 16 });
-  assert.deepEqual([...ZSim.VIA], ["none", "origin", "air", "land", "link", "sea"]);
+  assert.deepEqual([...ZSim.VIA], ["none", "origin", "air", "land", "link", "sea", "road", "domestic air", "walkers"]);
   assert.ok(Object.isFrozen(ZSim.CONSTANTS));
   for (const [k, v] of Object.entries({ ALPHA0: 0.3, H_PERM: 0.6, OMEGA0: 0.15, KAPPA_MAX: 0.5, SIGMA_MAX: 0.12, CAP_COEF: 2e-5, THETA0: 0.01,
     PREP_DAYS: 20, PREP_WEIGHT: 0.6, GLOBAL_ALERT_DELAY: 2, LAND_E: 2e-3, LAND_Z: 4e-3, LINK_Z_MULT: 0.25, REFUGEE_MULT: 3, LOCK_Z: 1e-5,
@@ -117,7 +117,7 @@ test("1. API shape: encode/decode round-trips; strainOf recognises presets", () 
     for (const m of ZSim.PARAM_META) params[m.key] = m.steps[Math.floor(rng() * m.steps.length)];
     const scn = { patientZero: inhabited[Math.floor(rng() * inhabited.length)], seed: Math.floor(rng() * 4294967296), params };
     const back = ZSim.decode(ZSim.encode(scn));
-    assert.deepEqual(back, scn);
+    assert.deepEqual(back, { ...scn, region: 0 }); // package 4: decode adds the region index (0 for Z1/Z2)
   }
   // all iso3 values are unique (177 geometries plus the point countries), including CYN, SOL, XKX
   const isos = new Set(zdata.countries.map((c) => c.iso3));
@@ -385,6 +385,8 @@ test("11. explain: finite fields; Sprinter from 566 (responses off) has Rt > 1 o
     for (const [k, v] of Object.entries(o)) {
       if (k === "key") continue;
       if (k === "source") { assert.ok(["none", "orders", "fear"].includes(v), `${path}.${k} = ${v}`); continue; }
+      if (k === "regions" && v === null) continue; // package 4: null for a one-pool country
+      if (k === "name" && typeof v === "string") continue;
       if (typeof v === "object" && v !== null) checkFinite(v, `${path}.${k}`);
       else if (typeof v !== "boolean") assert.ok(Number.isFinite(v), `${path}.${k} = ${v}`);
     }
@@ -549,7 +551,10 @@ test("event texts never use a bare article-taking name where it needs 'the'", ()
   const bareAfterWord = new RegExp(`\\b(in|from|to|of|into|with|across) (${alt})\\b`);
   const bareAtStart = new RegExp(`^(${alt})\\b`);
   const problems = [];
-  const seen = { start: 0, mid: 0, modifier: 0 };
+  const seen = { start: 0, mid: 0, modifier: 0, qualifier: 0 };
+  // package 4: "{Region}, {bareName}" names the country as a qualifier after one of its region names
+  const regionNames = new Set(world.rName || []);
+  const qualifies = (t, k) => t.slice(k - 2, k) === ", " && [...regionNames].some((r) => t.slice(0, k - 2).endsWith(r));
   const check = (e, tag) => {
     const t = e.text;
     if (bareAfterWord.test(t) || bareAtStart.test(t)) problems.push(`${tag} D${e.day} ${t}`);
@@ -566,6 +571,7 @@ test("event texts never use a bare article-taking name where it needs 'the'", ()
         if (before === "The " && k === 4) seen.start++;
         else if (before === "the " && t.slice(k + name.length).startsWith(" border")) seen.modifier++;
         else if (before === "the ") seen.mid++;
+        else if (qualifies(t, k)) seen.qualifier++;
         else problems.push(`${tag} "${name}" without its article: ${t}`);
       }
     }
@@ -583,7 +589,7 @@ test("event texts never use a bare article-taking name where it needs 'the'", ()
     sim.runTo(sim.params.maxDays);
     for (const e of sim.events) check(e, `${id} ${pz}/${seed}`);
   }
-  console.log(`# articles: ${seen.start} sentence-initial, ${seen.mid} mid-sentence, ${seen.modifier} border modifiers`);
+  console.log(`# articles: ${seen.start} sentence-initial, ${seen.mid} mid-sentence, ${seen.modifier} border modifiers, ${seen.qualifier} region qualifiers`);
   assert.deepEqual(problems.slice(0, 20), []);
   assert.ok(seen.start > 50 && seen.mid > 50 && seen.modifier > 0, JSON.stringify(seen));
 });
@@ -608,7 +614,8 @@ test("closure dispatches only for countries with something to close", () => {
 });
 
 // ------------------------------------------------------------------ 12. Performance
-test("12. performance: 730 days with full history < 1000 ms; runHeadless < 200 ms", () => {
+// Package 4 (SPEC §12.9) amends test 12 explicitly: runHeadless < 300 ms (was 200); the target per full run is < 300 ms.
+test("12. performance: 730 days with full history < 1000 ms; runHeadless < 300 ms", () => {
   const times = {};
   for (const id of ZSim.PRESET_ORDER) {
     const t0 = performance.now();
@@ -621,15 +628,16 @@ test("12. performance: 730 days with full history < 1000 ms; runHeadless < 200 m
     const th = performance.now() - t1;
     times[id] = { full: +t.toFixed(1), headless: +th.toFixed(1), days: sim.day };
     assert.ok(t < 1000, `${id} full run ${t} ms`);
-    assert.ok(th < 200, `${id} headless ${th} ms`);
+    assert.ok(th < 300, `${id} headless ${th} ms`);
   }
-  console.log("# perf ms (target < 250)", JSON.stringify(times));
+  console.log(`# perf ms (target < 300; regions ${world.nR})`, JSON.stringify(times));
 });
 
 // ------------------------------------------------------------------ 13. Demo
-// DEMO is re-picked by tools/pick-demo.mjs whenever the engine changes (seed 441 since realism package 2; it was 401 after
-// realism package 1 and 483 before it, which on the package-1 engine reaches only South America by day 20). The
-// preferred fall window is days 100-130.
+// DEMO is re-picked by tools/pick-demo.mjs whenever the engine changes (seed 436 since package 4, whose re-pick also asks
+// for 10-14 mapped countries on the first frame, SPEC §12.6.4; it was 441 from realism package 2 to 3, 401 after realism
+// package 1 and 483 before it, which on the package-1 engine reaches only South America by day 20). The preferred fall
+// window is days 100-130.
 test("13. DEMO meets the first-frame criteria", () => {
   const D = ZSim.DEMO;
   const sim = ZSim.createSim(world, { ...ZSim.DEFAULT_PARAMS, ...ZSim.PRESETS[D.preset].params }, D.seed);
@@ -900,7 +908,7 @@ test("ENG-1. lowering travel policy cancels closures not yet in effect; closures
   const AIR = ZSim.FLAG.AIR_CLOSED, BOR = ZSim.FLAG.BORDER_CLOSED;
   const lax = [], stay = [], laxStart = [];
   for (let seed = 1; seed <= 3; seed++) {
-    const sim = run(P("shambler", { travelPolicy: 3 }), seed, "076");
+    const sim = run(P("shambler", { travelPolicy: 3, regions: false }), seed, "076");
     stepToAlertPlus1(sim);
     assert.ok(!sim.outcome);
     const d0 = sim.day, ghost = sim.clone();
@@ -923,13 +931,13 @@ test("ENG-1. lowering travel policy cancels closures not yet in effect; closures
     assert.ok(differ > 100, `seed ${seed}: Lax differs from staying on Fortress in ${differ} countries`);
     sim.runTo(730); ghost.runTo(730);
     lax.push(sim.outcome.summary.humansLeftFrac); stay.push(ghost.outcome.summary.humansLeftFrac);
-    laxStart.push(ZSim.runHeadless(world, P("shambler", { travelPolicy: 0 }), seed, "076").humansLeftFrac);
+    laxStart.push(ZSim.runHeadless(world, P("shambler", { travelPolicy: 0, regions: false }), seed, "076").humansLeftFrac);
   }
   console.log(`# ENG-1 humans left: Fortress->Lax at alert+1 ${mean(lax).toFixed(3)}, stay Fortress ${mean(stay).toFixed(3)}, Lax from start ${mean(laxStart).toFixed(3)}`);
   assert.ok(Math.abs(mean(lax) - mean(laxStart)) < Math.abs(mean(lax) - mean(stay)), "the switch behaves like Lax, not like Fortress");
 
   // Fortress -> Measured: closures whose trigger still holds (own detection) keep their original date.
-  const sim = run(P("shambler", { travelPolicy: 3 }), 1, "076");
+  const sim = run(P("shambler", { travelPolicy: 3, regions: false }), 1, "076");
   stepToAlertPlus1(sim);
   const d0 = sim.day, before = Int16Array.from(sim._airAt);
   sim.setParams({ travelPolicy: 1 });
@@ -978,10 +986,15 @@ test("ENG-3/4. clearing needs 14 empty days; martial law must be re-earned and k
     for (let i = 0; i < n; i++) if (firstLock[i] >= 0) assert.equal(st.lockDay[i], firstLock[i], `${id}/${seed} lockDay of ${world.countries[i].key}`);
   }
   // The flip-flop is gone: Canada no longer cycles dozens of times (it did 28 before hysteresis).
-  const sim = run(P("shambler"), 1, "076", { history: false });
+  const sim = run(P("shambler", { regions: false }), 1, "076", { history: false });
   sim.runTo(730);
   const can = sim.events.filter((e) => e.key === "124" && (e.type === "cleared" || e.type === "reinfected")).length;
   assert.ok(can <= 12, `Canada cleared/reinfected ${can} times`);
+  if (world.nR > 0) { // package 4: logged, not bounded (each cycle still needs 14 empty days, checked above)
+    const r = run(P("shambler"), 1, "076", { history: false });
+    r.runTo(730);
+    console.log(`# ENG-3/4 Canada cleared/reinfected: ${can} one-pool, ${r.events.filter((e) => e.key === "124" && (e.type === "cleared" || e.type === "reinfected")).length} with regions`);
+  }
   // A contained run ends with every reached country Cleared (or Fallen), not stuck mid-wait.
   for (let seed = 1; seed <= 20; seed++) {
     const c = ZSim.createSim(world, P("shambler"), seed, { history: false });
@@ -1105,7 +1118,7 @@ test("P2-1. API: package-2 constants, cordons in PARAM_META, Z2 codes written, Z
   // the SPEC §3.6 Z1 example decodes with the old values and cordons Off
   const old = {};
   for (const m of ZSim.PARAM_META) old[m.key] = ZSim.DEFAULT_PARAMS[m.key];
-  assert.deepEqual(ZSim.decode("Z1-BRA-K3J9Q-7556225324512"), { patientZero: "076", seed: parseInt("K3J9Q", 36), params: old });
+  assert.deepEqual(ZSim.decode("Z1-BRA-K3J9Q-7556225324512"), { patientZero: "076", seed: parseInt("K3J9Q", 36), params: old, region: 0 });
   // a Z1 Sprinter code: the 13 digits map, in order, to the entries other than cordons
   const sp = ZSim.decode("z1-usa-2-i02130a204512");
   assert.equal(sp.patientZero, "840");
@@ -1183,7 +1196,7 @@ test("P2-2. hiding: invariants with runOn to day 730 (R >= 0, R <= hideCap, mass
 test("P2-2. hiding: travel never moves hiders", () => {
   const bra = world.indexOf("076"), pry = ix("PRY");
   const make = (travel) => {
-    const s = ZSim.createSim(world, P("shambler", { travel }), 1);
+    const s = ZSim.createSim(world, P("shambler", { travel, regions: false }), 1); // hand-set national pools
     const st = s.state;
     st.E1[bra] = 1e6; st.Z[bra] = 1e5; st.S[bra] -= 1.1e6;
     st.R[pry] = 0.01 * world.pop0[pry]; st.S[pry] -= st.R[pry];
@@ -1201,7 +1214,8 @@ test("P2-2. hiding: travel never moves hiders", () => {
 });
 
 test("P2-2. hiding: FALLEN on the first day fewer than 1 in 10 are left in the open; the tail; explain and views", () => {
-  const sim = run(P("sprinter"), 1, "076");
+  // the explain() checks below use the one-pool formulas (regions: false); the tail runs on the default engine
+  const sim = run(P("sprinter", { regions: false }), 1, "076");
   const st = sim.state, bra = world.indexOf("076");
   let fell = 0;
   while (!sim.outcome) {
@@ -1253,7 +1267,7 @@ test("P2-2. hiding: FALLEN on the first day fewer than 1 in 10 are left in the o
 test("P2-3. encounters divide by Pd = max(P, DENS_FLOOR·pop0) (density floor isolated from hiding)", () => {
   const bra = world.indexOf("076"), p0 = world.pop0[bra], q = world.q[bra];
   for (const [sFrac, density, floored] of [[0.0998, 3, true], [0.5, 1, false]]) {
-    const sim = ZSim.createSim(world, P("shambler", { travel: false, substeps: 1 }), 1);
+    const sim = ZSim.createSim(world, P("shambler", { travel: false, substeps: 1, regions: false }), 1); // hand-set national pool
     const st = sim.state;
     st.E1[bra] = 0; st.E2[bra] = 0; st.C[bra] = 0; st.R[bra] = 0; st.mode[bra] = 0;
     st.S[bra] = sFrac * p0; st.Z[bra] = 2e-4 * p0; st.X[bra] = p0 - st.S[bra] - st.Z[bra];
@@ -1410,6 +1424,9 @@ test("P2-6. cordons: intervention event, strength by status, hot zones need mart
 });
 
 test("P2-7a. border volumes: the engine rule on a fixture (classes, data pairs, length and terrain, fallbacks)", () => {
+  // the region block is left out: its border attachments belong to the shipped borders (a fixture's changed volumes can
+  // break the debit bound, SPEC §12.3.8)
+  const zdataNoRegions = { ...zdata, regions: undefined };
   const key = (iso) => world.isoToKey.get(iso);
   const strip = zdata.borders.map(({ a, b, popA, popB }) => ({ a, b, popA, popB }));
   const find = (list, x, y) => list.findIndex((p) => (p.a === key(x) && p.b === key(y)) || (p.a === key(y) && p.b === key(x)));
@@ -1425,7 +1442,7 @@ test("P2-7a. border volumes: the engine rule on a fixture (classes, data pairs, 
   };
   const borders = strip.map((p) => ({ ...p }));
   for (const [pk, f] of Object.entries(ADD)) { const [x, y] = pk.split("-"); const k = find(borders, x, y); assert.ok(k >= 0, pk); Object.assign(borders[k], f); }
-  const w = ZSim.createWorld({ ...zdata, borders });
+  const w = ZSim.createWorld({ ...zdataNoRegions, borders });
   const sh = (e) => w.landShare[e] * w.landMult[e];
   const E = (x, y) => landEdge(w, ix(x), ix(y));
   // symmetric daily capacity both ways, bitten and zombies, on every land edge
@@ -1476,19 +1493,19 @@ test("P2-7a. border volumes: the engine rule on a fixture (classes, data pairs, 
   // fallbacks (SPEC §10.4.6)
   // no data pairs at all: proxyK 1
   const noVol = borders.map(({ vol, ...p }) => p);
-  const w1 = ZSim.createWorld({ ...zdata, borders: noVol });
+  const w1 = ZSim.createWorld({ ...zdataNoRegions, borders: noVol });
   assert.equal(w1.proxyK, 1);
   assert.equal(w1.landShareE[E("MEX", "USA")], w1.landShare[E("MEX", "USA")]);
   // a pair missing from the border list: floor on both sides (package 1), normal, LZ = 1
   const k = find(borders, "BRA", "PRY"), missing = borders.filter((_, j) => j !== k);
-  const w2 = ZSim.createWorld({ ...zdata, borders: missing }), m2 = E("BRA", "PRY");
+  const w2 = ZSim.createWorld({ ...zdataNoRegions, borders: missing }), m2 = E("BRA", "PRY");
   const floorB = Math.min(w2.pop0[ix("PRY")], w2.borderScale * K2.BORDER_POP_FLOOR);
   assert.ok(Math.abs(w2.landShare[m2] * w2.pop0[ix("BRA")] - Math.min(floorB, w2.borderScale * K2.BORDER_POP_FLOOR)) < 1e-6);
   assert.equal(w2.landClass[m2], 0);
   assert.equal(w2.landShareE[m2], w2.landShare[m2] * w2.landMult[m2]);
   assert.ok(Math.abs(w2.landShareZ[m2] - w2.landShare[m2] * w2.zLenNorm) <= 1e-15 * w2.landShareZ[m2]);
   // ZDATA without any of the new fields: exactly package 1
-  const w3 = ZSim.createWorld({ ...zdata, borders: strip });
+  const w3 = ZSim.createWorld({ ...zdataNoRegions, borders: strip });
   assert.equal(w3.proxyK, 1); assert.equal(w3.zLenNorm, 1);
   for (let e = 0; e < w3.landTo.length; e++) {
     assert.equal(w3.landShareE[e], w3.landShare[e] * w3.landMult[e]);
@@ -1496,13 +1513,13 @@ test("P2-7a. border volumes: the engine rule on a fixture (classes, data pairs, 
     assert.equal(w3.landClass[e], !w3.landIsLink[e] && w3.landMult[e] < 1 ? 3 : 0);
   }
   // ZDATA with no border data at all: the reach-based estimate, as before
-  const w4 = ZSim.createWorld({ ...zdata, borders: [], closedBorders: [] });
+  const w4 = ZSim.createWorld({ ...zdataNoRegions, borders: [], closedBorders: [] });
   for (let e = 0; e < w4.landTo.length; e++) {
     assert.equal(w4.landShareE[e], w4.landShare[e]); assert.equal(w4.landShareZ[e], w4.landShare[e]); assert.equal(w4.landClass[e], 0);
   }
   // invalid fields are refused
-  assert.throws(() => ZSim.createWorld({ ...zdata, borders: borders.map((p, j) => (j === 0 ? { ...p, cls: "porous" } : p)) }), /invalid cls/);
-  assert.throws(() => ZSim.createWorld({ ...zdata, borders: borders.map((p, j) => (j === 0 ? { ...p, lenKm: -5 } : p)) }), /invalid lenKm/);
+  assert.throws(() => ZSim.createWorld({ ...zdataNoRegions, borders: borders.map((p, j) => (j === 0 ? { ...p, cls: "porous" } : p)) }), /invalid cls/);
+  assert.throws(() => ZSim.createWorld({ ...zdataNoRegions, borders: borders.map((p, j) => (j === 0 ? { ...p, lenKm: -5 } : p)) }), /invalid lenKm/);
   ZSim.createWorld(zdata); // restore the registry used by encode/decode
 });
 
@@ -1529,9 +1546,15 @@ test("P2-7b. border volumes on the shipped data: US ratio, proxyK, zLenNorm, cla
   }
   assert.equal(world.landTerrain[landEdge(world, ix("COL"), ix("PAN"))], 0.2, "the Darién Gap");
   // realised: Lurker from the US, responses off, 120 days: Mexico's share of the bitten land movers out of the US
-  const sim = run(P("lurker", { responses: false }), 1, "840", { history: false });
+  const sim = run(P("lurker", { responses: false, regions: false }), 1, "840", { history: false });
   sim.runTo(120);
   const fm = sim.landFlowE[landEdge(world, usa, mex)], fc = sim.landFlowE[landEdge(world, usa, can)];
+  if (world.nR > 0) {
+    const r = run(P("lurker", { responses: false }), 1, "840", { history: false });
+    r.runTo(120);
+    const rm = r.landFlowE[landEdge(world, usa, mex)], rc = r.landFlowE[landEdge(world, usa, can)];
+    console.log(`# P2-7b with regions (seeded in ${world.rName[world.rFirst[usa]]}): Mexico share ${(rm / (rm + rc)).toFixed(3)}`);
+  }
   console.log(`# P2-7b US land: ratio ${ratio.toFixed(3)}, proxyK ${world.proxyK.toExponential(4)}, zLenNorm ${world.zLenNorm.toFixed(3)}; ` +
     `realised Mexico share of US bitten land movers ${(fm / (fm + fc)).toFixed(3)} (equal prevalence ${(ratio / (1 + ratio)).toFixed(3)})`);
   assert.ok(fm / (fm + fc) >= 0.70 && fm / (fm + fc) <= 0.85, `Mexico share ${fm / (fm + fc)}`);
@@ -1649,7 +1672,7 @@ test("P2-9. new events: hideout, reemerged, hiding, fear, learned; fallen.data.h
 });
 
 test("10b. clone mid-run with hiding and fear active: identical futures, independent package-2 state", () => {
-  const sim = run(P("sprinter"), 1, "076");
+  const sim = run(P("sprinter", { regions: false }), 1, "076"); // national pools (the region clone test is P4-6)
   sim.runTo(40);
   const bra = world.indexOf("076");
   assert.ok(sim.state.R[bra] > 1e6 && sim.behaviour.F[bra] > 0.3, `Brazil day 40: hidden ${sim.state.R[bra]}, fear ${sim.behaviour.F[bra]}`);
@@ -1683,31 +1706,11 @@ const denyingDef = (sim, i) => sim.state.status[i] === ST.DETECTED && sim.state.
 const HAS_POINTS = NPT > 0, HAS_SEA = Array.isArray(zdata.sea) && zdata.sea.length > 0;
 const OFF = { denial: false, imports: false, sea: false };
 
-test("P3-0. identity: hooks off on the v4 ZDATA reproduce tools/baseline-v4/sim.js exactly (24 runs to day 730)", () => {
-  const Old = require("../tools/baseline-v4/sim.js");
-  const z4 = JSON.parse(readFileSync(resolve(root, "tools/baseline-v4/zdata.json"), "utf8"));
-  const wN = ZSim.createWorld(z4), wO = Old.createWorld(z4);
-  const V4_KEYS = ["humans", "bitten", "zombies", "dead", "newBites", "newDeaths", "reached", "infected", "detected", "collapsed", "fallen", "cleared", "hidden"];
-  let runs = 0;
-  for (const id of ZSim.PRESET_ORDER) for (const pz of ["076", "356", "566"]) for (const seed of [1, 2]) {
-    const p = P(id, OFF);
-    const a = ZSim.createSim(wN, p, seed); a.seedOutbreak(pz, 5); a.runTo(730);
-    const b = Old.createSim(wO, p, seed); b.seedOutbreak(pz, 5); b.runTo(730);
-    const tag = `${id} ${pz}/${seed}`;
-    assert.deepEqual({ type: a.outcome.type, day: a.outcome.day }, { type: b.outcome.type, day: b.outcome.day }, tag);
-    for (const k of V4_KEYS) assert.deepEqual(Array.from(a.history[k]), Array.from(b.history[k]), `${tag} history.${k}`);
-    const ev = (s) => s.events.map((e) => [e.type, e.key, e.day, e.text].join("|"));
-    assert.deepEqual(ev(a), ev(b), `${tag} events`);
-    assert.equal(JSON.stringify(a.events.map((e) => e.data)), JSON.stringify(b.events.map((e) => e.data)), `${tag} event data`);
-    for (const k of Object.keys(b.hist)) assert.ok(Buffer.compare(Buffer.from(a.hist[k].buffer), Buffer.from(b.hist[k].buffer)) === 0, `${tag} hist.${k}`);
-    runs++;
-  }
-  assert.equal(runs, 24);
-  ZSim.createWorld(zdata); // restore the registry used by encode/decode
-});
+// P3-0 (identity with tools/baseline-v4) became P4-0 in test/sim-regions.test.mjs (SPEC §12.10): identity with tools/baseline-v5,
+// which is itself identical to baseline-v4 with the package-3 hooks off.
 
-test("P3-1. API: VERSION 3, new constants, FLAG.DENYING, VIA sea, hidden hooks, codes for point countries, zdataHash", () => {
-  assert.equal(ZSim.VERSION, "3");
+test("P3-1. API: package-3 constants, FLAG.DENYING, VIA sea, hidden hooks, codes for point countries, zdataHash", () => {
+  assert.equal(ZSim.VERSION, "4");
   const want = { ANN_MEAN: 20, LEAK_BASE: 0.02, COVERUP_DAYS: 21, IMPORT_P: 0.3, IMPORT_PRE: 0.3, SEA_FERRY_VOL: 2000, SEA_BOAT_VOL: 200,
     SEA_EXODUS: 10, CROWD_MIN: 0.5, CROWD_MAX: 1.8, ROT_REF_C: 15, ROT_STEP_C: 10, ROT_FLOOR_C: -10, LOCK_RESP_MULT: 1.5,
     WORLD_FELL_COUNTRIES: 0.5 };
@@ -1735,11 +1738,11 @@ test("P3-1. API: VERSION 3, new constants, FLAG.DENYING, VIA sea, hidden hooks, 
     const scn = { patientZero: key, seed: 4242, params };
     const code = ZSim.encode(scn, w);
     assert.match(code, new RegExp(`^Z2-${iso}-`));
-    assert.deepEqual(ZSim.decode(code, w), scn);
+    assert.deepEqual(ZSim.decode(code, w), { ...scn, region: 0 });
   }
   const old = {};
   for (const m of ZSim.PARAM_META) old[m.key] = ZSim.DEFAULT_PARAMS[m.key];
-  assert.deepEqual(ZSim.decode("Z1-BRA-K3J9Q-7556225324512", world), { patientZero: "076", seed: parseInt("K3J9Q", 36), params: old });
+  assert.deepEqual(ZSim.decode("Z1-BRA-K3J9Q-7556225324512", world), { patientZero: "076", seed: parseInt("K3J9Q", 36), params: old, region: 0 });
   // zdataHash ignores builtAt and changes with any other field
   const h = zdataHash(zdata);
   assert.match(h, /^[0-9a-f]{64}$/);
@@ -1999,7 +2002,7 @@ test("P3-3. forced announcements: martial law, collapse and a fall each announce
   // collapse and by a fall on day 1
   const force = (kind) => {
     for (const iso of ["DEU", "FRA", "JPN", "MEX", "EGY", "ARG"]) for (let seed = 1; seed <= 3; seed++) {
-      const i = ix(iso), c = ZSim.createSim(world, P("shambler"), seed), st = c.state, p0 = world.pop0[i];
+      const i = ix(iso), c = ZSim.createSim(world, P("shambler", { regions: false }), seed), st = c.state, p0 = world.pop0[i];
       c.seedOutbreak("076", 5);
       st.status[i] = ST.DETECTED; st.detectDay[i] = 0; st.firstDay[i] = 0; c._arrDay[i] = 0; c._annAt[i] = 100; st.flags[i] |= DEN;
       st.E1[i] = 1000; st.S[i] -= 1000; st.mode[i] = 0;
@@ -2024,8 +2027,9 @@ test("P3-3. forced announcements: martial law, collapse and a fall each announce
 
 test("P3-3. cordons stay off while denying; leak probability; imported cases", () => {
   // cordons (Nationwide): never on a country that is denying at the end of the step
-  const sim = run(P("lurker", { cordons: 2 }), 2, "076", { history: false });
   let denied = 0;
+  for (const seed of [2, 1]) {
+  const sim = run(P("lurker", { cordons: 2 }), seed, "076", { history: false });
   while (!sim.outcome && sim.day < 150) {
     sim.step();
     for (let i = 0; i < sim.n; i++) if (sim.state.flags[i] & DEN) { denied++; assert.equal(sim.behaviour.cordon[i], 0, `day ${sim.day} ${world.countries[i].key}`); }
@@ -2039,6 +2043,7 @@ test("P3-3. cordons stay off while denying; leak probability; imported cases", (
       assert.ok(Math.abs(a.leak - want) < 1e-15, `leak ${a.leak} vs ${want}`);
       if (d) assert.ok(a.leak >= 1 - Math.exp(-0.02) - 1e-15);
     }
+  }
   }
   assert.ok(denied > 50, `${denied} denying country-days`);
   // imported cases: confirmed only in a country undetected after today's arrivals, with still-bitten arrivals today
@@ -2075,7 +2080,7 @@ test("P3-3. cleared while denying, reinfection, and zombies walking off a plane 
   const pry = ix("PRY"), bra = world.indexOf("076");
   let sim = null;
   for (let seed = 1; seed <= 20 && !sim; seed++) {
-    const s = ZSim.createSim(world, P("shambler", { travel: false }), seed);
+    const s = ZSim.createSim(world, P("shambler", { travel: false, regions: false }), seed); // hand-set national pools
     const st = s.state;
     st.status[pry] = ST.DETECTED; st.detectDay[pry] = 0; st.firstDay[pry] = 0; s._arrDay[pry] = 0;
     s._annAt[pry] = 50; st.flags[pry] |= DEN; s._zeroDays[pry] = K2.CLEAR_DAYS - 1;
@@ -2093,7 +2098,7 @@ test("P3-3. cleared while denying, reinfection, and zombies walking off a plane 
   assert.ok(!sim.events.some((e) => e.type === "detected" && e.key === world.countries[pry].key));
 
   // reinfection: a never-announced country gets a new planned day, and the bit, on the day the infection returns
-  const c = ZSim.createSim(world, P("shambler"), 7), st = c.state;
+  const c = ZSim.createSim(world, P("shambler", { regions: false }), 7), st = c.state;
   st.status[pry] = ST.CLEARED; st.detectDay[pry] = 0; st.firstDay[pry] = 0; c._clearDay[pry] = 0;
   st.E1[bra] = 2e6; st.S[bra] -= 2e6; st.status[bra] = ST.HIDDEN; st.firstDay[bra] = 0; st.mode[bra] = 0;
   let k = 0;
@@ -2112,7 +2117,7 @@ test("P3-3. cleared while denying, reinfection, and zombies walking off a plane 
   const w2 = ZSim.createWorld({ ...zdata, air });
   let done = 0;
   for (let seed = 1; seed <= 10 && !done; seed++) {
-    const s = ZSim.createSim(w2, P("sprinter", { travelPolicy: 0 }), seed), q = s.state;
+    const s = ZSim.createSim(w2, P("sprinter", { travelPolicy: 0, regions: false }), seed), q = s.state; // hand-set national pools
     q.status[dst] = ST.CLEARED; q.detectDay[dst] = 0; q.firstDay[dst] = 0; s._clearDay[dst] = 0;
     q.E2[bra] = 1e5; q.S[bra] -= 1e5; q.status[bra] = ST.HIDDEN; q.firstDay[bra] = 0; q.mode[bra] = 0;
     const n0 = s.events.length;
@@ -2391,7 +2396,7 @@ test("P3-7/P3-8. explain().announce is finite; clones copy announcements, observ
 
 test("P3-9b. the shipped data: counts and mapped-country rules (SPEC §11.5.8)",
   { skip: !(HAS_POINTS && HAS_SEA) && "the package-3 data (point countries, data/sea.json) have not landed yet (Builder D)" }, () => {
-  assert.equal(zdata.version, 4);
+  assert.equal(zdata.version, 5);
   assert.equal(zdata.countries.length, 204);
   assert.equal(world.inhabitedCount, 202);
   const sim = ZSim.createSim(world, P("shambler"), 1);
@@ -2404,7 +2409,7 @@ test("P3-9b. the shipped data: counts and mapped-country rules (SPEC §11.5.8)",
 });
 
 test("P3-10. seedOutbreak mid-run: a Cleared country that announced stays announced; a country with S < 1 is left alone", () => {
-  const s = ZSim.createSim(world, P("shambler"), 2);
+  const s = ZSim.createSim(world, P("shambler", { regions: false }), 2);
   s.seedOutbreak("076", 5);
   const u = ix("URY");
   while (!s.outcome && s.day < 400 && !(s.state.status[u] === ST.CLEARED && s.state.announceDay[u] >= 0)) s.step();
@@ -2418,7 +2423,7 @@ test("P3-10. seedOutbreak mid-run: a Cleared country that announced stays announ
   assert.equal(s._annAt[u], -1, "no planned announcement for a country that has announced");
   assert.ok(!s.events.slice(n0).some((e) => e.key === world.countries[u].key && (e.type === "coverup" || e.type === "detected")));
   // A country with nobody left in the open: no bite is forced (v4 drove S negative).
-  const f = ZSim.createSim(world, P("sprinter"), 1);
+  const f = ZSim.createSim(world, P("sprinter", { regions: false }), 1);
   f.seedOutbreak("076", 5);
   const b = ix("BRA");
   while (!f.outcome && f.state.S[b] >= 1) f.step();

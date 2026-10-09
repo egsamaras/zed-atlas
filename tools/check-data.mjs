@@ -321,6 +321,61 @@ if (sea) {
     `${routes.filter((r) => r.estimate === true).length} of them design estimates not re-checked)`);
 } else warn("data/sea.json missing");
 
+// ---------- sub-national regions (data/regions.json, SPEC §12.2; test/regions.test.mjs checks them in full) ----------
+const regPath = join(root, "data/regions.json");
+if (existsSync(regPath)) {
+  const rd = read("data/regions.json");
+  const regs = Array.isArray(rd.regions) ? rd.regions : [];
+  const byIso3 = new Map(countries.map((c) => [c.iso3, c]));
+  const iata = new Map(airports.map((a) => [a.iata, a]));
+  const routeKeys = new Set(sea ? sea.routes.map((r) => `${r.a}-${r.b}`) : []);
+  const ids = new Map();
+  const per = new Map();
+  for (const r of regs) {
+    const c = byIso3.get(r.iso3);
+    if (!c) { err(`region ${r.id}: unknown country ${r.iso3}`); continue; }
+    if (c.point === true) err(`region ${r.id}: ${r.iso3} is a point country`);
+    if (ids.has(r.id)) err(`region id ${r.id} repeated`);
+    ids.set(r.id, r);
+    if (!Array.isArray(r.units) || !r.units.includes(r.id)) err(`region ${r.id}: its id is not one of its units`);
+    if (typeof r.name !== "string" || !r.name.trim()) err(`region ${r.id}: no name`);
+    if (!Number.isInteger(r.pop) || r.pop <= 0 || !Number.isInteger(r.areaKm2) || r.areaKm2 <= 0) err(`region ${r.id}: pop/areaKm2`);
+    if (!Array.isArray(r.tMonthly) || r.tMonthly.length !== 12 || !r.tMonthly.every(Number.isFinite)) err(`region ${r.id}: tMonthly`);
+    for (const a of r.airports || []) if (iata.get(a)?.key !== c.key) err(`region ${r.id}: airport ${a} is not one of ${r.iso3}'s`);
+    for (const p of r.ports || []) if (!routeKeys.has(p) || !p.split("-").includes(r.iso3)) err(`region ${r.id}: port ${p} is not a sea route of ${r.iso3}`);
+    (per.get(r.iso3) || per.set(r.iso3, []).get(r.iso3)).push(r);
+  }
+  for (const [iso3, rs] of per) {
+    const c = byIso3.get(iso3);
+    const sumPop = rs.reduce((s, r) => s + r.pop, 0), sumArea = rs.reduce((s, r) => s + r.areaKm2, 0);
+    if (sumPop !== c.pop) err(`regions of ${iso3}: people ${sumPop} != ${c.pop}`);
+    if (Math.abs(sumArea - c.areaKm2) > 1) err(`regions of ${iso3}: area ${sumArea} != ${c.areaKm2}`);
+    if (rs.length < 2 || rs.length > 24) err(`${iso3}: ${rs.length} regions (2-24)`);
+    if (new Set(rs.map((r) => r.name)).size !== rs.length) err(`${iso3}: region names repeat`);
+    if (rs.filter((r) => r.capital).length !== 1) err(`${iso3}: ${rs.filter((r) => r.capital).length} capital regions`);
+  }
+  if (regs.length > 300) err(`${regs.length} regions (at most 300)`);
+  const units = regs.flatMap((r) => r.units || []);
+  if (new Set(units).size !== units.length) err("a unit sits in two regions");
+  for (const [a, b, , , bandA, bandB, kind] of rd.adj || []) {
+    if (!ids.has(a) || !ids.has(b) || !(a < b)) err(`adj ${a}-${b}: unknown or unordered`);
+    else if (bandA > ids.get(a).pop || bandB > ids.get(b).pop) err(`adj ${a}-${b}: band above its side's people`);
+    if (kind !== 0 && kind !== 1) err(`adj ${a}-${b}: kind ${kind}`);
+  }
+  const fsum = new Map();
+  for (const [id, nb, f] of rd.borders || []) {
+    if (!ids.has(id) || !byIso3.has(nb)) { err(`border ${id} ${nb}: unknown`); continue; }
+    const k = `${ids.get(id).iso3}-${nb}`;
+    fsum.set(k, (fsum.get(k) || 0) + f);
+  }
+  for (const [k, s] of fsum) if (Math.abs(s - 1) > 1e-4) err(`border attachments ${k} sum to ${s}`);
+  const big = [...per].sort((a, b) => b[1].length - a[1].length).slice(0, 6).map(([k, rs]) => `${k} ${rs.length}`).join(", ");
+  console.log(`\nregions: ${regs.length} in ${per.size} split countries (most: ${big}); ${(rd.adj || []).length} internal adjacencies ` +
+    `(${(rd.adj || []).filter((a) => a[6] === 1).length} straits), ${(rd.borders || []).length} border attachments, ${(rd.links || []).length} links, ` +
+    `${regs.filter((r) => r.airports.length).length} regions with an airport, ${regs.filter((r) => r.ports.length).length} with a sea port; ` +
+    `${Object.values(rd.excluded || {}).flat().length} units excluded; ${Buffer.byteLength(readFileSync(regPath))} bytes`);
+}
+
 console.log(`\n${warns.length} warnings:`);
 warns.forEach((w) => console.log("  W " + w));
 console.log(`\n${errors.length} errors:`);

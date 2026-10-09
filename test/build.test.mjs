@@ -7,7 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { build, CDN_SCRIPTS, PREVIEW_HEAD, PREVIEW_TAIL, MAX_BYTES, TITLE, INLINE_SCRIPTS, ZREALISM_ROWS, REALISM_MAX_BYTES } from '../build.mjs';
+import { build, CDN_SCRIPTS, PREVIEW_HEAD, PREVIEW_TAIL, MAX_BYTES, TITLE, INLINE_SCRIPTS, ZREALISM_ROWS, REALISM_MAX_BYTES, REALISM_FILE } from '../build.mjs';
 import { buildZData, zdataHash } from '../tools/zdata.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,7 +66,10 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.ok(ctx.ZREALISM === null || typeof ctx.ZREALISM === 'object');
     vm.runInContext(bodies[2], ctx);
     assert.equal(typeof ctx.ZSim, 'object');
-    assert.equal(ctx.ZSim.VERSION, '3');
+    // Package 4 (SPEC §12.4): the engine with regions; ZDATA version 5 carries them.
+    assert.equal(ctx.ZSim.VERSION, '4');
+    assert.equal(ctx.ZDATA.version, 5);
+    assert.ok(ctx.ZDATA.regions && Array.isArray(ctx.ZDATA.regions.rows) && ctx.ZDATA.regions.rows.length > 0, 'ZDATA.regions');
   });
 
   // U-1 (SPEC §11.11): the guide's hooks, the realism scores and their staleness, the formula facts, the help credits.
@@ -89,10 +92,27 @@ test('real build: fragment, preview and contract', async (t) => {
     const Z = JSON.parse(m[1]);
     if (Z === null) return;
     assert.equal(Z.version, 1);
-    assert.equal(Z.source, 'tools/realism-v5.json');
+    assert.equal(Z.source, REALISM_FILE);
+    assert.equal(REALISM_FILE, 'tools/realism-v6.json');
     assert.deepEqual(Z.rows.map((r) => r.id), ZREALISM_ROWS.filter((id) => Z.rows.some((r) => r.id === id)));
     for (const r of Z.rows) {
-      assert.deepEqual(Object.keys(r).filter((k) => !['id', 'label', 'value', 'display', 'target', 'status', 'heldOut', 'rhoDist', 'rhoPax', 'ci90', 'n'].includes(k)), [], r.id);
+      assert.deepEqual(Object.keys(r).filter((k) => !['id', 'label', 'value', 'display', 'target', 'status', 'heldOut', 'rhoDist', 'rhoPax', 'ci90', 'n', 'ge15', 'ge120', 'usa',
+        'never', 'allOverrun', 'leftOut', 'origins'].includes(k)), [], r.id);
+    }
+    // The final review's extras: the holdout's day-730 sentinel count, its all-overrun median and the countries left out
+    // (iso3 codes), and the shares behind regions.origins (numbers only).
+    const ho = Z.rows.find((r) => r.id === 'regions.holdout');
+    if (ho) {
+      assert.ok(Number.isInteger(ho.never) && ho.never >= 0 && ho.never <= ho.n, 'regions.holdout never');
+      assert.ok(ho.allOverrun && Number.isInteger(ho.allOverrun.n) && ho.allOverrun.n + ho.never === ho.n, 'regions.holdout allOverrun');
+      assert.ok(Array.isArray(ho.leftOut) && ho.leftOut.every((c) => /^[A-Z]{3}$/.test(c)), 'regions.holdout leftOut');
+    }
+    const og = Z.rows.find((r) => r.id === 'regions.origins');
+    if (og) {
+      assert.deepEqual(Object.keys(og.origins), ['CHN', 'USA', 'IND', 'RUS']);
+      for (const v of Object.values(og.origins)) for (const c of Object.values(v.presets)) {
+        for (const side of [c.regions, c.onePool]) if (side) assert.ok(side.contained >= 0 && side.contained <= 1 && side.fell >= 0 && side.fell <= 1);
+      }
     }
     // No reference dates are inlined: nothing that looks like a date, and no per-country arrays.
     assert.doesNotMatch(m[1], /\d{4}-\d{2}-\d{2}/);
@@ -105,7 +125,7 @@ test('real build: fragment, preview and contract', async (t) => {
     const m = html.match(/<script>window\.ZREALISM=([\s\S]*?);<\/script>/);
     const Z = JSON.parse(m[1]);
     let file = null;
-    try { file = JSON.parse(await readFile(path.join(ROOT, 'tools', 'realism-v5.json'), 'utf8')); } catch (e) { file = null; }
+    try { file = JSON.parse(await readFile(path.join(ROOT, REALISM_FILE), 'utf8')); } catch (e) { file = null; }
     if (!file) { assert.equal(Z, null); return; }
     const simSha = sha256(await readFile(path.join(ROOT, 'src', 'sim.js')));
     const zd = zdataHash(await buildZData({ root: ROOT, quiet: true }));
@@ -113,6 +133,28 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.equal(Z.stale, want, `sim ${simSha.slice(0, 8)} vs ${String(file.engine.simSha256).slice(0, 8)}, zdata ${zd.slice(0, 8)} vs ${String(file.engine.zdataSha256).slice(0, 8)}`);
     assert.equal(Z.simSha256, file.engine.simSha256);
     assert.equal(Z.zdataSha256, file.engine.zdataSha256);
+  });
+
+  // U4-1 (SPEC §12.10): the scores come from tools/realism-v6.json, measured on this engine and ZDATA (fresh), with the
+  // region rows; the United States' last-stand medians travel with the holdout detail row.
+  await t.test('U4-1: fresh package-4 scores with the region rows, ZDATA version 5, page under 2 MB', async () => {
+    const m = html.match(/<script>window\.ZREALISM=([\s\S]*?);<\/script>/);
+    const Z = JSON.parse(m[1]);
+    assert.ok(Z, 'scores bundled');
+    assert.equal(Z.stale, false, 'tools/realism-v6.json matches src/sim.js and the ZDATA');
+    assert.equal(res.realism && res.realism.stale, false);
+    const ids = Z.rows.map((r) => r.id);
+    for (const id of ['regions.timingOff', 'regions.timingOn', 'regions.timingStepOff', 'regions.timingStepOn', 'regions.holdout',
+      'regions.holdoutDetail', 'regions.data', 'perf.futures', 'regions.origins']) {
+      assert.ok(ZREALISM_ROWS.includes(id), `${id} in ZREALISM_ROWS`);
+      assert.ok(ids.includes(id), `${id} bundled`);
+    }
+    const hd = Z.rows.find((r) => r.id === 'regions.holdoutDetail');
+    assert.ok(hd.usa && 'on' in hd.usa && 'off' in hd.usa, 'holdoutDetail.usa');
+    for (const side of ['on', 'off']) assert.ok(hd.usa[side] === null || hd.usa[side].median === null || typeof hd.usa[side].median === 'number');
+    // No pooled timing row: the guide never shows a pooled slope.
+    assert.ok(!ids.some((id) => /^regions\.timingPooled/.test(id)), 'no pooled timing rows bundled');
+    assert.ok(bytes < MAX_BYTES, `${bytes} bytes`);
   });
 
   await t.test('U-1: every GUIDE_FORMULA_FACTS expression appears verbatim in src/sim.js', async () => {
@@ -126,7 +168,10 @@ test('real build: fragment, preview and contract', async (t) => {
 
   await t.test('U-1: the help credits the held-out references and their licence', () => {
     const help = markupOnly(html).match(/<div id="help"[\s\S]*?<div id="guide"/)[0].replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
-    for (const w of ['SARS 2003', "WHO's table of probable cases", 'Our World in Data', 'CC BY-NC-SA 3.0 IGO', 'How the simulation works']) {
+    for (const w of ['SARS 2003', "WHO's table of probable cases", 'Our World in Data', 'CC BY-NC-SA 3.0 IGO', 'How the simulation works',
+      // Package 4 (SPEC §12.2.4): the regional data's credits.
+      'Regional populations derived from GHS-POP R2023A (European Commission, Joint Research Centre; Schiavina et al. 2023), CC BY 4.0',
+      'Natural Earth admin-1 v5.1.1 (public domain)']) {
       assert.ok(help.includes(w), `help mentions "${w}"`);
     }
   });
@@ -199,6 +244,8 @@ test('real build: fragment, preview and contract', async (t) => {
       'cp-why-title', 'resp-note', 'resp-result', 'ec-chain-title',
       // Realism package 2 (SPEC §10.9): survivors in hiding and the behaviour meters in the country panel.
       'cp-hidden', 'cp-hidden-row', 'cp-behaviour',
+      // Package 4 (SPEC §12.7, §12.15): the Regions list and the setup's "Start in".
+      'panel-regions', 'setup-region', 'setup-region-row', 'cp-regions-list', 'cp-regions-more', 'cp-regions-news',
     ];
     for (const id of ids) {
       assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
@@ -206,6 +253,10 @@ test('real build: fragment, preview and contract', async (t) => {
     for (const region of ['world', 'n-america', 's-america', 'europe', 'africa', 'asia', 'oceania']) {
       assert.ok(markup.includes(`data-region="${region}"`), region);
     }
+    // Continents are "continents" in visible text (SPEC §12.7); the hooks keep their names.
+    assert.match(markup, /<div id="region-chips" role="group" aria-label="Zoom to continent">/);
+    assert.match(markup, /<section id="panel-regions" class="cp-regions" data-regional hidden/);
+    assert.match(markup, /<div class="row" id="setup-region-row" data-regional hidden><label for="setup-region">Start in<\/label><select id="setup-region"><\/select><\/div>/);
     for (const s of ['1', '2', '3']) assert.ok(markup.includes(`data-speed="${s}"`));
     assert.match(markup, /<div id="demo-banner" hidden>/);
     assert.match(markup, /<section id="endcard" class="panel" hidden/);
@@ -307,7 +358,7 @@ test('failure: output over the size limit fails the build', async (t) => {
 async function realismRoot(t, engine, rows) {
   const root = await fixtureRoot(t);
   await mkdir(path.join(root, 'tools'), { recursive: true });
-  await writeFile(path.join(root, 'tools', 'realism-v5.json'), JSON.stringify({ engine, rows }));
+  await writeFile(path.join(root, REALISM_FILE), JSON.stringify({ engine, rows }));
   return root;
 }
 const ZFIX = { version: 4, countries: [{ key: '001', name: 'Testland' }], builtAt: 'now' };

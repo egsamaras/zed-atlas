@@ -3892,3 +3892,861 @@ The names below are exact. A builder that needs anything not listed asks before 
 - Constants in `app.js`: `GUIDE_FORMULA_FACTS` (`closeLag`, `lockLag`, `airKeep`, `borderStop`, `collapseAt`, `substeps`, each `{text, expr}`), `GUIDE_DERIVED` (`annTypical`, `annBest`, `worldFallsAt`, `seaExodusMin`, `kappaLock`, `sigmaLock`), `REGION_BOX.oceania = [[110, -48], [190, 12]]`. In `build.mjs`: `ZREALISM_ROWS`.
 - `.gv` spans: `data-src` is one of `CONSTANTS.<K>`, `PARAM_META.<key>.<field>`, `PRESETS.<id>.params.<key>`, `DEFAULT_PARAMS.<key>`, `world.<name>`, `world.c.<ISO3>`, `zdata.<name>` or `derived.<name>`. `data-fmt` is one of `n`, `pct`, `x`, `inv`, `int`, `days`.
 - Map pointer rule: the drawn dot radius first, then the polygon, then the nearest dot within 8 CSS px. Dot radius 2.5 or 2 px × `ptK` = clamp(map.w/1000·√zoom, 0.8, 1.4); the world view clamps dots into the plate. `sealDeg` = land + link + sea edges.
+
+---
+
+## 12. Package 4: regions
+
+Status: design, chosen by the judge (October 2026) from three competing prototypes, reviewed by a critic and finalised (October 2026; §12.14); built and calibrated (October 2026; the result is §12.6.7); final review (October 2026, §12.16: fixes to text, reporting and the page, no value changed). Two items wait for the user: decision D1 (§12.5.3; the pre-registered timing rows fail at every in-range setting) and §7 test 8's surveillance check, which fails by one early extinction that no lever of the ladder moves (§12.6.7, stop-and-report rule). The final review adds two more for the user's attention (§12.16): the holdout target passes on runs whose last region is never overrun, and outbreaks from China and the United States are now contained far more often. This section is the contract for package 4. Where it conflicts with §2–§11, this section wins; the builders fold it into §2–§7 after the package, as packages 1–3 did. The "before" of every comparison is the engine as published after package 3, frozen in `tools/baseline-v5/` (`sim.js`, `zdata.json`; never edited). Calibration compares only against `tools/regions-v5.json`, the default metric list on that engine with no held-out row (§12.5.6, written at integration step 1). `tools/realism-v5.json` (never edited) holds held-out rows: it is opened only for the README comparison at integration step 8.
+
+**The problem.** Each country is one well-mixed pool. Isolated, with responses off, a Sprinter outbreak costs China half its people 31 days after 5 bites, against 18 days for the Netherlands; across the 157 mapped countries of 1M+ people, a pooled regression of that day on log10(area) rises only 8.0 days per tenfold area (judge's measurement; a cross-section, §12.5.2). Remote parts of a big country cannot hold out, because there are no parts. National epidemics cannot have second waves (2 in 8,266 country-epidemics as played; report-only, §11.12). Alemi et al. (2015), on a 3 km US census grid with walking zombies, found most of the US falling within about four weeks while remote low-density areas such as the Rockies were still free after four months.
+
+**The package** splits the 37 largest countries into 273 regions (curation moves this by a few; at most 300). Regions are pools of their own, drawn as dots. The status machine, policy, announcements, flags and the country history stay national, run on the sums.
+
+**What the package can claim.** On prototype B (§12.0), regions make a split country lose half its people later than the same country as one pool: a median 19.5 days later with responses off and 27.5 with them on. They let the remote regions of big countries hold out: a median 135 days between the first and the last regional overrun, in runs where the country loses half its people. They do **not** make that delay grow with area within the split countries: 6.7 and 12.9 days per tenfold area, against a pre-registered 15. The timing target therefore fails as defined, and the user decides how to proceed before the engine is built (decision D1, §12.5.3). Pooled cross-country slopes mix the split step with climate and density effects. They are reported, and the README and the guide never describe them as "days per tenfold area".
+
+### 12.0 The choice: admin-1 regions on raster data ("B+")
+
+Three designers built and measured a prototype each: **A** airport catchments (300 regions in 54 countries), **B** groups of first-level administrative units (273 regions in 37 countries) and **C** population-weighted k-means clusters (122 regions in 35 countries). Every prototype reproduced v5 exactly without regions (judge re-run: 24/24 runs identical for each, and 24/24 for B's `regions: false`). The judge re-ran all three, and v5, on one common instrument (the isolated instrument of §12.5.2: isolated countries, Sprinter, March, 5 bitten in the default region, seeds 1–5, the 157 mapped countries of 1M+ people), plus the demo frame, the island test and interleaved timing on a quiet machine:
+
+| | v5 | A catchment (config C1) | B admin-1 (config p6) | C clusters (config B4) |
+|---|---|---|---|---|
+| Timing slope, responses off, d/decade [90%] (pooled OLS, all 157) | 8.0 [5.5, 10.6] | 13.2 [10.1, 16.6] | **21.0** [16.6, 26.0] | 11.5 [8.7, 14.3] |
+| Timing slope, responses on (pooled OLS) | 9.4 [5.9, 12.9] | 19.9 [13.0, 27.5] | **26.3** [19.5, 33.1] | 17.8 [11.5, 25.0] |
+| Structural slope (paired minus v5, pooled over all 157), off · on | 0 · 0 | 4.2 · 9.7 | **10.9 · 17.8** | 3.5 · 8.6 |
+| Holdout, ≥ 2M km², responses on: median days (runs ≥ 120), judge's definition | — | 73 (18/43) | **143 (34/45)** | 80 (17/43) |
+| Holdout, responses off | — | 33 (5/55) | 113.5 (26/60) | 32 (1/52) |
+| Second waves as played (designers' harness runs) | 2/8,266 | 11/8,281 | 89/7,652 | 108/7,953 |
+| Demo seed 441: day-20 mapped reached · fall day | 16 · 103 | 16 · 109 | 8 · 114 | 13 · 118 |
+| New Zealand · Paraguay by day 180 (Shambler, 10 seeds) | 1 · 10 | 1 · 10 | 0 · 8 | 1 · 10 |
+| ms per run, Shambler/Sprinter/Lurker/Revenant (×v5) | 97/27/132/73 | 164/54/231/132 (×1.7–2.0) | 166/58/248/152 (×1.7–2.2) | 111/40/172/109 (×1.1–1.5) |
+| Default harness (designers', under the guard) | 29/29 | 26 PASS + 3 perf WARN | 26 PASS + 3 perf WARN | 28 PASS + 1 perf WARN |
+
+**Note from the design review.** The three timing rows above are pooled over all 157 countries, 120 of which are one pool and identical to v5 (their paired difference is 0). They therefore measure mostly the step at the split threshold, plus climate and density effects that v5 already shows (v5 gives 24.5 for Shambler and 26.8 for Lurker on the same pooled instrument). On the definitions this section targets (§12.5.2), B measures: paired slope within the split countries 6.7 [1.2, 13.7] off and 12.9 [0.0, 44.7] on; added delay 19.5 and 27.5 days. A and C were not measured on them. The judge's holdout also counted runs whose national epidemic never reached half-loss (Russia and Kazakhstan, contained rather than held at bay). On the amended definition (§12.5.4) B's holdout is 135 days (24 of 35 runs ≥ 120; 10 runs censored).
+
+**What the ablation showed.** The judge switched B's two delay mechanisms off one at a time (same instrument): without the walkers' travel time (`REG_WALK_KMD` 0) the pooled slopes fall to 15.1 and 18.4 and the holdout to 39 and 63 days; without the road-turning law (`REG_ROAD_KMH` 1e9) to 17.3, 24.4, 49.5 and 94; without both to 15.0, 18.2, 39 and 62, which is where A and C sit. So B's gain comes from its **coupling**, not from its partition: each region is still a well-mixed pool, and a front needs travel time between pools. Walking speed is the decisive constant for the holdout (§12.6.1 has the sweep on the amended definitions).
+
+**What the data check showed.** B's regional populations came from Wikidata (P1082). Summed over the same Natural Earth units from GHS-POP R2023A (judge's raster check at 0.1°), the regional split of the national population moves by more than 10% (total variation) in 10 of the 37 countries: DR Congo 28% (Katanga 6.1% → 21.3%), Mongolia 25%, Mali 22%, Peru 16% (Lima double-counted), the Philippines 13%, Colombia 12%, Sudan 12%, Saudi Arabia 10%, Kazakhstan 10%, Iran 8% (stale ISO codes). The large countries agree within 3.5% (USA 1.4%, Brazil 1.5%, China 2.2%, Russia 2.5%, India 3.5%). Wikidata is also live, so its numbers cannot be rebuilt byte-exact.
+
+**The decision: "B+".**
+1. **Partition from B:** regions are groups of Natural Earth 10m admin-1 units (states, provinces, oblasts), chosen by B's rule, made deterministic, plus a short curated file of exceptions and names (§12.2.2). Players and news name states and provinces, and cordons follow them. A's catchments are artefacts of the 383-airport list (a 138M-person "hinterland" around Wuhan, whose airport the list lacks), and C's k-means lines cut metros (Dhaka) and carry names like "Jacksonville" for the US Southeast.
+2. **Coupling from B, unchanged in form:** bitten people cross between regions by road and by domestic flight, each under the turning law, and zombies walk between regions in a transit ring at `REG_WALK_KMD` km a day, rotting on the way (§12.3.6). It is the only coupling that meets the holdout target and keeps every existing band. It does not make the added delay grow with area (decision D1).
+3. **Data from A and C:** every regional number (people, area, urban share, boundary band populations, border attachment weights) comes from GHS-POP R2023A (CC BY 4.0) on one raster, with no Wikidata (§12.2.3).
+4. **Engine layout from A and C:** regions are extra nodes after the countries (§12.3.1). From A also: the isolated-region rule. From A and C: the regional climate is shifted month by month so the population-weighted mean equals the country's shipped climate.
+5. **Not taken:** regional crowding `c` or heterogeneity `q` (all three designers broke §7 test 6 with it: New Zealand reached in 5–10 of 10 runs), A's density exponent γ (it bought holdouts only by breaking the Sprinter tail and Revenant bands), C's weak coupling multipliers (`DOM_E` 0.03, `DOM_Z` 0.01: calibration devices with no anchor), and splitting the other countries under 1M km² (a later option, §12.12). Eight countries under 1M km² are split anyway, by the 80M-people rule (§12.2.1).
+
+The prototypes are archived outside the repository in the session scratchpad: `explore-admin1-backup/` (B: `sim.js`, `out/zdata.json`, `prep.py`, harness output `out/realism-p6.txt`), `catchment-proto/` (A) and `grid-c/` (C). The judge's instrument scripts and outputs are in `judge-p4/` (`iso.mjs`, `ana.mjs`, `perf.mjs`, `popcheck.py`, `out/`), the critic's in `critic-p4/` and the finaliser's re-checks in `design2-p4/`. None of them is shipped. No held-out row was computed by any designer, by the judge, by the critic or by the finaliser; §12.6.6 records the reads that touched held-out files.
+
+### 12.1 Decisions at a glance
+
+| Topic | Decision | Evidence (B prototype p6 unless stated) |
+|---|---|---|
+| Which countries | Mapped, inhabited, not a point country, and (area ≥ 1M km² and pop ≥ 1M) or pop ≥ 80M: 37 countries, 8 of them under 1M km² (BGD DEU JPN NGA PAK PHL TUR VNM, by the 80M rule) | 273 regions; Greenland (< 1M people) and every other country stays one pool; Germany (83M) is split, France (68M) is not |
+| How many regions | k = clamp(round(√area/300 + √(pop/1e6)/4), 4, 20), capped by the number of substantial units, raised to fit remote and pinned regions; at most 24 per country and 300 in all | China 20, Russia 17, India 16, USA 15, Brazil 13, Canada 12; a 197-region variant lost the holdout target (108 d) and the demo |
+| Region units | Natural Earth 10m admin-1 v5.1.1 (public domain), keyed by NE `adm1_code`; units of other engine countries (Hong Kong, Macao, every point country) removed first; assigned to engine countries by where their people live, grouped by a deterministic merge plus `tools/regions/curation.json` | B's merge with NE `region_sub`/`region` preference; B put Hong Kong's 18 districts into China |
+| Regional numbers | GHS-POP R2023A, epoch 2020, 30″ WGS84 (JRC, CC BY 4.0), aggregated to 0.05°; scaled exactly to the country rows | Judge's check: Wikidata shares off by > 10% in 10 of 37 countries |
+| Crowding, heterogeneity, containment capacity | National (`c_i`, `q_i`, `Zcap_i` saturating on the country's zombies) | Regional `c` broke test 6 in all three prototypes; regional capacity broke it in B and C |
+| What is regional | Compartments, monthly temperature (cold, rot), `pop0` (density floor), hideout capacity, airport weight | — |
+| Domestic coupling | Road (bitten, open-border rate × band populations, only those still bitten at the boundary), domestic flights (in-flight turning, national tarmac crews; airport closures ground them too), walkers (transit ring, `REG_WALK_KMD` 20 km a day, rot on the way) | Ablation above; decoupling domestic flights from closures failed the tail band (§12.14, amendment 16) |
+| International edges | Same national edges and volumes; departures weighted by region (air by airport access, land by border band, sea by port); arrivals to airport, border-facing or port regions; uniform prevalence gives exactly the v5 flows | — |
+| Status, policy, announcements, flags, levers | National, on the sums (walkers in transit count in the country's Z) | — |
+| Patient zero | Default: region 0, the country's most populous. `seedOutbreak(key, n, {region})` picks another. The arrival-order instruments seed the region holding the documented first-case unit: Hubei (COVID), Veracruz (H1N1), Guangdong (SARS); region 0 where none is documented (§12.5.1) | With that rule: COVID 0.790, H1N1 0.731 (region 0: 0.792, 0.743) |
+| Timing target | Pre-registered: `regions.timingOff`, `regions.timingOn` = Theil–Sen slope of the paired added delay on log10(area) within split countries, ≥ 15 days per tenfold area. **Decision D1** (the user, before E starts): keep it (expected to fail) or move the target to the added delay itself, `regions.timingStepOff`, `regions.timingStepOn` ≥ 15 days (§12.5.3) | Slope 6.7 · 12.9 (FAIL); added delay 19.5 · 27.5 days |
+| Holdout target | `regions.holdout`: median ≥ 120 days over the runs that reach national half-loss (§12.5.4); `REG_WALK_KMD` tuned within 15–25 only, above the cliff | 135 (24 of 35); 157 at 15 km/day, 113 at 25 |
+| Second waves | Report-only, as decided (§11.12); now split by split and one-pool countries | 89/7,652 (83 of them Sprinter, all in split countries) |
+| Naming | In the engine API and in visible text, "region" means a sub-national region. Continents keep `world.region`/`world.regionNames` (unchanged) and are called "continents" in text; sub-national state is `sim.rstate` | The critic found both meanings in the API, §3.1, the harness and the UI |
+| Cost | Target < 300 ms per 730-day run with full history (was < 250); `runHeadless` < 300 ms (test 12, was 200); the Odds panel runs 10 futures with regions (20 without, 8 on phones), so §8's "under 3 s" holds once the page has warmed up (under 5 s the first time, §12.9 as amended at the final review); hard limit 1000 ms unchanged | 166/58/248/152 ms (judge, quiet machine); 10 futures 1.3/0.6/2.4/1.4 s |
+| Page | ZDATA +80 KB, engine +35 KB, app +20 KB: about 950 KB (< 2 MB) | B's ZDATA 314 → 393 KB |
+| Scenario codes | `PARAM_META` unchanged: Z2 for the default region; new Z3 adds a region digit and two check characters; Z1 and Z2 still decode | — |
+
+### 12.2 Regions: definition and data (R)
+
+#### 12.2.1 Split countries
+
+A country is split when it is mapped (not `point`), inhabited, and `(areaKm2 ≥ 1e6 && pop ≥ 1e6) || pop ≥ 8e7`. With the shipped rows that is 37 countries: AGO ARG AUS BGD BOL BRA CAN CHN COD COL DEU DZA EGY ETH IDN IND IRN JPN KAZ LBY MEX MLI MNG MRT NER NGA PAK PER PHL RUS SAU SDN TCD TUR USA VNM ZAF. The rule lives in `tools/regions/build.py` (`SPLIT_AREA_KM2 = 1e6`, `SPLIT_MIN_POP = 1e6`, `SPLIT_POP = 8e7`); the engine splits whatever `regions` names (a country with fewer than 2 regions is not split).
+
+Eight of them are under 1M km² and are split by the 80M rule: BGD, DEU, JPN, NGA, PAK, PHL, TUR and VNM. The rule exists because a pool of 80M people or more spans several metropolitan areas hundreds of kilometres apart (Lagos and Kano, Tokyo and Fukuoka, the Ruhr and Munich), so its first wave also needs travel between them. It splits Germany (83M people, 357,000 km², 4 regions in B) and leaves France (68M, 552,000 km²) one pool, which changes European hub behaviour. The harness reports the pooled timing rows with and without these eight (§12.5.2).
+
+#### 12.2.2 Units and grouping
+
+1. **Raster.** GHS-POP 30″ cells are summed into a 0.05° grid (6 × 6 blocks; 7,200 × 3,600 cells): people, and urban people (people in 30″ cells whose density is at least `URBAN_DENS` 1,500 per km², the GHSL urban-centre threshold). The 4,596 NE admin-1 polygons are rasterised on the same grid by cell centre (even–odd point-in-polygon in numpy, §12.2.4).
+2. **Units of other engine countries.** Every unit whose NE `adm0_a3` maps to an engine country other than the split country being built is removed from it, and its cells (rasterised from its own polygons) are masked out of every split country before rule 3. This covers Hong Kong's 18 districts (`adm0_a3` HKG, about 7.5M people) and Macao (MAC), which lie inside China's 110m polygon, and the units of every other point country (§11.5). `build.py` maps NE `adm0_a3` to the engine's iso3 through `data/countries.json` plus an exception table for the codes that differ, which it prints; a code with no engine country is left to rule 3.
+3. **Unit → country.** A unit belongs to the engine country whose 110m polygon holds most of the unit's people (cells assigned to the nearest country polygon within 3 cells). Units whose people mostly lie in another engine country or in none are dropped and listed (so Puerto Rico is not part of the United States, which B's ISO-prefix rule made it). Populated cells of a split country that no unit covers (coastline differences) go to the nearest unit cell of that country within `SNAP_CELLS` 3; what remains is reported per country and must be under 0.5% of its people.
+4. **Components.** Two units are adjacent when their cells touch (4-neighbour) or when cells of both lie within `STRAIT_KM` 25 km across water (a strait pair; Honshu–Hokkaido, Java–Sumatra, Sakhalin). The connected groups of units are the country's components; the main component holds most of its people.
+5. **Rule C1, remote parts.** A component is **remote** when it is an exclave (cut off by another country's land: Alaska, Kaliningrad, Cabinda) or more than `REMOTE_KM` 500 km from every other component (Hawaii, Okinawa). A remote component with an airport in `data/airports.json`, a sea route in `data/sea.json` or an international land border becomes one region of its own; one with none of these merges into the region whose cells are nearest (the Andaman and Nicobar Islands, which the airport list lacks). Every other non-main component (Tasmania, the islands of Indonesia and the Philippines) takes part in the merge, adjacent to its nearest component through a **sea link** that serves grouping only and carries no movement. After grouping, every region must have a way in: an internal land or strait adjacency, a domestic-air pair, an international land or link attachment, a sea route, or an airport (A's isolated-region rule; Port Blair had none in A's data). A region that has none merges into its sea-link neighbour.
+6. **Rule C2, small units.** A unit under `SMALL_UNIT_KM2` 3,000 km² with an in-country land neighbour merges into the unit with which it shares the longest boundary (Moskva into Moskovskaya, Delhi, Berlin, Mexico City, Buenos Aires city, the ACT, Islamabad, Tokyo). Small islands are handled by C1.
+7. **Rule C3, mountain frontiers.** A unit with at most 100 people per km² whose international border cells face, for at least half their length, a pair of the closed list (`data/borders.json` `closed`) with `terrain` ≤ 0.5 is pinned: it groups only with pinned units of its country. With the shipped data those borders are the Himalayan and Pamir pairs with China (India, Nepal, Bhutan, Pakistan, Afghanistan, Tajikistan), so the pins are units such as Ladakh, Sikkim, Arunachal Pradesh, Gilgit-Baltistan and Xizang. This keeps closed-border crossings out of dense regions: B's Punjab-with-Ladakh region raised India → China overland to 5/16 in its p1.
+8. **Merge.** Units start as singleton clusters (after C2, with the `join` pairs of the curation file merged and each C1 remote region fixed). Until the country has k clusters (§12.1; k is raised to fit the C1 regions and the pinned groups, at most 24), take the cluster with the smallest score `popShare + areaShare` (ties: the lower anchor code, where the anchor is a cluster's most populous unit) and merge it into the adjacent cluster that minimises `(merged score) × m`, with m = 0.6 when both carry the same non-empty NE `region_sub`, 0.8 when they share `region`, else 1. Pinned clusters merge only with pinned clusters. A merge that would put more than 35% of the country's people in one cluster is skipped while another exists.
+9. **Curation file** `tools/regions/curation.json`, R's only hand-made input: `join` (unit pairs that must share a region, each with a reason), `pin` (units that stay separate, each with a reason) and `names` (display names keyed by anchor unit code, required for every multi-unit region: "Northeast", "Mountain West", "Siberia", "Far East", "Northeast India"). A single-unit region takes NE `name_en` (else `name`). **Curation is geographic and administrative only. It is written before the first harness run on the new engine, frozen with the data, and never changed because of a harness result.** Each entry carries its reason. Units are named by NE `adm1_code`.
+10. **Order.** Regions of a country are sorted by population, descending; region 0 is the most populous and is the default patient-zero region. A region's id is its anchor unit's NE `adm1_code` (unique in Natural Earth, for example `CHN-1807`), stable while the anchor stays.
+
+#### 12.2.3 Attributes
+
+- **People:** the region's raster people, scaled so the country's regions sum exactly to its `pop` (the last region takes the rounding), as integers.
+- **Area:** raster cell area of the region's cells, scaled to `areaKm2`.
+- **urbanPct:** urban people / people per region, logit-shifted by one δ per country so the population-weighted mean equals the country's `urbanPct` (bisection, shares clamped to 0.5–99.5% first). Used only for hideout capacity.
+- **Centroid (`lat`, `lon`):** population-weighted mean of the cells' unit vectors (correct across the antimeridian), snapped to the region's most populous cell when it falls outside the region. The UI draws the dot there.
+- **Airports:** the IATA codes of the country's `data/airports.json` rows whose coordinates fall in the region (nearest region cell within 50 km, else nearest centroid). About half the regions have none (B: 145 of 273).
+- **Capital:** true for the region holding the country's capital coordinates.
+- **Climate `tMonthly[12]`:** the package-1 pipeline per region (GeoNames places of the region weighted as in §4.1 step 9, GHCN_CAMS 1991–2020 with the ETOPO1 lapse rate; a region without a place uses the cell at its centroid), then shifted month by month by δ_m = national tMonthly[m] − Σ pop_r·T_r[m]/pop, so the population-weighted mean equals the shipped national value. Rounded to 0.1 °C; the build prints max |δ| (must be ≤ 1.5 °C).
+- **Internal adjacency** (per region pair): `lenKm` (shared cell edges, for information and tests), `kmCentroid` (great-circle km between the two centroids; sets walking delay and trip length), `bandA`, `bandB` (people within `BAND_KM` 50 km of the shared boundary on each side, from the raster, ≤ the region's people), `kind` (0 land, 1 strait pair).
+- **Border attachments** (per split country, land neighbour and region): f = (people of the region within 50 km of that international border + `BORDER_FLOOR_PER_KM` 1,000 × the region's border km) / the same summed over the country's regions. A neighbour pair of the engine with no raster contact attaches to the region nearest the neighbour's centroid (f = 1).
+- **Links** (TUR–CYN, SAU–BHR with the shipped data): the region nearest the partner's centroid.
+- **Sea ports:** for every `data/sea.json` route touching a split country, the region holding that side's port.
+- **Debit bound.** The attachments make a region's per-person export rates larger than the country's (b = f·pop0_i/pop0_r, §12.3.3). R-4 builds the world from the new data with the shipped constants and checks the worst-case daily debit shares of §12.3.8 (< 0.5 for bitten people and for zombies) before the freeze, so a violation surfaces while the data can still change. B's data gave 0.198 for bitten people (Yukon, mostly the land edge to the United States) and 0.473 for zombies (Yukon across the Alaska border, b = 386).
+
+#### 12.2.4 Inputs, licences, sizes and the pipeline
+
+| Input | Licence | Size | Use |
+|---|---|---|---|
+| GHS-POP R2023A, E2020, 30″ WGS84 (`GHS_POP_E2020_GLOBE_R2023A_4326_30ss_V1_0.zip`, European Commission JRC; Schiavina et al. 2023) | CC BY 4.0 | 482 MB zip (sha256 `579fb747…9636`) holding a 383 MB GeoTIFF of 43,202 × 21,384 cells (its two columns past 180° repeat the first two; `grid.py` wraps them and reports their 1,422 people) | people, urban people, band populations, border weights |
+| Natural Earth 10m admin-1 states and provinces v5.1.1 (`ne_10m_admin_1_states_provinces`, five files) | public domain | 14.9 MB zip (sha256 `efc59726…2b05`) | units, names, `region`/`region_sub`, `adm0_a3` |
+| GeoNames cities15000, NOAA GHCN_CAMS, ETOPO1 | as already credited (§4.1) | already in `data/raw/` | climate weights |
+| `data/countries-110m.json`, `data/countries.json`, `data/airports.json`, `data/sea.json`, `data/borders.json`, `data/climate.json` | shipped | — | countries, airports, ports, closed borders, national climate |
+
+Nothing ODbL-derived and no Wikidata is used. Raw files go to `data/raw/ghs-pop/` and `data/raw/ne_admin1/` (git-ignored, never inlined). Shipped derived numbers from GHS-POP require the credit "Regional populations derived from GHS-POP R2023A (European Commission, Joint Research Centre; Schiavina et al. 2023), CC BY 4.0" in the page's "About the data" and in the README. The prototypes' leftovers `data/raw/admin1/` (Wikidata), `data/raw/grid-c/` (a second GHS-POP copy) and `data/raw/ne50/` are unused and may be deleted.
+
+Pipeline (R), rebuilt with:
+```
+sh tools/regions/fetch.sh            # download from version-specific URLs into data/raw/, verify sha256, unzip
+python3 -I tools/regions/grid.py     # GHS-POP tiles → data/raw/regions/grid005.npz (people, urban people)
+python3 -I tools/regions/build.py    # units, grouping, attributes → data/raw/regions/regions-geo.json
+node tools/regions/build.mjs         # climate, rounding, sorting → data/regions.json (committed)
+node tools/regions/build.mjs --check # byte-exact against the committed file
+```
+- **Version-specific URLs.** `fetch.sh` downloads only from URLs that name the release, and checks each file's sha256 before use:
+  - GHS-POP: `https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_POP_GLOBE_R2023A/GHS_POP_E2020_GLOBE_R2023A_4326_30ss/V1-0/GHS_POP_E2020_GLOBE_R2023A_4326_30ss_V1_0.zip` (the path names the release, R2023A, and the version, V1-0).
+  - Natural Earth: the five files at tag v5.1.1 of `nvkelso/natural-earth-vector`, `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.1/10m_cultural/ne_10m_admin_1_states_provinces.<shp|shx|dbf|prj|cpg>`, each with its own pinned sha256. The local copies, from a zip whose VERSION file reads 5.1.1, give shp `c6f5c8b4…cbe4`, shx `37a9e2bc…f350`, dbf `445a8a9b…bba1`, prj `a02a27b1…07c4` and cpg `3ad3031f…9824`. Mirror fallback: the NACIS zip `https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_1_states_provinces.zip`, accepted only while its sha256 is `efc59726…2b05`. NACIS replaces that file in place at each release, so a mismatch fails with a message that names the tag URL.
+  - No URL was fetched at design time (no download was made). R checks them on the first run. If the tag's files differ from the pinned per-file checksums, R pins the tag's bytes before the freeze and says so in the README.
+- **Pinned tools.** `tools/regions/requirements.txt` pins exact versions (`==`) of numpy, scipy (distance transforms, labelling), pyshp and tifffile with imagecodecs (the GeoTIFF's compression). Its first line names the Python minor version (3.12), which `grid.py` and `build.py` assert at start. No GDAL and no Pillow: polygons are rasterised by cell centre in numpy (even–odd rule per ring, vectorised over the ring's bounding box).
+- **Tiled reading.** `grid.py` unzips the GeoTIFF into `data/raw/ghs-pop/` and reads it one tile or strip at a time (tifffile, segment by segment), never the whole grid (3.7 GB as float32); peak memory stays under 1 GB.
+- **Determinism.** Every step is deterministic (index order, no random seeds), and outputs are rounded (people to integers, km to 0.1, shares to 1e-4, °C to 0.1). Byte-exact rebuilds (`--check`) are promised with the pinned versions only.
+- `data/regions.json` is committed, about 110 KB.
+
+#### 12.2.5 `data/regions.json`
+
+```
+{ about, sources: [{name, url, licence, sha256}], method: {SPLIT_AREA_KM2, SPLIT_MIN_POP, SPLIT_POP, K_MIN: 4, K_MAX: 20,
+  K_CAP: 24, MAX_REGIONS: 300, RES_DEG: 0.05, URBAN_DENS: 1500, SMALL_UNIT_KM2: 3000, STRAIT_KM: 25, REMOTE_KM: 500,
+  SNAP_CELLS: 3, BAND_KM: 50, BORDER_FLOOR_PER_KM: 1000}, version: 1,
+  regions: [{id, iso3, name, units: [NE adm1_code], pop, areaKm2, urbanPct, lat, lon, capital,
+             airports: [IATA], tMonthly: [12], ports: ["ISO3-ISO3" route keys]}],   // by iso3, then pop descending
+  adj: [[idA, idB, lenKm, kmCentroid, bandA, bandB, kind]],                         // idA < idB
+  borders: [[id, neighbourIso3, f]],
+  links: [[id, partnerIso3]],
+  seaLinks: [[unitA, unitB, km]],                                                   // C1 grouping links (no movement), report
+  excluded: {ISO3: [adm1_code]},                                                    // rule 2: units of other engine countries removed, report
+  unassigned: {ISO3: people} }                                                       // snapping residue, report
+```
+
+#### 12.2.6 Checks (R, `test/regions.test.mjs` and `tools/check-data.mjs`)
+
+37 split countries; 2–24 regions each; ≤ 300 in all; every unit of a split country in exactly one region; no region unit whose `adm0_a3` maps to a point country or to another engine country; region people sum exactly to the country row; names non-empty and unique within a country; every multi-unit region named in the curation file; every region's units connected by land, strait or a listed C1 sea link; the isolated-region rule; f sums to 1 (±1e-4) for every split country and land neighbour; every sea route touching a split country has its port region; every airport of a split country is in exactly one region; `bandA ≤ pop` of its side; the instrument origin units of §12.5.1 (`CHN-1807`, `MEX-2734`, `CHN-1180`) each in exactly one region of their country; the worst-case debit shares < 0.5; climate |δ| ≤ 1.5 °C; `unassigned` < 0.5% per country; `node tools/regions/build.mjs --check` byte-exact (skipped with a note when `data/raw/regions/` is absent).
+
+### 12.3 Engine (E)
+
+#### 12.3.1 State layout: regions as extra nodes
+
+- `N = n + nR`. **Node k < n is country k; node n + r is region r.** All compartments live in node arrays: `S, E1, E2, Z, C, X, R: Float64Array(N)`, `mode: Uint8Array(N)`.
+- For a one-pool country, node i is its pool. For a split country, node i is **not** a pool: it holds the sum of its regions plus its zombies in transit, written after every phase that moves people (seeding, local dynamics, domestic movement, international movement, the rounding after travel).
+- `sim.state.S` … `sim.state.R` and `sim.state.mode` are `subarray(0, n)` views of the node arrays, so every national reader (policy, harness, UI) works unchanged; **`sim.rstate`** `= {S, E1, E2, Z, C, X, R, mode}` holds `subarray(n, N)` views. `clone()` copies the buffers and rebuilds the views. (`sim.region` is not used: `world.region` already means a country's continent.)
+- Local dynamics loop over nodes 0…N−1 in index order and skip the split countries' nodes. A node's country is `world.nodeCountry[k]`; per-node constants (`pop0`, hideout capacity, monthly temperature, air access) are read from node-indexed arrays, so one kernel serves countries and regions.
+- With no regions (`nR` 0) N = n. With the hook `regions: false` every node k < n is a pool, the region nodes stay empty, and `hist.rZ`/`rO` are null. Either way the engine is the v5 engine: P4-0 requires identical runs.
+- Chosen for speed and simplicity: one kernel and one loop, contiguous arrays, no per-step allocation, and national sums only for the 37 split countries.
+
+#### 12.3.2 Constants (added to `ZSim.CONSTANTS`; values are B's p6 design values)
+
+```
+REG_OPEN_E 2.0       // internal boundary multiplier on LAND_E: an open border (CLASS_OPEN)
+REG_WALK 1.0         // internal boundary multiplier on LAND_Z
+REG_LOCK 0.5         // martial law's multiplier on bitten road movement between regions
+REG_ROAD_KMH 60      // road speed: a trip is half the centroid distance at this speed
+REG_WALK_KMD 20      // walking zombies cover this many km a day between centroids (anchor: a 10–25 km/day front; tuned within 15–25; calibrated to 23, §12.6.7)
+REG_DELAY_MAX 120    // ... and arrive after at most this many days (at least 1)
+REG_AIR_MIX 0.25     // share of a split country's international air access spread evenly over its people (0–1)
+REG_AIR_IN_MIX 0     // share of international air arrivals spread by population (the rest by airport weight)
+REG_DOM_AIR 1        // scale on domestic air volume (1 = the data: airPaxM·(1 − intlShare))
+REG_OVERRUN 0.5      // a region is overrun when its open people (S+E1+E2) fall below this share of its people
+```
+No existing constant and no preset value changes. Regional crowding and heterogeneity have no switch: c and q are national. Calibration (§12.6.7) moved one value: `REG_WALK_KMD` 20 → 23; the others ship at their design values.
+
+#### 12.3.3 `createWorld`
+
+Region arrays (all validated; `createWorld` throws with a clear message on unsorted rows, an unknown country or airport, a split country with one region, people not summing to the country row within 0.5 person, a region with no way in, or a worst-case debit share ≥ 0.5 (§12.3.8)):
+- `nR`, `N`, `split: Uint8Array(n)`, `splitCount`, `rFirst: Int32Array(n+1)` (CSR: regions of country i are `rFirst[i]…rFirst[i+1]−1`, empty for one-pool countries), `rCountry: Int32Array(nR)`, `nodeCountry: Int32Array(N)`.
+- Per region: `rName` (Array), `rId` (Array), `rPop0`, `rArea`, `rUrban`, `rLat`, `rLon`, `rHideCap` (`pop0_r·(HIDE_BASE + HIDE_RURAL·(1 − u_r))`, rescaled so the regions sum to the country's `hideCap`), `rTM` (nR·12), `rAirW` (share of the country's non-virtual airport paxM; population share when the country has none), `rAirAcc` (`a_r = REG_AIR_MIX + (1 − REG_AIR_MIX)·rAirW_r·pop0_i/pop0_r`; population-weighted mean 1), `rAirIn` (`REG_AIR_IN_MIX·pop0_r/pop0_i + (1 − REG_AIR_IN_MIX)·rAirW_r`): Float64Array(nR); `rCapital: Uint8Array(nR)`.
+- **Internal edges**, CSR by source region (`riFrom: Int32Array(nR+1)`, `riTo`, and per edge):
+  - `riG` (bitten by road, per person per day before daily factors) = `LAND_E · REG_OPEN_E · min(B_rs, B_sr) / pop0_r`, where B is the band population from the data (`bandA`/`bandB`);
+  - `riZ` (walkers, per zombie per day before daily factors) = `LAND_Z · REG_WALK · min(B_rs, B_sr) / pop0_r`, × `LINK_Z_MULT` on a strait pair;
+  - `riA` (domestic air, per person per day before daily factors) = `REG_DOM_AIR · Ddom_i · K_rs / W_i / pop0_r`, with `Ddom_i = 1e6 · airPaxM_i · (1 − intlShare_i) / 730`, `K_rs = Σ paxM_p·paxM_q/(d_pq + AIR_D0_KM)` over airports p in r and q in s, and `W_i` the same sum over every ordered pair p ≠ q of the country's airports (pairs inside one region count in W and carry nobody between regions);
+  - `riKm` (centroid km), `riD` = clamp(round(riKm / REG_WALK_KMD), 1, REG_DELAY_MAX) days;
+  - an edge exists when any of riG, riZ, riA is > 0.
+- **International attachments** (CSR by national edge): land and link edges `lrFrom`, `lrReg`, `lrF` (f, summing to 1 per edge), `lrB` (`b = f·pop0_i/pop0_r`); sea edges `srFrom`, `srReg` (the port region; f = 1, b = pop0_i/pop0_r). Air uses `rAirAcc` and `rAirIn`.
+- `world.rDebitMax = {bitten, zombies, rBitten, rZombies}`: the worst-case daily debit shares of §12.3.8 and the regions where they occur (read by R-4 and P4-12).
+- Method `world.rTempAt(r, doy)` (the region's temperature on a day of the year).
+- All national world fields (air network, land shares, sea shares, `borderScale`, `proxyK`, `zLenNorm`) are computed exactly as in v5: regions change no national edge or volume.
+
+#### 12.3.4 Daily step order (replaces §11.6 where it differs)
+
+1. `day += 1`. 2. Temperature (per node), readiness, behaviour (national). 3. Policy (national, unchanged, on the sums). 4. **Local dynamics per node** (§12.3.5), then national sums. 5a. **Domestic movement** in split countries (§12.3.6), from the post-local state. 5b. **International travel** (§12.3.7), from the post-local state of the countries (the sums) as in v5, attached to regions. Both 5a and 5b read the post-local state and write deltas, which are then applied together; the whole people a region can still give to 5b exclude what 5a took from it. Apply; round discrete regions holding fractions (§12.3.8); national sums. 6. Status sweep (national, unchanged), then the region stamps and region events (§12.3.11). 7. Bookkeeping, including the region history rows.
+
+#### 12.3.5 Local dynamics per node
+
+For node k of country i, everything in §2.7 and §10.2–§10.3 is unchanged except where it reads these per-node values:
+- **Regional:** temperature `T_k` from `rTM` (cold, rot μ), `pop0_k` (the density floor `Pd = max(P_k, DENS_FLOOR·pop0_k)`, the `min(1, S/pop0)^q` factor), hideout capacity `rHideCap`, the node's compartments and `mode` (DISC_ENTER/DISC_EXIT on the node's M).
+- **National (country i):** status, `resp`, `r`, π (curfew), cordon, fear F, learning, G, mil, κ, σ, ω, `c_i`, `q_i`, and containment capacity: `cap_k = σ/(1 + Z_i/Zcap_i)` with Z_i the country's zombies (REG_CAP_NATIONAL in B).
+- Sub-step count is the global one (§2.7). Attacks, kills, breaches and comings-out are summed over the country's nodes for fear, learning and the hiding events, which stay national.
+
+#### 12.3.6 Domestic movement (5a; split countries only; skipped when `travel` is false)
+
+Daily factors of country i: `fG = (1 − cordon_i)·(1 − FEAR_LAND·F_i)·(LOCKDOWN ? REG_LOCK : 1)·(govDown ? REFUGEE_MULT : 1)`; `fA = aF_i·(1 − FEAR_AIR·F_i)·(1 − cordon_i)` with `aF_i` the country's airport opening (§2.8 `aOut`: policy closures, a forced-closed override and a collapsed government ground domestic flights as they ground international ones; a forced-open override reopens both); `fZ_r = mobility·cold_r·(1 − CORDON_ZOMBIE·cordon_i)`. The design review kept closures on domestic flights (amendment 16 declined, §12.14); the guide and the README say so.
+
+1. **Walkers arriving.** Zombies due today (transit slot `day mod (REG_DELAY_MAX+1)` of each destination region) join that region's Z. They are whole zombies, so a discrete destination needs no rounding.
+2. **Bitten by road.** Per edge r→s, per day: E2 at `fG·riG·g2`, E1 at `fG·riG·g1`, where `x = (2/incubDays)·(riKm/2/REG_ROAD_KMH)/24`, `g2 = e^−x`, `g1 = e^−x(1 + x)`: only travellers still bitten at the boundary cross; the others do not leave. They arrive in the same stage.
+3. **Bitten by domestic air.** Per edge, E1 and E2 at `fA·riA`; in-flight turning by §2.8's law over `riKm` (p1, p2, q12); the country's tarmac crews hold `pc_i` of those who turned (to X of the destination). No screening, no imported-case check, no flight record, no zombie-flight notice.
+4. **Walkers leaving.** Per edge, zombies at `fZ_r·riZ`. The number leaving a region is whole: `Poisson(Σ rate·Z_r)` in a discrete region, the expected number rounded at random in a continuous one, capped at `floor(Z_r)`; split over edges by sequential binomials ∝ rate. Of k walkers on edge r→s, `Bin(k, e^(−μ_r·riD))` survive the walk (μ at r's temperature today); the rest go to X_r today. Survivors enter transit slot `(day + riD) mod (REG_DELAY_MAX+1)` of s.
+5. **Draws.** A region pays in integers when it or any destination of its edges is discrete: one Poisson per kind (road E2, road E1, air E2, air E1) per region, capped by the whole people left, split by sequential binomials; continuous otherwise (expected values). Every domestic draw uses the country's domestic stream (§12.3.13).
+- **Zombies in transit** (`sim._trZ`, Float64Array(nR·(REG_DELAY_MAX+1)); `sim._trN`, per country) count in the country's Z and M (detection, martial law, collapse, CLEARED, history, world zombies) and in `massError`; they are in no region. When a run ends or `maxDays` comes, they stay in transit.
+
+#### 12.3.7 International movement (5b)
+
+Edges, volumes, rates, closures, screening, classes, BTS volumes, fear, cordons, the exodus and the stream rules of §2.8, §10.4 and §11.4 are unchanged and national. Regions only decide who leaves and where they land.
+- **Air departures from a split country.** The rates use access-weighted bitten counts `Ẽ1 = Σ_r a_r·E1_r`, `Ẽ2 = Σ_r a_r·E2_r` in place of E1_i, E2_i. Integer: v5's single draw over the discrete edges (capped as §12.3.8 says), then the travellers are taken from regions ∝ `a_r·E_r` (§12.3.8's capped allocation, E2 first within a region). Continuous: debits ∝ `a_r·E_r`.
+- **Air arrivals into a split country.** Integer: all of one edge's arrivals on one day land in one region drawn ∝ `rAirIn` on the destination's allocation stream. Continuous: pooled per country and spread ∝ `rAirIn` once after travel. Regions without an airport receive no international air arrivals (with `REG_AIR_IN_MIX` 0). The flight record keeps the route's airports as in v5 (`fromAirport`, `toAirport`); its `toRegion` is drawn by airport weight independently of the route, so `toAirport` lies outside `toRegion` in about half of the records into split countries (final review: 413 of 879, Sprinter from Brazil, seeds 1–10, to day 120; a GRU→CAN record can seed Xinjiang). The page draws the arc to the busiest airport of `toRegion` and names that region in the country's first-case line. Drawing the landing region from the route's destination airport would change the dynamics: it is left for a later package, with a re-calibration and the user's decision.
+- **Land and links.** For edge e from split i: bitten and zombies leave at the edge's national per-person rate applied to `Ẽ_e = Σ_r b_er·E_r` (and `Z̃_e = Σ_r b_er·Z_r`); debits ∝ `b_er·E_r` (`b_er·Z_r`). Arrivals into split j go to the regions of the reverse edge ∝ its f (integer: one region per edge and day on j's allocation stream; continuous: spread ∝ f once after travel).
+- **Sea.** Departures and arrivals use the port region.
+- **Exactness.** With every region at the country's prevalence (`E_r/pop0_r` equal), every national flow equals v5's (`Σ_r a_r·pop0_r = pop0_i`, `Σ_r b_er·pop0_r = pop0_i`); test P4-5 checks it to 1e-9.
+- **`intl: false`** skips 5b entirely (no air, land, link or sea); domestic movement continues. `travel: false` skips 5a and 5b, as before.
+
+#### 12.3.8 Integer and continuous moves
+
+- A split country's national `mode` (`state.mode[i]`) is 1 exactly when all its regions are discrete. International draws treat the country as discrete only then (§2.8's "either endpoint discrete" rule on national modes).
+- **The integer cap.** A national integer draw out of a split country (air: per source and stage; land, link, sea: per edge and stage) is capped by `Σ_q floor(avail_q)` over the attached regions with weight > 0, where `avail_q` is the region's E1, E2 or Z after the 5a debits and after the earlier 5b draws of the day. It is never capped by `floor` of the national sum: a continuous region in a country whose other regions are discrete makes `floor(Σ)` exceed `Σ floor`.
+- **The capped allocation.** k travellers are taken from the list in list order (region index order) by sequential binomials ∝ `weight_q·floor(avail_q)`, each capped at `floor(avail_q)`, on the source country's allocation stream. **Remainder pass:** what the caps leave goes, in list order, to the regions that still hold whole people, up to `floor(avail_q)` each. Since k ≤ the cap, the remainder is always placed.
+- **Continuous sources** are debited ∝ `weight_q·value_q`. The debit bound keeps every such debit below half of what the region holds.
+- **Rounding after travel.** Every discrete region holding a fraction in E1, E2, Z or C is rounded at random (`floor + Bernoulli(frac)`), in region index order and in the order E1, E2, Z, C, on its country's **domestic stream** `_drng[i]`. The residue goes to its S, or to X if S would go negative (as in the mode switch). This is what keeps every node free of `0 < M < 1`.
+- **Debit bound.** `createWorld` computes, for every region, the worst-case daily share of its bitten people and of its zombies that 5a and 5b can debit, with every daily factor at its maximum (mobility 1, cold 1, no fear, no cordon, open borders, `REFUGEE_MULT` on road and land, the exodus share on sea): bitten `Σ riG·REFUGEE_MULT + Σ riA + a_r·Σ_e airPerDay_e/pop0_i + Σ_land LAND_E·REFUGEE_MULT·landShareE_e·b_er + Σ_sea LAND_E·max(seaShareE_e, seaExShareE_e)·b_er`; zombies `Σ riZ + Σ_land LAND_Z·landShareZ_e·(link ? LINK_Z_MULT : 1)·b_er`. Either at 0.5 or above throws. `world.rDebitMax` reports both maxima.
+
+#### 12.3.9 What stays national, and how levers reach regions
+
+- Detection hazard on the country's Z + 0.1E (transit included); denial, leaks, imported cases and announcements; airport and border closures; martial law and collapse on the country's Z/P; rebuild; FALLEN when the country's open people < `FALL_FRAC`·pop0 (a region holding more than 10% of the people keeps its country standing); CLEARED after `CLEAR_DAYS` sweeps with the country's M = 0 (transit included); the world-falls rule; fear; learning; hiding events; cordons; every event of §2.9, §10, §11.
+- **Levers on regions.** `travelPolicy` acts through the national triggers. An airport closure or a forced-closed override grounds international and domestic flights (`aF`); a forced-open override reopens both. A border closure acts on international land edges only: there is no internal border. Martial law multiplies road movement by `REG_LOCK`. Cordons multiply road and domestic-air movement by (1 − cordon) and walkers by (1 − `CORDON_ZOMBIE`·cordon), the cuts §10.3.7 applies to exports, and β and κ as before in every region. "Hot zones" and "Nationwide" keep their national trigger (a regional trigger is a later option).
+- `sim.setOverride(key, …)` takes a country key, as before.
+
+#### 12.3.10 Seeding
+
+`sim.seedOutbreak(key, n = 5, opts = {})`. `opts.region` is an index into the country's regions or a region name (exact, case-insensitive); default 0, the most populous. On a split country it throws for an unknown name or an index out of range. On a one-pool country (or any country under `regions: false`), `region` 0 or undefined is accepted and ignored, and any other value throws. It moves n from S to E1 of that region's node; the country's stamps, `via` 1 and the `outbreak` event are as before, and the region's `firstDay`/`via` are set. For a split country the event text is `Patient zero: {n} people bitten in {Region}, {bareName}` ("… in São Paulo, Brazil"); `data.region` is the region index (−1 on a one-pool country).
+
+#### 12.3.11 Region stamps and events
+
+- `sim.rFirstDay`, `sim.rOverDay`, `sim.rFallDay`: Int16Array(nR), −1 until set. First day with outbreak mass (transit excluded); first day open people < `REG_OVERRUN`·pop0_r; first day open people < `FALL_FRAC`·pop0_r. `sim.rVia`: Uint8Array(nR), the way it was first reached, an index into `ZSim.VIA`, which gains `"road"` (6), `"domestic air"` (7) and `"walkers"` (8).
+- **Events** (status sweep, regions in index order; text names regions through `regionNameOf` and countries through `nameOf`). `{Region}` below is `regionNameOf(world, r)`: the plain name, or "the …" for the 41 regions whose name takes the article ("the Northeast", "the Urals"; `tools/zdata.mjs` `THE_REGION_IDS`, the 12th element of a ZDATA region row, `world.rThe`; added at the final review), capitalised at the start of a text ("The Urals is the last free region of Russia"):
+
+| type | pri | data | text |
+|---|---|---|---|
+| `regionReached` | 10; 25 if pop0_r ≥ 10M | `{region, via, from}` (`from`: the source country for integer air, land, link and sea arrivals; −1 for domestic arrivals and for pooled continuous arrivals, whose `via` is the kind that brought the region the most that day) | road: `Infection reaches {Region}, {bareName}, by road`; domestic air: `… on a domestic flight`; walkers: `The dead walk into {Region}, {bareName}`; air: `Infection lands in {Region}, {bareName}, on a flight from {fromName}` (`from` −1: `… on an international flight`); land and link: `Infection crosses into {Region}, {bareName}, from {fromName}` (`from` −1: `… from abroad`); sea: `Infection reaches {Region}, {bareName}, by sea`. Not for the country's first region reached (its `arrival` or `outbreak` event covers it). |
+| `regionFallen` | 20; 40 if pop0_r ≥ 20M | `{region, pop}` | `{Region}, {bareName}, home to {popFmt}, falls` |
+| `lastRegion` | 45 | `{region, openFrac}` | `{Region} is the last free region of {name}`: the first day on which, in a split country with ≥ 3 regions, exactly one region of ≥ 100,000 people is not overrun and at least one is overrun. Once per country until it is next CLEARED. |
+
+- `arrival` keeps its text and gains `data.region` (−1 for a one-pool country); flight records gain `fromRegion` and `toRegion` (region index or −1).
+- **Index convention.** In event data, flight records, `explain(key).regions[].region` and `outcome.summary.lastStand.region`, `region` is the global region index r (into the `world.r*` arrays and `sim.rstate`). `seedOutbreak`'s `opts.region`, the setup select and Z3's digit use the index within the country's list, `r − rFirst[i]` (0 = the most populous).
+
+#### 12.3.12 History, explain, outcome
+
+- `sim.hist` (when history is on) adds `rZ` and `rO`: Float32Array((maxDays+1)·nR), the region's zombies and open people (S+E1+E2) at the end of each day; index `day·nR + r`. `sim.regionView(day)` returns `{Z, O}` subarray views; `sim.regionHistory(r)` copies. About +1.6 MB per sim at 273 regions and 730 days.
+- `HIST_KEYS` adds `regionsReached`, `regionsOverrun`, `regionsFallen` (counts over all regions) and `walkers` (zombies in transit, world).
+- **`explain(key)` for a split country.** The national-sum formula misleads there: the zombies sit in overrun regions while the open people are elsewhere (B, Brazil, Sprinter, isolated, responses off: on day 39 the national-sum Rt is 1.76 against 0.69 for the zombie-weighted regional value; day 69, 1.15 against 0.19; USA day 52, 1.34 against 0.99). So:
+  - **Regional values.** For region r: `Rt_r` is §2.7's Rt with the region's S, open people Ho_r, Z_r, pop0_r and temperature (cold_r in β, μ_r), and the national β factors, α, κ, σ, ω, q and capture (`σ/(1 + Z_i/Zcap_i)`, transit included in Z_i); `drive_r`, `inflow_r` and `breach_r` are §10.2.8's hiding values with `zp_r = Z_r/Pd_r`.
+  - **The country's values.** `Rt` is the zombie-weighted mean `Σ Z_r·Rt_r / Σ Z_r` over its regions (walkers in transit left out); with no zombie in any region, region 0's Rt. `hiding.drive` and `hiding.inflow` are weighted by the open people Ho_r, `hiding.breach` by the hidden people R_r, `hiding.comingOut` is true when the R-weighted `zp` is below `HIDE_SAFE` and R > 0, and `hiding.density` is Ho-weighted; with zero weight, region 0's value. `T`, `beta.cold`, `decay` and every other field stay national (the harness reads `explain(key).T` for the climate rows).
+  - With `regions: false`, or for a one-pool country, every v5 field of `explain(key)` is v5's value, `regions` is null and `walking` is 0 (P4-11).
+- `explain(key).regions`: for a split country, `[{region, name, pop0, open, Z, T, Rt, firstDay, overDay, fallDay}]`; `null` otherwise. `explain(key).walking`: the country's zombies in transit (0 for a one-pool country).
+- `outcome.summary.lastStand`: `{key, region, name, openFrac} | null`, the region of ≥ 1M people in a split country, not fallen, with the highest open share at the outcome (ties: more people). `runHeadless` adds `regionsOverrun`, `regionsFallen`.
+
+#### 12.3.13 Determinism, streams, invariants
+
+- Streams (seeded with `hash32(seed>>>0, ·)`, states in Uint32Arrays copied by `clone()`):
+  - country stream i, `hash32(seed, i)` (`_rng`; detection and policy draws, local draws of a one-pool country), unchanged;
+  - **air stream** of country i, `hash32(seed, n + i)` (`_arng`, v5's name and seeding, unchanged: every air draw), so P4-0 covers the air draws;
+  - announcement stream, `hash32(seed, 2n + i)` (`_orng`), unchanged;
+  - **region local stream** r, `hash32(seed, 3n + r)` (`_rrng`, Uint32Array(nR));
+  - **domestic stream** of country i, `hash32(seed, 3n + nR + i)` (`_drng`): every 5a draw and the rounding after travel;
+  - **allocation stream** of country i, `hash32(seed, 4n + nR + i)` (**`_grng`**): which regions pay international departures and which receive arrivals.
+  Travel never draws on a region's local stream.
+- Private, top-level typed arrays copied by `clone()`: `_trZ`, `_trN`, `_rrng`, `_drng`, `_grng`, `rFirstDay`, `rOverDay`, `rFallDay`, `rVia`, and the `lastRegion` once-flags (`_lastR`, Uint8Array(n)); `_arng` as in v5.
+- **Invariants after every step:** every node compartment ≥ 0; discrete nodes hold integer E1, E2, Z, C; no node and no country has `0 < M < 1` (a country's M includes its transit); `massError()` (all nodes that are pools, plus transit, against W0) < 1e-9; `sim.regionError()` (|Σ regions + transit − national| / W0 over split countries) < 1e-9.
+
+#### 12.3.14 Hooks
+
+`DEFAULT_PARAMS` adds the hidden hooks `regions: true` (false: every country one pool, the world ignores `regions`; identical to v5) and `intl: true` (false: no international movement of any kind; domestic movement continues). Neither is in `PARAM_META` or in codes; `clampParams` makes each `x !== false`.
+
+### 12.4 API changes (exact list for E; R, H and U read these)
+
+| Item | Change |
+|---|---|
+| `ZSim.VERSION` | `"4"` |
+| `ZSim.CONSTANTS` | Adds the ten `REG_*` constants of §12.3.2 |
+| `ZSim.VIA` | `["none","origin","air","land","link","sea","road","domestic air","walkers"]` |
+| `ZSim.DEFAULT_PARAMS` | Adds hooks `regions: true`, `intl: true` |
+| `ZSim.regionNameOf(world, r, opts)` | New (final review): a region's name for running text, "the Northeast" where `world.rThe[r]` is 1; `opts.cap`, `opts.article === false` as in `nameOf` |
+| `ZSim.STATUS`, `STATUS_LABEL`, `FLAG`, `PARAM_META`, `PRESETS` | Unchanged. `DEMO` may change seed (§12.6.4) |
+| `encode` / `decode` | Z2 unchanged; Z3 adds the region and a check (§12.8) |
+| `world` | Adds `nR`, `N`, `split`, `splitCount`, `rFirst`, `rCountry`, `nodeCountry`, `rName`, `rId`, `rPop0`, `rArea`, `rUrban`, `rLat`, `rLon`, `rHideCap`, `rTM`, `rAirW`, `rAirAcc`, `rAirIn`, `rCapital`, `rThe` (final review), `riFrom`, `riTo`, `riG`, `riZ`, `riA`, `riKm`, `riD`, `lrFrom`, `lrReg`, `lrF`, `lrB`, `srFrom`, `srReg`, `rDebitMax`; method `rTempAt(r, doy)`. `world.region` and `world.regionNames` (continents) and every other v5 field are unchanged in value |
+| `sim.state` | Same names, now `subarray(0, n)` views of the node arrays |
+| `sim.rstate` | `{S, E1, E2, Z, C, X, R, mode}` views of nodes n…N−1 |
+| `sim.rFirstDay`, `rOverDay`, `rFallDay`, `rVia` | §12.3.11 |
+| `sim.seedOutbreak(key, n, opts)` | `opts.region` (index or name; 0 or undefined accepted on a one-pool country) |
+| `sim.hist` | Adds `rZ`, `rO`; `sim.regionView(day)`, `sim.regionHistory(r)` |
+| `sim.history` | Adds `regionsReached`, `regionsOverrun`, `regionsFallen`, `walkers` |
+| `sim.regionError()` | New |
+| `sim.explain(key)` | Split countries: `Rt` and `hiding` weighted over regions (§12.3.12); adds `regions` (with `Rt` per row) and `walking` |
+| `outcome.summary` | Adds `lastStand` |
+| `runHeadless` result | Adds `regionsOverrun`, `regionsFallen` |
+| Events | New `regionReached`, `regionFallen`, `lastRegion`; `outbreak` names the region in a split country; `outbreak.data.region`, `arrival.data.region` |
+| Flight records | Add `fromRegion`, `toRegion` |
+| Streams | New `_rrng`, `_drng`, `_grng`; `_arng` unchanged (§12.3.13) |
+| ZDATA | `version: 5`; new top-level `regions` (§12.15, E → everyone) |
+
+### 12.5 Harness additions (`tools/realism.mjs`, H)
+
+The harness stays engine-agnostic. Feature detection: regions `world.nR > 0`; the hooks `'intl' in ZSim.DEFAULT_PARAMS` (otherwise the instrument uses `travel: false`, which is the same thing on a one-pool engine) and `'regions' in ZSim.DEFAULT_PARAMS` (otherwise the paired rows print "n/a"). `METRICS` gains `"regions"`; the held-out rule is unchanged.
+
+#### 12.5.1 Instrument origins (pre-registered)
+
+The arrival-order instruments seed `seedOutbreak(key, 20)` in their origin country. With regions on, a split origin is seeded in **the region whose units include the documented first-case unit** of the reference, else region 0. The rule is fixed here, before step 1 and before any held-out measurement on the new engine, applies identically to the held-out instruments, and is never revisited after a held-out measurement:
+
+| Reference (row ids) | Origin | First-case unit (NE `adm1_code`) | Source of the place |
+|---|---|---|---|
+| COVID-19 (`covid.*`, and the other instrument runs that model COVID: `micro.ranks`, `observe.covid`) | CHN | `CHN-1807` Hubei (Wuhan) | WHO Situation Report 1 (21 January 2020), the reference's own source for China |
+| H1N1 2009 (`h1n1.*`, `observe.h1n1`) | MEX | `MEX-2734` Veracruz (La Gloria) | the La Gloria outbreak of March–April 2009, home of Mexico's earliest confirmed case (Fraser et al. 2009, Science 324:1557) |
+| SARS 2003 (`heldout.sarsMap`, `heldout.sarsFull`) | CHN | `CHN-1180` Guangdong (Foshan) | the reference's `originNote` (first known onset, Foshan, 16 November 2002) |
+| SARS variant `hk` (`heldout.sarsHK`) | HKG | — (one pool) | — |
+| mpox 2022 (`heldout.mpoxMap`, `heldout.mpoxFull`) | GBR | — (one pool) | — |
+| mpox variant `nga` (`heldout.mpoxNGA`) | NGA | none documented: region 0 | the reference names no sub-national place |
+
+- `ORIGIN_UNITS = {covid: "CHN-1807", h1n1: "MEX-2734", sars: "CHN-1180"}` is a frozen export of `tools/realism.mjs`. The harness reads `data/regions.json` (a data file, not held-out), finds the region whose `units` hold the code, maps its id through `world.rId` to the index within its country, and passes `{region}` only when `world.nR > 0` and the run has regions on. With regions off, or on v5, it seeds the country as before, so the ladder's "v5" and "regions off" stages stay identical.
+- H records the rule in both held-out references' `exposures` before step 1 (§12.6.6).
+- Re-checked on B, calibration rows only (§12.14): COVID 0.790 (full 0.773) and H1N1 0.731 (0.749) with the rule, against 0.792 (0.775) and 0.743 (0.759) from region 0. In B, Hubei is grouped with Anhui and Veracruz with four northern states; neither group has an airport in the list.
+
+#### 12.5.2 The isolated instrument and the timing rows
+
+**The isolated instrument** (shared by the timing and holdout rows; fixed seeds, not scaled by `--seeds`):
+- Countries: every mapped (not `point`), inhabited country with `pop0 ≥ 1e6` (157 with the shipped data).
+- Run: Sprinter preset values, `startMonth` 3, `runOn: true`, `maxDays` 730, `intl: false`, `responses` false (the "off" set) or true (the "on" set), `history: false`; `seedOutbreak(key, 5)` (region 0); seeds 1–5. A run steps to day 730. **Paired runs:** the split countries again, same seeds, with `regions: false` (for a one-pool country the two runs are identical by P4-0, so the harness reuses them).
+- **Half-loss day:** the first day with `S+E1+E2+R < 0.5·pop0` (national); 731 if none. A country's value v is the median over its 5 runs (the 3rd smallest); it is **censored** when that is 731.
+- **Added delay** of split country c: Δ_c = v_c(regions on) − v_c(`regions: false`), defined when both are uncensored.
+- **Overrun day** of region r: the first day with `S_r+E1_r+E2_r < REG_OVERRUN·pop0_r`; never = none.
+- **Statistics.** Theil–Sen: the median of the pairwise slopes over pairs with distinct x (an even count takes the mean of the two middle values). 90% intervals: 1,000 country resamples on the harness's seeded bootstrap generator (seed 1), 5th and 95th percentiles, with the statistic recomputed per resample.
+
+| Row id | Definition | Target |
+|---|---|---|
+| `regions.timingOff` | Theil–Sen slope of Δ_c on log10(`areaKm2`) over the split countries uncensored in both, "off" set. Display: slope [90%] (n; censored: iso3 list) | **≥ 15 days per tenfold area** (pre-registered; decision D1) |
+| `regions.timingOn` | The same, "on" set | **≥ 15 days per tenfold area** (pre-registered; decision D1) |
+| `regions.timingStepOff` | Median Δ_c over the same countries, "off" set. Display: median [90%] (n; k of n gain ≥ 15 days) | report; **≥ 15 days** if D1 is (a) |
+| `regions.timingStepOn` | The same, "on" set | report; **≥ 15 days** if D1 is (a) |
+| `regions.timingPooledOff` | Cross-country association, "off" set, over the 157 countries: OLS slope of v on log10(area) over the uncensored [90%]; the same with a split indicator (slope, step); Theil–Sen; Theil–Sen with censored countries at 731; each also without the eight countries split by the 80M rule; the `regions: false` OLS | report |
+| `regions.timingPooledOn` | The same, "on" set | report |
+| `regions.timingDetail` | Within-split Theil–Sen over countries ≥ 1M km² only; the censored countries by name for both sets and both engines; v and Δ for China, India, the USA, Russia, Brazil and the Netherlands | report |
+
+The pooled rows' label reads "cross-country association (not growth with area)". The README and the guide never describe a pooled slope as "days per tenfold area" (§12.7, §12.11). B: `timingOff` 6.7 [1.2, 13.7] (n 32; censored SDN TCD RUS NER MNG), `timingOn` 12.9 [0.0, 44.7] (n 26; 11 censored, among them the USA, Russia, Canada, Australia and Kazakhstan); steps 19.5 (25 of 32 gain ≥ 15) and 27.5 (25 of 26); pooled OLS 21.0 and 26.3 (21.1 and 25.3 without the eight), with a split indicator 12.5 (step 22.1) and 16.1 (27.8); Theil–Sen 15.8 and 18.7; with censored at 731, 17.0 and 24.0; within split countries ≥ 1M km², −1.7 and 12.2.
+
+#### 12.5.3 Decision D1: the timing target (the user, before E starts)
+
+The pre-registered target fails on B: the paired slope is 6.7 off and 12.9 on. Across walking speeds of 10–40 km a day it never exceeds 7.6 on the "off" set; on the "on" set it reaches 15.1–16.2 only at 10–15 km a day, inside a 90% interval that reaches 0. Regions add a near-constant delay to every split country, whatever its area, largely because half-loss needs at least one hop beyond region 0, which holds a median 31% of a split country's people (corrected at the final review: rule 8's 35% cap does not bind small-unit merges or single large units, so region 0 holds more than 35% in 8 countries, up to 56% in Pakistan and 54% in Mongolia). The hop is not the whole story: Pakistan, with 56% in region 0, still gains 24 days with responses off and 65 with them on. The options:
+- **(a) An honest target (the finaliser's recommendation).** The targets move to the added delay: `regions.timingStepOff` and `regions.timingStepOn` ≥ 15 days (B: 19.5 and 27.5). `regions.timingOff`/`On` stay as report rows, and the README and the guide say that the delay does not grow with area within the split countries. Nothing else in §12 changes.
+- **(b) Change the coupling** so the delay grows with area (for example, more regions per area, or inter-region seeding that slows with region size). This is a new design round (prototype, the judge's instrument, a critic) before E builds §12.3.
+- **(c) Keep the target and ship it failing** (the conflict rule, §12.6.2): the README and the guide say it fails, and by how much.
+
+R, H and U start at once under any option; E starts once D1 is recorded here. H implements all seven timing rows either way. `TIMING_TARGET` in `tools/realism.mjs` (`"slope"` for (b) and (c), `"step"` for (a)) selects which pair carries the target, so the harness has 34 rows with a target either way. Until the user decides, `TIMING_TARGET` is `"slope"` (the pre-registered definition).
+
+**Status (built engine, October 2026): not yet recorded.** The engine was built and calibrated under `TIMING_TARGET` `"slope"` (option (b) would have needed a new design round, so the engine is the one options (a) and (c) share). Measured on the calibrated engine and the shipped data (§12.6.7): `regions.timingOff` 5.9 [2.1, 11.7] and `regions.timingOn` 11.3 [−6.1, 38.5] days per tenfold area (FAIL against 15; 5.7–6.1 and 10.1–12.5 at every in-range value of the four region levers), `regions.timingStepOff` 17.5 [15.5, 24.0] and `regions.timingStepOn` 29.5 [21.5, 39.0] days (22 of 32 and 25 of 26 split countries gain 15 days or more). So option (a) passes both of its rows and option (c) ships two failing rows. Recording the decision changes only `TIMING_TARGET` and the `target`/`status` fields of the four timing rows in `tools/realism-v6.json` (no value changes, and the engine and data stay frozen); the README and the guide then say which target the package claims.
+
+#### 12.5.4 The holdout rows
+
+| Row id | Definition | Target |
+|---|---|---|
+| `regions.holdout` | "On" set. For each split country with `areaKm2 ≥ 2e6` and each run that **reaches national half-loss** (≤ 730) and has at least one overrun region: F1 = the first overrun day of any region; Last = the latest overrun day among its regions of ≥ 100,000 people, 730 for one never overrun; H = Last − F1. Median H over those country-runs. Display: median (n; k ≥ 120; censored: runs without half-loss; no overrun: runs without an overrun region) | **median ≥ 120 days** |
+| `regions.holdoutDetail` | The same on the "off" set; on split countries ≥ 1M km²; per-country medians, with the USA called out (the country Alemi et al. studied); the share of people in regions not overrun at F1 + 120 (median, and per country) | report |
+
+The row's display (final review) also gives how many of its runs take Last from a region never overrun by day 730 (the day-730 sentinel), the median over the runs in which every region of 100,000+ people is overrun, and, as before, the countries left out (censored, no overrun region); the JSON adds `never`, `neverBy` and `allOverrun`. The definition and the target are unchanged. Runs that never reach national half-loss are left out because their regions are contained, not held at bay. B, "on" set: 135 days (n 35, 24 ≥ 120; 10 censored runs, Russia and Kazakhstan; 15 runs with no overrun region, the USA, Canada and Australia); 4.4% of people still standing at F1 + 120. "Off" set: 113.5 (26 of 60). The USA has no overrun region with responses on and a holdout of 74 days with them off: the pattern Alemi et al. found in the USA does not appear there. The holdout is set by `REG_WALK_KMD` (§12.6.1): the README and the guide say it is calibrated by the walking speed, not validated against Alemi et al.
+
+#### 12.5.5 Other rows
+
+| Row id | Definition | Target |
+|---|---|---|
+| `regions.world` | From the `waves` runs (4 presets × the 5 §7 patient zeros × 3 seeds, run on to day 730, history on, read from `hist.rO`): H as in §12.5.4 per split country ≥ 2M km² with an overrun region, as played (to the outcome) and long night (to 730), median and count ≥ 120 per preset | report |
+| `regions.origins` | Added at the final review. Outbreaks from the biggest split countries (`ORIGIN_ISO`: China, the United States, India, Russia), each preset, default region (region 0), `runHeadless` with seeds 1–15 (scaled by `--seeds`), once as the engine is and once with `{regions: false}` (= v5 by P4-0): % contained · % fallen per cell; value: the largest shift in either share. On v5 only the one-pool side. Not in `tools/regions-v5.json`, which predates it (its one-pool side is the before) | report |
+| `regions.data` | `nR` · split countries · max \|Σ rPop0 − pop0\| · regions with no way in · `world.rDebitMax` | data plumbing: 0, 0 and both maxima < 0.5 |
+| `waves.split` | The as-played waves split: waves/epidemics in split countries · in one-pool countries | report only (decided) |
+| `perf.*` | Unchanged measurement; target text **"< 300 (hard 1000)"**: PASS < 300, WARN < 1000 | < 300 |
+| `perf.futures` | The Odds panel's futures from Brazil per preset (`runHeadless`, one thread; 10 when `world.nR > 0`, else 20, as the page runs them): the slowest preset's total ms | **< 3000** (§8): PASS < 3000, WARN otherwise |
+| `demo.frame` | Unchanged values; the label reads "mapped countries reached · continents · detected · air ≤ 3 d" | SPEC §3.1 |
+
+The `denial.lagRegion` label reads "by continent"; its id is unchanged.
+
+On v5 (`--baseline-v5`): the paired timing rows, `regions.holdout`, `regions.holdoutDetail`, `regions.world` and `regions.data` print "n/a" (no `regions` hook, no regions); `regions.timingPooledOff`/`On` and `regions.timingDetail`'s v5 parts compute (pooled OLS 8.0 and 9.4); `perf.futures` measures 20 futures (v5 on the finaliser's machine: 2,678 ms, Lurker). With this package the harness has **34 rows with a target**: the 29 of package 3 (perf restated), the two timing rows that `TIMING_TARGET` selects, `regions.holdout`, `regions.data` and `perf.futures`.
+
+#### 12.5.6 Ladder and files
+
+**Ladder.** `--ladder` now has three stages: "v5" (`--baseline-v5`), "regions off" (this engine, `{regions: false}`) and "+ regions" (with the origin rule of §12.5.1). Stages 1 and 2 must agree on every arrival row (identity; a difference is a bug). `dataHashes` adds `data/regions.json`.
+
+**Files.**
+- `tools/regions-v5.json`: `node tools/realism.mjs --baseline-v5 --json tools/regions-v5.json`, the full default metric list (with `regions`) and no `--heldout`. It is the only "before" file calibration reads: its name is outside the guard's held-out pattern, and it holds no `"heldOut": true` (finaliser's check with the package-3 harness: `--baseline-v5 --seeds 2 --json` wrote 164 rows, none held-out, and the file opens under the guard while `tools/realism-v5.json` is refused). Do not name it `realism-v5-*`, which the guard refuses.
+- `tools/realism-v6.json`: the calibrated engine, `--heldout --seeds 40`. `tools/heldout-ladder.json`: `--ladder --json`.
+- During calibration: `--compare tools/regions-v5.json <after>.json`, never with `--heldout`. `tools/realism-v5.json` is opened only at integration step 8, for the README.
+
+Cost: the instrument is 157 × 5 × 2 runs plus 37 × 5 × 2 paired runs, about 50 s on one core.
+
+### 12.6 Calibration (E, with H's harness)
+
+#### 12.6.1 Starting point, lever sensitivity and thin margins
+
+B's p6 on B's data (default harness, 40 seeds, under the guard; every row PASS except perf, measured under load): COVID ρ 0.792 (full 0.775), H1N1 0.743 (0.759); DMZ 0/16, India → China overland 0/16; BTS ratio 3.94; still bitten after ~1000 km 0.37%; Shambler contained 33.3%, fell 0%, HLnc 0.827; Sprinter fell 100% on day 122; Lurker 174 mapped reached, contained 3.3%; **Revenant fell 93.3%, HLnc 0.485**; **demo fell day 114, first frame 8 mapped countries** · 3 continents · 8 detected · 3 air arrivals (§3.1 lower bound 8); tail Brazil 3.04%, world 30.8%, big fallen 3.4%, 107.5 mapped fallen; **New Zealand 0/10, Paraguay 8/10** (nz60: 4/60, v5 1/60); Iceland 18/20, Nigeria 0/20; denial PASS; DENYING mismatches 0; climate rows unchanged. Report-only rows that moved: flights off, India → Sri Lanka by sea 15/16 → 1/16 and Indonesia → Australia 16/16 → 3/16 (boats leave from the port region, which the outbreak reaches late); Sprinter cordons Off → Nationwide: the world fell in 0 of 6 runs instead of 6 (regions hold, so fewer countries fall); Revenant world humans at day 730 38%. On 230 runs per strain (the §7 set plus seeds 7–46): Shambler contained 26.5%, HLnc 0.829; Sprinter fell 100% (day 122); Lurker contained 0.9%, 174 mapped; Revenant fell 91.3%, **HLnc 0.490**.
+
+**Lever sensitivity** (critic, 19 single-constant variants of B p6, 40-seed harness under the guard; finaliser's additions marked †). Every variant keeps New Zealand 0/10, Paraguay 8/10 (9/10 for `ALPHA0` 0.29) and Sprinter fell 100%:
+
+| Variant | In the ladder? | Revenant HLnc (≤ 0.5) | Demo frame (≥ 8) · fall day (100–130) | Tail, Brazil (1–5%) [range] | Shambler contained (≥ 10%) |
+|---|---|---|---|---|---|
+| B p6 (`REG_WALK_KMD` 20) | — | 0.485 | 8 · 114 | 3.04% [2.59–5.70] | 33.3% |
+| `REG_WALK_KMD` 12 | no (below 15) | 0.491 | 8 · 112 | 3.37% [2.72–5.66] | 26.7% |
+| `REG_WALK_KMD` 15 | yes | 0.488 | 8 · 112 | 3.35% [2.72–5.57] | 33.3% |
+| `REG_WALK_KMD` 25 | yes | 0.485 | 8 · 114 | 2.96% [2.58–3.24] | 23.3% |
+| `REG_WALK_KMD` 40 | no | 0.482 | 8 · 112 | 3.06% [2.43–5.09] | 33.3% |
+| `REG_OPEN_E` 1 | yes | 0.487 | 8 · 113 | 3.09% [2.57–3.44] | 33.3% |
+| `REG_OPEN_E` 3 | no | 0.481 | 8 · 113 | not run | 26.7% |
+| `REG_AIR_MIX` 0 | yes (range now 0–1) | 0.486 | 9 · not recorded | not run | not recorded |
+| `REG_AIR_MIX` 1 | yes | 0.493 | **5** · **137** | 3.03% [2.59–3.38] | 30% |
+| `REG_LOCK` 0.3 | yes | 0.493 | 8 · 114 | 3.09% [2.57–3.44] | 33.3% |
+| `REG_LOCK` 1 | yes | 0.489 | 8 · 109 | 2.85% [2.53–3.51] | 30% |
+| `ANN_MEAN` 10 | yes (§11.9.2) | 0.489 | **5** · 112 | 4.24% [2.52–5.62] | 30% |
+| `IMPORT_P` 0.6 | yes (§11.9.2) | 0.495 | 8 · 114 | 3.04% [2.59–5.70] | 33.3% |
+| `HIDE_EPS` × 1.5 | no (package 2) | 0.490 | 8 · 113 | 2.70% [2.22–3.05] | 33.3% |
+| `LEARN_MAX` 1.30 | no (package 2) | 0.496 | 8 · 110 | 2.92% [2.57–3.19] | 33.3% |
+| `ALPHA0` 0.29 | no | **0.508** | 9 · 102 | 2.52% [2.37–3.35] | 20% |
+| `REG_WALK` 2, `REG_DELAY_MAX` 60 | no (not levers) | 0.483, 0.486 | 8 · 117, 8 · 114 | not run, 3.04% | 33.3% |
+| Sea volumes halved | the flat stand-ins only (§11.9.2) | 0.484 | 8 · 112 | 3.04% [2.59–5.64] | 33.3% |
+| † Domestic air not grounded by closures (amendment 16) | no | 0.484 | 8 · 111 | **5.62%** [2.52–5.68] | 26.7% |
+
+**Walking speed** (the isolated instrument on the amended definitions, from the judge's and critic's runs; † recomputed by the finaliser):
+
+| `REG_WALK_KMD` | 10 | 12 | 15 | 20 | 25 | 40 |
+|---|---|---|---|---|---|---|
+| † holdout, "on", runs reaching half-loss: median (≥ 120 of 35) | 252 (35) | 193 (34) | 157 (26) | 135 (24) | 113 (14) | 100 (15 of 39) |
+| † holdout, "off": median (≥ 120 of 60) | 177.5 (40) | 169 (40) | 135 (37) | 113.5 (26) | 96 (12) | 74 (5) |
+| † people standing at F1 + 120, "on" | 13.0% | 13.0% | 10.7% | 4.4% | 0.0% | 0.0% |
+| † paired slope, off · on | 7.6 · 16.2 | 7.2 · 15.1 | 7.3 · 15.8 | 6.7 · 12.9 | 6.2 · 13.6 | 5.3 · 10.8 |
+| † added delay, off · on (days) | 20 · 32 | 20 · 31.5 | 20 · 30 | 19.5 · 27.5 | 19 · 27.5 | 17.5 · 25 |
+| Judge's holdout definition, "on" (censored runs counted) | 654 | 648 | 166 | 143 | 122 | 104 |
+
+The holdout target therefore holds on B for about 15–22 km a day, and nothing else constrains the walking speed in that range: the target is bought by one calibrated constant, and the README says so. Below 15 km a day the judge's definition jumped to censored values (the cliff). That is why the range is 15–25.
+
+**Thin margins on B** (B+ changes the data, so every number moves and is re-measured):
+1. **Demo frame:** 8 mapped countries, the lower bound; only `REG_AIR_MIX` 1 and `ANN_MEAN` 10 move it, both to 5 (FAIL). Remedy: the re-pick (§12.6.4). On B, `tools/pick-demo.mjs` finds 393 of 500 seeds meeting §3.1 (369 also the preferences); the best, seed 61, shows 12 mapped countries on 4 continents and falls on day 115.
+2. **Revenant humans left (non-contained):** 0.485 on the §7 set and 0.490 on 230 runs, against ≤ 0.5; no lever in the ladder moves it by more than 0.010 (`IMPORT_P` 0.6: 0.495), and the +0.02 over v5 (0.466) comes from the partition itself. Remedy: none in the ladder; the stop-and-report rule (§12.6.2) applies.
+3. **The Sprinter tail, Brazil (1–5%), found by the finaliser.** On B it is bimodal: Brazil's humans left at day 730 sit near 2.4–3.1% when its government collapses (around day 70) and near 5.6–5.7% when it does not (it falls around day 130–140 and its fighters learn). v5 is unimodal (1.87–1.97% over seeds 1–12). On B, seeds 1–6 (the row's seeds) put 2 of 6 runs in the high mode (median 3.04%, PASS) and seeds 1–12 put 6 of 12; the amendment-16 variant put 4 of 6 there (5.62%, FAIL). Which mode a seed takes follows no lever monotonically: `REG_WALK_KMD` 25, `REG_LOCK` 0.3 and 1, `REG_OPEN_E` 1, `HIDE_EPS` × 1.5 and `LEARN_MAX` 1.30 put all 6 seeds low, other variants do not. Remedy: E reports the mode count on seeds 1–12 with every tuning step (§12.6.2); the row stays as defined (6 seeds); if it fails at every in-range setting, the stop-and-report rule applies.
+4. **Paraguay** 8/10 (≥ 6) and nz60 4/60 (v5 1/60): flat under every variant.
+5. **H1N1** 0.743 (0.731 under the origin rule of §12.5.1), against ≥ 0.70.
+
+#### 12.6.2 Procedure
+
+1. R freezes `data/regions.json` and the curation file (§12.11 step 4). From then on, a change to anything in `data/` repeats §12.11 steps 6 and 8 and logs the exposure.
+2. E runs the default harness under `tools/heldout-guard.mjs` with the design values of §12.3.2. If every band of §7 and every row with a target passes, the smallest change is none.
+3. Otherwise tune in this order, within these ranges, one at a time, recording each step with `--compare tools/regions-v5.json <after>.json` rows, and the tail's mode count on seeds 1–12 (`tools/calibrate.mjs`), in the comment at the top of `src/sim.js`:
+   - `REG_WALK_KMD` within **15–25** (the front-speed anchor, above the cliff): holdout; lower is slower and longer-holding;
+   - `REG_OPEN_E` within 1–2: Paraguay, timing;
+   - `REG_AIR_MIX` within **0–1**: COVID and H1N1 (1 = departures by population). It is not a demo lever;
+   - `REG_LOCK` within 0.3–1;
+   - then the package-3 tunables of §11.9.2 in their order.
+   Never a preset value, never `c`/`q` per region, never a data value or the curation file, never `REG_ROAD_KMH`, `REG_DELAY_MAX` or `REG_DOM_AIR`, never a lever for the demo frame (the re-pick comes first, §12.6.4), and never because of a held-out row. The sensitivity table of §12.6.1 shows which levers are flat: do not spend the ladder on them.
+4. **Conflict rule.** Every existing band and package 1–3 target takes priority over the package-4 targets. If the package-4 targets cannot be met inside the ranges above, the package ships at the best setting that keeps every existing band; the README and the guide say which target failed and by how much, and the decision goes to the user (as §11.2.6 did for full-set rows). Decision D1 (§12.5.3) is taken before E starts, not after calibration.
+5. **Stop-and-report rule.** If an existing §7 band or a package 1–3 target fails at every in-range setting of the ladder, E stops and reports to the user with the lever table: each lever's in-range values tried and the failing row's value at each. No range is widened, and no row's definition or seed count is changed, without the user's decision.
+6. **Larger seed sets before freezing:** the §7 set plus 200 more runs per strain (seeds 7–46, `tools/calibrate.mjs`), nz60, the tail's seeds 1–12 and the package-4 rows. Every §7 band must pass on the §7 set **and** on the 230-run set; Revenant's humans left is judged on both (30-run noise is about the size of its margin).
+
+#### 12.6.3 Acceptance
+
+Every §7 band (Shambler contained ≥ 10%, fell ≤ 10%, HLnc ≥ 0.65; Sprinter fell ≥ 60%, median fall day ≤ 220; Lurker mapped reached ≥ 120, contained ≤ 25%; Revenant fell ≥ 40%, HLnc ≤ 0.5) on the §7 set and on 230 runs, every one of the 34 harness rows with a target (perf < 300 ms, futures < 3000 ms), `stale: false` in the page, the demo §3.1 criteria, P4-0 identity, invariants over the test runs, and a page under 2 MB. A package-4 target that fails is accepted only under the conflict rule, documented, with the user's decision.
+
+#### 12.6.4 Demo
+
+The re-pick is the first remedy for the frame, before any lever. Keep seed 441 only if, on the calibrated engine, it meets §3.1 and its preferences **and** its first frame shows 10–14 mapped countries. Otherwise take the best-ranked seed of `tools/pick-demo.mjs` (seeds 1–500, criteria unchanged) whose frame shows 10–14 mapped countries (B: seed 441 sat on the bound with 8; seed 61 ranks first with 12). Record the frame, the fall day and the dispatches as §3.1 does. `pick-demo` prints "continents" where it printed "regions". **Result:** seed 436, startDay 20 (seed 441's frame showed 8 mapped countries): 12 mapped countries on 4 continents, the world falls on day 117 (§12.6.7).
+
+#### 12.6.5 After freezing
+
+E writes `tools/realism-v6.json` (`--heldout --seeds 40`) and `tools/heldout-ladder.json` (`--ladder --json`): the first held-out measurement on the new engine, made once. H logs both in the reference files' `exposures`. Held-out rows are read as information, never as a reason to change anything; the origin rule of §12.5.1 is not revisited.
+
+#### 12.6.6 Exposure notes from the design stage
+
+- Designer A ran one text search (`pooled|all strains`) over `tools/realism-v5.json`, which the guard treats as a held-out file; it printed only the two `waves.pooled` lines, so no held-out value was seen. H records it as an `exposures` entry: `{stage: "package-4 design", date: "2026-10-09", configs: [], files: ["tools/realism-v5.json"], note: "a text search printed only waves.pooled lines; no held-out value was seen"}`.
+- The judge and the critic computed and read no held-out row.
+- The finaliser computed no held-out row. To write the origin rule it read the origin metadata of the two held-out references in `tools/heldout-refs.mjs` (origin countries, months and origin notes; no date and no score). H records the rule itself as an `exposures` entry in both held-out references, before step 1: `{stage: "package-4 design: instrument origin rule", date: "2026-10-09", configs: [], files: [], note: "seed region pre-registered (SPEC §12.5.1): SARS in the region holding CHN-1180 (Guangdong), the Nigeria variant in region 0; fixed before any held-out measurement on the package-4 engine"}`.
+
+#### 12.6.7 Result on the shipped data (built engine)
+
+The calibration ran on E's engine and R's frozen `data/regions.json` (273 regions in 37 countries; worst daily debit shares 0.178 for bitten people and 0.429 for zombies, both in Yukon), on the default metric list with every tool under `tools/heldout-guard.mjs`, and compared only with `tools/regions-v5.json`. No held-out row was computed or read until the engine, the data and the demo were frozen. No preset value changed.
+
+**Step 2, the design values.** Every §7 band passed on the §7 set and on the 230-run set, and 31 of the 34 harness rows with a target passed. Three items failed:
+- the Sprinter tail (`tail.brazil`, seeds 1–6): 5.61% against 1–5%, with 8 of seeds 1–12 in the high mode (§12.6.1 thin margin 3);
+- the two pre-registered timing rows (D1 not recorded): 6.0 and 12.0 days per tenfold area;
+- §7 test 8's surveillance check: contained 1 → 0 of 6 (`npm test`; the levers row of `tools/calibrate.mjs`).
+
+**Step 3, the ladder: one change, `REG_WALK_KMD` 20 → 23.** Walking speed is the first lever, and it was swept across its whole range. For each value the table gives the tail (median of seeds 1–6, and how many of seeds 1–12 are high), the holdout (median days, and how many of 35 runs reach 120), the paired timing slopes and steps (responses off · on), Shambler's containment and Revenant's humans left on the §7 set, and New Zealand · Paraguay by day 180:
+
+| `REG_WALK_KMD` | 15 | 17 | 18 | 19 | 20 (design) | 21 | 22 | **23** | 24 | 25 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tail, Brazil: median · high of 12 | 5.63% · 9 | 5.60% · 9 | 5.58% · 10 | 5.34% · 9 | 5.61% · 8 | 4.24% · 6 | 4.13% · 3 | **4.14% · 2** | 5.28% · 4 | 5.06% · 5 |
+| Holdout: median (≥ 120 of 35) | 183 (30) | 164 (30) | 148 (28) | 147 (27) | 134 (25) | 128 (22) | 126 (20) | **140 (20)** | 122 (19) | 119 (17) |
+| Timing slope, off · on | 6.0 · 11.8 | 5.9 · 12.2 | 5.8 · 12.2 | 5.8 · 12.2 | 6.0 · 12.0 | 6.0 · 11.3 | 6.0 · 11.8 | **5.9 · 11.3** | 6.0 · 11.0 | 6.1 · 10.1 |
+| Added delay (step), off · on | 18 · 31 | 18 · 31 | 18 · 30.5 | 18 · 30.5 | 18 · 30.5 | 18 · 30 | 17.5 · 29.5 | **17.5 · 29.5** | 17.5 · 29 | 17.5 · 29.5 |
+| Shambler contained · Revenant HLnc | 23.3% · 0.489 | 26.7% · 0.484 | 23.3% · 0.488 | 26.7% · 0.486 | 23.3% · 0.485 | 20.0% · 0.487 | 30.0% · 0.489 | **26.7% · 0.485** | 23.3% · 0.486 | 23.3% · 0.480 |
+| New Zealand · Paraguay | 0 · 6 | 0 · 7 | 1 · 8 | 0 · 7 | 0 · 8 | 1 · 8 | 0 · 6 | **0 · 7** | 1 · 7 | 0 · 7 |
+
+Only 21–23 pass the tail band. 21 fails `P2-2` (seed 2 is high), and 22 puts Paraguay on its bound (6 of 10). So 23 is the smallest change that passes everything it can reach. Brazil's tail is trimodal, not bimodal:
+- 2.6–3.4% when its government collapses around day 66–76;
+- about 4.9–5.0% when it collapses around day 114–125;
+- 5.6–5.7% when it never collapses.
+
+At 23, seeds 1–3 (the ones `P2-2` checks) give 2.97%, 4.87% and 4.94%. The 5% bound is therefore one run's noise away; the engine is deterministic, so this does not flicker. The other region levers were tried at the design walking speed and left at their design values:
+- `REG_OPEN_E` 1 and 1.5: 9 of 12 high;
+- `REG_LOCK` 0.3, 0.75 and 1: 9, 10 and 10 of 12;
+- `REG_AIR_MIX` 0, 0.5 and 1: 7, 6 and 6 of 12.
+
+**What the ladder cannot reach (conflict rule and stop-and-report rule, §12.6.2 items 4 and 5; the user decides):**
+
+1. **The timing slope** (a package-4 target). At every in-range value of all four region levers it stays at 5.7–6.1 days per tenfold area off and 10.1–12.5 on. At 23 these are `REG_OPEN_E` 1 · 1.5: 6.0 · 12.2 and 5.7 · 11.3; `REG_LOCK` 0.3 · 1: 5.9 · 12.2 and 5.9 · 12.5. `REG_AIR_MIX` does not act on the isolated instrument (`intl: false`). The added delay is 17.5–18 and 29–31 days throughout. The package ships at the best setting that keeps every existing band, with `regions.timingOff`/`On` failing (5.9 and 11.3), until the user records D1 (§12.5.3).
+2. **§7 test 8, the surveillance check** (an existing §7 test). Seed 2 at surveillance 0.25 dies out by itself on day 11, in São Paulo's discrete pool, before anything travels: 5 bitten → at most 4 zombies → 0, with one corpse left until the run is contained on day 45. Surveillance 4 contains none of seeds 1–6. No lever of the ladder moves either side: every value in the table above, `REG_OPEN_E` 1/1.5, `REG_LOCK` 0.3/1, `REG_AIR_MIX` 0/0.5/1 and the package-3 tunables `ANN_MEAN` 10/30, `LEAK_BASE` 0.005/0.05, `IMPORT_P` 0.1/0.6 and `IMPORT_PRE` 0.1/0.6 all give 1 → 0. It is chance, not the lever:
+   - The lever works on larger sets: Brazil seeds 1–46 give 2 → 2; the §7 set (5 patient zeros × seeds 1–6) gives 4/30 → 7/30, against v5's 5/30 → 8/30; 300 seeds from Brazil, contained by day 120, give 8 → 16 (v5 2 → 8).
+   - Early extinction is as likely with regions as without. By day 40, 15 of seeds 1–1,000 die out with regions and 13 with `regions: false`. Region 0 simply draws on its own stream (`_rrng`), so different seeds die out.
+   - The test, its seeds and its definition are unchanged. `npm test` fails this one check until the user decides, for example to judge it on the §7 set or on seeds 1–46.
+
+**Final values** (`node tools/calibrate.mjs`, under the guard). The 230-run set is in brackets:
+
+| Strain | v5 (§7 set) | Package 4 | Band |
+|---|---|---|---|
+| Shambler | contained 23.3%, fell 0%, HLnc 0.780 | contained 26.7% (21.3%), fell 0% (0%), HLnc 0.834 (0.830) | ≥ 10%, ≤ 10%, ≥ 0.65 |
+| Sprinter | fell 100%, day 106.5 | fell 100% (100%), day 118.5 (121) | ≥ 60%, ≤ 220 |
+| Lurker | 174 mapped reached, contained 0% | 174 (174), contained 0% (0%) | ≥ 120, ≤ 25% |
+| Revenant | fell 90%, HLnc 0.466 | fell 90% (89%), HLnc 0.485 (0.489) | ≥ 40%, ≤ 0.5 |
+
+Islands and origin:
+- New Zealand by day 180: 0 of 10 (seeds 1–60: 6 of 60; v5 1 of 60). Paraguay: 7 of 10.
+- Iceland contained 18 of 20, Nigeria 0 of 20. Atto-zombies: 1.
+
+Levers:
+- Military ×0.5 → ×2: humans left 0.676 → 1.000.
+- Travel Lax → Fortress: humans left 0.835 → 0.893.
+- Surveillance ×0.25 → ×4: contained 1 → 0 (above).
+
+Tail (Brazil): 4.14% [2.60–5.58%], 2 of 12 seeds high.
+
+**Harness** (`tools/realism-v6.json`, `--heldout --seeds 40`; before is `tools/regions-v5.json`): 32 of 34 rows with a target pass. The two that fail are `regions.timingOff` and `regions.timingOn`.
+
+| Row | v5 | Package 4 | Target |
+|---|---|---|---|
+| COVID ρ, map · full | 0.750 · 0.741 | 0.797 [0.742, 0.837] · 0.779 | ≥ 0.70 |
+| COVID paired change | — | +0.047 [−0.002, +0.105]: no measurable change | — |
+| H1N1 ρ, map · full | 0.733 · 0.752 | 0.717 [0.630, 0.785] · 0.740 | ≥ 0.70 |
+| H1N1 paired change | — | −0.016 [−0.048, +0.021]: no measurable change | — |
+| DMZ · India → China, flights off | 0/16 · 0/16 | 1/16 · 0/16 | ≤ 2/16 |
+| US land ratio · still bitten after ~1000 km | 3.94 · 0.41% | 3.94 · 0.37% | 1.97–7.88 · < 1% |
+| Tail: Brazil · world · fallen 50M+ | 1.93% · 28.7% · 2.38% | 4.14% · 30.6% · 3.25% | 1–5% · 20–35% · 1–5% |
+| Tail: countries fallen, all · mapped | 126.5 · 112 | 121.5 · 108.5 | keep mapped ≥ 95 |
+| Denial · DENYING mismatches · `micro.rule` | pass · 0 · 175 · 88 | pass · 0 · 175 · 88 | — |
+| `regions.timingOff` · `regions.timingOn` (days per tenfold area) | n/a | 5.9 [2.1, 11.7] (n 32) · 11.3 [−6.1, 38.5] (n 26) | ≥ 15 (FAIL; D1) |
+| `regions.timingStepOff` · `regions.timingStepOn` (days) | n/a | 17.5 [15.5, 24.0] · 29.5 [21.5, 39.0] | report (≥ 15 under D1 (a)) |
+| Pooled OLS, off · on (cross-country association) | 8.0 · 9.4 | 19.8 · 24.3 | report |
+| `regions.holdout` | n/a | 140 days (n 35; 20 ≥ 120; 5 censored, Kazakhstan; 20 with no overrun region: the USA, Canada, Russia, Australia). Final review: 15 of the 35 runs take Last from a region never overrun (the day-730 sentinel: China, India, Saudi Arabia, 5 each); over the 20 runs in which every region is overrun the median is 109 | ≥ 120 |
+| `regions.holdoutDetail` | n/a | off 104 (17 of 54 ≥ 120); ≥ 1M km² 109 · 82.5; USA none with responses on, 67 days with them off; people standing at F1 + 120: 0.16% · 0% | report |
+| `regions.data` | n/a | 273 · 37 · 0 · 0 · 0.178 · 0.429 | 0 · 0 · < 0.5 |
+| Second waves as played (`waves.pooled`; `waves.split`) | 2 in 8,266 (0 in 1,678 split) | 80 in 7,887 (79 in 1,611 split, 1 in 6,276 one-pool) | report only |
+| Demo: frame · fallen by day 120 · end | 16 · 4 · 12 · 2; 98 · 88; day 103 (seed 441) | 12 · 4 · 12 · 6; 101 · 89; day 117 (seed 436) | §3.1; ≥ 6; days 100–130 |
+| `perf.*`, ms: Shambler, Sprinter, Lurker, Revenant | 100.5, 27.6, 146.8, 83.4 | 163.0, 54.7, 242.7, 153.6 (final review's re-measurement; 165.3, 55.3, 247.0, 155.7 at Step 6) | < 300 |
+| `perf.futures` | 2,730 ms (20 futures) | 2,349 ms (10 futures, Lurker; engine time in Node; 2,383 at Step 6) | < 3000 |
+
+Report rows that moved, from the cause the package expects:
+- Sprinter's world falls later (day 118.5, was 106.5) and keeps more people alive (0.460, was 0.363): big countries now fall region by region.
+- Revenant leaves more people at day 730 (Brazil 0.86%, was 0.015%).
+- Flights off, boats leave from the port region, which the outbreak reaches late: India → Sri Lanka by sea 15/16 → 0/16, Indonesia → Australia 16/16 → 4/16, China → Taiwan 12/16 → 0/16.
+- More reached countries are never detected (2.1%, was 1.2%).
+- Lurker from the USA: Mexico's share of bitten land movers 78.6% → 57.1%, because the Northeast, where the outbreak starts, borders Canada.
+- Sprinter with Nationwide cordons: the world falls in 0 of 6 runs, against 6 of 6 with cordons off.
+
+**Held-out rows** (measured once, after the freeze, 2026-10-09T04:41Z; logged in both references' `exposures`, "package-4 Step 6" and "Step 8"). Two-stage paired changes from `--compare tools/realism-v5.json tools/realism-v6.json --heldout`; the ladder's "v5" and "regions off" stages agree on every row:
+
+| Row | v5 | Package 4 | Paired change |
+|---|---|---|---|
+| SARS 2003, map set (25) | 0.178 [−0.239, 0.591] | 0.253 [−0.126, 0.625] | +0.075 [−0.108, +0.288] |
+| SARS 2003, full set (28) | 0.223 | 0.253 [−0.122, 0.576] | +0.030 [−0.175, +0.246] |
+| SARS 2003, Hong Kong variant (27) | 0.130 | 0.164 [−0.194, 0.544] | +0.034 [−0.145, +0.111] |
+| mpox 2022, map set (85) | 0.600 [0.457, 0.713] | 0.601 [0.458, 0.714] | +0.001 [−0.044, +0.049] |
+| mpox 2022, full set (91) | 0.621 | 0.627 [0.501, 0.733] | +0.006 [−0.033, +0.048] |
+| mpox 2022, Nigeria variant (92) | 0.561 | 0.567 [0.418, 0.692] | +0.006 [−0.029, +0.044] |
+
+Every paired change is "no measurable change". The naive baselines are unchanged: SARS distance −0.113 and airport size 0.095; mpox 0.404 and 0.455.
+
+**Demo (§12.6.4):** re-picked. Seed 441 still meets §3.1 and the preferences, but its day-20 frame shows 8 mapped countries.
+- `tools/pick-demo.mjs` on seeds 1–500: 397 meet §3.1 and 367 also meet the preferences. It ranks **seed 436** (startDay 20) first.
+- Seed 436's first frame shows 12 mapped countries on 4 continents, all 12 detected, 6 air arrivals in the last 3 days and 13 arcs.
+- Zombie flights from São Paulo reach the United Kingdom (day 12), South Korea (15), France (16), Mexico and Turkey (17), Japan (18), the United States and Kazakhstan (19), and Tunisia, the United Arab Emirates and India (20). Airport crews contain those into France (14), the United States (15), Germany and the Philippines (16), Bangladesh (17), Argentina and China (18), and Panama and Moldova (20).
+- Brazil admits its outbreak on day 15, "after video leaked", and declares martial law the same day. Domestic flights carry the infection to Minas Gerais (day 11) and to four more Brazilian regions by day 20.
+- By day 120, 101 countries have fallen, 89 of them mapped. The world falls on day 117, while Brazil itself still stands under martial law: its last stand is Pará and Amapá.
+
+**Performance and page.** Times are for a 730-day run with full history from Brazil:
+- quiet machine: 163, 55, 243 and 154 ms (v5 101, 28, 147 and 83; final review's re-measurement);
+- the parallel `npm test` load: up to 271 ms for Lurker;
+- 10 Lurker futures: 2.35 s of engine time in Node; in a browser page 2.5–2.9 s once warmed up and 3.5–4.5 s the first time (§12.9, amended).
+
+`createWorld` takes 10–20 ms. The page is 1,009 KB after the final review (945 KB at Step 6, before the UI landed), with ZDATA 363 KB and the engine 218 KB.
+
+**Thin margins:**
+- Revenant's humans left: 0.485, and 0.489 over 230 runs (≤ 0.5);
+- the Sprinter tail's seeds 1–3: 4.94% against 5%;
+- H1N1: 0.717 (≥ 0.70);
+- Lurker's run time: 243 ms against 300, about 270 ms under test load;
+- the futures: 2.35 s of engine time against 3 s (and the first batch in a fresh page, §12.9);
+- the holdout: 140 days, with 20 of 35 runs at 120 or more;
+- New Zealand over seeds 1–60: 6 of 60, from 1 (report).
+
+### 12.7 UI hooks (U)
+
+- **Region dots.** `g.regions` above the country paths and below the point-country dots; one `circle.region` per region of a split country at (`rLon`, `rLat`). Radius per dot: `r_k = min(base_k·ptK, nn_k/2.5)` CSS px, where `base_k = clamp(1.2 + 0.35·√(pop0_r/1e6), 1.5, 4.5)` and `nn_k` is the projected distance to the nearest other visible region dot, so no two region dots overlap. A dot with `r_k < 1` px is not drawn. Class by phase from `hist.rO`, `hist.rZ` and the stamps on the viewed day: `rg-0` untouched, `rg-1` infected, `rg-2` overrun, `rg-3` fallen; `is-pz` on the patient-zero region; `is-last` on a country's last free region. The country fill stays national. A dot whose centroid falls outside its country's 110m polygon is moved to the nearest point inside it (as the world view clamps point-country dots into the plate).
+- **When dots show.** The selected country's regions always; every split country's regions when the map is zoomed to ≥ 1.5 (every continent chip) at any width above phone width; none in the plain world view. At phone width (< 600 px) only the selected country's. (Amended at the final review: the first rule also required a map at least 1,000 px wide at zoom 1.5–2, which the map plate, at most 1,008 px, reaches only in windows of about 1,432 px or more, so at 1,024–1,430 px the South America, Africa and Asia chips (zoom 1.65–1.86) showed no dots. The radius rule already rules out overlap and hides dots under 1 px, so the width gate added nothing. U4-2 runs at 1,280 px as well.) (At 368 px, `ptK` is 0.8 and the median spacing of region centroids is 1.5–2 px for Bangladesh, Colombia, Nigeria, Pakistan and Egypt: the radius rule hides such dots until a chip zoom separates them.)
+- **Pointer rule** (extends §11.15): point-country dot within its drawn radius, then a visible region dot within its drawn radius, then the polygon, then the nearest point dot within 8 CSS px. A region dot never steals a click outside its radius. **On phones (< 600 px or a coarse pointer), region dots are display-only:** they are never pointer targets (a tap there hits the country), and the Regions list is the way to pick a region.
+- **Tooltip** on a region dot: `{Region}, {Country} · {pop} · {open}% in the open · reached day {d}` (or "untouched"), plus "overrun day {d}" / "fell day {d}".
+- **Country panel.** A "Regions" list for split countries (`#panel-regions`): rows by population, each with the name, an open-humans bar, and day-reached/overrun/fell chips; the last free region highlighted; clicking a row highlights its dot. A final row "Walking between regions" shows the zombies in transit (`explain(key).walking`), so the rows' zombies sum to the national count. On phones the list shows the 8 largest and a "Show all (N)" button.
+- **Why text.** `renderWhy` keeps reading `explain(key).Rt` and `hiding`, which are region-weighted for a split country (§12.3.12).
+- **Setup drawer.** A "Start in" select (`#setup-region`) for split countries, default "Most populous: {Region}"; a non-default choice writes a Z3 code.
+- **Feed.** Region events with pri ≥ 25 enter the dispatch feed; all appear in the panel's history.
+- **End card.** "Last stand: {Region}, {Country} ({open}% in the open)" from `summary.lastStand`.
+- **Odds.** The futures count is `isPhone() ? 8 : (world.nR > 0 ? 10 : 20)`; the buttons and the blurb say the number, as now ("Run 10 futures"). §8's "under 3 s" holds with it once the page has warmed up (B: 10 Lurker futures from Brazil take 2.4 s of engine time); the first batch in a fresh page takes longer (§12.9, amended at the final review).
+- **Wording.** "Region" in visible text means a sub-national region only. The chips' group label becomes `aria-label="Zoom to continent"` (ids `#region-chips` and `data-region` are unchanged), and any guide text that says "region" for a continent says "continent". Every element that shows sub-national region text carries the attribute `data-regional`: the region hooks below, region tooltips, region event items in the feed and the history, and the end card's last-stand line.
+- **Guide.** A "Regions" section (`#guide-regions`) read from the engine: `world.nR`, `world.splitCount`, the split rule (with the 80M rule and why), what is regional and what is national, the three couplings with `REG_WALK_KMD`, `REG_DELAY_MAX` and `REG_ROAD_KMH`, that airport closures ground domestic flights too, and the region rows from `ZREALISM`:
+  - timing in the step's words, over the countries the step rows measure: "In the {nOn} split countries that lose half their people both as regions and as one crowd with responses on ({nOff} with responses off), losing half the people takes a median {stepOn} days longer than it would as one crowd ({stepOff} with responses off)", then, while `regions.timingOn` is below 15, "The delay grows only a little with area: {slopeOn} days per tenfold area with responses on and {slopeOff} with them off, short of the 15 targeted before regions were built" (else "grows with area: …"). Pooled slopes are never shown as "days per tenfold area". (Amended at the final review: the first template said "the {splitCount} split countries", but the step's median covers only those uncensored both ways, and it said the delay "does not grow with area" beside a responses-off slope whose interval excludes 0.);
+  - the holdout: "In countries of 2M km² or more, in runs where the country loses half its people, the last region of 100,000 people or more is overrun a median {H} days after the first, or is never overrun by day 730, which then counts as day 730: that is the case in {never} of those {n} runs. Over the {nAll} runs in which every region is overrun, the median is {HAll} days. {Countries with no measured run} never count: none of their regions is overrun, or they never lose half their people. This is set by the walking speed ({REG_WALK_KMD} km a day), which is calibrated, not measured." Then, from `regions.holdoutDetail`: "Alemi et al. found remote areas of the United States holding out; in this model the United States shows {a last stand of {H_USA} days | no last stand} with responses {on|off}." (On B: none with responses on, 74 days with them off.) (Amended at the final review: the first template said the last region "falls", and did not say that runs whose last region is never overrun count as day 730.)
+  The simplifications list replaces "one crowd per country" with "regions in the {splitCount} largest countries; one crowd per region elsewhere". "About the data" credits GHS-POP R2023A (CC BY 4.0) and Natural Earth admin-1. `build.mjs` reads `tools/realism-v6.json` (`REALISM_FILE`) and adds the region rows of §12.15 to `ZREALISM_ROWS`.
+- Every new read is guarded (`world.nR || 0`, `sim.hist.rO || null`, `sim.rstate || null`), so the page works on the v5 engine.
+
+### 12.8 Scenario codes
+
+`PARAM_META` is unchanged, so `encode` writes Z2 for a scenario with the default region (byte-identical to package 3) and Z1 and Z2 decode as before. A non-default region writes `Z3-{ISO3}-{seed36}-{14 digits}-{r36}{cc}`: r36 is the region's index in its country's list in base 36 (one character; at most 24 regions), and cc are two check characters, `fnv1a32(regionId) mod 1296` in base 36, zero-padded and upper-case (FNV-1a, 32-bit, over the id's bytes; ids are ASCII). `decode` reads Z3 and returns `{patientZero, seed, params, region}`. It returns null for a Z3 whose country is not split, whose index is out of range, or whose check characters do not match the region now at that index: a code made on other data then fails instead of starting the outbreak elsewhere. Z1 and Z2 decode with `region: 0`. Reordering or regrouping regions is a data change and is listed in the README.
+
+### 12.9 Performance budget
+
+- 730-day runs with full history: **target < 300 ms** each (harness `perf`, median of 5, quiet machine); hard limit 1000 ms unchanged. B on a quiet machine: 166/58/248/152 ms against v5's 97/27/132/73 (judge's interleaved run). E aims below 250 ms with: daily factors computed once per country; regions with M = 0 and nothing arriving skipped; one Poisson per kind per region; no allocation inside `step()`; region history written only for split countries' regions.
+- **Test 12 is amended explicitly:** a 730-day run with full history < 1000 ms (unchanged), and `runHeadless` < **300 ms** (was 200) per preset from Brazil, seed 1. Finaliser's measurement on this machine: B 161/57/243/149 ms against v5 95/26/127/70. The README states the new budget.
+- **Futures.** §8's "Odds runs 20 futures … under 3 s on a laptop" becomes "Odds runs its futures (10 on an engine with regions, 20 without; 8 on phones) without freezing the page, under 3 s on a laptop once the page has warmed up, and under 5 s the first time". Engine time for 20 futures from Brazil would be 2.8/1.1/4.7/2.9 s on B (v5: 2.0/0.6/2.7/1.5); for 10, 1.3/0.6/2.4/1.4 s. Harness row `perf.futures` (engine time in Node, one warm-up run first); smoke check U4-8 times both the first and the second batch. (Amended at the final review. In a fresh page the browser is still optimising the engine: 10 bare `runHeadless` calls of a Lurker outbreak from Brazil take 3.5 s the first time in headless Chrome, the first run alone about 0.7 s, and 2.4 s from the second batch on; the page's sliced futures take 3.6–4.3 s and then 2.5–2.9 s. Warming the engine up in idle time after load was tried and gave back about 0.5 s at a cost of about 0.7 s of CPU, so the budget is restated instead.)
+- `createWorld` < 40 ms.
+- Memory: region history +1.6 MB per sim; transit ring and region state about +0.3 MB.
+- Page: ZDATA about +80 KB, engine about +35 KB, app and styles about +20 KB: about 950 KB, under the 2 MB limit.
+
+### 12.10 Tests
+
+**E** (`test/sim.test.mjs`, `test/zdata.test.mjs`):
+- **P4-0 Identity.** (a) `tools/baseline-v5/zdata.json` (no regions) and (b) the new ZDATA with `{regions: false}`, each against `tools/baseline-v5/sim.js` on its own ZDATA: 4 presets × Brazil, India, Nigeria × seeds 1–2, to the end. `history.*` (v5 keys), `hist.Z`, every event (day, type, key, text), every flight record and `outcome.type`/`day` equal. Air draws are covered because `_arng` keeps v5's seeding. (b) holds because package 4 changes no national field of ZDATA; if a national field must change, (b) moves to a fixture and the README says why.
+- **P4-1 API.** `VERSION` "4"; the `REG_*` constants and values; `VIA[6..8]`; hooks normalised; `PARAM_META` 14 entries; Z1 example decodes; Z2 round-trips; Z3 round-trips for a non-default region; decode returns null for a Z3 on a one-pool country, an index out of range, or a wrong check (each of the two check characters altered).
+- **P4-2 World (real data).** 37 split countries; `nR` as in `data/regions.json`; `N = n + nR`; Σ rPop0 = pop0 per split country within 0.5; `rAirAcc` population-weighted mean 1 (1e-12); `lrF` sums to 1 per edge; every region has a way in; `world.region` and `world.regionNames` and every v5 world field equal the baseline-v5 world's.
+- **P4-3 Invariants.** 4 presets × Brazil, India, China, Russia × seeds 1–2, run on to day 730: §12.3.13 after every step. Plus a **mixed-mode case** on a hand-set clone: one continuous region and discrete neighbours in a split country, with a discrete foreign destination by air and by land; 30 days: the invariants hold, the national integer draws never exceed `Σ floor(avail)`, and the remainder pass places every traveller.
+- **P4-4 Domestic.** On hand-set clones: walkers leaving r on day t arrive in s on day t + riD, survivors ~ the rot law (expected value within 3 sd over 200 draws); a Sprinter's road crossing rate equals `fG·riG·g` (g from the formula); airport closure, cordons, fear and martial law multiply domestic rates as §12.3.6 says; `intl: false` moves nothing across a border and still moves between regions; `travel: false` moves nothing.
+- **P4-5 Exactness.** A clone with every region of Brazil and of India at the same prevalence, continuous: one day of international movement gives national flows equal to the `regions: false` run's within 1e-9 (air, land, sea).
+- **P4-6 Determinism and clone.** Same seed, same run. A Revenant run from Russia cloned on day 120 (walkers in transit), both stepped to day 300: identical histories, region histories, stamps and events; writing to the clone's `_trZ`, `_rrng`, `_drng`, `_grng` and `_arng` leaves the original unchanged, and the original's `_arng` still equals a fresh v5-seeded copy stepped alike.
+- **P4-7 Seeding.** Default region 0; by index and by name; an unknown region of a split country throws; on a one-pool country `region` 0 and undefined are accepted and any other value throws; outbreak text and `data.region`.
+- **P4-8 Events.** `regionReached` never for a country's first region; `from` −1 and the "international flight" and "from abroad" texts for pooled continuous arrivals; `regionFallen` exactly on `rFallDay`; `lastRegion` once per country and only under its rule; texts pass the 13b article checks (patient zeros the United States, the Philippines and the Democratic Republic of the Congo).
+- **P4-9a Fixture.** An in-memory ZDATA with three regions for Brazil and two for India (hand-made rows) for every test above that needs no real data. **P4-9b Real data** once R lands: §7 tests 5–8 and 13 and the demo frame on the new engine.
+- **P4-10 ZDATA.** `buildZData` writes version 5 with `regions` in engine order; region airport, sea and neighbour references resolve; `zdataHash` changes with the block.
+- **P4-11 Explain.** With `regions: false`, every v5 field of `explain(key)` equals the baseline-v5 engine's, `regions` is null and `walking` 0 (Brazil, India, Nigeria on days 30 and 60). On a hand-set clone of Brazil (zombies in one nearly emptied region, the others untouched): `explain("076").Rt` equals the zombie-weighted regional Rt within 1e-12 and is below 1, while the national-sum formula gives above 1; `regions[].Rt` present; with no zombie in any region, region 0's Rt.
+- **P4-12 Debit bound.** A fixture whose border attachment gives a region b high enough for a share ≥ 0.5 makes `createWorld` throw; on the real data both `world.rDebitMax` maxima are < 0.5.
+- **Existing tests.** Tests that hand-set `sim.state` for a split country set the region nodes instead (or use a one-pool country); P3-0 becomes P4-0; test 12 uses the amended budget (§12.9).
+
+**R** (`test/regions.test.mjs`, `tools/check-data.mjs`): R-1 schema and counts; R-2 sums and units (§12.2.6), including no unit of a point country or another engine country, and the three instrument origin units each in exactly one region; R-3 connectivity, C1 and the isolated-region rule; R-4 attachments, ports and the debit bound (< 0.5, both kinds, on the world built from the new data); R-5 climate shift and `unassigned`; R-6 `--check` byte-exact.
+
+**H** (`test/realism.test.mjs`):
+- H-1 `METRICS` contains `regions`; a 1-seed default run under the guard exits 0 and writes no held-out row.
+- H-2 the instrument statistics on a hand-built list: the median (3rd of 5), censoring, Δ and its "both uncensored" rule, Theil–Sen with an even pair count, the step, the pooled OLS and split indicator, the holdout with and without half-loss, and the F1 + 120 share, each against a hand computation.
+- H-3 `--baseline-v5` prints the pooled rows and "n/a" for the paired and holdout rows.
+- H-4 `--ladder` stages "v5" and "regions off" agree on every arrival row (2 seeds; the test asserts agreement only and prints nothing).
+- H-5 the `exposures` entries of §12.6.5 and §12.6.6 exist (including the origin-rule entry), and every file holding held-out rows is named.
+- H-6 `tools/regions-v5.json` holds every default row id (the `regions.*` ids included), no `"heldOut": true`, its `engine.simSha256` is the baseline-v5 engine's, and it opens under the guard.
+- H-7 `ORIGIN_UNITS` equals the §12.5.1 table; with regions on, the COVID instrument seeds the region whose units hold `CHN-1807`; with regions off it seeds the country; `TIMING_TARGET` is `"slope"` or `"step"` and selects which rows carry a target.
+
+**U** (`test/build.test.mjs`, `tools/smoke.mjs`):
+- U4-1 the build reads `tools/realism-v6.json`, `stale` false, the region rows of `ZREALISM_ROWS` present, ZDATA version 5, page < 2 MB.
+- U4-2 region dots: every split country's dots visible when zoomed (count `world.nR` less those under 1 px), none in the plain world view at 375 px, only the selected country's at 375 px; at the default view and at each chip zoom, at 1,440 px, 1,280 px (added at the final review) and 375 px, no two visible region dots overlap by more than half the smaller radius; no dot outside its country's plate; Qatar's, Switzerland's and Hong Kong's §11.11 U-2 checks still pass.
+- U4-3 at 1,440 px, hovering a Russian region dot shows its tooltip, clicking it opens Russia's panel with the row highlighted; at 375 px, a tap on a region dot opens its country's panel (dots are display-only).
+- U4-4 the Regions list (the walking row included, rows' zombies summing to the national count), the "Start in" select and a Z3 code that replays from its region.
+- U4-5 the guide's region numbers equal the engine's; the GHS-POP credit is present; no horizontal scroll at 320 px; the guide's timing text uses the step's words and never puts a pooled slope next to "per tenfold area".
+- U4-6 the demo texts updated, no console errors.
+- U4-7 wording: the chips' group label is "Zoom to continent"; every visible text node and `aria-label` matching `/\bregions?\b/i` lies inside a `[data-regional]` element, with Brazil's panel open and with the guide open.
+- U4-8 odds: at 1,440 px the buttons read "Run 10 futures"; from a Lurker run in Brazil the futures finish in under 5 s the first time and under 3 s the second (local machine; amended at the final review, §12.9) and give the same counts as 10 `runHeadless` calls with the same seeds.
+
+### 12.11 Builders, ownership and integration
+
+| Builder | Owns (edits only these) | Implements |
+|---|---|---|
+| **R: Region data** | `tools/regions/*` (`fetch.sh`, `requirements.txt`, `grid.py`, `build.py`, `build.mjs`, `curation.json`), `data/regions.json`, `test/regions.test.mjs`, `tools/check-data.mjs` | §12.2, the R tests |
+| **E: Engine** | `src/sim.js`, `tools/zdata.mjs`, `test/sim.test.mjs`, `test/zdata.test.mjs`, `tools/calibrate.mjs`, `tools/pick-demo.mjs`; at the end `tools/realism-v6.json`, `tools/heldout-ladder.json` | §12.3, §12.4, §12.8, §12.9, the E tests, the calibration of §12.6 |
+| **H: Harness** | `tools/realism.mjs`, `test/realism.test.mjs`, `tools/regions-v5.json`, the `exposures` lists in `data/reference/*.json`, `README.md` | §12.5, the H tests, §12.6.6, the README |
+| **U: UI** (second wave, once E's API is in) | `src/app.js`, `src/styles.css`, `src/index.html`, `build.mjs`, `tools/smoke.mjs`, `test/build.test.mjs` | §12.7, the U tests |
+
+Nobody edits `tools/baseline-v2/` … `tools/baseline-v5/`, `tools/realism-v5.json` or earlier result files, `tools/heldout-guard.mjs` (its pattern already covers `realism-v6.json` and not `regions-v5.json`) or `tools/proto-reference.mjs`.
+
+**Working in parallel.** R needs nothing from E or H. E builds against the P4-9a fixture and switches to real data when R lands. H writes the instrument against §12.4's names with feature detection, runs it first on `--baseline-v5` and on B's prototype copy in the scratchpad for a smoke check (never committed).
+
+**Integration, in this order.**
+0. **Decision D1** (§12.5.3): the user decides; it is recorded in §12.5.3 and in `TIMING_TARGET`. R, H and U may start before it; E starts after it.
+1. H adds the `regions` metric and the origin rule, records the origin-rule exposure entry (§12.6.6), then runs `node tools/realism.mjs --baseline-v5 --json tools/regions-v5.json` (the default metric list, no `--heldout`).
+2. R lands `data/regions.json`.
+3. E's `tools/zdata.mjs` gives ZDATA version 5; `npm test` passes, including P4-0, P4-9b and P4-12.
+4. **Freeze** the data and the curation file.
+5. E calibrates (§12.6) under the guard on the default metric list, comparing only against `tools/regions-v5.json`.
+6. E writes `tools/realism-v6.json` and `tools/heldout-ladder.json`; H adds the exposure entries.
+7. U integrates and builds: `npm run build`, `npm run smoke`; the build checks that `tools/realism-v6.json` matches this engine and ZDATA.
+8. H writes the README: results from `--compare tools/realism-v5.json tools/realism-v6.json --heldout` (the first and only read of `realism-v5.json` in the package) and `tools/regions-v5.json`; the licences; the layout; "The model" items for regions; the new budget (test 12, the futures); that airport closures ground domestic flights; the timing wording of §12.7 (never a pooled slope as "days per tenfold area"); the holdout as calibrated by `REG_WALK_KMD`, not validated against Alemi et al.; and decision D1.
+9. After the final review: freeze `tools/baseline-v6/` (`sim.js`, `zdata.json`), the "before" of the next package. The fold-in into §2–§7 changes §3.1's "in ≥ 2 regions" to "on ≥ 2 continents (UN regions)", §2.9's "first in its `region`" to "first in its continent (`world.region`)", §8's futures line and test 12 (§12.9).
+
+### 12.12 Known limits and risks
+
+1. **The holdout is set by one constant.** `REG_WALK_KMD` moves B's holdout (on the amended definition) from 252 days at 10 km a day to 100 at 40, responses on; within the allowed 15–25 it runs 157–113 and no other band constrains it. Its value comes from the structural study's reading of Alemi et al. (a walking front of 10–25 km a day), not from data, and walkers rotting over the whole walk penalises fast-rotting strains more than a relayed front would. The guide and the README say it is calibrated, not validated; on B, the USA, the country Alemi et al. studied, shows no last stand with responses on.
+2. **Regions add a step, not a slope.** Within the split countries the added delay barely grows with area (B: 6.7 and 12.9 days per tenfold area); pooled cross-country slopes are dominated by the step at the split threshold and by climate and density. Decision D1 decides what the package claims. Splitting 0.5–1M km² countries into 2–3 regions is the next option.
+3. **Thin margins** (§12.6.1): the demo frame (re-pick), Revenant's humans left (0.485 and 0.490 against 0.5, no lever), the bimodal Sprinter tail for Brazil (a coin flip per seed between about 2.6% and 5.6% against a 5% bound), Paraguay (8/10, target ≥ 6), nz60 (4/60, v5 1/60) and H1N1 (0.731 under the origin rule).
+4. **Behaviour changes players will notice:** cordons can now stop the world falling (regions hold); sea exodus from inland origins arrives later (India → Sri Lanka); big countries fall later and keep "last stands"; Brazil's government sometimes stands until it falls instead of collapsing first. Second waves come almost only from Sprinter. Found at the final review (§12.16, `regions.origins`): outbreaks that start in China or the United States are contained far more often, because a patient zero starts in region 0, and China's (Henan and Shanxi) has no airport in the data while the United States' (the Northeast) is cold in March (4.6 °C against 9.9 for the country). A Shambler outbreak from China is contained in 67% of runs (13% as one pool), a Sprinter outbreak from the United States in 73% (0%), a Revenant one in 100% (40%); India and Russia barely change. The §7 set (Brazil, India, Nigeria, Germany, Japan) does not see it. Adding airports to those regions is a data change (re-freeze, re-calibrate), so it is the user's decision.
+5. **Airports are coarse.** `data/airports.json` has 383 airports; about half the regions have none, so they get no international or domestic flights (Wuhan's region, many African regions), and 8 of the 37 default patient-zero regions have none, China's and India's among them (item 4). Adding airports is a data change for a later package.
+6. **Curation is human input.** It is limited to joins, pins and names, each with a reason, frozen before calibration.
+7. **Cost roughly doubles** (×1.7–2.2) and history grows by 1.6 MB per sim; the budget is restated to 300 ms, test 12's `runHeadless` to 300 ms, and the Odds panel runs 10 futures.
+8. **Every published number moves.** `tools/realism-v6.json` must be regenerated (the guide shows STALE until it is), the held-out rows measured once after the freeze, and the demo re-checked.
+9. **Domestic flights stop with international ones** when a country closes its airports, unlike 2020, when domestic flights mostly continued (amendment 16 declined: the change failed the tail band on B).
+10. **The URLs of §12.2.4 were not fetched at design time.** R verifies them and the per-file Natural Earth checksums on the first run.
+11. **Phones** (final review): region dots are display-only and show only for the selected country, whose panel then covers most of the map, so on a phone the panel's Regions list is the way to follow the regions. Accepted, and said in the README and the guide.
+12. **Flight records keep the route, arrivals land by airport weight** (§12.3.7, final review): about half of the international air records into split countries name a destination airport outside the region where the travellers land. The page draws the arc to the landing region's busiest airport and names the region in the first-case line.
+13. **Region names** (final review): "Saint Petersburg and the North-West" (Russia) and "Delhi and the Northwest" (India) spell the compass point differently; the names are curation, frozen with the data, so the spelling is normalised at the next data change.
+
+### 12.13 The judge's scores
+
+1–10, higher is better (for risk rows, 10 = lowest risk). Measured by the judge where marked †. The realism row used the pooled timing slopes and the judge's holdout definition, which the design review replaced (§12.0 note).
+
+| Criterion | A catchment | B admin-1 | C clusters | Why |
+|---|---|---|---|---|
+| Realism gain | 4 | **9** | 4 | † Only B passes timing on both instruments (21.0, 26.3) and the holdout (143 d); A 13.2/19.9 and 73 d, C 11.5/17.8 and 80 d. Waves: A 11, B 89, C 108 per ~8,000 |
+| Calibration risk | 7 | 5 | **7** | A 26/26, C 28/29 with comfortable demo frames (16, 13); B passes but sits on the demo bound (8) and Paraguay 8/10 †, and its holdout hangs on `REG_WALK_KMD` † |
+| Data quality, licence, reproducibility | 6 | 3 | **7** | A and C: GHS-POP (CC BY) rebuilt by script, C byte-exact; A's boundaries follow a coarse airport list, Port Blair isolated. B: Wikidata shares off by > 10% in 10 of 37 countries †, live SPARQL, stale ISO codes, Puerto Rico in the USA |
+| Performance and page size | 5 | 5 | **8** | † Lurker 231, 248, 172 ms (v5 132); ZDATA +61–91, +79, +26–51 KB |
+| Player legibility (names, dots, phone) | 3 | **7** | 4 | B's states and provinces are known names (once curated); A's airport-city names and 300 dots, C's "Jacksonville" for the US Southeast; C has the fewest dots |
+| Implementation risk | 6 | 5 | 6 | B adds about 700 lines with a transit ring and re-rounding; A and C a simpler node layer |
+
+**Choice: B+**, B's partition and coupling on A and C's raster data and node layout (§12.0). It keeps the only measured route to the holdout target, removes B's weakest part (its data), and takes the layout that is cheapest to run and test.
+
+### 12.14 Design review
+
+The critic's verdict was "build B+, after four must-fix amendments": B+ reproduces v5 with regions off, its layout is cheap, and its coupling gives slower big countries and lasting last stands, but the contract would have reported a timing gain the design does not deliver, left the holdout as a free knob that counted containment as holdout, broken P4-0 (the `_arng` name) and held-out integrity (no guard-safe "before" file), and had no rule for an existing band that no allowed lever can save. The critic measured everything on prototype B under the guard and computed no held-out row. The finaliser re-checked the changes on prototype B in `.design2/` (deleted; scripts and outputs archived in the scratchpad `design2-p4/`), with every harness run under the guard. Each amendment, and what this section did with it:
+
+| # | Amendment | Decision | Where |
+|---|---|---|---|
+| 1 | [must] The timing target measured a split-versus-one-pool step, not growth with area | **Applied.** The targeted rows are the Theil–Sen slope of the paired added delay within split countries; the step rows and the pooled rows (OLS, Theil–Sen, split indicator, censored at 731, with and without the 80M countries) are added as report rows. B's values are stated: 6.7 and 12.9 (FAIL). D1 goes to the user before E starts, with three options; the finaliser recommends (a), the honest "split countries gain ≥ 15 days" target (B: 19.5 and 27.5). The README and the guide never call a pooled slope "days per tenfold area". **Re-checked** from the judge's and critic's runs: the critic's numbers reproduce exactly; across walking speeds of 10–40 km a day the paired slope never exceeds 7.6 with responses off and reaches 15–16 with them on only at 10–15 km a day, with an interval reaching 0. | §12 preamble, §12.0 note, §12.1, §12.5.2, §12.5.3, §12.7, §12.11, §12.12 |
+| 2 | [must] `_arng` was already the v5 air stream | **Applied.** The allocation stream is `_grng`, `hash32(seed, 4n + nR + i)`; `_arng` keeps `hash32(seed, n + i)` for every air draw, as at `src/sim.js` 1047–1048 and 1619, so P4-0 also covers the air draws. P4-6 checks both. | §12.3.13, §12.4, §12.10, §12.15 |
+| 3 | [must] No guard-safe "before" file | **Applied.** Integration step 1 writes `tools/regions-v5.json` from the full default list (no `--heldout`); calibration compares only against it, and `tools/realism-v5.json` is opened only at step 8. H-6 checks it. **Re-checked** with the package-3 harness: `--baseline-v5 --seeds 2 --json` wrote 164 rows with no held-out row (its only `heldOut` key is `null`); the path is outside the guard's pattern and the file opens under the guard, which refuses `realism-v5.json`. | §12 preamble, §12.5.6, §12.6.2, §12.10 H-6, §12.11 |
+| 4 | [must] No lever moves the two thinnest margins, and no rule covered a failing existing band | **Applied, all four parts.** (1) The stop-and-report rule. (2) `REG_AIR_MIX` widened to 0–1 and dropped as a demo lever; the re-pick is the first remedy, and it is required when seed 441's frame sits outside 10–14. **Re-checked on B:** 393 of 500 seeds meet §3.1, and the best, seed 61, shows 12 mapped countries and falls on day 115. (3) The lever table is in §12.6.1. (4) The bands are judged on the §7 set and on 230 runs. **Re-checked on B:** Revenant's humans left 0.485 and 0.490 (seeds 7–46: 0.491). | §12.6.1, §12.6.2, §12.6.3, §12.6.4 |
+| 5 | [should] The holdout counted containment, sat on a cliff and was a free knob | **Applied, all four parts:** runs without national half-loss are left out and counted; `REG_WALK_KMD` within 15–25; report rows for the share standing at F1 + 120 and per-country medians with the USA called out; the README says "calibrated by `REG_WALK_KMD`, not validated against Alemi et al.". **Re-checked on B:** 157, 135 and 113 days at 15, 20 and 25 km a day (26, 24 and 14 of 35 runs ≥ 120), so the target holds for about 15–22 km a day. | §12.5.4, §12.6.1, §12.6.2, §12.7, §12.12 |
+| 6 | [should] Pre-register the instruments' origin region | **Applied, documented-origin option.** COVID seeds the region holding Hubei, H1N1 Veracruz, SARS Guangdong; mpox's Nigeria variant, which documents no sub-national place, region 0. Region 0 would have seeded COVID and SARS in whatever China's most populous group happens to be (B: Henan with Shanxi), a fact of the grouping rather than of the outbreaks. The rule is fixed before any held-out run, applied to all instruments and logged. **Re-checked on B, calibration rows only:** COVID 0.790 (full 0.773), H1N1 0.731 (0.749), against 0.792 and 0.743 from region 0. | §12.1, §12.5.1, §12.6.6, §12.10 H-7, R-2 |
+| 7 | [should] Hong Kong's districts would join China's regions | **Applied:** a new grouping rule 2 removes units of other engine countries and masks their cells; R-2 asserts it; `data/regions.json` lists the removed units in `excluded`. Units are keyed by NE `adm1_code` (Hong Kong's are `HKG-5153`…`HKG-5170`, adm0 HKG; Macao's adm0 is MAC). | §12.2.2, §12.2.5, §12.2.6 |
+| 8 | [should] `explain().Rt` used national sums | **Applied.** Rt is zombie-weighted over regions. The finaliser specified the rest of `hiding`: each rate is weighted by the people it applies to (drive and inflow by open people, breach by hidden people), and T and the β factors stay national so the climate rows are unchanged. `regions[]` gains Rt. P4-11 tests the `regions: false` identity and the gap. | §12.3.12, §12.4, §12.10 P4-11 |
+| 9 | [should] "Region" already meant continent | **Applied:** `sim.rstate` replaces `sim.region`; `world.regionsOf` is dropped (`rFirst` serves) and `regionTempAt` becomes `rTempAt`; `world.region` and `regionNames` are unchanged; §3.1 (at the fold-in), `pick-demo`, the harness's demo and denial labels and the chips' label say "continent"; `data-regional` and U4-7 check the visible text. The event types (`regionReached`, `regionFallen`, `lastRegion`) and the history keys keep "region" in its sub-national meaning. | §12.1, §12.3.1, §12.4, §12.5.5, §12.6.4, §12.7, §12.10, §12.11 |
+| 10 | [should] Integer and continuous edge cases at region boundaries | **Applied:** the cap is `Σ floor(avail)`; a capped sequential allocation with a remainder pass; rounding on the domestic stream; `from` −1 (and its texts) for pooled continuous arrivals; the debit bound (< 0.5) in `createWorld` and, before the freeze, in R-4; P4-3's mixed-mode case and P4-12. **Re-checked on B's data:** the worst bitten share is 0.198 and the worst zombie share 0.473, both in Yukon (b = 386; the 99th percentile of b is 227), so B passes with little room and the check had to run before the freeze. | §12.2.3, §12.3.3, §12.3.7, §12.3.8, §12.3.11, §12.10 |
+| 11 | [should] Region dots at phone width | **Applied, with a per-dot radius** `min(base·ptK, nn/2.5)`, which rules out overlap rather than shrinking every radius; dots under 1 px are not drawn; on phones dots are display-only and the Regions list selects; the list gains the walking row; U4-2 checks overlap at every chip zoom. | §12.7, §12.10 U4-2, U4-3, U4-4 |
+| 12 | [should] The futures budget broke §8 and test 12 | **Applied, keeping §8's 3 s:** the Odds panel runs 10 futures with regions (B's engine time: Lurker 2.4 s; 12 futures would take 2.8 s, too close once the page's slicing is added; 20 would take 4.7 s); test 12 is amended explicitly to `runHeadless` < 300 ms (B Lurker 243 ms), as the package brief allows ("state the new budget honestly"); `perf.futures` and U4-8 check it. **Declined:** a Web Worker, because the artifact host runs the page in a sandboxed frame whose policy may refuse `blob:` workers, leaving the slow path. | §12.1, §12.5.5, §12.7, §12.9, §12.10 |
+| 13 | [could] Make the fetch reproducible | **Applied:** version-specific URLs (the GHSL release path; Natural Earth's v5.1.1 tag with per-file checksums taken from the local 5.1.1 copies; the NACIS zip as a checksum-gated mirror), exact pins and the Python minor version, tiled reading, and a numpy rasteriser in place of Pillow's. Byte-exact rebuilds are promised with the pinned versions only. The URLs were not fetched (no download at design time); R verifies them first. | §12.2.4, §12.12 |
+| 14 | [could] Eight countries under 1M km² are split | **Applied:** the wording is fixed, the 80M rule is explained, and the pooled rows are reported with and without the eight (B: 21.0 → 21.1 off, 26.3 → 25.3 on). | §12.0, §12.1, §12.2.1, §12.5.2 |
+| 15 | [could] Z3 codes drift; region 0 threw on one-pool countries | **Applied:** two base-36 check characters from FNV-1a of the region id, decode returns null on a mismatch; `region` 0 or undefined is accepted on a one-pool country. | §12.3.10, §12.8, §12.10 P4-1, P4-7 |
+| 16 | [could] Airport closures also ground domestic flights | **Declined (the change); applied (the documentation).** **Re-checked on B:** domestic flights driven by fear, cordons and collapse only moved the Sprinter tail for Brazil to 5.62% (FAIL, 1–5%) and Shambler's containment from 33.3% to 26.7%; COVID and H1N1 were unchanged. The failure comes through the tail's bimodality (§12.6.1), but the conflict rule puts the existing band first, and nothing anchors a partial effect. Closures keep grounding domestic flights, and the guide and the README say so. | §12.1, §12.3.6, §12.7, §12.12 |
+
+Other changes made while finalising:
+- **A new thin margin: the Sprinter tail.** Re-running B's tail per seed showed it bimodal (government collapse around day 70 or not), with the row's 6 seeds passing by 2 high runs to 4 low. v5 is unimodal. The tail is now in §12.6.1's thin margins with its own procedure (mode count on seeds 1–12 at every tuning step; stop and report if it fails at every in-range setting). The critic's lever table had shown the tail passing in every variant, because each variant's 6 seeds happened to fall mostly low.
+- **Rows with a target: 34**, with `perf.futures` added and the two timing rows selected by D1.
+- **Row-level detail for H:** the Theil–Sen tie rule, the bootstrap, and the "both uncensored" rule are specified, and H-2 and H-7 test them.
+- **Numbering:** "Known limits" is now §12.12 and "The judge's scores" §12.13; the review is §12.14 and the contracts are §12.15. The judge's §12.0 table and scores stay as the record, with a note on what their timing and holdout rows measured.
+- **No held-out row** was computed or read by the finaliser; §12.6.6 records the one metadata read.
+
+### 12.15 Builder contracts
+
+The names below are exact. A builder that needs anything not listed asks before inventing it.
+
+**Decision before building:** D1 (§12.5.3). R, H and U start at once; E starts once D1 is recorded. `TIMING_TARGET` defaults to `"slope"`.
+
+**R → E and H (`data/regions.json`; E reads it in `tools/zdata.mjs` step 13, H reads `units` for the origin rule):**
+- Schema of §12.2.5: `{about, sources: [{name, url, licence, sha256}], method: {…}, version: 1, regions, adj, borders, links, seaLinks, excluded, unassigned}`.
+- `regions[]` rows `{id, iso3, name, units, pop, areaKm2, urbanPct, lat, lon, capital, airports, tMonthly, ports}`, sorted by iso3 then `pop` descending. `id` is the anchor unit's NE `adm1_code`; `units` are NE `adm1_code` values.
+- `adj` rows `[idA, idB, lenKm, kmCentroid, bandA, bandB, kind]` with idA < idB (kind 0 land, 1 strait); `borders` rows `[id, neighbourIso3, f]`; `links` rows `[id, partnerIso3]`; `seaLinks` rows `[unitA, unitB, km]`; `excluded` `{ISO3: [adm1_code]}`; `unassigned` `{ISO3: people}`.
+- `pop` integers summing exactly to the country's `pop` in `data/countries.json`; `areaKm2` summing to its `areaKm2` within 1 km²; `tMonthly` 12 numbers at 0.1 °C; `airports` IATA codes of that country's rows in `data/airports.json`; `ports` route keys `"{a}-{b}"` of `data/sea.json` (iso3, as that file sorts them).
+- 37 countries, 2–24 regions each, ≤ 300 in all; every region has a way in; no unit of another engine country; `CHN-1807`, `MEX-2734` and `CHN-1180` each in exactly one region; worst-case debit shares < 0.5 with the shipped constants.
+- `node tools/regions/build.mjs --check` exits 0 when the file is what the pipeline builds with the pinned versions.
+- `tools/regions/fetch.sh` uses only the version-specific URLs and checksums of §12.2.4; `requirements.txt` pins exact versions and names Python 3.12.
+
+**R → H and U:** region names are display-ready plain text (no "region" suffix added by code); the GHS-POP and Natural Earth credit lines of §12.2.4.
+
+**E → everyone (`src/sim.js`):**
+- `ZSim.VERSION === "4"`. `CONSTANTS` adds `REG_OPEN_E 2.0`, `REG_WALK 1.0`, `REG_LOCK 0.5`, `REG_ROAD_KMH 60`, `REG_WALK_KMD 20` (23 after calibration, §12.6.7), `REG_DELAY_MAX 120`, `REG_AIR_MIX 0.25`, `REG_AIR_IN_MIX 0`, `REG_DOM_AIR 1`, `REG_OVERRUN 0.5` (values move only by §12.6.2, recorded; ranges `REG_WALK_KMD` 15–25, `REG_OPEN_E` 1–2, `REG_AIR_MIX` 0–1, `REG_LOCK` 0.3–1). `VIA[6] "road"`, `VIA[7] "domestic air"`, `VIA[8] "walkers"`. `DEFAULT_PARAMS` hooks `regions: true`, `intl: true` (hidden; `clampParams` → `x !== false`). `PARAM_META`, `PRESETS`, `STATUS`, `STATUS_LABEL`, `FLAG` unchanged.
+- `world`: `nR`, `N`, `split` (Uint8Array n), `splitCount`, `rFirst` (Int32Array n+1), `rCountry` (Int32Array nR), `nodeCountry` (Int32Array N), `rName`, `rId` (Arrays), `rPop0`, `rArea`, `rUrban`, `rLat`, `rLon`, `rHideCap`, `rAirW`, `rAirAcc`, `rAirIn` (Float64Array nR), `rTM` (Float64Array nR·12), `rCapital`, `rThe` (Uint8Array nR; `rThe` added at the final review), `riFrom` (Int32Array nR+1), `riTo` (Int32Array), `riG`, `riZ`, `riA`, `riKm` (Float64Array), `riD` (Int32Array), `lrFrom`, `lrReg` (Int32Array), `lrF`, `lrB` (Float64Array), `srFrom`, `srReg` (Int32Array), `rDebitMax` (`{bitten, zombies, rBitten, rZombies}`); method `rTempAt(r, doy)`. `world.region` (Int16Array) and `world.regionNames` keep their v5 meaning (continents) and values.
+- `createWorld` throws on unsorted rows, an unknown country or airport, a split country with one region, people not summing within 0.5, a region with no way in, or a debit share ≥ 0.5.
+- `sim.state.*` are views of nodes 0…n−1; **`sim.rstate`** `= {S, E1, E2, Z, C, X, R, mode}` views of nodes n…N−1; `sim.rFirstDay`, `rOverDay`, `rFallDay` (Int16Array nR, −1), `rVia` (Uint8Array nR); `sim.regionError()`; `sim.seedOutbreak(key, n, {region})` (index or name; on a one-pool country 0 or undefined accepted, anything else throws).
+- `sim.hist.rZ`, `sim.hist.rO` (Float32Array (maxDays+1)·nR, null without regions); `sim.regionView(day) → {Z, O}` views; `sim.regionHistory(r) → {Z, O}` copies; `HIST_KEYS` adds `regionsReached`, `regionsOverrun`, `regionsFallen`, `walkers`.
+- `explain(key)`: for a split country `Rt` zombie-weighted and `hiding.{drive, inflow, density}` open-people-weighted, `hiding.breach` and `comingOut` hidden-people-weighted over its regions (region 0's values when the weights are 0); `T` and the other fields national; v5's values exactly with `regions: false` or for a one-pool country. `explain(key).regions`: array or null of `{region, name, pop0, open, Z, T, Rt, firstDay, overDay, fallDay}` (`region` global); `explain(key).walking` (zombies in transit, 0 for a one-pool country).
+- `outcome.summary.lastStand` `{key, region, name, openFrac} | null`; `runHeadless` adds `regionsOverrun`, `regionsFallen`.
+- `ZSim.regionNameOf(world, r, opts)` (final review): the region's name for running text, with "the" where `world.rThe[r]` is 1 (`opts.cap` capitalises, `opts.article === false` gives the plain name); every region event text uses it. `lastStand.name` and `explain().regions[].name` stay the plain name.
+- **Index convention:** `region` in event data, flight records (`fromRegion`, `toRegion`), `explain().regions[]` and `lastStand` is the global index r; `opts.region`, the setup select and Z3's digit are the index within the country (`r − rFirst[i]`).
+- **Event types:** `regionReached` `{region, via, from}` (pri 10; 25 if pop0_r ≥ 10M; `from` −1 for domestic and pooled continuous arrivals), `regionFallen` `{region, pop}` (pri 20; 40 if pop0_r ≥ 20M), `lastRegion` `{region, openFrac}` (pri 45), with the texts of §12.3.11; `outbreak.data.region` and `arrival.data.region` (−1 for a one-pool country); flight records `fromRegion`, `toRegion` (index or −1).
+- **Streams and private arrays** copied by `clone()`: `_arng` (Uint32Array n, `hash32(seed, n + i)`, unchanged: air), `_orng` (unchanged), `_rrng` (Uint32Array nR, `hash32(seed, 3n + r)`), `_drng` (Uint32Array n, `hash32(seed, 3n + nR + i)`: 5a and the rounding after travel), `_grng` (Uint32Array n, `hash32(seed, 4n + nR + i)`: allocation), `_trZ` (Float64Array nR·(REG_DELAY_MAX+1)), `_trN` (Float64Array n), `_lastR` (Uint8Array n).
+- `encode({patientZero, seed, params, region})` writes Z2 when `region` is absent or 0, otherwise `Z3-{ISO3}-{seed36}-{14 digits}-{r36}{cc}` with `cc = (fnv1a32(regionId) % 1296)` in base 36, two characters, upper-case; `decode` returns `{patientZero, seed, params, region}` (`region` 0 for Z1/Z2) or null (§12.8).
+
+**E → R, H and U (`tools/zdata.mjs`):**
+- `buildZData({root, quiet})` keeps its signature; ZDATA `{version: 5, topo, countries, airports, borders, closedBorders, sea, regions, builtAt}`. Every v4 field is unchanged.
+- `regions = {version: 1, rows: [[countryKey, id, name, pop, areaKm2, urbanPct, lon, lat, capital0or1, [airport indices], [12 tMonthly], the0or1]], adj: [[ra, rb, kmCentroid, bandA, bandB, kind]], borders: [[r, neighbourKey, f]], links: [[r, partnerKey]], sea: [[r, seaRouteIndex]]}`, rows in engine order (country index, then population descending), indices into `rows`, `zdata.airports` and `zdata.sea`. Unknown references are dropped with a warning; a split country left with one region is dropped whole with a warning. The row's 12th element (final review) is 1 when the region's id is in `THE_REGION_IDS` (its name takes "the" in running text); the engine reads a missing element as 0.
+- `zdataHash` unchanged in definition. `tools/calibrate.mjs --quick` and `tools/pick-demo.mjs 3` still run under the guard. `tools/calibrate.mjs` adds the 230-run bands and the tail's per-seed values and mode count on seeds 1–12; `pick-demo` prints "continents".
+
+**H → E and U (`tools/realism.mjs` and its files):**
+- `METRICS` adds `"regions"`. New exports:
+  - `ORIGIN_UNITS = Object.freeze({covid: "CHN-1807", h1n1: "MEX-2734", sars: "CHN-1180"})`;
+  - `TIMING_TARGET` (`"slope"` | `"step"`, per D1);
+  - `isolatedRuns(ctx, {responses, seeds: 5, regions: true}) → [{key, iso3, area, pop, split, half: [5], over: [[overrun day per region, −1 none]] | null, regPop: [people per region] | null}]`;
+  - `timingStats(runs, pairedRuns) → {paired: {theilSen, ci90, n, censored, step, stepCi90, ge15, theilSenBig}, pooled: {ols, olsCi90, theilSen, split: {slope, step}, theilSen731, without80M: {ols, theilSen}}}`;
+  - `holdoutStats(runs, {minArea: 2e6, minRegionPop: 1e5, needHalf: true}) → {median, n, ge120, censored, noOverrun, byCountry, standing120: {median, byCountry}}`, plus (final review) `never`, `neverBy` (runs whose Last is the day-730 sentinel) and `allOverrun: {median, n, ge120}` (the runs in which every region of 100,000+ people is overrun);
+  - `ORIGIN_ISO` (final review) `["CHN", "USA", "IND", "RUS"]`, the origins of `regions.origins`.
+- **Row ids and targets:**
+  - `regions.timingOff`, `regions.timingOn`: Theil–Sen of the paired added delay on log10(area) within split countries (§12.5.2); ≥ 15 days per tenfold area when `TIMING_TARGET` is `"slope"`, else report.
+  - `regions.timingStepOff`, `regions.timingStepOn`: median added delay; ≥ 15 days when `TIMING_TARGET` is `"step"`, else report.
+  - `regions.timingPooledOff`, `regions.timingPooledOn`, `regions.timingDetail`: report.
+  - `regions.holdout`: median H over runs reaching national half-loss, "on" set, split countries ≥ 2M km² (§12.5.4); ≥ 120 days.
+  - `regions.holdoutDetail`, `regions.world`, `waves.split`, `regions.origins` (final review): report.
+  - `regions.data`: plumbing; 0 sum error, 0 regions without a way in, both debit maxima < 0.5.
+  - `perf.*`: "< 300 (hard 1000)"; `perf.futures`: < 3000 ms.
+  - Label changes only: `demo.frame` ("continents"), `denial.lagRegion` ("by continent").
+  - 34 rows with a target.
+- Result JSON as today. `tools/regions-v5.json` (`--baseline-v5`, the default list, no held-out row) is the calibration "before". The ladder has the three stages of §12.5.6, and `frozen.files` includes `data/regions.json`.
+
+**H (reference files and README):** the `exposures` entries of §12.6.5 and §12.6.6, the origin-rule entry before step 1; README "Data sources and licences" (GHS-POP R2023A, CC BY 4.0, with the credit line; Natural Earth admin-1 v5.1.1, public domain), "Realism checks" (the new rows, the instrument, the origin rule, D1), "Results of package 4", "Layout" (`tools/regions/`, `data/regions.json`, `tools/regions-v5.json`), "The model" (regions; closures ground domestic flights; the holdout as calibrated), the performance budget (300 ms, test 12, 10 futures).
+
+**U (page hooks):**
+- DOM ids `panel-regions`, `setup-region`, `guide-regions`; `#region-chips` and `data-region` unchanged, with the group's `aria-label="Zoom to continent"`.
+- Classes `g.regions`, `circle.region`, `rg-0`…`rg-3`, `is-pz`, `is-last`; the attribute `data-regional` on every element showing sub-national region text.
+- Dot radius `min(clamp(1.2 + 0.35·√(pop0_r/1e6), 1.5, 4.5)·ptK, nn/2.5)`, not drawn under 1 px; the visibility rule and the pointer rule of §12.7; display-only on phones.
+- The Regions list with the walking row; the odds count `isPhone() ? 8 : (world.nR > 0 ? 10 : 20)`.
+- `build.mjs`: `REALISM_FILE = 'tools/realism-v6.json'`; `ZREALISM_ROWS` adds `regions.timingOff`, `regions.timingOn`, `regions.timingStepOff`, `regions.timingStepOn`, `regions.holdout`, `regions.holdoutDetail`, `regions.data`, `perf.futures` and (final review) `regions.origins`, and copies the holdout's `never`, `allOverrun` and `leftOut` (the countries with no measured run) for the guide (`window.ZREALISM` stays under 16 KB).
+- The guide's region text follows §12.7 (step wording; never a pooled slope as "days per tenfold area"; the holdout calibrated by the walking speed; closures ground domestic flights).
+
+### 12.16 Final review (October 2026)
+
+Two verifiers re-checked the calibrated engine and the page, each from scratch: the default harness under the guard (every non-perf row of `tools/realism-v6.json` reproduced), the bands on the §7 set and on 230 runs, P4-0 identity over 540 randomised runs, the invariants over 166 randomised runs with regions on, the region pipeline (rebuilt byte for byte from the cached raw files), held-out integrity, the build (fresh scores), `npm test` (one failure, §7 test 8) and the smoke test (189 of 189). Their claims held. They raised 14 issues. The final fixer re-checked each one before changing anything, and resolved them as follows. **No constant, preset value, data file, curation entry or mechanism changed.** The engine changed only in event text (region names with "the"), the ZDATA gained one flag per region row, and the harness gained report detail, so every harness value is unchanged apart from the timings; because the engine and ZDATA bytes changed, `tools/realism-v6.json` and `tools/heldout-ladder.json` were regenerated (default metrics under the guard first, then the held-out rows once, logged in both references' `exposures`: every held-out row is unchanged), and `tools/baseline-v6/` was frozen from the result.
+
+| # | Issue | Resolution |
+|---|---|---|
+| 1 | The holdout target passes only because a region never overrun counts as day 730 (15 of 35 runs: China, India, Saudi Arabia; Saudi Arabia's Eastern Province is partly contained, not remote). Over the 20 runs in which every region is overrun the median is 109 | **Reported, definition unchanged** (pre-registered, §12.5.4): the row's display and JSON now give the sentinel count, the all-overrun median and the countries left out; the README and the guide say "is overrun, or is never overrun by day 730, which counts as day 730" with both numbers. Redefining the row (for example, a never-overrun region reached before F1 counts as contained) is the user's decision |
+| 2 | Regions change outcomes sharply for China and United States patient zeros, unseen by the §7 bands | **Reported:** new report row `regions.origins` (China, the United States, India, Russia; each strain; 15 seeds; regions on and off), the shifts in the README, the guide ("Where it starts", with live numbers) and §12.12 item 4. Adding airports to the default regions is a data change: the user's decision |
+| 3 | Half of the international air records into split countries name an airport outside the landing region | **Documented** (§12.3.7, §12.12 item 12, README, guide). Landing by the route's destination airport would be an engine change for a later package |
+| 4 | SPEC facts: region 0's share in the D1 rationale; the GHS-POP grid size | **Corrected** (§12.5.3, §12.2.4) |
+| 5 | The "Step 6" and "Step 8" exposure notes overstated how untouched the held-out data stayed | **Corrected** in both references (the pre-freeze `npm test` runs computed the 2-seed rows in memory; the design-stage search and the builds read `tools/realism-v5.json`) |
+| 6 | Region dots never showed at the South America, Africa or Asia chip below about 1,432 px | **Fixed:** every split country's dots at zoom ≥ 1.5 above phone width (§12.7 amended); U4-2 also at 1,280 px, Brazil's dots counted at the South America chip |
+| 7 | The guide said regions are crossed at "×2 the rate of an open border" | **Fixed:** "×2 the rate of a normal border with as many people near it, as across an open border" (the clause shown only while `REG_OPEN_E` equals `CLASS_OPEN`) |
+| 8 | 10 futures take about 4 s on the first click in a fresh page | **Budget restated** (§12.9): under 3 s once warmed, under 5 s the first time; U4-8 times both batches; the guide labels `perf.futures` as engine time in Node. An idle-time warm-up was measured and not worth its CPU |
+| 9 | The guide's timing sentence said "does not grow with area" beside a positive slope, over "the 37 split countries" | **Fixed:** "in the 26 split countries that lose half their people both ways (32 with responses off)", "grows only a little with area: 11.3 … and 5.9 …, short of the 15 targeted"; §12.7's template amended |
+| 10 | Untouched regions read ">99%" from Float32 history | **Fixed:** an untouched region is exactly 100%, and noise above 1 − 1e-7 snaps to 1 (panel, tooltip, humans map) |
+| 11 | Descriptive region names read without "the" ("Patient zero in Northeast") | **Fixed:** `THE_REGION_IDS` (41 regions) in `tools/zdata.mjs`, the 12th ZDATA region-row element, `world.rThe`, `ZSim.regionNameOf`; every region event text, and the page's origin line, panel summary, callouts and end card. The "North-West"/"Northwest" spelling waits for the next data change (§12.12 item 13) |
+| 12 | Other guide imprecisions (departures, road travellers, the fall rule, the last-stand sentence) | **Fixed** as proposed |
+| 13 | On phones the region dots are practically never visible | **Accepted and documented** (README, guide, §12.12 item 11): the Regions list is the phone's way |
+| 14 | `npm test` fails §7 test 8, and the timing rows FAIL in the guide | **Open:** both are the user's decisions (D1, §12.5.3; the stop-and-report rule, §12.6.7). Nothing was changed for them |
+
+After the fixes: 32 of the 34 harness rows with a target pass (the two pre-registered timing rows fail); `npm test` passes 187 of 188 (all but §7 test 8); the smoke test passes 192 of 192 (U4-8: 3.3 s the first time, 2.5 s the second); the page is 1,009 KB with fresh scores (engine sha256 `955d6d46…`, ZDATA `e125cde4…`, the pair frozen in `tools/baseline-v6/`).

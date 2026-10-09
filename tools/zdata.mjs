@@ -6,6 +6,10 @@
 // `point: true` (small countries the 110m map does not draw) follow, sorted by key, with their centroid at their
 // capital; and `sea` lists the curated sea routes of data/sea.json with country keys. Without point rows and without
 // data/sea.json the countries are exactly those of version 3 and `sea` is empty.
+// ZDATA version 5 (package 4, SPEC §12.15): a new top-level `regions` block from data/regions.json (step 13), in engine
+// order with indices into its own rows, `airports` and `sea`. Every version-4 field is unchanged. Without
+// data/regions.json the block is empty and the engine runs every country as one pool. A region row's 12th element is
+// its article flag (THE_REGION_IDS).
 import { readFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
@@ -73,6 +77,55 @@ export const THE_ISO3 = Object.freeze([
   "USA", // the United States
   "MDV", // the Maldives (a point country, realism package 3)
   "MHL", // the Marshall Islands (a point country)
+]);
+
+// Regions whose name takes the definite article in running text ("Patient zero in the Northeast", "The Urals is the
+// last free region of Russia"), by region id (the anchor unit's Natural Earth adm1_code, data/regions.json), decided
+// from the region names (package 4 final review). A region not listed reads without one ("in Siberia", "in São Paulo").
+// Becomes the 12th element of a ZDATA region row (1 or 0) and drives ZSim.regionNameOf. An id that names no region
+// is ignored.
+export const THE_REGION_IDS = Object.freeze([
+  "AGO-1879", // the Central Highlands and Lunda
+  "ARG-1305", // the Northwest (Argentina)
+  "AUS-2650", // the Northern Territory
+  "CAN-635", // the Northwest Territories
+  "COL-1412", // the Caribbean and Santander
+  "DEU-1573", // the Southwest (Germany)
+  "EGY-1537", // the Eastern Delta and Sinai
+  "ETH-3129", // the Southern Nations and Gambela
+  "IRN-3238", // the Caspian and the West
+  "IRN-3247", // the Gulf Coast and Baluchestan
+  "MEX-2706", // the Northwest (Mexico)
+  "MEX-2708", // the North Central
+  "MEX-2731", // the Valley of Mexico
+  "MEX-2734", // the Gulf and Southeast
+  "MNG-3298", // the Gobi and Khangai
+  "MRT-2791", // the Senegal Valley and Tagant
+  "NGA-2844", // the Niger Delta and Anambra
+  "NGA-2846", // the Middle Belt and Southeast
+  "NGA-2858", // the Northeast (Nigeria)
+  "PAK-1112", // the Federally Administered Tribal Areas
+  "PHL-2514", // the Visayas, Mindoro and Palawan
+  "RUS-2354", // the European North
+  "RUS-2369", // the Lower Volga
+  "RUS-2386", // the Urals
+  "RUS-2394", // the Middle Volga
+  "RUS-2417", // the North Caucasus
+  "RUS-2611", // the Far East
+  "RUS-2612", // the Sakha Republic
+  "SAU-886", // the Southwest (Saudi Arabia)
+  "SAU-1098", // the Eastern Province
+  "USA-3514", // the Upper Midwest
+  "USA-3519", // the Northwest (United States)
+  "USA-3520", // the Southwest (United States)
+  "USA-3531", // the Central Plains
+  "USA-3536", // the South Central
+  "USA-3543", // the South Atlantic
+  "USA-3550", // the Great Lakes
+  "USA-3551", // the Mid-South
+  "USA-3559", // the Northeast (United States)
+  "ZAF-1188", // the Northern Cape
+  "ZAF-1189", // the Western and Eastern Cape
 ]);
 
 // Sea-route kinds (SPEC §11.4.1), the values of `kind` in data/sea.json and ZDATA `sea`.
@@ -486,7 +539,114 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
     sea.sort((x, y) => (keyToIndex.get(x.a) - keyToIndex.get(y.a)) || (keyToIndex.get(x.b) - keyToIndex.get(y.b)));
   } else log("zdata: data/sea.json missing; no sea routes");
 
-  return { version: 4, topo, countries, airports, borders, closedBorders, sea, builtAt: new Date().toISOString() };
+  // 13. regions (package 4, SPEC §12.2.5 -> §12.15): data/regions.json rows {id, iso3, name, units, pop, areaKm2,
+  // urbanPct, lat, lon, capital, airports (IATA), tMonthly, ports ("A-B" route keys)} become rows
+  // [countryKey, id, name, pop, areaKm2, urbanPct, lon, lat, capital0or1, [airport indices], [12 tMonthly]] in engine
+  // order (country index, then people descending, then id); adj [ra, rb, kmCentroid, bandA, bandB, kind] with ra < rb;
+  // borders [r, neighbourKey, f]; links [r, partnerKey]; sea [r, seaRouteIndex]. Unknown references (countries,
+  // airports, routes, neighbours, regions) are dropped with a warning; a split country left with one region is
+  // dropped whole with a warning. units, lenKm, seaLinks, excluded and unassigned stay in data/regions.json.
+  const regions = buildRegionsBlock(join(root, "data/regions.json"), { keys, base, isoToIdx, inhabited, isPoint, neighborIdx, linkIdx, airports, sea, keyToIndex, warn, log });
+
+  return { version: 5, topo, countries, airports, borders, closedBorders, sea, regions, builtAt: new Date().toISOString() };
+}
+
+// Step 13 of buildZData (package 4): the ZDATA `regions` block from data/regions.json (or an empty block without it).
+function buildRegionsBlock(path, ctx) {
+  const { keys, base, isoToIdx, inhabited, isPoint, neighborIdx, linkIdx, airports, sea, keyToIndex, warn, log } = ctx;
+  const block = { version: 1, rows: [], adj: [], borders: [], links: [], sea: [] };
+  if (!existsSync(path)) { log("zdata: data/regions.json missing; no regions (every country is one pool)"); return block; }
+  const rj = readJSON(path);
+  const fin = (v) => typeof v === "number" && Number.isFinite(v);
+  // airports by country and IATA; sea routes by their iso3 pair
+  const aptIdx = new Map();
+  airports.forEach((a, k) => { if (!a.virtual && a.iata) aptIdx.set(`${a.country}|${a.iata}`, k); });
+  const seaIdx = new Map();
+  sea.forEach((r, k) => {
+    const ia = base[keyToIndex.get(r.a)].iso3, ib = base[keyToIndex.get(r.b)].iso3;
+    seaIdx.set(`${ia}-${ib}`, k); seaIdx.set(`${ib}-${ia}`, k);
+  });
+  // rows
+  const kept = [];
+  for (const x of Array.isArray(rj.regions) ? rj.regions : []) {
+    const tag = `region ${x && x.id}`;
+    const i = x ? isoToIdx.get(x.iso3) : undefined;
+    if (i == null) { warn(`zdata: ${tag} names an unknown country ${x && x.iso3}; dropped`); continue; }
+    if (!inhabited[i] || isPoint(i)) { warn(`zdata: ${tag} belongs to ${x.iso3}, which is uninhabited or a point country; dropped`); continue; }
+    if (typeof x.id !== "string" || !x.id || !fin(x.pop) || !(x.pop > 0) || !fin(x.areaKm2) || !fin(x.urbanPct) || !fin(x.lat) || !fin(x.lon) ||
+        !Array.isArray(x.tMonthly) || x.tMonthly.length !== 12 || !x.tMonthly.every(fin)) {
+      warn(`zdata: ${tag} has invalid fields; dropped`); continue;
+    }
+    const apts = [];
+    for (const code of Array.isArray(x.airports) ? x.airports : []) {
+      const k = aptIdx.get(`${i}|${code}`);
+      if (k == null) warn(`zdata: ${tag} lists airport ${code}, which ${x.iso3} does not have; dropped`);
+      else apts.push(k);
+    }
+    apts.sort((a, b) => a - b);
+    const ports = [];
+    for (const key of Array.isArray(x.ports) ? x.ports : []) {
+      const k = seaIdx.get(key);
+      const r = k == null ? null : sea[k];
+      if (r == null || (r.a !== keys[i] && r.b !== keys[i])) warn(`zdata: ${tag} lists sea route ${key}, unknown for ${x.iso3}; dropped`);
+      else ports.push(k);
+    }
+    kept.push({ i, x, apts, ports: [...new Set(ports)].sort((a, b) => a - b) });
+  }
+  const ids = new Set();
+  const byCountry = new Map();
+  for (const k of kept) {
+    if (ids.has(k.x.id)) { warn(`zdata: region ${k.x.id} is listed twice; the second is dropped`); continue; }
+    ids.add(k.x.id);
+    if (!byCountry.has(k.i)) byCountry.set(k.i, []);
+    byCountry.get(k.i).push(k);
+  }
+  const order = [];
+  for (const i of [...byCountry.keys()].sort((a, b) => a - b)) {
+    const list = byCountry.get(i);
+    if (list.length < 2) { warn(`zdata: ${base[i].iso3} has ${list.length} region left; dropped whole (one pool)`); continue; }
+    list.sort((a, b) => (b.x.pop - a.x.pop) || (a.x.id < b.x.id ? -1 : a.x.id > b.x.id ? 1 : 0));
+    order.push(...list);
+  }
+  const rIndex = new Map(order.map((k, r) => [k.x.id, r]));
+  const round = (v, d) => { const f = 10 ** d; return Math.round(v * f) / f; };
+  const theSet = new Set(THE_REGION_IDS);
+  block.rows = order.map(({ i, x, apts }) => [keys[i], x.id, String(x.name || x.id), Math.round(x.pop), round(x.areaKm2, 1),
+    round(x.urbanPct, 2), round(x.lon, 3), round(x.lat, 3), x.capital ? 1 : 0, apts, x.tMonthly.map((t) => round(t, 1)),
+    theSet.has(x.id) ? 1 : 0]);
+  // adjacency: both regions kept and of one country
+  for (const a of Array.isArray(rj.adj) ? rj.adj : []) {
+    const [ida, idb, , km, bA, bB, kind] = Array.isArray(a) ? a : [];
+    let ra = rIndex.get(ida), rb = rIndex.get(idb);
+    if (ra == null || rb == null) { warn(`zdata: adjacency ${ida}-${idb} names a region not kept; dropped`); continue; }
+    if (order[ra].i !== order[rb].i || ra === rb) { warn(`zdata: adjacency ${ida}-${idb} does not join two regions of one country; dropped`); continue; }
+    let ba = bA, bb = bB;
+    if (rb < ra) { [ra, rb] = [rb, ra]; [ba, bb] = [bb, ba]; }
+    if (!fin(km) || !fin(ba) || !fin(bb)) { warn(`zdata: adjacency ${ida}-${idb} has invalid values; dropped`); continue; }
+    block.adj.push([ra, rb, round(km, 1), Math.round(ba), Math.round(bb), kind === 1 ? 1 : 0]);
+  }
+  block.adj.sort((p, q) => (p[0] - q[0]) || (p[1] - q[1]));
+  // international border attachments: a land neighbour of the region's country here
+  for (const b of Array.isArray(rj.borders) ? rj.borders : []) {
+    const [id, iso, f] = Array.isArray(b) ? b : [];
+    const r = rIndex.get(id), j = isoToIdx.get(iso);
+    if (r == null || j == null) { warn(`zdata: border row ${id}-${iso} names an unknown region or country; dropped`); continue; }
+    if (!neighborIdx[order[r].i].includes(j)) { warn(`zdata: border row ${id}-${iso}: ${iso} is not a land neighbour of ${base[order[r].i].iso3} here; dropped`); continue; }
+    if (!fin(f) || f < 0) { warn(`zdata: border row ${id}-${iso} has f ${f}; dropped`); continue; }
+    block.borders.push([r, keys[j], round(f, 4)]);
+  }
+  block.borders.sort((p, q) => (p[0] - q[0]) || (keyToIndex.get(p[1]) - keyToIndex.get(q[1])));
+  for (const l of Array.isArray(rj.links) ? rj.links : []) {
+    const [id, iso] = Array.isArray(l) ? l : [];
+    const r = rIndex.get(id), j = isoToIdx.get(iso);
+    if (r == null || j == null) { warn(`zdata: link row ${id}-${iso} names an unknown region or country; dropped`); continue; }
+    if (!linkIdx[order[r].i].includes(j)) { warn(`zdata: link row ${id}-${iso}: ${iso} is not a link partner of ${base[order[r].i].iso3} here; dropped`); continue; }
+    block.links.push([r, keys[j]]);
+  }
+  block.links.sort((p, q) => (p[0] - q[0]) || (keyToIndex.get(p[1]) - keyToIndex.get(q[1])));
+  order.forEach((k, r) => { for (const s of k.ports) block.sea.push([r, s]); });
+  log(`zdata: regions ${block.rows.length} in ${new Set(order.map((k) => k.i)).size} countries; adjacencies ${block.adj.length}, border rows ${block.borders.length}, links ${block.links.length}, ports ${block.sea.length}`);
+  return block;
 }
 
 // CLI: summary (and optional JSON dump)
@@ -503,6 +663,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const r of z.sea) kinds[r.kind] = (kinds[r.kind] || 0) + 1;
   const oneWay = z.sea.filter((r) => r.vol[0] === 0 || r.vol[1] === 0).length;
   console.log(`sea routes ${z.sea.length} (${SEA_KINDS.map((k) => `${k} ${kinds[k] || 0}`).join(", ")}; one-way ${oneWay}); zdataHash ${zdataHash(z).slice(0, 12)}…`);
+  console.log(`regions ${z.regions.rows.length} in ${new Set(z.regions.rows.map((r) => r[0])).size} split countries; adjacencies ${z.regions.adj.length}`);
   const cls = {};
   for (const b of z.borders) if (b.cls) cls[b.cls] = (cls[b.cls] || 0) + 1;
   const withLen = z.borders.filter((b) => b.lenKm).length, withVol = z.borders.filter((b) => b.vol).length;

@@ -1,7 +1,8 @@
 // Cheap structural checks for the realism harness (tools/realism.mjs). The full harness run is `npm run realism`.
-// Package 3 adds D-6 (held-out hygiene), D-7 (references) and D-8 (harness) of SPEC §11.11. The tests that touch the
-// held-out rows assert structure and agreement only and never print a held-out value (SPEC §11.2.1); the computations
-// they make are logged in the references' exposure log ("Test suite (npm test)").
+// Package 3 adds D-6 (held-out hygiene), D-7 (references) and D-8 (harness) of SPEC §11.11; package 4 adds H-1 to H-7 of
+// SPEC §12.10 (H-1 in D-6b, H-4 in D-8e, H-5 in D-6c). The tests that touch the held-out rows assert structure and
+// agreement only and never print a held-out value (SPEC §11.2.1); the computations they make are logged in the
+// references' exposure log ("Test suite (npm test)").
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -12,9 +13,10 @@ import { spawnSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { runRealism, loadReferences, loadBts, btsRatio, compareResults, formatTable, spearman, waveStats, parseArgs,
-  METRICS, HELD_OUT_METRICS, ALL_METRICS, BASELINE, BASELINE_V3, BASELINE_V4, bootstrapRho, bootstrapDelta, mulberry32,
+  METRICS, HELD_OUT_METRICS, ALL_METRICS, BASELINE, BASELINE_V3, BASELINE_V4, BASELINE_V5, BASELINE_V6, bootstrapRho, bootstrapDelta, mulberry32,
   quantile, arrivalSet, scoreArrival, loadHeldOut, dataHashes, loadEngine, metricList, passCount, runLadder, EPI_STRAIN,
-  DATA_FILES } from "../tools/realism.mjs";
+  DATA_FILES, ORIGIN_UNITS, TIMING_TARGET, SPLIT_RULE, LADDER_STAGES, REGIONS_FILE, timingStats, holdoutStats, holdoutOne,
+  theilSen, olsSlope, olsSplit, bootstrapStat, countryValue, splitInfo, originRegion, context } from "../tools/realism.mjs";
 import { foldDates, SARS_TABLE, MPOX_ENDEMIC } from "../tools/heldout-refs.mjs";
 
 const root = resolve(fileURLToPath(import.meta.url), "../..");
@@ -23,6 +25,7 @@ const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.pars
 const PACKAGE1 = ["covid", "h1n1", "climate", "borders", "flights", "detection", "personalities", "demo", "perf"];
 const PACKAGE2 = ["tail", "waves", "cordons", "behaviour"];
 const PACKAGE3 = ["denial", "sea", "islands", "micro", "observe"];
+const PACKAGE4 = ["regions"];
 const PRESETS = ["shambler", "sprinter", "lurker", "revenant"];
 
 test("reference files load, carry provenance and cover enough countries", () => {
@@ -128,7 +131,7 @@ test("runRealism on the v3 baseline (seeds 2) returns every package-2 row, throu
   assert.deepEqual(Object.keys(res.metrics), ["borders", ...PACKAGE2]);
   const f = res.engine.features;
   assert.deepEqual(f, { runOn: false, hiders: false, volumes: false, flows: false, cordons: false, behaviour: false,
-    announce: false, sea: false, point: false, hooks: false });
+    announce: false, sea: false, point: false, hooks: false, regions: false, regionsHook: false, intl: false });
   const byId = new Map(res.rows.map((r) => [r.id, r]));
   const want = ["tail.brazil", "tail.world", "tail.bigFallen", "tail.peakHidden", "tail.hiddenEnd", "tail.fallenN",
     "tail.revBrazil", "tail.revWorld", "tail.revBigFallen", "tail.revBigFallenOutcome", "waves.pooled", "borders.usLand", "borders.usLandShare", "borders.usLandProxy", "borders.usLandFlow"];
@@ -173,7 +176,7 @@ test("the CLI accepts --baseline-v3 and --only with the package-2 metrics", () =
   assert.equal(o.engine, resolve(root, BASELINE_V3.engine));
   assert.equal(o.zdata, resolve(root, BASELINE_V3.zdata));
   assert.deepEqual(o.only, PACKAGE2);
-  assert.deepEqual([...METRICS], [...PACKAGE1, ...PACKAGE2, ...PACKAGE3]);
+  assert.deepEqual([...METRICS], [...PACKAGE1, ...PACKAGE2, ...PACKAGE3, ...PACKAGE4]);
   assert.throws(() => parseArgs(["--only", "tail,nope"]), /unknown metric nope/);
   const cli = resolve(root, "tools/realism.mjs");
   const ok = spawnSync(process.execPath, [cli, "--baseline-v3", "--only", "tail,waves,cordons,behaviour", "--help"], { encoding: "utf8" });
@@ -194,6 +197,16 @@ const V4_DATES_SHA = { covid: "6e09eac87974c4b5dd807f38ef7db0442e375b9e40b9759a7
 const SMALL = ["AND", "ATG", "BHR", "BRB", "CPV", "COM", "DMA", "KIR", "GRD", "HKG", "LIE", "MAC", "MDV", "MLT", "MUS", "MCO", "FSM",
   "MHL", "KNA", "LCA", "VCT", "SMR", "STP", "SYC", "SGP", "TON", "WSM"];
 const GUARD = ["--import", "./tools/heldout-guard.mjs"];
+// The package-4 row ids (SPEC §12.5.2-§12.5.5, §12.15), and the 34 rows with a target (SPEC §12.5.5).
+const REGION_ROWS = ["regions.timingOff", "regions.timingOn", "regions.timingStepOff", "regions.timingStepOn", "regions.timingPooledOff",
+  "regions.timingPooledOn", "regions.timingDetail", "regions.holdout", "regions.holdoutDetail", "regions.world", "regions.data",
+  "waves.split", "perf.futures"];
+const TARGET_ROWS = ["covid.rho", "covid.full", "h1n1.rho", "h1n1.full", "climate.annualRUS", "climate.annualCAN", "borders.korPrk",
+  "borders.indChn", "borders.usLand", "flights.bitten1000", "personalities.shambler", "personalities.sprinter", "personalities.lurker",
+  "personalities.revenant", "demo.end", "demo.frame", "demo.fallen120", "perf.shambler", "perf.sprinter", "perf.lurker", "perf.revenant",
+  "tail.brazil", "tail.world", "tail.bigFallen", "denial.lagGov", "denial.flag", "islands.nz", "islands.origin", "micro.rule",
+  TIMING_TARGET === "step" ? "regions.timingStepOff" : "regions.timingOff", TIMING_TARGET === "step" ? "regions.timingStepOn" : "regions.timingOn",
+  "regions.holdout", "regions.data", "perf.futures"];
 const runNode = (args) => new Promise((done) => {
   const p = spawn(process.execPath, args, { cwd: root });
   let out = "", err = "";
@@ -222,18 +235,24 @@ test("D-6a held-out rows are not in the default metric list; the CLI takes --hel
   assert.equal(v5.engine, resolve(root, "tools/baseline-v5/sim.js"));
   assert.equal(v5.zdata, resolve(root, "tools/baseline-v5/zdata.json"));
   assert.ok(existsSync(v5.engine) && existsSync(v5.zdata), "tools/baseline-v5/ holds sim.js and zdata.json");
+  // the engine as published after package 4 (SPEC §12.11 step 9)
+  const v6 = parseArgs(["--baseline-v6"]);
+  assert.equal(v6.engine, resolve(root, BASELINE_V6.engine));
+  assert.equal(v6.zdata, resolve(root, BASELINE_V6.zdata));
+  assert.ok(existsSync(v6.engine) && existsSync(v6.zdata), "tools/baseline-v6/ holds sim.js and zdata.json");
   assert.deepEqual(parseArgs(["--compare", "a.json", "b.json", "--heldout"]).compare, ["a.json", "b.json"]);
 });
 
-test("D-6b the guard: tuning tools run without reading a held-out file; a held-out run under it fails", async () => {
+test("D-6b / H-1 the guard: tuning tools run without reading a held-out file; a held-out run under it fails", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "zed-d6-")), json = join(tmp, "default.json");
   try {
     const calQuick = /--quick/.test(readFileSync(resolve(root, "tools/calibrate.mjs"), "utf8"));
-    // The default-list run uses 2 seeds: it is both the guard check (SPEC: --seeds 1) and the 2-seed default run whose
-    // JSON must hold no held-out row.
+    // The default-list run (1 seed, SPEC §12.10 H-1, `regions` included) is both the guard check and the default run
+    // whose JSON must hold no held-out row.
+    assert.ok(METRICS.includes("regions"), "METRICS contains regions");
     const [pick, def, ctl, cal] = await Promise.all([
       runNode([...GUARD, "tools/pick-demo.mjs", "3"]),
-      runNode([...GUARD, "tools/realism.mjs", "--seeds", "2", "--json", json]),
+      runNode([...GUARD, "tools/realism.mjs", "--seeds", "1", "--json", json]),
       runNode([...GUARD, "tools/realism.mjs", "--only", "heldout", "--seeds", "1"]),
       calQuick ? runNode([...GUARD, "tools/calibrate.mjs", "--quick"]) : Promise.resolve(null),
     ]);
@@ -248,6 +267,7 @@ test("D-6b the guard: tuning tools run without reading a held-out file; a held-o
     assert.equal(j.options.heldout, false);
     assert.ok(!j.rows.some((r) => r.id.startsWith("heldout.") || r.heldOut), "a default run has no held-out row");
     assert.deepEqual(j.options.only, [...METRICS]);
+    for (const id of REGION_ROWS) assert.ok(j.rows.some((r) => r.id === id), `default run has ${id}`);
     assert.match(j.engine.simSha256, /^[0-9a-f]{64}$/);
     assert.match(j.engine.zdataSha256, /^[0-9a-f]{64}$/);
   } finally {
@@ -279,8 +299,9 @@ test("D-6f the guard resolves paths and blocks the stored held-out rows: '..' pa
   }
 });
 
-test("D-6c both held-out references carry heldOut and an exposure log naming every file that holds held-out rows", () => {
+test("D-6c / H-5 both held-out references carry heldOut and an exposure log naming every file that holds held-out rows", () => {
   const { sars, mpox } = loadHeldOut();
+  const ORIGIN_STAGE = "package-4 design: instrument origin rule";
   for (const [name, r] of [["sars", sars], ["mpox", mpox]]) {
     assert.equal(r.heldOut, true, name);
     assert.ok(Array.isArray(r.exposures) && r.exposures.length >= 4, `${name}: exposures`);
@@ -290,10 +311,26 @@ test("D-6c both held-out references carry heldOut and an exposure log naming eve
       assert.ok(Array.isArray(e.configs) && e.configs.every((c) => typeof c === "string"), `${name}: ${e.stage} configs`);
       assert.ok(Array.isArray(e.files) && e.files.every((c) => typeof c === "string"), `${name}: ${e.stage} files`);
     }
+    // SPEC §12.6.6: the design stage's one text search over a held-out file, and the origin rule, logged before step 1
+    const design = r.exposures.find((e) => e.stage === "package-4 design");
+    assert.ok(design && design.files.includes("tools/realism-v5.json") && /no held-out value was seen/.test(design.note), `${name}: package-4 design entry`);
+    const k = r.exposures.findIndex((e) => e.stage === ORIGIN_STAGE);
+    assert.ok(k >= 0, `${name}: the origin-rule entry`);
+    assert.match(r.exposures[k].note, /CHN-1180/);
+    assert.match(r.exposures[k].note, /Nigeria variant in region 0/);
+    // SPEC §12.6.5: the first held-out measurement on the package-4 engine (tools/realism-v6.json and the three-stage
+    // ladder) is logged after the origin rule, once those files exist
+    const later = r.exposures.slice(k + 1).flatMap((e) => e.files);
+    if (existsSync(resolve(root, "tools/realism-v6.json"))) assert.ok(later.includes("tools/realism-v6.json"), `${name}: tools/realism-v6.json is not logged after the origin rule`);
+    const ladP = resolve(root, "tools/heldout-ladder.json");
+    if (existsSync(ladP) && JSON.parse(readFileSync(ladP, "utf8")).version >= 2) {
+      assert.ok(later.includes("tools/heldout-ladder.json"), `${name}: the package-4 tools/heldout-ladder.json is not logged after the origin rule`);
+    }
   }
   const holders = readdirSync(resolve(root, "tools")).filter((f) => f.endsWith(".json"))
     .filter((f) => /"heldout\.[A-Za-z]+"/.test(readFileSync(resolve(root, "tools", f), "utf8")));
   assert.ok(holders.includes("realism-v4-full.json"), "tools/realism-v4-full.json holds the v4 held-out rows");
+  assert.ok(!holders.includes("regions-v5.json"), "tools/regions-v5.json holds no held-out row");
   for (const f of holders) {
     for (const [name, r] of [["sars", sars], ["mpox", mpox]]) {
       assert.ok(r.exposures.some((e) => e.files.includes(`tools/${f}`)), `tools/${f} holds held-out rows but ${name}'s exposure log does not name it`);
@@ -303,13 +340,16 @@ test("D-6c both held-out references carry heldOut and an exposure log naming eve
 
 test("D-6d data frozen before the held-out measurement: tools/heldout-ladder.json's hashes equal the current files'", (t) => {
   const p = resolve(root, "tools/heldout-ladder.json");
-  if (!existsSync(p)) { t.skip("no tools/heldout-ladder.json yet (written at SPEC §11.0 step 5)"); return; }
+  if (!existsSync(p)) { t.skip("no tools/heldout-ladder.json yet (written at SPEC §12.11 step 6)"); return; }
   const lad = JSON.parse(readFileSync(p, "utf8")), now = dataHashes(root);
-  assert.deepEqual(Object.keys(lad.frozen.files).sort(), [...DATA_FILES].sort());
-  for (const f of DATA_FILES) {
-    assert.equal(now[f], lad.frozen.files[f], `${f} changed after the held-out measurement: repeat SPEC §11.0 steps 5 and 7 ` +
-      "(tools/realism-v5.json, tools/heldout-ladder.json, the README results) and log the exposure in both held-out references");
+  // The package-3 ladder (version 1) predates data/regions.json; the package-4 ladder (SPEC §12.5.6) freezes it too.
+  const want = lad.version >= 2 ? [...DATA_FILES] : DATA_FILES.filter((f) => f !== REGIONS_FILE);
+  assert.deepEqual(Object.keys(lad.frozen.files).sort(), want.sort());
+  for (const f of want) {
+    assert.equal(now[f], lad.frozen.files[f], `${f} changed after the held-out measurement: repeat SPEC §12.11 steps 6 and 8 ` +
+      "(tools/realism-v6.json, tools/heldout-ladder.json, the README results) and log the exposure in both held-out references");
   }
+  if (lad.version < 2) console.log("# tools/heldout-ladder.json is the package-3 ladder: data/regions.json is frozen by the package-4 ladder (SPEC §12.11 step 6)");
 });
 
 test("D-6e a --heldout run labels its held-out rows: heldOut, no target, no status, outside the pass count", async () => {
@@ -500,15 +540,20 @@ test("D-8d same countries: the current engine's map sets are exactly v4's, compu
   assert.deepEqual(res.rows.find((r) => r.id === "covid.rho").keys, arrivalSet(cur.world, refs.covid, { set: "map" }).keys);
 });
 
-test("D-8e --ladder (2 seeds): four stages, and stages 3 and 4 agree on every row", async () => {
+test("D-8e / H-4 --ladder (2 seeds): three stages, and stages \"v5\" and \"regions off\" agree on every arrival row", async () => {
   const lad = await runLadder({ seeds: 2 });
-  assert.deepEqual(lad.stages.map((s) => s.name), ["v4", "+ small countries", "+ sea routes", "+ announcements"]);
-  assert.ok(lad.agree.ok, `stages 3 and 4 differ on: ${lad.agree.differing.join(", ")}`);
+  assert.deepEqual(lad.stages.map((s) => s.name), ["v5", "regions off", "+ regions"]);
+  assert.deepEqual(LADDER_STAGES.map((s) => s.name), ["v5", "regions off", "+ regions"]);
+  assert.equal(lad.stages[0].engine.sim, BASELINE_V5.engine);
+  assert.deepEqual(lad.agree.stages, ["v5", "regions off"]);
+  assert.ok(lad.agree.ok, `stages "v5" and "regions off" differ on: ${lad.agree.differing.join(", ")}`);
   for (const s of lad.stages) {
     assert.ok(s.rows.some((r) => r.id === "covid.rho") && s.rows.filter((r) => r.heldOut).length === 6, s.name);
     assert.ok(s.rows.every((r) => !r.simSeeds), `${s.name}: no per-seed arrays in the ladder`);
   }
+  assert.equal(lad.version, 2);
   assert.deepEqual(Object.keys(lad.frozen.files), [...DATA_FILES]);
+  assert.ok(DATA_FILES.includes("data/regions.json"));
   assert.match(lad.frozen.simSha256, /^[0-9a-f]{64}$/);
   assert.match(lad.frozen.zdataSha256, /^[0-9a-f]{64}$/);
   assert.ok(isDate(lad.generatedAt.slice(0, 10)));
@@ -525,4 +570,222 @@ test("D-8f --baseline-v4 --only heldout returns the six rows, with the Hong Kong
     assert.ok(typeof r.value === "number" && Array.isArray(r.keys) && r.simSeeds.length === 2, id);
   }
   assert.deepEqual(["sarsMap", "mpoxMap", "mpoxNGA"].map((id) => byId.get(`heldout.${id}`).n), [25, 85, 86]);
+});
+
+// ------------------------------------------------------------------ package 4 (SPEC §12.10, H-2, H-3, H-6, H-7)
+test("H-2 the instrument statistics against hand computations: median of 5, censoring, Δ, Theil–Sen, step, OLS, holdout", () => {
+  // a country's value: the 3rd smallest of 5; 731 = censored
+  assert.equal(countryValue([5, 1, 4, 2, 3]), 3);
+  assert.equal(countryValue([731, 731, 10, 20, 731]), 731);
+  assert.equal(countryValue([731, 731, 10, 20, 30]), 30);
+  // Theil–Sen: even pair count → mean of the two middle slopes; pairs with equal x skipped
+  assert.ok(Math.abs(theilSen([[0, 0], [1, 3], [3, 4], [4, 10]]) - 29 / 12) < 1e-12);
+  assert.ok(Math.abs(theilSen([[0, 0], [1, 3], [1, 5], [3, 4]]) - 4 / 3) < 1e-12);
+  assert.ok(Number.isNaN(theilSen([[1, 1], [1, 2]])));
+  // OLS, and OLS with a split indicator on an exact plane y = 2 + 3x + 10s
+  assert.ok(Math.abs(olsSlope([[0, 1], [1, 3], [2, 5], [5, 11]]) - 2) < 1e-12);
+  const plane = [[0, 2, 0], [1, 5, 0], [2, 8, 0], [1, 15, 1], [3, 21, 1], [4, 24, 1]];
+  const sp = olsSplit(plane);
+  assert.ok(Math.abs(sp.slope - 3) < 1e-9 && Math.abs(sp.step - 10) < 1e-9, JSON.stringify(sp));
+  assert.ok(Number.isNaN(olsSplit(plane.map(([x, y]) => [x, y, 0])).step), "a constant indicator is singular");
+  // the paired added delay: Δ defined only when both values are uncensored
+  const R = (iso3, area, split, on, off, extra = {}) => ({ on: { key: iso3, iso3, area, pop: 1e7, split, half: on, over: null, regPop: null, ...extra },
+    off: { key: iso3, iso3, area, pop: 1e7, split, half: off, over: null, regPop: null } });
+  const five = (v) => [v, v, v, v, v];
+  const L = [R("AAA", 1e6, true, [40, 41, 42, 43, 44], five(30)), R("BBB", 1e7, true, five(80), five(50)),
+    R("CCC", 3e6, true, [731, 731, 731, 100, 100], five(60)), R("DDD", 2e6, true, five(70), five(731)),
+    R("EEE", 1e5, false, five(20), five(20)), R("FFF", 5e5, true, five(50), five(45))];
+  const t = timingStats(L.map((x) => x.on), L.map((x) => x.off), { B: 200 });
+  const p = t.paired;
+  assert.equal(p.n, 3);
+  assert.deepEqual(p.censored, ["CCC", "DDD"]);
+  assert.deepEqual(p.points.map((q) => [q.iso3, q.delta]), [["AAA", 12], ["BBB", 30], ["FFF", 5]]);
+  assert.ok(Math.abs(p.theilSen - 25 / (7 - Math.log10(5e5))) < 1e-9, `TS ${p.theilSen}`); // slopes 18, 19.2, 23.3
+  assert.equal(p.step, 12);
+  assert.equal(p.ge15, 1);
+  assert.ok(Math.abs(p.theilSenBig - 18) < 1e-9, "countries of 1M km² or more: AAA and BBB");
+  assert.deepEqual(p.ci90, bootstrapStat(p.points, (s) => theilSen(s.map((q) => [q.x, q.delta])), { B: 200 }));
+  // the pooled rows: OLS over the uncensored countries, by hand
+  const unc = [[6, 42], [7, 80], [Math.log10(2e6), 70], [5, 20], [Math.log10(5e5), 50]];
+  const mx = unc.reduce((a, q) => a + q[0], 0) / 5, my = unc.reduce((a, q) => a + q[1], 0) / 5;
+  const ols = unc.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / unc.reduce((a, q) => a + (q[0] - mx) ** 2, 0);
+  assert.ok(Math.abs(t.pooled.ols - ols) < 1e-9);
+  assert.equal(t.pooled.n, 5);
+  assert.deepEqual(t.pooled.censored, ["CCC"]);
+  assert.deepEqual(t.pooled.without80M.excluded, ["FFF"]);
+  assert.equal(t.pooled.without80M.n, 4);
+  const sp2 = olsSplit([[6, 42, 1], [7, 80, 1], [Math.log10(2e6), 70, 1], [5, 20, 0], [Math.log10(5e5), 50, 1]]);
+  assert.ok(Math.abs(t.pooled.split.slope - sp2.slope) < 1e-9 && Math.abs(t.pooled.split.step - sp2.step) < 1e-9);
+  assert.ok(Math.abs(t.pooled.theilSen731 - theilSen([[6, 42], [7, 80], [Math.log10(3e6), 731], [Math.log10(2e6), 70], [5, 20], [Math.log10(5e5), 50]])) < 1e-12);
+  // regions: false OLS: the split countries' one-pool values (DDD censored there)
+  const alt = [[6, 30], [7, 50], [Math.log10(3e6), 60], [5, 20], [Math.log10(5e5), 45]];
+  assert.ok(Math.abs(t.pooled.regionsFalse.ols - olsSlope(alt)) < 1e-9);
+  // without paired runs (v5): no paired values, the pooled rows still compute
+  const t5 = timingStats(L.map((x) => x.on), null, { B: 50 });
+  assert.equal(t5.paired.available, false);
+  assert.equal(t5.paired.n, 0);
+  assert.equal(t5.pooled.regionsFalse, null);
+  assert.ok(Math.abs(t5.pooled.ols - ols) < 1e-9);
+  // the holdout: F1, Last over regions of 100k+, 730 for one never overrun, runs without half-loss left out
+  const regPop = [5e6, 4e6, 9e5, 5e4, 5e4];
+  const G = { key: "GGG", iso3: "GGG", area: 3e6, pop: 1e7, split: true, regPop, half: [40, 30, 731, 731, 6],
+    over: [[10, 50, 200, -1, 30], [20, -1, 60, 25, 25], [15, 30, -1, -1, -1], [-1, -1, -1, -1, -1], [5, 6, 7, 8, 9]] };
+  const K = { key: "KKK", iso3: "KKK", area: 1.5e6, pop: 1e6, split: true, regPop: [6e5, 4e5], half: [15], over: [[10, 20]] };
+  const N = { key: "NNN", iso3: "NNN", area: 9e6, pop: 1e8, split: false, regPop: null, half: [50], over: null };
+  const h = holdoutStats([G, K, N]);
+  assert.deepEqual(h.H, [190, 710, 2]);
+  assert.deepEqual([h.median, h.n, h.ge120, h.censored, h.noOverrun], [190, 3, 2, 1, 1]);
+  assert.deepEqual(h.byCountry, { GGG: { median: 190, n: 3, never: 1, censored: 1, noOverrun: 1 } });
+  // the day-730 sentinel (final review): seed 2's region 1 is never overrun, so its Last is 730 and it counts as `never`;
+  // the median over the runs in which every region of 100k+ is overrun takes seeds 1 and 5 (190 and 2)
+  assert.deepEqual([h.never, h.neverBy], [1, { GGG: 1 }]);
+  assert.deepEqual(h.allOverrun, { median: 96, n: 2, ge120: 1 });
+  assert.equal(holdoutOne([20, -1, 60], [5e6, 4e6, 9e5], 1e7, 30).never, true);
+  assert.equal(holdoutOne([20, 40, 60], [5e6, 4e6, 9e5], 1e7, 30).never, false);
+  assert.equal(holdoutOne([20, 40, -1], [5e6, 4e6, 5e4], 1e7, 30).never, false, "a region under 100k people never sets the sentinel");
+  // people standing at F1 + 120: seed 1 day 130 → regions 2 and 3 (9e5 + 5e4); seed 2 day 140 → region 1; seed 5 none
+  assert.ok(Math.abs(h.standing120.median - 0.095) < 1e-12);
+  assert.deepEqual(holdoutStats([G, K]).H, h.H);
+  assert.deepEqual(holdoutStats([G], { needHalf: false }).H, [190, 710, 715, 2]);
+  assert.equal(holdoutStats([G], { needHalf: false }).median, 450);
+  assert.equal(holdoutStats([G, K], { minArea: 1e6 }).median, 100); // adds K's 10
+  assert.deepEqual(holdoutStats([G], { minRegionPop: 0 }).H, [720, 710, 4]);
+  // as played: an overrun after T counts as none, and its region stands until T
+  assert.deepEqual(holdoutOne([10, 50, 200], [5e6, 4e6, 9e5], 1e7, 40, { T: 100 }).H, 90);
+  assert.equal(holdoutOne([10, 50, 200], [5e6, 4e6, 9e5], 1e7, 120, { T: 100 }).skip, "censored");
+  assert.equal(holdoutOne([150, -1], [5e6, 5e6], 1e7, 40, { T: 100 }).skip, "noOverrun");
+  // the bootstrap: deterministic, mulberry32(1), 5th and 95th percentiles of the resampled statistic
+  const items = [3, 1, 4, 1, 5, 9, 2, 6], mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const got = bootstrapStat(items, mean, { B: 300 });
+  const rng = mulberry32(1), ms = [];
+  for (let b = 0; b < 300; b++) ms.push(mean(items.map(() => items[Math.floor(rng() * items.length)])));
+  ms.sort((x, y) => x - y);
+  assert.deepEqual(got, [q7(ms, 0.05), q7(ms, 0.95)]);
+});
+
+test("H-3 --baseline-v5: the pooled rows compute (OLS 8.0 and 9.4), the paired, holdout, world and data rows are n/a", async () => {
+  const res = await runRealism({ ...BASELINE_V5, seeds: 1, only: ["regions"] });
+  const byId = new Map(res.rows.map((r) => [r.id, r]));
+  // regions.origins (report, added at the final review) sits before regions.data; tools/regions-v5.json predates it
+  const want = REGION_ROWS.filter((id) => id.startsWith("regions."));
+  want.splice(want.indexOf("regions.data"), 0, "regions.origins");
+  assert.deepEqual(res.rows.map((r) => r.id), want);
+  const m = res.metrics.regions;
+  assert.deepEqual([m.splitBy, m.splitCount, m.countries, m.seeds], ["rule", 37, 157, 5]);
+  assert.deepEqual(m.available, { regions: false, paired: false, intl: false });
+  for (const id of ["timingOff", "timingOn", "timingStepOff", "timingStepOn", "holdout", "holdoutDetail", "world", "data"]) {
+    const r = byId.get(`regions.${id}`);
+    assert.match(r.display, /^n\/a/, id);
+    assert.equal(r.value, null, id);
+    assert.ok(r.status === null || r.status === "n/a", `${id}: ${r.status}`);
+  }
+  const c = passCount(res.rows);
+  assert.deepEqual([c.withTarget, c.na, c.pass + c.fail + c.warn], [4, 4, 0], "the targeted region rows are n/a on v5");
+  // pooled: the judge's v5 values (SPEC §12.0: 8.0 off, 9.4 on), and the row values are timingStats on the stored runs
+  const off = byId.get("regions.timingPooledOff"), on = byId.get("regions.timingPooledOn");
+  assert.ok(Math.abs(off.value - 8.0) < 0.05 && Math.abs(on.value - 9.4) < 0.05, `${off.value} ${on.value}`);
+  assert.equal(off.status, null);
+  assert.equal(off.value, Math.round(timingStats(m.runs.off, null).pooled.ols * 1000) / 1000);
+  assert.deepEqual([...m.timing.off.pooled.without80M.excluded].sort(), ["BGD", "DEU", "JPN", "NGA", "PAK", "PHL", "TUR", "VNM"]);
+  assert.match(off.display, /by the split rule/);
+  assert.match(byId.get("regions.timingDetail").display, /CHN \d+ · \d+; IND/);
+  assert.equal(m.runs.offPaired, null);
+  // regions.origins on v5: only the one-pool runs (which are v5's), no regions side, no shift value
+  const og = byId.get("regions.origins");
+  assert.equal(og.value, null);
+  assert.equal(og.status, null);
+  assert.deepEqual(Object.keys(m.origins.origins), ["CHN", "USA", "IND", "RUS"]);
+  for (const o of Object.values(m.origins.origins)) {
+    assert.equal(o.region, null);
+    for (const c of Object.values(o.presets)) { assert.equal(c.regions, null); assert.ok(c.onePool.contained >= 0 && c.onePool.fell <= 1); }
+  }
+  assert.match(og.display, /^CHN: Sha — \/ \d+·\d+/);
+  assert.ok(m.runs.off.every((r) => r.over === null && r.half.length === 5));
+  // H-7: TIMING_TARGET selects the targeted pair
+  const slope = TIMING_TARGET === "slope";
+  for (const id of ["timingOff", "timingOn"]) assert.equal(byId.get(`regions.${id}`).target, slope ? "≥ 15 d per tenfold area" : "report");
+  for (const id of ["timingStepOff", "timingStepOn"]) assert.equal(byId.get(`regions.${id}`).target, slope ? "report" : "≥ 15 days");
+  // the split rule names the 37 countries of SPEC §12.2.1 on the v5 data
+  const v5 = await loadEngine({ ...BASELINE_V5 }), si = splitInfo(v5.world);
+  const names = v5.world.countries.filter((_, i) => si.split[i]).map((x) => x.iso3).sort();
+  assert.deepEqual(names, ["AGO", "ARG", "AUS", "BGD", "BOL", "BRA", "CAN", "CHN", "COD", "COL", "DEU", "DZA", "EGY", "ETH", "IDN", "IND",
+    "IRN", "JPN", "KAZ", "LBY", "MEX", "MLI", "MNG", "MRT", "NER", "NGA", "PAK", "PER", "PHL", "RUS", "SAU", "SDN", "TCD", "TUR", "USA", "VNM", "ZAF"]);
+  assert.deepEqual(SPLIT_RULE, { areaKm2: 1e6, minPop: 1e6, pop: 8e7 });
+});
+
+test("H-6 tools/regions-v5.json: every default row, no held-out row, the baseline-v5 engine, readable under the guard", () => {
+  const p = resolve(root, "tools/regions-v5.json"), text = readFileSync(p, "utf8"), j = JSON.parse(text);
+  assert.ok(!/"heldOut"\s*:\s*true/.test(text), "no held-out row");
+  assert.equal(j.options.heldout, false);
+  assert.deepEqual(j.options.only, [...METRICS]);
+  assert.equal(j.engine.sim, BASELINE_V5.engine);
+  assert.equal(j.engine.simSha256, sha(readFileSync(resolve(root, BASELINE_V5.engine))), "measured on tools/baseline-v5/sim.js");
+  const ids = new Set(j.rows.map((r) => r.id));
+  for (const m of METRICS) assert.ok(j.rows.some((r) => r.metric === m), `rows for ${m}`);
+  for (const id of [...REGION_ROWS, ...TARGET_ROWS]) assert.ok(ids.has(id), id);
+  assert.ok(!j.rows.some((r) => r.id.startsWith("heldout.")));
+  const c = passCount(j.rows);
+  assert.deepEqual([c.withTarget, c.na], [34, 4], "34 rows with a target, the 4 package-4 ones n/a on v5");
+  const withTarget = j.rows.filter((r) => !r.hidden && r.status && !r.heldOut).map((r) => r.id).sort();
+  assert.deepEqual(withTarget, [...TARGET_ROWS].sort());
+  const r = spawnSync(process.execPath, [...GUARD, "-e", "require('fs').readFileSync('tools/regions-v5.json'); console.log('read')"], { cwd: root, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^read/);
+});
+
+test("H-8 tools/baseline-v6/ is the engine and ZDATA that tools/realism-v6.json and the ladder measured (SPEC §12.11 step 9)", async () => {
+  const j = JSON.parse(readFileSync(resolve(root, "tools/realism-v6.json"), "utf8")).engine;
+  assert.equal(sha(readFileSync(resolve(root, BASELINE_V6.engine))), j.simSha256, "tools/baseline-v6/sim.js");
+  const { zdataHash } = await import("../tools/zdata.mjs");
+  assert.equal(zdataHash(JSON.parse(readFileSync(resolve(root, BASELINE_V6.zdata), "utf8"))), j.zdataSha256, "tools/baseline-v6/zdata.json");
+  const lad = JSON.parse(readFileSync(resolve(root, "tools/heldout-ladder.json"), "utf8"));
+  assert.deepEqual([lad.frozen.simSha256, lad.frozen.zdataSha256], [j.simSha256, j.zdataSha256], "the ladder measured the same engine");
+});
+
+test("H-7 the origin rule: ORIGIN_UNITS, resolution through data/regions.json and world.rId, and the instrument's seed", async (t) => {
+  assert.deepEqual(ORIGIN_UNITS, { covid: "CHN-1807", h1n1: "MEX-2734", sars: "CHN-1180" });
+  assert.ok(Object.isFrozen(ORIGIN_UNITS));
+  assert.ok(["slope", "step"].includes(TIMING_TARGET));
+  // a hand-made world: CHN split into 3 regions, LUX one pool
+  const world = { n: 2, nR: 4, rFirst: Int32Array.from([0, 3, 4]), rId: ["CHN-1", "CHN-2", "CHN-3", "LUX-1"],
+    rName: ["Henan", "Central", "Guangdong", "Luxembourg"] };
+  const mk = (regions) => ({ world, idxOfIso: (iso) => ({ CHN: 0, LUX: 1 })[iso] ?? -1, origins: new Map(), warnings: [], regionsFile: regions });
+  const file = { regions: [{ id: "CHN-1", iso3: "CHN", units: ["CHN-1", "CHN-9"] }, { id: "CHN-2", iso3: "CHN", units: ["CHN-2", "CHN-1807"] },
+    { id: "CHN-3", iso3: "CHN", units: ["CHN-3", "CHN-1180"] }] };
+  let ctx = mk(file);
+  assert.deepEqual(originRegion(ctx, "CHN", ORIGIN_UNITS.covid), { iso3: "CHN", unit: "CHN-1807", region: 1, r: 1, name: "Central", status: "the region holding CHN-1807" });
+  assert.equal(originRegion(ctx, "CHN", ORIGIN_UNITS.sars).region, 2);
+  assert.deepEqual([originRegion(ctx, "CHN", null).region, originRegion(ctx, "CHN", null).r], [0, 0], "no documented unit: region 0");
+  assert.equal(originRegion(ctx, "CHN", ORIGIN_UNITS.covid, { regions: false }).r, -1, "regions off: the country is seeded");
+  assert.equal(originRegion(ctx, "LUX", null).r, -1, "a one-pool country is seeded as before");
+  assert.deepEqual(ctx.warnings, []);
+  assert.equal(originRegion(ctx, "CHN", "CHN-0000").region, 0);
+  assert.match(ctx.warnings[0], /unresolved/);
+  ctx = mk(null);
+  assert.match(originRegion(ctx, "CHN", ORIGIN_UNITS.covid).status, /^unresolved/, "no data/regions.json: region 0, with a warning");
+  // on an engine without regions every origin seeds the country
+  const v5 = context(await loadEngine({ ...BASELINE_V5 }));
+  assert.equal(originRegion(v5, "CHN", ORIGIN_UNITS.covid).r, -1);
+  // the current engine and data, once they have regions (SPEC §12.11 steps 2-3)
+  const eng = await loadEngine({});
+  const dataP = resolve(root, REGIONS_FILE);
+  if (!(eng.world.nR > 0) || !existsSync(dataP)) { t.diagnostic("the current engine has no regions yet: the real-data origin check is skipped"); return; }
+  const cur = context(eng), { ZSim } = eng;
+  const data = JSON.parse(readFileSync(dataP, "utf8"));
+  for (const [name, iso] of [["covid", "CHN"], ["h1n1", "MEX"], ["sars", "CHN"]]) {
+    const rows = data.regions.filter((x) => x.iso3 === iso && x.units.includes(ORIGIN_UNITS[name]));
+    assert.equal(rows.length, 1, `${ORIGIN_UNITS[name]} in exactly one region`);
+    const o = originRegion(cur, iso, ORIGIN_UNITS[name]);
+    assert.equal(String(eng.world.rId[o.r]), String(rows[0].id), name);
+    assert.equal(o.region, o.r - eng.world.rFirst[eng.world.indexOf(cur.isoKey.get(iso))]);
+    // the instrument's seed lands in that region; with regions off, in the country
+    const sim = ZSim.createSim(eng.world, { ...ZSim.DEFAULT_PARAMS, ...EPI_STRAIN, responses: false, travelPolicy: 0, maxDays: 450 }, 1, { history: false });
+    sim.seedOutbreak(cur.isoKey.get(iso), 20, { region: o.region });
+    assert.equal(sim.rstate.E1[o.r], 20, `${name}: 20 bitten in ${o.name}`);
+  }
+  const res = await runRealism({ seeds: 1, only: ["h1n1"] });
+  const og = res.instrumentOrigins.find((x) => x.unit === ORIGIN_UNITS.h1n1);
+  assert.equal(og.status, `the region holding ${ORIGIN_UNITS.h1n1}`);
+  const off = await runRealism({ seeds: 1, only: ["h1n1"], instrumentExtra: { regions: false } });
+  assert.equal(off.instrumentOrigins.find((x) => x.unit === ORIGIN_UNITS.h1n1).status, "regions off");
 });

@@ -1,0 +1,812 @@
+{
+ "about": "Hand-made input of the region pipeline (SPEC §12.2.2 rule 9), read by tools/regions/build.py. Geographic and administrative only: written before the first harness run on the package-4 engine, frozen with data/regions.json, and never changed because of a harness result. join: units that must share a region (merged before rule 8's grouping); pin: units that group only with pinned units (as rule C3); names: the display name of every region of more than one unit, keyed by its anchor unit (the most populous; the region's id). Units are Natural Earth 10m admin-1 v5.1.1 adm1_code values.",
+ "join": [
+  {
+   "units": [
+    "PHL-5543",
+    "PHL-5549",
+    "PHL-5545",
+    "PHL-5556",
+    "PHL-5555",
+    "PHL-5554",
+    "PHL-5544",
+    "PHL-5557",
+    "PHL-5546",
+    "PHL-5547",
+    "PHL-5558",
+    "PHL-5550",
+    "PHL-5552",
+    "PHL-5553",
+    "PHL-5559",
+    "PHL-5542",
+    "PHL-5551"
+   ],
+   "reason": "Metro Manila: the 17 cities and municipality of the National Capital Region (NE region 'National Capital Region'), one administrative region and one metropolitan area, which rule C2 would otherwise split between neighbouring provinces"
+  },
+  {
+   "units": [
+    "EGY-1533",
+    "EGY-1544",
+    "EGY-1534"
+   ],
+   "reason": "Greater Cairo: Cairo, Giza and Qalyubia governorates form one metropolitan area on both banks of the Nile"
+  },
+  {
+   "units": [
+    "IRN-3216",
+    "IRN-5490"
+   ],
+   "reason": "Tehran and Alborz: Alborz was split from Tehran province in 2010, and Karaj is part of the Tehran metropolitan area"
+  },
+  {
+   "units": [
+    "IDN-1227",
+    "IDN-1223",
+    "IDN-1226"
+   ],
+   "reason": "Greater Jakarta (Jabodetabek): the metropolitan area spans Jakarta and the neighbouring parts of West Java (Bogor, Depok, Bekasi) and Banten (Tangerang), where its airport, Soekarno-Hatta, lies"
+  },
+  {
+   "units": [
+    "MNG-3331",
+    "MNG-3329"
+   ],
+   "reason": "Ulaanbaatar and Töv: the capital is an enclave of Töv aimag, which holds the capital's airport (Chinggis Khaan International)"
+  }
+ ],
+ "pin": [],
+ "names": {
+  "AGO-1876": {
+   "name": "Northern Angola",
+   "reason": "Malanje, Uíge, Zaire, Cuanza Norte and Bengo"
+  },
+  "AGO-1879": {
+   "name": "Central Highlands and Lunda",
+   "reason": "Huambo, Bié, Cuanza Sul and the two Lunda provinces"
+  },
+  "AGO-1891": {
+   "name": "Southern Angola",
+   "reason": "Huíla, Benguela, Namibe, Cunene, Cuando Cubango and Moxico"
+  },
+  "ARG-1275": {
+   "name": "Cuyo",
+   "reason": "Mendoza, San Juan, San Luis, La Rioja and La Pampa"
+  },
+  "ARG-1295": {
+   "name": "Buenos Aires",
+   "reason": "the city and the province of Buenos Aires"
+  },
+  "ARG-1297": {
+   "name": "Patagonia",
+   "reason": "Río Negro, Neuquén, Chubut, Santa Cruz and Tierra del Fuego"
+  },
+  "ARG-1299": {
+   "name": "Córdoba and Santa Fe",
+   "reason": "Córdoba and Santa Fe provinces"
+  },
+  "ARG-1303": {
+   "name": "Salta, Jujuy and the Chaco",
+   "reason": "Salta, Jujuy, Chaco and Formosa"
+  },
+  "ARG-1305": {
+   "name": "Northwest",
+   "reason": "Tucumán, Santiago del Estero and Catamarca"
+  },
+  "ARG-1309": {
+   "name": "Mesopotamia",
+   "reason": "Entre Ríos, Corrientes and Misiones, the Argentine Mesopotamia"
+  },
+  "AUS-2654": {
+   "name": "New South Wales and the ACT",
+   "reason": "New South Wales, the Australian Capital Territory, Jervis Bay and Lord Howe Island"
+  },
+  "AUS-2660": {
+   "name": "Tasmania",
+   "reason": "Tasmania and Macquarie Island"
+  },
+  "BGD-2432": {
+   "name": "Khulna and Barisal",
+   "reason": "Khulna and Barisal divisions"
+  },
+  "BGD-2476": {
+   "name": "Chattogram and Sylhet",
+   "reason": "Chattogram and Sylhet divisions"
+  },
+  "BOL-1291": {
+   "name": "Cochabamba, Chuquisaca and Tarija",
+   "reason": "Cochabamba, Chuquisaca and Tarija"
+  },
+  "BOL-1936": {
+   "name": "La Paz, Beni and Pando",
+   "reason": "La Paz, Beni and Pando"
+  },
+  "BOL-1939": {
+   "name": "Potosí and Oruro",
+   "reason": "Potosí and Oruro"
+  },
+  "BRA-1294": {
+   "name": "Brasília, Goiás and Mato Grosso do Sul",
+   "reason": "the Federal District, Goiás and Mato Grosso do Sul"
+  },
+  "BRA-1313": {
+   "name": "Pernambuco, Alagoas and Sergipe",
+   "reason": "Pernambuco, Alagoas and Sergipe"
+  },
+  "BRA-592": {
+   "name": "Amazonas and Roraima",
+   "reason": "Amazonas and Roraima"
+  },
+  "BRA-593": {
+   "name": "Maranhão, Piauí and Tocantins",
+   "reason": "Maranhão, Piauí and Tocantins"
+  },
+  "BRA-594": {
+   "name": "Pará and Amapá",
+   "reason": "Pará and Amapá"
+  },
+  "BRA-602": {
+   "name": "Mato Grosso, Rondônia and Acre",
+   "reason": "Mato Grosso, Rondônia and Acre"
+  },
+  "BRA-613": {
+   "name": "Paraná and Santa Catarina",
+   "reason": "Paraná and Santa Catarina"
+  },
+  "BRA-621": {
+   "name": "Ceará, Paraíba and Rio Grande do Norte",
+   "reason": "Ceará, Paraíba and Rio Grande do Norte"
+  },
+  "BRA-627": {
+   "name": "Rio de Janeiro and Espírito Santo",
+   "reason": "Rio de Janeiro and Espírito Santo"
+  },
+  "CAN-684": {
+   "name": "New Brunswick and PEI",
+   "reason": "New Brunswick and Prince Edward Island (PEI, the usual short form)"
+  },
+  "CHN-1152": {
+   "name": "Guangxi, Guizhou and Chongqing",
+   "reason": "Guangxi, Guizhou and Chongqing"
+  },
+  "CHN-1179": {
+   "name": "Hubei and Anhui",
+   "reason": "Hubei and Anhui"
+  },
+  "CHN-1180": {
+   "name": "Guangdong and Hainan",
+   "reason": "Guangdong, Hainan and the Paracel Islands unit"
+  },
+  "CHN-1804": {
+   "name": "Shaanxi and Ningxia",
+   "reason": "Shaanxi and Ningxia"
+  },
+  "CHN-1811": {
+   "name": "Beijing, Tianjin and Hebei",
+   "reason": "Beijing, Tianjin and Hebei"
+  },
+  "CHN-1812": {
+   "name": "Henan and Shanxi",
+   "reason": "Henan and Shanxi"
+  },
+  "CHN-1813": {
+   "name": "Liaoning and Jilin",
+   "reason": "Liaoning and Jilin"
+  },
+  "CHN-1817": {
+   "name": "Fujian and Jiangxi",
+   "reason": "Fujian and Jiangxi"
+  },
+  "CHN-1820": {
+   "name": "Shanghai and Zhejiang",
+   "reason": "Shanghai and Zhejiang"
+  },
+  "COD-1884": {
+   "name": "Kinshasa and Kongo Central",
+   "reason": "Kinshasa and Kongo Central (NE: Bas-Congo)"
+  },
+  "COD-1898": {
+   "name": "Kivu and Maniema",
+   "reason": "North Kivu, South Kivu and Maniema"
+  },
+  "COL-1314": {
+   "name": "Antioquia and the Northeast",
+   "reason": "Antioquia, Boyacá, Norte de Santander and Arauca"
+  },
+  "COL-1399": {
+   "name": "Bogotá and the Llanos",
+   "reason": "Bogotá, Cundinamarca, Meta, Casanare and Vichada"
+  },
+  "COL-1402": {
+   "name": "Tolima, Huila and the Amazon",
+   "reason": "Tolima, Huila, Caquetá, Guaviare, Guainía and Vaupés"
+  },
+  "COL-1408": {
+   "name": "Valle del Cauca and the Pacific",
+   "reason": "Valle del Cauca, Cauca, Nariño, Chocó, the coffee departments, Putumayo, Amazonas and the San Andrés islands"
+  },
+  "COL-1412": {
+   "name": "Caribbean and Santander",
+   "reason": "the Caribbean departments and Santander"
+  },
+  "DEU-1573": {
+   "name": "Southwest",
+   "reason": "Baden-Württemberg, Hesse, Rhineland-Palatinate and Saarland"
+  },
+  "DEU-1576": {
+   "name": "Lower Saxony and Central Germany",
+   "reason": "Lower Saxony, Bremen, Saxony-Anhalt, Thuringia and Saxony"
+  },
+  "DEU-1599": {
+   "name": "Berlin and the North",
+   "reason": "Berlin, Brandenburg, Hamburg, Schleswig-Holstein and Mecklenburg-Vorpommern"
+  },
+  "DZA-2147": {
+   "name": "Tlemcen and the Southwest",
+   "reason": "Tlemcen, Naama, El Bayadh, Laghouat, Béchar and Tindouf"
+  },
+  "DZA-2195": {
+   "name": "Algiers and Kabylie",
+   "reason": "Algiers, Tipasa, Boumerdès, Tizi Ouzou, Béjaïa, Sétif and Aïn Defla"
+  },
+  "DZA-2209": {
+   "name": "Oran and the Northwest",
+   "reason": "Oran, Blida and the provinces of the western Tell"
+  },
+  "DZA-2212": {
+   "name": "Djelfa and the Eastern Sahara",
+   "reason": "Djelfa, El Oued, Ouargla, Ghardaïa, Tébessa, Khenchela and Illizi"
+  },
+  "DZA-2216": {
+   "name": "Constantine and the Northeast",
+   "reason": "Constantine, Batna, Annaba and the provinces of the eastern Tell"
+  },
+  "EGY-1537": {
+   "name": "Eastern Delta and Sinai",
+   "reason": "Dakahlia, Gharbia, Kafr el-Sheikh and Damietta, the Suez Canal governorates and Sinai"
+  },
+  "EGY-1541": {
+   "name": "Alexandria and the West",
+   "reason": "Alexandria, Beheira and Matrouh"
+  },
+  "EGY-1544": {
+   "name": "Greater Cairo",
+   "reason": "Cairo, Giza and Qalyubia, with Sharqia and Monufia"
+  },
+  "EGY-1545": {
+   "name": "Minya and Faiyum",
+   "reason": "Minya, Beni Suef and Faiyum"
+  },
+  "EGY-1549": {
+   "name": "Asyut and the New Valley",
+   "reason": "Asyut and New Valley"
+  },
+  "EGY-1551": {
+   "name": "Upper Egypt",
+   "reason": "Sohag, Qena, Luxor, Aswan and the Red Sea governorate"
+  },
+  "ETH-3109": {
+   "name": "Amhara and Benishangul-Gumuz",
+   "reason": "Amhara and Benishangul-Gumuz"
+  },
+  "ETH-3129": {
+   "name": "Southern Nations and Gambela",
+   "reason": "Southern Nations, Nationalities and Peoples, and Gambela"
+  },
+  "ETH-3131": {
+   "name": "Oromia and Addis Ababa",
+   "reason": "Oromia, Addis Ababa and Harari"
+  },
+  "ETH-3134": {
+   "name": "Somali and Dire Dawa",
+   "reason": "Somali region and Dire Dawa"
+  },
+  "IDN-1185": {
+   "name": "Kalimantan",
+   "reason": "East, South and Central Kalimantan"
+  },
+  "IDN-1223": {
+   "name": "Jakarta, West Java and Banten",
+   "reason": "Jakarta, West Java and Banten (Greater Jakarta, joined)"
+  },
+  "IDN-1224": {
+   "name": "Central Java",
+   "reason": "Central Java and Yogyakarta"
+  },
+  "IDN-1229": {
+   "name": "Southern Sumatra",
+   "reason": "Lampung, South and West Sumatra, Jambi, Bengkulu and Bangka Belitung"
+  },
+  "IDN-1235": {
+   "name": "Bali, Nusa Tenggara and Maluku",
+   "reason": "Bali, West and East Nusa Tenggara, Maluku, North Maluku and West Papua"
+  },
+  "IDN-1236": {
+   "name": "Sulawesi",
+   "reason": "the six provinces of Sulawesi"
+  },
+  "IDN-381": {
+   "name": "Northern Sumatra and West Kalimantan",
+   "reason": "North Sumatra, Aceh, Riau, the Riau Islands and West Kalimantan"
+  },
+  "IND-20011": {
+   "name": "Telangana and Chhattisgarh",
+   "reason": "Telangana and Chhattisgarh"
+  },
+  "IND-2444": {
+   "name": "Odisha and Jharkhand",
+   "reason": "Odisha and Jharkhand"
+  },
+  "IND-2446": {
+   "name": "Karnataka and Goa",
+   "reason": "Karnataka and Goa"
+  },
+  "IND-2477": {
+   "name": "Northeast India",
+   "reason": "Assam, Meghalaya, Tripura, Manipur, Nagaland and Mizoram, with the Andaman and Nicobar Islands (rule C1: the nearest region)"
+  },
+  "IND-3249": {
+   "name": "Delhi and the Northwest",
+   "reason": "Delhi, Punjab, Haryana, Chandigarh, Himachal Pradesh, Uttarakhand and Jammu and Kashmir"
+  },
+  "IND-3263": {
+   "name": "Southern India",
+   "reason": "Tamil Nadu, Andhra Pradesh, Kerala, Puducherry and Lakshadweep"
+  },
+  "IND-3264": {
+   "name": "Gujarat",
+   "reason": "Gujarat with Dadra and Nagar Haveli and Daman and Diu"
+  },
+  "IRN-3212": {
+   "name": "Fars and Kerman",
+   "reason": "Fars and Kerman"
+  },
+  "IRN-3216": {
+   "name": "Tehran",
+   "reason": "Tehran and Alborz provinces"
+  },
+  "IRN-3219": {
+   "name": "Isfahan and Khuzestan",
+   "reason": "Isfahan and Khuzestan"
+  },
+  "IRN-3231": {
+   "name": "Central Iran",
+   "reason": "Markazi, Qom, Semnan, Yazd and South Khorasan"
+  },
+  "IRN-3238": {
+   "name": "Caspian and the West",
+   "reason": "Gilan, Mazandaran, Golestan and North Khorasan on the Caspian side, the two Azerbaijans, Ardabil, Zanjan and Qazvin, and Kurdistan, Kermanshah, Hamadan, Lorestan and Ilam in the Zagros"
+  },
+  "IRN-3247": {
+   "name": "Gulf Coast and Baluchestan",
+   "reason": "Sistan and Baluchestan, Hormozgan, Bushehr, Chaharmahal and Bakhtiari, and Kohgiluyeh and Boyer-Ahmad"
+  },
+  "JPN-1829": {
+   "name": "Kyushu, Chugoku and Shikoku",
+   "reason": "Kyushu and Okinawa, Chugoku and Shikoku"
+  },
+  "JPN-1840": {
+   "name": "Chūbu",
+   "reason": "Aichi and the other prefectures of the Chūbu region"
+  },
+  "JPN-1847": {
+   "name": "Tōhoku and Hokkaidō",
+   "reason": "Hokkaidō and the six prefectures of Tōhoku"
+  },
+  "JPN-1852": {
+   "name": "Kansai",
+   "reason": "Ōsaka, Kyōto, Hyōgo, Nara, Wakayama, Shiga and Mie"
+  },
+  "JPN-1860": {
+   "name": "Kantō",
+   "reason": "Tokyo and the six other prefectures of the Kantō region"
+  },
+  "KAZ-3195": {
+   "name": "Aktobe and Kyzylorda",
+   "reason": "Aktobe and Kyzylorda regions and the Baikonur lease"
+  },
+  "KAZ-3196": {
+   "name": "Northern Kazakhstan",
+   "reason": "Kostanay, Pavlodar and North Kazakhstan regions"
+  },
+  "KAZ-3203": {
+   "name": "Astana and Karaganda",
+   "reason": "Karaganda and Akmola regions and the capital, Astana (NE: Nur-Sultan)"
+  },
+  "KAZ-3207": {
+   "name": "Almaty",
+   "reason": "Almaty city and Almaty region"
+  },
+  "KAZ-3236": {
+   "name": "Western Kazakhstan",
+   "reason": "Mangystau, Atyrau and West Kazakhstan regions"
+  },
+  "KAZ-3251": {
+   "name": "South Kazakhstan",
+   "reason": "Turkistan and Jambyl regions"
+  },
+  "LBY-2971": {
+   "name": "Fezzan",
+   "reason": "Sabha, Murzuq, Ash Shati, Wadi al Hayaa and Ghat"
+  },
+  "LBY-2975": {
+   "name": "Western Libya",
+   "reason": "Zawiya, Jafara, Nuqat al Khams, Misrata, Mizdah and Ghadames"
+  },
+  "LBY-2978": {
+   "name": "Tripoli",
+   "reason": "Tripoli and Murqub"
+  },
+  "LBY-2983": {
+   "name": "Sirte and Kufra",
+   "reason": "Sirte, Ajdabiya, Jufra and Kufra"
+  },
+  "LBY-2984": {
+   "name": "Cyrenaica",
+   "reason": "Benghazi, Marj, Jabal al Akhdar, Al Qubbah and Butnan"
+  },
+  "MEX-2706": {
+   "name": "Northwest",
+   "reason": "Baja California, Baja California Sur and Sonora"
+  },
+  "MEX-2708": {
+   "name": "North Central",
+   "reason": "Coahuila, San Luis Potosí, Zacatecas and Aguascalientes"
+  },
+  "MEX-2711": {
+   "name": "Sinaloa and Durango",
+   "reason": "Sinaloa, Durango and Nayarit"
+  },
+  "MEX-2719": {
+   "name": "Jalisco and the Bajío",
+   "reason": "Jalisco, Guanajuato, Querétaro, Hidalgo and Tlaxcala"
+  },
+  "MEX-2724": {
+   "name": "Southern Mexico",
+   "reason": "Puebla, Michoacán, Oaxaca, Guerrero, Morelos and Colima"
+  },
+  "MEX-2731": {
+   "name": "Valley of Mexico",
+   "reason": "Mexico City and the State of Mexico"
+  },
+  "MEX-2734": {
+   "name": "Gulf and Southeast",
+   "reason": "Veracruz, Tamaulipas, Nuevo León, Tabasco, Chiapas and the Yucatán Peninsula"
+  },
+  "MLI-2688": {
+   "name": "Northern Mali",
+   "reason": "Tombouctou, Gao and Kidal"
+  },
+  "MLI-2794": {
+   "name": "Sikasso",
+   "reason": "single unit; NE v5.1.1 name_en reads 'Wassoulou', a historical area, while the unit is the Sikasso administrative region (NE name 'Sikasso')"
+  },
+  "MLI-2810": {
+   "name": "Ségou and Mopti",
+   "reason": "Ségou and Mopti"
+  },
+  "MLI-4860": {
+   "name": "Bamako and Koulikoro",
+   "reason": "Bamako and Koulikoro"
+  },
+  "MNG-3208": {
+   "name": "Western Mongolia",
+   "reason": "Bayan-Ölgii, Khovd, Uvs and Govi-Altai"
+  },
+  "MNG-3298": {
+   "name": "Gobi and Khangai",
+   "reason": "Ömnögovi, Bayankhongor, Arkhangai and Zavkhan"
+  },
+  "MNG-3321": {
+   "name": "Northern Mongolia",
+   "reason": "Khövsgöl, Bulgan, Selenge, Orkhon and Darkhan-Uul"
+  },
+  "MNG-3327": {
+   "name": "Eastern Mongolia",
+   "reason": "Dornod, Khentii, Sükhbaatar, Dornogovi, Dundgovi and Övörkhangai"
+  },
+  "MNG-3331": {
+   "name": "Ulaanbaatar and Töv",
+   "reason": "Ulaanbaatar with Töv (joined) and Govisümber"
+  },
+  "MRT-2785": {
+   "name": "Northern Mauritania",
+   "reason": "Dakhlet Nouadhibou, Inchiri, Adrar and Tiris Zemmour"
+  },
+  "MRT-2787": {
+   "name": "Nouakchott and Trarza",
+   "reason": "Nouakchott and Trarza"
+  },
+  "MRT-2791": {
+   "name": "Senegal Valley and Tagant",
+   "reason": "Gorgol, Brakna and Guidimaka on the Senegal river, and Tagant"
+  },
+  "MRT-2796": {
+   "name": "Hodh and Assaba",
+   "reason": "Hodh Ech Chargui, Hodh El Gharbi and Assaba"
+  },
+  "NER-4859": {
+   "name": "Niamey and the West",
+   "reason": "Niamey, Tillabéri and Dosso"
+  },
+  "NER-92": {
+   "name": "Zinder and Diffa",
+   "reason": "Zinder and Diffa"
+  },
+  "NGA-2844": {
+   "name": "Niger Delta and Anambra",
+   "reason": "Rivers, Akwa Ibom, Cross River, Anambra and Enugu"
+  },
+  "NGA-2846": {
+   "name": "Middle Belt and Southeast",
+   "reason": "Benue, Plateau, Nasarawa, the Federal Capital Territory, Taraba, Adamawa and Gombe, with Imo, Abia and Ebonyi"
+  },
+  "NGA-2850": {
+   "name": "Lagos and the Southwest",
+   "reason": "Lagos, Ogun, Osun, Ondo, Ekiti, Edo, Delta and Bayelsa"
+  },
+  "NGA-2856": {
+   "name": "Oyo, Kwara and Kogi",
+   "reason": "Oyo, Kwara and Kogi"
+  },
+  "NGA-2858": {
+   "name": "Northeast",
+   "reason": "Bauchi, Borno and Yobe"
+  },
+  "NGA-2869": {
+   "name": "Kano and Kaduna",
+   "reason": "Kano, Kaduna, Niger and Kebbi"
+  },
+  "NGA-2870": {
+   "name": "Katsina and Sokoto",
+   "reason": "Katsina, Jigawa, Sokoto and Zamfara"
+  },
+  "PAK-1111": {
+   "name": "Gilgit-Baltistan",
+   "reason": "Gilgit-Baltistan, with the Siachen Glacier unit as the engine's 110m map places it"
+  },
+  "PAK-1113": {
+   "name": "Punjab and Islamabad",
+   "reason": "Punjab and the Islamabad Capital Territory"
+  },
+  "PER-571": {
+   "name": "Cusco and the Southeast",
+   "reason": "Cusco, Apurímac, Ayacucho, Madre de Dios and Ucayali"
+  },
+  "PER-580": {
+   "name": "Northern Peru",
+   "reason": "La Libertad, Piura, Lambayeque, Cajamarca, Tumbes, Amazonas, San Martín, Huánuco and Pasco"
+  },
+  "PER-587": {
+   "name": "Lima and Callao",
+   "reason": "Lima Province (the capital) and Callao"
+  },
+  "PER-590": {
+   "name": "Central and Southern Peru",
+   "reason": "Junín, Áncash, Lima region, Ica, Huancavelica, Arequipa, Puno, Moquegua and Tacna"
+  },
+  "PHL-2514": {
+   "name": "Visayas, Mindoro and Palawan",
+   "reason": "the Central and Western Visayas, Mindoro, Romblon and Palawan"
+  },
+  "PHL-2538": {
+   "name": "Mindanao, Bicol and Eastern Visayas",
+   "reason": "Mindanao and the Sulu archipelago, Samar and Leyte, and the Bicol provinces"
+  },
+  "PHL-2562": {
+   "name": "Northern Luzon",
+   "reason": "Ilocos, the Cordillera, Cagayan Valley and northern Central Luzon"
+  },
+  "PHL-2565": {
+   "name": "Greater Manila",
+   "reason": "Metro Manila with Bulacan, Pampanga, Bataan, Rizal, Laguna, Cavite, Batangas, Quezon, Camarines Norte and Marinduque"
+  },
+  "RUS-2337": {
+   "name": "Saint Petersburg and the North-West",
+   "reason": "Saint Petersburg, Leningrad, Pskov, Novgorod, Vologda, Kirov and Udmurtia"
+  },
+  "RUS-2354": {
+   "name": "European North",
+   "reason": "Arkhangelsk, Murmansk, Karelia, Komi and the Nenets okrug"
+  },
+  "RUS-2365": {
+   "name": "Moscow",
+   "reason": "Moscow city and Moscow oblast"
+  },
+  "RUS-2369": {
+   "name": "Lower Volga",
+   "reason": "Volgograd, Saratov, Penza, Ulyanovsk, Astrakhan and Kalmykia"
+  },
+  "RUS-2371": {
+   "name": "Krasnodar and Rostov",
+   "reason": "Krasnodar Krai, Rostov and Adygea, with Crimea and Sevastopol as Natural Earth v5.1.1 and the engine's 110m map place them"
+  },
+  "RUS-2377": {
+   "name": "Central Russia",
+   "reason": "the oblasts of the Central Federal District around Moscow"
+  },
+  "RUS-2386": {
+   "name": "Urals",
+   "reason": "Sverdlovsk, Chelyabinsk, Perm, Bashkortostan, Orenburg and Kurgan"
+  },
+  "RUS-2394": {
+   "name": "Middle Volga",
+   "reason": "Tatarstan, Samara, Nizhny Novgorod, Chuvashia, Mordovia and Mari El"
+  },
+  "RUS-2397": {
+   "name": "Tyumen and Omsk",
+   "reason": "Tyumen, Omsk and the Khanty-Mansi and Yamalo-Nenets okrugs"
+  },
+  "RUS-2403": {
+   "name": "Western Siberia",
+   "reason": "Novosibirsk, Kemerovo, Tomsk and Altai Krai"
+  },
+  "RUS-2417": {
+   "name": "North Caucasus",
+   "reason": "Dagestan, Stavropol and the republics of the North Caucasus"
+  },
+  "RUS-2602": {
+   "name": "Eastern Siberia",
+   "reason": "Irkutsk, Buryatia, Khakassia, Tuva and the Altai Republic"
+  },
+  "RUS-2611": {
+   "name": "Far East",
+   "reason": "Primorsky and Khabarovsk krais, Amur, Zabaykalsky Krai and the Jewish Autonomous Oblast"
+  },
+  "RUS-2616": {
+   "name": "Sakhalin and Kamchatka",
+   "reason": "Sakhalin, Kamchatka, Magadan and Chukotka"
+  },
+  "SAU-1098": {
+   "name": "Eastern Province",
+   "reason": "single unit; NE name_en 'Eastern' is the short form of the Eastern Province (NE name_alt 'Eastern Province')"
+  },
+  "SAU-845": {
+   "name": "Madinah and Tabuk",
+   "reason": "Al Madinah and Tabuk"
+  },
+  "SAU-846": {
+   "name": "Qassim and the North",
+   "reason": "Al-Qassim, Ha'il, Al-Jowf and the Northern Borders"
+  },
+  "SAU-886": {
+   "name": "Southwest",
+   "reason": "'Asir, Jazan, Najran and Al-Baha"
+  },
+  "SDN-149": {
+   "name": "Eastern Sudan",
+   "reason": "Red Sea, Kassala, Al Qadarif and River Nile"
+  },
+  "SDN-5856": {
+   "name": "South and East Darfur",
+   "reason": "South Darfur and East Darfur"
+  },
+  "SDN-874": {
+   "name": "Khartoum and the North",
+   "reason": "Khartoum and Northern state"
+  },
+  "SDN-875": {
+   "name": "Central Sudan",
+   "reason": "Al Jazirah, White Nile, Sennar and Blue Nile"
+  },
+  "SDN-881": {
+   "name": "North, West and Central Darfur",
+   "reason": "North Darfur, West Darfur and Central Darfur"
+  },
+  "SDN-883": {
+   "name": "Kordofan",
+   "reason": "North Kordofan and South Kordofan"
+  },
+  "TCD-1464": {
+   "name": "Kanem and Lake Chad",
+   "reason": "Hadjer-Lamis, Batha, Lac, Kanem and Bahr el Gazel"
+  },
+  "TCD-1473": {
+   "name": "Eastern Chad",
+   "reason": "Ouaddaï, Wadi Fira and Ennedi"
+  },
+  "TCD-1485": {
+   "name": "Southern Chad",
+   "reason": "Logone Oriental, Mandoul, Tandjilé, Moyen-Chari, Guéra, Sila and Salamat"
+  },
+  "TCD-5577": {
+   "name": "Borkou and Tibesti",
+   "reason": "Borkou and Tibesti"
+  },
+  "TCD-5580": {
+   "name": "N'Djamena and the Southwest",
+   "reason": "N'Djamena, Chari-Baguirmi, Logone Occidental and the two Mayo-Kebbi provinces"
+  },
+  "TUR-2265": {
+   "name": "Marmara",
+   "reason": "Istanbul and the provinces around the Sea of Marmara, with Manisa, Kütahya and Uşak"
+  },
+  "TUR-2271": {
+   "name": "Central Anatolia and the Mediterranean",
+   "reason": "Konya, Kayseri and Central Anatolia, Antalya, Mersin and Adana, with the western Black Sea provinces Kastamonu, Sinop, Bartın and Karabük"
+  },
+  "TUR-3008": {
+   "name": "Ankara and the Aegean",
+   "reason": "Ankara, İzmir and the inland and coastal Aegean provinces, with Bolu, Düzce and Zonguldak"
+  },
+  "TUR-3016": {
+   "name": "Gaziantep and the Black Sea",
+   "reason": "Gaziantep, Hatay, Diyarbakır, Malatya and Sivas, with Samsun and the central Black Sea coast"
+  },
+  "TUR-3017": {
+   "name": "Eastern Anatolia",
+   "reason": "Şanlıurfa, Van, Erzurum and the eastern provinces, with Trabzon and Rize"
+  },
+  "USA-3514": {
+   "name": "Upper Midwest",
+   "reason": "Minnesota and the Dakotas"
+  },
+  "USA-3519": {
+   "name": "Northwest",
+   "reason": "Washington, Oregon, Idaho, Montana and Wyoming"
+  },
+  "USA-3520": {
+   "name": "Southwest",
+   "reason": "Arizona, Utah and Nevada"
+  },
+  "USA-3522": {
+   "name": "Colorado and New Mexico",
+   "reason": "Colorado and New Mexico"
+  },
+  "USA-3531": {
+   "name": "Central Plains",
+   "reason": "Missouri, Iowa, Kansas and Nebraska"
+  },
+  "USA-3536": {
+   "name": "South Central",
+   "reason": "Texas, Louisiana, Oklahoma and Arkansas, the Census West South Central division"
+  },
+  "USA-3543": {
+   "name": "South Atlantic",
+   "reason": "the Census South Atlantic division without Florida: Georgia, the Carolinas, Virginia, West Virginia, Maryland, Delaware and the District of Columbia"
+  },
+  "USA-3546": {
+   "name": "Illinois and Wisconsin",
+   "reason": "Illinois and Wisconsin"
+  },
+  "USA-3550": {
+   "name": "Great Lakes",
+   "reason": "Ohio, Michigan and Indiana"
+  },
+  "USA-3551": {
+   "name": "Mid-South",
+   "reason": "Tennessee, Kentucky, Alabama and Mississippi, the Census East South Central division"
+  },
+  "USA-3559": {
+   "name": "Northeast",
+   "reason": "the nine states of the Census Northeast region"
+  },
+  "VNM-456": {
+   "name": "Thanh Hóa and the Northwest",
+   "reason": "Thanh Hóa, the southern Red River Delta and the Northwest"
+  },
+  "VNM-462": {
+   "name": "Hanoi and the Northeast",
+   "reason": "Hanoi, Haiphong and the provinces of the Red River Delta and the Northeast"
+  },
+  "VNM-497": {
+   "name": "Central Vietnam and the Southeast",
+   "reason": "the North Central and South Central coasts, the Central Highlands and the Southeast without Ho Chi Minh City"
+  },
+  "VNM-501": {
+   "name": "Ho Chi Minh City and the Mekong",
+   "reason": "Ho Chi Minh City and the Mekong Delta"
+  },
+  "ZAF-1189": {
+   "name": "Western and Eastern Cape",
+   "reason": "Western Cape and Eastern Cape"
+  },
+  "ZAF-1209": {
+   "name": "Mpumalanga and Free State",
+   "reason": "Mpumalanga and Free State"
+  },
+  "ZAF-1210": {
+   "name": "Limpopo and North West",
+   "reason": "Limpopo and North West"
+  }
+ }
+}
