@@ -5,7 +5,8 @@
   "description": "Global zombie outbreak simulator (metapopulation model on a world map)",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test --test-skip-pattern=\"^12\\. performance\" test/*.test.mjs && npm run test:perf",
+    "test:perf": "node --test --test-name-pattern=\"^12\\. performance\" test/sim.test.mjs",
     "smoke": "node tools/smoke.mjs",
     "realism": "node tools/realism.mjs"
   },

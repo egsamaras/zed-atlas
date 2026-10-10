@@ -4934,3 +4934,13 @@ On 2026-10-09 the user approved four items, and nothing else. Each is recorded h
 - **`npm test`**: 193 tests (P4-13c added). The first run after the freeze passed all 193; the next two failed only test 12 (Lurker `runHeadless` 313 and 320 ms under the parallel load; issue 7).
 - **`node tools/smoke.mjs`**: 195 of 195.
 - **Page**: `npm run build` prints "fresh"; 1,075,837 bytes (1,051 KB), under 2 MB.
+
+### 12.18 Test 12 measurement (October 2026)
+
+§7 test 12's limits are unchanged: a 730-day run with full history < 1000 ms and `runHeadless` < 300 ms per preset (Brazil, seed 1). What changed is how it measures. This was done after the failures recorded in §12.17 had been seen (Lurker `runHeadless` 313 and 320 ms under `npm test`'s parallel load; cold first runs in a fresh process).
+
+1. **Best of three.** Each figure is the fastest of three wall-clock runs. Other load and a cold JIT can only make a run slower, so the fastest run is the closest to the engine's own cost.
+2. **Run on its own.** `npm test` runs every other test in parallel (`--test-skip-pattern`), then test 12 alone (`npm run test:perf`, `--test-name-pattern`). On this machine (Apple M4: 4 performance and 6 efficiency cores), with the other test files running, the best-of-three Lurker `runHeadless` read about 300 ms against 267 ms alone.
+3. **CPU time was tried and rejected.** Measured as process CPU time (`process.cpuUsage`), the parallel-load figure was still 300.2 ms, because the run lands on slower cores and needs more CPU time there too; for short runs CPU time also counts the JIT's background compile threads (Sprinter full run 154–214 ms CPU against 75–101 ms wall).
+
+Result on a quiet machine: three full `npm test` runs passed (192 tests in parallel, then test 12: Lurker `runHeadless` 265.1–267.8 ms). Test 12 remains a wall-clock test with a margin of about 10%: other heavy programs running at the same time can still make it fail, and a slower machine may need the budget restated.
