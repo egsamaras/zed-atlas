@@ -4944,3 +4944,772 @@ On 2026-10-09 the user approved four items, and nothing else. Each is recorded h
 3. **CPU time was tried and rejected.** Measured as process CPU time (`process.cpuUsage`), the parallel-load figure was still 300.2 ms, because the run lands on slower cores and needs more CPU time there too; for short runs CPU time also counts the JIT's background compile threads (Sprinter full run 154–214 ms CPU against 75–101 ms wall).
 
 Result on a quiet machine: three full `npm test` runs passed (192 tests in parallel, then test 12: Lurker `runHeadless` 265.1–267.8 ms). Test 12 remains a wall-clock test with a margin of about 10%: other heavy programs running at the same time can still make it fail, and a slower machine may need the budget restated.
+
+## 13. Package 5 plan (pre-registered)
+
+Status: **pre-registered on 2026-10-10**, on the branch `package-5`, and committed before any code, data or test changes. The user approved package 5, "pay down the debt", with four parts: **A** spec consolidation, **B** a speed pass, **C** a re-base of the survivor check, **D** near-limit warnings. Package 5 adds almost no new behaviour:
+- The engine's results must stay **identical** to `tools/baseline-v6/` (§13.4.1).
+- What is measured changes only in two places. C redefines the statistic of `tail.brazil` and of P2-2's tail check. D adds a flag that never changes a status.
+- The decisions below are made now, before any engine change. When this section is folded into the consolidated spec, its decisions become decision records (§13.5.1, Appendix A), and its text is kept verbatim in `SPEC-HISTORY.md` (§13.5.2).
+- The plan was reviewed by a critic before the commit. §13.7 records every amendment, applied or declined, with its reason.
+
+Wherever this section conflicts with an earlier one, this section wins. The "before" of every comparison is `tools/baseline-v6/` (`sim.js` sha256 `351b491d…`, ZDATA hash `e125cde4…`). It equals the current `src/sim.js` byte for byte, and `buildZData()` gives the same ZDATA hash.
+
+### 13.1 What the planner measured (2026-10-10)
+
+Setting: this machine (Apple M4, 4 performance and 6 efficiency cores), Node v24.14.0, 1-minute load average 1.9–2.4. Every engine run used `tools/baseline-v6/` or the identical `src/sim.js`. The tail measurements ran under `tools/heldout-guard.mjs`. Instrumented copies of the engine lived in the scratchpad only. No project file other than this section changed.
+- `npm test`: 192 tests pass in 71.8 s (parallel phase), then §7 test 12 passes in 5.5 s (Lurker: full run 266.9 ms, `runHeadless` 264.3 ms). Wall time is 77.6 s. `test/sim.test.mjs` is the critical path at about 70 s; `test/realism.test.mjs` takes about 61 s and `test/sim-regions.test.mjs` about 34 s.
+- The tail values (C, §13.2.4), the near-limit list (D, §13.3.5) and the profile (B, §13.4.4) are given in their sections.
+- **The critic re-measured** (scratch only, on `tools/baseline-v6/`, the tail under the guard): the Sprinter-from-Brazil tail on seeds 1–360, the run times of the tail and of Lurker, and how U4-1's freshness check works. The finaliser repeated the 360-seed tail run and got the critic's figures exactly: the count and range of each mode, the block medians, and the pass counts of the old checks (§13.2.4). With `runOn` to day 730, one Sprinter run takes 304–323 ms (median 318 ms over seeds 1–36; 896 ms for the first, cold run), and seeds 1–36 take 12.6 s in all. The planner's earlier figure of about 165 ms per run was wrong.
+- **Reads to log as an exposure** (§13.6.3):
+  - The planner read SPEC §12.17 and the README's package-4 results, as instructed; both print the package-4 held-out rows. The planner also parsed `tools/realism-v6.json` in memory and printed only its rows with a target.
+  - The critic parsed `tools/realism-v6.json` in memory and printed only rows without held-out values (the 34 rows with a target and the report rows). It read `dist/index.html`, which holds held-out rows, for byte counts only. It did not read SPEC §12.17 or the README's results.
+  - The finaliser read SPEC §12.18 and this section, and opened no file that holds a held-out row.
+  - No held-out row was computed. Nothing in package 5 can be tuned toward a held-out row: the engine's results may not change, and neither the C statistic nor the D rule reads a held-out row.
+
+### 13.2 C: the survivor check, re-based on 72 seeds
+
+#### 13.2.1 The statistic (decided now)
+
+- **Runs.** Sprinter preset (`DEFAULT_PARAMS` + `PRESETS.sprinter.params`), patient zero Brazil (`076`) in its default region (São Paulo), 5 bitten, seeds **1–72** (amendment U1, §13.7; the plan first named 36). Each run uses `runOn: true`, `maxDays: 730` and `{history: false}`, and runs to day 730. This is the harness's existing `runLong`, and it equals P2-2's `run(...)` + `runTo(730)` on every seed; the two were measured equal on seeds 1–36.
+- **Per seed:** x_s = (S + E1 + E2 + R)[Brazil] / pop0[Brazil] at day 730. That is Brazil's humans left, hiders included, as today. A seed in which Brazil **never fell** (`fallDay[Brazil]` = −1 at day 730) has x_s = 1 (100%).
+- **Pass rule (all three parts):**
+  1. The **median** of the 72 values (the mean of the 36th and 37th smallest, never-fell seeds included) lies in **[1%, 5%]**.
+  2. **Every seed is ≥ 1%** (the minimum of the 72). This keeps the part of P2-2 that never depended on luck: it guards against hiding failing, as in v3 (0.001%).
+  3. **Every seed in which Brazil fell is ≤ 10%** (twice the band's upper bound). This guards the top, which the median alone leaves open: up to 35 of the 72 could sit at any level. Never-fell seeds are excluded; they are 100% by definition, and at least one is in about 55% of 72-seed sets (4 of 360 seeds never fell).
+- **Modes, by a fixed rule** (reported, not targeted), from Brazil's `collapseDay` and `fallDay` at day 730:
+  - **never fell:** `fallDay` = −1;
+  - **high:** fell, `collapseDay` = −1 (the government never collapsed);
+  - **low:** `collapseDay` ≤ 100;
+  - **middle:** `collapseDay` > 100.
+
+  Over seeds 1–360 no collapse falls on days 91–110 (§13.2.4), so day 100 separates the low and middle modes cleanly.
+- **Also reported, not targeted:** the number of seeds above 5%; the minimum; the maximum over the seeds in which Brazil fell.
+- **Chance-failure target, and how this rule meets it.** Target: after a change that redraws the random streams, the check should fail by chance in at most 1 re-draw in 40 (2.5%) at the measured share of seeds above 5% (p = 118/360 = 0.328). The 72-seed median fails by chance in about **0.15%** of re-draws: 0.14–0.15% by resampling the 360 measured values (two independent resamplings of 200,000 and 400,000), and 0.08–0.18% by binomial bounds at p = 0.328. At the upper end of p's 95% interval (0.281–0.378) it is 1.3–2.5%, so it meets the target over nearly the whole interval. The plan first named 36 seeds; the user chose 72 on 2026-10-10, before any engine change (amendment U1, §13.7): the 36-seed median would fail by chance about 1.8% of the time at the measured p and 4.8–9.6% at its upper end, which is the kind of chance failure this re-base exists to remove.
+- **Why no cap on the share above 5%.** At the measured share above 5% (118 of 360, p = 0.33), a cap such as "at most 12 of 36 above 5%" would fail by chance in about 40% of re-draws (1.5% at the low draw p = 7/36 of seeds 1–36). That is the luck this re-base removes.
+
+#### 13.2.2 Harness row (`tools/realism.mjs`, owner H)
+
+- `tail.brazil` keeps its id.
+  - Label: `Sprinter BRA, day 730 (long night, 72 seeds): Brazil humans left, median [range where Brazil fell] · seeds above 5% · modes`.
+  - Target: `median 1%–5%, every seed ≥ 1%, every seed where Brazil fell ≤ 10%`.
+  - Status: PASS exactly when all three parts hold.
+  - Display: `2.97% [2.37%–5.69%] · 19 of 72 above 5% · modes low 50, middle 5, high 17, never fell 0`. The range covers only the seeds in which Brazil fell, so a never-fell seed never turns it into "2.37%–100%"; the never-fell count is always printed, even when 0.
+  - JSON adds `n` (72), `perSeed` (72 fractions rounded to 7 decimals), `perSeedMode` (72 of `low`, `middle`, `high`, `never`), `modes` (the four counts), `above5`, `min` (over all seeds) and `maxFallen` (over the seeds in which Brazil fell; `null` when none fell).
+- The row always uses seeds 1–72, not `cap()`: the target is defined for 72 seeds, so `--seeds` (default 40) does not shorten it.
+- **Every other tail row is unchanged in definition and value.** `tail.world`, `tail.bigFallen`, `tail.peakHidden`, `tail.hiddenEnd`, `tail.fallenN`, the Revenant report rows `tail.rev*` and `micro.fallen` keep seeds 1–6 (`cap(6)`).
+  - Each seed's run is computed once and cached per seed, so the 72 runs serve every row. A fault in this caching would move those rows; §13.6.2 step 4.2 checks them against the plan-commit harness.
+  - Cost: 66 extra Sprinter runs at about 0.32–0.37 s each, so **about 21–24 s** per harness run on the v6 engine (26.3 s for all 72 runs, measured alone on 2026-10-10).
+  - Measured now on seeds 1–36, `tail.world` (30.2–31.2% per seed) and `tail.bigFallen` (1 seed of 36 above 5%) do not depend on luck. Re-basing them is not needed.
+- `tools/calibrate.mjs` prints the new statistic in place of the "seeds 1–12, high-mode count" line: the median, the minimum, the maximum where Brazil fell, the count above 5% and the four mode counts over seeds 1–72, PASS or FAIL, and each seed with its mode and its collapse and fall days. With `--quick`, seed 1 only.
+
+#### 13.2.3 Unit test replacing P2-2's tail (owner H)
+
+- In `test/sim.test.mjs`, P2-2 ("FALLEN on the first day fewer than 1 in 10 are left in the open; the tail; explain and views") loses its seeds 1–3 loop and its log line, and "the tail" is dropped from its title. Nothing else in P2-2 changes.
+- New file `test/tail.test.mjs`, one test:
+  - Title: `P5-2. survivor tail (re-based P2-2 tail, SPEC §13.2): Sprinter from Brazil, seeds 1-72, day 730: median of Brazil's humans left in 1-5%, every seed at least 1%, every seed where Brazil fell at most 10%`.
+  - It builds the world with `buildZData`, runs the 72 runs of §13.2.1, asserts all three parts, and logs the median, the minimum, the maximum where Brazil fell, the count above 5%, the four mode counts and the 72 values (two decimals).
+- **Runtime budget, from a measurement.** On the v6 engine one run takes about 0.32 s (304–323 ms; median 318 ms), so the 72 runs take about 23–26 s (26.3 s measured alone on 2026-10-10), plus 1–2 s to build the world.
+  - Limit: **≤ 40 s when run alone**, `node --test test/tail.test.mjs`. It holds on the v6 engine, so C's acceptance does not depend on B. It should be lower after B.
+  - H measures it alone on the v6 engine when the test is first written (step 2) and reports the figure.
+  - Because it is its own file, it runs beside `test/sim.test.mjs` in `npm test`'s parallel phase and does not lengthen the critical path. P2-2 itself loses about 0.5 s.
+  - `npm test`'s wall-time criterion is in §13.6.4 item 1.
+
+#### 13.2.4 What is known about the distribution (context for the reader)
+
+**Measured now on `tools/baseline-v6/`** (Brazil's humans left at day 730, %, seeds 1–72; values above 5% in bold; seeds 37–72 re-measured and checked against the critic's 360-seed run on 2026-10-10, identical):
+
+| Seeds | Per-seed value (%) |
+|---|---|
+| 1–6 | 2.927 · 2.863 · 3.545 · **5.585** · 4.963 · 2.729 |
+| 7–12 | 3.040 · 3.076 · 2.760 · 2.781 · 3.016 · **5.660** |
+| 13–18 | 3.382 · 3.064 · **5.082** · 2.780 · 3.106 · 3.051 |
+| 19–24 | 3.564 · **5.561** · 2.628 · 2.907 · 3.099 · 2.552 |
+| 25–30 | 2.929 · 2.882 · **5.630** · 2.667 · 2.908 · **5.070** |
+| 31–36 | 2.573 · **5.685** · 2.840 · 2.717 · 2.685 · 2.568 |
+| 37–42 | 2.702 · 2.728 · **5.691** · **5.659** · 2.686 · 2.689 |
+| 43–48 | 3.001 · 2.442 · **5.596** · 4.947 · **5.609** · 2.365 |
+| 49–54 | **5.575** · 2.850 · 2.943 · 3.147 · **5.679** · 2.479 |
+| 55–60 | 2.519 · 2.930 · 4.885 · **5.533** · 2.600 · 2.785 |
+| 61–66 | **5.670** · 2.591 · **5.631** · 2.885 · 2.753 · 3.120 |
+| 67–72 | **5.616** · **5.635** · 2.994 · **5.621** · 2.527 · 2.742 |
+
+- **Summary of seeds 1–36.** Median **2.97%** (18th 2.929, 19th 3.016). Minimum 2.55%, maximum 5.69% (Brazil fell in all 36). **7 of 36 above 5%**, none below 1%. The re-based row passes, and so do the old row and the old test: the 6-seed median is 3.24% (range 2.73–5.58%), and seeds 1–3 give 2.93, 2.86 and 3.55%.
+- **Summary of seeds 1–72 (the re-based check).** Median **2.97%** (36th 2.943, 37th 2.994). Minimum 2.37%, maximum 5.69% (Brazil fell in all 72). **19 of 72 above 5%**, none below 1%. Modes: low 50, middle 5 (seeds 5, 15, 30, 46, 57), high 17 (4, 12, 20, 27, 32, 39, 40, 45, 47, 49, 53, 58, 61, 63, 67, 68, 70), never fell 0. The re-based check passes.
+- **Seeds 1–36 are a low draw.** Over seeds 1–360, 118 seeds (32.8%) are above 5%. The chance of 7 or fewer of 36 at that rate is about 6%. Seeds 37–72 have 12 above 5%, so seeds 1–72 have 19 (26%), still below the 360-seed share.
+- **Four modes, set by Brazil's government** (the fixed rule of §13.2.1):
+
+| Mode | Seeds 1–36 (1–72) | Seeds 1–360 | Government collapses | Brazil falls | Humans left (1–360) |
+|---|---|---|---|---|---|
+| Low (collapse ≤ day 100) | 28 (50) | 217 | days 61–90, 16–41 days before the fall | days 85–114 | 2.35–3.89%, none above 5% |
+| Middle (collapse > day 100) | 3 (5) | 33 | days 111–126, 0–4 days before the fall | days 113–127 | 4.71–5.09%, 8 above 5% |
+| High (never collapses) | 5 (17) | 106 | never | days 117–148 | 5.50–5.70%, all above 5% |
+| Never fell | 0 (0) | 4 (210, 273, 291, 310) | never | never | 100% |
+
+  - The middle mode **straddles the 5% bound**, so "above 5%" alone hides it. The mode counts are printed for that reason.
+  - Over the 356 seeds in which Brazil fell, the maximum is 5.70%, so part 3 of the rule (≤ 10%) has a margin of 43%. The minimum over all 360 is 2.35%.
+- **Known before (§12.6.1, §12.6.7, §12.17):**
+  - Over seeds 1–36, 9 seeds were above 5% before the approved fixes, and 10 with the fixes at `REG_LOCK` 0.5. At 0.6 it is 7.
+  - The 6-seed row failed once at 5.10%: the middle mode sits on the bound.
+  - P2-2 failed once with 2.97, 5.64 and 5.59%.
+  - v5 was unimodal (1.87–1.97%, seeds 1–12).
+  - Which mode a seed lands in follows no lever monotonically.
+- **How fragile the old checks are, over seeds 1–360.**
+  - P2-2's rule (seeds 1–3 each in 1–5%) passes on only 34 of the 120 disjoint triples (28%).
+  - The 6-seed median fails on 8 of the 60 disjoint 6-seed blocks (13%; 15% by resampling).
+- **How robust the new statistic is.** The 72-seed median fails when 37 or more of the 72 seeds are above 5%. It can also fail when exactly 36 are, if the 36th smallest is a middle-mode value (the mean of the 36th and 37th is then above 5%).
+  - **Resampling** 72 seeds with replacement from the 360 values (200,000 resamples, 2026-10-10): the median fails in **0.15%**. It is ≥ 4.5% while passing, and so WARNs under D, in a further 2.8%. Its quantiles are 2.91% (5%), 3.02% (50%), 3.76% (95%) and 4.91% (99%).
+  - **For comparison, the 36-seed median** (the plan's first choice):
+    - **Resampling** 36 seeds with replacement from the 360 values (400,000 resamples): the median fails in **1.8%**. It is ≥ 4.5% while passing, and so WARNs under D, in a further 6.0%. Its quantiles are 2.87% (5%), 3.02% (50%), 4.90% (95%) and 5.23% (99%).
+    - **Binomial bound,** P(18 or more of 36 above 5%): 2.4% at p = 0.328; 0.4% at p = 0.281 and 9.6% at p = 0.378 (the 95% interval of p).
+    - **Disjoint 36-seed blocks** of seeds 1–360: 8 of the 10 medians are 2.92–3.03%. Blocks 8 (seeds 253–288, 18 above 5%) and 10 (seeds 325–360, 17 above 5%) give 4.97% and 4.95%: both pass, and both would WARN.
+  - The 360-seed figures replace this plan's first estimate (4 × 10⁻⁵, taken from the low draw of seeds 1–36), which was about 400 times too low.
+- **What the reader should know:**
+  - The statistic was chosen after seeing these values, but while every old and new check passes. It is not a rescue after a failure. The surveillance re-base of §7 test 8 was made after a failure; this one is not.
+  - In package 5 the engine's results may not change (B), so the 72 values cannot move. The re-base matters for later packages: after a change that redraws the streams, the check fails by chance about 1 time in 700 (1.3–2.5% at the upper end of p's interval).
+  - A pass does not show that the high mode is rare: up to 35 of 72 seeds may be high. The count above 5% and the mode counts are printed, so a reader sees it. A median in 4.5–5% is flagged by D.
+
+### 13.3 D: near-limit warnings
+
+A row that passes, but close to a bound it must not cross, is flagged **"WARN: near limit"**. The flag is information only: it never turns a PASS into anything else, and it never changes a count of PASS, WARN or FAIL.
+
+#### 13.3.1 The rule, by kind of check
+
+Every row with a target lists its checks. A check has a quantity, a value, an operator, a bound and a **quantity type**. Its **kind** follows from the type by the fixed mapping below; neither the row's author nor a later package chooses it. Its **margin** is the distance from the value to the bound on the passing side; for a range, the nearer bound counts. Margins are rounded to 4 decimals before the comparison. A row is near its limit when its status is PASS and **any** of its checks has a margin at or under the threshold of its kind (an inclusive comparison):
+
+| Quantity type → kind | What has this type | Margin | WARN when | Why this threshold |
+|---|---|---|---|---|
+| `rho` → `rho` | a Spearman ρ (arrival order; target ≥ 0.70) | value − 0.70, absolute, on the stored 3-decimal value | margin ≤ **0.03** | Five 40-seed blocks spread by up to 0.014 (README, package 1), and engine changes moved H1N1 by 0.01–0.02. 0.03 is about twice either |
+| `count` → `count` | an integer number of runs out of N, or of items in one run (countries, continents, events) | the number of units between the value and the inclusive integer bound. For "≤ b" with a fractional b, the bound is ⌊b⌋; for "≥ b", ⌈b⌉. A share band over N runs (for example "contained ≥ 10%" over 30) becomes a count bound: ⌈x·N⌉ for ≥ and ⌊x·N⌋ for ≤ | margin ≤ **1** | One unfavourable run or item puts the row on its bound, and a second fails it |
+| `real` → `continuous` | every other number: medians, means, shares, days, slopes; an ordering "a > b" | relative: \|value − bound\| / \|bound\|; for an ordering, (a − b) / \|b\| | margin ≤ **0.10** (10%) | The package-4 fixes moved such rows by up to 10% (holdout 140 → 126 days, −10%; demo fall day 117 → 110, −6%; Revenant HLnc 0.485 → 0.482) |
+| `ms` → `perf` | a run time: `perf.*` against the target (300 ms; 3,000 ms for `perf.futures`); the hard 1000 ms limit is not used | relative: (target − value) / target | margin ≤ **0.15** (15%) | Ordinary load raises the Lurker figure by 12–16% (300 against 267 ms beside the other test files; 310 against 268 ms beside `tools/calibrate.mjs`), so a row within 15% can fail on a busy machine |
+| `exempt` (overrides the type) | every check of a row in the harness's frozen `NEAR_EXEMPT` list, and no other check: `climate.annualRUS`, `climate.annualCAN`, `borders.usLand`, `denial.flag`, `micro.rule`, `regions.data`. They are fixed by data or exact invariants, which no seed can move | — | never | They change only when data or formulas change, which a review sees anyway |
+
+Rules that apply to every row:
+- Held-out rows and report rows (no target) get no flag.
+- A row that is FAIL, `n/a`, or WARN under the perf rule "over 300 ms, under 1000 ms" gets `near: null`. Only a PASS row can be near its limit.
+- **A check whose value or bound is not a finite number** (NaN, ±Infinity, null) has no margin and cannot raise the flag. The harness adds a line to its warnings naming the row and the check. A PASS row whose checks all lack a margin gets `near: null`. The row's status is unchanged.
+- **Adding a row to `NEAR_EXEMPT`** needs a decision record in the spec (Appendix A after A). The six rows above form one decision record of their own (§13.5.1).
+- At `--seeds` below 40 the flags are computed on the scaled counts and are informational, like the targets.
+
+#### 13.3.2 The checks of each row with a target (34)
+
+| Row | Checks (kind) |
+|---|---|
+| `covid.rho`, `covid.full`, `h1n1.rho`, `h1n1.full` | ρ ≥ 0.70 (rho) |
+| `climate.annualRUS`, `climate.annualCAN`, `borders.usLand`, `denial.flag`, `micro.rule`, `regions.data` | exempt |
+| `borders.korPrk`, `borders.indChn` | runs reached overland ≤ 2·N/16 (count) |
+| `flights.bitten1000` | share < 1% (continuous) |
+| `personalities.shambler` | contained ≥ 10% of N, fell ≤ 10% of N (count); HLnc ≥ 0.65 (continuous) |
+| `personalities.sprinter` | fell ≥ 60% of N (count); median fall day ≤ 220 (continuous) |
+| `personalities.lurker` | median mapped reached ≥ 120 (continuous); contained ≤ 25% of N (count) |
+| `personalities.revenant` | fell ≥ 40% of N (count); HLnc ≤ 0.5 (continuous) |
+| `demo.end` | the outcome is "fell" (not graded); fall day in 100–130 (continuous) |
+| `demo.frame` | mapped countries reached 8–16, continents ≥ 2, detected ≥ 1, air arrivals in the last 3 days ≥ 1 (count) |
+| `demo.fallen120` | fallen events by day 120 ≥ 6 (count) |
+| `perf.shambler`, `perf.sprinter`, `perf.lurker`, `perf.revenant`; `perf.futures` | < 300 ms; < 3,000 ms (perf) |
+| `tail.brazil` | median in 1–5%, minimum ≥ 1%, maximum over the seeds where Brazil fell ≤ 10% (continuous) |
+| `tail.world`, `tail.bigFallen` | in 20–35%; in 1–5% (continuous) |
+| `denial.lagGov` | low tercile > high tercile, for Shambler and for Lurker (continuous ordering) |
+| `islands.nz` | New Zealand ≤ 2 of 10, Paraguay ≥ 6 of 10 (count) |
+| `islands.origin` | Iceland ≥ 10 of 20, Nigeria ≤ 2 of 20 (count) |
+| `regions.timingStepOff`, `regions.timingStepOn`, `regions.holdout` | ≥ 15 days; ≥ 15 days; ≥ 120 days (continuous) |
+
+A row added later must declare its checks, each with its quantity type. A row with a target and no declared checks, or a check without a valid type, makes the harness throw. This keeps the rule complete.
+
+#### 13.3.3 Display
+
+- **Harness table.** The status column of a near row reads `PASS (WARN: near limit: <quantity> <value> vs <op> <bound>, margin <m>; WARN at ≤ <threshold>)`. Examples:
+  - `PASS (WARN: near limit: ρ 0.712 vs ≥ 0.70, margin 0.012; WARN at ≤ 0.03)`
+  - `PASS (WARN: near limit: Paraguay 7 vs ≥ 6, margin 1 run; WARN at ≤ 1)`
+- **Summary.** The line `34 PASS, 0 WARN, 0 FAIL of 34 rows with a target` is unchanged. A second line follows: `Near-limit WARN (passing rows within the margin of a bound; never a failure): k rows: <ids>`.
+- **JSON.** Each row with a target gets `checks` (a list of `{quantity, type, value, op, bound, kind}`), and `near` = `{warn, kind, quantity, value, op, bound, margin, threshold, text}` for the check with the smallest margin relative to its threshold, or `null` (see §13.3.1). `passCount()` keeps `pass`, `warn`, `fail`, `na`, `withTarget` and `heldOut` exactly, and adds `near`.
+- **`--compare`.** The status column shows both sides with the flag, for example `PASS → PASS (near)`.
+- **Guide** (`src/app.js`). Beside the "Pass" pill of a bundled row with `near.warn`, a second pill reads "Near limit". It has class `g-status--near`, a warning style taken from theme tokens (light and dark), not the fail style. Its `title` is the margin text. One sentence under the "Other checks" table gives the rule: "Near limit: the check passes, but by less than its margin (0.03 in ρ; one run or one item; 10% of the bound; 15% for run times)." `build.mjs` copies `near` into `window.ZREALISM` as `{warn, text}` only, which must stay under 16 KB.
+- **README.** "Realism checks" gains "Near-limit warnings" with the rule and the current list. That list replaces the hand-kept "Thin margins" bullets of the current results; the package histories keep theirs.
+  - The list is one line in a fixed form, so a test can read it: `Near-limit rows (from <REALISM_FILE>): ` followed by the row ids in backticks, comma-separated, in the harness's row order.
+  - Test **P5-3** (`test/build.test.mjs`, owner U) checks that the README's list equals the ids of the rows with `near.warn` in `REALISM_FILE`, and that the file named in the line is `REALISM_FILE`. It skips while `REALISM_FILE`'s rows carry no `near` field (as `tools/realism-v6.json`), as D-6d skips. So the list cannot drift into another hand-kept list.
+
+#### 13.3.4 It never changes pass/fail
+
+- Each row's `status` is computed exactly as before. The near-limit pass runs after it, reads only each check's value and bound, and writes only `checks` and `near`.
+- Test **H-9** (`test/realism.test.mjs`) checks the rule:
+  1. On hand-made rows, every kind's boundary cases, including a margin equal to the threshold (which WARNs), strict and inclusive bounds, ranges, fractional count bounds, orderings, exempt rows, non-finite values and bounds, and FAIL, n/a and perf-WARN rows (all `near: null`).
+  2. On a 2-seed default run, every row's `status` and `passCount()`'s existing fields are identical with the near pass on and off. Every row with `near.warn` is a PASS row. Every row with a target declares checks.
+  3. Recomputing the flags from the JSON alone (`checks`) gives the same `near`.
+  4. **The mapping is enforced.** Every check's kind equals the kind of its quantity type in §13.3.1, and every `count` value is an integer. `NEAR_EXEMPT` equals the six ids of §13.3.1, pinned in the test, so changing it changes the test, which a review sees. Every check of an exempt row has kind `exempt`, and no check of another row does.
+
+#### 13.3.5 Rows that WARN today
+
+Computed by hand from the values in `tools/realism-v6.json`, with C's re-based tail value:
+
+| Row | Check | Value vs bound | Margin (threshold) |
+|---|---|---|---|
+| `h1n1.rho` | ρ | 0.712 vs ≥ 0.70 | 0.012 (0.03) |
+| `borders.indChn` | India → China overland, flights off | 1 of 16 vs ≤ 2 | 1 run (1) |
+| `islands.nz` | Paraguay by day 180 | 7 of 10 vs ≥ 6 | 1 run (1) |
+| `personalities.revenant` | HLnc | 0.482 vs ≤ 0.5 | 3.6% (10%) |
+| `demo.end` | fall day | 110 vs 100–130 | 10.0% (10%) |
+| `demo.frame` | continents on the first frame | 3 vs ≥ 2 | 1 item (1) |
+| `regions.holdout` | median days | 126 vs ≥ 120 | 5.0% (10%) |
+| `perf.lurker` | run time | 268.1 vs < 300 ms | 10.6% (15%) |
+| `perf.futures` | 10 futures | 2,570 vs < 3,000 ms | 14.3% (15%) |
+
+- **9 of the 34 rows WARN.**
+- **The nearest rows that do not:**
+  - `h1n1.full` 0.734 (margin 0.034);
+  - `tail.world` 30.8% (12.1% from 35%);
+  - `regions.timingStepOff` 17.0 days (13.3%);
+  - `borders.korPrk`, `islands.nz` New Zealand and `islands.origin` Nigeria (each 2 runs from its bound).
+  - The re-based `tail.brazil`: its median is 40.6% from 5%, its minimum 155% above 1%, and its maximum where Brazil fell 43.1% under 10%.
+- **`demo.end` WARNs only through the inclusive tie:** its margin is exactly 10.0% (110 against 100), and the threshold is ≤ 10%. One day later (111) it would not WARN.
+- **After package 5.** Under the identity rule only the perf rows can move. If B meets its goals, `perf.lurker` and `perf.futures` leave the list and **7 rows WARN**. Any other difference from this table is a bug in the rule or in identity (§13.6.5).
+
+### 13.4 B: the speed pass
+
+#### 13.4.1 The identity criterion (exact)
+
+Let **A** = `tools/baseline-v6/sim.js` and **B** = `src/sim.js`. Run them in the same process on the same ZDATA, two separate `JSON.parse` copies of `buildZData()` output. That output's `zdataHash` must equal that of `tools/baseline-v6/zdata.json` (`e125cde4…`). Give A and B the same sequence of calls. B is identical to A when every observable below is identical under the comparison rules.
+
+**Comparison rules:**
+- Numbers by `Object.is`, so −0 differs from +0 and NaN equals NaN.
+- Typed arrays: the same constructor and length, and the underlying bytes equal (`Buffer.compare` over each view's byte range).
+- Arrays: the same length, element by element.
+- Plain objects: `Object.keys` equal *in order*, then values recursively.
+- Strings and booleans by `===`; null and undefined by `===`.
+- Maps: the same entries in insertion order.
+
+**Observables:**
+1. **Static members.**
+   - Deep-identical: `VERSION`, `STATUS`, `STATUS_LABEL`, `FLAG`, `VIA`, `CONSTANTS`, `PARAM_META`, `DEFAULT_PARAMS`, `PRESETS`, `PRESET_ORDER` and `DEMO`.
+   - Identical outputs on a fixed input list: `strainOf`, `fmtCount`, `fmtPop`, `nameOf`, `regionNameOf`, `encode`, `decode`, `flightTurn`, `defaultRegion` and every `_internal` function (the RNG helpers on seeded state copies).
+2. **World.** Every own property of A's world, public and `_`-prefixed alike, exists in B's world and is identical. B may add `_`-prefixed private properties, but no public ones. Methods are compared by behaviour: `indexOf` of every key, and `rTempAt` for every region on days 0, 100 and 200.
+3. **A run, compared in lockstep after every call:** `day`, `outcome` (null or deep-identical), `endedAt`, `globalAlertDay`, `flightsSince(d0)` where d0 is the value of `day` just before the call, and the events emitted during the call. After `step(1)` this is every day. After `step(k)` or `runTo(d)`, the days inside the call are covered by the records that carry their day: the events, the flight records and the history rows (observable 4).
+4. **A run, at the end and on two random days in lockstep:**
+   - `history.*` (Float64Array) and `hist.*` (Float32Array or Uint8Array, including `rZ` and `rO`, or null);
+   - every `state.*` and `rstate.*` array, `behaviour.*`, `rFirstDay`, `rOverDay`, `rFallDay`, `rVia`, `landFlowE` and `seaFlowE`;
+   - the full `events` array;
+   - `flightsSince(0)`, `flightsSince(k)` for a random k in 1…day, and `flightsSince(day − 3)` (as the page's flight layer calls it);
+   - every RNG stream state: `_rng`, `_arng`, `_orng`, `_rrng`, `_drng`, `_grng`. Equal states show that the same draws were made;
+   - `explain(key)` for every inhabited country;
+   - `dayView(d)`, `regionView(d)`, `countryHistory(key)` and `regionHistory(r)` for 3 sampled days, keys and regions;
+   - `massError()` and `regionError()`;
+   - `overrides` and `params`.
+5. **`runHeadless`.** Its result object is deep-identical.
+6. **`clone()`.** A clone taken on a random day, in both engines, then run on, is compared like 3, 4 and 7 against its counterpart. The originals are compared too.
+7. **Every own property of the instance,** at the end and on the two random days of 4: every own property of A's simulation instance, public and private, exists in B's and is identical (typed arrays bytewise). This covers private state carried across days, such as `_annAt`, `_hideEp`, `_seedDay`, `_relR` and `_nS` … `_nMode`. Functions are compared by presence, and a reference to the world compares as "the world". B may add `_`-prefixed properties. The only exceptions are fields that S restructures: S lists each in the report with its reason and the observable that still covers what it held, and the reviewer of §13.6.2 step 3b checks the list.
+8. **Errors.** On a fixed list of invalid calls, both engines throw an error of the same constructor with the same message. The list: `createSim` without a world; `seedOutbreak` and `setOverride` with an unknown key and with an uninhabited key; `seedOutbreak` with a region outside the country; `setOverride` with an invalid `air` or `border` mode; and `createWorld` on each of a fixed list of malformed ZDATA copies (missing countries, a duplicate key, an air edge to an uninhabited country, an invalid border class). No call that succeeds in A may throw in B.
+
+#### 13.4.2 The tests that enforce it (owner S)
+
+**Scenario generator** (`tools/identity.mjs`, also imported by the test). Deterministic from a meta-seed (mulberry32 per scenario index). Each scenario draws:
+- **strain:** one of the 4 presets, or a custom strain with each strain key from its `PARAM_META` steps;
+- **response levers:** `surveillance`, `military`, `travelPolicy` and `cordons` from their steps, and `startMonth` 1–12;
+- **hidden hooks:**
+  - `responses`, `travel`, `intl`, `sea`, `imports` and `denial`: each false with probability 0.1;
+  - `regions`: false with probability 0.15;
+  - `runOn`: true with probability 0.2;
+  - `substeps`: 0 (auto) with probability 0.8, otherwise one of 1, 2, 4, 8, 16;
+  - `maxDays`: one of 60, 120, 200, 365, 730;
+- **patient zero:** any inhabited country, so point countries and split countries are included. A split country gets an explicit `{region}` (uniform) with probability 0.3, otherwise its default region;
+- **outbreak:** `seedCount` one of 1, 2, 5, 20, 1000, so small counts start discrete pools; the seed is any uint32;
+- **history:** full with probability 0.8, otherwise `{history: false}`;
+- **0–4 interventions on random days:**
+  - `setParams` on a random subset of the response levers;
+  - `setOverride` on a random inhabited key with `air`/`border` each `auto`, `closed` or `open`;
+  - a second `seedOutbreak` elsewhere, with or without a region;
+  - one `clone()`;
+- **stepping:** a random mix of `step(1)`, `step(k)` and `runTo(d)`, the same calls for both engines.
+
+**Fixed set F.** Always run:
+- the 4 presets × the 5 patient zeros of the §7 set, seed 1, 730 days, full history;
+- §7 test 12's configuration;
+- `runHeadless` for every preset × Brazil, India and Nigeria × seeds 1–2;
+- `DEMO`, run to its `startDay` and then to its outcome;
+- the C configuration, seeds 1–3;
+- a Revenant run with `runOn` to day 730;
+- **the page's futures path** (`runOdds` in `src/app.js`): `createSim(world, {...params}, seed, {history: false})`, then `seedOutbreak(pz, sc, {region})`, then `step(1)` until the run ends. It runs for Lurker from Brazil, seeds 6–15, 5 bitten (U4-8's futures), and for one split country with an explicit region other than its default;
+- the error list of observable 8.
+
+**Tests:**
+- **P5-1** (`test/identity.test.mjs`, new): F plus **40** generated scenarios with meta-seed `20261010`. The first difference fails the test with a path such as `scenario 17 (lurker/356/seed 9), day 214, hist.Z[38120]: 1532.25 vs 1532.2501`.
+  - Budget: ≤ 30 s alone on a quiet machine. It runs in its own file.
+  - S measures it alone with B = A (before the first speed edit) and reports the figure. If it exceeds 30 s, S lowers the number of generated scenarios to fit, never below 20, and states the count. The acceptance runs below are unaffected.
+- **Acceptance:** `node tools/identity.mjs --runs 600 --meta-seed 1` and `--meta-seed 2`, each F plus 600 scenarios. Each prints:
+  - runs, days stepped, events and flight records compared;
+  - coverage counts: discrete pools, split-country patient zeros, explicit regions, `regions: false`, `intl: false`, `runOn`, `substeps` ≠ 0, cordons > 0, overrides, mid-run seeds, clones and sea arrivals;
+  - the event types seen.
+
+  Every event type the engine can emit (every `_emit` type in `src/sim.js`) must appear at least once over the two runs. If one does not, S adds a fixed configuration that produces it and documents it.
+- **Existing tests stay.** P4-0 (identity with v5 with regions off), P3-1's check that the guide's six formula expressions stay verbatim in `src/sim.js`, and every other test keep passing unchanged.
+- **After package 5,** P5-1 stays as a regression test ("src/sim.js has v6's results"). A later package that intends to change results re-points it to that package's frozen baseline, with its own approval.
+
+#### 13.4.3 Allowed, and out of bounds
+
+- **Allowed:** any change after which the identity tests pass, and that keeps every public API member, every private member that `test/`, `tools/` or `src/app.js` read, and every `_internal` export. S records that list at the start by grep; names known now include `_stepOne`, `_arng`, `_orng`, `_rrng`, `_drng`, `_grng`, `_annAt`, `_govDown`, `_trZ`, `_trN`, `_nS` … `_nMode`, `_hideEp`, `_finish`, `_tp`, `_impA`, `_impEdge`, `_sumCountry` and `_seaRouteKind`. The six formula strings of P3-1 must also stay. Examples:
+  - splitting `_stepOne` (about 1,250 lines) into phase methods or module functions, with `_stepOne` kept as the coordinator. Tests call it;
+  - replacing the 17 closures created per day (`govDown`, `makeRec`, `worse`, `siftDown`, `record`, `notice`, `deliver`, `eff3`, `availOf`, `takeInt`, `topGive`, `takeCont`, `topW`, `pickR`, `giveCont`, `splitK`, `byCount`) with functions on a scratch context allocated once;
+  - preallocating per-day arrays (`monthBlend`'s array, `MODES`, the flight-list sort copies);
+  - hoisting property loads and loop-invariant reads;
+  - reusing a value only where the original computes the same operation on the same operands;
+  - private copies of world data in another layout (for example one interleaved array per air edge), with the public arrays kept. They are built lazily, on the first `createSim` for a world (cached in a `WeakMap` or a `_`-prefixed world property), never in `createWorld`. `createWorld` does no new work: it takes 35–36 ms cold against its 40 ms budget;
+  - keeping a mulberry32 state in a local variable inside a draw loop and writing it back once (the same integer arithmetic).
+- **Out of bounds, unless the identity suite passes bit for bit and S states why the change is exact:**
+  - any change of floating-point evaluation order: associativity, a different summation order or grouping, pairwise or compensated sums, factoring (`c1·pdi` where c1 = cI·ae1 must not become `cI·(ae1·pdi)`), fusing or splitting expressions;
+  - replacing `Math.pow`, `exp`, `expm1` or `log` with approximations or algebraic equivalents;
+  - skipping an addition of zero (`−0 + 0` is `+0`);
+  - skipping, adding or reordering an RNG draw;
+  - a different order of countries, regions, edges or events;
+  - caching a value across days whose inputs can change.
+
+  The suite samples; it proves nothing. Every such change is listed in S's report with its argument. Before the freeze, a reviewer other than S reads S's whole diff of `src/sim.js` against this list (§13.6.2 step 3b).
+- **Out of bounds in package 5, whatever the tests say:**
+  - any change to constants, presets, data, ZDATA, event texts or the public API;
+  - lower precision (Float32 state) or a change of history storage types;
+  - Web Workers (declined in package 4: the artifact host's sandbox may refuse `blob:` workers);
+  - an idle-time warm-up in the page (measured in package 4: about 0.5 s gained for about 0.7 s of CPU), unless the user asks;
+  - a change to test 12's definition or to the harness's perf rows;
+  - restating any budget. The budgets stay: test 12 < 1000 ms and < 300 ms, harness < 300 ms, futures < 5 s the first time and < 3 s after, `createWorld` < 40 ms. Tightening them after the pass is the user's decision.
+
+#### 13.4.4 Hot spots (profile of 2026-10-10)
+
+**Phase timers** in a scratch copy of the v6 engine; test 12's run (730 days, full history, Brazil, seed 1); the mean of 5 warm runs after a cold one. Lurker takes 276 ms uninstrumented and 297 ms with the timers:
+
+| Phase of `_stepOne` | Lurker ms | Share |
+|---|---|---|
+| 5b international air | 130.1 | 43.9% |
+| 4 local dynamics (`_pool`) | 71.9 | 24.3% |
+| 5a domestic movement | 28.9 | 9.7% |
+| 5b land and links | 22.7 | 7.6% |
+| 5c apply deltas, pooled air arrivals, rounding | 5.3 | 1.8% |
+| flight list (heap, sorts) | 5.3 | 1.8% |
+| 3 policy | 5.2 | 1.7% |
+| 7 bookkeeping (`_writeRow`, outcome) | 4.9 | 1.7% |
+| 5b sea | 4.5 | 1.5% |
+| 1–2 temperature and readiness | 4.4 | 1.5% |
+| 2b behaviour | 4.3 | 1.5% |
+| travel set-up (17 closures, `fill`s) | 3.9 | 1.3% |
+| 6 status sweep | 2.8 | 0.9% |
+| region sweep | 2.1 | 0.7% |
+
+The other presets have the same shape:
+- Shambler 199 ms: air 39%, local 26%, domestic 9%, land 8%.
+- Revenant 187 ms (497 days): air 42%, local 24%, domestic 12%, land 7%.
+- Sprinter 72 ms (119 days): local 41%, air 36%.
+
+**Counts per Lurker run** (the world has 23,861 air edges):
+- 133 air sources a day;
+- 9.07M edge iterations from one-pool sources and 3.28M from split sources (about 17,000 a day). Every iteration has `pdi > 0`;
+- 200k pool calls (275 a day), 26% of them discrete;
+- 1.17M binomial draws, which make 6.54M Bernoulli trials, each a full mulberry32 step through the `Uint32Array` state;
+- 0.61M Poisson draws;
+- 133k flight-record candidates.
+
+**V8's sampling profile** (`--cpu-prof`, 8 runs), self time:
+- `_stepOne` 53%;
+- `step` 16% (inlined `_stepOne` code attributed to the call site);
+- `_pool` 7.4%, `binom` 5.2%, garbage collection 4.5%, `splitK` 2.2%, `poisson` 2.1%, `_writeRow` 1.2%.
+
+The Bernoulli loop line alone takes 5.8% of the engine's ticks.
+
+**Cold start** (what the page's first click pays):
+- The first run in a fresh process takes 1,271–1,815 ms against 276 ms warm.
+- In 3 cold Lurker runs, `--trace-opt --trace-deopt` showed `_stepOne` compiled 9 times by TurboFan (1,569 ms of background compile), 3 times by TurboFan OSR (270 ms) and 30 times by Maglev (841 ms). In between came about 60 deoptimisations, mostly "insufficient type feedback" for keyed or named access, binary operations and object literals: code first reached late in a run.
+- The fresh-process futures proxy: `createWorld`, the demo to day 20, then 10 Lurker `runHeadless` futures from Brazil (seeds 6–15, 5 bitten, as U4-8). The first batch takes 3,623–3,664 ms (the first future 971–1,009 ms), the second 2,584–2,586 ms. `createWorld` takes 35–36 ms cold, near its 40 ms budget.
+- So the giant function's re-compilation churn is the main lever for the first click. The air edge loop and the pool kernel are the main levers warm.
+
+#### 13.4.5 Speed goals
+
+**Hard floor** (acceptance):
+- identity, at every level of §13.4.2;
+- no preset slower on either workload: paired median ratio B/A ≤ 1.00;
+- **Lurker's full-history run at least 20% faster:** ratio ≤ 0.80.
+
+**Goal:** every preset's full-history run **≥ 30% faster** (ratio ≤ 0.70), and `runHeadless` likewise. Stretch: 40% (≤ 0.60).
+
+**Futures:**
+
+| Measure | Now | Goal | Floor |
+|---|---|---|---|
+| Node fresh-process first batch | 3.6 s | ≤ 0.70 × A's (about 2.5 s) | — |
+| Node second batch | 2.6 s | ≤ 0.70 × A's | — |
+| Page first click (`smoke --futures`, 10 fresh candidate pages per session, quiet machine) | 4.25–4.70 s (budget 5 s) | ≤ 3.0 s | slowest candidate page < 4.0 s |
+| Page second batch | 2.73–2.78 s (budget 3 s) | ≤ 2.0 s | slowest candidate page < 2.4 s |
+| Page paired ratio, candidate / v6 page, median over the 10 pairs: first click, and second batch | 1.00 | ≤ 0.70 | ≤ **0.85** for each |
+
+The absolute page floors keep at least 20% under each budget, so the futures would no longer be near-limit rows. They are unpaired, so load can move them either way; the paired ratios are not. Both must hold, except under the fallback of §13.4.6, where only the paired ratios decide.
+
+**`createWorld`** does no new work (§13.4.3): B's cold and warm times have a paired median ratio to A's ≤ 1.05, and B stays < 40 ms cold.
+
+**A shortfall.** If the goal is missed but the floor is met, the result is reported with the bench numbers and a new profile, and it does not block the package. If the floor is missed, see §13.6.5.
+
+#### 13.4.6 Measurement protocol
+
+- **`tools/bench.mjs`** (new, owner S). A and B load in one process, each with its own world from the same ZDATA (hash checked). There are W = 3 warm-up rounds, then R = 15 measured rounds. Each round runs, for each preset in `PRESET_ORDER`:
+  - (i) the test-12 full-history run: `createSim(world, P(id), 1)`, `seedOutbreak("076", 5)`, `step(730)`;
+  - (ii) `runHeadless(world, P(id), 1, "076")`.
+
+  Each round also runs (iii) the 10 Lurker futures of U4-8. A and B alternate within a round (A then B in odd rounds, B then A in even rounds), timed with `performance.now()`.
+  - **Per workload it reports:** A's and B's medians (ms), the per-round paired ratio B/A (median and IQR), and the speed-up 1 − median ratio. Ratios from the same round cancel machine load.
+  - `--json` writes the numbers.
+  - `--cold N` spawns N fresh `node` children per engine, one at a time, alternating A, B, A, B. Each child builds the world, runs the demo to its `startDay`, then times the first future, the first batch and the second batch. The bench reports medians and ranges. Children are awaited; none is left running.
+  - `createWorld` is timed cold (in the children) and warm.
+  - `--self` runs the same bench with B = a byte-identical copy of A at another path (so both load as separate modules). It is the **A-against-A gate**: a session counts only when every workload's median paired ratio in its `--self` run is within **0.97–1.03**.
+- **Page.** `node tools/smoke.mjs --futures 10 [--compare <dist of the baseline>]` (new mode, owner U). It opens 10 pairs of fresh headless-Chrome pages, 20 pages in all, and follows U4-8's steps on each. Each pair is the candidate page and a page built from the v6 engine (built by `build({root, outFile})` on a scratch copy of the repo with `tools/baseline-v6/sim.js` as `src/sim.js`, outside the repo); the order within a pair alternates. It reports each page's two batch times and each pair's ratios, and closes the browser.
+  - With `--compare`, each future's result (outcome type and `humansLeftFrac`) must also be identical between the two pages of a pair. This shows identity in Chrome as well as in Node.
+- **Quiet machine.**
+  - At the start and end of each session, record `os.loadavg()` and the ten busiest processes from the **second** sample of `top -l 2 -n 10 -o cpu -stats pid,cpu,command`. The first sample of `top`, and `ps`'s %cpu (a decaying average), do not show current load.
+  - The measuring process tree is excluded: the bench or smoke process, its children, and the agent session that started it (found by PID ancestry from the bench's own PID).
+  - A session counts when the 1-minute load average is ≤ 3.0 at both ends (this Mac idles at about 2–2.5), no other process takes more than 5% CPU in either second sample, and the A-against-A gate passes.
+  - Final numbers come from **two counting sessions at least 10 minutes apart**; acceptance uses the worse.
+  - **Fallback.** If 3 attempts at least 10 minutes apart fail the load part of the rule, the next session whose A-against-A gate passes counts. Its paired ratios decide; the absolute page floors are reported but do not decide; and the report states the load figures. The A-against-A gate is never waived.
+- **Also recorded** (not used for the speed acceptance, which uses the bench):
+  - the harness's `--only perf`, twice;
+  - `npm run test:perf`;
+  - `npm test`'s wall time (used by §13.6.4 item 1).
+- **While working,** S runs P5-1 after every change and the bench at milestones. Every run is on the default metric list and under the guard.
+
+### 13.5 A: spec consolidation
+
+#### 13.5.1 Target structure and length
+
+`SPEC.md` becomes one coherent current-state spec. It keeps the old top-level topics §0–§8 at the same numbers, so "§7 test 12", "the §7 set" and "SPEC §3.1" stay valid. It adds only appendices, never a §9–§13. Any old §9.x–§13.x citation therefore fails to resolve and is caught (§13.5.5).
+
+| New | Content (current state only) |
+|---|---|
+| §0 | 0.1 How to read: the current-state rule, the history file, the decision records, the section map, and the rule that this file holds no held-out value (held-out results are given by pointer only, so reading the current spec is never an exposure). 0.2 Files and ownership by role (engine, data, harness, page, spec). 0.3 Frozen artefacts (`tools/baseline-v2…v7/`, `tools/realism-v*.json`, `tools/regions-v5.json`, `tools/realism-p5-*.json`, `tools/heldout-ladder.json`, `tools/spec-ledger.json`) and the held-out files |
+| §1 | 1.1 Concept and tone; 1.2 First 30 seconds |
+| §2 | 2.1 Nodes and state; 2.2 World construction (2.2.1 constant factors and climate, 2.2.2 the air network, 2.2.3 land borders, volumes, closed borders and links, 2.2.4 sea routes, 2.2.5 small (point) countries, 2.2.6 regions and airport groups); 2.3 Parameters and constants (`PARAM_META`; `DEFAULT_PARAMS` with every hidden hook; **every** `CONSTANTS` entry with value, unit and meaning, and for a calibrated one its allowed range and anchor); 2.4 Strain presets; 2.5 Daily step order; 2.6 Government response (2.6.1 the status machine, 2.6.2 announcements, denial, cover-ups, leaks and imported cases, 2.6.3 what uses the announced status); 2.7 Local dynamics (2.7.1 the pool kernel and sub-steps, 2.7.2 discrete mode, 2.7.3 hiding, 2.7.4 fear, fatigue and trust, 2.7.5 learning, 2.7.6 cordons); 2.8 Movement (2.8.1 domestic, 2.8.2 international air and in-flight turning, 2.8.3 zombie flights, 2.8.4 land and links, 2.8.5 sea, 2.8.6 integer draws, allocation and rounding); 2.9 Events; 2.10 End states, the world-falls rule and `runOn`; 2.11 Determinism, streams and invariants; 2.12 Calibration (current values, the bands, the demo, and the re-calibration procedure with the guard, the ladder and the stop-and-report rule) |
+| §3 | 3.1 Static members and the DEMO criteria; 3.2 World; 3.3 Simulation instance; 3.4 Batch and helpers; 3.5 Formatting and names; 3.6 Scenario codes Z1–Z3; 3.7 Private members relied on by tests and tools |
+| §4 | 4.1 ZDATA and `tools/zdata.mjs`; 4.2 `build.mjs` and the page; 4.3 Data files, sources and licences (with every credit line); 4.4 Data pipelines and checks (borders, climate, regions, sea, small countries, `check-data`) |
+| §5 | 5.1–5.7 as now, with §9, §10.9, §11.10 and §12.7 folded in; 5.8 The "How it works" guide |
+| §6 | Default state on load |
+| §7 | 7.1 Unit tests (the numbered tests 1–15 keep their numbers, then by family: R, ENG, P2, P3, P4, P5, B, D, H, R-, U); 7.2 `npm test` and test 12's measurement; 7.3 Identity tests; 7.4 The realism harness (every metric and row, its target, the near-limit rule); 7.5 Held-out validation (the rule, the references, the guard, the exposure procedure, the ladder); 7.6 The smoke test; 7.7 Performance budget and measurement; 7.8 The spec completeness check |
+| §8 | Acceptance checklist |
+| App. A | Decision records |
+| App. B | Known limits and open choices |
+| App. C | Section map, old → new |
+| App. D | Completeness index (constants, parameters, rows, files, licences → section) |
+
+- **Length.** Target `SPEC.md` ≤ **335 KB** (half of today's 666,689 bytes), ceiling 400 KB. If the ceiling cannot be met without dropping a current rule, the rule stays and the size is reported.
+- **Decision records** (Appendix A). Each gives the id, date, who decided, the decision, what it changed, the evidence in brief, whether it was made after a failure was seen, and where the full record is in the history. The records:
+  - D1 (option a, 2026-10-09);
+  - §7 test 8's surveillance check judged on the §7 set (made after the failure);
+  - the four approved items of 2026-10-09: the default patient-zero region and the air routes by airport regions (items 1 and 2 are D1 and test 8);
+  - the `REG_LOCK` 0.6 re-calibration;
+  - the held-out rule (§11.2.1) and the exposure procedure, with the current list of logged files;
+  - the instrument origin rule (§12.5.1);
+  - the isolated instrument following the default region, flagged to the user;
+  - second waves report-only (§11.12);
+  - the holdout definition kept as pre-registered, with its day-730 sentinel;
+  - amendment 16 declined (closures ground domestic flights);
+  - the Web Worker declined;
+  - futures 10 with regions and the 5 s / 3 s budget;
+  - test 12's measurement (§12.18: best of three, run alone, CPU time rejected);
+  - package 5: C's statistic (with its stated chance-failure rate), D's rule (with the `NEAR_EXEMPT` list as its own record), B's identity criterion and measurement protocol, and A itself.
+- **Known limits and open choices** (Appendix B): §12.12 updated to current numbers, the README's "Choices still open", and the still-valid limits of §10.8.4, §11.3.9 and §11.5.10. The thin-margin bullets become a pointer to the near-limit list. The open choice of §13.7 C1 (how many runs would flip a median-of-runs row) is added.
+
+#### 13.5.2 What stays, and what moves to `SPEC-HISTORY.md`
+
+- **New file `SPEC-HISTORY.md`** at the repository root: a short header, then the pre-consolidation `SPEC.md` **whole and byte-identical**. That is the `SPEC.md` of the commit on which A starts: the plan commit, unless the plan is amended and committed again before step 2. Nothing is moved "in part", so nothing can be lost in the move, and every old number (`## 10. Realism package 2`, `#### 12.6.7 Result on the shipped data (built engine)`, this §13, …) resolves as "SPEC-HISTORY §x".
+  - The header names that commit's hash (recorded by A with `git rev-parse`). It says the copy is never edited, that later packages append their own history after it, and that the copy prints held-out rows (for example §12.17), so reading it is an exposure to log (§7.5's procedure).
+  - spec-check verifies the copy byte for byte against `git show <that commit>:SPEC.md` (§13.5.5 item 17).
+- **What the new `SPEC.md` leaves to the history** (it is in the copy, and the current spec does not restate it):
+  - per-package designs and the alternatives considered;
+  - prototype evidence;
+  - the judge's scores;
+  - design reviews and amendment tables;
+  - calibration sweeps, ladders and intermediate results;
+  - old constant values, old demo seeds and old budgets;
+  - before/after and "measured" tables;
+  - final reviews and their issue tables;
+  - past builder ownership, contracts and "after the package" checklists;
+  - superseded rules (for example the 1% FALLEN line and the old futures budget);
+  - the record of specific reads and exposures (the logs themselves stay in the reference files);
+  - **held-out values**: the new `SPEC.md` gives held-out rules, ids and targets, but held-out results only by pointer (to `tools/realism-v7.json` and the history). So future builders who read the current spec are not exposed. spec-check item 15 checks this.
+- **What stays, restated as current state:** every rule, formula, constant, parameter, hook, preset, schema, file, data source, licence and credit line; every API member, event type and text rule; every UI rule; every harness metric, row, target and status rule; the held-out rule, guard and exposure procedure; every test and smoke check with its criterion; every budget and how it is measured; every decision record; every known limit and open choice; and the current measured numbers a decision needs (for example D1's values and the tail distribution).
+- **Restating is not re-deciding.** Where current text and code disagree (for example §3.1's `ZSim.VERSION = "3"`, while the engine says "4"), A reports the disagreement and states what the code does. A changes no behaviour.
+
+#### 13.5.3 Old → new section map (binding at this level; A refines it to every `####` in Appendix C)
+
+Every old section is also in `SPEC-HISTORY.md` under its own number (§13.5.2). The "History" column names what is history only, which the new `SPEC.md` does not restate.
+
+| Old | New (current state) | History |
+|---|---|---|
+| §0 | 0.2, 0.3 | — |
+| §1, "First 30 seconds" | 1.1, 1.2 | — |
+| §2.1 | 2.1 | — |
+| §2.2 | 2.2.1 | — |
+| §2.3 | 2.3 | — |
+| §2.4 | 2.4 | — |
+| §2.5 | 2.5 | — |
+| §2.6 | 2.6.1 | — |
+| §2.7 | 2.7.1, 2.7.2 | — |
+| §2.8 | 2.2.2 (network), 2.8.2 (air), 2.8.4 (land, links) | — |
+| §2.9 | 2.9 | — |
+| §2.10 | 2.10 | — |
+| §2.11 | 2.11 | — |
+| §2.12 | 2.12 | the prototype calibration record |
+| §3.1–§3.6 | 3.1–3.6 | — |
+| §4.1 | 4.1 | — |
+| §4.2 | 4.2 | — |
+| §5.1–§5.7 | 5.1–5.7 | — |
+| §6 | 6 | — |
+| §7 | 7.1 (tests 1–15, same numbers), 7.6 (build tests) | — |
+| §8 | 8 | — |
+| §9 (UI amendments, polish round) | 5.1–5.8 by topic | the review-round notes |
+| §9 ("Realism package 1" block) | 2.2, 2.3, 2.8, 4.3, 4.4, 7.4 | the package-1 summary |
+| §9 (package 2 and 3 blocks) | — | yes |
+| §10 intro, 10.0, 10.11, 10.12, 10.13 | — | yes (current names are in §2–§7) |
+| §10.1 | decisions in §2; evidence | yes |
+| §10.2 (10.2.1 → 2.1; 10.2.2 → 2.3; 10.2.3–10.2.4 → 2.7.3; 10.2.5 → 2.10; 10.2.6, 10.2.8 → 3.3; 10.2.7 → 2.9) | 2.7.3 | — |
+| §10.3 (10.3.1 → 2.1, 2.7.4; 10.3.2 → 2.3; 10.3.3 → 2.7.4; 10.3.4 → 2.7.1; 10.3.5 → 2.8.2, 2.8.4; 10.3.6 → 2.7.5; 10.3.7 → 2.7.6; 10.3.8 → 2.9; 10.3.9 → 3.3) | 2.7.4–2.7.6 | — |
+| §10.4 (10.4.1 → 4.3; 10.4.2 → 4.4; 10.4.3 → 4.1; 10.4.4, 10.4.6 → 2.2.3; 10.4.5 → 2.8.4) | 2.2.3 | — |
+| §10.5 | 2.5 | — |
+| §10.6 | 3 | — |
+| §10.7 | 7.4 | — |
+| §10.8 (10.8.4 → App. B; 10.8.5 → 3.1) | 2.12 | 10.8.1–10.8.3, 10.8.5's old seeds |
+| §10.9 | 5 | — |
+| §10.10 | 7.1, 7.7 | the measurements |
+| §11 intro, 11.0, 11.13, 11.14, 11.15 | — | yes |
+| §11.1 | decisions in §2, §4, §7.5 | evidence |
+| §11.2 (11.2.1 → 7.5, App. A; 11.2.2–11.2.3 → 4.3, 7.5; 11.2.4 → 7.5; 11.2.5 → 7.4; 11.2.6 → 4.3, 7.4) | 7.5 | 11.2.7 |
+| §11.3 (11.3.1, 11.3.4 → 2.6.2, 2.8.3; 11.3.2 → 2.1; 11.3.3, 11.3.8 → 2.3; 11.3.5 → 2.6.3; 11.3.6 → 2.9; 11.3.7 → 3.3; 11.3.9 → App. B) | 2.6.2 | 11.3.9's prototype evidence |
+| §11.4 (11.4.1 → 4.3; 11.4.2 → 2.2.4; 11.4.3, 11.4.4 → 2.8.5) | 2.2.4, 2.8.5 | 11.4.5 |
+| §11.5 (11.5.1, 11.5.5 → 2.2.5; 11.5.2–11.5.4 → 4.3, 2.2.3; 11.5.6 → 4.4; 11.5.7 → 4.1; 11.5.8 → 2.10; 11.5.9 → 3.6) | 2.2.5 | 11.5.10 |
+| §11.6 | 2.5 | — |
+| §11.7 | 3 | — |
+| §11.8 | 7.4 | — |
+| §11.9 (11.9.3 → 2.12) | 2.12 | 11.9.1, 11.9.2, 11.9.4, 11.9.5 |
+| §11.10 (11.10.1 → 5.4, 5.6; 11.10.2 → 5.8) | 5 | — |
+| §11.11 | 7.1, 7.7 | the measurements |
+| §11.12 | App. A | — |
+| §12 intro, 12.0, 12.11, 12.13, 12.14, 12.15, 12.16 | — | yes |
+| §12.1 | decisions in 2.2.6, 2.8 | evidence |
+| §12.2 (12.2.1 → 2.2.6; 12.2.2–12.2.4 → 4.4, 4.3; 12.2.5 → 4.3; 12.2.6 → 4.4, 7.1) | 2.2.6, 4.3, 4.4 | — |
+| §12.3 (12.3.1 → 2.1; 12.3.2, 12.3.14 → 2.3; 12.3.3, 12.3.9 → 2.2.6; 12.3.4 → 2.5; 12.3.5 → 2.7.1; 12.3.6 → 2.8.1; 12.3.7 → 2.8.2, also 2.8.4 and 2.8.5 for land and sea attachments; 12.3.8 → 2.8.6; 12.3.10 → 2.1, 3.3; 12.3.11 → 2.9; 12.3.12 → 3.3; 12.3.13 → 2.11) | §2 | — |
+| §12.4 | 3 | — |
+| §12.5 (12.5.1 → 7.5, App. A; 12.5.2, 12.5.5 → 7.4; 12.5.3 → App. A (D1); 12.5.4 → 7.4, App. A; 12.5.6 → 7.5) | 7.4 | — |
+| §12.6 (12.6.2, 12.6.3 → 2.12; 12.6.5 → 7.5; 12.6.1's thin margins → App. B and the near-limit list) | 2.12 | 12.6.1, 12.6.4, 12.6.6, 12.6.7 (the decisions in it → App. A) |
+| §12.7 | 5 | — |
+| §12.8 | 3.6 | — |
+| §12.9 | 7.7 | the measurements |
+| §12.10 | 7.1, 7.6 | — |
+| §12.12 | App. B | — |
+| §12.17 | App. A (items 1–4, `REG_LOCK`) | the evidence tables, the issue tables |
+| §12.18 | 7.2, App. A | — |
+| §13 | App. A (package-5 decisions), 7.3, 7.4, 7.7 | the measurements, the profile, the review (§13.7) and the build-round ownership and steps |
+
+#### 13.5.4 Updating citations
+
+- **`tools/spec-cite.mjs`** (new, owner A) rewrites citations in **maintained files** from the map. Maintained files are `src/*.js`, `src/*.css`, `src/index.html`, `build.mjs`, `tools/*.mjs` (not the baselines), `tools/regions/*.mjs` and `*.py`, `tools/climate/*.mjs`, `test/*.mjs` and `README.md`.
+- **Forms rewritten:** `SPEC §x`, `SPEC.md §x`, a bare `§x` (in these files § always means SPEC), lists (`§10.2.1, §10.3.1`), ranges (`§12.3.7–§12.3.8`) and suffixed forms (`§12.11 step 9`, `§12.6.1 thin margin 3`).
+  - The longest old number that matches wins: `####`, then `###`, then `##`.
+  - A citation into history becomes `SPEC-HISTORY §x` (same number).
+  - **Every citation whose map target is not the same number is rewritten,** old §0–§8 ones included. They would still resolve after the restructure, but to different content. Today there are 22 old §2.x citations in maintained files: §2.8 × 13; §2.2, §2.6 and §2.7 × 2 each; §2.3, §2.11 and §2.12 × 1 each. For example, the air network moves from old §2.8 to 2.2.2, and old §2.2 becomes 2.2.1.
+  - `§7 test N`, `§7 set` and `§3.1` map to themselves and stay as written.
+- **Ambiguous citations,** where an old section splits across new ones (old §2.8 among them), are listed for manual choice. A makes that choice by reading the comment.
+- **Output.** The tool prints a ledger (file, line, old → new) and counts per file, and saves it as `tools/spec-cite-ledger.json`, which spec-check item 8 reads. Today there are about 690 citations: `src/sim.js` 205, `tools/realism.mjs` 101, `README.md` 72, `src/app.js` 46, then the tests and tools.
+- **Strings a user or the harness shows.** Citations inside them change only where the target differs, for example `build.mjs`'s "see SPEC §12.6" and the harness line "(SPEC §11.2.1)". A updates any test that matches a string A rewrites, in step 3a, while its owner is idle.
+- **Never edited:**
+  - files frozen or measured before package 5: `tools/baseline-v2…v6/`, `data/**`, `tools/regions/curation.json`, `tools/realism-v*.json` up to v6, `tools/regions-v5.json`, `tools/heldout-ladder.json`;
+  - the held-out references, which A never opens.
+
+  Their old numbers resolve through Appendix C, which is permanent.
+- **Timing.** The rewrite runs once, in step 3a of §13.6.2, while no other builder is editing. That is before the final freeze, because comment changes alter `src/sim.js`'s bytes and therefore the freshness of the scores.
+
+#### 13.5.5 The completeness check (`tools/spec-check.mjs` and test S-1 in `test/spec.test.mjs`, owner A)
+
+Each item fails with a list of what is missing:
+1. Every key of `ZSim.CONSTANTS` (90 today) appears in §2.3's constants table with its exact current value.
+2. Every `PARAM_META` key (14), every `DEFAULT_PARAMS` key (24, hidden hooks included) and every `PRESETS` id with each of its parameter values appear.
+3. Every non-hidden row id of `REALISM_FILE` (rows with a target, report rows and the six `heldout.*` ids; ids only, as `build.test.mjs` already reads that file) appears in §7.4 or §7.5, and every target string appears in §7.4.
+4. Every file in `data/` and `data/reference/`, every `tools/*.mjs`, `tools/regions/*`, `tools/climate/*`, `test/*.mjs`, `src/*` and `build.mjs` appears in §0.2's file table.
+5. Every source and licence appears in §4.3. That covers README's "Data sources and licences" table, and the `source`, `sources`, `licence` and `about` fields of the non-held-out data files. The two held-out references are checked through README's table only; their files are not opened.
+6. Every decision record of §13.5.1 has a heading in Appendix A.
+7. Every heading of the pre-consolidation `SPEC.md` (taken from `git show <that commit>:SPEC.md`, §13.5.2) has a row in Appendix C. Every target in Appendix C exists as a heading in `SPEC.md` or `SPEC-HISTORY.md`.
+8. Every SPEC citation in a maintained file resolves to a heading of the new `SPEC.md`, or of `SPEC-HISTORY.md` when it is prefixed so. Every entry of `tools/spec-cite-ledger.json` points to a mapped target: its new number is one of Appendix C's targets for its old number (or the same number, prefixed `SPEC-HISTORY`), and the file still carries that citation at that place. Resolving to some heading is not enough.
+9. Every event type that `src/sim.js` emits appears in §2.9.
+10. Every `ZSim` member and every public `Sim.prototype` method appears in §3.
+11. Every test id (the leading token of each test title: `P4-0`, `R1`, `ENG-3/4`, `D-6c`, `H-5`, `P5-1`, …) and every smoke check id (`U-5`, `U4-8`, `U5-1`, …) appears in §7.
+12. Every item of the old §12.12 and of README's "Choices still open" appears in Appendix B, from a fixed keyword list kept in the tool.
+13. `SPEC.md` is under the 400 KB ceiling (the 335 KB target is reported).
+14. **Every normative sentence of the pre-consolidation spec has a disposition** in `tools/spec-ledger.json` (§13.5.6). Every `current` and `superseded` target exists as a heading of the new `SPEC.md` or as a decision record of Appendix A, and the ledger carries the reviewer's sign-off.
+15. **`SPEC.md` holds no held-out value:** no `display` string of a held-out row of `REALISM_FILE` or of `tools/realism-v6.json` appears in it. On a failure the check prints only the row id, never the value.
+16. Every `package.json` script, and every command-line flag of `build.mjs` and of each `tools/*.mjs` (each `--flag` string literal in its argument parser), appears in the spec.
+17. `SPEC-HISTORY.md`, after its header, is byte-identical to `git show <that commit>:SPEC.md` (§13.5.2).
+
+#### 13.5.6 The rule ledger (`tools/spec-ledger.json`, owner A)
+
+Items 1–13 check names, values, rows, files and ids. A rule written only in prose could still vanish while they all pass: a UI rule from §9, an event-text rule, a harness status rule, a number outside `CONSTANTS`. The ledger closes that gap.
+- **Extraction (mechanical).** `node tools/spec-check.mjs --extract <commit>` reads `git show <commit>:SPEC.md`, the pre-consolidation spec, all of §0–§13. It cuts the text into units: each table row (not header or separator rows), each list item, and each prose sentence (split after `.`, `!` or `?` followed by a space and a capital letter, a backtick, `(`, `*` or `"`). Fenced code is skipped. A unit is **normative** when it matches, case-insensitively, `must`, `never`, `only`, `exactly`, `always`, `at least`, `at most`, `no more than`, `no fewer than`, `required`, `may not` or `cannot`; or contains `≤`, `≥`, `<` or `>`; or a number followed by a unit (`%`, `ms`, `s`, `KB`, `MB`, `byte(s)`, `day(s)`, `seed(s)`, `run(s)`, `px`, `km`, `×`). On this text, the plan included, a trial of the rule finds about 1,600 units, about 1,300 of them in §9–§13. Each unit gets an id: its old section number and a sha256 prefix of its text with whitespace collapsed.
+- **Dispositions.** A gives every unit exactly one:
+  - `current <new §>`: the rule is stated in that section of the new `SPEC.md`;
+  - `superseded <new § or decision id>`: a later rule replaced it, and the target states the rule that holds now;
+  - `history <reason>`: it is a record, not a rule (a measurement, a design alternative, a review note).
+
+  A `history` disposition may be given to a whole old section by its heading. It then covers each unit in that section, and the reviewer reads each one.
+- **Review.** A reviewer other than A (appointed by the orchestrator; R in §13.6.1) reads every `superseded` and `history` unit, and a seeded random sample of 100 `current` units checked against their targets. A fixes what R finds before step 4. R then records the sign-off in the ledger: reviewer, date, the counts read, and the findings fixed.
+
+### 13.6 Ownership, order and acceptance
+
+#### 13.6.1 Ownership in the build round (exclusive write; everyone may read everything)
+
+| Builder | Owns | Part |
+|---|---|---|
+| **S** (speed) | `src/sim.js`; new `tools/bench.mjs`, `tools/identity.mjs`, `test/identity.test.mjs` | B |
+| **H** (harness) | `tools/realism.mjs`, `tools/calibrate.mjs`, `test/realism.test.mjs`, new `test/tail.test.mjs`, `test/sim.test.mjs` (only P2-2's tail removal); the `exposures` arrays of `data/reference/sars-2003-first-onset.json` and `mpox-2022-first-cases.json`, written by a script that prints nothing else | C, D (rule), exposure log |
+| **U** (page) | `src/app.js`, `src/styles.css`, `src/index.html`, `build.mjs`, `test/build.test.mjs`, `tools/smoke.mjs`, except what I changes in step 4.4 | D (display), B (page measurement) |
+| **A** (spec) | `SPEC.md`, new `SPEC-HISTORY.md`, new `tools/spec-check.mjs`, `tools/spec-cite.mjs`, `tools/spec-ledger.json`, `tools/spec-cite-ledger.json`, `test/spec.test.mjs`; in step 3 only, citation text in every maintained file, and any test that matches a string A rewrites | A |
+| **R** (reviewer; appointed by the orchestrator; neither A nor S) | no files, except the sign-off block of `tools/spec-ledger.json` | review of A's ledger (§13.5.6) and of S's diff (§13.4.3) |
+| **I** (integrator) | `README.md`; new `tools/realism-p5-before.json`, `tools/realism-p5-after.json`, `tools/realism-p5-plan.json`, `tools/realism-v7.json`, `tools/baseline-v7/`; `dist/`; in step 4.4 only, `REALISM_FILE` in `build.mjs` and the assertions of `test/build.test.mjs` that name the scores file; after A finishes, the results paragraph of Appendix A's package-5 record | integration |
+
+**Contracts:**
+- **S → everyone.** No change to the public API, to the private members listed in §13.4.3, to `_internal`, or to P3-1's six strings. Results identical (§13.4.1).
+- **H → U.** Row JSON `checks` and `near` as in §13.3.3. `tail.brazil` gets `n`, `perSeed`, `perSeedMode`, `modes`, `above5`, `min` and `maxFallen` (§13.2.2).
+- **H also adds:**
+  - `BASELINE_V7` and `--baseline-v7` to the harness;
+  - test **H-10**: `tools/baseline-v7/` is the engine and ZDATA that `tools/realism-v7.json` measured. It skips while the files are missing, as D-6d does;
+  - `tail.brazil`'s 72-seed shape, checked inside H-9 or H-10.
+- **U does not change `REALISM_FILE`.** It stays `tools/realism-v6.json` until I changes it to `tools/realism-v7.json` in step 4.4, after that file exists. Switching earlier would make `window.ZREALISM` null. U tests the near display against the fixture writer of `test/build.test.mjs` (`realismRoot`, with rows that carry `checks` and `near`), or against a scratch JSON from H written outside the repo.
+- **U also adds** test **P5-3** (§13.3.3) and two smoke checks:
+  - **U5-1:** a "Near limit" pill shows exactly on the bundled rows with `near.warn`, never on a failing row;
+  - **U5-2:** the guide's tail row says 72 seeds.
+
+  Both smoke checks can pass only on a build from `tools/realism-v7.json` (step 4.5).
+- **A → all.** The spec describes package 5 as this section decides. A builder who needs to deviate asks the orchestrator first, and A is told.
+
+#### 13.6.2 Order of steps
+
+0. **Orchestrator:** commit this plan on `package-5` (the pre-registration) and record the commit hash.
+1. **H:** append the exposure entry "package-5 plan: reads" (§13.1) to both held-out references. It names the planner's reads (SPEC §12.17, the README's package-4 results, and `tools/realism-v6.json` parsed in memory) and the critic's (`tools/realism-v6.json` parsed in memory, and `dist/index.html` for byte counts). Run D-6c and D-6d.
+2. **In parallel, each builder on its own files** (every harness run on the default list, under the guard):
+   - S: the identity tooling first, run with B = A, and P5-1's time alone measured then. Next the bench, checked with `--self`. Then the speed work, with P5-1 after every change.
+   - H: C, D and their tests. P5-2's time alone measured on the v6 engine.
+   - U: the guide's near display, `build.mjs`'s `near` copy, the smoke modes and checks, and P5-3.
+   - A: the consolidation, `SPEC-HISTORY.md`, the ledger's extraction and dispositions, the two tools and S-1.
+
+   **Hand-off rule.** A builder hands off only when `npm test` passes, apart from exactly these expected failures:
+   - U4-1's two freshness assertions (`Z.stale === false` and `res.realism.stale === false` in `test/build.test.mjs`). They fail from the first change to `src/sim.js`'s bytes (S's first edit, or A's citation rewrite) until step 4.4.
+   - S-1, on items 8 and 14 only, until steps 3 and 3b.
+
+   Any other failure blocks the hand-off. P5-3 and H-10 skip until step 4. A adds `test/spec.test.mjs` only at its own hand-off, so the other builders see S-1 only once it fails on nothing but items 8 and 14. A failure in a file that another builder owns and is still editing is reported to that builder, not fixed.
+3. **Rewrite and review, while the other builders are idle:**
+   - **3a. A:** the citation rewrite over the maintained files, the ambiguous ones resolved, and the tests that match rewritten strings updated. Then spec-check (all items but 14's sign-off) and `npm test` (with the expected failures above).
+   - **3b. R, while S and A stand by:**
+     - R reads S's whole diff of `src/sim.js` against §13.4.3's out-of-bounds list, and S's list of restructured fields (§13.4.1 observable 7). A change S cannot argue exact is reverted. S re-runs P5-1 after any fix.
+     - R reviews A's ledger (§13.5.6). A fixes the findings, and R signs the ledger.
+
+   After 3b, spec-check passes all 17 items.
+4. **I, integration and freeze:**
+   1. List the sha256 of every frozen file (§13.6.4 item 7). On a quiet machine (§13.4.6): the identity acceptance (600 × meta-seeds 1 and 2), and the bench in two counting sessions (`--self` gate, warm and `--cold 10`).
+   2. Under the guard, on the default list with `--seeds 40`:
+      - the new harness with `--baseline-v6` writes `tools/realism-p5-before.json`;
+      - the new harness on the current engine writes `tools/realism-p5-after.json`;
+      - **the plan-commit harness on v6** writes `tools/realism-p5-plan.json`. It runs from a read-only export of the plan commit, outside the repo: `git archive <plan commit> | tar -x -C <scratch dir>` (no worktree, which would write to `.git`). There it runs `node --import ./tools/heldout-guard.mjs tools/realism.mjs --baseline-v6 --seeds 40 --json <repo>/tools/realism-p5-plan.json`. This catches a change that H's refactor (the per-seed cache, the near pass) made by mistake, which the two new-harness files could not show. `tools/realism-v6.json` is not used for this: the guard blocks it, and it holds held-out rows;
+      - compare, by script: (a) `p5-before` and `p5-after` are identical in every row other than `perf.*` (`value`, `display`, `status`, `checks`, `near`); (b) `p5-plan` and `p5-after` are identical in `value`, `display` and `status` in every row other than `tail.brazil` and `perf.*`, and `p5-plan`'s `tail.brazil` is the old 6-seed row, 3.24%, PASS;
+      - `tail.brazil`'s 72 per-seed values and its modes must equal §13.2.4's, and the near-limit list must equal §13.3.5's apart from the perf rows.
+   3. Once, logged: `--heldout --seeds 40 --json tools/realism-v7.json`, then the exposure entry "package-5: tools/realism-v7.json" in both references. A script compares the held-out rows with `tools/realism-v6.json`'s and prints only "identical" or "different" per row id; this is part of the same logged exposure. Any difference is an identity bug. The ladder (`tools/heldout-ladder.json`) is not re-measured, which saves an exposure that P5-1 makes redundant. Appendix A says it was measured on v6, which the identity tests prove result-identical.
+   4. Freeze `tools/baseline-v7/`: `sim.js` = the final `src/sim.js`, and `zdata.json` with hash `e125cde4…`. Set `REALISM_FILE = 'tools/realism-v7.json'` in `build.mjs`, and update the assertions and titles of `test/build.test.mjs` that name the scores file (U-1's `REALISM_FILE` assertion; U4-1's message and title).
+   5. Update the README: speed, tail, the near-limit line in its fixed form, file layout, citations. `npm run build` (fresh). `node tools/smoke.mjs` twice. `smoke --futures 10 --compare` in two counting sessions. Then, on a quiet machine, `npm test` three times. In the same session, also run `npm test` once in the plan-commit export of step 4.2, with its `node_modules` a symbolic link to the repo's, for the wall-time baseline of §13.6.4 item 1.
+   6. Write the package-5 results into Appendix A. Run spec-check again. List the frozen files' sha256 again. Delete the plan-commit export. Report.
+
+#### 13.6.3 Held-out integrity in package 5
+
+- Every tuning or measuring run uses the default metric list under `tools/heldout-guard.mjs`. The held-out rows are computed exactly once (step 4.3) and logged.
+- The reads that this plan instructs or made (SPEC and README print the package-4 held-out rows; the critic parsed `tools/realism-v6.json`) are logged in step 1, for the planner, the critic and every builder.
+- Because B may not change results, no held-out row can move. A changed held-out row is a bug, never information.
+- The new `SPEC.md` holds no held-out value (§13.5.2, spec-check item 15), so reading the current spec is not an exposure. `SPEC-HISTORY.md` is, and says so.
+
+#### 13.6.4 Final acceptance list
+
+1. **Tests.**
+   - `npm test` passes, three consecutive runs on a quiet machine: 192 + the new tests (P5-1, P5-2, P5-3, H-9, H-10, S-1; the count stated), then test 12.
+   - Its wall time is at most the plan-commit export's `npm test` wall time in the same session + 5 s (step 4.5).
+   - P5-1 alone ≤ 30 s and P5-2 alone ≤ 40 s, in the session of step 4.5.
+2. **Identity.**
+   - P5-1 passes.
+   - `tools/identity.mjs` passes 600 scenarios with meta-seed 1 and 600 with meta-seed 2, with every emitted event type seen. Coverage counts are reported.
+   - P4-0 passes.
+   - R's review of S's diff and of S's restructured-field list is done, with every finding fixed or the change reverted.
+3. **Harness.**
+   - 34 of 34 rows with a target PASS.
+   - `p5-before` and `p5-after` are identical in every row other than `perf.*`.
+   - `p5-plan` (the plan-commit harness on v6) equals `p5-after` in value, display and status in every row other than `tail.brazil` and `perf.*`.
+   - Every non-held-out row of `tools/realism-v7.json` other than the perf rows equals `realism-p5-after.json`'s.
+   - `tail.brazil` = 2.97% with the 72 values of §13.2.4, modes low 50, middle 5, high 17, never fell 0, and maximum where Brazil fell 5.69%.
+   - The near-limit list is §13.3.5's (expected 7 rows if the perf rows recover).
+   - The held-out rows are identical to v6's, logged once.
+4. **Speed.**
+   - The bench, in two counting sessions (each with its A-against-A gate passed), meets the hard floor of §13.4.5. Goals met or not, the numbers are stated. If the fallback of §13.4.6 was used, the load figures are stated.
+   - The page: the paired ratios ≤ 0.85 for both batches, the absolute floors (they decide only in a quiet session), and each future's result identical between the two pages of each pair, in each session.
+   - `createWorld`: paired ratio ≤ 1.05, and < 40 ms cold.
+   - Test 12 and the harness perf rows are recorded.
+5. **Page.**
+   - `npm run build` prints "fresh" for `tools/realism-v7.json`.
+   - The page is < 2 MB and ≤ 1,100,000 bytes (today 1,075,837).
+   - `window.ZREALISM` < 16 KB.
+   - `node tools/smoke.mjs` passes every check (195 + U5-1, U5-2; the count stated), twice.
+6. **Spec.**
+   - spec-check passes all 17 items, including the rule ledger with R's sign-off (item 14), no held-out value in `SPEC.md` (item 15), and the byte-identical history copy (item 17).
+   - `SPEC.md` ≤ 400 KB (target 335 KB).
+   - `SPEC-HISTORY.md` names the commit it copies.
+   - Appendix C is complete.
+   - Every maintained citation resolves to its mapped target (item 8).
+7. **Data and frozen files.**
+   - No data file changes except the `exposures` arrays of the two held-out references. D-6d passes; `dataHashes()` excludes `exposures`.
+   - The ZDATA hash is `e125cde4…`.
+   - Every file under `tools/baseline-v2…v6/`, and every existing results file (`tools/realism-*.json`, `tools/regions-v5.json`, `tools/heldout-ladder.json`), has the same sha256 as before. I lists them at step 4.1 and at the end.
+8. **README** states the speed results, the tail re-base with its context paragraph (including the stated chance-failure rate), and the near-limit rule with its list in the fixed form (P5-3 passes). Its file layout lists the new tools, tests and frozen files.
+9. **Process hygiene.** No background process is left. Check with `ps -A -o pid,command`, and kill by PID any process a builder started.
+
+#### 13.6.5 Stop-and-report rules
+
+- **An identity difference** that S cannot remove, or a change R finds that S cannot argue exact: revert that change. A results change is never accepted in package 5.
+- **The speed hard floor not met** after the identity-safe changes: stop and report the bench numbers and a fresh profile. The user decides. No results-changing shortcut is offered as part of package 5.
+- **The tail values, the near-limit list (apart from the perf rows), or a held-out row differ from this plan** on the final engine: it is a bug. Find it; do not re-define.
+- **`p5-plan` differs from `p5-after`** in a row other than `tail.brazil` and `perf.*`: it is a bug in the new harness. Find it.
+- **A failing test at a hand-off** that is not on the expected list of step 2: that hand-off stops until it is fixed.
+- **The consolidation cannot meet the 400 KB ceiling** without dropping a current rule: keep the rule and report the size.
+- **Any change to data** other than the exposure logs, or to a frozen file: stop.
+
+### 13.7 Review: the critic's amendments
+
+The critic checked the plan before the commit. It confirmed §13.3.5's nine rows by hand from `tools/realism-v6.json`, and that seeds 1–36 of the tail reproduce exactly on `tools/baseline-v6/`. Every "must" (M) is applied. Each "should" (S) and "could" (C) was decided by the finaliser as below.
+
+| # | Amendment | Decision | Where, and why |
+|---|---|---|---|
+| M1 | C's chance of a chance failure rested on the low draw of seeds 1–36; re-decide against a stated target | **Applied** | §13.2.1, §13.2.4. The 360-seed figures and the four mode counts were re-measured and are stated. The target is ≤ 2.5% at the measured share, and the rule fails about 2% of the time (9.6% at the top of p's interval), stated openly. **36 seeds are kept**, because the approved package names 36 seeds. 72 seeds (0.14–0.18%) cost about twice as much: P5-2 about 25 s alone on v6, and the harness about 21 s more. The user can choose 72 by amending this section before step 2, when no engine change has happened yet | (Superseded by amendment U1: the user chose 72 seeds.)
+| M2 | The runtime figure was wrong (about 0.32 s per run, not 0.165 s) | **Applied** | §13.1, §13.2.2, §13.2.3. P5-2's limit is ≤ 20 s alone, which holds on v6, so C no longer depends on B. The harness grows by about 10 s | (Superseded by amendment U1: 72 seeds, ≤ 40 s alone.)
+| M3 | `npm test` could not pass during steps 2–3 (U4-1's freshness check; `REALISM_FILE` switched too early) | **Applied** | §13.6.1, §13.6.2. I switches `REALISM_FILE` in step 4.4. U tests against the fixture writer. The expected failures are listed exactly |
+| M4 | The acceptance could not catch a change to the harness | **Applied** | §13.6.2 step 4.2, §13.6.4 item 3, §13.6.5. The plan-commit harness on v6 runs from a `git archive` export, not a worktree, so no git write is needed |
+| M5 | The completeness check covered names, not rules | **Applied** | §13.5.5 item 14, §13.5.6. The extraction covers all of old §0–§13, not only §9–§13, because §0–§8 are restated too |
+| S1 | Guard the upper extreme; decide how never-fell runs are shown | Applied | §13.2.1 part 3 and §13.2.2: ≤ 10% for every seed where Brazil fell; the range covers only those seeds; the never-fell count is always shown |
+| S2 | Fix the cap figure | Applied | §13.2.1: about 40% at the measured p, 1.5% at p = 7/36 |
+| S3 | Make D's rule impossible to tune later | Applied | §13.3.1 (kind fixed by quantity type; `NEAR_EXEMPT` needs a decision record), §13.3.4 H-9 item 4, §13.3.5 (`demo.end`'s tie disclosed) |
+| S4 | Test the README's near-limit list | Applied | §13.3.3: the list has a fixed form, and P5-3 checks it |
+| S5 | Compare more state | Applied | §13.4.1 observables 2 and 7 |
+| S6 | Add the page's futures path, `flightsSince(k)` and error messages to F | Applied | §13.4.1 observables 4 and 8, §13.4.2 F |
+| S7 | An independent review of S's diff | Applied | §13.4.3, §13.6.2 step 3b (R) |
+| S8 | The quiet-machine rule may never be met | Applied | §13.4.6: `top -l 2`, the measuring tree excluded, the A-against-A gate (0.97–1.03), and the fallback after 3 attempts |
+| S9 | Pair the page floors | Applied | §13.4.5: median paired ratio ≤ 0.85 for each batch, besides the absolute floors |
+| S10 | Keep `createWorld` light | Applied | §13.4.3 (lazy, in `createSim`), §13.4.5 (paired ratio ≤ 1.05) |
+| S11 | Rewrite old §2.x citations too, and check mapped targets | Applied | §13.5.4, §13.5.5 item 8 |
+| S12 | Move old sections to `SPEC-HISTORY.md` whole | Applied, extended | §13.5.2: the whole pre-consolidation `SPEC.md` (§0–§13) is copied byte for byte, not only §9–§13. Superseded §0–§8 text then needs no "(part)" moves either. Checked by item 17 |
+| S13 | No held-out values in the new `SPEC.md` | Applied | §13.5.1 (§0.1), §13.5.2, §13.5.5 item 15, §13.6.3 |
+| S14 | A owns edits to tests that match strings it rewrites | Applied | §13.5.4, §13.6.1 |
+| S15 | The exposure log names the critic's reads | Applied | §13.1, §13.6.2 step 1, §13.6.3 |
+| C1 | For medians of runs, print how many runs would flip the status | **Declined** | It would need the per-run values behind every check, and a second measure beside the pre-registered margin. Recorded for Appendix B as an open choice, with the critic's observation: `regions.holdout` is 3 runs from flipping and `regions.timingStepOff` 8, the reverse of the 10% rule's ranking |
+| C2 | Compare at call boundaries for `step(k)`; measure P5-1 and `npm test` early | Applied | §13.4.1 observable 3; §13.4.2 (P5-1 alone with B = A); §13.6.2 steps 2 and 4.5; §13.6.4 item 1 |
+| C3 | Compare the futures' results between the paired pages | Applied | §13.4.6: identity in Chrome, by each future's outcome and `humansLeftFrac` |
+| C4 | Every `package.json` script and tool flag appears in the spec | Applied | §13.5.5 item 16 |
+| C5 | Define a non-finite check value | Applied | §13.3.1, §13.3.4 H-9 item 1 |
+
+#### Amendment U1 (the user's decision, 2026-10-10, before any engine change)
+
+- **Decision.** The survivor check (C) uses **seeds 1–72**, not 36. The rule itself is unchanged: the median of the 72 values in [1%, 5%], every seed ≥ 1%, every seed where Brazil fell ≤ 10%.
+- **Why.** The critic's 360-seed run showed that seeds 1–36 were a low draw. At the measured share of seeds above 5% (p = 0.328) the 36-seed median would fail by chance about 1.8% of the time, and 4.8–9.6% at the upper end of p's 95% interval: the same kind of chance failure that §7 test 12 had just been fixed for (§12.18). With 72 seeds the rate is about 0.15% (1.3–2.5% at the upper end). The finaliser had kept 36 only because the approved package named 36.
+- **When.** After the plan was finalised and before it was committed, with every old and new check passing on the v6 engine. No engine change had been made.
+- **What it costs.** P5-2 takes about 23–26 s alone (limit ≤ 40 s), in `npm test`'s parallel phase; the harness grows by about 21–24 s per run.
+- **Values.** Seeds 37–72 were re-measured on `tools/baseline-v6/` on 2026-10-10 and match the critic's 360-seed run exactly (§13.2.4).
+
