@@ -865,7 +865,7 @@ async function guideChecks(page, label) {
   const okStyle = !nl.style || (nl.style.color === nl.style.warn && nl.style.color !== nl.style.fail && nl.style.color !== nl.style.pass && nl.style.border === 'dashed');
   check(`[${label}] U5-1: a "Near limit" pill shows exactly on the bundled rows with near.warn, never on a failing row, in the warning style with the margin as its title`,
     nl.flags && sameSet(nl.want, nl.got) && nl.missing.length === 0 && nl.onNotPass.length === 0 && nl.bad.length === 0 && okStyle &&
-      nl.rule === 'Near limit: the check passes, but by less than its margin (0.03 in ρ; one run or one item; 10% of the bound; 15% for run times).' && nl.ruleAfter,
+      nl.rule === 'Near limit: the check passes, but by no more than its margin (0.03 in ρ; one run or one item; 10% of the bound; 15% for run times).' && nl.ruleAfter,
     !nl.flags ? 'the bundled scores carry no near-limit flags (a build from scores before package 5)'
       : `flagged [${nl.want.join(', ')}], pills [${nl.got.join(', ')}]${nl.missing.length ? `; not shown ${nl.missing.join(', ')}` : ''}` +
         `${nl.onNotPass.length ? `; on rows that do not pass ${nl.onNotPass.join(', ')}` : ''}${nl.bad.length ? `; ${nl.bad.slice(0, 3).join('; ')}` : ''}` +

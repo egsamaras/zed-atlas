@@ -229,6 +229,38 @@ export const OLD_LIMITS = Object.freeze(["set by one constant", "step, not a slo
 export const README_CHOICES = Object.freeze(["default start region", "instrument's start region", "Sprinter tail",
   "REG_AIR_MIX", "Test 12", "holdout's definition"]);
 export const EXTRA_CHOICES = Object.freeze(["flip"]);
+// Item 8: the only citations exempt from resolving (SPEC Appendix A22, the user's decision of 2026-10-11): the 20 old
+// section numbers that sit in strings the tools write into frozen data files (rebuilt byte for byte by D-7c, B10 and
+// R-6) or in the two region scripts whose sha256 data/raw/regions/regions-geo.json pins. Each entry is [file, line,
+// column, the old section number it cites, the first 12 hex digits of the sha256 of that whole line] (the number is
+// written bare so that this list holds no citation itself); it exempts that one citation on that unchanged line only,
+// so an edited or moved line, and any other citation, is checked as usual. An entry that matches no unresolved
+// citation fails item 8. The list is enumerated, never a pattern; changing it needs a new decision record.
+export const FROZEN_CITATIONS = Object.freeze([
+  ["tools/borders.mjs", 216, 58, "10.4.1", "c36b086dad6c"],
+  ["tools/heldout-refs.mjs", 45, 56, "11.5.5", "a627e514ac93"],
+  ["tools/heldout-refs.mjs", 57, 71, "11.14", "c0396d638441"],
+  ["tools/heldout-refs.mjs", 126, 71, "11.2.1", "d99c827f171f"],
+  ["tools/heldout-refs.mjs", 126, 80, "11.2.7", "d99c827f171f"],
+  ["tools/heldout-refs.mjs", 134, 38, "11.2.4", "fcb112a72257"],
+  ["tools/heldout-refs.mjs", 144, 75, "11.2.5", "f40e20a31b7b"],
+  ["tools/heldout-refs.mjs", 216, 71, "11.2.1", "10dc69c2278f"],
+  ["tools/heldout-refs.mjs", 216, 80, "11.2.7", "10dc69c2278f"],
+  ["tools/heldout-refs.mjs", 228, 14, "11.2.4", "f8d2771d4e01"],
+  ["tools/heldout-refs.mjs", 238, 46, "11.2.3", "f2cb77c04c22"],
+  ["tools/heldout-refs.mjs", 252, 86, "11.14", "1f2c5db53cef"],
+  ["tools/heldout-refs.mjs", 355, 49, "11.5.1", "221936a4327f"],
+  ["tools/heldout-refs.mjs", 365, 49, "11.5.1", "c5f0661a6cb8"],
+  ["tools/heldout-refs.mjs", 370, 47, "11.2.6", "c6113be56e62"],
+  ["tools/regions/build.mjs", 244, 93, "12.2", "0900ee250240"],
+  ["tools/regions/build.py", 2, 51, "12.2", "863ca93db6d2"],
+  ["tools/regions/build.py", 19, 8, "12.2.1", "a78af8a67e72"],
+  ["tools/regions/build.py", 371, 22, "12.2.2", "033dc5681b4f"],
+  ["tools/regions/grid.py", 4, 1, "12.2.2", "51945f1ff792"],
+].map((e) => Object.freeze(e)));
+export const FROZEN_CITATIONS_COUNT = 20; // Appendix A22 enumerates 20
+export const FROZEN_CITATIONS_RECORD = "A22";
+const lineSha = (line) => createHash("sha256").update(line).digest("hex").slice(0, 12);
 
 // ---------------------------------------------------------------- the items ----------------------------------------
 function loadZSim() { return require(join(ROOT, "src/sim.js")); }
@@ -364,19 +396,28 @@ export async function runItems({ only = null, root = ROOT } = {}) {
     return { missing: miss, note: `${old.length} old headings, ${rows.length} rows` };
   });
 
-  await item(8, "maintained citations resolve; the citation ledger points to mapped targets", () => {
+  await item(8, "maintained citations resolve (but the 20 enumerated exemptions of Appendix A22); the citation ledger points to mapped targets", () => {
     const histHeads = headings(readFileSync(join(root, HISTORY_FILE), "utf8"));
     const miss = [];
     let n = 0;
+    // the exemptions (FROZEN_CITATIONS): each matches one unresolved citation exactly, or the item fails
+    const exempt = new Map(FROZEN_CITATIONS.map((e) => [e.join(" "), e])), used = new Set();
+    if (FROZEN_CITATIONS.length !== FROZEN_CITATIONS_COUNT || exempt.size !== FROZEN_CITATIONS_COUNT)
+      miss.push(`the exemption list has ${exempt.size} distinct entries; Appendix ${FROZEN_CITATIONS_RECORD} enumerates ${FROZEN_CITATIONS_COUNT}`);
+    if (!specHeads.some((h) => h.key === FROZEN_CITATIONS_RECORD)) miss.push(`no Appendix ${FROZEN_CITATIONS_RECORD}: the exemptions have no decision record`);
     for (const f of maintainedFiles(root)) {
-      const text = readFileSync(join(root, f), "utf8");
+      const text = readFileSync(join(root, f), "utf8"), lines = text.split("\n");
       for (const c of citations(text)) {
         n++;
         const ok = c.key ? specHeads.some((h) => h.key === c.key)
           : c.history ? histHeads.some((h) => h.num === c.num) : specHeads.some((h) => h.num === c.num);
-        if (!ok) miss.push(`${f}:${c.line} ${c.raw}`);
+        if (ok) continue;
+        const key = [f, c.line, c.col, c.num, lineSha(lines[c.line - 1])].join(" ");
+        if (exempt.has(key) && !used.has(key)) { used.add(key); continue; }
+        miss.push(`${f}:${c.line} ${c.raw}`);
       }
     }
+    for (const [key, e] of exempt) if (!used.has(key)) miss.push(`exemption ${e[0]}:${e[1]}:${e[2]} (old number ${e[3]}) matches no unresolved citation on an unchanged line (Appendix ${FROZEN_CITATIONS_RECORD})`);
     if (!exists(CITE_LEDGER_FILE)) miss.push(`${CITE_LEDGER_FILE} is missing (written by tools/spec-cite.mjs --write, step 3a)`);
     else {
       const led = readJson(CITE_LEDGER_FILE), map = new Map(appendixC(spec).map((r) => [r.key, r]));
@@ -393,7 +434,7 @@ export async function runItems({ only = null, root = ROOT } = {}) {
         if (!lines || !(lines[e.line - 1] || "").includes(e.new)) miss.push(`ledger ${e.file}:${e.line} no longer carries ${e.new}`);
       }
     }
-    return { missing: miss, note: `${n} citations in ${maintainedFiles(root).length} files` };
+    return { missing: miss, note: `${n} citations in ${maintainedFiles(root).length} files; ${used.size} exempt (Appendix ${FROZEN_CITATIONS_RECORD})` };
   });
 
   await item(9, "event types in §2.9", () => {

@@ -4,9 +4,9 @@
  "extraction": "node tools/spec-check.mjs --extract 0682db2617e31892eb2196211d883229df745ee4",
  "counts": {
   "normative": 1579,
-  "current": 946,
-  "superseded": 88,
-  "history": 545,
+  "current": 951,
+  "superseded": 87,
+  "history": 541,
   "byOldTopSection": {
    "0": {
     "current": 2,
@@ -24,8 +24,8 @@
     "history": 36
    },
    "3": {
-    "current": 10,
-    "superseded": 6,
+    "current": 11,
+    "superseded": 5,
     "history": 3
    },
    "4": {
@@ -59,19 +59,19 @@
     "history": 36
    },
    "10": {
-    "current": 152,
+    "current": 154,
     "superseded": 12,
-    "history": 93
+    "history": 91
    },
    "11": {
-    "current": 237,
+    "current": 238,
     "superseded": 16,
-    "history": 106
+    "history": 105
    },
    "12": {
-    "current": 194,
+    "current": 195,
     "superseded": 10,
-    "history": 179
+    "history": 178
    },
    "13": {
     "current": 153,
@@ -158,7 +158,7 @@
   {"id": "2.8:0f48e7d6", "sec": "2.8", "line": 359, "kind": "item", "disp": "current 2.2.3"},
   {"id": "2.8:cabfce9b", "sec": "2.8", "line": 361, "kind": "item", "disp": "superseded 2.2.3"},
   {"id": "2.8:c0e1048b", "sec": "2.8", "line": 362, "kind": "item", "disp": "current 2.2.3"},
-  {"id": "2.8:c7cea09c", "sec": "2.8", "line": 364, "kind": "item", "disp": "superseded 2.2.3"},
+  {"id": "2.8:c7cea09c", "sec": "2.8", "line": 364, "kind": "item", "disp": "superseded 2.2.3, 2.8.4"},
   {"id": "2.8:1068e16b", "sec": "2.8", "line": 378, "kind": "item", "disp": "current 2.8.2"},
   {"id": "2.8:c7e84861", "sec": "2.8", "line": 384, "kind": "item", "disp": "current 2.8.6"},
   {"id": "2.8:1bb2208a", "sec": "2.8", "line": 388, "kind": "item", "disp": "current 2.8.6"},
@@ -225,7 +225,7 @@
   {"id": "2.12:5629a14a", "sec": "2.12", "line": 532, "kind": "item", "disp": "history the calibration records of packages 1–3 (tables, what moved, other results)", "by": "section 2.12"},
   {"id": "2.12:d68c8865", "sec": "2.12", "line": 533, "kind": "item", "disp": "superseded 2.12"},
   {"id": "3.1:26d9c539", "sec": "3.1", "line": 561, "kind": "sentence", "disp": "current 3.1"},
-  {"id": "3.1:236f1f47", "sec": "3.1", "line": 562, "kind": "item", "disp": "superseded 3.1"},
+  {"id": "3.1:236f1f47", "sec": "3.1", "line": 562, "kind": "item", "disp": "current 3.1"},
   {"id": "3.1:450b005a", "sec": "3.1", "line": 563, "kind": "item", "disp": "current 3.1"},
   {"id": "3.1:9f5f41d7", "sec": "3.1", "line": 566, "kind": "sentence", "disp": "superseded 3.1"},
   {"id": "3.1:c8ef1e1f", "sec": "3.1", "line": 566, "kind": "sentence", "disp": "history an earlier demo frame"},
@@ -404,8 +404,8 @@
   {"id": "9:0e9ed220", "sec": "9", "line": 1328, "kind": "item", "disp": "current 4.3"},
   {"id": "9:0c18f651", "sec": "9", "line": 1332, "kind": "sentence", "disp": "current 0.3"},
   {"id": "9:6188682f", "sec": "9", "line": 1333, "kind": "item", "disp": "current 2.7.3"},
-  {"id": "9:097b73d3", "sec": "9", "line": 1334, "kind": "item", "disp": "superseded 2.7.4"},
-  {"id": "9:75378f18", "sec": "9", "line": 1336, "kind": "item", "disp": "superseded 2.12"},
+  {"id": "9:097b73d3", "sec": "9", "line": 1334, "kind": "item", "disp": "superseded 3.1, 2.7.1, 2.7.4, 2.7.5, 2.7.6, 2.3, 3.6"},
+  {"id": "9:75378f18", "sec": "9", "line": 1336, "kind": "item", "disp": "superseded 2.12, 3.1, 2.3, A9"},
   {"id": "9:6a59bb42", "sec": "9", "line": 1341, "kind": "row", "disp": "history package 2's before/after table"},
   {"id": "9:894b6889", "sec": "9", "line": 1342, "kind": "row", "disp": "history package 2's before/after table"},
   {"id": "9:40eca454", "sec": "9", "line": 1343, "kind": "row", "disp": "history package 2's before/after table"},
@@ -441,11 +441,11 @@
   {"id": "9:defc4f34", "sec": "9", "line": 1392, "kind": "row", "disp": "history package 3's before/after table"},
   {"id": "9:3e71a86a", "sec": "9", "line": 1394, "kind": "item", "disp": "current 4.3"},
   {"id": "10:edcff0a5", "sec": "10", "line": 1400, "kind": "sentence", "disp": "current A9"},
-  {"id": "10:afbdce4f", "sec": "10", "line": 1400, "kind": "sentence", "disp": "history the \"before\" of package 2"},
+  {"id": "10:afbdce4f", "sec": "10", "line": 1400, "kind": "sentence", "disp": "current 0.3"},
   {"id": "10:de2a3599", "sec": "10", "line": 1407, "kind": "sentence", "disp": "history prototype evidence"},
   {"id": "10:60918267", "sec": "10", "line": 1407, "kind": "sentence", "disp": "history prototype evidence"},
   {"id": "10.0:7adba5c6", "sec": "10.0", "line": 1411, "kind": "sentence", "disp": "history the builders, ownership and integration of package 2", "by": "section 10.0"},
-  {"id": "10.0:ae8d3f7e", "sec": "10.0", "line": 1424, "kind": "item", "disp": "history the builders, ownership and integration of package 2", "by": "section 10.0"},
+  {"id": "10.0:ae8d3f7e", "sec": "10.0", "line": 1424, "kind": "item", "disp": "current 4.1"},
   {"id": "10.1:1724d3df", "sec": "10.1", "line": 1438, "kind": "row", "disp": "current 2.7.3"},
   {"id": "10.1:2af99bf6", "sec": "10.1", "line": 1439, "kind": "row", "disp": "current 2.7.3"},
   {"id": "10.1:f1eab001", "sec": "10.1", "line": 1440, "kind": "row", "disp": "current 2.6.1"},
@@ -732,7 +732,7 @@
   {"id": "11.2.4:99b64ed8", "sec": "11.2.4", "line": 2466, "kind": "row", "disp": "current 7.5"},
   {"id": "11.2.4:0c2c1b00", "sec": "11.2.4", "line": 2468, "kind": "sentence", "disp": "current 7.5"},
   {"id": "11.2.5:63ce9f2c", "sec": "11.2.5", "line": 2472, "kind": "item", "disp": "current 7.4"},
-  {"id": "11.2.5:bc253903", "sec": "11.2.5", "line": 2474, "kind": "item", "disp": "history the package's comparison with v4"},
+  {"id": "11.2.5:bc253903", "sec": "11.2.5", "line": 2474, "kind": "item", "disp": "current 7.4"},
   {"id": "11.2.5:25000a8a", "sec": "11.2.5", "line": 2475, "kind": "item", "disp": "current 7.4"},
   {"id": "11.2.5:fb8568b4", "sec": "11.2.5", "line": 2478, "kind": "item", "disp": "current 7.4"},
   {"id": "11.2.5:f675f91d", "sec": "11.2.5", "line": 2483, "kind": "item", "disp": "current 7.4"},
@@ -1059,7 +1059,7 @@
   {"id": "12:04ae7d65", "sec": "12", "line": 3901, "kind": "sentence", "disp": "current A10"},
   {"id": "12:4fab97df", "sec": "12", "line": 3901, "kind": "sentence", "disp": "current 0.3"},
   {"id": "12:3fbf884f", "sec": "12", "line": 3901, "kind": "sentence", "disp": "superseded 2.12"},
-  {"id": "12:c5c74d99", "sec": "12", "line": 3901, "kind": "sentence", "disp": "history the package-4 integration"},
+  {"id": "12:c5c74d99", "sec": "12", "line": 3901, "kind": "sentence", "disp": "current 0.3"},
   {"id": "12:eb42d66a", "sec": "12", "line": 3903, "kind": "sentence", "disp": "history the package's motivation"},
   {"id": "12:57634d9a", "sec": "12", "line": 3903, "kind": "sentence", "disp": "history the package's motivation"},
   {"id": "12:28dd63ed", "sec": "12", "line": 3903, "kind": "sentence", "disp": "history the package's motivation"},
@@ -1109,7 +1109,7 @@
   {"id": "12.2.3:2563c76d", "sec": "12.2.3", "line": 3993, "kind": "item", "disp": "current 4.4"},
   {"id": "12.2.3:5535668a", "sec": "12.2.3", "line": 3994, "kind": "item", "disp": "current 4.4"},
   {"id": "12.2.3:1290a793", "sec": "12.2.3", "line": 3997, "kind": "item", "disp": "current 4.4"},
-  {"id": "12.2.4:c6713200", "sec": "12.2.4", "line": 4003, "kind": "row", "disp": "current 4.3"},
+  {"id": "12.2.4:c6713200", "sec": "12.2.4", "line": 4003, "kind": "row", "disp": "current 4.3, 4.4"},
   {"id": "12.2.4:55606b25", "sec": "12.2.4", "line": 4004, "kind": "row", "disp": "current 4.3"},
   {"id": "12.2.4:a7636324", "sec": "12.2.4", "line": 4008, "kind": "sentence", "disp": "current 4.3"},
   {"id": "12.2.4:8eb7eeba", "sec": "12.2.4", "line": 4018, "kind": "item", "disp": "current 4.4"},
@@ -1685,5 +1685,22 @@
   {"id": "13.7:de1470f4", "sec": "13.7", "line": 5713, "kind": "item", "disp": "history package 5's plan review", "by": "section 13.7"},
   {"id": "13.7:0580dbce", "sec": "13.7", "line": 5714, "kind": "item", "disp": "history package 5's plan review", "by": "section 13.7"}
  ],
- "signoff": null
+ "signoff": {
+  "reviewer": "R (independent: neither the ledger's author nor an earlier fixer)",
+  "date": "2026-10-11",
+  "scope": "First review, of the ledger as committed in 7483669 (1579 normative units: 946 current, 88 superseded, 545 history): every superseded unit (88), every history unit (545) and a seeded sample of 100 current units, each read against its target in SPEC.md (unit texts read from SPEC-HISTORY.md through a digit mask on held-out blocks and results sections; the reads are logged in both held-out references' exposures).",
+  "read": {"superseded": 88, "history": 545, "currentSampled": 100},
+  "sampling": {
+   "current": "seed 20261011: mulberry32, a Fisher-Yates shuffle of the 946 current units in ledger order, the first 100",
+   "recheck1": "seed 2026101120: 20 units outside the sample and the fixer's changes (7 current, 6 superseded, 7 history)",
+   "recheck2": "seed 2026101130: 10 of the 1579 normative units, mulberry32, drawn without replacement"
+  },
+  "findingsFixed": "12 units changed by the fixer: 9 dispositions (2.8:c7cea09c, 3.1:236f1f47, 9:097b73d3, 9:75378f18, 10:afbdce4f, 10.0:ae8d3f7e, 11.2.5:bc253903, 12:c5c74d99, 12.2.4:c6713200) and 3 rules completed in SPEC.md (2.6:c3abf7d9: borderClosed's sea routes need the hook sea, §2.6.1; 11.8:f9ba8cfc: terciles of the inhabited countries' govIndex, §7.4; 12.1:22ddd266: k capped by the number of substantial units, §4.4); 12.2.4:c6713200 also gained the GHS-POP 180° column wrap in §4.4.",
+  "rechecks": [
+   "Re-check 1 (R, after the fix): the 12 changed units and the 20-unit spot check (seed 2026101120) correct, except 9:75378f18, whose disposition named no target for FALLEN's new meaning.",
+   "Re-check 2 (this sign-off): 9:75378f18 is now superseded 2.12, 3.1, 2.3, A9 (§2.3's FALL_FRAC 0.1 row and §2.6.1's status table and sweep state FALLEN); 9:097b73d3 gained 2.7.1, which states that the collapse \"panic\" ×1.15 is gone; Appendix C's old §10.0 row maps to §4.1 (10.0:ae8d3f7e is current 4.1). Spot check (seed 2026101130): 8:b3c2b726, 12.9:eeddd181, 11.10.1:3c81d6a2, 12.5.3:098ca9ac, 13.4.4:c3000718, 11.4.1:b089eb18, 2.8:478323b8, 7:670dd6fd (also in the sample), 5.4:927c5c2e, 5.3:5f119367 (6 current, 2 superseded, 2 history): all correct; 12.9:eeddd181, 12.5.3:098ca9ac and 2.8:478323b8 carry measurements SPEC.md does not repeat, no rule. spec-check passes all 17 items."
+  ],
+  "counts": {"normative": 1579, "current": 951, "superseded": 87, "history": 541},
+  "residual": "Not every current unit was read: about 17 dropped details are estimated among the 846 current units no reviewer read (the sample's rate; 95% CI roughly 2-60), and the 162 current units mapped to §4.4 and §7.4 outside the sample were not re-read."
+ }
 }

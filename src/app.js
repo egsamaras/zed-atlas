@@ -5290,7 +5290,7 @@
     : '');
   // Whether the bundled scores carry near-limit flags at all (scores files before package 5 do not).
   const gNearFlags = (Z) => !!(Z && Array.isArray(Z.rows) && Z.rows.some((r) => r && Object.prototype.hasOwnProperty.call(r, 'near')));
-  const G_NEAR_RULE = 'Near limit: the check passes, but by less than its margin (0.03 in ρ; one run or one item; 10% of the bound; 15% for run times).';
+  const G_NEAR_RULE = 'Near limit: the check passes, but by no more than its margin (0.03 in ρ; one run or one item; 10% of the bound; 15% for run times).';
 
   function guideRealism() {
     const Z = window.ZREALISM || null;

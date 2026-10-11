@@ -258,6 +258,65 @@
     "data/reference/mpox-2022-first-cases.json"
    ],
    "note": "Reads made during package 5 that the entries 'package-5 plan: reads' and 'package-5: tools/realism-v7.json' do not cover, logged after the fact by the final fixer from the verifying reviewers' reports and the builders' scratch scripts (SPEC §7.5's procedure). Apart from the standing 2-seed rows of the test suite, no held-out row was computed except in the single logged measurement (tools/realism-v7.json), and nothing was chosen or changed after any of these reads: package 5 may not change a result."
+  },
+  {
+   "stage": "package-5: ledger reviewer R's reads",
+   "date": "2026-10-11",
+   "configs": [],
+   "files": [
+    "SPEC-HISTORY.md"
+   ],
+   "note": "read the pre-consolidation spec's normative units (SPEC-HISTORY.md, the same bytes as git show 0682db2:SPEC.md) through a digit mask on held-out blocks and results sections; masked derivatives kept in the session scratchpad (r/), outside the repository; no held-out value seen; no held-out row computed"
+  },
+  {
+   "stage": "package-5: ledger reviewer R's sign-off reads",
+   "date": "2026-10-11",
+   "configs": [],
+   "files": [
+    "SPEC-HISTORY.md"
+   ],
+   "note": "re-read 32 normative units of the pre-consolidation spec (SPEC-HISTORY.md, the same bytes as git show 0682db2:SPEC.md): the 12 the fixer changed and a 20-unit spot check (seed 2026101120), through R's digit mask (r/mask.mjs, regenerated into r2/ against the current ledger; masked derivatives kept in the session scratchpad, outside the repository); a check of both references printed only booleans, entry counts and the added entries' stage, date and files; no held-out value seen; no held-out row computed"
+  },
+  {
+   "stage": "package-5: acceptance runner's read of SPEC-HISTORY §13.6.4",
+   "date": "2026-10-11",
+   "configs": [
+    "the acceptance runner, 2026-10-11 08:38-08:39 UTC: the scratch script acc/sec.mjs took old §13.6.4 from SPEC-HISTORY.md in memory, compared it with every held-out row stored in tools/*.json (display strings and numbers in several formats, read in memory, never printed) and printed only counts: no held-out display string or number in the section; only then did it write the section to a scratch file (acc/s1364.md, in the session scratchpad, outside the repository), which the runner read"
+   ],
+   "files": [
+    "SPEC-HISTORY.md",
+    "tools/heldout-ladder.json",
+    "tools/realism-v4-full.json",
+    "tools/realism-v5.json",
+    "tools/realism-v6.json",
+    "tools/realism-v7.json"
+   ],
+   "note": "Logged for strictness: the section was checked for held-out values before it was printed and held none, so no held-out value was seen. No held-out row was computed, and nothing was chosen or changed after the read."
+  },
+  {
+   "stage": "package-5: ledger reviewer R's re-check reads (re-check 2, sign-off)",
+   "date": "2026-10-11",
+   "configs": [
+    "SPEC-HISTORY.md, 2026-10-11 08:50-09:00 UTC: 22 normative units of the pre-consolidation spec printed through a digit mask on held-out keywords and results sections (the scratch script r3/mask.mjs, in the session scratchpad, outside the repository): 9:75378f18, 9:097b73d3, 10.0:ae8d3f7e; 12.1:22ddd266, 11.8:f9ba8cfc, 2.6:c3abf7d9, 12.10:eb307ff3, 2.8:9d06d682, 10.8.4:a67b90e7, 11.10.2:5b77bc9b, 11.3.4:1f12dcf5, 12.2.4:c6713200; and a 10-unit spot check (seed 2026101130)",
+    "both held-out references: node scripts printed only their last four exposure entries, entry counts and whether each file is in the writer's form; the two entries of this session were appended by r3/append-exposure.mjs, which prints only the stage and the entry counts",
+    "tools/spec-check.mjs (all items, then items 7, 8, 13 and 14) and node --test test/spec.test.mjs: items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory, never printed; a grep -q over tools/*.json named the files holding held-out rows, printing names only",
+    "npm run build (the page bundles the six held-out rows for its guide); a script compared dist/index.html with HEAD's and printed only the differing fragments (ZDATA's builtAt and the A23 wording), with any fragment mentioning held-out data suppressed",
+    "README.md: a grep of the package-5 lines on the spec's size and item 14, with 3-decimal numbers and bracketed intervals masked",
+    "the earlier reviewer's and acceptance runner's scratch scripts (r/sample.mjs, r2s/spot.mjs, r2s/expcheck.mjs, acc/sec.mjs, acc/refs.mjs) and the unit ids of r/sample.json (a masked derivative; only a boolean printed)"
+   ],
+   "files": [
+    "SPEC-HISTORY.md",
+    "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json",
+    "tools/realism-v6.json",
+    "tools/realism-v7.json",
+    "tools/heldout-ladder.json",
+    "tools/realism-v4-full.json",
+    "tools/realism-v5.json",
+    "dist/index.html",
+    "README.md"
+   ],
+   "note": "Reads by the reviewer who signed the rule ledger (re-check 2). No held-out value was seen: units were read through the mask, and no field of the references but `exposures` was printed. No held-out row was computed, and nothing was chosen or changed after any read."
   }
  ],
  "origin": "CHN",
