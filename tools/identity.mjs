@@ -23,7 +23,7 @@
 // Fields that S restructured (observable 7's exceptions) are listed in RESTRUCTURED with the reason and the observable
 // that still covers what they held; the reviewer of SPEC-HISTORY §13.6.2 step 3b checks the list.
 //
-// Exported for test/identity.test.mjs (P5-1): runIdentity({runs, metaSeed, a, b, fixed}) → {diff, stats}.
+// Exported: runIdentity({runs, metaSeed, a, b, fixed}) → {diff, stats}. P5-1 runs the CLI in a child (V8 note at the CLI).
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -319,9 +319,9 @@ const COV = ["discretePoolDays", "splitPatientZeros", "explicitRegions", "region
   "overrides", "midRunSeeds", "clones", "seaArrivals", "seaRecords", "historyFalse", "threwCalls"];
 
 class Pair {
-  constructor(E, a, b, label, rnd, stats) {
+  constructor(E, a, b, label, rnd, stats, snaps) {
     this.E = E; this.a = a; this.b = b; this.label = label; this.rnd = rnd; this.stats = stats;
-    this.checkDays = [];
+    this.checkDays = []; this.snaps = snaps || [structuredClone(a.events), structuredClone(b.events)]; // see attribution()
   }
   cx(path) { return { where: `${this.label}, day ${this.a.day}${path ? `, ${path}` : ""}`, worldA: this.E.wA, worldB: this.E.wB, simA: this.a, simB: this.b }; }
   // one call on both simulations, then the lockstep check (observable 3)
@@ -345,7 +345,7 @@ class Pair {
     cmp(fa, fb, `flightsSince(${d0})`, cx);
     if (a.events.length !== b.events.length) fail(cx.where, "events.length", a.events.length, b.events.length);
     for (let k = e0; k < a.events.length; k++) cmp(a.events[k], b.events[k], `events[${k}]`, cx);
-    const st = this.stats;
+    const st = this.stats; snapshot(this, e0);
     st.days += a.day - d0; st.events += a.events.length - e0; st.flights += fa.length;
     for (let k = e0; k < a.events.length; k++) {
       const e = a.events[k];
@@ -366,7 +366,7 @@ class Pair {
     for (const k of Object.keys(a)) {
       if (hasOwn(RESTRUCTURED, k)) continue;
       if (!hasOwn(b, k)) fail(cx.where, `sim.${k}`, "present", "missing");
-      cmp(a[k], b[k], k, cx);
+      if (k === "events") cmpEvents(this, cx); else cmp(a[k], b[k], k, cx);
     }
     for (const k of Object.keys(b)) if (!hasOwn(a, k) && !k.startsWith("_")) fail(cx.where, `sim.${k}`, "missing", "present (a public property added)");
     const day = a.day, w = this.E.wA, n = w.n;
@@ -579,7 +579,8 @@ function runScenario(E, scn, stats) {
           let ca, cb;
           both(cx, "clone", () => (ca = pair.a.clone()), () => (cb = pair.b.clone()), true);
           cov.clones++;
-          clone = new Pair(E, ca, cb, `${scn.label} [clone of day ${pair.a.day}]`, mulberry32(scn.stepSeed ^ 0xC10E), stats);
+          clone = new Pair(E, ca, cb, `${scn.label} [clone of day ${pair.a.day}]`, mulberry32(scn.stepSeed ^ 0xC10E), stats,
+            cloneSnaps(pair, ca, cb));
           clone.checkDays = pair.checkDays.slice();
           clone.deep();
           pair.deep();
@@ -610,6 +611,47 @@ function runScenario(E, scn, stats) {
     while (!clone.a.outcome) clone.call("step", [1]);
     clone.deep();
   }
+}
+
+// ---------------------------------------------------------------- attribution of an events difference (Appendix A24)
+// Each pair keeps, for both engines, a structuredClone of every event as it stood when the call that emitted it ended
+// (taken by the lockstep check once the new events compared equal; a clone pair starts from its original's copies,
+// since clone() copies the events). When a deep check finds a difference in `events`, the report adds whether A's and
+// B's live events still equal those copies, naming the engine, the index, the type and the first changed path, so a
+// V8 fault that rewrites an event after it was emitted (docs/v8-maglev-fault.md) reads "A's live events changed since
+// creation". It only adds to the message of a difference already found and never changes whether the suite passes.
+// Not attributed: an event that differs when it is new (the lockstep check), including one rewritten later in the same
+// call that emitted it (inside a step(k) with k > 1 or a runTo), since no copy of it exists from before the call ended.
+function snapshot(p, e0) {
+  for (let s = 0; s < 2; s++) {
+    const ev = (s ? p.b : p.a).events;
+    if (ev.length > e0) for (const e of structuredClone(ev.slice(e0))) p.snaps[s].push(e);
+  }
+}
+function cloneSnaps(p, ca, cb) {
+  return [ca, cb].map((c, s) => p.snaps[s].slice(0, c.events.length).concat(structuredClone(c.events.slice(p.snaps[s].length))));
+}
+function cmpEvents(p, cx) {
+  try { cmp(p.a.events, p.b.events, "events", cx); }
+  catch (e) { if (e instanceof IdentityDiff) e.message += `; ${attribution(p)}`; throw e; }
+}
+function attribution(p) {
+  try {
+    return "attribution: " + ["A", "B"].map((name, s) => {
+      const live = (s ? p.b : p.a).events, made = p.snaps[s], changed = [];
+      for (let k = 0; k < Math.max(live.length, made.length); k++) {
+        if (k >= live.length || k >= made.length) { changed.push(`events.length ${made.length} as created, ${live.length} now`); break; }
+        const d = firstDiff(made[k], live[k]), e = live[k] || {};
+        if (d) changed.push(`events[${k}] (${e.type}, key ${e.key}, day ${e.day})${d} (as created vs now)`);
+      }
+      return changed.length ? `${name}'s live events changed since creation: ${changed.slice(0, 3).join("; ")}` +
+        `${changed.length > 3 ? `; and ${changed.length - 3} more` : ""}` : `${name}'s live events are unchanged since creation`;
+    }).join("; ");
+  } catch (e) { return `attribution failed: ${e && e.message}`; }
+}
+function firstDiff(made, live) {
+  try { cmp(made, live, "", { where: "" }); return null; }
+  catch (e) { if (e instanceof IdentityDiff) return e.message; throw e; }
 }
 
 // ---------------------------------------------------------------- driver
@@ -660,7 +702,28 @@ export function summary({ diff, stats }, { runs, metaSeed }) {
 }
 
 // ---------------------------------------------------------------- CLI
+// V8 (SPEC Appendix A24): the suite runs under --no-maglev-escape-analysis. Without it, the V8 of Node v24.14.0
+// (13.6.233.17-node.41) can rewrite a `hideout` event that tools/baseline-v6/sim.js (A) has already emitted: when
+// Maglev code of `_stepOne` bails out between creating a new event's {hidden, share} literal and storing `hidden`, the
+// object it rematerialises can share its number boxes with an earlier event's data, which the new values then
+// overwrite (docs/v8-maglev-fault.md). Under heavy parallel
+// load P5-1 failed about 3 times in 54, always on A's side; probes of A alone: 9 of 420 runs affected without the flag,
+// 0 of 420 with it. The flag changes no comparison. NODE_OPTIONS refuses it, so a run without it re-executes itself
+// with it on the command line (the acceptance runs get it too), P5-1 passes it, and every other test keeps V8's
+// defaults. The first line printed states the flags in effect; P5-1 checks it.
+export const V8_FLAG = "--no-maglev-escape-analysis";
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+  if (!process.execArgv.includes(V8_FLAG)) {
+    if (process.env.ZED_IDENTITY_REEXEC) throw new Error(`identity: re-executed with ${V8_FLAG}, but process.execArgv lacks it`);
+    const { spawnSync } = await import("node:child_process");
+    const argv = [...process.execArgv, V8_FLAG, process.argv[1], ...process.argv.slice(2)];
+    if (!process.argv.includes("--quiet")) console.error(`# identity: re-executing under ${V8_FLAG}: ${process.execPath} ${argv.join(" ")}`);
+    const r = spawnSync(process.execPath, argv, { stdio: "inherit", env: { ...process.env, ZED_IDENTITY_REEXEC: "1" } });
+    if (r.error) throw r.error;
+    if (r.signal) console.error(`# identity: the re-executed run ended by ${r.signal}`);
+    process.exit(r.status === null ? 1 : r.status);
+  }
+  console.log(`identity: running under ${V8_FLAG} (process.execArgv ${JSON.stringify(process.execArgv)}; node ${process.version}, V8 ${process.versions.v8})`);
   const args = process.argv.slice(2);
   const opt = (name, def) => { const k = args.indexOf(name); return k >= 0 ? args[k + 1] : def; };
   const runs = +opt("--runs", 600), metaSeed = +opt("--meta-seed", 1);

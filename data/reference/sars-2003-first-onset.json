@@ -317,6 +317,27 @@
     "README.md"
    ],
    "note": "Reads by the reviewer who signed the rule ledger (re-check 2). No held-out value was seen: units were read through the mask, and no field of the references but `exposures` was printed. No held-out row was computed, and nothing was chosen or changed after any read."
+  },
+  {
+   "stage": "package-5: A24 implementer's reads (identity suite under --no-maglev-escape-analysis)",
+   "date": "2026-10-11",
+   "configs": [
+    "README.md, 2026-10-11 about 12:00-12:45 UTC: its 'Run it', 'Test it', 'Publish it', 'Data sources and licences' and 'Layout' sections and its heading list were read; a grep -n for the identity tool over test/, tools/, build.mjs and README.md printed one line of the 'Results of package 5' section (line 200: the identity acceptance counts, no held-out row); a grep for the stale page size printed only a line number (226); no other line of a results section was displayed",
+    "npm test once, and its parallel phase five more times (two with HEAD's tools/identity.mjs and test/identity.test.mjs): the standing entry's 2-seed held-out rows, computed in memory and never printed; the output was filtered to summary lines and test names",
+    "tools/spec-check.mjs (all items, then items 8, 13 and 16): items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory, never printed",
+    "npm run build (the page bundles the six held-out rows for its guide): dist/index.html and dist/preview.html were compared with their previous bytes by sha256 after removing ZDATA's builtAt; nothing of either page was printed",
+    "both held-out references: a node script printed only their entry counts, whether each is in the writer's form and the stage, date, configs and files of their last three exposure entries (no notes); this entry was appended by the writer script i/log-exposure.mjs (session scratchpad), which prints only the stage and the entry counts"
+   ],
+   "files": [
+    "README.md",
+    "tools/realism-v6.json",
+    "tools/realism-v7.json",
+    "dist/index.html",
+    "dist/preview.html",
+    "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json"
+   ],
+   "note": "No held-out row was computed outside the test suite's standing 2-seed rows, and none was displayed. Logged because one line of a README results section was printed."
   }
  ],
  "origin": "CHN",

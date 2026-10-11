@@ -4,17 +4,29 @@
 // that intends to change results re-points it to that package's frozen baseline, with its own approval.
 // The count: §7.3 names 40 and a budget of 30 s alone, to be lowered to fit and never below 20. Measured alone with
 // B = A (a byte copy of v6) on 2026-10-11, 1-minute load 2.5-2.8: F alone 28.2 s, F + 20 32.2 s, F + 40 36.2 s, so the
-// count is the floor, 20 (F, the fixed set the spec lists, takes most of the budget). With the package-5 engine: F + 20
-// 27.6 s, F + 40 31.1 s. The acceptance runs (tools/identity.mjs --runs 600, meta-seeds 1 and 2) are unaffected.
+// count is the floor, 20 (F takes most of the budget). With the package-5 engine: F + 20 27.6 s, F + 40 31.1 s.
+// V8 (SPEC Appendix A24): the tool runs in a child process under --no-maglev-escape-analysis; its first line states the
+// flags in effect, which the test checks. Every comparison is the tool's; every other test keeps V8's defaults.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runIdentity, summary } from "../tools/identity.mjs";
-
-const RUNS = 20, META_SEED = 20261010;
-
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+const RUNS = 20, META_SEED = 20261010, FLAG = "--no-maglev-escape-analysis";
 test(`P5-1. identity (SPEC §7.3): src/sim.js gives tools/baseline-v6/sim.js's results on the fixed set F and ${RUNS} generated scenarios (meta-seed ${META_SEED})`, async () => {
-  const res = await runIdentity({ runs: RUNS, metaSeed: META_SEED });
-  for (const line of summary(res, { runs: RUNS, metaSeed: META_SEED }).split("\n")) console.log(`# ${line}`);
+  const tool = fileURLToPath(new URL("../tools/identity.mjs", import.meta.url));
+  const args = [FLAG, tool, "--runs", String(RUNS), "--meta-seed", String(META_SEED), "--quiet", "--json"];
+  const { code, stdout, stderr } = await new Promise((done) => execFile(process.execPath, args,
+    { cwd: fileURLToPath(new URL("..", import.meta.url)), maxBuffer: 1 << 26, timeout: 300000 },
+    (err, out, errOut) => done({ code: err ? (err.code ?? err.signal) : 0, stdout: out, stderr: errOut })));
+  const lines = stdout.trimEnd().split("\n");
+  for (const line of lines.slice(0, -1)) console.log(`# ${line}`);
+  // the child's own statement of its flags, its first line (tools/identity.mjs prints it only under the flag)
+  assert.match(lines[0], /^identity: running under --no-maglev-escape-analysis \(process\.execArgv \[[^\]]*"--no-maglev-escape-analysis"/,
+    `the child does not report running under ${FLAG} (exit ${code}):\n${stdout}${stderr}`);
+  let res = null;
+  try { res = JSON.parse(lines[lines.length - 1]); } catch { /* reported below */ }
+  assert.ok(res, `no result line from tools/identity.mjs (exit ${code}):\n${stdout}${stderr}`);
   assert.equal(res.diff, null, res.diff || "");
   assert.equal(res.stats.scenarios, RUNS);
+  assert.equal(code, 0, `tools/identity.mjs exited with ${code}:\n${stderr}`);
 });
