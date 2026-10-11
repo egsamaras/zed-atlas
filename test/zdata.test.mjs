@@ -1,4 +1,4 @@
-// SPEC §7: tools/zdata.mjs
+// SPEC §7.1: tools/zdata.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from "node:fs";
@@ -340,7 +340,7 @@ test("8. articles: every country has a boolean `the`, set for the documented nam
   }
 });
 
-// ------------------------------------------------------------------ realism package 2 (SPEC §10.4.3, §10.10)
+// ------------------------------------------------------------------ realism package 2 (SPEC §4.1, §7.1)
 // A copy of the repo's data files in a temp root, with data/borders.json replaced by `borders` (an object).
 function withBorders(borders, fn) {
   const dir = mkdtempSync(join(tmpdir(), "zed-zdata-"));
@@ -411,7 +411,7 @@ test("P2. the closed-class check throws on a mismatched fixture", async () => {
   await assert.rejects(withBorders({ ...rawBorders, pairs: bad }, (dir) => buildZData({ root: dir, quiet: true })), /cls porous/);
 });
 
-// ------------------------------------------------------------------ realism package 3 (SPEC §11.5.7, §11.4.1, §11.11 P3-9)
+// ------------------------------------------------------------------ realism package 3 (SPEC §4.1, §7.1 P3-9)
 test("P3-9a. ZDATA v4 on a fixture: point countries merged after the geometries, symmetric neighbours and links, sea rows", async () => {
   const fx = await buildP3Fixture(root);
   const base = await buildP3Fixture(root, { points: false, sea: false });
@@ -523,7 +523,7 @@ test("P3-9b. the shipped data: 27 point countries, 41 sea routes, 319 border pai
   for (const b of zdata.borders) if (!byKey.get(b.a).point && !byKey.get(b.b).point) assert.ok(pairs.has(`${b.a}|${b.b}`), `${b.a}-${b.b}`);
 });
 
-// ------------------------------------------------------------------ package 4 (SPEC §12.15, §12.10 P4-10)
+// ------------------------------------------------------------------ package 4 (SPEC-HISTORY §12.15, §7.1 P4-10)
 // The fixture P4-9a: hand-made regions for Brazil (3) and India (2) in the data/regions.json schema.
 const { buildP4Fixture } = await import("./p4-fixture.mjs");
 const captured = async (fn) => {

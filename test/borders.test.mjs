@@ -1,5 +1,5 @@
-// SPEC §10.10 (Builder B): data/borders.json and data/reference/bts-border-crossings.json, built by tools/borders.mjs.
-// Realism package 3 (SPEC §11.11 D-4): the 8 land pairs of the small countries drawn as dots (point rows of
+// SPEC §7.1 (Builder B): data/borders.json and data/reference/bts-border-crossings.json, built by tools/borders.mjs.
+// Realism package 3 (SPEC §7.1 D-4): the 8 land pairs of the small countries drawn as dots (point rows of
 // data/countries.json), POINT_BORDERS and the open group "Open by agreement": 319 pairs, 53 open.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -195,7 +195,7 @@ test("B7. length, elevation and terrain checkpoints", () => {
     assert.equal(p.terrain, t, `${p.a}-${p.b}`);
   }
   // LEN_REF_KM (414) is the median shared border between countries drawn as shapes (the engine's normalisers are set
-  // over polygon pairs only, SPEC §11.5.5; the small countries' 3-63 km borders do not move them)
+  // over polygon pairs only, SPEC §2.2.3; the small countries' 3-63 km borders do not move them)
   const L = bj.pairs.filter((p) => !isPointPair(p)).map((p) => p.lenKm).sort((x, y) => x - y), med = L[L.length >> 1];
   assert.ok(Math.abs(med - 414) <= 0.02 * 414, `median ${med} km`);
 });
@@ -220,7 +220,7 @@ test("D-4. the small countries' 8 land pairs: Factbook lengths (POINT_BORDERS), 
   for (const x of bj.pointBorders) assert.match(x.source, /CIA World Factbook/);
   assert.match(bj.method, /point: ?true/);
   assert.match(bj.source, /CIA World Factbook/);
-  // directed edges by class (SPEC §11.11 P3-9b): 106 open, 34 restricted, 42 closed
+  // directed edges by class (SPEC §7.1 P3-9b): 106 open, 34 restricted, 42 closed
   assert.deepEqual([idsOf("open").length * 2, idsOf("restricted").length * 2, idsOf("closed").length * 2], [106, 34, 42]);
 });
 
@@ -239,7 +239,7 @@ test("B8. blocs and curated lists: sorted, iso3, the normal blocs as specified",
   assert.equal(byId.get("GHA-TGO").bloc, "ECOWAS");
   assert.equal(byId.get("CAN-USA").bloc, null);
   for (const p of bj.pairs) if (p.cls === "normal" && p.bloc) assert.ok(bj.normalBlocs.some((g) => g.name === p.bloc), `${p.a}-${p.b}`);
-  // the ZDATA check (SPEC §10.4.3): the closed class matches the closed list
+  // the ZDATA check (SPEC §4.1): the closed class matches the closed list
   assert.deepEqual(idsOf("closed"), CLOSED.map(([a, b]) => id(a, b)).sort());
 });
 

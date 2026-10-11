@@ -3,7 +3,7 @@
 // change to the engine or its data.
 //
 // Usage:
-//   node tools/realism.mjs [--engine <sim.js>] [--zdata <zdata.json>] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6]
+//   node tools/realism.mjs [--engine <sim.js>] [--zdata <zdata.json>] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7]
 //                          [--seeds 40] [--only covid,h1n1,...] [--heldout] [--json out.json]
 //   node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
 //   node tools/realism.mjs --compare before.json after.json [--heldout]
@@ -12,32 +12,34 @@
 // frozen pre-package-1 engine (tools/baseline-v2/sim.js + zdata.json), `--baseline-v3` for the engine as published
 // after package 1 (the "before" of package 2), `--baseline-v4` for the engine as published after package 2 (the
 // "before" of package 3), `--baseline-v5` for the engine as published after package 3 (the "before" of package 4) and
-// `--baseline-v6` for the engine as published after package 4 (the "before" of the next package).
+// `--baseline-v6` for the engine as published after package 4 (the "before" of package 5) and `--baseline-v7` for the
+// engine as published after package 5 (SPEC-HISTORY §13.6.2 step 4.4).
 // `--seeds N` sets the size of the arrival-order ensembles (40). A smaller N scales the other metrics' counts down in
 // proportion (at 40: borders 16 seeds, flights 24, detection, personalities, denial and sea 6 per patient zero, perf 5
-// repeats and the page's 20 or 10 futures, tail 6 (Sprinter, and Revenant report only), waves 3 per patient zero,
+// repeats and the page's 20 or 10 futures, tail 6 (Sprinter, and Revenant report only; `tail.brazil` always uses
+// seeds 1-72), waves 3 per patient zero,
 // cordons 6, the US land-flow diagnostic 6, sea reach 16, observe 20), for quick runs; the targets are meant for the
 // full counts. The island rows use fixed seed counts (10, 60 and 20), because they mirror SPEC §7 tests 6 and 7, and
-// the isolated instrument of the `regions` rows uses its fixed 5 seeds (SPEC §12.5.2).
+// the isolated instrument of the `regions` rows uses its fixed 5 seeds (SPEC §7.4).
 //
-// PACKAGE 4, REGIONS (SPEC §12.5). The `regions` metric runs the isolated instrument (every mapped country of 1M+
+// PACKAGE 4, REGIONS (SPEC §7.4). The `regions` metric runs the isolated instrument (every mapped country of 1M+
 // people alone: Sprinter, March, 5 bitten in the default region, seeds 1-5, to day 730, responses off and on; the split countries
 // again with {regions: false}) and gives the timing rows (the paired added delay within split countries, its slope on
 // log10(area) and its median; pooled cross-country slopes as report rows), the holdout rows (days between a big
 // country's first and last regional overrun) and two report rows (regions.world from the waves runs, regions.data,
-// data plumbing). TIMING_TARGET (decision D1, SPEC §12.5.3) selects which timing pair carries the ≥ 15 target. The
+// data plumbing). TIMING_TARGET (decision D1, SPEC Appendix A1) selects which timing pair carries the ≥ 15 target. The
 // arrival-order instruments seed a split origin in the region holding the documented first-case unit (ORIGIN_UNITS,
-// the pre-registered rule of SPEC §12.5.1), read from data/regions.json. On an engine without regions (v5) the paired,
+// the pre-registered rule of SPEC §7.5), read from data/regions.json. On an engine without regions (v5) the paired,
 // holdout, world and data rows print "n/a"; the pooled rows and waves.split use the countries the split rule names.
 //
-// HELD-OUT ROWS (SPEC §11.2.1). The SARS 2003 and mpox 2022 arrival-order rows (`heldout.*`) are reported, never
+// HELD-OUT ROWS (SPEC §7.5). The SARS 2003 and mpox 2022 arrival-order rows (`heldout.*`) are reported, never
 // targeted: they have no PASS or FAIL and are not in the pass count. They are not in the default metric list
 // (METRICS); they run only with --heldout (added to whatever else runs), --only heldout, or --ladder, and only then are
 // data/reference/sars-2003-first-onset.json and mpox-2022-first-cases.json opened (loadHeldOut). Tuning tools run
 // under tools/heldout-guard.mjs, which makes those files unreadable. Every computation of a held-out score is logged
 // in the reference files' `exposures`.
 //
-// `--ladder` prints the COVID, H1N1 and held-out rows on three stages (SPEC §12.5.6): the v5 baseline ("v5"), the
+// `--ladder` prints the COVID, H1N1 and held-out rows on three stages (SPEC §7.5): the v5 baseline ("v5"), the
 // current engine with {regions: false} ("regions off") and as it is, with the origin rule ("+ regions"). Stages "v5"
 // and "regions off" must agree on every arrival row (identity); a difference is a bug. With --json it writes {stages,
 // generatedAt, frozen}, where `frozen` holds the sha256 of the data files (dataHashes), of the ZDATA (zdataHash) and of
@@ -46,15 +48,22 @@
 // The harness is engine-agnostic: it uses only the public ZSim API (createWorld, createSim, seedOutbreak,
 // step/runTo, events, flights, state, hist, explain(key).T, runHeadless, PRESETS, DEFAULT_PARAMS, PARAM_META, DEMO),
 // so the same code measures the baselines and the current engine. Package-2 rows detect their engine feature
-// (SPEC §10.12, H: runOn, state.R, world.landShareE, sim.landFlowE, the cordons lever, sim.behaviour) and package-3 rows
-// theirs (SPEC §11.8: state.announceDay, world.seaFrom, world.point, the `denial` hook in DEFAULT_PARAMS) and package-4
-// rows theirs (SPEC §12.5: regions world.nR > 0, the `regions` and `intl` hooks in DEFAULT_PARAMS); without a
+// (SPEC-HISTORY §10.12, H: runOn, state.R, world.landShareE, sim.landFlowE, the cordons lever, sim.behaviour) and package-3 rows
+// theirs (SPEC §7.4: state.announceDay, world.seaFrom, world.point, the `denial` hook in DEFAULT_PARAMS) and package-4
+// rows theirs (SPEC §7.4: regions world.nR > 0, the `regions` and `intl` hooks in DEFAULT_PARAMS); without a
 // feature a row prints "n/a" and, where it has a target, its status is "n/a" (not counted as PASS or FAIL). Two
-// package-3 rows read documented private arrays when present (SPEC §11.15): sim._annAt (denial.flag, the planned
+// package-3 rows read documented private arrays when present (SPEC-HISTORY §11.15): sim._annAt (denial.flag, the planned
 // delays of denial.coverups) and sim._govDown (who left a collapsed state, sea.exodus). README.md ("Realism checks")
 // documents every metric.
 //
-// Running past the outcome (SPEC §10.7). The tail, waves and behaviour metrics run to day 730 whatever happens at the
+// PACKAGE 5 (SPEC §7.4). `tail.brazil` is re-based on seeds 1-72 (TAIL_SEEDS, never scaled by --seeds): the median
+// of Brazil's humans left at day 730 in 1-5%, every seed ≥ 1%, every seed where Brazil fell ≤ 10%, with the seeds' modes
+// (survivorMode); each seed's tail run is computed once and cached per seed, so the 72 runs also serve the 6-seed tail
+// rows and micro.fallen. Every row with a target declares its checks (quantity, quantity type, value, operator, bound);
+// after the statuses are set, the near-limit pass (applyNear) writes `checks` and `near` and flags a PASS row within the
+// margin of a bound ("WARN: near limit"). The flag is information only: it never changes a status or a count.
+//
+// Running past the outcome (SPEC §7.4). The tail, waves and behaviour metrics run to day 730 whatever happens at the
 // outcome. An engine with `runOn` in DEFAULT_PARAMS is run with {runOn: true, maxDays: 730} and its outcome day is
 // read from `sim.endedAt`. On an older engine the harness installs a TEST-ONLY SHIM on the instance:
 //   sim._finish = (type) => { if (!ended) ended = {type, day: sim.day}; };
@@ -66,46 +75,58 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { resolve, dirname, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
+import { availableParallelism } from "node:os";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const REF_DIR = resolve(ROOT, "data/reference");
 export const METRICS = Object.freeze(["covid", "h1n1", "climate", "borders", "flights", "detection", "personalities", "demo", "perf",
   "tail", "waves", "cordons", "behaviour", "denial", "sea", "islands", "micro", "observe", "regions"]);
-// Held-out metrics are never in the default list (SPEC §11.2.1).
+// Held-out metrics are never in the default list (SPEC §7.5).
 export const HELD_OUT_METRICS = Object.freeze(["heldout"]);
 export const ALL_METRICS = Object.freeze([...METRICS, ...HELD_OUT_METRICS]);
 export const BASELINE = Object.freeze({ engine: "tools/baseline-v2/sim.js", zdata: "tools/baseline-v2/zdata.json" });
 export const BASELINE_V3 = Object.freeze({ engine: "tools/baseline-v3/sim.js", zdata: "tools/baseline-v3/zdata.json" });
 export const BASELINE_V4 = Object.freeze({ engine: "tools/baseline-v4/sim.js", zdata: "tools/baseline-v4/zdata.json" });
-// The engine as published after package 3 (the "before" of the next package; SPEC §11.13).
+// The engine as published after package 3 (the "before" of the next package; SPEC-HISTORY §11.13).
 export const BASELINE_V5 = Object.freeze({ engine: "tools/baseline-v5/sim.js", zdata: "tools/baseline-v5/zdata.json" });
-// The engine as published after package 4 (SPEC §12.11 step 9, §12.16): the engine and ZDATA tools/realism-v6.json measured.
+// The engine as published after package 4 (SPEC-HISTORY §12.11 step 9, SPEC-HISTORY §12.16): the engine and ZDATA tools/realism-v6.json measured.
 export const BASELINE_V6 = Object.freeze({ engine: "tools/baseline-v6/sim.js", zdata: "tools/baseline-v6/zdata.json" });
+// The engine as published after package 5 (SPEC-HISTORY §13.6.2 step 4.4): the engine and ZDATA tools/realism-v7.json measured.
+export const BASELINE_V7 = Object.freeze({ engine: "tools/baseline-v7/sim.js", zdata: "tools/baseline-v7/zdata.json" });
 export const BTS_FILE = "bts-border-crossings.json";
 export const HELD_OUT_FILES = Object.freeze({ sars: "sars-2003-first-onset.json", mpox: "mpox-2022-first-cases.json" });
-// The files whose hashes the ladder freezes (SPEC §11.8, §12.5.6): the data the new engine reads (data/regions.json from
+// The files whose hashes the ladder freezes (SPEC §7.5): the data the new engine reads (data/regions.json from
 // package 4 on) and the four arrival references.
 export const DATA_FILES = Object.freeze(["data/countries.json", "data/airports.json", "data/borders.json", "data/climate.json",
   "data/sea.json", "data/countries-110m.json", "data/reference/covid-first-cases.json", "data/reference/h1n1-first-cases.json",
   `data/reference/${HELD_OUT_FILES.sars}`, `data/reference/${HELD_OUT_FILES.mpox}`, "data/regions.json"]);
 export const REGIONS_FILE = "data/regions.json";
-// The documented first-case unit of each in-sample and held-out reference whose origin is a split country (SPEC §12.5.1,
+// The documented first-case unit of each in-sample and held-out reference whose origin is a split country (SPEC §7.5,
 // pre-registered before any held-out measurement on the package-4 engine; never revisited). NE admin-1 `adm1_code`s.
 export const ORIGIN_UNITS = Object.freeze({ covid: "CHN-1807", h1n1: "MEX-2734", sars: "CHN-1180" });
-// Decision D1 (SPEC §12.5.3): which pair of timing rows carries the "≥ 15" target. "slope" is the pre-registered
+// Decision D1 (SPEC Appendix A1): which pair of timing rows carries the "≥ 15" target. "slope" is the pre-registered
 // definition (options b and c); "step" is option (a). Recorded by the user on 2026-10-09: option (a), "step". The slope
 // rows (regions.timingOff/On) stay as report rows whose target column says that the pre-registered target failed (or was
 // met) and by how much: they are never counted as PASS or FAIL.
 export const TIMING_TARGET = "step";
-// SPEC §12.2.1: a country is split when mapped, inhabited and (area ≥ 1M km² and pop ≥ 1M) or pop ≥ 80M. The harness uses
+// SPEC §2.2.6: a country is split when mapped, inhabited and (area ≥ 1M km² and pop ≥ 1M) or pop ≥ 80M. The harness uses
 // the rule only on an engine without regions, to name the same 37 countries there (the engine splits what its data says).
 export const SPLIT_RULE = Object.freeze({ areaKm2: 1e6, minPop: 1e6, pop: 8e7 });
 const LONG_DAYS = 730; // the long night: tail, waves and behaviour runs go this far, past the outcome
 const HELD_OUT_TARGET = "HELD-OUT (report only)";
+// The re-based survivor check (SPEC §7.4): Sprinter from Brazil, seeds 1…TAIL_SEEDS, never scaled by --seeds.
+export const TAIL_SEEDS = 72;
+// Near-limit warnings (SPEC §7.4). A check's kind follows from its quantity type by this fixed mapping; the rows of
+// NEAR_EXEMPT (fixed by data or exact invariants; a new entry needs a decision record) have kind "exempt" on every check.
+export const NEAR_KIND = Object.freeze({ rho: "rho", count: "count", real: "continuous", ms: "perf" });
+export const NEAR_THRESHOLD = Object.freeze({ rho: 0.03, count: 1, continuous: 0.10, perf: 0.15 });
+export const NEAR_EXEMPT = Object.freeze(["climate.annualRUS", "climate.annualCAN", "borders.usLand", "denial.flag", "micro.rule",
+  "regions.data"]);
 
 // The validation configuration behind the analysts' reported scores (COVID 0.549-0.552, H1N1 0.657-0.664 on the
 // baseline): a COVID-like custom strain, no government response, Lax travel policy, 20 people bitten in the origin,
-// 450 days. Countries never reached count as day 451. The held-out outbreaks use it unchanged (SPEC §11.2.4).
+// 450 days. Countries never reached count as day 451. The held-out outbreaks use it unchanged (SPEC §7.5).
 export const EPI_STRAIN = Object.freeze({ beta0: 0.7, incubDays: 6, toughness: 1.1, halfLife: 150, coldTol: 1, stealth: 0.9,
   mobility: 0.3, lethality: 0.05, reanim: 0.02 });
 const EPI_DAYS = 450, EPI_SEED_COUNT = 20, CENS = EPI_DAYS + 1;
@@ -122,7 +143,7 @@ const FIELD_CANDIDATES = {
 };
 const FLIGHT_BAND_KM = [500, 1500]; // "about 1000 km" trips
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-// The sea-reach pairs of SPEC §11.4.5 (source -> island or coast reached), Revenant with flights off.
+// The sea-reach pairs of SPEC-HISTORY §11.4.5 (source -> island or coast reached), Revenant with flights off.
 export const SEA_REACH_PAIRS = Object.freeze([["IND", "LKA"], ["TZA", "MDG"], ["LBN", "CYP"], ["HTI", "JAM"], ["LBY", "ITA"],
   ["MRT", "ESP"], ["IDN", "AUS"], ["ITA", "MLT"], ["MYS", "PHL"], ["CHN", "TWN"], ["KOR", "JPN"], ["USA", "CUB"]]);
 const MICRO_RANKS = ["SGP", "HKG", "MAC", "BHR", "MLT"];
@@ -169,7 +190,7 @@ export function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-// 90% country bootstrap of Spearman's ρ (SPEC §11.2.5): B resamples of the n countries with replacement, drawn with
+// 90% country bootstrap of Spearman's ρ (SPEC §7.4): B resamples of the n countries with replacement, drawn with
 // mulberry32(seed) (index = floor(u·n)); ρ on each resample, resamples with a constant column dropped; the 5th and
 // 95th percentiles (R type 7). It measures how much the score depends on which countries are in the reference.
 export function bootstrapRho(sim, real, { B = 2000, seed = 1 } = {}) {
@@ -183,7 +204,7 @@ export function bootstrapRho(sim, real, { B = 2000, seed = 1 } = {}) {
   }
   return [quantile(out, 0.05), quantile(out, 0.95)];
 }
-// Two-stage paired bootstrap of Δρ = ρ_after − ρ_before (SPEC §11.2.5, --compare). `before` and `after` are
+// Two-stage paired bootstrap of Δρ = ρ_after − ρ_before (SPEC §7.4, --compare). `before` and `after` are
 // {simSeeds: [seed][country], real: [country]} over the same countries in the same order. The two runs use different
 // random streams, so seed noise is not paired. In each of B resamples, drawn with mulberry32(seed) in this order:
 // S_before seed indices with replacement (floor(u·S)), then S_after, independently; each country's simulated day is
@@ -222,12 +243,12 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 }
 
 // ------------------------------------------------------------------ loading
-// The in-sample references (COVID, H1N1, climate). The held-out files are not read here (SPEC §11.8): see loadHeldOut.
+// The in-sample references (COVID, H1N1, climate). The held-out files are not read here (SPEC §7.5): see loadHeldOut.
 export function loadReferences(dir = REF_DIR) {
   const read = (f) => JSON.parse(readFileSync(resolve(dir, f), "utf8"));
   return { covid: read("covid-first-cases.json"), h1n1: read("h1n1-first-cases.json"), climate: read("climate-check.json") };
 }
-// The held-out references (SPEC §11.2.2-11.2.3). Called only when held-out rows are wanted (--heldout, --only heldout,
+// The held-out references (SPEC §7.5). Called only when held-out rows are wanted (--heldout, --only heldout,
 // --ladder): a default run never opens these files, and tools/heldout-guard.mjs makes them unreadable to tuning tools.
 export function loadHeldOut(refDir = REF_DIR) {
   const read = (f) => JSON.parse(readFileSync(resolve(refDir, f), "utf8"));
@@ -237,7 +258,7 @@ export function loadHeldOut(refDir = REF_DIR) {
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 // sha256 (hex) of the files the ladder freezes (DATA_FILES), keyed by path relative to the root; null for a missing file.
 // The two held-out references are hashed without their `exposures` log (sha256 of JSON.stringify(rest, null, 1)):
-// the log grows by design at every held-out measurement (SPEC §11.2.7), and only the reference data must stay frozen.
+// the log grows by design at every held-out measurement (SPEC-HISTORY §11.2.7), and only the reference data must stay frozen.
 export function dataHashes(root = ROOT) {
   const out = {};
   for (const f of DATA_FILES) {
@@ -251,7 +272,7 @@ export function dataHashes(root = ROOT) {
   }
   return out;
 }
-// zdataHash (SPEC §11.5.7): the sha256 (hex) of JSON.stringify of the ZDATA without `builtAt`. tools/zdata.mjs exports
+// zdataHash (SPEC §4.1): the sha256 (hex) of JSON.stringify of the ZDATA without `builtAt`. tools/zdata.mjs exports
 // it from package 3 on and the harness uses that export when it loads; this local copy (the same definition) serves
 // when the module lacks it or cannot be loaded.
 export function zdataHashLocal(z) {
@@ -266,7 +287,7 @@ async function zdataHasher(root) {
   return { fn: zdataHashLocal, source: "tools/realism.mjs zdataHashLocal" };
 }
 
-// The US Bureau of Transportation Statistics border-crossing reference (SPEC §10.12, B → H), or null when the file is
+// The US Bureau of Transportation Statistics border-crossing reference (SPEC-HISTORY §10.12, B → H), or null when the file is
 // missing or unreadable. `years["2024"].MEX` and `.CAN` are inbound persons a year over the US–Mexico and US–Canada
 // borders.
 export function loadBts(refDir = REF_DIR) {
@@ -313,7 +334,7 @@ export function context(eng) {
 }
 const cached = (ctx, key, f) => { if (!ctx.cache.has(key)) ctx.cache.set(key, f()); return ctx.cache.get(key); };
 
-// Engine features, detected exactly as SPEC §10.12 (H, package 2) and §11.8 (package 3) list them; a probe sim answers
+// Engine features, detected exactly as SPEC-HISTORY §10.12 (H, package 2) and §7.4 (package 3) list them; a probe sim answers
 // the instance ones.
 function features(ZSim, world) {
   const probe = ZSim.createSim(world, { ...ZSim.DEFAULT_PARAMS }, 1, { history: false });
@@ -328,7 +349,7 @@ function features(ZSim, world) {
     sea: !!world.seaFrom,
     point: !!world.point,
     hooks: "denial" in ZSim.DEFAULT_PARAMS,
-    // package 4 (SPEC §12.5): sub-national regions in this world, and the two hidden hooks
+    // package 4 (SPEC §7.4): sub-national regions in this world, and the two hidden hooks
     regions: world.nR > 0 && !!world.rFirst && !!probe.rstate,
     regionsHook: "regions" in ZSim.DEFAULT_PARAMS,
     intl: "intl" in ZSim.DEFAULT_PARAMS,
@@ -358,13 +379,13 @@ function runLong(ctx, params, seed, pz, { history = false, days = LONG_DAYS, see
 }
 
 // ------------------------------------------------------------------ 1-2 and held out: arrival order vs real first cases
-// The instrument (SPEC §11.2.4-11.2.5): EPI_STRAIN, responses off, Lax travel, 20 bitten in the origin, 450 days,
+// The instrument (SPEC §7.5, §7.4): EPI_STRAIN, responses off, Lax travel, 20 bitten in the origin, 450 days,
 // seeds 1…N. Returns per-seed copies of state.firstDay (-1 = never reached), or null when the engine lacks the origin.
 // A run stops once every inhabited country has been reached (every first day is then known), as before. With
 // {observe: true} (the `observe` metric: responses on) it runs to day 450 or the outcome and also returns detectDay and
 // announceDay (announceDay is null on an engine without announcements). ctx.instrumentExtra (the ladder's hooks) is
 // merged into the parameters. `unit` (ORIGIN_UNITS) is the reference's documented first-case unit: with regions on, a
-// split origin is seeded in the region holding it (originRegion, SPEC §12.5.1); without one, in region 0.
+// split origin is seeded in the region holding it (originRegion, SPEC §7.5); without one, in region 0.
 function instrument(ctx, { origin, month, seeds, responses = false, observe = false, unit = null }) {
   const { ZSim, world, isoKey } = ctx;
   const extra = ctx.instrumentExtra || {};
@@ -398,7 +419,7 @@ function instrument(ctx, { origin, month, seeds, responses = false, observe = fa
   });
 }
 
-// The instrument origins (SPEC §12.5.1). With regions on (world.nR > 0 and no {regions: false} in the run), a split origin
+// The instrument origins (SPEC §7.5). With regions on (world.nR > 0 and no {regions: false} in the run), a split origin
 // is seeded in the region of data/regions.json whose `units` hold `unit`, found in the world through its id
 // (world.rId) as the index within the country; without a unit (a reference that documents no sub-national place), in
 // region 0. With regions off, on an engine without regions or in a one-pool country, the country is seeded as before.
@@ -446,7 +467,7 @@ function seedOrigin(sim, key, count, o) {
   else sim.seedOutbreak(key, count);
 }
 
-// The scored countries of an arrival-order row, without simulating anything (SPEC §11.2.5).
+// The scored countries of an arrival-order row, without simulating anything (SPEC §7.4).
 //  - Dates: ref.datesFull when the reference has it (COVID, H1N1), else ref.dates (unfolded: SARS, mpox).
 //  - "map" set: each reference iso3 is mapped through ref.fold ({SGP: MYS, HKG: CHN, MAC: CHN}); a target is kept when
 //    it is an inhabited country of the engine that is not a point country; its real date is the earliest date folded
@@ -491,7 +512,7 @@ export function arrivalSet(world, ref, { set = "map", exclude = [] } = {}) {
   return { keys, real: keys.map((t) => (Date.parse(tgt.get(t)) - t0) / 864e5), members, idx, dates: keys.map((t) => tgt.get(t)) };
 }
 
-// Scores instrument runs (per-seed day arrays, -1 = never) on an arrival set (SPEC §11.2.5): ρ between the
+// Scores instrument runs (per-seed day arrays, -1 = never) on an arrival set (SPEC §7.4): ρ between the
 // ensemble-mean simulated day (never = day 451) and the real date, its 90% country bootstrap, and the two naive
 // baselines with theirs: distance (great-circle km from the origin's capital to the target's, nearer first) and airport
 // size (−Σ airPaxM over the target and its members, bigger first). {ci: false} skips the bootstraps and baselines.
@@ -557,9 +578,9 @@ function arrivalOrder(ctx, ref, { origin, month, seeds, unit = null }) {
   };
 }
 
-// Held-out rows (SPEC §11.2): SARS 2003 and mpox 2022, each on the map and full sets, plus a sensitivity variant
+// Held-out rows (SPEC §7.5): SARS 2003 and mpox 2022, each on the map and full sets, plus a sensitivity variant
 // (SARS seeded in Hong Kong, February 2003, full set without CHN and HKG; mpox seeded in Nigeria, March 2022, full set).
-// Origins under the pre-registered rule of SPEC §12.5.1: SARS in the region holding Guangdong (ORIGIN_UNITS.sars), the
+// Origins under the pre-registered rule of SPEC §7.5: SARS in the region holding Guangdong (ORIGIN_UNITS.sars), the
 // Hong Kong and United Kingdom origins one pool, the Nigeria variant in region 0 (no documented place).
 function heldoutRows(ctx, held, seeds) {
   const one = (ref, vid, set) => {
@@ -635,7 +656,7 @@ function borderRace(ctx, w, c, seeds) {
   }
   return { overlandFromSource: fromSrc, overlandAny: anyLand, byAir, reached, medianDay: median(days) };
 }
-// US land arrivals, Mexico against Canada (package 2, SPEC §10.7 items 3-4).
+// US land arrivals, Mexico against Canada (package 2, SPEC-HISTORY §10.7 items 3-4).
 //  - usLand: the static ratio Σ_{e: MEX→USA} share_e·pop0_MEX / Σ_{e: CAN→USA} share_e·pop0_CAN with share_e =
 //    world.landShareE[e], or landShare·landMult on an engine without volumes. It reads the data back through the
 //    engine's arrays: a data-plumbing check, true by construction once the BTS volumes are in. Also the package-1
@@ -876,10 +897,12 @@ function personalities(ctx, seedsPer) {
     const fell = rs.filter((r) => r.outcome === "fell"), cont = rs.filter((r) => r.outcome === "contained");
     const nc = rs.filter((r) => r.outcome !== "contained");
     out[id] = {
-      runs: rs.length, fell: rnd(fell.length / rs.length), contained: rnd(cont.length / rs.length),
+      // fellN and containedN: the counts behind the shares (the near-limit rule judges a share band over N runs as a
+      // count, SPEC §7.4)
+      runs: rs.length, fellN: fell.length, containedN: cont.length, fell: rnd(fell.length / rs.length), contained: rnd(cont.length / rs.length),
       survived: rnd(rs.filter((r) => r.outcome === "survived").length / rs.length),
       fellDay: fell.length ? median(fell.map((r) => r.endDay)) : null,
-      // "reached" counts mapped countries (SPEC §11.5.8: countriesReachedRule; countriesReached on older engines)
+      // "reached" counts mapped countries (SPEC §2.10: countriesReachedRule; countriesReached on older engines)
       reached: median(rs.map((r) => (typeof r.countriesReachedRule === "number" ? r.countriesReachedRule : r.countriesReached))),
       reachedAll: median(rs.map((r) => r.countriesReached)),
       humansLeft: rnd(median(rs.map((r) => r.humansLeftFrac))),
@@ -890,7 +913,7 @@ function personalities(ctx, seedsPer) {
 }
 
 // ------------------------------------------------------------------ 8. demo
-// The first frame's "countries reached" counts mapped countries (SPEC §11.5.8; every country on v4); continents
+// The first frame's "countries reached" counts mapped countries (SPEC §2.10; every country on v4); continents
 // (world.region, the UN regions) and detections count every country. Fallen by day 120 is given as all · mapped (the
 // target, ≥ 6, applies to all).
 function demo(ctx) {
@@ -922,7 +945,7 @@ function demo(ctx) {
 
 // ------------------------------------------------------------------ 9. perf
 // Per strain: ms for createSim, seeding and 730 steps with full history from Brazil, median of `reps`. Package 4 adds the
-// Odds panel's futures (SPEC §12.5.5, §12.9): from Brazil, one thread, runHeadless with seeds 1…K, K = 10 on an engine
+// Odds panel's futures (SPEC §7.4, §7.7): from Brazil, one thread, runHeadless with seeds 1…K, K = 10 on an engine
 // with regions and 20 without (as the page runs them); per strain the total ms after one warm-up run (seed 999), and
 // the slowest strain's total. A quick run (`futures` < K) measures that many and scales the total to K (an estimate).
 function perf(ctx, reps, futuresN = null) {
@@ -956,50 +979,61 @@ function perf(ctx, reps, futuresN = null) {
   return out;
 }
 
-// ------------------------------------------------------------------ 10. survivor tail (long night; SPEC §10.7 item 1)
+// ------------------------------------------------------------------ 10. survivor tail (long night; SPEC-HISTORY §10.7 item 1)
 // Sprinter from Brazil, 5 bitten, seeds 1…N, run to day 730 past the outcome, history off. Read at day 730; a
 // country's humans are S+E1+E2+R (R = 0 on an engine without hiders). The targets are Sprinter's. The same runs for
 // Revenant (report only, `tail.rev*`) show the limit of the tail: its zombies rot slowly (half-life 365 days), so the
 // horde in a fallen country stays large and keeps finding the hideouts; the bigFallen share is also read at the
 // outcome day (as played), when most of its fallen countries have only just fallen.
-function tailRuns(ctx, preset, seeds) {
-  return cached(ctx, `tail|${preset}|${seeds}`, () => tailRunsNow(ctx, preset, seeds));
+// Package 5 (SPEC §7.4): each seed's run is computed once and cached per seed (tailRun), so the 72 runs of
+// `tail.brazil` (survivor) also serve the 6-seed rows (tailRuns) and micro.fallen. A run also records Brazil's
+// collapseDay and fallDay at day 730, which set its mode (survivorMode).
+function tailRun(ctx, preset, s) {
+  return cached(ctx, `tailRun|${preset}|${s}`, () => tailRunNow(ctx, preset, s));
 }
-function tailRunsNow(ctx, preset, seeds) {
+function tailRuns(ctx, preset, seeds) {
+  return cached(ctx, `tail|${preset}|${seeds}`, () => {
+    const runs = [];
+    for (let s = 1; s <= seeds; s++) runs.push(tailRun(ctx, preset, s));
+    return tailSummary(ctx, preset, runs);
+  });
+}
+function tailRunNow(ctx, preset, s) {
   const { world, P, idxOfIso, isPoint, features: f } = ctx;
   const n = world.n, bra = idxOfIso("BRA"), W0 = world.W0;
-  const runs = [];
-  for (let s = 1; s <= seeds; s++) {
-    let peakHidden = f.hiders ? 0 : NaN;
-    const onDay = f.hiders ? (sim) => {
-      const R = sim.state.R; let t = 0;
-      for (let i = 0; i < n; i++) t += R[i];
-      if (t / W0 > peakHidden) peakHidden = t / W0;
-    } : null;
-    // Humans share of the fallen countries of 50M+ people, median (NaN when there are none).
-    const bigOf = (st) => {
-      const big = [];
-      for (let i = 0; i < n; i++) {
-        if (!world.inhabited[i] || st.fallDay[i] < 0 || world.pop0[i] < 5e7) continue;
-        big.push((st.S[i] + st.E1[i] + st.E2[i] + (st.R ? st.R[i] : 0)) / world.pop0[i]);
-      }
-      return { share: median(big), n: big.length };
-    };
-    let atOutcome = null;
-    const onEnd = (sim, ended) => { if (ended) atOutcome = bigOf(sim.state); };
-    const { sim, ended, E } = runLong(ctx, P(preset), s, world.countries[bra].key, { onDay, onEnd });
-    const st = sim.state, R = st.R;
-    const hum = (i) => st.S[i] + st.E1[i] + st.E2[i] + (R ? R[i] : 0);
-    let H = 0, Rt = 0, fallenN = 0, fallenRule = 0, fallenPoint = 0;
+  let peakHidden = f.hiders ? 0 : NaN;
+  const onDay = f.hiders ? (sim) => {
+    const R = sim.state.R; let t = 0;
+    for (let i = 0; i < n; i++) t += R[i];
+    if (t / W0 > peakHidden) peakHidden = t / W0;
+  } : null;
+  // Humans share of the fallen countries of 50M+ people, median (NaN when there are none).
+  const bigOf = (st) => {
+    const big = [];
     for (let i = 0; i < n; i++) {
-      H += hum(i); if (R) Rt += R[i];
-      if (world.inhabited[i] && st.fallDay[i] >= 0) { fallenN++; if (isPoint(i)) fallenPoint++; else fallenRule++; }
+      if (!world.inhabited[i] || st.fallDay[i] < 0 || world.pop0[i] < 5e7) continue;
+      big.push((st.S[i] + st.E1[i] + st.E2[i] + (st.R ? st.R[i] : 0)) / world.pop0[i]);
     }
-    const big = bigOf(st);
-    runs.push({ seed: s, day: sim.day, outcome: ended ? ended.type : null, E, brazil: hum(bra) / world.pop0[bra],
-      world: H / W0, bigFallen: big.share, bigFallenN: big.n, bigFallenAtOutcome: atOutcome ? atOutcome.share : NaN,
-      peakHidden, hiddenEnd: R ? Rt / W0 : NaN, fallenN, fallenRule, fallenPoint });
+    return { share: median(big), n: big.length };
+  };
+  let atOutcome = null;
+  const onEnd = (sim, ended) => { if (ended) atOutcome = bigOf(sim.state); };
+  const { sim, ended, E } = runLong(ctx, P(preset), s, world.countries[bra].key, { onDay, onEnd });
+  const st = sim.state, R = st.R;
+  const hum = (i) => st.S[i] + st.E1[i] + st.E2[i] + (R ? R[i] : 0);
+  let H = 0, Rt = 0, fallenN = 0, fallenRule = 0, fallenPoint = 0;
+  for (let i = 0; i < n; i++) {
+    H += hum(i); if (R) Rt += R[i];
+    if (world.inhabited[i] && st.fallDay[i] >= 0) { fallenN++; if (isPoint(i)) fallenPoint++; else fallenRule++; }
   }
+  const big = bigOf(st);
+  return { seed: s, day: sim.day, outcome: ended ? ended.type : null, E, brazil: hum(bra) / world.pop0[bra],
+    world: H / W0, bigFallen: big.share, bigFallenN: big.n, bigFallenAtOutcome: atOutcome ? atOutcome.share : NaN,
+    peakHidden, hiddenEnd: R ? Rt / W0 : NaN, fallenN, fallenRule, fallenPoint,
+    brazilCollapseDay: st.collapseDay ? st.collapseDay[bra] : null, brazilFallDay: st.fallDay ? st.fallDay[bra] : null };
+}
+function tailSummary(ctx, preset, runs) {
+  const { features: f } = ctx;
   const col = (k) => runs.map((r) => r[k]);
   const range = (k) => { const v = col(k).filter(Number.isFinite); return v.length ? [Math.min(...v), Math.max(...v)] : null; };
   return {
@@ -1016,19 +1050,98 @@ function tailRunsNow(ctx, preset, seeds) {
       bigFallenAtOutcome: rnd(r.bigFallenAtOutcome, 7), peakHidden: rnd(r.peakHidden, 5), hiddenEnd: rnd(r.hiddenEnd, 7) })),
   };
 }
+// The survivor check re-based on 72 seeds (SPEC §7.4, amendment U1). Per seed, x = Brazil's humans left (hiders
+// included) / pop0 at day 730, and x = 1 (100%) when Brazil never fell (fallDay −1). The mode, by a fixed rule from
+// Brazil's collapseDay and fallDay at day 730: never fell; high (fell, the government never collapsed); low (collapse
+// on day ≤ 100); middle (collapse after day 100). Reported, never targeted.
+export function survivorMode(fallDay, collapseDay) {
+  if (!(fallDay >= 0)) return "never";
+  if (!(collapseDay >= 0)) return "high";
+  return collapseDay <= 100 ? "low" : "middle";
+}
+export const SURVIVOR_MODES = Object.freeze(["low", "middle", "high", "never"]);
+// The statistic over per-seed values `x` and modes: the median (for an even count, the mean of the two middle values),
+// the minimum over all seeds, the range over the seeds in which Brazil fell (null when none fell), the count above 5%
+// and the mode counts. PASS when (1) the median is in [1%, 5%], (2) every seed is ≥ 1% and (3) every seed in which
+// Brazil fell is ≤ 10%.
+export function survivorStats(x, modes) {
+  const n = x.length, v = [...x].sort((a, b) => a - b);
+  const med = n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : NaN;
+  const fallen = x.filter((_, k) => modes[k] !== "never");
+  const minFallen = fallen.length ? Math.min(...fallen) : null, maxFallen = fallen.length ? Math.max(...fallen) : null;
+  const min = n ? v[0] : NaN;
+  const count = Object.fromEntries(SURVIVOR_MODES.map((m) => [m, modes.filter((y) => y === m).length]));
+  const parts = { median: med >= 0.01 && med <= 0.05, min: min >= 0.01, maxFallen: maxFallen == null || maxFallen <= 0.10 };
+  return { n, median: med, min, minFallen, maxFallen, above5: x.filter((y) => y > 0.05).length, modes: count, parts,
+    pass: n > 0 && parts.median && parts.min && parts.maxFallen };
+}
+// The tail runs of `seeds` not yet cached, shared between this thread and `workers` worker threads (SPEC §7.4: still
+// one run per seed, cached per seed). Each worker loads the same engine file, builds its own world from the same ZDATA
+// and runs its share of the seeds; a run depends only on its seed, so the records are those this thread would compute.
+// This thread runs its own share meanwhile (its engine code is already warm; a fresh worker pays the JIT warm-up, so
+// a few workers save the most CPU). Workers inherit the held-out guard (--import) when the process runs under it. On
+// any worker failure the missing runs fall back to this thread, with a warning. runRealism awaits this just before the
+// tail metric, so no worker runs beside the perf rows.
+const TAIL_WORKER = "zed-atlas-realism-tail";
+export const tailThreads = () => Math.max(0, Math.min(2, availableParallelism() - 2));
+async function prefetchTail(ctx, preset, seeds, workers = tailThreads()) {
+  const todo = seeds.filter((s) => !ctx.cache.has(`tailRun|${preset}|${s}`));
+  const k = Math.min(workers, Math.floor(todo.length / 8) - 1); // at least 8 runs per thread
+  if (k < 1 || !ctx.enginePath || !ctx.zdata) return; // the tail metric runs them in this thread
+  const parts = Array.from({ length: k + 1 }, (_, w) => todo.filter((_, i) => i % (k + 1) === w));
+  const execArgv = [];
+  for (let i = 0; i < process.execArgv.length; i++) {
+    const a = process.execArgv[i];
+    if ((a === "--import" || a === "--require") && i + 1 < process.execArgv.length) execArgv.push(a, process.execArgv[++i]);
+    else if (a.startsWith("--import=") || a.startsWith("--require=")) execArgv.push(a);
+  }
+  const got = new Map(), threads = [];
+  const done = Promise.all(parts.slice(1).map((part) => new Promise((ok, fail) => {
+    const wk = new Worker(new URL(import.meta.url), { execArgv,
+      workerData: { kind: TAIL_WORKER, enginePath: ctx.enginePath, zdata: ctx.zdata, root: ctx.root, preset, seeds: part } });
+    threads.push(wk);
+    wk.on("message", (m) => got.set(m.s, m.rec));
+    wk.on("error", fail);
+    wk.on("exit", (code) => (code === 0 && part.every((s) => got.has(s)) ? ok() : fail(new Error(`a tail worker exited with code ${code}`))));
+  })));
+  done.catch(() => {}); // handled below, after this thread's share
+  for (const s of parts[0]) tailRun(ctx, preset, s);
+  try {
+    await done;
+  } catch (err) {
+    for (const wk of threads) wk.terminate();
+    ctx.warnings.push(`tail runs: a worker thread failed (${err && err.message}); the missing runs ran in the main thread`);
+  }
+  for (const s of todo) if (!ctx.cache.has(`tailRun|${preset}|${s}`) && got.has(s)) ctx.cache.set(`tailRun|${preset}|${s}`, got.get(s));
+}
+function survivor(ctx) {
+  const runs = [];
+  for (let s = 1; s <= TAIL_SEEDS; s++) runs.push(tailRun(ctx, "sprinter", s));
+  const modes = runs.map((r) => survivorMode(r.brazilFallDay, r.brazilCollapseDay));
+  const x = runs.map((r, k) => (modes[k] === "never" ? 1 : r.brazil));
+  // per-seed values rounded to 7 decimals (the row's JSON); the statistic is computed on the exact values
+  const perSeed = x.map((y) => rnd(y, 7));
+  const st = survivorStats(x, modes);
+  return { seeds: TAIL_SEEDS, preset: "sprinter", patientZero: "BRA", days: LONG_DAYS, ...st,
+    min: rnd(st.min, 7), minFallen: st.minFallen == null ? null : rnd(st.minFallen, 7), maxFallen: st.maxFallen == null ? null : rnd(st.maxFallen, 7),
+    perSeed, perSeedMode: modes, collapseDay: runs.map((r) => r.brazilCollapseDay), fallDay: runs.map((r) => r.brazilFallDay) };
+}
 function tail(ctx, seeds) {
   const { ZSim, world, features: f } = ctx;
+  const sv = survivor(ctx);
   const sp = tailRuns(ctx, "sprinter", seeds), rev = tailRuns(ctx, "revenant", seeds);
   const { preset, ...rest } = sp;
   return {
+    // `brazil` and `brazilRange` here are the 6-seed summary (seeds 1…seeds); the `tail.brazil` row reads `survivor`
     seeds, preset, patientZero: "BRA", days: LONG_DAYS, hiders: f.hiders, runOn: f.runOn, ...rest,
+    survivor: sv,
     // the world-falls count over the rule set (the mapped countries; every inhabited country before package 3)
     worldFellCount: Math.ceil(((ZSim.CONSTANTS && ZSim.CONSTANTS.WORLD_FELL_COUNTRIES) || 0.5) * ctx.ruleCount),
     revenant: rev,
   };
 }
 
-// ------------------------------------------------------------------ 11. waves and epidemic widths (SPEC §10.7 item 2)
+// ------------------------------------------------------------------ 11. waves and epidemic widths (SPEC-HISTORY §10.7 item 2)
 // A country's zombie series z[0…T]: is there a second wave, and how wide is the epidemic?
 //  zs(d) = mean of z over days max(0, d−3)…min(T, d+3); mx = max zs; thr = max(1000, 1e-4·pop0); epidemic = mx ≥ thr;
 //  wave: some d in 1…T−1 with lo = min(max_{t≤d} zs, max_{d≤t≤T} zs) ≥ max(thr, 0.1·mx) and zs(d) < 0.5·lo (two humps,
@@ -1074,7 +1187,7 @@ export function waveStats(z, T, pop0) {
 function longRuns(ctx, seedsPer, { waves: doWaves = true, regions: doRegions = false } = {}) {
   const { ZSim, world, features: f } = ctx;
   const n = world.n, z = new Float64Array(LONG_DAYS + 1), split = ctx.split.split;
-  // regions.world (SPEC §12.5.5): the split countries of 2M km² or more, on an engine with regions
+  // regions.world (SPEC §7.4): the split countries of 2M km² or more, on an engine with regions
   const big = [];
   if (doRegions && f.regions) for (let i = 0; i < n; i++) if (engineSplit(ctx, i) && +world.countries[i].areaKm2 >= 2e6) big.push(i);
   const view0 = () => ({ epidemics: 0, waves: 0, countries: new Map(), widths: [], split: { epidemics: 0, waves: 0 }, onePool: { epidemics: 0, waves: 0 } });
@@ -1133,7 +1246,7 @@ function wavesOf(runs, seedsPer, splitBy = "rule") {
     op.epidemics += a.played.onePool.epidemics; op.waves += a.played.onePool.waves;
   }
   out.pooled = { epidemics: ep, waves: wv, share: ep ? wv / ep : NaN };
-  // SPEC §12.5.5 waves.split: as played, all strains, split countries against one-pool countries (on an engine without
+  // SPEC §7.4 waves.split: as played, all strains, split countries against one-pool countries (on an engine without
   // regions, the countries the split rule names)
   out.split = { by: splitBy, split: { ...sp, share: sp.epidemics ? sp.waves / sp.epidemics : NaN },
     onePool: { ...op, share: op.epidemics ? op.waves / op.epidemics : NaN } };
@@ -1149,7 +1262,7 @@ function behaviourOf(ctx, runs, seedsPer) {
   return out;
 }
 
-// ------------------------------------------------------------------ 12. cordons (SPEC §10.7 item 5)
+// ------------------------------------------------------------------ 12. cordons (SPEC-HISTORY §10.7 item 5)
 // Each preset from Brazil, seeds 1…N, the cordons lever Off (0) against Nationwide (2), runHeadless.
 function cordons(ctx, seeds) {
   const { ZSim, world, P, features: f } = ctx;
@@ -1172,7 +1285,7 @@ function cordons(ctx, seeds) {
 // One strain, seeds 1…N × the 5 patient zeros, 5 bitten, run to the outcome with history off (as `detection`). After
 // every step the observer reads, where the engine has them:
 //  - announcements (state.announceDay): the lag detectDay → announceDay of every country that announced that day;
-//  - the DENYING invariant (SPEC §11.3.2): flags & FLAG.DENYING set ⇔ status DETECTED, announceDay < 0, sim._annAt ≥ 0;
+//  - the DENYING invariant (SPEC §2.6.2): flags & FLAG.DENYING set ⇔ status DETECTED, announceDay < 0, sim._annAt ≥ 0;
 //  - planned delays (sim._annAt): a new planned day starts a delay of _annAt − day; when it is cleared (-1) the delay
 //    ended, in a leak if that day's `detected` event for the country has data.leak;
 //  - sea movers (sim.seaFlowE): each sea edge's increment, and whether its source government was down at the end of
@@ -1276,7 +1389,7 @@ function set7Now(ctx, preset, seedsPer) {
   return acc;
 }
 
-// ------------------------------------------------------------------ 14. announcements and cover-ups (SPEC §11.3, §11.8)
+// ------------------------------------------------------------------ 14. announcements and cover-ups (SPEC §2.6.2, §7.4)
 function denial(ctx, seedsPer) {
   const { world, features: f } = ctx;
   const govs = world.countries.filter((c, i) => world.inhabited[i]).map((c) => +c.govIndex || 0);
@@ -1305,7 +1418,7 @@ function denial(ctx, seedsPer) {
     flag: sh.flag.available ? { mismatch: sh.flag.mismatch, checked: sh.flag.checked } : null };
 }
 
-// ------------------------------------------------------------------ 15. sea routes (SPEC §11.4, §11.8)
+// ------------------------------------------------------------------ 15. sea routes (SPEC §2.2.4, §7.4)
 function seaRoutes(ctx, seedsPer, reachSeeds) {
   const { ZSim, world, zdata, features: f } = ctx;
   const out = { seedsPer, reachSeeds, available: f.sea };
@@ -1365,7 +1478,7 @@ function islands(ctx) {
     iceland: contained("352"), nigeria: contained("566"), originSeeds: 20 };
 }
 
-// ------------------------------------------------------------------ 17. small countries (SPEC §11.5, §11.8)
+// ------------------------------------------------------------------ 17. small countries (SPEC §2.2.5, §7.4)
 function micro(ctx, covidRef, seeds, tailSeeds) {
   const { ZSim, world, features: f } = ctx;
   const nPoint = f.point ? world.point.reduce((t, x) => t + x, 0) : 0;
@@ -1390,7 +1503,7 @@ function micro(ctx, covidRef, seeds, tailSeeds) {
   return { available: f.point, rule, ranks, fallen };
 }
 
-// ------------------------------------------------------------------ 18. observation (SPEC §11.3.9, §11.8)
+// ------------------------------------------------------------------ 18. observation (SPEC Appendix B, §7.4)
 // The COVID and H1N1 instrument with responses on (Lax), map set: ρ of each country's first arrival, detection and
 // announcement (detectDay where there is no announceDay), never = day 451.
 function observe(ctx, refs, seeds) {
@@ -1405,16 +1518,16 @@ function observe(ctx, refs, seeds) {
   return out;
 }
 
-// ------------------------------------------------------------------ 19. regions (package 4, SPEC §12.5)
+// ------------------------------------------------------------------ 19. regions (package 4, SPEC §7.4)
 const ISO_DAYS = 730, ISO_CENS = ISO_DAYS + 1, ISO_SEEDS = 5;
 const TIMING_MIN = 15, HOLDOUT_MIN = 120;
-const DETAIL_ISO = ["CHN", "IND", "USA", "RUS", "BRA", "NLD"]; // regions.timingDetail's countries (SPEC §12.5.2)
+const DETAIL_ISO = ["CHN", "IND", "USA", "RUS", "BRA", "NLD"]; // regions.timingDetail's countries (SPEC §7.4)
 const overrunShare = (ZSim) => (ZSim.CONSTANTS && Number.isFinite(ZSim.CONSTANTS.REG_OVERRUN) ? ZSim.CONSTANTS.REG_OVERRUN : 0.5);
 // Is country i split into regions in this world (two or more)? Engines without regions: never.
 const engineSplit = (ctx, i) => !!(ctx.world.nR > 0 && ctx.world.rFirst && ctx.world.rFirst[i + 1] - ctx.world.rFirst[i] >= 2);
 
 // The split countries: the engine's (two or more regions) when the world has regions, else the countries the split rule
-// of SPEC §12.2.1 names (mapped, inhabited, area ≥ 1M km² and pop ≥ 1M, or pop ≥ 80M: 37 on the v5 data), so the
+// of SPEC §2.2.6 names (mapped, inhabited, area ≥ 1M km² and pop ≥ 1M, or pop ≥ 80M: 37 on the v5 data), so the
 // pooled rows and waves.split measure the same countries on v5. {split: Uint8Array(n), by: "engine" | "rule", count}.
 export function splitInfo(world) {
   const n = world.n, split = new Uint8Array(n), engine = world.nR > 0 && !!world.rFirst;
@@ -1427,7 +1540,7 @@ export function splitInfo(world) {
   return { split, by: engine ? "engine" : "rule", count: split.reduce((t, x) => t + x, 0) };
 }
 
-// The isolated instrument (SPEC §12.5.2): every mapped (not point), inhabited country with pop0 ≥ 1e6, alone.
+// The isolated instrument (SPEC §7.4): every mapped (not point), inhabited country with pop0 ≥ 1e6, alone.
 function isoCountries(ctx) {
   const { world, isPoint } = ctx, out = [];
   for (let i = 0; i < world.n; i++) if (world.inhabited[i] && !isPoint(i) && world.pop0[i] >= 1e6) out.push(i);
@@ -1436,7 +1549,7 @@ function isoCountries(ctx) {
 // One country's runs: Sprinter preset values, startMonth 3, runOn, maxDays 730, international movement off ({intl:
 // false}, or {travel: false} on an engine without the hook, the same thing on a one-pool engine), responses off or on,
 // no history, 5 bitten in the country's default region (seedOutbreak(key, 5) without a region: since the package-4 fix of
-// item 3 the region holding its busiest airport, before it region 0; SPEC §12.5.2), seeds 1…S. Each run steps until day
+// item 3 the region holding its busiest airport, before it region 0; SPEC §7.4), seeds 1…S. Each run steps until day
 // 730, or until its national half-loss day and every region's overrun day are known (nothing later changes them).
 // Half-loss: the first day with S+E1+E2+R < 0.5·pop0 (national; R = 0 without hiders), 731 if none. Overrun of region r
 // (split countries, regions on): the first day with S_r+E1_r+E2_r < REG_OVERRUN·pop0_r, -1 if none.
@@ -1476,7 +1589,7 @@ function isoCountry(ctx, i, { responses, seeds, regions }) {
       regPop: reg ? Array.from(rPop0.subarray(a, a + m)) : null };
   });
 }
-// SPEC §12.15: [{key, iso3, area, pop, split, half: [S], over: [[overrun day per region, -1 none] per seed] | null,
+// SPEC-HISTORY §12.15: [{key, iso3, area, pop, split, half: [S], over: [[overrun day per region, -1 none] per seed] | null,
 // regPop: [people per region] | null}] in the world's country order. With {regions: false} (the paired runs): null on
 // an engine without the `regions` hook; a one-pool country reuses its regions-on runs (identical by P4-0).
 export function isolatedRuns(ctx, { responses = false, seeds = ISO_SEEDS, regions = true } = {}) {
@@ -1524,7 +1637,7 @@ export function olsSplit(pts) {
   if (!(Math.abs(det) > 1e-12 * Math.max(1, sxx * sss))) return { slope: NaN, step: NaN };
   return { slope: (sxy * sss - ssy * sxs) / det, step: (ssy * sxx - sxy * sxs) / det };
 }
-// 90% interval of a statistic over country resamples (SPEC §12.5.2): B resamples of the items with replacement, drawn
+// 90% interval of a statistic over country resamples (SPEC §7.4): B resamples of the items with replacement, drawn
 // with mulberry32(seed) (index = floor(u·n)), the statistic recomputed on each (non-finite results dropped), and the
 // 5th and 95th percentiles (R type 7).
 export function bootstrapStat(items, stat, { B = 1000, seed = 1 } = {}) {
@@ -1539,7 +1652,7 @@ export function bootstrapStat(items, stat, { B = 1000, seed = 1 } = {}) {
   return [quantile(out, 0.05), quantile(out, 0.95)];
 }
 
-// The timing statistics (SPEC §12.5.2) of one response set. `runs`: isolatedRuns with regions on; `pairedRuns`: the
+// The timing statistics (SPEC §7.4) of one response set. `runs`: isolatedRuns with regions on; `pairedRuns`: the
 // same with {regions: false} (null on an engine without the hook). A country's value v is countryValue(half); it is
 // censored when v = 731.
 //  paired (split countries with a paired run): Δ = v(regions on) − v(regions: false), defined when both are uncensored;
@@ -1591,7 +1704,7 @@ export function timingStats(runs, pairedRuns = null, { B = 1000, seed = 1 } = {}
   return { paired, pooled };
 }
 
-// One holdout measurement (SPEC §12.5.4) of one run of a split country, over days 0…T: over (overrun day per region, -1
+// One holdout measurement (SPEC §7.4) of one run of a split country, over days 0…T: over (overrun day per region, -1
 // none; a day after T counts as none), regPop (people per region), pop (the country's people), half (its half-loss day,
 // 731 none). Runs with no overrun region by T: {skip: "noOverrun"}; with one but no national half-loss by T (with
 // needHalf): {skip: "censored"}. Otherwise F1 = the first overrun day of any region; Last = the latest overrun day among
@@ -1643,7 +1756,7 @@ function holdSummary(acc) {
     H: acc.H,
   };
 }
-// SPEC §12.15: the holdout over isolatedRuns, split countries with area ≥ minArea, every run (seed) as one measurement.
+// SPEC-HISTORY §12.15: the holdout over isolatedRuns, split countries with area ≥ minArea, every run (seed) as one measurement.
 // {median, n, ge120, censored, noOverrun, byCountry: {iso3: {median, n, censored, noOverrun}}, standing120: {median,
 // byCountry}} (plus the H values and the iso3 counts behind `censored` and `noOverrun`).
 export function holdoutStats(runs, { minArea = 2e6, minRegionPop = 1e5, needHalf = true } = {}) {
@@ -1654,7 +1767,7 @@ export function holdoutStats(runs, { minArea = 2e6, minRegionPop = 1e5, needHalf
   }
   return holdSummary(acc);
 }
-// regions.world (SPEC §12.5.5): one waves run (history on). Per split country of 2M km² or more: each region's overrun
+// regions.world (SPEC §7.4): one waves run (history on). Per split country of 2M km² or more: each region's overrun
 // day from hist.rO and the national half-loss day from hist (S+E+R), then the holdout as played (T = E) and over the
 // long night (T = 730).
 function worldHoldout(ctx, sim, E, big, acc) {
@@ -1678,7 +1791,7 @@ function worldHoldout(ctx, sim, E, big, acc) {
   }
 }
 
-// regions.data (SPEC §12.5.5, data plumbing): nR, the split countries, the largest |Σ rPop0 − pop0| over them, the
+// regions.data (SPEC §7.4, data plumbing): nR, the split countries, the largest |Σ rPop0 − pop0| over them, the
 // regions with no way in (no internal edge into them, no international land or link attachment, no sea route and no
 // airport: the region's airports in ZDATA, else rAirIn > 0) and world.rDebitMax.
 function regionsDataCheck(ctx) {
@@ -1695,7 +1808,7 @@ function regionsDataCheck(ctx) {
     if (e > maxErr) { maxErr = e; errIso = world.countries[i].iso3; }
   }
   const way = new Uint8Array(nR), rates = [world.riG, world.riZ, world.riA].filter(Boolean);
-  // an internal edge exists when any of its rates is > 0 (SPEC §12.3.3)
+  // an internal edge exists when any of its rates is > 0 (SPEC §2.2.6)
   if (world.riTo) for (let e = 0; e < world.riTo.length; e++) if (!rates.length || rates.some((x) => x[e] > 0)) way[world.riTo[e]] = 1;
   if (world.lrReg) for (const r of world.lrReg) way[r] = 1;
   if (world.srReg) for (const r of world.srReg) way[r] = 1;
@@ -1809,7 +1922,7 @@ const seedsN = (k) => `${k} seed${k === 1 ? "" : "s"}`;
 const PRESET_IDS = (m) => (m.presets ? Object.keys(m.presets) : m.presetOrder || []);
 const NA = "n/a"; // the status of a row with a target whose engine feature is missing (not counted as PASS or FAIL)
 const ci = (c) => (c && Number.isFinite(c[0]) ? `[${fmt(c[0])}–${fmt(c[1])}]` : "[n/a]");
-// The JSON fields of an arrival-order row (SPEC §11.8); --compare recomputes the paired interval from them.
+// The JSON fields of an arrival-order row (SPEC §7.4); --compare recomputes the paired interval from them.
 const arrivalFields = (s) => ({ n: s.n, keys: s.keys, sim: s.sim.map((x) => rnd(x, 3)), simSeeds: s.simSeeds, real: s.real,
   ci90: s.ci90.map((x) => rnd(x, 4)), rhoDist: rnd(s.rhoDist, 4), ciDist: s.ciDist.map((x) => rnd(x, 4)), rhoPax: rnd(s.rhoPax, 4),
   ciPax: s.ciPax.map((x) => rnd(x, 4)) });
@@ -1824,16 +1937,140 @@ const HELD_LABELS = {
 };
 const LAG_NAMES = ["low", "mid", "high"];
 
-// One row per number. `value` is what --compare subtracts; `display` is what the table prints.
+// ------------------------------------------------------------------ near-limit warnings (SPEC §7.4)
+// Every row with a target declares its checks: {quantity, type, value, op, bound, unit?}. type is the quantity type
+// (NEAR_KIND: rho, count, real, ms); op is ">=", "<=", ">", "<", "=" or "in" (an inclusive range, bound [lo, hi]); unit
+// is optional and only shapes the text: "%" (a share, printed as a percentage), "ms", or for a count "run" (runs out of
+// N) or "item" (items in one run). The declarations stay off the JSON until the near-limit pass writes them.
+const CHECKS = Symbol("checks");
+export function declareChecks(row, checks) {
+  Object.defineProperty(row, CHECKS, { value: checks, enumerable: false, configurable: true });
+  return row;
+}
+const ck = (quantity, type, value, op, bound, unit = null) => ({ quantity, type, value, op, bound, ...(unit ? { unit } : {}) });
+// A share band "x of N runs" as a count bound: ⌈x·N⌉ for ≥ and ⌊x·N⌋ for ≤ (x·N rounded to 9 decimals first, so that
+// 0.1 × 30 is 3, not 3.0000000000000004).
+export function shareBound(x, N, op) {
+  const v = Math.round(x * N * 1e9) / 1e9;
+  return op === ">=" || op === ">" ? Math.ceil(v) : Math.floor(v);
+}
+const hasTarget = (r) => !r.hidden && !!r.status && !r.heldOut;
+const isNum = (x) => typeof x === "number" && Number.isFinite(x);
+const NEAR_OPS = new Set([">=", "<=", ">", "<", "=", "in"]);
+// A check's margin: the distance from its value to its bound on the passing side, rounded to 4 decimals; for a range
+// the nearer bound counts. rho: value − bound (absolute). count: the number of units between the value and the
+// inclusive integer bound (⌊b⌋ for ≤ b, ⌈b⌉ for ≥ b, ⌈b⌉ − 1 for < b, ⌊b⌋ + 1 for > b). continuous and perf:
+// relative, |value − bound| / |bound| (for an ordering "a > b", (a − b) / |b|; for a run time, (target − value) /
+// target). null when the value or a bound is not a finite number, for an exempt check, for "=" (exempt rows only) and
+// when the result is not finite (a relative margin from a bound of 0).
+export function nearMargin(c) {
+  if (!c || c.kind === "exempt" || !NEAR_KIND[c.type] || !isNum(c.value)) return null;
+  const range = c.op === "in";
+  if (range ? !(Array.isArray(c.bound) && c.bound.length === 2 && c.bound.every(isNum)) : !isNum(c.bound)) return null;
+  const v = c.value, kind = c.kind || NEAR_KIND[c.type];
+  const up = c.op === ">=" || c.op === ">", down = c.op === "<=" || c.op === "<";
+  let m = NaN;
+  if (kind === "count") {
+    const B = (op, b) => (op === "<=" ? Math.floor(b) : op === ">=" ? Math.ceil(b) : op === "<" ? Math.ceil(b) - 1 : Math.floor(b) + 1);
+    if (range) m = Math.min(v - Math.ceil(c.bound[0]), Math.floor(c.bound[1]) - v);
+    else if (up) m = v - B(c.op, c.bound);
+    else if (down) m = B(c.op, c.bound) - v;
+  } else if (kind === "rho") {
+    if (range) m = Math.min(v - c.bound[0], c.bound[1] - v);
+    else if (up) m = v - c.bound;
+    else if (down) m = c.bound - v;
+  } else {
+    const rel = (d, b) => d / Math.abs(b);
+    if (range) m = Math.min(rel(v - c.bound[0], c.bound[0]), rel(c.bound[1] - v, c.bound[1]));
+    else if (up) m = rel(v - c.bound, c.bound);
+    else if (down) m = rel(c.bound - v, c.bound);
+  }
+  return Number.isFinite(m) ? Math.round(m * 1e4) / 1e4 : null;
+}
+const OP_TEXT = { ">=": "≥", "<=": "≤", ">": ">", "<": "<", "=": "=" };
+const trim = (x, d) => String(rnd(x, d));
+function nearQty(x, c) {
+  if (!isNum(x)) return "n/a";
+  if (c.unit === "%") return `${trim(100 * x, 2)}%`;
+  if (c.unit === "ms") return `${trim(x, 1)} ms`;
+  return trim(x, 3);
+}
+// The text of a near object: "<quantity> <value> vs <op> <bound>, margin <m>; WARN at ≤ <threshold>" (a range prints
+// "vs lo–hi").
+function nearText(c, m, t) {
+  const rho = c.kind === "rho";
+  const val = rho ? c.value.toFixed(3) : nearQty(c.value, c);
+  const bnd = (b) => (rho ? b.toFixed(2) : nearQty(b, c));
+  const vs = c.op === "in" ? `${bnd(c.bound[0])}–${bnd(c.bound[1])}` : `${OP_TEXT[c.op] || c.op} ${bnd(c.bound)}`;
+  const mg = rho ? m.toFixed(3) : c.kind === "count" ? `${m} ${c.unit || "unit"}${Math.abs(m) === 1 ? "" : "s"}` : `${(100 * m).toFixed(1)}%`;
+  const th = rho || c.kind === "count" ? String(t) : `${trim(100 * t, 1)}%`;
+  return `${c.quantity} ${val} vs ${vs}, margin ${mg}; WARN at ≤ ${th}`;
+}
+// The near object of a row (SPEC §7.4), from its status and `checks` alone (so the JSON reproduces it): null unless
+// the row is a PASS; else the check with the smallest margin relative to its kind's threshold (the first on a tie),
+// with warn = margin ≤ threshold; null when no check has a margin (every check exempt or not finite). A non-exempt
+// check without a margin is named in `warnings` (when given).
+export function nearOf(row, warnings = null) {
+  if (!row || row.status !== "PASS" || !Array.isArray(row.checks)) return null;
+  let best = null;
+  for (const c of row.checks) {
+    if (c.kind === "exempt") continue;
+    const m = nearMargin(c);
+    if (m == null) {
+      if (warnings) warnings.push(`near-limit: ${row.id}: check "${c.quantity}" has no finite margin (value ${c.value}, bound ${JSON.stringify(c.bound)}); it cannot raise the flag (SPEC §7.4)`);
+      continue;
+    }
+    const t = NEAR_THRESHOLD[c.kind], score = m / t;
+    if (!best || score < best.score) best = { c, m, t, score };
+  }
+  if (!best) return null;
+  const { c, m, t } = best;
+  return { warn: m <= t, kind: c.kind, quantity: c.quantity, value: c.value, op: c.op, bound: c.bound, margin: m, threshold: t,
+    text: nearText(c, m, t) };
+}
+// The near-limit pass (SPEC §7.4). It runs after every status is set, reads only each check's value and bound, and
+// writes only `checks` and `near` on the rows with a target (held-out and report rows get neither). A row with a target
+// and no declared checks, or a check without a valid quantity type or operator, throws.
+export function applyNear(rows, warnings = []) {
+  for (const r of rows) {
+    if (!hasTarget(r)) continue;
+    const decl = r[CHECKS];
+    if (!Array.isArray(decl) || !decl.length) throw new Error(`realism: row ${r.id} has a target but declares no checks (SPEC §7.4)`);
+    const exempt = NEAR_EXEMPT.includes(r.id);
+    r.checks = decl.map((c) => {
+      if (!c || !Object.hasOwn(NEAR_KIND, c.type)) throw new Error(`realism: row ${r.id}: check "${c && c.quantity}" has no valid quantity type (${c && c.type}; one of ${Object.keys(NEAR_KIND).join(", ")})`);
+      if (!NEAR_OPS.has(c.op)) throw new Error(`realism: row ${r.id}: check "${c.quantity}" has an invalid operator ${c.op}`);
+      const value = isNum(c.value) ? c.value : null;
+      return { quantity: c.quantity, type: c.type, value, op: c.op, bound: c.bound, kind: exempt ? "exempt" : NEAR_KIND[c.type], ...(c.unit ? { unit: c.unit } : {}) };
+    });
+    r.near = nearOf(r, warnings);
+  }
+  return rows;
+}
+// The rows of the metrics `want` (in that order); with near (the default) after the near-limit pass.
+export function rowsOf(want, metrics, { near = true, warnings = [] } = {}) {
+  const rows = want.flatMap((k) => rowsFor(k, metrics[k]));
+  if (near) applyNear(rows, warnings);
+  return rows;
+}
+
+// One row per number. `value` is what --compare subtracts; `display` is what the table prints. A row with a target
+// declares its checks (declareChecks; SPEC §7.4).
 function rowsFor(key, m) {
   const R = [];
-  const row = (id, label, value, display, target = "", status = null, extra = {}) =>
-    R.push({ id: `${key}.${id}`, metric: key, label, value: value ?? null, display, target, status, ...extra });
+  const row = (id, label, value, display, target = "", status = null, extra = {}) => {
+    const r = { id: `${key}.${id}`, metric: key, label, value: value ?? null, display, target, status, ...extra };
+    R.push(r);
+    return r;
+  };
+  const rowC = (checks, ...args) => declareChecks(row(...args), checks);
   if (key === "covid" || key === "h1n1") {
     const a = m._map, b = m._full;
-    row("rho", `ρ arrival order, ensemble mean day (n=${a.n}, ${m.seeds} seeds): map set [90% country bootstrap]`, m.rho,
+    // ρ ≥ 0.70 (rho), judged on the stored 3-decimal value
+    const rhoCk = (s) => [ck("ρ", "rho", rnd(s.rho, 3), ">=", 0.70)];
+    rowC(rhoCk(a), "rho", `ρ arrival order, ensemble mean day (n=${a.n}, ${m.seeds} seeds): map set [90% country bootstrap]`, m.rho,
       `${fmt(a.rho)} ${ci(a.ci90)} (n=${a.n})`, "≥ 0.70", check(a.rho, ">=", 0.70), arrivalFields(a));
-    row("full", "  full set: every reference country the engine has, unfolded", rnd(b.rho),
+    rowC(rhoCk(b), "full", "  full set: every reference country the engine has, unfolded", rnd(b.rho),
       `${fmt(b.rho)} ${ci(b.ci90)} (n=${b.n})${m.fullSameAsMap ? " (= map set)" : ""}`, "≥ 0.70", check(b.rho, ">=", 0.70),
       arrivalFields(b));
     row("baseDist", "  naive baseline, map set: distance from the origin (nearer first)", rnd(a.rhoDist),
@@ -1844,7 +2081,7 @@ function rowsFor(key, m) {
     row("top20", "real first 20 ∩ simulated first 20", m.top20Overlap, `${m.top20Overlap}/20`);
     row("reached", "mapped countries reached (median)", m.reachedMedian, fmt(m.reachedMedian));
   } else if (key === "heldout") {
-    // HELD OUT (SPEC §11.2.1): no target, no status, not in the pass count; heldOut: true in the JSON.
+    // HELD OUT (SPEC §7.5): no target, no status, not in the pass count; heldOut: true in the JSON.
     for (const id of Object.keys(HELD_LABELS)) {
       const s = m[id], same = (id === "sarsFull" && m.sarsFullSameAsMap) || (id === "mpoxFull" && m.mpoxFullSameAsMap);
       R.push({ id: `heldout.${id}`, metric: key, label: HELD_LABELS[id],
@@ -1855,7 +2092,11 @@ function rowsFor(key, m) {
     const na = "n/a (engine has no announcements)";
     const lg = m.lagGov, ok = m.available && ["shambler", "lurker"].every((id) => lg[id] && lg[id].mean[0] > lg[id].mean[2]);
     const lgs = (id) => `${id[0].toUpperCase()}${id.slice(1)} ${lg[id].mean.map((x) => fmt(x, 1)).join(" · ")}`;
-    row("lagGov", `Shambler, Lurker (§7 set): mean days detection → announcement by govIndex tercile, ${LAG_NAMES.join(" · ")}`,
+    // two orderings, low tercile > high tercile (continuous: (a − b) / |b|)
+    const lagCk = (id, name) => ck(`${name}: low-tercile mean lag (> high tercile)`, "real", m.available && lg[id] ? lg[id].mean[0] : null, ">",
+      m.available && lg[id] ? lg[id].mean[2] : null);
+    rowC([lagCk("shambler", "Shambler"), lagCk("lurker", "Lurker")],
+      "lagGov", `Shambler, Lurker (§7 set): mean days detection → announcement by govIndex tercile, ${LAG_NAMES.join(" · ")}`,
       m.available ? lg.shambler.mean[0] : null, m.available ? `${lgs("shambler")}; ${lgs("lurker")}` : na,
       "low > high, both", m.available ? (ok ? "PASS" : "FAIL") : NA, { note: `terciles of the inhabited countries' govIndex: ≤ ${m.terciles[0]}, > ${m.terciles[1]}` });
     const w = m.lagRegion.World;
@@ -1878,7 +2119,8 @@ function rowsFor(key, m) {
     const al = m.alert;
     row("alert", "median global-alert day (§7 set): Shambler · Sprinter · Lurker", al.shambler.median,
       ["shambler", "sprinter", "lurker"].map((id) => `${fmt(al[id].median, 1)}${al[id].never ? ` (${al[id].never} never)` : ""}`).join(" · "), "report");
-    row("flag", "Shambler (§7 set): country-days where the DENYING bit disagrees with its definition", m.flag ? m.flag.mismatch : null,
+    rowC([ck("country-days disagreeing", "count", m.flag ? m.flag.mismatch : null, "=", 0, "item")],
+      "flag", "Shambler (§7 set): country-days where the DENYING bit disagrees with its definition", m.flag ? m.flag.mismatch : null,
       m.flag ? `${m.flag.mismatch} of ${m.flag.checked}` : na, "data plumbing: 0", m.flag ? (m.flag.mismatch === 0 ? "PASS" : "FAIL") : NA);
   } else if (key === "sea") {
     const na = "n/a (engine has no sea routes)";
@@ -1898,15 +2140,18 @@ function rowsFor(key, m) {
         r.na ? `n/a (no ${r.to})` : `${r.reached}/${r.seeds} · ${m.available ? `${r.bySea}` : "n/a"}${r.reached ? ` (day ${fmt(r.medianDay, 0)})` : ""}`);
     }
   } else if (key === "islands") {
-    row("nz", "Shambler BRA, seeds 1–10: New Zealand · Paraguay reached by day 180", m.nz10, `${m.nz10}/10 · ${m.py10}/10`,
+    rowC([ck("New Zealand", "count", m.nz10, "<=", 2, "run"), ck("Paraguay", "count", m.py10, ">=", 6, "run")],
+      "nz", "Shambler BRA, seeds 1–10: New Zealand · Paraguay reached by day 180", m.nz10, `${m.nz10}/10 · ${m.py10}/10`,
       "≤ 2 · ≥ 6", m.nz10 <= 2 && m.py10 >= 6 ? "PASS" : "FAIL");
     row("nz60", "  same, seeds 1–60", m.nz60, `${m.nz60}/60 · ${m.py60}/60`, "report");
-    row("origin", "Shambler, maxDays 200, seeds 1–20: Iceland contained · Nigeria contained", m.iceland,
+    rowC([ck("Iceland contained", "count", m.iceland, ">=", 10, "run"), ck("Nigeria contained", "count", m.nigeria, "<=", 2, "run")],
+      "origin", "Shambler, maxDays 200, seeds 1–20: Iceland contained · Nigeria contained", m.iceland,
       `${m.iceland}/20 · ${m.nigeria}/20`, "≥ 10 · ≤ 2", m.iceland >= 10 && m.nigeria <= 2 ? "PASS" : "FAIL");
   } else if (key === "micro") {
     const na = "n/a (engine has no point countries)";
     const r = m.rule;
-    row("rule", "world.ruleCount · world-falls count · inhabitedCount · point countries", r ? r.ruleCount : null,
+    rowC([ck("world.ruleCount", "count", r ? r.ruleCount : null, "=", 175, "item"), ck("world-falls count", "count", r ? r.fallsAt : null, "=", 88, "item")],
+      "rule", "world.ruleCount · world-falls count · inhabitedCount · point countries", r ? r.ruleCount : null,
       r ? `${r.ruleCount} · ${r.fallsAt} · ${r.inhabitedCount} · ${r.points}` : na, "data plumbing: 175 · 88",
       r ? (r.ruleCount === 175 && r.fallsAt === 88 ? "PASS" : "FAIL") : NA);
     row("ranks", `COVID full set${m.ranks ? ` (n=${m.ranks.n})` : ""}: simulated (real) rank of ${MICRO_RANKS.join(", ")}`, null,
@@ -1926,7 +2171,8 @@ function rowsFor(key, m) {
     row("maeAll", `T error, ${m.countriesAll} countries × 12 months, mean |Δ| °C`, m.maeAll, fmt(m.maeAll, 2));
     for (const c of ["RUS", "CAN"]) {
       const v = m.annual[c];
-      row(`annual${c}`, `${c === "RUS" ? "Russia" : "Canada"} annual mean T, °C (ref ${fmt(v.ref, 1)})`, v.engine, fmt(v.engine, 1),
+      rowC([ck(`${c === "RUS" ? "Russia" : "Canada"} annual mean T (°C)`, "real", v.engine, ">", 0)],
+        `annual${c}`, `${c === "RUS" ? "Russia" : "Canada"} annual mean T, °C (ref ${fmt(v.ref, 1)})`, v.engine, fmt(v.engine, 1),
         "> 0 °C", check(v.engine, ">", 0));
     }
     for (const p of m.pairs) {
@@ -1937,7 +2183,8 @@ function rowsFor(key, m) {
     for (const [id, v] of Object.entries(m)) {
       if (!v || !v.from) continue; // the overland races (korPrk, indChn); the US rows follow
       const lim = 2 * v.seeds / 16, N = v.seeds;
-      row(id, `Shambler ${v.from}${v.flights ? "" : ", flights off"}: ${v.to} first reached overland from ${v.from}`,
+      rowC([ck(`${v.from} → ${v.to} overland${v.flights ? "" : ", flights off"} (runs)`, "count", v.overlandFromSource, "<=", lim, "run")],
+        id, `Shambler ${v.from}${v.flights ? "" : ", flights off"}: ${v.to} first reached overland from ${v.from}`,
         v.overlandFromSource, `${v.overlandFromSource}/${N}`, `≤ ${fmt(lim, 2)}/${N}`, check(v.overlandFromSource, "<=", lim));
       row(`${id}Reached`, `  ${v.to} reached · overland from anywhere · from ${v.from} of those reached`, v.reached,
         `${v.reached}/${N} · ${v.overlandAny} · ${v.overlandFromSource}/${v.reached}`);
@@ -1955,7 +2202,8 @@ function rowsFor(key, m) {
     if (u) {
       const r = u.ref, lo = r.ratio / 2, hi = r.ratio * 2, hasRef = Number.isFinite(r.ratio);
       const na = u.available ? null : "n/a (engine has no land shares)";
-      row("usLand", "US land arrivals, Mexico : Canada (data plumbing, true by construction)", u.available ? u.ratio : null,
+      rowC([ck("Mexico : Canada", "real", u.available ? u.ratio : null, "in", [lo, hi])],
+        "usLand", "US land arrivals, Mexico : Canada (data plumbing, true by construction)", u.available ? u.ratio : null,
         na || `${fmt(u.ratio, 2)}${u.volumes ? "" : " (proxy: no volumes)"} · BTS ${r.year} ${fmt(r.ratio, 2)}`,
         hasRef ? `${fmt(lo, 2)}–${fmt(hi, 2)} (BTS ×2)` : `BTS ×2 (no ${BTS_FILE})`,
         u.available && hasRef ? checkRange(u.ratio, lo, hi) : "FAIL", { note: "static: reads the BTS volumes back through world.landShareE" });
@@ -1971,13 +2219,23 @@ function rowsFor(key, m) {
           `(equal prevalence ${pct(uf.equalPrevalenceShare)})` : "n/a (engine has no sim.landFlowE)");
     }
   } else if (key === "tail") {
-    const lab = `Sprinter BRA, day 730 (long night, ${seedsN(m.seeds)})`;
     const rg = (r) => (r ? ` [${pctS(r[0])}–${pctS(r[1])}]` : "");
-    row("brazil", `${lab}: Brazil humans left, median [range]`, m.brazil, `${pctS(m.brazil)}${rg(m.brazilRange)}`, "1%–5%",
-      checkRange(m.brazil, 0.01, 0.05));
-    row("world", "  world humans left, median [range]", m.world, `${pctS(m.world)}${rg(m.worldRange)}`, "20%–35%",
+    // SPEC §7.4: the survivor check on seeds 1-72 (the range covers only the seeds in which Brazil fell; the
+    // never-fell count is always printed)
+    const sv = m.survivor;
+    rowC([ck("median", "real", sv.median, "in", [0.01, 0.05], "%"), ck("minimum", "real", sv.min, ">=", 0.01, "%"),
+      ck("maximum where Brazil fell", "real", sv.maxFallen, "<=", 0.10, "%")],
+    "brazil", `Sprinter BRA, day 730 (long night, ${seedsN(sv.n)}): Brazil humans left, median [range where Brazil fell] · seeds above 5% · modes`,
+    sv.median, `${pctS(sv.median)} ${sv.maxFallen == null ? "[Brazil never fell]" : `[${pctS(sv.minFallen)}–${pctS(sv.maxFallen)}]`} · ` +
+      `${sv.above5} of ${sv.n} above 5% · modes low ${sv.modes.low}, middle ${sv.modes.middle}, high ${sv.modes.high}, never fell ${sv.modes.never}`,
+    "median 1%–5%, every seed ≥ 1%, every seed where Brazil fell ≤ 10%", sv.pass ? "PASS" : "FAIL",
+    { n: sv.n, perSeed: sv.perSeed, perSeedMode: sv.perSeedMode, modes: sv.modes, above5: sv.above5, min: sv.min, maxFallen: sv.maxFallen });
+    // the other tail rows keep seeds 1…seeds (6 at --seeds 40)
+    rowC([ck("world humans left (median)", "real", m.world, "in", [0.20, 0.35], "%")],
+      "world", `  Sprinter BRA, ${seedsN(m.seeds)}: world humans left, median [range]`, m.world, `${pctS(m.world)}${rg(m.worldRange)}`, "20%–35%",
       checkRange(m.world, 0.20, 0.35));
-    row("bigFallen", "  fallen countries of 50M+: humans share (median of the run medians) [range]", m.bigFallen,
+    rowC([ck("50M+ fallen humans share (median)", "real", m.bigFallen, "in", [0.01, 0.05], "%")],
+      "bigFallen", "  fallen countries of 50M+: humans share (median of the run medians) [range]", m.bigFallen,
       `${pctS(m.bigFallen)}${rg(m.bigFallenRange)}`, "1%–5%", checkRange(m.bigFallen, 0.01, 0.05));
     const noR = "n/a (engine has no hiders)";
     row("peakHidden", "  largest daily world hidden share (median)", m.peakHidden, m.hiders ? pctS(m.peakHidden) : noR);
@@ -1985,7 +2243,7 @@ function rowsFor(key, m) {
     const fr = m.fallenRule ?? m.fallenN, frr = m.fallenRuleRange ?? m.fallenNRange; // older JSON: every country was mapped
     row("fallenN", `  countries fallen by day 730, all · mapped (the rule set), median [mapped range] (world falls at ${m.worldFellCount}; keep mapped ≥ 95)`,
       fr, `${fmt(m.fallenN, 1)} · ${fmt(fr, 1)}${frr ? ` [${frr.join("–")}]` : ""}`);
-    // Report only: the same runs for Revenant, whose slow-rotting horde keeps finding the hideouts (SPEC §10.8.4).
+    // Report only: the same runs for Revenant, whose slow-rotting horde keeps finding the hideouts (SPEC Appendix B).
     const v = m.revenant;
     if (v) {
       const rl = `Revenant BRA, day 730 (long night, ${seedsN(m.seeds)}; report only)`;
@@ -2005,10 +2263,10 @@ function rowsFor(key, m) {
         v.played.share, one(v.played));
       row(`${id}Night`, `${id.padEnd(8)} long night (to day 730): waves/epidemics · countries · width, report only (decided)`, v.night.share, one(v.night));
     }
-    // Second waves are report-only, decided by the user in October 2026 (SPEC §11.12): no target.
+    // Second waves are report-only, decided by the user in October 2026 (SPEC Appendix A9): no target.
     row("pooled", `all strains, as played (5 patient zeros × ${seedsN(m.seedsPer)} each): waves / country-epidemics, report only (decided)`,
       m.pooled.share, `${m.pooled.waves}/${m.pooled.epidemics} (${pctS(m.pooled.share)})`, "report only (decided)");
-    // Package 4 (SPEC §12.5.5): the same, split countries against one-pool countries (report only, decided).
+    // Package 4 (SPEC §7.4): the same, split countries against one-pool countries (report only, decided).
     const sp = m.split;
     if (sp) {
       const one = (v) => `${v.waves}/${v.epidemics} (${pctS(v.share)})`;
@@ -2040,7 +2298,8 @@ function rowsFor(key, m) {
     const pct2 = (v) => (v == null || Number.isNaN(v) ? "n/a" : `${rnd(100 * v, v < 0.01 ? 2 : 1)}%`);
     row("airFirst", "Sprinter BRA: first reached by air, median [range]", m.airFirstMedian,
       `${fmt(m.airFirstMedian)} [${m.airFirstRange.join("–")}]`);
-    row("bitten1000", "surviving-bitten share, ~1000 km air trips", m.survivingBitten1000,
+    rowC([ck("surviving-bitten share", "real", m.survivingBitten1000, "<", 0.01, "%")],
+      "bitten1000", "surviving-bitten share, ~1000 km air trips", m.survivingBitten1000,
       ex ? `${pct2(ex.mix)} (${tag}; E1 ${pct2(ex.e1)}, E2 ${pct2(ex.e2)})` : `${pct(m.survivingBitten1000)} (${tag})`,
       "< 1%", check(m.survivingBitten1000, "<", 0.01), { note: m.method });
     if (ex) {
@@ -2062,7 +2321,13 @@ function rowsFor(key, m) {
       const bands = PERSONALITY_BANDS.filter((b) => b.preset === id);
       const failed = bands.filter((b) => check(v[b.stat], b.op, b.v) !== "PASS");
       const status = bands.length ? (failed.length ? `FAIL ${failed.map((b) => b.show.split(" ")[0]).join(",")}` : "PASS") : null;
-      row(id, `${id.padEnd(8)} fell/cont/surv · fellDay · reached (mapped) · HL · HLnc`, v.fell,
+      // the bands as checks: a share of the N runs (fell, contained) is a count bound (SPEC §7.4), the rest continuous
+      const counts = { fell: v.fellN, contained: v.containedN }, names = { fell: "fell", contained: "contained", hlNonContained: "HLnc",
+        fellDay: "median fall day", reached: "median mapped reached" };
+      const checks = bands.map((b) => (b.stat in counts
+        ? ck(`${names[b.stat]} (runs of ${v.runs})`, "count", counts[b.stat], b.op, shareBound(b.v, v.runs, b.op), "run")
+        : ck(names[b.stat] || b.stat, "real", v[b.stat], b.op, b.v)));
+      rowC(checks, id, `${id.padEnd(8)} fell/cont/surv · fellDay · reached (mapped) · HL · HLnc`, v.fell,
         `${pct(v.fell)}/${pct(v.contained)}/${pct(v.survived)} · ${fmt(v.fellDay, 0)} · ${fmt(v.reached, 0)} · ` +
         `${fmt(v.humansLeft)} · ${fmt(v.hlNonContained)}`, bands.map((b) => b.show).join(", "), status);
       for (const s of ["contained", "survived", "fellDay", "reached", "reachedAll", "humansLeft", "hlNonContained"]) {
@@ -2071,26 +2336,35 @@ function rowsFor(key, m) {
     }
   } else if (key === "demo") {
     const inWindow = m.outcome === "fell" && m.endDay >= 100 && m.endDay <= 130;
-    row("end", `DEMO ${m.preset} ${m.patientZero} seed ${m.seed}: end`, m.endDay, `${m.outcome} day ${m.endDay}`,
+    // the outcome "fell" is not graded (no margin); the fall day is
+    rowC([ck("fall day", "real", m.endDay, "in", [100, 130])],
+      "end", `DEMO ${m.preset} ${m.patientZero} seed ${m.seed}: end`, m.endDay, `${m.outcome} day ${m.endDay}`,
       "fell, day 100–130", inWindow ? "PASS" : "FAIL");
-    row("frame", `day ${m.startDay}: mapped countries reached · continents · detected · air ≤ 3 d`, m.frame.reached,
-      `${m.frame.reached} · ${m.frame.regions} · ${m.frame.detected} · ${m.frame.airArrivalsLast3}`, "SPEC §3.1",
-      m.frame.ok ? "PASS" : "FAIL");
-    row("fallen120", "fallen events by day 120: all · mapped", m.fallenBy120,
+    const fr = m.frame;
+    rowC([ck("mapped countries reached", "count", fr.reached, "in", [8, 16], "item"), ck("continents", "count", fr.regions, ">=", 2, "item"),
+      ck("countries detected", "count", fr.detected, ">=", 1, "item"), ck("air arrivals in the last 3 days", "count", fr.airArrivalsLast3, ">=", 1, "item")],
+    "frame", `day ${m.startDay}: mapped countries reached · continents · detected · air ≤ 3 d`, m.frame.reached,
+    `${m.frame.reached} · ${m.frame.regions} · ${m.frame.detected} · ${m.frame.airArrivalsLast3}`, "SPEC §3.1",
+    m.frame.ok ? "PASS" : "FAIL");
+    rowC([ck("fallen events by day 120", "count", m.fallenBy120, ">=", 6, "item")],
+      "fallen120", "fallen events by day 120: all · mapped", m.fallenBy120,
       `${fmt(m.fallenBy120)} · ${fmt(m.fallenBy120Mapped ?? m.fallenBy120)}`, "≥ 6 (all)", check(m.fallenBy120, ">=", 6));
   } else if (key === "regions") {
     regionRows(m, row);
   } else if (key === "perf") {
-    // SPEC §12.9: the budget is restated to < 300 ms (hard limit 1000 ms) for package 4.
+    // SPEC §7.7: the budget is restated to < 300 ms (hard limit 1000 ms) for package 4.
     for (const [id, v] of Object.entries(m)) {
       if (id === "futures") continue;
-      row(id, `${id}: ms per run to day 730, full history (median of ${v.reps})`, v.ms, `${fmt(v.ms, 1)} ms (${v.days} d)`,
+      // the target (300 ms) is the bound; the hard 1000 ms limit is not used by the near-limit rule
+      rowC([ck("run time", "ms", v.ms, "<", 300, "ms")],
+        id, `${id}: ms per run to day 730, full history (median of ${v.reps})`, v.ms, `${fmt(v.ms, 1)} ms (${v.days} d)`,
         "< 300 (hard 1000)", v.ms < 300 ? "PASS" : v.ms < 1000 ? "WARN" : "FAIL");
     }
     const f = m.futures;
     if (f) {
       const est = f.measured < f.futures ? `, est. from ${f.measured}` : "";
-      row("futures", `Odds panel: ${f.futures} futures from Brazil (runHeadless, one thread, engine time in Node after a warm-up run; a fresh browser page takes longer the first time, SPEC §12.9), total ms: slowest strain (Shambler · Sprinter · Lurker · Revenant)`,
+      rowC([ck(`${f.futures} futures`, "ms", f.ms, "<", 3000, "ms")],
+        "futures", `Odds panel: ${f.futures} futures from Brazil (runHeadless, one thread, engine time in Node after a warm-up run; a fresh browser page takes longer the first time, SPEC §7.7), total ms: slowest strain (Shambler · Sprinter · Lurker · Revenant)`,
         f.ms, `${fmt(f.ms, 0)} ms ${f.slowest}${est} (${Object.values(f.presets).map((p) => fmt(p.ms, 0)).join(" · ")})`,
         "< 3000", f.ms < 3000 ? "PASS" : "WARN");
     }
@@ -2098,7 +2372,7 @@ function rowsFor(key, m) {
   return R;
 }
 
-// The `regions` rows (SPEC §12.5.2-§12.5.5). Targets: the timing pair TIMING_TARGET selects (≥ 15), regions.holdout
+// The `regions` rows (SPEC §7.4). Targets: the timing pair TIMING_TARGET selects (≥ 15), regions.holdout
 // (≥ 120 days) and regions.data (data plumbing); the others report. Without the feature a targeted row is "n/a".
 const f1 = (v) => (v == null || !Number.isFinite(v) ? "n/a" : v.toFixed(1));
 const ci1 = (c) => (c && Number.isFinite(c[0]) ? `[${f1(c[0])}–${f1(c[1])}]` : "[n/a]");
@@ -2117,21 +2391,24 @@ function regionRows(m, row) {
     : "report (pre-registered target ≥ 15 d per tenfold area)");
   for (const set of ["off", "on"]) {
     const p = m.timing[set].paired, ok = av.paired;
-    row(`timing${set === "off" ? "Off" : "On"}`, set === "off"
+    // checks are declared on both timing pairs; only the pair TIMING_TARGET selects has a target (and so `checks`)
+    declareChecks(row(`timing${set === "off" ? "Off" : "On"}`, set === "off"
       ? "isolated, responses off: regions' added delay per tenfold area, within split countries (Theil–Sen) [90%]"
       : "  same, responses on",
     ok ? rnd(p.theilSen, 3) : null, ok ? `${f1(p.theilSen)} ${ci1(p.ci90)} (n ${p.n}; censored: ${isoList(p.censored)})` : naPaired,
     slopeT ? "≥ 15 d per tenfold area" : preReg(ok, p.theilSen), st(slopeT, ok, p.theilSen, ">=", TIMING_MIN),
     ok ? { ci90: p.ci90.map((x) => rnd(x, 3)), n: p.n, censored: p.censored,
-      preRegistered: { target: TIMING_MIN, met: Number.isFinite(p.theilSen) ? p.theilSen >= TIMING_MIN : null, carriesTarget: slopeT } } : {});
+      preRegistered: { target: TIMING_MIN, met: Number.isFinite(p.theilSen) ? p.theilSen >= TIMING_MIN : null, carriesTarget: slopeT } } : {}),
+    [ck("Theil–Sen slope (days per tenfold area)", "real", ok ? p.theilSen : null, ">=", TIMING_MIN)]);
   }
   // 2. the step (median added delay)
   for (const set of ["off", "on"]) {
     const p = m.timing[set].paired, ok = av.paired;
-    row(`timingStep${set === "off" ? "Off" : "On"}`, set === "off" ? "  regions' added delay in split countries, median days [90%], responses off" : "  same, responses on",
+    declareChecks(row(`timingStep${set === "off" ? "Off" : "On"}`, set === "off" ? "  regions' added delay in split countries, median days [90%], responses off" : "  same, responses on",
       ok ? p.step : null, ok ? `${f1(p.step)} ${ci1(p.stepCi90)} (n ${p.n}; ${p.ge15} of ${p.n} gain ≥ 15 d)` : naPaired,
       tgt(stepT, "≥ 15 days"), st(stepT, ok, p.step, ">=", TIMING_MIN),
-      ok ? { ci90: p.stepCi90.map((x) => rnd(x, 3)), n: p.n, ge15: p.ge15 } : {});
+      ok ? { ci90: p.stepCi90.map((x) => rnd(x, 3)), n: p.n, ge15: p.ge15 } : {}),
+    [ck("median added delay (days)", "real", ok ? p.step : null, ">=", TIMING_MIN)]);
   }
   // 3. the pooled cross-country association (report)
   for (const set of ["off", "on"]) {
@@ -2167,10 +2444,11 @@ function regionRows(m, row) {
   // in which every region of 100,000+ people is overrun, and which countries are left out (censored, no overrun).
   const hd = (x) => `${f1(x.median)} (n ${x.n}; ${x.ge120} ≥ 120; last never overrun, counted as day 730: ${x.never}${isoCounts(x.neverBy)}; ` +
     `all overrun: ${f1(x.allOverrun.median)} (n ${x.allOverrun.n}); censored ${x.censored}${isoCounts(x.censoredBy)}; no overrun ${x.noOverrun}${isoCounts(x.noOverrunBy)})`;
-  row("holdout", "isolated, responses on, split ≥ 2M km², runs with half-loss: days first → last regional overrun (100k+; day 730 if never), median",
+  declareChecks(row("holdout", "isolated, responses on, split ≥ 2M km², runs with half-loss: days first → last regional overrun (100k+; day 730 if never), median",
     okH ? h.on.median : null, okH ? hd(h.on) : naReg, "≥ 120 days", okH ? check(h.on.median, ">=", HOLDOUT_MIN) : NA,
     okH ? { n: h.on.n, ge120: h.on.ge120, never: h.on.never, neverBy: h.on.neverBy, allOverrun: h.on.allOverrun,
-      censored: h.on.censored, noOverrun: h.on.noOverrun, byCountry: h.on.byCountry } : {});
+      censored: h.on.censored, noOverrun: h.on.noOverrun, byCountry: h.on.byCountry } : {}),
+  [ck("median days first → last overrun", "real", okH ? h.on.median : null, ">=", HOLDOUT_MIN)]);
   {
     const usa = (x) => {
       const c = x && x.byCountry.USA;
@@ -2216,11 +2494,13 @@ function regionRows(m, row) {
     const d = m.data || {}, ok = av.regions && d.available;
     const db = d.debit;
     const good = ok && d.maxSumError < 0.5 && d.noWayIn.length === 0 && db && db.bitten < 0.5 && db.zombies < 0.5;
-    row("data", "nR · split countries · max |Σ rPop0 − pop0| · regions with no way in · worst debit share, bitten · zombies",
+    declareChecks(row("data", "nR · split countries · max |Σ rPop0 − pop0| · regions with no way in · worst debit share, bitten · zombies",
       ok && db ? rnd(Math.max(db.bitten, db.zombies), 4) : null,
       ok ? `${d.nR} · ${d.splitCount} · ${fmt(d.maxSumError, 2)} · ${d.noWayIn.length}${d.noWayIn.length ? ` (${d.noWayIn.slice(0, 4).join(", ")})` : ""} · ` +
         (db ? `${fmt(db.bitten, 3)} (${db.nameBitten}) · ${fmt(db.zombies, 3)} (${db.nameZombies})` : "n/a (no world.rDebitMax)") : naReg,
-      "data plumbing: 0 · 0 · both < 0.5", ok ? (good ? "PASS" : "FAIL") : NA);
+      "data plumbing: 0 · 0 · both < 0.5", ok ? (good ? "PASS" : "FAIL") : NA),
+    [ck("max |Σ rPop0 − pop0|", "real", ok ? d.maxSumError : null, "<", 0.5), ck("regions with no way in", "count", ok ? d.noWayIn.length : null, "=", 0, "item"),
+      ck("worst debit share, bitten", "real", ok && db ? db.bitten : null, "<", 0.5), ck("worst debit share, zombies", "real", ok && db ? db.zombies : null, "<", 0.5)]);
   }
 }
 
@@ -2232,11 +2512,17 @@ export function metricList({ only, heldout = false } = {}) {
   return list;
 }
 
-export async function runRealism({ engine, zdata, seeds = 40, only, heldout = false, root = ROOT, log = () => {}, instrumentExtra = null } = {}) {
+// `near: false` leaves out the near-limit pass (no `checks`, no `near`); the statuses are the same either way (SPEC
+// §7.4). The result carries, not enumerable (so not in its JSON), `_raw` = {want, metrics}: the metrics before the
+// arrival summaries replace their arrays, from which rowsOf() rebuilds the rows (test H-9).
+// `tailThreads` (default tailThreads(): 2 on a machine with 4 or more cores) is the number of worker threads that share
+// the 72 tail runs with this thread; 0 runs them all in this thread. The results are the same either way.
+export async function runRealism({ engine, zdata, seeds = 40, only, heldout = false, root = ROOT, log = () => {}, instrumentExtra = null, near = true,
+  tailThreads: threads = tailThreads() } = {}) {
   const t0 = performance.now();
   const want = metricList({ only, heldout });
   const refDir = resolve(root, "data/reference");
-  // Held-out references are opened only when held-out rows are wanted (SPEC §11.2.1), and before anything else, so a
+  // Held-out references are opened only when held-out rows are wanted (SPEC §7.5), and before anything else, so a
   // run under tools/heldout-guard.mjs fails at once.
   const held = want.includes("heldout") ? loadHeldOut(refDir) : null;
   const refs = loadReferences(refDir), bts = loadBts(refDir);
@@ -2274,12 +2560,14 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
   };
   for (const k of want) {
     const t = performance.now();
+    if (k === "tail") await prefetchTail(ctx, "sprinter", Array.from({ length: TAIL_SEEDS }, (_, i) => i + 1), threads);
     metrics[k] = runners[k]();
     timings[k] = Math.round(performance.now() - t);
     log(`${k} ${timings[k]} ms`);
   }
+  const raw = { ...metrics };
+  const rows = rowsOf(want, metrics, { near, warnings: ctx.warnings });
   for (const w of ctx.warnings) log(`warning: ${w}`);
-  const rows = want.flatMap((k) => rowsFor(k, metrics[k]));
   // The JSON's metrics keep summaries; the arrays (keys, sim, simSeeds, real) live in the rows.
   for (const k of ["covid", "h1n1"]) {
     if (!metrics[k]) continue;
@@ -2293,7 +2581,7 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
   const { ZSim, world, zdata: z } = eng;
   const hasher = await zdataHasher(root);
   const rel = (p) => { const r = relative(root, p); return r && !r.startsWith("..") ? r : p; };
-  return {
+  const res = {
     harness: "zed-atlas-realism", version: 4,
     engine: {
       sim: rel(eng.enginePath), zdata: zdata ? rel(eng.zdataSrc) : `${rel(eng.zdataSrc)} buildZData()`, zsimVersion: ZSim.VERSION,
@@ -2311,17 +2599,19 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
       heldOut: held ? Object.values(HELD_OUT_FILES).map((f) => `data/reference/${f}`) : null,
     },
     options: { seeds, only: want, heldout: want.includes("heldout") },
-    // SPEC §12.5.1: where each arrival-order instrument seeded its origin (region index within the country, or -1 r)
+    // SPEC §7.5: where each arrival-order instrument seeded its origin (region index within the country, or -1 r)
     instrumentOrigins: [...ctx.origins.values()].filter((o) => o.unit || o.r >= 0),
     warnings: [...ctx.warnings],
     runtimeMs: Math.round(performance.now() - t0), timings,
     rows,
     metrics,
   };
+  Object.defineProperty(res, "_raw", { value: { want, metrics: raw }, enumerable: false });
+  return res;
 }
 
-// The held-out ladder (SPEC §11.8, §12.5.6): the COVID, H1N1 and held-out rows on three stages: the v5 baseline, this
-// engine with {regions: false} and this engine as it is (the origin rule of §12.5.1). Stages "v5" and "regions off" must
+// The held-out ladder (SPEC §7.5): the COVID, H1N1 and held-out rows on three stages: the v5 baseline, this
+// engine with {regions: false} and this engine as it is (the origin rule of §7.5). Stages "v5" and "regions off" must
 // agree (identity: package 4 changes nothing without regions); `agree` records it.
 export const LADDER_STAGES = Object.freeze([
   { name: "v5", ...BASELINE_V5, params: null },
@@ -2362,12 +2652,17 @@ const describe = (e) => `${e.sim} + ${e.zdata}: ${e.airEdges} air edges, ZDATA $
 const targetOf = (r) => (r.heldOut ? HELD_OUT_TARGET : r.target || "");
 
 // Pass counts over the rows with a target. Held-out rows have none (status null); "n/a" rows (a missing engine
-// feature) are counted apart.
+// feature) are counted apart. `near` (package 5) counts the near-limit flags, which are never part of the other counts.
 export function passCount(rows) {
-  const st = rows.filter((r) => !r.hidden && r.status && !r.heldOut), n = (f) => st.filter(f).length;
+  const st = rows.filter(hasTarget), n = (f) => st.filter(f).length;
   return { pass: n((r) => r.status === "PASS"), warn: n((r) => r.status === "WARN"), fail: n((r) => r.status.startsWith("FAIL")),
-    na: n((r) => r.status === NA), withTarget: st.length, heldOut: rows.filter((r) => r.heldOut).length };
+    na: n((r) => r.status === NA), withTarget: st.length, heldOut: rows.filter((r) => r.heldOut).length,
+    near: n((r) => !!(r.near && r.near.warn)) };
 }
+// The ids of the rows with a near-limit flag, in row order.
+export const nearRows = (rows) => rows.filter((r) => hasTarget(r) && r.near && r.near.warn).map((r) => r.id);
+// A status cell: "PASS (WARN: near limit: …)" for a flagged row (SPEC §7.4).
+const statusCell = (r) => (r.near && r.near.warn ? `${r.status} (WARN: near limit: ${r.near.text})` : r.status || "");
 
 export function formatTable(res) {
   const vis = res.rows.filter((r) => !r.hidden);
@@ -2377,12 +2672,14 @@ export function formatTable(res) {
   for (const r of vis) {
     const m = r.metric !== last ? r.metric : "";
     last = r.metric;
-    lines.push(`${pad(m, 13)} ${pad(r.label, wL)}  ${pad(r.display, wV)}  ${pad(targetOf(r), wT)}  ${r.status || ""}`.trimEnd());
+    lines.push(`${pad(m, 13)} ${pad(r.label, wL)}  ${pad(r.display, wV)}  ${pad(targetOf(r), wT)}  ${statusCell(r)}`.trimEnd());
   }
-  const c = passCount(res.rows);
+  const c = passCount(res.rows), near = nearRows(res.rows);
   lines.push(`${c.pass} PASS, ${c.warn} WARN, ${c.fail} FAIL of ${c.withTarget - c.na} rows with a target` +
     (c.na ? `; ${c.na} n/a (the engine lacks the feature)` : "") +
     (c.heldOut ? `; ${c.heldOut} held-out rows (report only, never PASS or FAIL)` : ""));
+  lines.push(`Near-limit WARN (passing rows within the margin of a bound; never a failure): ${near.length} row${near.length === 1 ? "" : "s"}` +
+    (near.length ? `: ${near.join(", ")}` : ""));
   return lines.join("\n");
 }
 
@@ -2411,7 +2708,7 @@ function mergeLabel(p, q) {
   return `${q.slice(0, i)}${p.slice(i, p.length - j)} → ${q.slice(i, q.length - j)}${q.slice(q.length - j)}`;
 }
 
-// The paired Δρ of two arrival-order rows (SPEC §11.2.5): with the same countries, the two-stage bootstrap interval and
+// The paired Δρ of two arrival-order rows (SPEC §7.4): with the same countries, the two-stage bootstrap interval and
 // "no measurable change" unless it excludes zero; otherwise the plain difference, marked as over different countries.
 export function arrivalDelta(x, y) {
   if (!x || !y || !Array.isArray(x.keys) || !Array.isArray(y.keys) || typeof x.value !== "number" || typeof y.value !== "number") return null;
@@ -2434,7 +2731,9 @@ export function compareResults(a, b, { heldout = false } = {}) {
     const num = x && y && typeof x.value === "number" && typeof y.value === "number";
     const d = num ? y.value - x.value : null;
     if (r.hidden && (!x || !y || d === 0 || x.display === y.display)) continue;
-    const st = [x && x.status, y && y.status];
+    // the near-limit flag on either side: "PASS → PASS (near)" (SPEC §7.4)
+    const nr = (z) => (z && z.near && z.near.warn ? " (near)" : "");
+    const st = [x && x.status && `${x.status}${nr(x)}`, y && y.status && `${y.status}${nr(y)}`];
     const label = mergeLabel(x && x.label, y && y.label);
     const ad = num ? arrivalDelta(x, y) : null;
     out.push({ metric: r.metric, label: r.hidden ? `  ${label}` : label, change: `${x ? x.display : "—"} → ${y ? y.display : "—"}`,
@@ -2443,7 +2742,7 @@ export function compareResults(a, b, { heldout = false } = {}) {
   }
   const wL = width(out, (r) => r.label), wC = width(out, (r) => r.change, 40), wD = width(out, (r) => r.delta, 30), wT = width(out, (r) => r.target);
   const lines = [`before: ${describe(a.engine)} · seeds ${a.options.seeds}`, `after:  ${describe(b.engine)} · seeds ${b.options.seeds}`];
-  if (heldout) lines.push("rows heldout.* are HELD-OUT (report only): never targeted, never tuned for (SPEC §11.2.1)");
+  if (heldout) lines.push("rows heldout.* are HELD-OUT (report only): never targeted, never tuned for (SPEC §7.5)");
   let last = null;
   for (const r of out) {
     const m = r.metric !== last ? r.metric : "";
@@ -2470,6 +2769,7 @@ export function parseArgs(argv) {
     else if (a === "--baseline-v4") { o.engine = resolve(ROOT, BASELINE_V4.engine); o.zdata = resolve(ROOT, BASELINE_V4.zdata); }
     else if (a === "--baseline-v5") { o.engine = resolve(ROOT, BASELINE_V5.engine); o.zdata = resolve(ROOT, BASELINE_V5.zdata); }
     else if (a === "--baseline-v6") { o.engine = resolve(ROOT, BASELINE_V6.engine); o.zdata = resolve(ROOT, BASELINE_V6.zdata); }
+    else if (a === "--baseline-v7") { o.engine = resolve(ROOT, BASELINE_V7.engine); o.zdata = resolve(ROOT, BASELINE_V7.zdata); }
     else if (a === "--seeds") o.seeds = Math.max(1, parseInt(v(), 10) || 40);
     else if (a === "--only") o.only = v().split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--heldout") o.heldout = true;
@@ -2483,11 +2783,12 @@ export function parseArgs(argv) {
   return o;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// (not in a tail worker thread, which shares process.argv)
+if (isMainThread && process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let o;
   try { o = parseArgs(process.argv.slice(2)); } catch (err) { console.error(String(err.message)); process.exit(2); }
   if (o.help) {
-    console.log(`node tools/realism.mjs [--engine sim.js] [--zdata zdata.json] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6]
+    console.log(`node tools/realism.mjs [--engine sim.js] [--zdata zdata.json] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7]
                        [--seeds 40] [--only ${ALL_METRICS.join(",")}] [--heldout] [--json out.json]
 node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
 node tools/realism.mjs --compare before.json after.json [--heldout]
@@ -2496,7 +2797,8 @@ node tools/realism.mjs --compare before.json after.json [--heldout]
   --baseline-v4  the engine as published after package 2 (${BASELINE_V4.engine} + ${BASELINE_V4.zdata})
   --baseline-v5  the engine as published after package 3 (${BASELINE_V5.engine} + ${BASELINE_V5.zdata})
   --baseline-v6  the engine as published after package 4 (${BASELINE_V6.engine} + ${BASELINE_V6.zdata})
-  --heldout      also compute the HELD-OUT rows (SARS 2003, mpox 2022): report only, never targets (SPEC §11.2.1)
+  --baseline-v7  the engine as published after package 5 (${BASELINE_V7.engine} + ${BASELINE_V7.zdata})
+  --heldout      also compute the HELD-OUT rows (SARS 2003, mpox 2022): report only, never targets (SPEC §7.5)
   --ladder       COVID, H1N1 and held-out rows on three stages: v5, regions off, + regions
   default metrics: ${METRICS.join(", ")}`);
     process.exit(0);
@@ -2530,4 +2832,12 @@ node tools/realism.mjs --compare before.json after.json [--heldout]
     writeFileSync(resolve(process.cwd(), o.json), toJson(res));
     console.log(`wrote ${o.json}`);
   }
+}
+
+// ------------------------------------------------------------------ tail worker thread (prefetchTail)
+if (!isMainThread && workerData && workerData.kind === TAIL_WORKER) {
+  const { enginePath, zdata, root, preset, seeds } = workerData;
+  const ZSim = createRequire(import.meta.url)(enginePath);
+  const ctx = context({ ZSim, world: ZSim.createWorld(zdata), zdata, enginePath, root });
+  for (const s of seeds) parentPort.postMessage({ s, rec: tailRunNow(ctx, preset, s) });
 }

@@ -1,5 +1,5 @@
-// Package-4 test fixture P4-9a (SPEC §12.10): today's data with hand-made regions for Brazil (3) and India (2) in the
-// data/regions.json schema of SPEC §12.2.5, built by tools/zdata.mjs from a temporary copy of data/. Any regions file
+// Package-4 test fixture P4-9a (SPEC §7.1): today's data with hand-made regions for Brazil (3) and India (2) in the
+// data/regions.json schema of SPEC §4.4, built by tools/zdata.mjs from a temporary copy of data/. Any regions file
 // the repo may carry is replaced, so the fixture is the same before and after the region data land. Not a test file:
 // test/sim-regions.test.mjs and test/zdata.test.mjs import it.
 import { readFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync, readdirSync } from "node:fs";

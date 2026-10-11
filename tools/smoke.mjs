@@ -7,16 +7,31 @@
 // with the real CDN scripts and Google Fonts, checks the demo, layout at three
 // widths, reduced motion, an interaction script and the end card, saves
 // screenshots, prints one PASS/FAIL line per check and exits non-zero on any FAIL.
-// Realism package 3 (SPEC §11.11 U-2 to U-5): small countries' dots, the counts over the
+// Realism package 3 (SPEC §7.6 U-2 to U-5): small countries' dots, the counts over the
 // mapped countries, Denying and sea crossings, and the "How it works" guide.
-// Package 4 (SPEC §12.10 U4-2 to U4-8): region dots (shown, sized, inside their countries, never overlapping), the
+// Package 4 (SPEC §7.6 U4-2 to U4-8): region dots (shown, sized, inside their countries, never overlapping), the
 // region tooltip and pointer rule, the Regions list, "Start in" and Z3 codes, the guide's Regions section and fresh
 // scores, the wording rule (region text only inside [data-regional]) and the Odds panel's 10 futures. The four items the
-// user approved (SPEC §12.17): a US start seeds the busiest airport's region, arcs into split countries end at the region
+// user approved (SPEC-HISTORY §12.17): a US start seeds the busiest airport's region, arcs into split countries end at the region
 // holding their arrival airport, and the guide words decision D1 (the failed pre-registered slope) plainly.
+// Package 5 (SPEC §5.8, SPEC-HISTORY §13.6.1): U5-1, the guide's "Near limit" pills, and U5-2, the survivor-tail row's 72 seeds.
+// Both pass only on a build whose scores carry the package-5 fields (tools/realism-v7.json).
+//
+//   node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH]
+//
+// The paired futures mode (SPEC §7.7) runs instead of the checks. It opens N pairs of fresh headless-Chrome pages,
+// one at a time: the candidate page (--url, default dist/preview.html) and a page built from the frozen v6 engine, the
+// order within a pair alternating. Each page follows U4-8's steps (the demo paused at day 60, then a Lurker run from
+// Brazil, seed 5, and "Run 10 futures" clicked twice); the time from the click to the batch's result line is measured
+// inside the page. It prints each page's two batch times and each pair's ratios (candidate / v6), their medians, and the
+// floors and goals of SPEC Appendix A18 as information. The v6 page is PAGE (a built preview.html, or the dist directory
+// holding it) when given, else built here by build({root, outFile}) on a scratch copy of the page's sources outside the
+// repository, with tools/baseline-v6/sim.js as src/sim.js, and deleted at the end. With --compare, each future's result
+// (outcome and humans left) must also be identical between the two pages of every pair, or the run fails.
 
 import puppeteer from 'puppeteer-core';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, copyFile, readFile, rm, stat } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -36,11 +51,19 @@ function parseArgs(argv) {
     else if (a === '--url') o.url = argv[++k];
     else if (a === '--chrome') o.chrome = argv[++k];
     else if (a === '--headful') o.headless = false;
-    else if (a === '-h' || a === '--help') {
-      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful]');
+    else if (a === '--futures') {
+      o.futures = Number(argv[++k]);
+      if (!Number.isInteger(o.futures) || o.futures < 1) { console.error('--futures needs a whole number of pairs, 1 or more'); process.exit(2); }
+    } else if (a === '--compare') {
+      o.compare = true;
+      if (argv[k + 1] != null && !argv[k + 1].startsWith('--')) o.compareWith = argv[++k];
+    } else if (a === '-h' || a === '--help') {
+      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful]\n' +
+        '       node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH] [--headful]');
       process.exit(0);
     } else { console.error('unknown argument: ' + a); process.exit(2); }
   }
+  if (o.compare && !o.futures) { console.error('--compare is part of the paired futures mode: give --futures N too'); process.exit(2); }
   return o;
 }
 
@@ -74,7 +97,7 @@ function instrumentRaf() {
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ type: 'longtask' }); } catch (e) { /* unsupported */ }
 }
 
-async function openPage(browser, label, { view = VIEW.desktop, dark = false, reduced = false, hash = '', instrument = false, block = null } = {}) {
+async function openPage(browser, label, { view = VIEW.desktop, dark = false, reduced = false, hash = '', instrument = false, block = null, url = opt.url } = {}) {
   const page = await browser.newPage();
   if (instrument) await page.evaluateOnNewDocument(instrumentRaf);
   if (block) {
@@ -96,7 +119,7 @@ async function openPage(browser, label, { view = VIEW.desktop, dark = false, red
     { name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' },
     { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' },
   ]);
-  await page.goto(opt.url + hash, { waitUntil: 'load', timeout: 60000 });
+  await page.goto(url + hash, { waitUntil: 'load', timeout: 60000 });
   if (!block) await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
   page._label = label;
   page._log = log;
@@ -498,7 +521,7 @@ async function interactionChecks(page) {
     check('help: "About the data" credits the sources', about.length === 0, about.length ? 'missing: ' + about.join(', ') : 'Natural Earth, NOAA PSL, GeoNames (CC BY 4.0), JHU CSSE, H1N1, BTS, ETOPO1, border classes, small countries, sea routes, SARS/mpox held out');
   });
 
-  // 11. Odds: 10 futures on an engine with regions (20 without; SPEC §12.7, U4-8).
+  // 11. Odds: 10 futures on an engine with regions (20 without; SPEC §5.6, U4-8).
   await attempt('odds: 10 futures', async () => {
     // Before a run: the empty state says what 10 futures are, with the placeholder bar and the button.
     const e = await page.evaluate(() => ({
@@ -606,7 +629,7 @@ async function articleChecks(page, label) {
   const r = await page.evaluate(() => {
     const w = window.ZedDebug.world, bad = [];
     let seen = 0;
-    // Region dispatches name "{Region}, {Country}", the address form with the bare name (SPEC §12.3.11): exempt.
+    // Region dispatches name "{Region}, {Country}", the address form with the bare name (SPEC §2.9): exempt.
     for (const b of document.querySelectorAll('#feed .is-group .dispatch-text button[data-key], #cp-origin button[data-key]')) {
       if (b.closest('[data-regional]')) continue;
       const c = w.countries[w.indexOf(b.getAttribute('data-key'))];
@@ -635,7 +658,7 @@ async function articleChecks(page, label) {
   check(`[${label}] linked names in running text carry their article`, r.bad.length === 0, r.bad.join('; ') || `${r.seen} checked`);
 }
 
-// ---------------------------------------------------------------- realism package 3 (SPEC §11.11)
+// ---------------------------------------------------------------- realism package 3 (SPEC §7.6)
 // U-2: every small country's dot is inside the plate at the world view.
 async function dotsInPlate(page, label) {
   const r = await page.evaluate(() => {
@@ -800,6 +823,61 @@ async function guideChecks(page, label) {
     rt.tables === 3 && rt.arrival === 4 && rt.held === 6 && rt.other >= 10 && rt.stale === false && rt.Z === false &&
     /the model (does not beat|beats) both naive rules/.test(rt.text) && /On COVID-19, (the naive rule|the model)/.test(rt.text),
     `${rt.arrival} arrival, ${rt.held} held-out, ${rt.other} other rows; stale ${rt.stale}`);
+  // U5-1 (package 5, SPEC §5.8): a "Near limit" pill beside exactly the bundled rows the harness flags (near.warn)
+  // and never on a row that does not pass; its title is the margin, its style the warning one (not the fail one), and
+  // the rule's sentence follows the "Other checks" table. It needs scores that carry the flags (tools/realism-v7.json).
+  const nl = await page.evaluate(() => {
+    const Z = window.ZREALISM, rows = Z && Array.isArray(Z.rows) ? Z.rows : [];
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const flags = rows.some((r) => Object.prototype.hasOwnProperty.call(r, 'near'));
+    const shown = [...document.querySelectorAll('#guide-body tr[data-row]')];
+    const idOf = (tr) => tr.getAttribute('data-row');
+    const want = rows.filter((r) => r.status === 'PASS' && r.near && r.near.warn === true).map((r) => r.id);
+    const got = shown.filter((tr) => tr.querySelector('.g-status--near')).map(idOf);
+    const onNotPass = got.filter((id) => !byId.get(id) || byId.get(id).status !== 'PASS');
+    const bad = [];
+    for (const tr of shown.filter((x) => x.querySelector('.g-status--near'))) {
+      const r = byId.get(idOf(tr)), pills = [...tr.querySelectorAll('.g-status')], p = tr.querySelector('.g-status--near');
+      if (tr.querySelectorAll('.g-status--near').length !== 1) bad.push(`${idOf(tr)}: ${tr.querySelectorAll('.g-status--near').length} pills`);
+      if (p.textContent !== 'Near limit') bad.push(`${idOf(tr)}: reads "${p.textContent}"`);
+      if (!r || !r.near || p.getAttribute('title') !== r.near.text || !r.near.text) bad.push(`${idOf(tr)}: title is not the margin text`);
+      if (pills.length !== 2 || !pills[0].classList.contains('g-status--pass') || pills[0].textContent !== 'Pass') bad.push(`${idOf(tr)}: not beside a Pass pill`);
+    }
+    // The warning style: the pill's colour is --warn-text, not the fail colour, with a dashed border.
+    const probe = (cls, style) => {
+      const s = document.createElement('span');
+      if (cls) s.className = cls;
+      if (style) s.setAttribute('style', style);
+      document.getElementById('guide-body').appendChild(s);
+      const c = getComputedStyle(s).color;
+      s.remove();
+      return c;
+    };
+    const p0 = document.querySelector('#guide-body .g-status--near');
+    const style = p0 ? { color: getComputedStyle(p0).color, border: getComputedStyle(p0).borderTopStyle, warn: probe('', 'color: var(--warn-text)'),
+      fail: probe('g-status g-status--fail', ''), pass: probe('g-status g-status--pass', '') } : null;
+    const rule = document.querySelector('#g-real .g-near-rule');
+    const ruleAfter = !!rule && !!rule.previousElementSibling && !!rule.previousElementSibling.querySelector('table.g-other');
+    return { flags, want, got, onNotPass, bad, style, missing: want.filter((id) => !shown.some((tr) => idOf(tr) === id)),
+      rule: rule ? rule.textContent : null, ruleAfter };
+  });
+  const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  const okStyle = !nl.style || (nl.style.color === nl.style.warn && nl.style.color !== nl.style.fail && nl.style.color !== nl.style.pass && nl.style.border === 'dashed');
+  check(`[${label}] U5-1: a "Near limit" pill shows exactly on the bundled rows with near.warn, never on a failing row, in the warning style with the margin as its title`,
+    nl.flags && sameSet(nl.want, nl.got) && nl.missing.length === 0 && nl.onNotPass.length === 0 && nl.bad.length === 0 && okStyle &&
+      nl.rule === 'Near limit: the check passes, but by less than its margin (0.03 in ρ; one run or one item; 10% of the bound; 15% for run times).' && nl.ruleAfter,
+    !nl.flags ? 'the bundled scores carry no near-limit flags (a build from scores before package 5)'
+      : `flagged [${nl.want.join(', ')}], pills [${nl.got.join(', ')}]${nl.missing.length ? `; not shown ${nl.missing.join(', ')}` : ''}` +
+        `${nl.onNotPass.length ? `; on rows that do not pass ${nl.onNotPass.join(', ')}` : ''}${nl.bad.length ? `; ${nl.bad.slice(0, 3).join('; ')}` : ''}` +
+        `${okStyle ? '' : `; style ${JSON.stringify(nl.style)}`}${nl.rule && nl.ruleAfter ? '' : '; the rule sentence is missing or misplaced'}`);
+  // U5-2 (SPEC §7.4, SPEC-HISTORY §13.6.1): the survivor-tail row is the re-based check on 72 seeds, and says so.
+  const tl = await page.evaluate(() => {
+    const tr = document.querySelector('#g-real table.g-other tr[data-row="tail.brazil"]');
+    const Z = window.ZREALISM, r = Z && Array.isArray(Z.rows) ? Z.rows.find((x) => x.id === 'tail.brazil') : null;
+    return { name: tr ? tr.querySelector('th').textContent : null, n: r && typeof r.n === 'number' ? r.n : null };
+  });
+  check(`[${label}] U5-2: the guide's survivor-tail row says 72 seeds`, !!tl.name && /\b72 seeds\b/.test(tl.name) && tl.n === 72,
+    `"${tl.name}"; bundled n ${tl.n}`);
   // The index scrolls inside the sheet and never touches the URL hash (it holds scenario codes).
   const h0 = await page.evaluate(() => location.hash);
   await page.click('#guide-toc button[data-target="g-real"]');
@@ -949,7 +1027,7 @@ async function scenarioChecks(page) {
 }
 
 
-// ---------------------------------------------------------------- package 4: regions (SPEC §12.10 U4-2 … U4-8)
+// ---------------------------------------------------------------- package 4: regions (SPEC §7.6 U4-2 … U4-8)
 // The shown region dots, from the DOM: none hidden counted; overlaps beyond half the smaller radius; centres outside
 // their country's polygon (SVG isPointInFill on the country's path) or off the plate.
 const regionDotState = (page) => page.evaluate(() => {
@@ -1203,7 +1281,7 @@ async function guideRegionChecks(page, label) {
     return {
       badZr, nZr: document.querySelectorAll('#guide-body .zr').length, rule, ruleBad, regional: sec.hasAttribute('data-regional'),
       step: /losing half the people takes a median [\d.]+ days longer than it would as one crowd \([\d.]+ with responses off\)\. That added delay is what regions claim/.test(text),
-      // Decision D1 (option (a), SPEC §12.5.3): said plainly, from the bundled rows: the pre-registered target (the
+      // Decision D1 (option (a), SPEC Appendix A1): said plainly, from the bundled rows: the pre-registered target (the
       // row's preRegistered field, or the number in its target text) failed, and, when both slopes' 90% intervals reach
       // zero, "It does not grow measurably with area within the split countries."; with the step rows carrying the
       // target, that the added delay became the target after the pre-registered one failed (final fix, issue 12)
@@ -1296,7 +1374,7 @@ async function regionSetupChecks(page, label) {
   await p2.close();
 }
 
-// The approved fixes of items 3 and 4 (SPEC §12.17), on the page. (a) A Sprinter outbreak started in the United States
+// The approved fixes of items 3 and 4 (SPEC Appendix A3), on the page. (a) A Sprinter outbreak started in the United States
 // from the setup seeds the region holding the country's busiest airport (the South Atlantic): "Start in" shows it first
 // as "Busiest airport: {Region}", the code is Z2, the outbreak event, the crosshair and the Regions list name it. (b) At
 // the Asia zoom, every arc into a split country ends at the dot of the region holding its arrival airport, which is the
@@ -1399,7 +1477,7 @@ async function oddsRegionChecks(page, label) {
   await page.evaluate(() => window.ZedDebug.pause());
   const b = await page.evaluate(() => [document.getElementById('odds-run').textContent, document.getElementById('ec-odds').textContent]);
   // Twice. The first batch in a fresh page also pays for the browser optimising the engine (about a second more in
-  // headless Chrome): SPEC §12.9 states it as "under 5 s the first time, under 3 s after", and both are checked.
+  // headless Chrome): SPEC §7.7 states it as "under 5 s the first time, under 3 s after", and both are checked.
   const times = [];
   let ok = false;
   for (let k = 0; k < 2; k++) {
@@ -1423,6 +1501,148 @@ async function oddsRegionChecks(page, label) {
   });
   check(`[${label}] U4-8: "Run 10 futures"; 10 Lurker futures from Brazil in under 5 s the first time and under 3 s the second, matching 10 runHeadless calls`,
     b[0] === 'Run 10 futures' && b[1] === 'Run 10 futures' && ok && first < 5000 && ms < 3000 && r.text === r.want, `${b.join(' / ')}; ${times.join(' then ')} ms; "${r.text}" vs "${r.want}"`);
+}
+
+// ---------------------------------------------------------------- package 5: paired futures (SPEC §7.7)
+// The v6 page: build({root, outFile}) on a scratch copy of what the build reads (src/* and the scores file), outside the
+// repository, with tools/baseline-v6/sim.js as src/sim.js and the ZDATA built from the repository's data (its hash
+// checked against tools/baseline-v6/zdata.json's). The page's other sources are the candidate's, so a pair differs
+// only in its engine.
+async function buildV6Page() {
+  const { build, REALISM_FILE } = await import(pathToFileURL(path.join(ROOT, 'build.mjs')).href);
+  const { buildZData, zdataHash } = await import(pathToFileURL(path.join(ROOT, 'tools', 'zdata.mjs')).href);
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-smoke-v6-'));
+  try {
+    await mkdir(path.join(dir, 'src'), { recursive: true });
+    for (const f of ['index.html', 'styles.css', 'app.js']) await copyFile(path.join(ROOT, 'src', f), path.join(dir, 'src', f));
+    await copyFile(path.join(ROOT, 'tools', 'baseline-v6', 'sim.js'), path.join(dir, 'src', 'sim.js'));
+    try {
+      await mkdir(path.dirname(path.join(dir, REALISM_FILE)), { recursive: true });
+      await copyFile(path.join(ROOT, REALISM_FILE), path.join(dir, REALISM_FILE));
+    } catch (e) { /* no scores file: both pages then carry none */ }
+    const zdata = await buildZData({ root: ROOT, quiet: true });
+    const want = zdataHash(JSON.parse(await readFile(path.join(ROOT, 'tools', 'baseline-v6', 'zdata.json'), 'utf8')));
+    if (zdataHash(zdata) !== want) throw new Error(`the ZDATA hash ${zdataHash(zdata).slice(0, 8)}… is not tools/baseline-v6's ${want.slice(0, 8)}…`);
+    const outFile = path.join(dir, 'dist', 'index.html');
+    await build({ root: dir, outFile, zdata, quiet: true });
+    return { dir, url: pathToFileURL(path.join(dir, 'dist', 'preview.html')).href };
+  } catch (e) {
+    await rm(dir, { recursive: true, force: true });
+    throw e;
+  }
+}
+
+// A page given on the command line: a URL, a built page, or the dist directory holding preview.html.
+async function pageUrl(p) {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(p)) return p;
+  const abs = path.resolve(p);
+  const st = await stat(abs);
+  return pathToFileURL(st.isDirectory() ? path.join(abs, 'preview.html') : abs).href;
+}
+
+// U4-8's steps on a fresh page: the demo paused at day 60, then a Lurker run from Brazil (seed 5, 5 bitten) and its
+// futures run twice. Each batch is timed inside the page, from the click to the result line; each future's result is
+// read from ZedDebug.oddsResults.
+async function futuresPage(browser, url, label) {
+  const page = await openPage(browser, label, { view: VIEW.desktop, url });
+  try {
+    await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(60); });
+    await page.evaluate(() => {
+      window.location.hash = window.ZSim.encode({ patientZero: '076', seed: 5, params: Object.assign({}, window.ZSim.DEFAULT_PARAMS, window.ZSim.PRESETS.lurker.params) });
+    });
+    const ready = await waitFor(page, () => window.ZSim.strainOf(window.ZedDebug.sim.params) === 'lurker' && window.ZedDebug.sim.day === 0, null, 10000);
+    await page.evaluate(() => window.ZedDebug.pause());
+    const button = await page.evaluate(() => document.getElementById('odds-run').textContent);
+    const out = { label, ready, button, ms: [], wall: [], results: [], errors: [] };
+    for (let k = 0; k < 2; k++) {
+      await page.evaluate(() => {
+        const btn = document.getElementById('odds-run'), txt = document.getElementById('odds-text');
+        txt.textContent = '';
+        const T = (window.__oddsT = { click: null, done: null });
+        btn.addEventListener('click', () => { T.click = performance.now(); }, { once: true, capture: true });
+        const mo = new MutationObserver(() => {
+          if (T.done == null && /^In \d+ futures/.test(txt.textContent)) { T.done = performance.now(); mo.disconnect(); }
+        });
+        mo.observe(txt, { childList: true, characterData: true, subtree: true });
+      });
+      const t0 = Date.now();
+      await page.click('#odds-run');
+      const ok = await waitFor(page, () => window.__oddsT && window.__oddsT.done != null, null, 60000);
+      out.wall.push(Date.now() - t0);
+      const T = await page.evaluate(() => window.__oddsT);
+      out.ms.push(ok && T.click != null ? T.done - T.click : NaN);
+      out.results.push(await page.evaluate(() => window.ZedDebug.oddsResults));
+    }
+    out.errors = page._log.errors.slice();
+    return out;
+  } finally {
+    await page.close();
+  }
+}
+
+const sameResults = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, k) => {
+  const y = b[k];
+  return x && y && x.outcome === y.outcome && Object.is(x.humansLeftFrac, y.humansLeftFrac);
+});
+const median = (a) => {
+  const s = a.filter((x) => Number.isFinite(x)).sort((x, y) => x - y), n = s.length;
+  return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN;
+};
+
+async function futuresMain() {
+  const N = opt.futures;
+  const load = () => os.loadavg().map((x) => x.toFixed(2)).join(' ');
+  console.log(`paired futures: ${N} pair${N === 1 ? '' : 's'}, ${2 * N} fresh pages, one at a time; load average at start ${load()}`);
+  let v6 = null;
+  const baseUrl = opt.compareWith ? await pageUrl(opt.compareWith) : (v6 = await buildV6Page()).url;
+  console.log(`candidate page: ${opt.url}\nv6 page:        ${baseUrl}${v6 ? ' (built here from tools/baseline-v6/sim.js)' : ''}`);
+  const browser = await puppeteer.launch({
+    executablePath: opt.chrome,
+    headless: opt.headless,
+    args: ['--no-first-run', '--no-default-browser-check', '--hide-scrollbars'],
+  });
+  const pairs = [], problems = [];
+  try {
+    for (let k = 0; k < N; k++) {
+      const candFirst = k % 2 === 0;
+      const order = candFirst ? [['candidate', opt.url], ['v6', baseUrl]] : [['v6', baseUrl], ['candidate', opt.url]];
+      const got = {};
+      for (const [who, url] of order) got[who] = await futuresPage(browser, url, `${who} ${k + 1}`);
+      const c = got.candidate, b = got.v6;
+      const pair = { k: k + 1, candFirst, c, b, ratio: [c.ms[0] / b.ms[0], c.ms[1] / b.ms[1]],
+        identical: sameResults(c.results[0], b.results[0]) && sameResults(c.results[1], b.results[1]) };
+      for (const p of [c, b]) {
+        if (!p.ready || p.button !== 'Run 10 futures') problems.push(`${p.label}: not ready for 10 futures ("${p.button}")`);
+        if (!p.ms.every((x) => Number.isFinite(x))) problems.push(`${p.label}: a batch did not finish`);
+        if (!sameResults(p.results[0], p.results[1]) || !p.results[0] || p.results[0].length !== 10) problems.push(`${p.label}: the two batches differ, or a batch is not 10 futures`);
+        if (p.errors.length) problems.push(`${p.label}: ${p.errors.slice(0, 2).join(' | ')}`);
+      }
+      if (opt.compare && !pair.identical) problems.push(`pair ${k + 1}: the futures' results differ between the candidate and the v6 page`);
+      pairs.push(pair);
+      const f = (x) => (Number.isFinite(x) ? Math.round(x).toLocaleString('en-US') : 'n/a');
+      console.log(`pair ${String(k + 1).padStart(2)} (${candFirst ? 'candidate first' : 'v6 first'}): candidate ${f(c.ms[0])} / ${f(c.ms[1])} ms, ` +
+        `v6 ${f(b.ms[0])} / ${f(b.ms[1])} ms; ratio first ${pair.ratio[0].toFixed(3)}, second ${pair.ratio[1].toFixed(3)}; ` +
+        `results ${pair.identical ? 'identical' : 'DIFFERENT'}`);
+    }
+  } finally {
+    await browser.close();
+    if (v6) await rm(v6.dir, { recursive: true, force: true });
+  }
+  const col = (who, i) => pairs.map((p) => p[who].ms[i]);
+  const rng = (a) => `${Math.round(Math.min(...a)).toLocaleString('en-US')}–${Math.round(Math.max(...a)).toLocaleString('en-US')}`;
+  const r1 = median(pairs.map((p) => p.ratio[0])), r2 = median(pairs.map((p) => p.ratio[1]));
+  const c1 = col('c', 0), c2 = col('c', 1), b1 = col('b', 0), b2 = col('b', 1);
+  console.log(`\nfirst click:  candidate median ${Math.round(median(c1))} ms [${rng(c1)}], v6 median ${Math.round(median(b1))} ms [${rng(b1)}]; median paired ratio ${r1.toFixed(3)}`);
+  console.log(`second batch: candidate median ${Math.round(median(c2))} ms [${rng(c2)}], v6 median ${Math.round(median(b2))} ms [${rng(b2)}]; median paired ratio ${r2.toFixed(3)}`);
+  const met = (ok) => (ok ? 'met' : 'NOT met');
+  console.log('SPEC Appendix A18, for information (acceptance is decided on counting sessions, §7.7):');
+  console.log(`  floor: median paired ratio ≤ 0.85, first click ${r1.toFixed(3)} ${met(r1 <= 0.85)}, second batch ${r2.toFixed(3)} ${met(r2 <= 0.85)}`);
+  console.log(`  floor: slowest candidate page < 4,000 ms first click (${Math.round(Math.max(...c1))}) ${met(Math.max(...c1) < 4000)}, < 2,400 ms second batch (${Math.round(Math.max(...c2))}) ${met(Math.max(...c2) < 2400)}`);
+  console.log(`  goal:  first click ≤ 3,000 ms (median ${Math.round(median(c1))}) ${met(median(c1) <= 3000)}, second batch ≤ 2,000 ms (median ${Math.round(median(c2))}) ${met(median(c2) <= 2000)}, ratios ≤ 0.70 ${met(r1 <= 0.7 && r2 <= 0.7)}`);
+  console.log(`results: ${pairs.filter((p) => p.identical).length} of ${pairs.length} pairs identical${opt.compare ? ' (checked: --compare)' : ' (not checked without --compare)'}`);
+  console.log(`load average at end ${load()}`);
+  if (problems.length) console.log(`\nFAILED: ${problems.join('; ')}`);
+  process.exit(problems.length ? 1 : 0);
 }
 
 // ---------------------------------------------------------------- main
@@ -1935,4 +2155,4 @@ async function main() {
   process.exit(fails.length ? 1 : 0);
 }
 
-main().catch((e) => { console.error('smoke: fatal', e); process.exit(1); });
+(opt.futures ? futuresMain() : main()).catch((e) => { console.error('smoke: fatal', e); process.exit(1); });

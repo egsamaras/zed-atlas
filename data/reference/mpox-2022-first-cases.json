@@ -213,6 +213,51 @@
     "SPEC.md"
    ],
    "note": "The held-out measurement after the four approved items and the re-calibration (REG_LOCK 0.6), made once after the engine, the data, the constant and the demo were frozen (src/sim.js sha256 351b491d…, ZDATA e125cde4…, unchanged since the final review). The final fixer had read the stored held-out values of the engine before the fixes (README, SPEC §12.6.7, the brief) before changing anything. Its changes came from the verifiers' issues: a population-share fallback for a split country with no airport group (never reached by the shipped data, so no harness value moved: the 173 non-perf rows above are identical), engine header text, guide wording and documentation. The origin rule was not revisited; the timing and holdout instrument follows the new default region (SPEC §12.17). Every held-out row moved by at most 0.010 from the engine before the fixes, and no paired change against v5 is measurable (SARS map 0.249 [-0.134, 0.622], mpox map 0.599 [0.457, 0.711]). Nothing was chosen, tuned or changed because of a held-out row."
+  },
+  {
+   "stage": "package-5 plan: reads",
+   "date": "2026-10-10",
+   "configs": [],
+   "files": [
+    "SPEC.md",
+    "README.md",
+    "tools/realism-v6.json",
+    "dist/index.html"
+   ],
+   "note": "No held-out row was computed (SPEC §13.1, §13.6.3). Reads made while writing the package-5 plan, and the reads it instructs: the planner read SPEC §12.17 and the README's package-4 results, as instructed (both print the package-4 held-out rows), and parsed tools/realism-v6.json in memory, printing only its rows with a target. The critic parsed tools/realism-v6.json in memory and printed only rows without held-out values (the 34 rows with a target and the report rows), and read dist/index.html, which holds held-out rows, for byte counts only; it did not read SPEC §12.17 or the README's results. The finaliser read SPEC §12.18 and §13 and opened no file that holds a held-out row. The package-5 builders work from SPEC.md and README.md, which print the package-4 held-out rows (SPEC §12.17, the README's results); this entry covers those reads too. Nothing in package 5 can be tuned toward a held-out row: the engine's results may not change, and neither the re-based survivor check nor the near-limit rule reads a held-out row."
+  },
+  {
+   "stage": "package-5: tools/realism-v7.json",
+   "date": "2026-10-11",
+   "configs": [
+    "src/sim.js (ZSim.VERSION 4, sha256 31d82f46…, the package-5 engine, result-identical to tools/baseline-v6/ under SPEC §7.3: P5-1 and tools/identity.mjs 600 scenarios × meta-seeds 1 and 2 identical) + ZDATA from tools/zdata.mjs (zdataHash e125cde4…), node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v7.json (2026-10-11T01:22:51Z to 01:24:57Z): heldout.sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull, mpoxNGA; the console table went to a scratch log that was not displayed (only the pass-count, near-limit and 'wrote' lines were printed) and was deleted",
+    "a script compared the six held-out rows of tools/realism-v7.json with tools/realism-v6.json's and printed only 'identical' or 'different' per row id (01:25Z): all six identical; a second script checked that every non-held-out, non-perf row of tools/realism-v7.json equals tools/realism-p5-after.json's, reading only the non-held-out rows",
+    "after the measurement (SPEC-HISTORY §13.6.2 steps 4.4-4.6; no held-out value printed): tools/baseline-v7/ frozen from the measured engine and ZDATA; npm run build (the page bundles the six held-out rows for its guide); node tools/smoke.mjs (renders the guide's held-out table in headless Chrome) and smoke --futures (copies the scores file to a scratch build outside the repository, deleted after); npm test (U-1, H-10 and P5-3 read tools/realism-v7.json in memory; the 2-seed held-out rows of the standing 'Test suite (npm test)' entry)"
+   ],
+   "files": [
+    "tools/realism-v7.json"
+   ],
+   "note": "The single held-out measurement of package 5 (SPEC-HISTORY §13.6.2 step 4.3, §13.6.3), made by the integrator after the default metrics were measured under tools/heldout-guard.mjs (tools/realism-p5-before.json, tools/realism-p5-after.json, tools/realism-p5-plan.json: no held-out row) and after the engine was final. Package 5 may not change any result, so a changed held-out row would be an identity bug, never information: every held-out row is identical to tools/realism-v6.json's. The ladder (tools/heldout-ladder.json) was not re-measured (SPEC Appendix A6, A18). The integrator also read the README's package-4 results and SPEC-HISTORY §13 while integrating; the 'package-5 plan: reads' entry covers those reads. Nothing was chosen or changed after the held-out rows were computed."
+  },
+  {
+   "stage": "package-5: reviewers' and final fixer's reads",
+   "date": "2026-10-11",
+   "configs": [
+    "the page builder (U), 2026-10-10 about 23:54-00:10 CEST: the scratch script u5b/mkv7.mjs parsed tools/realism-v6.json in memory, held-out rows included, replaced every held-out row with a synthetic one, wrote a 'v7-like' scores file outside the repository, built a scratch page from it and ran the smoke test on that page; it printed only byte counts and row ids. SPEC-HISTORY §13.6.1 names the fixture writer of test/build.test.mjs, or a scratch file from the harness builder, for this test",
+    "the harness builder (H), 2026-10-11 about 00:12 CEST: the scratch script h/wt.mjs, a test of whether tools/heldout-guard.mjs reaches worker threads, called fs.readFileSync on data/reference/mpox-2022-first-cases.json inside a worker and posted only 'read' or the guard's error. Whether it ran under the guard, and its outcome, were not recorded, so the read is logged as possible; nothing from the file was printed. (The final fixer showed on a decoy file outside the repository that a worker started with the guard's --import is blocked, and one started without it is not.)",
+    "verifying reviewer 1, 2026-10-11: parsed `git show 0682db2:SPEC.md` (the pre-consolidation spec, which prints held-out results) in memory and printed only §13 and the tail values of §13.2.4; ran tools/spec-check.mjs --item 14; ran `git diff -U0 0682db2` on both held-out references, which showed only the added exposure lines; `wc -c dist/index.html` (a byte count only)",
+    "verifying reviewer 2, 2026-10-11: a filtered grep of README.md printed one package-3 results line holding a held-out row's value and interval; read the texts of 80 + 30 sampled normative units of `git show 0682db2:SPEC.md` (units matching /held|sars|mpox|exposure/i excluded) and the whole of old §13; ran tools/spec-check.mjs (items 3 and 15 read row ids and held-out display strings of tools/realism-v7.json and tools/realism-v6.json in memory, never printed); built a scratch page (it bundles the six held-out rows for the guide), ran node tools/smoke.mjs on it and rendered the guide in headless Chrome to check the near-limit pills",
+    "the final fixer, 2026-10-11 from 02:30 UTC: read SPEC-HISTORY.md's header and its §13 (the plan) and no other part of it; read the package-5 part of README.md only; ran tools/spec-check.mjs several times (items 3 and 15 as above); npm run build (the page bundles the six held-out rows); npm test at least three times (U-1, H-10, P5-3 and S-1 read tools/realism-v7.json in memory; the suite's 2-seed held-out rows are the standing 'Test suite (npm test)' entry's); npm run test:perf; node tools/smoke.mjs at least twice (it renders the guide's held-out table in headless Chrome, not displayed); `wc -c dist/index.html`. It never opened a held-out reference: this entry was appended by a script that prints only the stage and the entry count"
+   ],
+   "files": [
+    "tools/realism-v6.json",
+    "tools/realism-v7.json",
+    "SPEC-HISTORY.md",
+    "README.md",
+    "dist/index.html",
+    "data/reference/mpox-2022-first-cases.json"
+   ],
+   "note": "Reads made during package 5 that the entries 'package-5 plan: reads' and 'package-5: tools/realism-v7.json' do not cover, logged after the fact by the final fixer from the verifying reviewers' reports and the builders' scratch scripts (SPEC §7.5's procedure). Apart from the standing 2-seed rows of the test suite, no held-out row was computed except in the single logged measurement (tools/realism-v7.json), and nothing was chosen or changed after any of these reads: package 5 may not change a result."
   }
  ],
  "window": [

@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// tools/heldout-refs.mjs: builds the arrival-order reference files of realism package 3 (SPEC §11.2).
+// tools/heldout-refs.mjs: builds the arrival-order reference files of realism package 3 (SPEC §7.5).
 //
 //   node tools/heldout-refs.mjs           writes the four files below
 //   node tools/heldout-refs.mjs --check   rebuilds them in memory and compares byte for byte (exit 1 on a difference)
 //
-// Held out (SPEC §11.2.1: reported, never targeted; tuning tools may not read them, see tools/heldout-guard.mjs):
+// Held out (SPEC §7.5: reported, never targeted; tuning tools may not read them, see tools/heldout-guard.mjs):
 //  - data/reference/sars-2003-first-onset.json: WHO's "Summary of probable SARS cases with onset of illness from
 //    1 November 2002 to 31 July 2003", column "Date onset first probable case", transcribed below (SARS_TABLE).
 //  - data/reference/mpox-2022-first-cases.json: WHO's validated mpox series as republished by Our World in Data,
-//    data/raw/owid-mpox.csv (unedited; gitignored), extracted by the pre-registered rule of SPEC §11.2.3.
-// In-sample (package 1), extended with the countries the map lacks (SPEC §11.2.6): `fold`, `datesFull`,
+//    data/raw/owid-mpox.csv (unedited; gitignored), extracted by the pre-registered rule of SPEC §7.5.
+// In-sample (package 1), extended with the countries the map lacks (SPEC §4.3): `fold`, `datesFull`,
 // `dateSourceFull` and `notesFull` are added to data/reference/covid-first-cases.json (from
 // data/raw/jhu_confirmed_global.csv, unedited; gitignored) and h1n1-first-cases.json (H1N1_FULL below). Their existing
 // keys, `dates` among them, are written back byte for byte.
 //
-// The `exposures` log of each held-out file (SPEC §11.2.7) is a record of who computed held-out scores and when, not
+// The `exposures` log of each held-out file (SPEC-HISTORY §11.2.7) is a record of who computed held-out scores and when, not
 // derived data: a rebuild keeps the entries already in the file (the three design-stage entries when it is new).
 // This tool reads the reference files but never computes a score.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -31,11 +31,11 @@ export const FILES = Object.freeze({
 });
 export const RAW = Object.freeze({ mpox: "data/raw/owid-mpox.csv", jhu: "data/raw/jhu_confirmed_global.csv" });
 export const FOLD = Object.freeze({ SGP: "MYS", HKG: "CHN", MAC: "CHN" });
-// The 27 small countries of SPEC §11.5.1 (point countries), by iso3.
+// The 27 small countries of SPEC §2.2.5 (point countries), by iso3.
 export const SMALL = Object.freeze(["AND", "ATG", "BHR", "BRB", "CPV", "COM", "DMA", "KIR", "GRD", "HKG", "LIE", "MAC", "MDV",
   "MLT", "MUS", "MCO", "FSM", "MHL", "KNA", "LCA", "VCT", "SMR", "STP", "SYC", "SGP", "TON", "WSM"]);
 
-// ------------------------------------------------------------------ exposure log (SPEC §11.2.7)
+// ------------------------------------------------------------------ exposure log (SPEC-HISTORY §11.2.7)
 const DESIGN_EXPOSURES = [
   { stage: "Design prototype", date: "2026-10-08",
     configs: ["row 1: v4", "row 19: v4", "row 2: small countries only (scored mpox's map set as the full set, n=91)",
@@ -317,7 +317,7 @@ export const H1N1_FULL = Object.freeze({
   LIE: ["2009-08-09", `${WP}: Liechtenstein`],
 });
 
-// Map set of a full date list: fold, then the earliest date per target (SPEC §11.2.5).
+// Map set of a full date list: fold, then the earliest date per target (SPEC §7.4).
 export function foldDates(dates, fold = FOLD) {
   const out = {};
   for (const [iso, d] of Object.entries(dates)) {

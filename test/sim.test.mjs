@@ -1,4 +1,4 @@
-// SPEC §7: src/sim.js
+// SPEC §7.1: src/sim.js
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -117,7 +117,7 @@ test("1. API shape: encode/decode round-trips; strainOf recognises presets", () 
     for (const m of ZSim.PARAM_META) params[m.key] = m.steps[Math.floor(rng() * m.steps.length)];
     const scn = { patientZero: inhabited[Math.floor(rng() * inhabited.length)], seed: Math.floor(rng() * 4294967296), params };
     const back = ZSim.decode(ZSim.encode(scn));
-    // package 4: decode adds the region index; for Z1/Z2 the country's default region (SPEC §12.3.10; 0 for a one-pool country)
+    // package 4: decode adds the region index; for Z1/Z2 the country's default region (SPEC §2.2.6; 0 for a one-pool country)
     assert.deepEqual(back, { ...scn, region: ZSim.defaultRegion(world, scn.patientZero) });
   }
   // all iso3 values are unique (177 geometries plus the point countries), including CYN, SOL, XKX
@@ -152,7 +152,7 @@ test("PRNG: stateful streams equal mulberry32 seeded with hash32(seed, i)", () =
   }
 });
 
-// Point countries in the shipped data (27 once realism package 3's data land; SPEC §11.5).
+// Point countries in the shipped data (27 once realism package 3's data land; SPEC §2.2.5).
 const NPT = zdata.countries.filter((c) => c.point === true).length;
 test("createWorld validates and precomputes", () => {
   assert.equal(world.n, 177 + NPT);
@@ -234,7 +234,7 @@ test("5. personalities (seeds 1-6 x 5 patient zeros)", () => {
     res[id] = { fell: fell.length / n, contained: cont.length / n, survived: (n - fell.length - cont.length) / n,
       medHumansNonContained: median(nonCont.map((r) => r.humansLeftFrac)), medFellDay: median(fell.map((r) => r.endDay)),
       medReached: median(rs.map((r) => r.countriesReached)),
-      // realism package 3 (SPEC §11.5.8): the Lurker band counts mapped countries (not point countries)
+      // realism package 3 (SPEC §2.10): the Lurker band counts mapped countries (not point countries)
       medReachedRule: median(rs.map((r) => r.countriesReachedRule)) };
   }
   console.log("# calibration", JSON.stringify(res));
@@ -291,7 +291,7 @@ test("7. origin matters: Iceland contained >= 50%, Nigeria <= 10% (maxDays 200, 
 
 // ------------------------------------------------------------------ 8. Levers matter
 // The surveillance check is judged on the standard §7 set (the 5 patient zeros × seeds 1-6 = 30 runs) since package 4
-// (approved by the user, SPEC §7 test 8 and §12.6.7). Its original definition was Brazil, seeds 1-6, like the other two
+// (approved by the user, SPEC §7 test 8 and Appendix A2). Its original definition was Brazil, seeds 1-6, like the other two
 // checks; on the package-4 engine it gave contained 1 -> 0 by chance (seed 2 at surveillance 0.25 dies out by itself on
 // day 11 in São Paulo's pool, before anything travels), while the §7 set gave 4 -> 7 (4 -> 8 after the re-calibration
 // of the approved fixes) and 300 Brazil seeds 8 -> 16. The change was made after that failure was seen. The military and travel-policy checks keep Brazil, seeds 1-6.
@@ -623,8 +623,8 @@ test("closure dispatches only for countries with something to close", () => {
 });
 
 // ------------------------------------------------------------------ 12. Performance
-// Package 4 (SPEC §12.9) amends test 12 explicitly: runHeadless < 300 ms (was 200); the target per full run is < 300 ms.
-// How test 12 measures (SPEC §12.18). The limits are unchanged; the measurement changed after the single timing failed
+// Package 4 (SPEC §7.7) amends test 12 explicitly: runHeadless < 300 ms (was 200); the target per full run is < 300 ms.
+// How test 12 measures (SPEC §7.2). The limits are unchanged; the measurement changed after the single timing failed
 // under npm test's parallel load (313 and 320 ms) and when cold:
 // - Each figure is the best of PERF_TRIES wall-clock runs, which drops the first, cold run and brief interruptions.
 // - npm test runs this test on its own, after the rest of the suite (package.json "test:perf"), because other test
@@ -659,7 +659,7 @@ test("12. performance: 730 days with full history < 1000 ms; runHeadless < 300 m
 
 // ------------------------------------------------------------------ 13. Demo
 // DEMO is re-picked by tools/pick-demo.mjs whenever the engine changes (seed 436 since package 4, whose re-pick also asks
-// for 10-14 mapped countries on the first frame, SPEC §12.6.4; it was 441 from realism package 2 to 3, 401 after realism
+// for 10-14 mapped countries on the first frame, SPEC §2.12; it was 441 from realism package 2 to 3, 401 after realism
 // package 1 and 483 before it, which on the package-1 engine reaches only South America by day 20). The preferred fall
 // window is days 100-130.
 test("13. DEMO meets the first-frame criteria", () => {
@@ -673,7 +673,7 @@ test("13. DEMO meets the first-frame criteria", () => {
   const regions = new Set();
   let reached = 0, reachedAll = 0, detected = 0;
   for (let i = 0; i < sim.n; i++) {
-    // SPEC §11.5.8: the first frame's "8-16 countries reached" counts mapped countries (point countries do not count)
+    // SPEC §2.10: the first frame's "8-16 countries reached" counts mapped countries (point countries do not count)
     if (sim.state.firstDay[i] >= 0) { reachedAll++; if (!world.point[i]) reached++; regions.add(world.countries[i].region); }
     if (sim.state.detectDay[i] >= 0) detected++;
   }
@@ -1117,7 +1117,7 @@ test("ENG-9 / D7. a finished run is read-only; the holdout is never patient zero
   assert.ok(checked >= 6);
 });
 
-// ------------------------------------------------------------------ realism package 2 (SPEC §10.10, engine tests P2-1..P2-9)
+// ------------------------------------------------------------------ realism package 2 (SPEC §7.1, engine tests P2-1..P2-9)
 const K2 = ZSim.CONSTANTS, ST = ZSim.STATUS;
 const ix = (iso) => world.indexOf(world.isoToKey.get(iso));
 const landEdge = (w, a, b) => { for (let e = w.landFrom[a]; e < w.landFrom[a + 1]; e++) if (w.landTo[e] === b) return e; return -1; };
@@ -1237,8 +1237,8 @@ test("P2-2. hiding: travel never moves hiders", () => {
   assert.ok(a.massError() < 1e-9 && b.massError() < 1e-9);
 });
 
-test("P2-2. hiding: FALLEN on the first day fewer than 1 in 10 are left in the open; the tail; explain and views", () => {
-  // the explain() checks below use the one-pool formulas (regions: false); the tail runs on the default engine
+test("P2-2. hiding: FALLEN on the first day fewer than 1 in 10 are left in the open; explain and views", () => {
+  // the explain() checks below use the one-pool formulas (regions: false). The survivor tail is test P5-2 (test/tail.test.mjs)
   const sim = run(P("sprinter", { regions: false }), 1, "076");
   const st = sim.state, bra = world.indexOf("076");
   let fell = 0;
@@ -1277,15 +1277,6 @@ test("P2-2. hiding: FALLEN on the first day fewer than 1 in 10 are left in the o
     }
   }
   assert.ok(fell > 50, `${fell} countries fell`);
-  // the survivor tail: Sprinter from Brazil kept running to day 730 leaves Brazil 1-5% of its people (v3: 0.001%)
-  const shares = [];
-  for (let seed = 1; seed <= 3; seed++) {
-    const s = run(P("sprinter", { runOn: true }), seed, "076", { history: false });
-    s.runTo(730);
-    shares.push((s.state.S[bra] + s.state.E1[bra] + s.state.E2[bra] + s.state.R[bra]) / world.pop0[bra]);
-  }
-  console.log(`# P2-2 tail: Brazil keeps ${shares.map((x) => (100 * x).toFixed(2) + "%").join(", ")} of its people at day 730 (Sprinter, seeds 1-3)`);
-  for (const x of shares) assert.ok(x >= 0.01 && x <= 0.05, `Brazil at day 730: ${x}`);
 });
 
 test("P2-3. encounters divide by Pd = max(P, DENS_FLOOR·pop0) (density floor isolated from hiding)", () => {
@@ -1449,7 +1440,7 @@ test("P2-6. cordons: intervention event, strength by status, hot zones need mart
 
 test("P2-7a. border volumes: the engine rule on a fixture (classes, data pairs, length and terrain, fallbacks)", () => {
   // the region block is left out: its border attachments belong to the shipped borders (a fixture's changed volumes can
-  // break the debit bound, SPEC §12.3.8)
+  // break the debit bound, SPEC §2.8.6)
   const zdataNoRegions = { ...zdata, regions: undefined };
   const key = (iso) => world.isoToKey.get(iso);
   const strip = zdata.borders.map(({ a, b, popA, popB }) => ({ a, b, popA, popB }));
@@ -1479,7 +1470,7 @@ test("P2-7a. border volumes: the engine rule on a fixture (classes, data pairs, 
       assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(a, b), `${w.countries[i].iso3}-${w.countries[j].iso3}: ${a} vs ${b}`);
     }
     assert.equal(w.landClass[e], w.landClass[f]);
-    // zLenNorm is computed over edges between two polygon countries (realism package 3, SPEC §11.5.5)
+    // zLenNorm is computed over edges between two polygon countries (realism package 3, SPEC §2.2.3)
     if (!w.point[i] && !w.point[j]) { sumBase += sh(e) * w.pop0[i]; sumZ += w.landShareZ[e] * w.pop0[i]; }
   }
   assert.ok(Math.abs(sumZ - sumBase) <= 1e-9 * sumBase, "total zombie coupling unchanged (polygon pairs)");
@@ -1514,7 +1505,7 @@ test("P2-7a. border volumes: the engine rule on a fixture (classes, data pairs, 
   const ratio = (w.landShareE[mex] * w.pop0[ix("MEX")]) / (w.landShareE[can] * w.pop0[ix("CAN")]);
   assert.ok(Math.abs(ratio - 499594 / 126772) < 1e-9, `US ratio ${ratio}`);
 
-  // fallbacks (SPEC §10.4.6)
+  // fallbacks (SPEC §2.2.3)
   // no data pairs at all: proxyK 1
   const noVol = borders.map(({ vol, ...p }) => p);
   const w1 = ZSim.createWorld({ ...zdataNoRegions, borders: noVol });
@@ -1717,7 +1708,7 @@ test("10b. clone mid-run with hiding and fear active: identical futures, indepen
   assert.deepEqual({ A: sim.behaviour.A[bra], learn: sim.behaviour.learn[bra], ep: sim._hideEp[bra], fs: sim._fearSent[bra], R: sim.state.R[bra], f0: sim.landFlowE[0] }, keep);
 });
 
-// ------------------------------------------------------------------ realism package 3 (SPEC §11.11, engine tests P3-0..P3-9)
+// ------------------------------------------------------------------ realism package 3 (SPEC §7.1, engine tests P3-0..P3-9)
 // The fixture (test/p3-fixture.mjs): today's data plus Hong Kong, Malta, Monaco and Singapore as point countries and four
 // sea routes (CUB–USA boat from Cuba at 3 a day, IDN–SGP flat ferry, IND–LKA ferry at 20, ITA–MLT ferry at 480).
 const fxZ = await buildP3Fixture(root);
@@ -1730,7 +1721,7 @@ const denyingDef = (sim, i) => sim.state.status[i] === ST.DETECTED && sim.state.
 const HAS_POINTS = NPT > 0, HAS_SEA = Array.isArray(zdata.sea) && zdata.sea.length > 0;
 const OFF = { denial: false, imports: false, sea: false };
 
-// P3-0 (identity with tools/baseline-v4) became P4-0 in test/sim-regions.test.mjs (SPEC §12.10): identity with tools/baseline-v5,
+// P3-0 (identity with tools/baseline-v4) became P4-0 in test/sim-regions.test.mjs (SPEC §7.1): identity with tools/baseline-v5,
 // which is itself identical to baseline-v4 with the package-3 hooks off.
 
 test("P3-1. API: package-3 constants, FLAG.DENYING, VIA sea, hidden hooks, codes for point countries, zdataHash", () => {
@@ -1750,7 +1741,7 @@ test("P3-1. API: package-3 constants, FLAG.DENYING, VIA sea, hidden hooks, codes
     assert.equal(ZSim.createSim(world, {}).params[h], true);
   }
   assert.equal(ZSim.encode({ patientZero: "076", seed: 3, params: P("lurker", OFF) }), ZSim.encode({ patientZero: "076", seed: 3, params: P("lurker") }), "hooks are not in codes");
-  // the six formula expressions the guide quotes stay verbatim in src/sim.js (SPEC §11.15)
+  // the six formula expressions the guide quotes stay verbatim in src/sim.js (SPEC-HISTORY §11.15)
   const src = readFileSync(resolve(root, "src/sim.js"), "utf8");
   for (const x of ["Math.round(2 + 8 * (1 - gov[i]))", "Math.round(1 + 4 * (1 - gov[i]))", "1 - (0.7 + 0.29 * gov[j])", "1 - (0.6 + 0.35 * gov[j])",
     "zp > 0.03 + 0.12 * g + 0.05 * mil[i]", "Math.min(24, Math.max(4,"]) assert.ok(src.includes(x), x);
@@ -1809,7 +1800,7 @@ test("P3-2. world: point countries, polygon couplings unchanged, sea edges and t
     assert.equal(w.proxyK, noPt.proxyK);
     assert.equal(w.zLenNorm, noPt.zLenNorm);
   }
-  // point land pairs: the point side's B is its population; link shares as SPEC §11.5.5
+  // point land pairs: the point side's B is its population; link shares as SPEC §2.2.3
   const pair = (a, b) => { const i = fxIx(a), j = fxIx(b); for (let e = w.landFrom[i]; e < w.landFrom[i + 1]; e++) if (w.landTo[e] === j) return e; return -1; };
   for (const [a, b] of [["HKG", "CHN"], ["MCO", "FRA"]]) {
     const e = pair(a, b);
@@ -2418,7 +2409,7 @@ test("P3-7/P3-8. explain().announce is finite; clones copy announcements, observ
   ZSim.createWorld(zdata);
 });
 
-test("P3-9b. the shipped data: counts and mapped-country rules (SPEC §11.5.8)",
+test("P3-9b. the shipped data: counts and mapped-country rules (SPEC §2.10)",
   { skip: !(HAS_POINTS && HAS_SEA) && "the package-3 data (point countries, data/sea.json) have not landed yet (Builder D)" }, () => {
   assert.equal(zdata.version, 5);
   assert.equal(zdata.countries.length, 204);

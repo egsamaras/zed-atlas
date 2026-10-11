@@ -1,14 +1,16 @@
 // Calibration report for the SPEC §7 test sets (Builder A helper).
 // Usage: node tools/calibrate.mjs [--quick]
-// --quick: one seed per preset and per check (a smoke run; SPEC §11.15, used by test D-6 under the held-out guard).
-// Never reads a held-out reference (SPEC §11.2.1). "reached (mapped)" counts the countries the world-falls rule uses.
-// Package 4 (SPEC §12.6.2): every §7 band is judged on the §7 set (seeds 1-6) and on the 230-run set (seeds 1-46 × the 5
-// patient zeros), with PASS/FAIL; the Sprinter tail (Brazil, day 730) is printed per seed on seeds 1-12 with the count of
-// seeds in its high mode (> 5% of Brazil's people left, the band's upper limit) and Brazil's collapse and fall days.
+// --quick: one seed per preset and per check (a smoke run; SPEC-HISTORY §11.15, used by test D-6 under the held-out guard).
+// Never reads a held-out reference (SPEC §7.5). "reached (mapped)" counts the countries the world-falls rule uses.
+// Package 4 (SPEC §2.12): every §7 band is judged on the §7 set (seeds 1-6) and on the 230-run set (seeds 1-46 × the 5
+// patient zeros), with PASS/FAIL. Package 5 (SPEC §7.4): the Sprinter tail (Brazil, day 730) is the re-based survivor
+// check on seeds 1-72 (--quick: seed 1 only): the median, the minimum, the maximum where Brazil fell, the count above 5%
+// and the four mode counts, PASS or FAIL, and each seed with its mode and Brazil's collapse and fall days.
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { buildZData } from "./zdata.mjs";
+import { survivorMode, survivorStats, TAIL_SEEDS } from "./realism.mjs";
 const require = createRequire(import.meta.url);
 const ZSim = require("../src/sim.js");
 const root = resolve(fileURLToPath(import.meta.url), "../..");
@@ -79,20 +81,24 @@ if (!QUICK) personalities(46, "the 230-run set (§7 set plus seeds 7-46)");
   const c = (pz) => { let k = 0; for (let seed = 1; seed <= NS(20); seed++) if (ZSim.runHeadless(world, P("shambler"), seed, pz, { maxDays: 200 }).outcome === "contained") k++; return k; };
   console.log(`Origin (maxDays 200): Iceland contained ${c("352")}/${NS(20)}, Nigeria ${c("566")}/${NS(20)}`);
 }
-// the Sprinter tail (SPEC §12.6.1 thin margin 3): Brazil's people left at day 730 per seed, collapse and fall days, and the
-// number of seeds in the high mode (> 5%); the row's seeds are 1-6 (median, band 1-5%), the mode count uses seeds 1-12
+// the Sprinter tail, re-based (SPEC §7.4): Sprinter from Brazil (default region), 5 bitten, runOn to day 730, history
+// off, seeds 1-72. Per seed: Brazil's humans left (hiders included) / pop0, 100% when Brazil never fell; the mode by the
+// fixed rule (never fell; high: fell, no collapse; low: collapse ≤ day 100; middle: collapse after day 100). The
+// statistic and the pass rule are the harness's (tools/realism.mjs survivorStats, the `tail.brazil` row).
 {
   const bra = world.indexOf("076"), vals = [];
-  for (let seed = 1; seed <= NS(12); seed++) {
-    const s = ZSim.createSim(world, P("sprinter", { runOn: true }), seed, { history: false });
+  for (let seed = 1; seed <= NS(TAIL_SEEDS); seed++) {
+    const s = ZSim.createSim(world, P("sprinter", { runOn: true, maxDays: 730 }), seed, { history: false });
     s.seedOutbreak("076", 5); s.runTo(730);
-    const st = s.state;
-    vals.push({ seed, share: (st.S[bra] + st.E1[bra] + st.E2[bra] + st.R[bra]) / world.pop0[bra], collapse: st.collapseDay[bra], fall: st.fallDay[bra] });
+    const st = s.state, mode = survivorMode(st.fallDay[bra], st.collapseDay[bra]);
+    vals.push({ seed, mode, share: mode === "never" ? 1 : (st.S[bra] + st.E1[bra] + st.E2[bra] + st.R[bra]) / world.pop0[bra],
+      collapse: st.collapseDay[bra], fall: st.fallDay[bra] });
   }
-  const m6 = med(vals.slice(0, 6).map((v) => v.share)), high = vals.filter((v) => v.share > 0.05).length;
-  console.log(`Tail (Sprinter from Brazil, day 730): median of seeds 1-${Math.min(6, vals.length)} ${(100 * m6).toFixed(2)}% (band 1-5%: ${m6 >= 0.01 && m6 <= 0.05 ? "PASS" : "FAIL"}); ` +
-    `high mode (> 5%) in ${high} of ${vals.length} seeds`);
-  console.log("  " + vals.map((v) => `s${v.seed} ${(100 * v.share).toFixed(2)}%${v.collapse >= 0 ? ` c${v.collapse}` : ""} f${v.fall}`).join(" | "));
+  const t = survivorStats(vals.map((v) => v.share), vals.map((v) => v.mode)), p2 = (x) => (x == null ? "none" : `${(100 * x).toFixed(2)}%`);
+  console.log(`Tail (Sprinter from Brazil, day 730, seeds 1-${vals.length}): median ${p2(t.median)} (1-5%), minimum ${p2(t.min)} (>= 1%), ` +
+    `maximum where Brazil fell ${p2(t.maxFallen)} (<= 10%): ${t.pass ? "PASS" : "FAIL"}; ${t.above5} of ${t.n} above 5%; ` +
+    `modes low ${t.modes.low}, middle ${t.modes.middle}, high ${t.modes.high}, never fell ${t.modes.never}`);
+  console.log("  " + vals.map((v) => `s${v.seed} ${(100 * v.share).toFixed(2)}% ${v.mode}${v.collapse >= 0 ? ` c${v.collapse}` : ""} f${v.fall}`).join(" | "));
 }
 // levers (SPEC §7 test 8): military and travel policy on Brazil, seeds 1-6; surveillance on the §7 set (the 5 patient
 // zeros × seeds 1-6, 30 runs; re-based in package 4 with the user's approval), with the original Brazil 6-run count

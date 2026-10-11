@@ -1,4 +1,4 @@
-// SPEC §12.2.6 and §12.10, tests R-1 to R-6 (Builder R): data/regions.json, the sub-national regions of the 37 largest
+// SPEC §4.4 and §7.1, tests R-1 to R-6 (Builder R): data/regions.json, the sub-national regions of the 37 largest
 // countries, built by tools/regions/ (fetch.sh, grid.py, build.py, build.mjs; curation in tools/regions/curation.json).
 // Tests that need the raw inputs (data/raw/: Natural Earth admin-1, data/raw/regions/regions-geo.json, the climate grid)
 // skip with a note when they are absent; everything else runs on the committed files alone.
@@ -77,7 +77,7 @@ test("R-1. schema: fields in order, method constants, sources and credit, 37 cou
   for (const s of ne) { assert.equal(s.licence, "public domain"); assert.match(s.url, /natural-earth-vector\/v5\.1\.1\//); }
   assert.ok(doc.about.includes("Regional populations derived from GHS-POP R2023A (European Commission, Joint Research Centre; Schiavina et al. 2023), CC BY 4.0"));
   assert.ok(doc.about.includes("Natural Earth admin-1 states and provinces v5.1.1, public domain"));
-  // the split rule of §12.2.1 gives exactly these 37
+  // the split rule of §2.2.6 gives exactly these 37
   assert.deepEqual(SPLIT, ["AGO", "ARG", "AUS", "BGD", "BOL", "BRA", "CAN", "CHN", "COD", "COL", "DEU", "DZA", "EGY", "ETH", "IDN", "IND", "IRN",
     "JPN", "KAZ", "LBY", "MEX", "MLI", "MNG", "MRT", "NER", "NGA", "PAK", "PER", "PHL", "RUS", "SAU", "SDN", "TCD", "TUR", "USA", "VNM", "ZAF"]);
   assert.deepEqual([...new Set(regions.map((r) => r.iso3))].sort(), SPLIT);
@@ -149,7 +149,7 @@ test("R-2. people sum exactly; units in exactly one region, none of another engi
   assert.ok(["HKG", "MAC"].every((p) => doc.excluded.CHN.some((u) => u.startsWith(p))), "Hong Kong's and Macao's units are excluded from China");
   assert.equal(doc.excluded.CHN.filter((u) => u.startsWith("HKG-")).length, 18, "Hong Kong's 18 districts");
   for (const list of Object.values(doc.excluded)) for (const u of list) assert.ok(!unitRegion.has(u), `excluded ${u} sits in a region`);
-  // the instrument origin units of §12.5.1, each in exactly one region of its country
+  // the instrument origin units of §7.5, each in exactly one region of its country
   assert.deepEqual({ ...ORIGIN_UNITS }, { covid: "CHN-1807", h1n1: "MEX-2734", sars: "CHN-1180" });
   for (const [u, iso3] of [["CHN-1807", "CHN"], ["MEX-2734", "MEX"], ["CHN-1180", "CHN"]]) {
     const hits = regions.filter((r) => r.units.includes(u));
@@ -258,7 +258,7 @@ test("R-4. border attachments sum to 1, links, sea ports and airports resolve; t
     if (SPLIT.includes(iso3)) assert.equal(iataRegion.get(a.iata)?.iso3, iso3, `${a.iata} (${iso3})`);
     else assert.ok(!iataRegion.has(a.iata), `${a.iata} of ${iso3} in a region`);
   }
-  // the worst-case daily debit shares of SPEC §12.3.8 with the shipped constants, on the national world of the engine
+  // the worst-case daily debit shares of SPEC §2.8.6 with the shipped constants, on the national world of the engine
   const V5 = require("../tools/baseline-v5/sim.js");
   const d = regionDebits(V5, V5.createWorld(z), z, doc);
   assert.ok(d.bitten < 0.5, `worst bitten share ${d.bitten} (${d.rows[d.rBitten].name})`);

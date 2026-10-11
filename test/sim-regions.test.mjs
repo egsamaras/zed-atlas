@@ -1,4 +1,4 @@
-// SPEC §12.10: engine tests of package 4 (regions), P4-0 … P4-12 (Builder E). The fixture P4-9a (test/p4-fixture.mjs)
+// SPEC §7.1: engine tests of package 4 (regions), P4-0 … P4-12 (Builder E). The fixture P4-9a (test/p4-fixture.mjs)
 // splits Brazil into 3 hand-made regions and India into 2; tests that need the real partition use the shipped
 // data/regions.json (Builder R) and say so when it is absent.
 import test from "node:test";
@@ -31,7 +31,7 @@ const W = HAS_REGIONS ? world : fxW;
 const NODE = ["_nS", "_nE1", "_nE2", "_nZ", "_nC", "_nX", "_nR"];
 const relErr = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-300);
 
-// §12.3.13 invariants; returns the first violation or null
+// §2.11 invariants; returns the first violation or null
 function invariants(s, tag) {
   const N = s.N;
   for (let k = 0; k < N; k++) {
@@ -89,8 +89,8 @@ test("P4-0. identity: without regions, or with regions: false, the engine is too
 // ------------------------------------------------------------------ P4-1 API
 test("P4-1. API: VERSION 4, REG_* constants, VIA, hidden hooks, PARAM_META and presets unchanged, Z1/Z2/Z3 codes", () => {
   assert.equal(ZSim.VERSION, "4");
-  // design values of SPEC §12.3.2, except REG_WALK_KMD, calibrated 20 -> 23 (SPEC §12.6.2, inside its range 15-25), and
-  // REG_LOCK, re-calibrated 0.5 -> 0.6 after the approved fixes of items 3 and 4 (inside its range 0.3-1; SPEC §12.6.7)
+  // design values of SPEC §2.3, except REG_WALK_KMD, calibrated 20 -> 23 (SPEC §2.12, inside its range 15-25), and
+  // REG_LOCK, re-calibrated 0.5 -> 0.6 after the approved fixes of items 3 and 4 (inside its range 0.3-1; SPEC Appendix A5)
   const want = { REG_OPEN_E: 2.0, REG_WALK: 1.0, REG_LOCK: 0.6, REG_ROAD_KMH: 60, REG_WALK_KMD: 23, REG_DELAY_MAX: 120, REG_AIR_MIX: 0.25,
     REG_AIR_IN_MIX: 0, REG_DOM_AIR: 1, REG_OVERRUN: 0.5 };
   for (const [k, v] of Object.entries(want)) assert.equal(K[k], v, k);
@@ -139,7 +139,7 @@ test("P4-1. API: VERSION 4, REG_* constants, VIA, hidden hooks, PARAM_META and p
   assert.throws(() => ZSim.encode({ ...scn, region: nb }, W), /no region/);
   assert.throws(() => ZSim.encode({ ...scn, patientZero: "250", region: 1 }, W), /no region/);
   assert.equal(ZSim.decode(z2 + "-1AB", W), null, "a Z2 code carries no region");
-  // a country whose default region (the busiest airport's, SPEC §12.3.10) is not region 0: Z2 is the default region,
+  // a country whose default region (the busiest airport's, SPEC §2.2.6) is not region 0: Z2 is the default region,
   // region 0 writes a Z3 code, and Z2 decodes to the default region's index
   const ind = ixOf(W, "IND"), dI = ZSim.defaultRegion(W, "356");
   assert.equal(dI, W.rDefault[ind] - W.rFirst[ind]);
@@ -185,7 +185,7 @@ function checkWorld(w, wOld, tag) {
   }
   assert.equal(w.splitCount, split);
   for (let i = 0; i < w.n; i++) if (!w.split[i]) { assert.equal(w.lrFrom[w.landFrom[i + 1]] - w.lrFrom[w.landFrom[i]], 0); }
-  // internal edges: rates as §12.3.3 says, delays, symmetric existence
+  // internal edges: rates as §2.2.6 says, delays, symmetric existence
   for (let r = 0; r < w.nR; r++) for (let e = w.riFrom[r]; e < w.riFrom[r + 1]; e++) {
     const s = w.riTo[e];
     assert.equal(w.rCountry[s], w.rCountry[r]);
@@ -446,7 +446,7 @@ test("P4-5. exactness: uniform prevalence in every region of Brazil and India gi
   ZSim.createWorld(zdata);
 });
 
-// P4-5b: the same on the shipped regions, whose routes carry per-airport-group shares (SPEC §12.3.7, airport fix): every
+// P4-5b: the same on the shipped regions, whose routes carry per-airport-group shares (SPEC §2.8.2, airport fix): every
 // one-pool country receives exactly the one-pool flows when every region of every split country has the same prevalence
 test("P4-5b. exactness on the shipped regions: uniform prevalence gives the one-pool flows into every one-pool country (1e-9)", { skip: NO_REGIONS }, () => {
   // the shipped regions with their country's climate, so the continuous local dynamics stay proportional
@@ -477,7 +477,7 @@ test("P4-5b. exactness on the shipped regions: uniform prevalence gives the one-
 });
 
 // ------------------------------------------------------------------ P4-13 air routes attached to the regions owning the airports
-// SPEC §12.3.7 (package 4 fix): each route touching a split country is split by airport group (the regions that list an
+// SPEC §2.8.2 (package 4 fix): each route touching a split country is split by airport group (the regions that list an
 // airport; a one-pool country is one group); departures use the route's departure shares, arrivals land in the group
 // holding the arrival airport, and a flight record names the airport pair of the groups it used.
 const ownerOf = (w) => { const o = new Int32Array(w.airports.length).fill(-1); for (let r = 0; r < w.nR; r++) for (const a of w._rApts[r]) o[a] = r; return o; };
@@ -738,7 +738,7 @@ test("P4-7. seeding: the default region (the busiest airport's), by index and by
   ZSim.createWorld(zdata);
 });
 
-// SPEC §12.3.10 (package 4 fix): a country-level patient zero starts in the region holding the country's busiest
+// SPEC §2.2.6 (package 4 fix): a country-level patient zero starts in the region holding the country's busiest
 // airport (non-domestic first), computed here from the airport rows; an explicit region is unchanged
 test("P4-7b. default seeding region = the region of the busiest airport, for every split country; explicit regions unchanged", { skip: NO_REGIONS }, () => {
   const n = world.n;
@@ -768,7 +768,7 @@ test("P4-7b. default seeding region = the region of the busiest airport, for eve
     sn.seedOutbreak(key, 5, { region: world.rName[world.rFirst[i] + 1] });
     assert.equal(sn._nE1[n + world.rFirst[i] + 1], 5, `${iso} by name`);
   }
-  // the countries the fix moves (SPEC §12.12 item 4: China, the United States, India among them)
+  // the countries the fix moves (SPEC-HISTORY §12.12 item 4: China, the United States, India among them)
   assert.equal(world.rName[world.rDefault[ixOf(world, "CHN")]], "Guangdong and Hainan");
   assert.equal(world.rName[world.rDefault[ixOf(world, "USA")]], "South Atlantic");
   assert.equal(world.rName[world.rDefault[ixOf(world, "IND")]], "Delhi and the Northwest");
@@ -935,7 +935,7 @@ test("P4-8. region names in running text: regionNameOf adds 'the' where the ZDAT
   ZSim.createWorld(zdata);
 });
 
-// ------------------------------------------------------------------ history, outcome and records (§12.3.12)
+// ------------------------------------------------------------------ history, outcome and records (§3.3)
 test("P4-9. history rows, views, lastStand, runHeadless counts, flight records and arrival data", () => {
   const s = ZSim.createSim(W, P("sprinter"), 1);
   s.seedOutbreak("076", 5);
@@ -1105,7 +1105,7 @@ test("P4-9b. real data: createWorld under 40 ms; the demo still meets the first-
   ZSim.createWorld(zdata);
   const ms = performance.now() - t0;
   console.log(`# P4-9b createWorld ${ms.toFixed(1)} ms with ${world.nR} regions`);
-  assert.ok(ms < 200, `createWorld ${ms} ms`); // §12.9 target 40 ms; a loose bound against a busy machine
+  assert.ok(ms < 200, `createWorld ${ms} ms`); // §7.7 target 40 ms; a loose bound against a busy machine
   const D = ZSim.DEMO, s = ZSim.createSim(world, P(D.preset), D.seed, { history: false });
   s.seedOutbreak(D.patientZero, D.seedCount);
   s.runTo(D.startDay);

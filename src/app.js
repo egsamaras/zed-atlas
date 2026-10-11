@@ -10,9 +10,9 @@
 (function () {
   'use strict';
 
-  /* ================================================================
+  /* ================
    * 0. Boot guards
-   * ================================================================ */
+   * ================ */
   const ZSim = window.ZSim;
   const ZDATA = window.ZDATA;
   const d3 = window.d3;
@@ -42,9 +42,9 @@
     return;
   }
 
-  /* ================================================================
+  /* ================
    * 1. Helpers
-   * ================================================================ */
+   * ================ */
   const SVGNS = 'http://www.w3.org/2000/svg';
   const $ = (id) => document.getElementById(id);
 
@@ -176,15 +176,15 @@
     return out;
   }
 
-  /* ================================================================
+  /* ================
    * 2. Constants
-   * ================================================================ */
+   * ================ */
   const ST = ZSim.STATUS;
   const FLAG = ZSim.FLAG;
   const STATUS_KEYS = ['clean', 'hidden', 'detected', 'lockdown', 'collapsed', 'fallen', 'cleared', 'uninhabited'];
   const STATUS_LABEL = ZSim.STATUS_LABEL;
   const VIA = ZSim.VIA || ['none', 'origin', 'air', 'land', 'link', 'sea'];
-  // Realism package 3 (SPEC §11.10): every new read is guarded, so the page still runs on the v4 engine.
+  // Realism package 3 (SPEC §5): every new read is guarded, so the page still runs on the v4 engine.
   const DENY = (ZSim.FLAG && ZSim.FLAG.DENYING) || 0;
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const SPEED_DPS = [0, 2, 5, 15];
@@ -224,19 +224,19 @@
     // An arrival or a detection that a same-day zombie flight was folded into (zfMerge below).
     arrivalZ: (n) => `Zombies fly into ${n} more countries`,
     detectedZ: (n) => `${n} countries confirm their first cases as zombies walk off flights`,
-    // Realism package 2 (SPEC §10.9): fear, hiding and learning.
+    // Realism package 2 (SPEC §5): fear, hiding and learning.
     fear: (n) => `Streets empty in ${n} countries`,
     hideout: (n) => `Survivors hold out in hiding in ${n} fallen countries`,
     reemerged: (n) => `Survivors come out of hiding in ${n} countries`,
     learned: (n) => `Fighters in ${n} countries have learned how to put the dead down`,
-    // Realism package 3 (SPEC §11.10.1): cover-ups, refugee boats, leaks and imported cases.
+    // Realism package 3 (SPEC §5.6): cover-ups, refugee boats, leaks and imported cases.
     coverup: (n) => `Officials in ${n} countries deny reports of attacks`,
     exodus: (n) => `Refugee boats put out from ${n} countries`,
     detectedLeak: (n) => `Leaked videos force ${n} governments to admit their outbreaks`,
     detectedLeakZ: (n) => `${n} governments admit their outbreaks as zombies walk off flights`,
     detectedImp: (n) => `${n} countries confirm imported cases`,
     clearedDenied: (n) => `${n} countries end outbreaks they never admitted`,
-    // Package 4 (SPEC §12.7): sub-national regions (only those with pri ≥ 25 reach the feed). Members are named
+    // Package 4 (SPEC §5.6): sub-national regions (only those with pri ≥ 25 reach the feed). Members are named
     // "{Region}, {Country}" with the bare country name, the address form of the engine's own texts.
     regionReached: (n) => `Infection reaches ${n} more regions`,
     regionFallen: (n) => `${n} regions fall`,
@@ -244,7 +244,7 @@
   // Region events (package 4): their data.region is the global region index.
   const REGION_EVENTS = new Set(['regionReached', 'regionFallen', 'lastRegion']);
   const isRegionEv = (e) => !!(e && REGION_EVENTS.has(e.type));
-  // Dispatches below this priority stay in the country panel's regional history only (SPEC §12.7, "Feed").
+  // Dispatches below this priority stay in the country panel's regional history only (SPEC §5.6, "Feed").
   const REGION_FEED_PRI = 25;
   // A zombie flight whose zombies were all held on the tarmac (fewer than half a zombie got past).
   const zfHeld = (e) => !!(e.data && (+e.data.zombies || 0) - (+e.data.contained || 0) < 0.5);
@@ -265,7 +265,7 @@
   };
   const groupable = (e) => !!(e.key && prio(e) < 60 && GROUP_TEXT[groupType(e)]);
   // The dispatch feed takes region dispatches of priority 25 and up (a region of 10M+ reached, 20M+ fallen, a last free
-  // region); the others appear in the country panel's regional history (SPEC §12.7).
+  // region); the others appear in the country panel's regional history (SPEC §5.6).
   const inFeed = (e) => !isRegionEv(e) || prio(e) >= REGION_FEED_PRI;
   const POLICY_HELP = [
     'Lax: no government closes anything on news alone. Borders are sealed only under martial law, and airports shut when a government collapses.',
@@ -273,7 +273,7 @@
     'Aggressive: also closes when a top air partner confirms cases, with tighter airport screening.',
     'Fortress: every country closes everything after the global alert.',
   ];
-  // Internal cordons: when the selected level acts, after the lever's own help text (SPEC §10.3.7).
+  // Internal cordons: when the selected level acts, after the lever's own help text (SPEC §2.7.6).
   const CORDON_HELP = [
     'Off: no district is sealed.',
     'Hot zones: only where martial law has been declared.',
@@ -308,16 +308,16 @@
   };
   const glyph = (k) => `<svg class="glyph glyph-${k}" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">${GLYPH[k]}</svg>`;
 
-  /* ================================================================
+  /* ================
    * 3. App state
-   * ================================================================ */
+   * ================ */
   let world = null;        // ZSim world
   let sim = null;          // live simulation
   let run = null;          // {pz, pzIdx, params0, seed, seedCount, demo}
   let N = 0;               // country count
   let pop0 = null;         // Float64Array, 0 for uninhabited
   // Int32Array per country: air routes in + out; and what a "seal borders" order acts on: land borders, fixed links
-  // and sea routes (realism package 3, SPEC §11.10.1: `sealDeg`, the old `landDeg` plus the sea routes).
+  // and sea routes (realism package 3, SPEC §5.4: `sealDeg`, the old `landDeg` plus the sea routes).
   let airDeg = null, sealDeg = null;
   let scrubDay = null;     // null = live
   let playing = false;
@@ -352,18 +352,18 @@
   const nameIn = (i) => zName(i);
   const nameStart = (i) => zName(i, { cap: true });
 
-  /* Sub-national regions (package 4, SPEC §12). Every read is guarded (world.nR || 0, sim.hist.rO || null,
+  /* Sub-national regions (package 4, SPEC-HISTORY §12). Every read is guarded (world.nR || 0, sim.hist.rO || null,
    * sim.rstate || null), so the page still runs on the v5 engine. Region r is global (world.r* arrays); a
    * country's regions are rFirst[i] … rFirst[i+1] − 1, most populous first; "index within the country" is
    * r − rFirst[i] (the setup select and Z3 codes). Visible text says "region" for these only; continents are
-   * "continents", and every element that shows region text carries data-regional (SPEC §12.7, U4-7). */
+   * "continents", and every element that shows region text carries data-regional (SPEC §5.3, U4-7). */
   let NR = 0;
   const isSplit = (i) => !!(NR && i >= 0 && world.split && world.split[i] === 1);
   const rFirstOf = (i) => (isSplit(i) ? world.rFirst[i] : 0);
   const rEndOf = (i) => (isSplit(i) ? world.rFirst[i + 1] : 0);
   const rCount = (i) => rEndOf(i) - rFirstOf(i);
   // Patient zero's default region in country i, as an index within the country: the region holding the country's
-  // busiest airport (ZSim.defaultRegion, the approved fix of item 3, SPEC §12.17); 0 for a one-pool country and on an
+  // busiest airport (ZSim.defaultRegion, the approved fix of item 3, SPEC Appendix A3); 0 for a one-pool country and on an
   // engine without it (where region 0, the most populous, was the default).
   function defRegion(i) {
     if (!isSplit(i)) return 0;
@@ -409,7 +409,7 @@
     vcache = { sim, day: d, simDay: sim.day, v };
     return v;
   }
-  // Survivors in hiding (realism package 2, SPEC §10.9): R per country on the view day, 0 on an engine without it.
+  // Survivors in hiding (realism package 2, SPEC §5): R per country on the view day, 0 on an engine without it.
   // Hiders are humans everywhere: the map's humans metric, tooltips, the panel, the leaderboard and the table.
   const hiddenOf = (i, v) => (v.R ? +v.R[i] || 0 : 0);
   const humansOf = (i, v) => v.S[i] + v.E[i] + hiddenOf(i, v);
@@ -475,9 +475,9 @@
     try { const x = sim.explain(keyOf(i)); return Math.max(0, +x.walking || 0); } catch (e) { return 0; }
   }
 
-  /* ================================================================
+  /* ================
    * 4. Theme and canvas tokens
-   * ================================================================ */
+   * ================ */
   const THEMES = ['system', 'light', 'dark'];
   let theme = 'system';
   const tok = { zombie: '', surface: '', ink: '', ink2: '', muted: '', zflight: '', held: '', sea: '' };
@@ -515,9 +515,9 @@
     if (fx.ctx) fxRender(performance.now());
   }
 
-  /* ================================================================
+  /* ================
    * 5. Map (SVG)
-   * ================================================================ */
+   * ================ */
   const map = {
     wrap: null, svg: null, w: 0, h: 0, proj: null, path: null,
     features: null, fitFC: null, meshGeom: null, gratGeom: null,
@@ -533,14 +533,14 @@
     // shown or not: arcs, rings and the callout use it); rApt[r] its busiest airport (−1 for none).
     gRegions: null, rdots: [], rLL: [], rxy: [], rApt: [], rApts: [], aptR: null, rShowAll: false, rGen: 0,
   };
-  // Phones (< 600 px) and coarse pointers: region dots are display-only (SPEC §12.7); the Regions list picks a region.
+  // Phones (< 600 px) and coarse pointers: region dots are display-only (SPEC §5.4); the Regions list picks a region.
   const MQ_NARROW = mq('(max-width: 599px)');
   const MQ_COARSE = mq('(pointer: coarse)');
   const narrowView = () => !!MQ_NARROW.matches;
   const regionsDisplayOnly = () => narrowView() || !!MQ_COARSE.matches;
-  // Dot radius before the plate scale: 1.2 + 0.35·√(people in millions), 1.5–4.5 px (SPEC §12.7).
+  // Dot radius before the plate scale: 1.2 + 0.35·√(people in millions), 1.5–4.5 px (SPEC §5.4).
   const rgBase = (r) => clamp(1.2 + 0.35 * Math.sqrt(world.rPop0[r] / 1e6), 1.5, 4.5);
-  // A small country (ZDATA `point: true`): no shape on the 1:110m map, so it is drawn as a dot (SPEC §11.10.1).
+  // A small country (ZDATA `point: true`): no shape on the 1:110m map, so it is drawn as a dot (SPEC §5.4).
   const isPoint = (i) => !!(world && world.point && world.point[i]);
   // Dot radius before the plate scale: 2.5 px for 1M+ people, 2 px below.
   const dotBase = (i) => (pop0[i] >= 1e6 ? 2.5 : 2);
@@ -601,7 +601,7 @@
     map.ovDenyHalo = sv('path', { class: 'overlay-deny-halo' }, go);
     map.ovDeny = sv('path', { class: 'overlay-deny' }, go);
 
-    // Sub-national regions (package 4, SPEC §12.7): a dot each, above the country shapes and their overlays, below the
+    // Sub-national regions (package 4, SPEC §5.4): a dot each, above the country shapes and their overlays, below the
     // small countries' dots. No pointer events: mapHit hit-tests them within their drawn radius.
     // Each dot sits on a paper halo (drawn first, in its own group), so its phase reads on any country fill; the halo
     // also carries the last-free-region (blue) and selection (ink) rings.
@@ -854,7 +854,7 @@
   }
   // Where a region sits on the plate now (shown or not).
   const regionXY = (r) => (r >= 0 && map.rxy[r] ? map.rxy[r] : null);
-  // Where a flight's arc starts or ends (lon/lat). Since the approved fix of item 4 (SPEC §12.17) a flight record names
+  // Where a flight's arc starts or ends (lon/lat). Since the approved fix of item 4 (SPEC Appendix A4) a flight record names
   // the airports actually flown, and a split country's arrivals land in the region holding the arrival airport
   // (toRegion), where the arrival's ring and the region's first cases appear. An end in a split country whose region
   // dots are drawn goes to the dot of the region holding the airport (on arrival, toRegion), since the dots cover that
@@ -871,7 +871,7 @@
     return A ? [A.lon, A.lat] : null;
   }
 
-  // When region dots show (SPEC §12.7): the selected country's always; every split country's when the map is zoomed
+  // When region dots show (SPEC §5.4): the selected country's always; every split country's when the map is zoomed
   // to 1.5× or more (every continent chip), at any width above phone width; none in the plain world view; on phones
   // (< 600 px) only the selected country's. Radius per dot: min(base·ptK, nn/2.5) with nn the distance to the nearest
   // other shown dot, so no two dots overlap; a dot under 1 px is not drawn. A dot off the plate is not shown.
@@ -1096,7 +1096,7 @@
     setHidden(map.gPz, false);
   }
 
-  // The country under a pointer (SPEC §11.10.1, §12.7), in plate pixels:
+  // The country under a pointer (SPEC §5.4), in plate pixels:
   //   1. a small country's dot whose drawn radius holds the pointer (the nearest centre);
   //   2. else a shown region dot whose drawn radius holds it (package 4; never on phones or coarse pointers, where
   //      region dots are display-only): its country, and the region (r);
@@ -1155,9 +1155,9 @@
     setAttr(map.svg, 'aria-label', `Day ${d}: ${inf} ${inf === 1 ? 'country' : 'countries'} infected, ${H.fallen[d]} fallen`);
   }
 
-  /* ================================================================
+  /* ================
    * 6. Legend
-   * ================================================================ */
+   * ================ */
   const legend = { el: null, toggle: null, rows: [], open: false };
 
   function initLegend() {
@@ -1250,21 +1250,21 @@
     }
   }
 
-  /* ================================================================
+  /* ================
    * 7. Tooltip
-   * ================================================================ */
+   * ================ */
   const tip = { el: null, idx: -1, r: -1 };
 
   function tipShow(i, r) {
     tip.idx = i;
     tip.r = i >= 0 && r != null ? r : -1;
-    // A region's tooltip, and a split country's (its "Regions" row), show region text (SPEC §12.7, data-regional).
+    // A region's tooltip, and a split country's (its "Regions" row), show region text (SPEC §5.3, data-regional).
     if (tip.r >= 0 || (i >= 0 && isSplit(i))) tip.el.setAttribute('data-regional', ''); else tip.el.removeAttribute('data-regional');
     if (i < 0 || !sim) { setHidden(tip.el, true); return; }
     renderTip();
     setHidden(tip.el, false);
   }
-  // A region dot's tooltip (SPEC §12.7): "{Region}, {Country} · {people} · {open}% in the open · reached day {d}" (or
+  // A region dot's tooltip (SPEC §5.4): "{Region}, {Country} · {people} · {open}% in the open · reached day {d}" (or
   // "untouched"), plus "overrun day {d}" / "fell day {d}"; its zombies, and a last-free-region note.
   function renderRegionTip(r) {
     const i = rCountryOf(r), d = viewDay(), rv = regionData();
@@ -1292,7 +1292,7 @@
   }
   const ttRow = (k, v) => `<div class="tt-row"><span class="tt-k">${esc(k)}</span><span class="tt-v">${esc(v)}</span></div>`;
   // The status chip of a country on the view day: "Denying" replaces "Outbreak" while the government knows but has not
-  // announced (realism package 3, SPEC §11.10.1). Returns [class suffix, label].
+  // announced (realism package 3, SPEC §5.6). Returns [class suffix, label].
   function chipOf(i, v) {
     const st = v.status[i];
     return isDenying(i, v) ? ['denying', 'Denying'] : [STATUS_KEYS[st], STATUS_LABEL[st]];
@@ -1486,9 +1486,9 @@
     }
   }
 
-  /* ================================================================
+  /* ================
    * 8. Stacked-share charts (timeline, country chart, sparkline)
-   * ================================================================ */
+   * ================ */
   // Per-country absolute series 0..upto from the per-day history.
   // The humans series includes anyone in hiding (hist.S is S alone); r is the hidden part of it, or null.
   function countryArrays(i, upto) {
@@ -1535,9 +1535,9 @@
     return s + 'Z';
   }
 
-  /* ================================================================
+  /* ================
    * 9. Canvas overlay (#fx): arcs, chevrons, pulses
-   * ================================================================ */
+   * ================ */
   const fx = {
     canvas: null, ctx: null, dpr: 1, w: 0, h: 0, path: null,
     arcs: [], chev: [], pulses: [], rings: [], sea: [],
@@ -1934,11 +1934,11 @@
     }
   }
 
-  /* ================================================================
+  /* ================
    * 10. Stat tiles and fallen strip
-   * ================================================================ */
+   * ================ */
   const strip = { svg: null, cells: [], count: -1 };
-  // The world-falls rule counts the countries drawn as shapes (realism package 3, SPEC §11.5.8): world.ruleCount (175),
+  // The world-falls rule counts the countries drawn as shapes (realism package 3, SPEC §2.10): world.ruleCount (175),
   // not the small countries drawn as dots. An engine without the rule counts every inhabited country.
   const ruleCount = () => (world.ruleCount > 0 ? world.ruleCount : world.inhabitedCount);
   // Inhabited small countries (27 with the shipped data; 0 on an engine without them).
@@ -1993,7 +1993,7 @@
     const dz = d > 0 ? z - H.zombies[d - 1] : 0;
     setText($('ts-zombies'), peak > 0 ? `${fmtDelta(dz)} today · peak ${fmtCount(peak)} on day ${peakDay}` : 'None yet');
 
-    // "Countries fallen" counts the countries drawn as shapes, the world-falls rule's set (SPEC §11.5.8).
+    // "Countries fallen" counts the countries drawn as shapes, the world-falls rule's set (SPEC §5.6).
     const fallen = fallenRuleOn(H, d), small = Math.max(0, H.fallen[d] - fallen), rc = ruleCount(), wf = worldFallCount();
     setText($('tv-fallen'), `${fallen} / ${rc}`);
     setText($('ts-fallen'), `${H.reached[d]} of ${world.inhabitedCount} reached · world falls at ${wf} of ${rc}` +
@@ -2008,9 +2008,9 @@
     setText($('day-label'), `Day ${d} · ${MONTHS[sim.monthOf(d)] || ''}`);
   }
 
-  /* ================================================================
+  /* ================
    * 11. Timeline and scrubber
-   * ================================================================ */
+   * ================ */
   const tl = {
     svg: null, w: 0, h: 0, m: { l: 36, r: 70, t: 22, b: 18 }, xMax: 365, tween: null, logMax: 10,
     gAxis: null, pHum: null, pBit: null, pBitH: null, pZom: null, pDead: null, labels: [],
@@ -2562,9 +2562,9 @@
     tl.tween = t;
   }
 
-  /* ================================================================
+  /* ================
    * 12. Headline, callout, live region
-   * ================================================================ */
+   * ================ */
   const headline = { ev: null, at: 0, seen: new Set() };
 
   // One landing, one line. On the day zombies walk off a plane into a country the engine reports up to three
@@ -2657,7 +2657,7 @@
     headline.at = performance.now();
     const hl = $('headline');
     setText(hl, e ? evText(e) : 'Patient zero confirmed');
-    // A region dispatch in the headline is region text (SPEC §12.7, data-regional).
+    // A region dispatch in the headline is region text (SPEC §5.3, data-regional).
     if (isRegionEv(e)) hl.setAttribute('data-regional', ''); else hl.removeAttribute('data-regional');
     positionCallout();
   }
@@ -2770,9 +2770,9 @@
     }
   }
 
-  /* ================================================================
+  /* ================
    * 13. Dispatch feed
-   * ================================================================ */
+   * ================ */
   const feed = { el: null, more: null, expanded: false, open: new Set() };
   const FEED_MAX = 50;
 
@@ -2931,9 +2931,9 @@
     }
   }
 
-  /* ================================================================
+  /* ================
    * 14. Leaderboard
-   * ================================================================ */
+   * ================ */
   const board = { tab: 'hit', list: null, foot: null, items: new Map() };
   const BOARD_MIN_POP = 1e6;
 
@@ -2995,7 +2995,7 @@
       if (!world.inhabited[i]) continue;
       if (v.status[i] === ST.CLEAN) { untouched++; continue; }
       reached++;
-      // Both tabs rank countries of 1M+ people only, the end card's rule (SPEC §11.5.8): tiny dense states would
+      // Both tabs rank countries of 1M+ people only, the end card's rule (SPEC §5.6): tiny dense states would
       // otherwise fill the board. The counts in the footer take in every country.
       if (pop0[i] < BOARD_MIN_POP) continue;
       const left = leftFrac(i, v);
@@ -3035,9 +3035,9 @@
       : `${untouched} ${untouched === 1 ? 'country' : 'countries'} untouched`) + ' · ranking countries of 1M+ people');
   }
 
-  /* ================================================================
+  /* ================
    * 15. Table view
-   * ================================================================ */
+   * ================ */
   const table = { sort: 'humans', dir: 1, built: false, rows: new Map(), hold: 0 };   // hold: time of a press on a row
   const TABLE_COLS = [
     { id: 'name', label: 'Country' }, { id: 'status', label: 'Status' }, { id: 'humans', label: 'Humans left %' },
@@ -3139,9 +3139,9 @@
     fxRender(performance.now());
   }
 
-  /* ================================================================
+  /* ================
    * 16. Country panel
-   * ================================================================ */
+   * ================ */
   const cpc = { svg: null, w: 320, h: 120, m: { l: 30, r: 24, t: 6, b: 16 }, gAxis: null, pHum: null, pBit: null, pBitH: null, pZom: null, pDead: null,
     pLogBHalo: null, pLogB: null, pLogZHalo: null, pLogZ: null, rule: null, axisKey: '' };
   const sheetReturn = new Map();
@@ -3344,7 +3344,7 @@
     renderStart(i);
   }
 
-  /* Regions list (package 4, SPEC §12.7, #panel-regions): a split country's regions by population, each with its
+  /* Regions list (package 4, SPEC §5.6, #panel-regions): a split country's regions by population, each with its
    * phase, an open-humans bar, its zombies and its day-reached / overrun / fell chips; the last free region marked;
    * a row picks the region's dot. A last row counts the zombies walking between regions, so the rows' zombies sum
    * to the country's. On phones the 8 largest show, with "Show all (N)". The regional dispatches of the country
@@ -3716,7 +3716,7 @@
     }).join(''));
   }
 
-  // Behaviour meters (realism package 2, SPEC §10.9): fear, fighters' experience and cordons, read from explain()
+  // Behaviour meters (realism package 2, SPEC §5): fear, fighters' experience and cordons, read from explain()
   // at the live day. Hidden while scrubbing (like the why-text's rates) and while there is nothing to show.
   const LEARN_LO = +KC.LEARN_START || 0.97, LEARN_HI = +KC.LEARN_MAX || 1.35;
   function meterRow(cls, label, tip, frac, value, sub, subTip) {
@@ -3791,9 +3791,9 @@
     renderPanel(false);
   }
 
-  /* ================================================================
+  /* ================
    * 17. Sliders (shared) and world response
-   * ================================================================ */
+   * ================ */
   function stepIndex(meta, value) {
     let best = 0, bd = Infinity;
     meta.steps.forEach((s, k) => { const d = Math.abs(s - value); if (d < bd) { bd = d; best = k; } });
@@ -3801,7 +3801,7 @@
   }
   function fmtParam(meta, v, long) {
     const idx = stepIndex(meta, v);
-    // Cordons (SPEC §10.9): the value text names the lever ("Internal cordons: Nationwide").
+    // Cordons (SPEC §5): the value text names the lever ("Internal cordons: Nationwide").
     if (meta.labels) return long && meta.key === 'cordons' ? `${meta.label}: ${meta.labels[idx]}` : meta.labels[idx];
     const dec = meta.decimals == null ? 2 : meta.decimals;
     const num = String(+(+v).toFixed(dec));
@@ -3998,9 +3998,9 @@
     }, 250);
   }
 
-  /* ================================================================
+  /* ================
    * 18. Setup drawer
-   * ================================================================ */
+   * ================ */
   // region: patient zero's region, as an index within the country (package 4, Z3 codes); by default the region holding
   // the country's busiest airport (defRegion; the approved fix of item 3), 0 for a one-pool country.
   const setup = { pz: '076', region: 0, strain: {}, month: 3, seed: 1, resp: {} };
@@ -4021,7 +4021,7 @@
       .sort((a, b) => a.c.name.localeCompare(b.c.name));
     sel.innerHTML = opts.map((o) => `<option value="${o.c.key}">${esc(o.c.name)}</option>`).join('');
     sel.addEventListener('change', () => { setup.pz = sel.value; setup.region = defRegion(world.indexOf(setup.pz)); fillRegionSelect(); updateCode(); });
-    // "Start in" (package 4, SPEC §12.7): patient zero's region in a split country; a non-default choice writes a Z3 code.
+    // "Start in" (package 4, SPEC §5.6): patient zero's region in a split country; a non-default choice writes a Z3 code.
     const rs = $('setup-region');
     if (rs) rs.addEventListener('change', () => { setup.region = startRegion(world.indexOf(setup.pz), +rs.value); updateCode(); });
     $('pz-random').addEventListener('click', () => {
@@ -4175,7 +4175,7 @@
     updateCode();
   }
 
-  // Z2 for the default region, Z3 for another region of a split country (package 4, SPEC §12.8; since the fix of item 3
+  // Z2 for the default region, Z3 for another region of a split country (package 4, SPEC §3.6; since the fix of item 3
   // the default is the busiest airport's region, so region 0 can write a Z3 code). A one-pool country passes no region.
   function encodeCode(pz, seed, params, region) {
     const i = world.indexOf(pz), rg = isSplit(i) ? startRegion(i, region) : undefined;
@@ -4257,9 +4257,9 @@
     setupReturn = null;
   }
 
-  /* ================================================================
+  /* ================
    * 19. End card
-   * ================================================================ */
+   * ================ */
   function initEndcard() {
     $('ec-replay').addEventListener('click', () => keepFocus(replay));
     $('ec-replay').title = 'Replay from day 0 with the same seed and starting settings (mid-run changes are not kept)';
@@ -4368,7 +4368,7 @@
     const pzKey = s.patientZero || run.pz, pzI = world.indexOf(pzKey);
     const hold = holdoutOf(s, pzKey), holdI = hold ? world.indexOf(hold.key) : -1;
     const inhab = s.inhabited || world.inhabitedCount, fallen = s.countriesFallen || 0;
-    // The world-falls rule's set: the countries drawn as shapes (realism package 3, SPEC §11.5.8).
+    // The world-falls rule's set: the countries drawn as shapes (realism package 3, SPEC §2.10).
     const fallenRule = s.countriesFallenRule != null ? s.countriesFallenRule : fallen;
     const rc = s.ruleCount || ruleCount(), smallFallen = Math.max(0, fallen - fallenRule);
     const title = endTitle(o);
@@ -4487,17 +4487,20 @@
     sheetClosed(ec, restore, hadFocus);
   }
 
-  /* ================================================================
+  /* ================
    * 20. Odds ("Was it luck?")
-   * ================================================================ */
+   * ================ */
   let oddsTok = 0;
+  // The last finished batch, each future's {outcome, humansLeftFrac} in seed order (read by the smoke test's paired
+  // futures mode through ZedDebug.oddsResults; SPEC §7.7).
+  let oddsRes = null;
 
   function initOdds() {
     $('odds-run').addEventListener('click', runOdds);
     labelOdds();
   }
   // 20 futures on wider screens, 8 on phone; 10 with regions, which roughly double a run's cost, so the batch stays
-  // under 3 s (SPEC §12.7, §12.9). The buttons say which.
+  // under 3 s (SPEC §5.6, §7.7). The buttons say which.
   const oddsTotal = () => (isPhone() ? 8 : (world.nR > 0 ? 10 : 20));
   function labelOdds() {
     const n = oddsTotal(), t = `Run ${n} futures`;
@@ -4541,6 +4544,7 @@
     if (!sim || !run) return;
     const token = ++oddsTok;
     const total = oddsTotal();
+    oddsRes = null;
     const params = Object.assign({}, sim.params);
     const pz = run.pz, base = run.seed >>> 0, sc = run.seedCount || 5, so = seedOpts(run.pz, run.region);
     const res = [];
@@ -4591,6 +4595,7 @@
       if (t && n[t] != null) n[t]++;
       if (r && isFinite(r.humansLeftFrac)) left.push(r.humansLeftFrac);
     }
+    oddsRes = res.map((r) => (r ? { outcome: type(r), humansLeftFrac: r.humansLeftFrac } : null));
     left.sort((a, b) => a - b);
     const med = left.length ? (left.length % 2 ? left[(left.length - 1) / 2] : (left[left.length / 2 - 1] + left[left.length / 2]) / 2) : 0;
     const pct = (k) => Math.round(100 * k / total);
@@ -4604,9 +4609,9 @@
     setDisabled($('odds-run'), false);
   }
 
-  /* ================================================================
+  /* ================
    * 21. Playback loop and transport
-   * ================================================================ */
+   * ================ */
   // rafId: 0 = idle, -1 = inside frame() (kick() is then a no-op), else the pending request.
   // Exactly one chain exists at a time: frame() schedules its successor once, at its end.
   let rafId = 0, lastT = 0;
@@ -4738,9 +4743,9 @@
     onMQ(MQ.phone, queue);
   }
 
-  /* ================================================================
+  /* ================
    * 22. Render pipeline and scrubbing
-   * ================================================================ */
+   * ================ */
   const boardT = throttle(renderBoard, 500);
   const tableT = throttle(renderTable, 500);
   const panelT = throttle(() => renderPanel(false), 250);
@@ -4823,9 +4828,9 @@
     fxRender(performance.now());
   }
 
-  /* ================================================================
+  /* ================
    * 23. Runs: start, replay, demo, hash
-   * ================================================================ */
+   * ================ */
   function startRun(cfg) {
     cancelOdds();
     pause();
@@ -4965,9 +4970,9 @@
     return startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, autoplay: false });
   }
 
-  /* ================================================================
+  /* ================
    * 24. Keyboard shortcuts and help
-   * ================================================================ */
+   * ================ */
   const SHORTCUTS = [
     [['Space'], 'Play or pause'], [['.'], 'Step one day'], [['←', '→'], 'View day −1 / +1 (Shift: ±10)'],
     [['1', '2', '3'], 'Speed'], [['R'], 'Replay (same seed)'], [['N'], 'New seed'], [['/'], 'Find a country'],
@@ -5051,9 +5056,9 @@
     }
   }
 
-  /* ================================================================
+  /* ================
    * 25. Map tools, search, banner, resize
-   * ================================================================ */
+   * ================ */
   function initMapTools() {
     document.querySelectorAll('#region-chips button').forEach((b) => b.addEventListener('click', () => setRegion(b.dataset.region, true)));
     $('btn-metric').addEventListener('click', () => {
@@ -5141,9 +5146,9 @@
     });
   }
 
-  /* ================================================================
-   * 25b. How it works: the guide (realism package 3, SPEC §11.10.2)
-   * ================================================================ */
+  /* ================
+   * 25b. How it works: the guide (realism package 3, SPEC §5.8)
+   * ================ */
   // Formula ranges that are not engine constants. Each is read off one expression in src/sim.js, which must still
   // appear there verbatim (test/build.test.mjs checks it). A package that changes an expression changes its text here
   // in the same change.
@@ -5257,7 +5262,7 @@
   const guideSections = () => GUIDE_SECTIONS_ALL.filter(([id]) => id !== 'guide-regions' || NR > 0);
   // attrs: extra attributes on the section (data-regional on the Regions section).
   const gSec = (id, title, body, attrs) => `<section class="g-sec" id="${id}" aria-labelledby="${id}-h"${attrs || ''}><h3 id="${id}-h" tabindex="-1">${esc(title)}</h3>${body}</section>`;
-  // Sentences that name sub-national regions carry data-regional (SPEC §12.7); empty without regions.
+  // Sentences that name sub-national regions carry data-regional (SPEC §5.3); empty without regions.
   const gReg = (html) => (NR > 0 ? `<span data-regional>${html}</span>` : '');
   const gRule = (title, body) => `<div class="g-rule"><h4>${esc(title)}</h4>${body}</div>`;
   const gSw = (cls) => `<svg class="g-sw" viewBox="0 0 22 12" width="22" height="12" aria-hidden="true" focusable="false"><rect class="${cls}" x="0.5" y="0.5" width="21" height="11"/>${cls === 'area-bitten' ? '<rect class="area-bitten-hatch" x="0.5" y="0.5" width="21" height="11"/>' : ''}</svg>`;
@@ -5275,6 +5280,17 @@
   // "0.60 [0.46, 0.71] (n=85)": a score with its 90% interval and n, two decimals like the baselines; '' without an interval.
   const rhoCI = (r) => (r && typeof r.value === 'number' && Array.isArray(r.ci90) && r.ci90.length === 2
     ? `${rho(r.value)} [${rho(r.ci90[0])}, ${rho(r.ci90[1])}]${typeof r.n === 'number' ? ` (n=${r.n})` : ''}` : '');
+  // A bundled row's result pill: "Pass" or "Fail" (or the harness's own word). Package 5 (SPEC §5.8): a passing row
+  // the harness flags as near its limit gets a second pill, "Near limit", whose title is the margin. The flag is
+  // information only: it never shows on a row that does not pass.
+  const gNear = (r) => !!(r && r.status === 'PASS' && r.near && r.near.warn === true);
+  const gStatus = (r) => (r && r.status
+    ? `<span class="g-status g-status--${r.status === 'PASS' ? 'pass' : 'fail'}">${esc(r.status === 'PASS' ? 'Pass' : r.status === 'FAIL' ? 'Fail' : r.status)}</span>` +
+      (gNear(r) ? ` <span class="g-status g-status--near" title="${esc(r.near.text || '')}">Near limit</span>` : '')
+    : '');
+  // Whether the bundled scores carry near-limit flags at all (scores files before package 5 do not).
+  const gNearFlags = (Z) => !!(Z && Array.isArray(Z.rows) && Z.rows.some((r) => r && Object.prototype.hasOwnProperty.call(r, 'near')));
+  const G_NEAR_RULE = 'Near limit: the check passes, but by less than its margin (0.03 in ρ; one run or one item; 10% of the bound; 15% for run times).';
 
   function guideRealism() {
     const Z = window.ZREALISM || null;
@@ -5284,7 +5300,7 @@
     if (Z.stale) h += '<p class="g-stale" role="note">These scores were measured on an earlier build of the engine or its data.</p>';
     h += '<p>We let a COVID-like strain spread with no government response and compare the order in which the model reaches countries with the order in which real outbreaks reached them. Spearman\'s ρ is 1 when the order matches and 0 when there is no relation. The bracket shows how much the score depends on which countries are in the reference.</p>';
     h += '<p>Two naive rules set the bar: <em>distance</em> (the country nearer the origin reports first) and <em>airport size</em> (the country with the bigger airports reports first).</p>';
-    const status = (r) => (r && r.status ? `<span class="g-status g-status--${r.status === 'PASS' ? 'pass' : 'fail'}">${esc(r.status === 'PASS' ? 'Pass' : r.status === 'FAIL' ? 'Fail' : r.status)}</span>` : '');
+    const status = gStatus;
     const arrival = [['covid.rho', 'COVID-19, mapped countries'], ['covid.full', 'COVID-19, every country'],
       ['h1n1.rho', 'H1N1 2009, mapped countries'], ['h1n1.full', 'H1N1 2009, every country']];
     let tb = '';
@@ -5333,6 +5349,15 @@
       h += `<li><strong>mpox:</strong> ${beats ? 'the model beats both naive rules' : 'the model does not beat both naive rules'} (${rho(mp.value)} against ${rho(mp.rhoDist)} for distance and ${rho(mp.rhoPax)} for airport size).</li>`;
     }
     h += '</ul>';
+    // The survivor check's seeds (package 5, SPEC §7.4): the row's n (72 since the re-base), else the count in its
+    // label (6 before). The world row keeps the first 6 seeds of those runs.
+    const seedsInLabel = (r) => { const m = r ? /(\d+) seeds\b/.exec(String(r.label || '')) : null; return m ? +m[1] : null; };
+    const tailRow = row('tail.brazil'), reBased = !!tailRow && typeof tailRow.n === 'number';
+    const tbN = reBased ? tailRow.n : seedsInLabel(tailRow), twN = seedsInLabel(row('tail.world')) || 6;
+    const tailName = tbN
+      ? `Sprinter from Brazil at the long night, ${tbN} seeds: Brazil's humans left${reBased ? ' (median [range where Brazil fell] · seeds above 5% · modes)' : ''}`
+      : 'Sprinter from Brazil at the long night: Brazil\'s humans left';
+    const worldName = tbN && tbN !== twN ? `The first ${twN} of those runs: the world's humans left` : 'The same runs: the world\'s humans left';
     // Everything else the harness checks, each as label, value and target.
     const other = [
       ['climate.maeAll', 'Monthly temperatures: average error, °C'],
@@ -5340,8 +5365,8 @@
       ['borders.indChn', 'With flights off, an outbreak in India crossing into China overland'],
       ['borders.usLand', 'US land arrivals from Mexico against Canada (measured crossings, by construction)'],
       ['flights.bitten1000', 'Passengers who land still only bitten after a medium-haul flight'],
-      ['tail.brazil', 'Sprinter from Brazil at the long night: Brazil\'s humans left'],
-      ['tail.world', 'The same runs: the world\'s humans left'],
+      ['tail.brazil', tailName],
+      ['tail.world', worldName],
       ['personalities.shambler', 'Shambler: share of runs fallen / contained / survived · fall day · mapped countries reached · humans left, all runs · runs not contained (medians)'],
       ['personalities.sprinter', 'Sprinter: the same'], ['personalities.lurker', 'Lurker: the same'], ['personalities.revenant', 'Revenant: the same'],
       ['demo.end', 'The demo outbreak'],
@@ -5354,11 +5379,12 @@
       tb += `<tr data-row="${esc(id)}"><th scope="row" title="${esc(r.label || '')}">${esc(name)}</th><td>${esc(dispText(r.display))}</td><td>${esc(r.target || 'report')}</td><td>${status(r)}</td></tr>`;
     }
     h += gTable('g-other', 'Other checks', '<th scope="col">Check</th><th scope="col">Value</th><th scope="col">Target</th><th scope="col"><span class="sr-only">Result</span></th>', tb);
+    if (gNearFlags(Z)) h += `<p class="g-small g-near-rule">${esc(G_NEAR_RULE)}</p>`;
     h += `<p class="g-small">Scores from <code>${esc(Z.source || 'tools/realism-v5.json')}</code>, measured on engine version ${esc(Z.zsimVersion || '?')}.</p>`;
     return h;
   }
 
-  // The split rule (SPEC §12.2.1; it lives in tools/regions/build.py, not in the engine). The smoke test checks it
+  // The split rule (SPEC §2.2.6; it lives in tools/regions/build.py, not in the engine). The smoke test checks it
   // against the world: a mapped, inhabited country is split exactly when it meets it.
   const SPLIT_RULE = Object.freeze({ areaKm2: 1e6, minPop: 1e6, pop: 8e7 });
   // A bundled harness score in running text: <span class="zr" data-zr="{row id}" data-zk="{field}">, so the smoke test
@@ -5381,7 +5407,7 @@
     return `<span class="zr" data-zr="${esc(id)}" data-zk="${esc(field || 'value')}" data-digits="${digits}"${scale !== 1 ? ` data-scale="${scale}"` : ''}>${esc(zrFmt(v == null ? null : v * scale, digits))}</span>`;
   };
 
-  // The Regions section (package 4, SPEC §12.7): read from the engine (the world, the REG_* constants) and from the
+  // The Regions section (package 4, SPEC §5.8): read from the engine (the world, the REG_* constants) and from the
   // bundled scores. Timing is told as a step ("takes a median N days longer"), never as a pooled slope per tenfold area;
   // the holdout is set by the walking speed, calibrated, not measured.
   // "A, B and C"; and a capitalised first letter ("The United States ...").
@@ -5408,7 +5434,7 @@
     // The internal road rate is LAND_E × REG_OPEN_E × the people near the boundary: the rate of an open border (CLASS_OPEN)
     // when the two multipliers are equal, as shipped.
     const openSame = +KC.REG_OPEN_E === +KC.CLASS_OPEN;
-    // An engine with the approved fixes of items 3 and 4 (SPEC §12.17) exposes ZSim.defaultRegion; on one without them (the
+    // An engine with the approved fixes of items 3 and 4 (SPEC Appendix A3) exposes ZSim.defaultRegion; on one without them (the
     // package-4 engine before the fixes) patient zero starts in region 0 and arrivals do not follow the route's airport.
     const airFix = typeof ZSim.defaultRegion === 'function';
     h += '<ul class="g-list">' +
@@ -5419,7 +5445,7 @@
         ? `<li><strong>Abroad.</strong> International routes and volumes are the country's own, as before. A flight takes off from the region holding its departure airport and lands in the region holding its arrival airport${+KC.REG_AIR_IN_MIX > 0 ? ` (${R('REG_AIR_IN_MIX', 'pct')} of arrivals are spread over the country by population instead)` : ''}, so a country's first cases appear around the airport they flew into. ${R('REG_AIR_MIX', 'pct')} of a country's air travellers come from anywhere in it, in proportion to its people, so a region without an airport still sends travellers abroad through another region's airport. Land crossings use the regions along that border, and boats the region of their port. On the map a flight's arc ends at its airport, or at the dot of the region holding it while the country's dots show.</li></ul>`
         : `<li><strong>Abroad.</strong> International routes and volumes are the country's own, as before. Departures are weighted toward regions with airports, border regions and ports (${R('REG_AIR_MIX', 'pct')} of air travellers leave from anywhere, in proportion to its people); arrivals land in them. Land crossings use the regions along that border, and boats the region of their port.</li></ul>`);
     h += `<p>A region is <em>overrun</em> once fewer than ${R('REG_OVERRUN', 'pct')} of its people are in the open, and <em>falls</em> below ${R('FALL_FRAC', 'pct')}. A country falls on its totals, so a region holding more than ${R('FALL_FRAC', 'pct')} of the country's people in the open keeps it standing.</p>`;
-    // Where it starts (the approved fix of item 3, SPEC §12.17): the default region of China and of the United States, the
+    // Where it starts (the approved fix of item 3, SPEC Appendix A3): the default region of China and of the United States, the
     // region holding the busiest airport (live, from the engine), and how much the share of contained runs moves there
     // with regions (regions.origins, from the bundled scores: quoted only when they were measured from that region).
     const pzNote = (iso) => {
@@ -5459,7 +5485,7 @@
       h += '<p>The region scores are not bundled with this build.</p>';
       return h;
     }
-    // Timing (decision D1, option (a), SPEC §12.5.3): the added delay (a step), over the split countries that lose half
+    // Timing (decision D1, option (a), SPEC Appendix A1): the added delay (a step), over the split countries that lose half
     // their people both ways, is what regions claim; then, plainly, that it does not grow with area and that the target
     // pre-registered for that growth failed, with its values (from the bundled scores, never typed in).
     const stepOn = zrRow('regions.timingStepOn'), stepOff = zrRow('regions.timingStepOff');
@@ -5498,7 +5524,7 @@
       (leftTxt ? ` ${esc(capFirst(leftTxt))} never count: none of their regions is overrun, or they never lose half their people.` : '') +
       ` This is set by the walking speed (${R('REG_WALK_KMD')} km a day), which is calibrated, not measured. ` +
       `Alemi et al. found remote areas of the United States holding out; in this model the United States shows ${usPart(usOn, 'usa.on.median', 'on')}, and ${usPart(usOff, 'usa.off.median', 'off')}.</p>`;
-    const status = (r) => (r && r.status ? `<span class="g-status g-status--${r.status === 'PASS' ? 'pass' : 'fail'}">${esc(r.status === 'PASS' ? 'Pass' : r.status === 'FAIL' ? 'Fail' : r.status)}</span>` : '');
+    const status = gStatus;
     const rows = [
       ['regions.timingStepOn', 'Losing half the people: days regions add, responses on (median [90% interval])'],
       ['regions.timingStepOff', 'The same, responses off'],
@@ -5751,15 +5777,17 @@
   }
   const guideOpen = () => !!$('guide') && !$('guide').hidden;
 
-  /* ================================================================
+  /* ================
    * 26. Debug hook (automated tests)
-   * ================================================================ */
+   * ================ */
   function exposeDebug() {
     window.ZedDebug = {
       get sim() { return sim; },
       get viewDay() { return viewDay(); },
       get world() { return world; },
       get timelineMax() { return tl.xMax; },
+      // The last finished "Was it luck?" batch: each future's outcome and humans left, in seed order (or null).
+      get oddsResults() { return oddsRes ? oddsRes.map((r) => (r ? Object.assign({}, r) : null)) : null; },
       setSpeed(n) { setSpeed(n, false); },
       play() { play(); },
       pause() { pause(); },
@@ -5827,9 +5855,9 @@
     };
   }
 
-  /* ================================================================
+  /* ================
    * 27. Init (SPEC §6)
-   * ================================================================ */
+   * ================ */
   function init() {
     world = ZSim.createWorld(ZDATA);
     N = world.n;
@@ -5838,7 +5866,7 @@
     pop0 = Float64Array.from(world.countries, (c, i) => (world.inhabited[i] ? +c.pop || 0 : 0));
     pointCount = 0;
     for (let i = 0; i < N; i++) if (world.inhabited[i] && isPoint(i)) pointCount++;
-    // Counts written into the page (SPEC §11.5.8): the standfirst and the help's airport count.
+    // Counts written into the page (SPEC §5.6): the standfirst and the help's airport count.
     setText($('standfirst-n'), String(world.inhabitedCount));
     setText($('about-airports'), String(world.airports.length));
     gunsMax = Math.max(1, ...world.countries.map((c, i) => (world.inhabited[i] ? +c.gunsPer100 || 0 : 0)));

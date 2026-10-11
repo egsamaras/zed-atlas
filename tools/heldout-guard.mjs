@@ -1,4 +1,4 @@
-// tools/heldout-guard.mjs: a `node --import` preload that makes the held-out data unreadable (SPEC §11.2.1, §11.8).
+// tools/heldout-guard.mjs: a `node --import` preload that makes the held-out data unreadable (SPEC §7.5).
 //
 //   node --import ./tools/heldout-guard.mjs tools/calibrate.mjs --quick
 //

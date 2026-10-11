@@ -16,7 +16,7 @@
 //  2. Cities: every GeoNames place except sections, historical, abandoned and destroyed places
 //     (PPLX/PPLH/PPLQ/PPLW, which double count or no longer exist). ISO2 -> ISO3 -> our key.
 //     French Guiana is folded into France (the 110m map draws it as part of France). Since realism
-//     package 3 (SPEC §11.5.6) Hong Kong, Macao, Singapore, Bahrain and the other small countries
+//     package 3 (SPEC §4.4) Hong Kong, Macao, Singapore, Bahrain and the other small countries
 //     drawn as dots (rows with point: true) have keys of their own, so their places count for them.
 //     Split by location: Cyprus north of the Green Line -> N. Cyprus; Somalia north of 8N and west
 //     of the old British/Italian Somaliland line (8N 48E to 11.5N 49E) -> Somaliland.

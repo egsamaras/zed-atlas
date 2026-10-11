@@ -1,14 +1,20 @@
 // Cheap structural checks for the realism harness (tools/realism.mjs). The full harness run is `npm run realism`.
-// Package 3 adds D-6 (held-out hygiene), D-7 (references) and D-8 (harness) of SPEC §11.11; package 4 adds H-1 to H-7 of
-// SPEC §12.10 (H-1 in D-6b, H-4 in D-8e, H-5 in D-6c). The tests that touch the held-out rows assert structure and
-// agreement only and never print a held-out value (SPEC §11.2.1); the computations they make are logged in the
-// references' exposure log ("Test suite (npm test)").
-import { test } from "node:test";
+// Package 3 adds D-6 (held-out hygiene), D-7 (references) and D-8 (harness) of SPEC §7.1; package 4 adds H-1 to H-7 of
+// SPEC §7.1 (H-1 in D-6b, H-4 in D-8e, H-5 in D-6c); package 5 adds H-9 (the near-limit rule, SPEC §7.1, and the
+// 72-seed shape of tail.brazil, §7.4) and H-10 (tools/baseline-v7/, SPEC-HISTORY §13.6.1). The tests that touch the held-out rows
+// assert structure and agreement only and never print a held-out value (SPEC §7.5); the computations they make are
+// logged in the references' exposure log ("Test suite (npm test)").
+//
+// The two long child runs (D-6b's default-list run under the guard, H-9's 2-seed default run) start when the file
+// loads, when their test is selected (--test-name-pattern / --test-skip-pattern), so they overlap with the in-process
+// tests instead of adding to the file's time; each test awaits its own run (starting it then if it was not started).
+// An `after` hook kills any child still running and removes D-6b's scratch folder.
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
@@ -16,7 +22,9 @@ import { runRealism, loadReferences, loadBts, btsRatio, compareResults, formatTa
   METRICS, HELD_OUT_METRICS, ALL_METRICS, BASELINE, BASELINE_V3, BASELINE_V4, BASELINE_V5, BASELINE_V6, bootstrapRho, bootstrapDelta, mulberry32,
   quantile, arrivalSet, scoreArrival, loadHeldOut, dataHashes, loadEngine, metricList, passCount, runLadder, EPI_STRAIN,
   DATA_FILES, ORIGIN_UNITS, TIMING_TARGET, SPLIT_RULE, LADDER_STAGES, REGIONS_FILE, timingStats, holdoutStats, holdoutOne,
-  theilSen, olsSlope, olsSplit, bootstrapStat, countryValue, splitInfo, originRegion, context } from "../tools/realism.mjs";
+  theilSen, olsSlope, olsSplit, bootstrapStat, countryValue, splitInfo, originRegion, context, BASELINE_V7, NEAR_KIND, NEAR_THRESHOLD,
+  NEAR_EXEMPT, nearOf, nearMargin, applyNear, declareChecks, shareBound, nearRows, TAIL_SEEDS, survivorMode, survivorStats,
+  SURVIVOR_MODES } from "../tools/realism.mjs";
 import { foldDates, SARS_TABLE, MPOX_ENDEMIC } from "../tools/heldout-refs.mjs";
 
 const root = resolve(fileURLToPath(import.meta.url), "../..");
@@ -49,7 +57,7 @@ test("reference files load, carry provenance and cover enough countries", () => 
   for (const k of ["RUS", "CAN"]) assert.ok(c.countries[k].annual > 0, `${k} population-weighted annual mean is above 0 °C`);
 });
 
-// Builder B's file (SPEC §10.12, B → H); this test fails until it lands.
+// Builder B's file (SPEC-HISTORY §10.12, B → H); this test fails until it lands.
 test("the BTS border-crossing reference loads, names its source and licence, and gives a 2024 ratio of 3.9-4.0", () => {
   const bts = loadBts();
   assert.ok(bts, "data/reference/bts-border-crossings.json is missing or not JSON");
@@ -187,7 +195,7 @@ test("the CLI accepts --baseline-v3 and --only with the package-2 metrics", () =
   assert.match(bad.stderr, /unknown metric tails/);
 });
 
-// ------------------------------------------------------------------ package 3 (SPEC §11.11, D-6 to D-8)
+// ------------------------------------------------------------------ package 3 (SPEC §7.1, D-6 to D-8)
 const REF = (f) => JSON.parse(readFileSync(resolve(root, "data/reference", f), "utf8"));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const canon = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
@@ -197,11 +205,11 @@ const V4_DATES_SHA = { covid: "6e09eac87974c4b5dd807f38ef7db0442e375b9e40b9759a7
 const SMALL = ["AND", "ATG", "BHR", "BRB", "CPV", "COM", "DMA", "KIR", "GRD", "HKG", "LIE", "MAC", "MDV", "MLT", "MUS", "MCO", "FSM",
   "MHL", "KNA", "LCA", "VCT", "SMR", "STP", "SYC", "SGP", "TON", "WSM"];
 const GUARD = ["--import", "./tools/heldout-guard.mjs"];
-// The package-4 row ids (SPEC §12.5.2-§12.5.5, §12.15), and the 34 rows with a target (SPEC §12.5.5).
+// The package-4 row ids (SPEC §7.4, SPEC-HISTORY §12.15), and the 34 rows with a target (SPEC §7.4).
 const REGION_ROWS = ["regions.timingOff", "regions.timingOn", "regions.timingStepOff", "regions.timingStepOn", "regions.timingPooledOff",
   "regions.timingPooledOn", "regions.timingDetail", "regions.holdout", "regions.holdoutDetail", "regions.world", "regions.data",
   "waves.split", "perf.futures"];
-// The timing pair that carries the target follows decision D1 (TIMING_TARGET, SPEC §12.5.3): "step" since 2026-10-09.
+// The timing pair that carries the target follows decision D1 (TIMING_TARGET, SPEC Appendix A1): "step" since 2026-10-09.
 // targetRows(t) gives the list for a given setting, so a result file written under the other setting (tools/regions-v5.json,
 // written while TIMING_TARGET was still "slope") is checked against the setting it records (metrics.regions.timingTarget).
 const targetRows = (t) => ["covid.rho", "covid.full", "h1n1.rho", "h1n1.full", "climate.annualRUS", "climate.annualCAN", "borders.korPrk",
@@ -211,13 +219,34 @@ const targetRows = (t) => ["covid.rho", "covid.full", "h1n1.rho", "h1n1.full", "
   t === "step" ? "regions.timingStepOff" : "regions.timingOff", t === "step" ? "regions.timingStepOn" : "regions.timingOn",
   "regions.holdout", "regions.data", "perf.futures"];
 const TARGET_ROWS = targetRows(TIMING_TARGET);
+// Child processes still running are killed by the `after` hook below (none is left behind).
+const children = new Set(), scratch = new Set();
 const runNode = (args) => new Promise((done) => {
   const p = spawn(process.execPath, args, { cwd: root });
+  children.add(p);
   let out = "", err = "";
   p.stdout.on("data", (d) => { out += d; });
   p.stderr.on("data", (d) => { err += d; });
-  p.on("close", (code) => done({ code, out, err }));
+  p.on("close", (code) => { children.delete(p); done({ code, out, err }); });
 });
+after(() => {
+  for (const p of children) p.kill();
+  for (const d of scratch) rmSync(d, { recursive: true, force: true });
+});
+// Whether a top-level test with this title runs under the file's --test-name-pattern / --test-skip-pattern (a long
+// child run starts at load only for a selected test; any mistake here only costs the overlap, not correctness).
+const patterns = (flag) => {
+  const out = [], a = process.execArgv;
+  for (let k = 0; k < a.length; k++) {
+    if (a[k].startsWith(`${flag}=`)) out.push(a[k].slice(flag.length + 1));
+    else if (a[k] === flag && k + 1 < a.length) out.push(a[++k]);
+  }
+  return out.map((p) => { const m = /^\/(.*)\/([a-z]*)$/.exec(p); return m ? new RegExp(m[1], m[2]) : new RegExp(p); });
+};
+const selected = (title) => {
+  const want = patterns("--test-name-pattern"), skip = patterns("--test-skip-pattern");
+  return (!want.length || want.some((r) => r.test(title))) && !skip.some((r) => r.test(title));
+};
 const q7 = (sorted, p) => { const h = (sorted.length - 1) * p, lo = Math.floor(h), hi = Math.ceil(h); return sorted[lo] + (h - lo) * (sorted[hi] - sorted[lo]); };
 
 test("D-6a held-out rows are not in the default metric list; the CLI takes --heldout, --ladder, --baseline-v4", () => {
@@ -234,12 +263,12 @@ test("D-6a held-out rows are not in the default metric list; the CLI takes --hel
   assert.equal(o.heldout, true);
   assert.deepEqual(o.only, ["covid", "heldout"]);
   assert.equal(parseArgs(["--ladder"]).ladder, true);
-  // the engine as published after package 3, frozen for the next package (SPEC §11.13)
+  // the engine as published after package 3, frozen for the next package (SPEC-HISTORY §11.13)
   const v5 = parseArgs(["--baseline-v5"]);
   assert.equal(v5.engine, resolve(root, "tools/baseline-v5/sim.js"));
   assert.equal(v5.zdata, resolve(root, "tools/baseline-v5/zdata.json"));
   assert.ok(existsSync(v5.engine) && existsSync(v5.zdata), "tools/baseline-v5/ holds sim.js and zdata.json");
-  // the engine as published after package 4 (SPEC §12.11 step 9)
+  // the engine as published after package 4 (SPEC-HISTORY §12.11 step 9)
   const v6 = parseArgs(["--baseline-v6"]);
   assert.equal(v6.engine, resolve(root, BASELINE_V6.engine));
   assert.equal(v6.zdata, resolve(root, BASELINE_V6.zdata));
@@ -247,37 +276,39 @@ test("D-6a held-out rows are not in the default metric list; the CLI takes --hel
   assert.deepEqual(parseArgs(["--compare", "a.json", "b.json", "--heldout"]).compare, ["a.json", "b.json"]);
 });
 
-test("D-6b / H-1 the guard: tuning tools run without reading a held-out file; a held-out run under it fails", async () => {
+const D6B = "D-6b / H-1 the guard: tuning tools run without reading a held-out file; a held-out run under it fails";
+// The guard check's four child runs (the default-list run takes the longest: it includes the 72 tail runs, SPEC §7.4).
+let d6b = null;
+const startD6b = () => (d6b ||= (() => {
   const tmp = mkdtempSync(join(tmpdir(), "zed-d6-")), json = join(tmp, "default.json");
-  try {
-    const calQuick = /--quick/.test(readFileSync(resolve(root, "tools/calibrate.mjs"), "utf8"));
-    // The default-list run (1 seed, SPEC §12.10 H-1, `regions` included) is both the guard check and the default run
-    // whose JSON must hold no held-out row.
-    assert.ok(METRICS.includes("regions"), "METRICS contains regions");
-    const [pick, def, ctl, cal] = await Promise.all([
-      runNode([...GUARD, "tools/pick-demo.mjs", "3"]),
-      runNode([...GUARD, "tools/realism.mjs", "--seeds", "1", "--json", json]),
-      runNode([...GUARD, "tools/realism.mjs", "--only", "heldout", "--seeds", "1"]),
-      calQuick ? runNode([...GUARD, "tools/calibrate.mjs", "--quick"]) : Promise.resolve(null),
-    ]);
-    assert.equal(pick.code, 0, `pick-demo 3 under the guard: ${pick.err.slice(-600)}`);
-    assert.equal(def.code, 0, `realism (default list) under the guard: ${def.err.slice(-600)}`);
-    if (cal) assert.equal(cal.code, 0, `calibrate --quick under the guard: ${cal.err.slice(-600)}`);
-    else console.log("# tools/calibrate.mjs has no --quick yet (Builder E): its guard check is skipped");
-    // the control: the held-out rows cannot be computed under the guard (its output is never printed)
-    assert.notEqual(ctl.code, 0, "realism --only heldout must fail under the guard");
-    assert.match(ctl.err, /heldout-guard/);
-    const j = JSON.parse(readFileSync(json, "utf8"));
-    assert.equal(j.options.heldout, false);
-    assert.ok(!j.rows.some((r) => r.id.startsWith("heldout.") || r.heldOut), "a default run has no held-out row");
-    assert.deepEqual(j.options.only, [...METRICS]);
-    for (const id of REGION_ROWS) assert.ok(j.rows.some((r) => r.id === id), `default run has ${id}`);
-    assert.match(j.engine.simSha256, /^[0-9a-f]{64}$/);
-    assert.match(j.engine.zdataSha256, /^[0-9a-f]{64}$/);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
-});
+  scratch.add(tmp);
+  const calQuick = /--quick/.test(readFileSync(resolve(root, "tools/calibrate.mjs"), "utf8"));
+  // The default-list run (1 seed, SPEC §7.1 H-1, `regions` included) is both the guard check and the default run
+  // whose JSON must hold no held-out row.
+  const runs = Promise.all([
+    runNode([...GUARD, "tools/pick-demo.mjs", "3"]),
+    runNode([...GUARD, "tools/realism.mjs", "--seeds", "1", "--json", json]),
+    runNode([...GUARD, "tools/realism.mjs", "--only", "heldout", "--seeds", "1"]),
+    calQuick ? runNode([...GUARD, "tools/calibrate.mjs", "--quick"]) : Promise.resolve(null),
+  ]);
+  return { tmp, json, calQuick, runs };
+})());
+if (selected(D6B)) startD6b();
+
+// H-9's 2-seed default run (SPEC §7.1 item 2), in a child under the guard: the rows as the harness writes them (near
+// pass on), and the same metrics' rows rebuilt with the near pass off (rowsOf on the run's `_raw` metrics), so the
+// statuses are compared on one computation (two runs would differ in the perf rows' timings).
+const H9 = "H-9 near-limit warnings (SPEC §7.4): the rule by kind, never a status change, reproducible from the JSON, the fixed mapping; tail.brazil's 72-seed shape";
+const H9_SCRIPT = `
+import { runRealism, rowsOf, passCount } from ${JSON.stringify(pathToFileURL(resolve(root, "tools/realism.mjs")).href)};
+const res = await runRealism({ seeds: 2 });
+const off = rowsOf(res._raw.want, res._raw.metrics, { near: false });
+process.stdout.write(JSON.stringify({ options: res.options, warnings: res.warnings, rows: res.rows, countOn: passCount(res.rows),
+  countOff: passCount(off), off: off.map((r) => ({ id: r.id, status: r.status, checks: "checks" in r, near: "near" in r })) }));
+`;
+let h9 = null;
+const startH9 = () => (h9 ||= runNode([...GUARD, "--input-type=module", "-e", H9_SCRIPT]));
+if (selected(H9)) startH9();
 
 test("D-6f the guard resolves paths and blocks the stored held-out rows: '..' paths, links, the harness outputs, the page", () => {
   const tmp = mkdtempSync(join(tmpdir(), "zed-d6f-"));
@@ -315,14 +346,14 @@ test("D-6c / H-5 both held-out references carry heldOut and an exposure log nami
       assert.ok(Array.isArray(e.configs) && e.configs.every((c) => typeof c === "string"), `${name}: ${e.stage} configs`);
       assert.ok(Array.isArray(e.files) && e.files.every((c) => typeof c === "string"), `${name}: ${e.stage} files`);
     }
-    // SPEC §12.6.6: the design stage's one text search over a held-out file, and the origin rule, logged before step 1
+    // SPEC-HISTORY §12.6.6: the design stage's one text search over a held-out file, and the origin rule, logged before step 1
     const design = r.exposures.find((e) => e.stage === "package-4 design");
     assert.ok(design && design.files.includes("tools/realism-v5.json") && /no held-out value was seen/.test(design.note), `${name}: package-4 design entry`);
     const k = r.exposures.findIndex((e) => e.stage === ORIGIN_STAGE);
     assert.ok(k >= 0, `${name}: the origin-rule entry`);
     assert.match(r.exposures[k].note, /CHN-1180/);
     assert.match(r.exposures[k].note, /Nigeria variant in region 0/);
-    // SPEC §12.6.5: the first held-out measurement on the package-4 engine (tools/realism-v6.json and the three-stage
+    // SPEC §7.5: the first held-out measurement on the package-4 engine (tools/realism-v6.json and the three-stage
     // ladder) is logged after the origin rule, once those files exist
     const later = r.exposures.slice(k + 1).flatMap((e) => e.files);
     if (existsSync(resolve(root, "tools/realism-v6.json"))) assert.ok(later.includes("tools/realism-v6.json"), `${name}: tools/realism-v6.json is not logged after the origin rule`);
@@ -344,16 +375,16 @@ test("D-6c / H-5 both held-out references carry heldOut and an exposure log nami
 
 test("D-6d data frozen before the held-out measurement: tools/heldout-ladder.json's hashes equal the current files'", (t) => {
   const p = resolve(root, "tools/heldout-ladder.json");
-  if (!existsSync(p)) { t.skip("no tools/heldout-ladder.json yet (written at SPEC §12.11 step 6)"); return; }
+  if (!existsSync(p)) { t.skip("no tools/heldout-ladder.json yet (written at SPEC-HISTORY §12.11 step 6)"); return; }
   const lad = JSON.parse(readFileSync(p, "utf8")), now = dataHashes(root);
-  // The package-3 ladder (version 1) predates data/regions.json; the package-4 ladder (SPEC §12.5.6) freezes it too.
+  // The package-3 ladder (version 1) predates data/regions.json; the package-4 ladder (SPEC §7.5) freezes it too.
   const want = lad.version >= 2 ? [...DATA_FILES] : DATA_FILES.filter((f) => f !== REGIONS_FILE);
   assert.deepEqual(Object.keys(lad.frozen.files).sort(), want.sort());
   for (const f of want) {
-    assert.equal(now[f], lad.frozen.files[f], `${f} changed after the held-out measurement: repeat SPEC §12.11 steps 6 and 8 ` +
+    assert.equal(now[f], lad.frozen.files[f], `${f} changed after the held-out measurement: repeat SPEC-HISTORY §12.11 steps 6 and 8 ` +
       "(tools/realism-v6.json, tools/heldout-ladder.json, the README results) and log the exposure in both held-out references");
   }
-  if (lad.version < 2) console.log("# tools/heldout-ladder.json is the package-3 ladder: data/regions.json is frozen by the package-4 ladder (SPEC §12.11 step 6)");
+  if (lad.version < 2) console.log("# tools/heldout-ladder.json is the package-3 ladder: data/regions.json is frozen by the package-4 ladder (SPEC-HISTORY §12.11 step 6)");
 });
 
 test("D-6e a --heldout run labels its held-out rows: heldOut, no target, no status, outside the pass count", async () => {
@@ -576,7 +607,7 @@ test("D-8f --baseline-v4 --only heldout returns the six rows, with the Hong Kong
   assert.deepEqual(["sarsMap", "mpoxMap", "mpoxNGA"].map((id) => byId.get(`heldout.${id}`).n), [25, 85, 86]);
 });
 
-// ------------------------------------------------------------------ package 4 (SPEC §12.10, H-2, H-3, H-6, H-7)
+// ------------------------------------------------------------------ package 4 (SPEC §7.1, H-2, H-3, H-6, H-7)
 test("H-2 the instrument statistics against hand computations: median of 5, censoring, Δ, Theil–Sen, step, OLS, holdout", () => {
   // a country's value: the 3rd smallest of 5; 731 = censored
   assert.equal(countryValue([5, 1, 4, 2, 3]), 3);
@@ -685,7 +716,7 @@ test("H-3 --baseline-v5: the pooled rows compute (OLS 8.0 and 9.4), the paired, 
   }
   const c = passCount(res.rows);
   assert.deepEqual([c.withTarget, c.na, c.pass + c.fail + c.warn], [4, 4, 0], "the targeted region rows are n/a on v5");
-  // pooled: the judge's v5 values (SPEC §12.0: 8.0 off, 9.4 on), and the row values are timingStats on the stored runs
+  // pooled: the judge's v5 values (SPEC-HISTORY §12.0: 8.0 off, 9.4 on), and the row values are timingStats on the stored runs
   const off = byId.get("regions.timingPooledOff"), on = byId.get("regions.timingPooledOn");
   assert.ok(Math.abs(off.value - 8.0) < 0.05 && Math.abs(on.value - 9.4) < 0.05, `${off.value} ${on.value}`);
   assert.equal(off.status, null);
@@ -708,13 +739,13 @@ test("H-3 --baseline-v5: the pooled rows compute (OLS 8.0 and 9.4), the paired, 
   // H-7: TIMING_TARGET selects the targeted pair
   // (decision D1 recorded 2026-10-09: option (a), "step"; the slope rows report the pre-registered target and its result)
   const slope = TIMING_TARGET === "slope";
-  assert.equal(TIMING_TARGET, "step", "decision D1 (SPEC §12.5.3) is option (a)");
+  assert.equal(TIMING_TARGET, "step", "decision D1 (SPEC Appendix A1) is option (a)");
   for (const id of ["timingOff", "timingOn"]) {
     assert.equal(byId.get(`regions.${id}`).target, slope ? "≥ 15 d per tenfold area" : "report (pre-registered target ≥ 15 d per tenfold area)", "n/a on v5");
     assert.equal(byId.get(`regions.${id}`).status, slope ? "n/a" : null);
   }
   for (const id of ["timingStepOff", "timingStepOn"]) assert.equal(byId.get(`regions.${id}`).target, slope ? "report" : "≥ 15 days");
-  // the split rule names the 37 countries of SPEC §12.2.1 on the v5 data
+  // the split rule names the 37 countries of SPEC §2.2.6 on the v5 data
   const v5 = await loadEngine({ ...BASELINE_V5 }), si = splitInfo(v5.world);
   const names = v5.world.countries.filter((_, i) => si.split[i]).map((x) => x.iso3).sort();
   assert.deepEqual(names, ["AGO", "ARG", "AUS", "BGD", "BOL", "BRA", "CAN", "CHN", "COD", "COL", "DEU", "DZA", "EGY", "ETH", "IDN", "IND",
@@ -744,7 +775,7 @@ test("H-6 tools/regions-v5.json: every default row, no held-out row, the baselin
   assert.match(r.stdout, /^read/);
 });
 
-test("H-8 tools/baseline-v6/ is the engine and ZDATA that tools/realism-v6.json and the ladder measured (SPEC §12.11 step 9)", async () => {
+test("H-8 tools/baseline-v6/ is the engine and ZDATA that tools/realism-v6.json and the ladder measured (SPEC-HISTORY §12.11 step 9)", async () => {
   const j = JSON.parse(readFileSync(resolve(root, "tools/realism-v6.json"), "utf8")).engine;
   assert.equal(sha(readFileSync(resolve(root, BASELINE_V6.engine))), j.simSha256, "tools/baseline-v6/sim.js");
   const { zdataHash } = await import("../tools/zdata.mjs");
@@ -777,7 +808,7 @@ test("H-7 the origin rule: ORIGIN_UNITS, resolution through data/regions.json an
   // on an engine without regions every origin seeds the country
   const v5 = context(await loadEngine({ ...BASELINE_V5 }));
   assert.equal(originRegion(v5, "CHN", ORIGIN_UNITS.covid).r, -1);
-  // the current engine and data, once they have regions (SPEC §12.11 steps 2-3)
+  // the current engine and data, once they have regions (SPEC-HISTORY §12.11 steps 2-3)
   const eng = await loadEngine({});
   const dataP = resolve(root, REGIONS_FILE);
   if (!(eng.world.nR > 0) || !existsSync(dataP)) { t.diagnostic("the current engine has no regions yet: the real-data origin check is skipped"); return; }
@@ -799,4 +830,219 @@ test("H-7 the origin rule: ORIGIN_UNITS, resolution through data/regions.json an
   assert.equal(og.status, `the region holding ${ORIGIN_UNITS.h1n1}`);
   const off = await runRealism({ seeds: 1, only: ["h1n1"], instrumentExtra: { regions: false } });
   assert.equal(off.instrumentOrigins.find((x) => x.unit === ORIGIN_UNITS.h1n1).status, "regions off");
+});
+
+// D-6b and H-9 come last: their child runs started when the file loaded, so the in-process tests above overlap with them.
+test(D6B, async () => {
+  const { tmp, json, runs } = startD6b();
+  try {
+    assert.ok(METRICS.includes("regions"), "METRICS contains regions");
+    const [pick, def, ctl, cal] = await runs;
+    assert.equal(pick.code, 0, `pick-demo 3 under the guard: ${pick.err.slice(-600)}`);
+    assert.equal(def.code, 0, `realism (default list) under the guard: ${def.err.slice(-600)}`);
+    if (cal) assert.equal(cal.code, 0, `calibrate --quick under the guard: ${cal.err.slice(-600)}`);
+    else console.log("# tools/calibrate.mjs has no --quick yet (Builder E): its guard check is skipped");
+    // the control: the held-out rows cannot be computed under the guard (its output is never printed)
+    assert.notEqual(ctl.code, 0, "realism --only heldout must fail under the guard");
+    assert.match(ctl.err, /heldout-guard/);
+    const j = JSON.parse(readFileSync(json, "utf8"));
+    assert.equal(j.options.heldout, false);
+    assert.ok(!j.rows.some((r) => r.id.startsWith("heldout.") || r.heldOut), "a default run has no held-out row");
+    assert.deepEqual(j.options.only, [...METRICS]);
+    for (const id of REGION_ROWS) assert.ok(j.rows.some((r) => r.id === id), `default run has ${id}`);
+    assert.match(j.engine.simSha256, /^[0-9a-f]{64}$/);
+    assert.match(j.engine.zdataSha256, /^[0-9a-f]{64}$/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// ------------------------------------------------------------------ package 5 (SPEC §7.4, SPEC-HISTORY §13.6.1: H-9, H-10)
+// The fixed mapping and the frozen exempt list (SPEC §7.4), pinned here: changing either changes this test.
+const KIND_OF_TYPE = { rho: "rho", count: "count", real: "continuous", ms: "perf" };
+const EXEMPT_IDS = ["climate.annualRUS", "climate.annualCAN", "borders.usLand", "denial.flag", "micro.rule", "regions.data"];
+const TAIL_TARGET = "median 1%–5%, every seed ≥ 1%, every seed where Brazil fell ≤ 10%";
+// tail.brazil's 72-seed shape (SPEC §7.4), on a row as the harness writes it.
+function tailShape(r) {
+  assert.ok(r, "tail.brazil");
+  assert.equal(TAIL_SEEDS, 72);
+  assert.equal(r.n, 72);
+  assert.match(r.label, /^Sprinter BRA, day 730 \(long night, 72 seeds\): Brazil humans left, median \[range where Brazil fell\] · seeds above 5% · modes$/);
+  assert.equal(r.target, TAIL_TARGET);
+  assert.ok(Array.isArray(r.perSeed) && r.perSeed.length === 72 && r.perSeed.every((x) => Number.isFinite(x) && x >= 0 && x <= 1), "perSeed: 72 fractions");
+  assert.ok(r.perSeed.every((x) => Math.round(x * 1e7) / 1e7 === x), "perSeed rounded to 7 decimals");
+  assert.ok(Array.isArray(r.perSeedMode) && r.perSeedMode.length === 72 && r.perSeedMode.every((m) => SURVIVOR_MODES.includes(m)), "perSeedMode");
+  assert.deepEqual(Object.keys(r.modes), ["low", "middle", "high", "never"]);
+  for (const m of SURVIVOR_MODES) assert.equal(r.modes[m], r.perSeedMode.filter((x) => x === m).length, `modes.${m}`);
+  r.perSeedMode.forEach((m, k) => { if (m === "never") assert.equal(r.perSeed[k], 1, `seed ${k + 1} never fell: 100%`); });
+  assert.equal(r.above5, r.perSeed.filter((x) => x > 0.05).length);
+  assert.equal(r.min, Math.min(...r.perSeed));
+  const fallen = r.perSeed.filter((_, k) => r.perSeedMode[k] !== "never");
+  assert.equal(r.maxFallen, fallen.length ? Math.max(...fallen) : null);
+  const v = [...r.perSeed].sort((a, b) => a - b), med = (v[35] + v[36]) / 2;
+  assert.ok(Math.abs(r.value - med) < 1e-7, `median ${r.value} vs ${med} (the mean of the 36th and 37th smallest)`);
+  const ok = r.value >= 0.01 && r.value <= 0.05 && r.min >= 0.01 && (r.maxFallen == null || r.maxFallen <= 0.10);
+  assert.equal(r.status, ok ? "PASS" : "FAIL");
+  // the harness's percentage format (pctS): 2 decimals from 0.1% to 10%, 1 decimal from 10%
+  const p2 = (v) => { const x = 100 * v, d = x >= 10 ? 1 : x >= 0.1 ? 2 : x >= 0.001 ? 3 : 4; return `${Math.round(x * 10 ** d) / 10 ** d}%`; };
+  assert.match(r.display, /^\d+(\.\d+)?% \[(\d+(\.\d+)?%–\d+(\.\d+)?%|Brazil never fell)\] · \d+ of 72 above 5% · modes low \d+, middle \d+, high \d+, never fell \d+$/);
+  assert.ok(r.display.endsWith(` · ${r.above5} of 72 above 5% · modes low ${r.modes.low}, middle ${r.modes.middle}, high ${r.modes.high}, never fell ${r.modes.never}`), r.display);
+  if (fallen.length) assert.ok(r.display.includes(`–${p2(r.maxFallen)}]`), `${r.display}: the range ends at the maximum where Brazil fell`);
+  assert.deepEqual(r.checks.map((c) => [c.quantity, c.type, c.op, c.bound]), [["median", "real", "in", [0.01, 0.05]], ["minimum", "real", ">=", 0.01],
+    ["maximum where Brazil fell", "real", "<=", 0.10]]);
+}
+
+test(H9, async () => {
+  // ---- 1. the rule on hand-made rows
+  assert.deepEqual({ ...NEAR_KIND }, KIND_OF_TYPE);
+  assert.deepEqual({ ...NEAR_THRESHOLD }, { rho: 0.03, count: 1, continuous: 0.10, perf: 0.15 });
+  assert.deepEqual([...NEAR_EXEMPT], EXEMPT_IDS);
+  assert.ok(Object.isFrozen(NEAR_EXEMPT) && Object.isFrozen(NEAR_KIND) && Object.isFrozen(NEAR_THRESHOLD));
+  const C = (quantity, type, value, op, bound, unit) => ({ quantity, type, value, op, bound, kind: KIND_OF_TYPE[type], ...(unit ? { unit } : {}) });
+  const R = (id, status, ...checks) => ({ id, status, checks });
+  const flag = (row) => { const n = nearOf(row); return n && n.warn; };
+  const M = (c) => nearMargin(c);
+  // rho: absolute, on the 3-decimal value; a margin equal to the threshold WARNs (0.73 − 0.70 rounds to 0.03)
+  assert.equal(M(C("ρ", "rho", 0.712, ">=", 0.70)), 0.012);
+  assert.equal(flag(R("x.a", "PASS", C("ρ", "rho", 0.73, ">=", 0.70))), true);
+  assert.equal(flag(R("x.a", "PASS", C("ρ", "rho", 0.731, ">=", 0.70))), false);
+  assert.equal(nearOf(R("x.a", "PASS", C("ρ", "rho", 0.712, ">=", 0.70))).text, "ρ 0.712 vs ≥ 0.70, margin 0.012; WARN at ≤ 0.03");
+  // count: units to the inclusive integer bound; ⌊b⌋ for ≤ b, ⌈b⌉ for ≥ b, strict bounds one unit in; ranges; share bands
+  assert.equal(M(C("Paraguay", "count", 7, ">=", 6, "run")), 1);
+  assert.equal(nearOf(R("x.b", "PASS", C("Paraguay", "count", 7, ">=", 6, "run"))).text, "Paraguay 7 vs ≥ 6, margin 1 run; WARN at ≤ 1");
+  assert.equal(flag(R("x.b", "PASS", C("q", "count", 8, ">=", 6, "run"))), false);
+  assert.equal(M(C("q", "count", 1, "<=", 2.5, "run")), 1, "≤ 2.5 is ≤ 2");
+  assert.equal(M(C("q", "count", 4, ">=", 2.5, "run")), 1, "≥ 2.5 is ≥ 3");
+  assert.equal(M(C("q", "count", 1, "<", 3, "run")), 1, "< 3 is ≤ 2");
+  assert.equal(M(C("q", "count", 1, "<", 2.5, "run")), 1, "< 2.5 is ≤ 2");
+  assert.equal(M(C("q", "count", 5, ">", 3, "run")), 1, "> 3 is ≥ 4");
+  assert.equal(M(C("q", "count", 6, ">", 3, "run")), 2);
+  assert.equal(M(C("q", "count", 9, "in", [8, 16], "item")), 1);
+  assert.equal(M(C("q", "count", 15, "in", [8, 16], "item")), 1);
+  assert.equal(M(C("q", "count", 12, "in", [8, 16], "item")), 4);
+  assert.equal(M(C("q", "count", 3, "<=", 3, "run")), 0, "on the bound: margin 0, still a PASS");
+  assert.deepEqual([shareBound(0.10, 30, ">="), shareBound(0.10, 30, "<="), shareBound(0.25, 30, "<="), shareBound(0.60, 30, ">="),
+    shareBound(0.40, 30, ">="), shareBound(0.10, 5, ">=")], [3, 3, 7, 18, 12, 1]);
+  // continuous: relative to the bound; an ordering a > b is (a − b) / |b|; a range takes the nearer bound
+  assert.equal(M(C("q", "real", 132, ">=", 120)), 0.1);
+  assert.equal(flag(R("x.c", "PASS", C("q", "real", 132, ">=", 120))), true, "10% WARNs (inclusive)");
+  assert.equal(flag(R("x.c", "PASS", C("q", "real", 133, ">=", 120))), false);
+  assert.equal(M(C("HLnc", "real", 0.482, "<=", 0.5)), 0.036);
+  assert.equal(M(C("q", "real", 0.009, "<", 0.01, "%")), 0.1);
+  assert.equal(M(C("fall day", "real", 110, "in", [100, 130])), 0.1);
+  assert.equal(nearOf(R("x.c", "PASS", C("fall day", "real", 110, "in", [100, 130]))).text, "fall day 110 vs 100–130, margin 10.0%; WARN at ≤ 10%");
+  assert.equal(flag(R("x.c", "PASS", C("fall day", "real", 111, "in", [100, 130]))), false, "one day later it would not WARN");
+  assert.equal(M(C("q", "real", 0.308, "in", [0.20, 0.35], "%")), 0.12);
+  assert.equal(M(C("a > b", "real", 11, ">", 10)), 0.1);
+  assert.equal(M(C("a > b", "real", 12, ">", 10)), 0.2);
+  assert.equal(M(C("q", "real", 0.1000049, ">=", 0.0909136)), 0.1, "margins are rounded to 4 decimals before the comparison");
+  // perf: (target − value) / target
+  assert.equal(M(C("run time", "ms", 255, "<", 300, "ms")), 0.15);
+  assert.equal(flag(R("perf.x", "PASS", C("run time", "ms", 255, "<", 300, "ms"))), true);
+  assert.equal(flag(R("perf.x", "PASS", C("run time", "ms", 254, "<", 300, "ms"))), false);
+  assert.equal(nearOf(R("perf.x", "PASS", C("run time", "ms", 268.1, "<", 300, "ms"))).text, "run time 268.1 ms vs < 300 ms, margin 10.6%; WARN at ≤ 15%");
+  // the check with the smallest margin relative to its threshold sets `near` (count 2 = 2.0, continuous 0.15 = 1.5)
+  let n = nearOf(R("x.d", "PASS", C("q", "count", 8, ">=", 6, "run"), C("p", "real", 0.575, "<=", 0.5 / 0.74)));
+  assert.equal(n.quantity, "p");
+  n = nearOf(R("x.d", "PASS", C("q", "count", 7, ">=", 6, "run"), C("p", "real", 112, ">=", 100)));
+  assert.deepEqual([n.quantity, n.warn, n.margin, n.threshold, n.kind], ["q", true, 1, 1, "count"]);
+  // exempt checks never flag; FAIL, n/a and perf-WARN rows get null
+  assert.equal(nearOf(R("micro.rule", "PASS", { ...C("q", "count", 175, "=", 175, "item"), kind: "exempt" })), null);
+  assert.equal(nearOf(R("x.e", "PASS", { ...C("q", "real", 1.01, ">", 1), kind: "exempt" })), null);
+  for (const st of ["FAIL", "FAIL fell", "n/a", "WARN", null]) assert.equal(nearOf(R("x.f", st, C("q", "count", 7, ">=", 6, "run"))), null, `${st}`);
+  // a check whose value or bound is not finite has no margin: it cannot flag, and it is named in the warnings
+  for (const [v, b] of [[NaN, 1], [null, 1], [Infinity, 1], [1, null], [1, NaN], [1, -Infinity]]) assert.equal(M(C("q", "real", v, ">=", b)), null, `${v} ${b}`);
+  assert.equal(M(C("q", "real", 1, "in", [0, null])), null);
+  assert.equal(M(C("q", "real", 1, ">", 0)), null, "a relative margin from a bound of 0 is not finite");
+  const warnings = [];
+  assert.equal(nearOf(R("x.g", "PASS", C("q", "real", null, ">=", 1)), warnings), null, "every check without a margin: null");
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /x\.g.*"q"/);
+  n = nearOf(R("x.g", "PASS", C("q", "real", null, ">=", 1), C("p", "count", 7, ">=", 6, "run")), warnings);
+  assert.deepEqual([n.quantity, n.warn, warnings.length], ["p", true, 2]);
+  // the pass: only rows with a target get checks and near; statuses untouched; undeclared checks or a bad type throw
+  const rows = [declareChecks({ id: "islands.nz", status: "PASS" }, [{ quantity: "Paraguay", type: "count", value: 7, op: ">=", bound: 6, unit: "run" }]),
+    declareChecks({ id: "micro.rule", status: "PASS" }, [{ quantity: "world.ruleCount", type: "count", value: 175, op: "=", bound: 175 }]),
+    declareChecks({ id: "demo.end", status: "FAIL" }, [{ quantity: "fall day", type: "real", value: 131, op: "in", bound: [100, 130] }]),
+    { id: "x.report", status: null, target: "report" }, { id: "heldout.x", status: null, heldOut: true }, { id: "x.hidden", status: null, hidden: true }];
+  const w2 = [];
+  applyNear(rows, w2);
+  assert.deepEqual(rows.map((r) => r.status), ["PASS", "PASS", "FAIL", null, null, null]);
+  assert.deepEqual(rows[0].checks, [{ quantity: "Paraguay", type: "count", value: 7, op: ">=", bound: 6, kind: "count", unit: "run" }]);
+  assert.equal(rows[0].near.warn, true);
+  assert.deepEqual([rows[1].checks[0].kind, rows[1].near, rows[2].near], ["exempt", null, null]);
+  for (const r of rows.slice(3)) assert.ok(!("checks" in r) && !("near" in r), r.id);
+  assert.deepEqual(nearRows(rows), ["islands.nz"]);
+  assert.equal(passCount(rows).near, 1);
+  assert.throws(() => applyNear([{ id: "x.none", status: "PASS" }]), /declares no checks/);
+  assert.throws(() => applyNear([declareChecks({ id: "x.t", status: "FAIL" }, [{ quantity: "q", type: "share", value: 1, op: ">=", bound: 1 }])]), /no valid quantity type/);
+  assert.throws(() => applyNear([declareChecks({ id: "x.o", status: "PASS" }, [{ quantity: "q", type: "real", value: 1, op: "≈", bound: 1 }])]), /invalid operator/);
+  // the survivor statistic (SPEC §7.4): the fixed mode rule, the even-count median, the three parts
+  assert.deepEqual([survivorMode(-1, 50), survivorMode(97, -1), survivorMode(97, 100), survivorMode(127, 101)], ["never", "high", "low", "middle"]);
+  const st = survivorStats([0.03, 0.02, 1, 0.06], ["low", "low", "never", "high"]);
+  assert.deepEqual([st.median, st.min, st.minFallen, st.maxFallen, st.above5, st.pass], [0.045, 0.02, 0.02, 0.06, 2, true]);
+  assert.deepEqual(st.modes, { low: 2, middle: 0, high: 1, never: 1 });
+  assert.equal(survivorStats([0.03, 0.009, 0.04], ["low", "low", "low"]).parts.min, false);
+  assert.equal(survivorStats([0.03, 0.11, 0.04], ["low", "high", "low"]).parts.maxFallen, false);
+  assert.equal(survivorStats([0.03, 1, 1], ["low", "never", "never"]).parts.median, false);
+
+  // ---- 2-4. a 2-seed default run (started when the file loaded)
+  const out = await startH9();
+  assert.equal(out.code, 0, `the 2-seed default run under the guard: ${out.err.slice(-800)}`);
+  const j = JSON.parse(out.out);
+  assert.equal(j.options.seeds, 2);
+  assert.deepEqual(j.options.only, [...METRICS]);
+  const hasT = (r) => !r.hidden && !!r.status && !r.heldOut;
+  // 2. statuses and the existing counts are identical with the near pass on and off; only PASS rows are flagged
+  assert.deepEqual(j.rows.map((r) => [r.id, r.status]), j.off.map((r) => [r.id, r.status]));
+  const keep = ({ near, ...rest }) => rest;
+  assert.deepEqual(keep(j.countOn), keep(j.countOff));
+  assert.equal(j.countOn.near, j.rows.filter((r) => hasT(r) && r.near && r.near.warn).length);
+  assert.equal(j.countOff.near, 0);
+  assert.ok(j.off.every((r) => !r.checks && !r.near), "with the pass off no row has checks or near");
+  for (const r of j.rows) {
+    if (hasT(r)) {
+      assert.ok(Array.isArray(r.checks) && r.checks.length > 0, `${r.id} declares its checks`);
+      assert.ok("near" in r, `${r.id} has near`);
+      if (r.near && r.near.warn) assert.equal(r.status, "PASS", `${r.id}: only a PASS row is near its limit`);
+      if (r.status !== "PASS") assert.equal(r.near, null, `${r.id}: ${r.status} has near null`);
+    } else assert.ok(!("checks" in r) && !("near" in r), `${r.id} has no target: no checks, no near`);
+  }
+  assert.equal(j.rows.filter(hasT).length, 34);
+  // 3. the flags recomputed from the JSON alone (each row's status and checks)
+  for (const r of j.rows.filter(hasT)) assert.deepEqual(nearOf(r), r.near, r.id);
+  // 4. the fixed mapping, integer counts, the exempt list
+  for (const r of j.rows.filter(hasT)) {
+    const exempt = EXEMPT_IDS.includes(r.id);
+    for (const c of r.checks) {
+      assert.ok(Object.hasOwn(KIND_OF_TYPE, c.type), `${r.id}: ${c.quantity} has a valid type`);
+      assert.equal(c.kind, exempt ? "exempt" : KIND_OF_TYPE[c.type], `${r.id}: ${c.quantity}`);
+      if (c.type === "count") assert.ok(Number.isInteger(c.value), `${r.id}: ${c.quantity} is an integer (${c.value})`);
+    }
+  }
+  assert.deepEqual(EXEMPT_IDS.filter((id) => !j.rows.some((r) => r.id === id && hasT(r))), [], "every exempt id is a row with a target");
+  // tail.brazil keeps seeds 1-72 at --seeds 2 (never scaled), and its shape
+  const tb = j.rows.find((r) => r.id === "tail.brazil");
+  tailShape(tb);
+  const tw = j.rows.find((r) => r.id === "tail.world");
+  assert.match(tw.label, /Sprinter BRA, 1 seed: world humans left/, "the other tail rows keep cap(6) seeds");
+  console.log(`# H-9 (2-seed default run): ${j.countOn.pass} PASS, ${j.countOn.warn} WARN, ${j.countOn.fail} FAIL of ${j.countOn.withTarget}; near-limit ${j.countOn.near}: ` +
+    `${nearRows(j.rows).join(", ") || "none"}; tail.brazil ${tb.display}`);
+});
+
+test("H-10 tools/baseline-v7/ is the engine and ZDATA that tools/realism-v7.json measured (SPEC-HISTORY §13.6.1); --baseline-v7", async (t) => {
+  const o = parseArgs(["--baseline-v7"]);
+  assert.deepEqual([o.engine, o.zdata], [resolve(root, "tools/baseline-v7/sim.js"), resolve(root, "tools/baseline-v7/zdata.json")]);
+  assert.deepEqual({ ...BASELINE_V7 }, { engine: "tools/baseline-v7/sim.js", zdata: "tools/baseline-v7/zdata.json" });
+  const missing = [BASELINE_V7.engine, BASELINE_V7.zdata, "tools/realism-v7.json"].filter((f) => !existsSync(resolve(root, f)));
+  if (missing.length) { t.skip(`no ${missing.join(", ")} yet (written at SPEC-HISTORY §13.6.2 steps 4.3-4.4)`); return; }
+  // only the engine block and the non-held-out rows are read; no held-out value is printed
+  const j = JSON.parse(readFileSync(resolve(root, "tools/realism-v7.json"), "utf8"));
+  assert.equal(sha(readFileSync(resolve(root, BASELINE_V7.engine))), j.engine.simSha256, "tools/baseline-v7/sim.js");
+  const { zdataHash } = await import("../tools/zdata.mjs");
+  assert.equal(zdataHash(JSON.parse(readFileSync(resolve(root, BASELINE_V7.zdata), "utf8"))), j.engine.zdataSha256, "tools/baseline-v7/zdata.json");
+  // written by the package-5 harness: the rows with a target carry checks and near, and tail.brazil has its 72 seeds
+  const rows = j.rows.filter((r) => !r.heldOut);
+  for (const r of rows.filter((x) => !x.hidden && x.status)) assert.ok(Array.isArray(r.checks) && "near" in r, `${r.id}: checks and near`);
+  tailShape(rows.find((r) => r.id === "tail.brazil"));
 });

@@ -7,12 +7,14 @@
 // build({root, outFile}) is exported for test/build.test.mjs; the file only runs
 // the build itself when invoked directly.
 //
-// Realism package 3 (SPEC §11.10.2): <!--@REALISM--> (after <!--@ZDATA-->) becomes
+// Realism package 3 (SPEC §5.8): <!--@REALISM--> (after <!--@ZDATA-->) becomes
 // window.ZREALISM, the harness scores the "How it works" page shows: the rows of
 // ZREALISM_ROWS from REALISM_FILE, with the engine and ZDATA hashes they were
 // measured on. `stale` is true when src/sim.js or the ZDATA no longer match them.
-// Package 4 (SPEC §12.7, §12.15): the scores come from tools/realism-v6.json and add the region rows; the
+// Package 4 (SPEC §5.8, SPEC-HISTORY §12.15): the scores come from tools/realism-v6.json and add the region rows; the
 // holdout detail row carries the United States' medians (`usa`), which the guide's text quotes.
+// Package 5 (SPEC §4.2): a row's near-limit flag travels as `near: {warn, text}` only (never its checks), so the
+// guide can show "Near limit" beside a passing row; null when the harness gave none, absent from older scores files.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -27,8 +29,8 @@ export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 
 // Inline <script> elements in the output: ZDATA, REALISM, SIM, APP.
 export const INLINE_SCRIPTS = 4;
 
-// The realism scores the guide shows (SPEC §11.10.2): only scores, never reference dates.
-export const REALISM_FILE = 'tools/realism-v6.json';
+// The realism scores the guide shows (SPEC §5.8): only scores, never reference dates.
+export const REALISM_FILE = 'tools/realism-v7.json';
 export const REALISM_MAX_BYTES = 16 * 1024;
 export const ZREALISM_ROWS = Object.freeze([
   'covid.rho', 'covid.full', 'covid.baseDist', 'covid.basePax',
@@ -38,7 +40,7 @@ export const ZREALISM_ROWS = Object.freeze([
   'tail.brazil', 'tail.world',
   'personalities.shambler', 'personalities.sprinter', 'personalities.lurker', 'personalities.revenant',
   'demo.end',
-  // Package 4 (SPEC §12.15): the region rows and the Odds panel's budget.
+  // Package 4 (SPEC-HISTORY §12.15): the region rows and the Odds panel's budget.
   'regions.timingOff', 'regions.timingOn', 'regions.timingStepOff', 'regions.timingStepOn',
   'regions.holdout', 'regions.holdoutDetail', 'regions.data', 'perf.futures',
   // The package-4 final review: outbreaks from the biggest split countries, with regions and as one crowd (report).
@@ -48,7 +50,7 @@ export const ZREALISM_ROWS = Object.freeze([
 // leftOut). usa: {on, off} medians of the United States' last stand (regions.holdoutDetail); ge15 / ge120: counts behind
 // a median; never, allOverrun {median, n}, leftOut [iso3]: the holdout's runs whose last region is never overrun (day
 // 730), its median over the runs in which every region is overrun, and the countries with no measured run.
-// preRegistered {target, met, carriesTarget}: the slope rows' pre-registered target under decision D1 (SPEC §12.5.3).
+// preRegistered {target, met, carriesTarget}: the slope rows' pre-registered target under decision D1 (SPEC Appendix A1).
 export const CDN_SCRIPTS = Object.freeze([
   '<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>',
   '<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>',
@@ -110,7 +112,7 @@ async function hashZData(zdata) {
 }
 
 /**
- * window.ZREALISM (SPEC §11.10.2), or null when the scores file is missing.
+ * window.ZREALISM (SPEC §5.8), or null when the scores file is missing.
  * @returns {Promise<{value: object|null, warnings: string[]}>}
  */
 export async function realismData({ root, zdata, simBytes }) {
@@ -126,7 +128,7 @@ export async function realismData({ root, zdata, simBytes }) {
   const stale = !eng.simSha256 || !eng.zdataSha256 || eng.simSha256 !== simSha256 || eng.zdataSha256 !== zdataSha256;
   if (stale) {
     warnings.push(`${REALISM_FILE} was measured on another src/sim.js or ZDATA: the guide marks its scores as stale. ` +
-      `Regenerate it (default metrics under tools/heldout-guard.mjs, then the held-out rows once, logged; see SPEC §12.6) into ${REALISM_FILE}.`);
+      `Regenerate it (default metrics under tools/heldout-guard.mjs, then the held-out rows once, logged; see SPEC §2.12) into ${REALISM_FILE}.`);
   }
   const byId = new Map((Array.isArray(file.rows) ? file.rows : []).map((r) => [r.id, r]));
   const rows = [];
@@ -152,7 +154,7 @@ export async function realismData({ root, zdata, simBytes }) {
       o.origins = Object.fromEntries(Object.entries(r.origins).map(([iso, v]) => [iso, { region: v && v.region != null ? String(v.region) : null,
         presets: Object.fromEntries(Object.entries((v && v.presets) || {}).map(([id, c]) => [id, { regions: cell(c && c.regions), onePool: cell(c && c.onePool) }])) }]));
     }
-    // regions.timingOff/On under decision D1 option (a) (SPEC §12.5.3): the pre-registered target of a report row, whether
+    // regions.timingOff/On under decision D1 option (a) (SPEC Appendix A1): the pre-registered target of a report row, whether
     // it was met, and whether the row still carries it; the guide says plainly that it failed, with the row's values.
     if (r.preRegistered && typeof r.preRegistered === 'object') {
       const pr = r.preRegistered;
@@ -166,6 +168,11 @@ export async function realismData({ root, zdata, simBytes }) {
       const side = (x) => (x && typeof x === 'object' ? { median: typeof x.median === 'number' ? x.median : null, n: +x.n || 0,
         censored: +x.censored || 0, noOverrun: +x.noOverrun || 0 } : null);
       o.usa = { on: side(r.usa.on), off: side(r.usa.off) };
+    }
+    // Package 5 (SPEC §4.2): the near-limit flag, {warn, text} only. Held-out rows never carry one.
+    if (Object.prototype.hasOwnProperty.call(r, 'near') && !o.heldOut) {
+      const n = r.near;
+      o.near = n && typeof n === 'object' ? { warn: n.warn === true, text: n.text == null ? '' : String(n.text) } : null;
     }
     rows.push(o);
   }
@@ -229,7 +236,7 @@ export async function build({
   }
   if (/<\/style/i.test(css)) throw new Error('src/styles.css must not contain "</style"');
 
-  // ---- realism scores for the guide (SPEC §11.10.2) ---------------------------
+  // ---- realism scores for the guide (SPEC §5.8) ---------------------------
   const realism = await realismData({ root, zdata: data, simBytes });
   const realismJson = serializeData(realism.value);
   if (Buffer.byteLength(realismJson, 'utf8') > REALISM_MAX_BYTES) {

@@ -5,9 +5,9 @@
 // run ends `fell` between days 100 and 130 (realism package 1; it was 100-160).
 // Soft ranking: startDay close to 20, more continents and infected-flight arcs on the first frame,
 // ~12 countries tinted, fall day close to 115 (the middle of the window).
-// "Countries reached" counts mapped countries (SPEC §11.5.8): the point countries drawn as dots do not count, so a small
+// "Countries reached" counts mapped countries (SPEC §2.10): the point countries drawn as dots do not count, so a small
 // country reached early neither helps nor breaks the frame. `node tools/pick-demo.mjs 3` scans seeds 1-3 only. Never
-// reads a held-out reference (SPEC §11.2.1). Package 4 (SPEC §12.6.4): "region" means a sub-national region, so the frame
+// reads a held-out reference (SPEC §7.5). Package 4 (SPEC §2.12): "region" means a sub-national region, so the frame
 // counts continents (UN regions, the Americas split): `continents` is that count, `airContinentNames` the continents
 // with an air arrival on the frame.
 import { createRequire } from "node:module";

@@ -1,7 +1,7 @@
 // Sanity checks for data/countries.json, data/airports.json and data/sea.json.
 // Usage: node tools/check-data.mjs          (prints report; exit code 1 on hard errors)
 //
-// Realism package 3 (SPEC §11.5): data/countries.json holds the 177 rows of the 110m geometries (data/country-ids.txt)
+// Realism package 3 (SPEC §2.2.5): data/countries.json holds the 177 rows of the 110m geometries (data/country-ids.txt)
 // plus the small countries the map is too coarse to draw, rows with `point: true` (keys outside country-ids.txt). A point
 // row also carries `landBorders` (its land neighbours, keys; the map cannot give them) and `src` (the source of each
 // value); neither reaches ZDATA. Geometry checks (polygon area, map neighbours, capital inside its polygon) apply to the
@@ -60,7 +60,7 @@ for (const c of countries) {
 }
 if (geoRows.length !== listKeys.length) err(`geometry rows ${geoRows.length} != ${listKeys.length}`);
 if (countries.length !== listKeys.length + pointRows.length) err(`count ${countries.length} != ${listKeys.length} + ${pointRows.length}`);
-// rows of the file: the geometry rows (in name order, as before), then the point rows sorted by key (SPEC §11.5.2)
+// rows of the file: the geometry rows (in name order, as before), then the point rows sorted by key (SPEC §4.4)
 const sortedByKey = pointRows.every((c, i) => i === 0 || pointRows[i - 1].key < c.key);
 if (!sortedByKey || (pointRows.length && countries.findIndex(isPoint) !== geoRows.length))
   err("the point rows must follow the geometry rows, sorted by key");
@@ -295,7 +295,7 @@ console.log(`\nSmall countries (point rows, drawn as dots): ${pointRows.length},
 for (const c of pointRows) console.log(`  ${c.key} ${c.iso3} ${c.name.padEnd(32)} ${fmt(c.pop).padStart(10)}  ${fmt(c.pop / c.areaKm2).padStart(7)}/km2  air ${String(c.airPaxM).padStart(5)}` +
   `${c.landBorders.length ? `  land ${c.landBorders.map((k) => byKey.get(k)?.iso3).join(",")}` : ""}${c.extraLinks.length ? `  link ${c.extraLinks.map((k) => byKey.get(k)?.iso3).join(",")}` : ""}`);
 
-// ---------- sea routes (data/sea.json, SPEC §11.4.1; test/data.test.mjs checks them in full) ----------
+// ---------- sea routes (data/sea.json, SPEC §4.4; test/data.test.mjs checks them in full) ----------
 if (sea) {
   const iso = new Set(countries.map((c) => c.iso3));
   const routes = Array.isArray(sea.routes) ? sea.routes : [];
@@ -321,7 +321,7 @@ if (sea) {
     `${routes.filter((r) => r.estimate === true).length} of them design estimates not re-checked)`);
 } else warn("data/sea.json missing");
 
-// ---------- sub-national regions (data/regions.json, SPEC §12.2; test/regions.test.mjs checks them in full) ----------
+// ---------- sub-national regions (data/regions.json, SPEC §4.4; test/regions.test.mjs checks them in full) ----------
 const regPath = join(root, "data/regions.json");
 if (existsSync(regPath)) {
   const rd = read("data/regions.json");

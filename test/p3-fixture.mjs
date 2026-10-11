@@ -1,5 +1,5 @@
-// Package-3 test fixture (SPEC §11.0 "Working in parallel"): today's data with four point countries (Singapore, Hong
-// Kong, Monaco and Malta, with the SPEC §11.5 values) and four sea routes (CUB–USA, a boat from Cuba at 3 a day;
+// Package-3 test fixture (SPEC-HISTORY §11.0 "Working in parallel"): today's data with four point countries (Singapore, Hong
+// Kong, Monaco and Malta, with the SPEC §2.2.5 values) and four sea routes (CUB–USA, a boat from Cuba at 3 a day;
 // IND–LKA, a ferry at 20 a day each way; ITA–MLT, a ferry at 480; IDN–SGP, a ferry with no published count), built by
 // tools/zdata.mjs from a temporary copy of data/. Point rows, airports, border pairs and sea routes the repo's data may
 // already carry are replaced, so the fixture is the same before and after the shipped data land. Not a test file:
@@ -55,7 +55,7 @@ export async function buildP3Fixture(root, opts = {}) {
     const keys = new Set(countries.map((r) => r.key));
     const isos = new Set(countries.map((r) => r.iso3));
     if (points) for (const p of FIXTURE_POINTS) { countries.push(JSON.parse(JSON.stringify(p))); keys.add(p.key); isos.add(p.iso3); }
-    // airports: SIN and HKG fly for their own countries; the parents lose them (SPEC §11.5.3)
+    // airports: SIN and HKG fly for their own countries; the parents lose them (SPEC §4.3)
     let airports = existsSync(src("airports.json")) ? readJSON(src("airports.json")) : [];
     if (points) {
       airports = airports.map((a) => (a.iata === "SIN" ? { ...a, key: "702" } : a.iata === "HKG" ? { ...a, key: "344" } : a));

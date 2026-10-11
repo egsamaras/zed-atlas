@@ -1,4 +1,4 @@
-// Build tests (SPEC §7, Builder B): run build() into a temp dir and check the artifact fragment.
+// Build tests (SPEC §7.1, Builder B): run build() into a temp dir and check the artifact fragment.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, copyFile, rm, stat } from 'node:fs/promises';
@@ -66,13 +66,13 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.ok(ctx.ZREALISM === null || typeof ctx.ZREALISM === 'object');
     vm.runInContext(bodies[2], ctx);
     assert.equal(typeof ctx.ZSim, 'object');
-    // Package 4 (SPEC §12.4): the engine with regions; ZDATA version 5 carries them.
+    // Package 4 (SPEC §3): the engine with regions; ZDATA version 5 carries them.
     assert.equal(ctx.ZSim.VERSION, '4');
     assert.equal(ctx.ZDATA.version, 5);
     assert.ok(ctx.ZDATA.regions && Array.isArray(ctx.ZDATA.regions.rows) && ctx.ZDATA.regions.rows.length > 0, 'ZDATA.regions');
   });
 
-  // U-1 (SPEC §11.11): the guide's hooks, the realism scores and their staleness, the formula facts, the help credits.
+  // U-1 (SPEC §7.1): the guide's hooks, the realism scores and their staleness, the formula facts, the help credits.
   await t.test('U-1: guide DOM ids exist exactly once', () => {
     const markup = markupOnly(html);
     for (const id of ['btn-guide', 'guide', 'guide-title', 'guide-close', 'guide-toc', 'guide-body', 'help-guide', 'standfirst-n']) {
@@ -93,13 +93,23 @@ test('real build: fragment, preview and contract', async (t) => {
     if (Z === null) return;
     assert.equal(Z.version, 1);
     assert.equal(Z.source, REALISM_FILE);
-    assert.equal(REALISM_FILE, 'tools/realism-v6.json');
+    assert.equal(REALISM_FILE, 'tools/realism-v7.json');
     assert.deepEqual(Z.rows.map((r) => r.id), ZREALISM_ROWS.filter((id) => Z.rows.some((r) => r.id === id)));
     for (const r of Z.rows) {
       assert.deepEqual(Object.keys(r).filter((k) => !['id', 'label', 'value', 'display', 'target', 'status', 'heldOut', 'rhoDist', 'rhoPax', 'ci90', 'n', 'ge15', 'ge120', 'usa',
-        'never', 'allOverrun', 'leftOut', 'origins', 'preRegistered'].includes(k)), [], r.id);
+        'never', 'allOverrun', 'leftOut', 'origins', 'preRegistered', 'near'].includes(k)), [], r.id);
     }
-    // Decision D1 (SPEC §12.5.3): the slope rows' pre-registered target, numbers and flags only.
+    // Package 5 (SPEC §4.2): the near-limit flag is {warn, text} only, never on a held-out row, and warns only on a
+    // passing row.
+    for (const r of Z.rows.filter((x) => Object.prototype.hasOwnProperty.call(x, 'near'))) {
+      assert.equal(r.heldOut, false, `${r.id}: a held-out row carries no near-limit flag`);
+      if (r.near === null) continue;
+      assert.deepEqual(Object.keys(r.near), ['warn', 'text'], r.id);
+      assert.equal(typeof r.near.warn, 'boolean', r.id);
+      assert.equal(typeof r.near.text, 'string', r.id);
+      if (r.near.warn) assert.equal(r.status, 'PASS', `${r.id}: only a passing row is near its limit`);
+    }
+    // Decision D1 (SPEC Appendix A1): the slope rows' pre-registered target, numbers and flags only.
     for (const r of Z.rows.filter((x) => x.preRegistered)) {
       assert.ok(['regions.timingOff', 'regions.timingOn'].includes(r.id), r.id);
       assert.deepEqual(Object.keys(r.preRegistered), ['target', 'met', 'carriesTarget'], r.id);
@@ -141,13 +151,13 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.equal(Z.zdataSha256, file.engine.zdataSha256);
   });
 
-  // U4-1 (SPEC §12.10): the scores come from tools/realism-v6.json, measured on this engine and ZDATA (fresh), with the
+  // U4-1 (SPEC §7.1): the scores come from tools/realism-v7.json (package 5), measured on this engine and ZDATA (fresh), with the
   // region rows; the United States' last-stand medians travel with the holdout detail row.
-  await t.test('U4-1: fresh package-4 scores with the region rows, ZDATA version 5, page under 2 MB', async () => {
+  await t.test('U4-1: fresh package-5 scores (tools/realism-v7.json) with the region rows, ZDATA version 5, page under 2 MB', async () => {
     const m = html.match(/<script>window\.ZREALISM=([\s\S]*?);<\/script>/);
     const Z = JSON.parse(m[1]);
     assert.ok(Z, 'scores bundled');
-    assert.equal(Z.stale, false, 'tools/realism-v6.json matches src/sim.js and the ZDATA');
+    assert.equal(Z.stale, false, 'tools/realism-v7.json matches src/sim.js and the ZDATA');
     assert.equal(res.realism && res.realism.stale, false);
     const ids = Z.rows.map((r) => r.id);
     for (const id of ['regions.timingOff', 'regions.timingOn', 'regions.timingStepOff', 'regions.timingStepOn', 'regions.holdout',
@@ -175,7 +185,7 @@ test('real build: fragment, preview and contract', async (t) => {
   await t.test('U-1: the help credits the held-out references and their licence', () => {
     const help = markupOnly(html).match(/<div id="help"[\s\S]*?<div id="guide"/)[0].replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
     for (const w of ['SARS 2003', "WHO's table of probable cases", 'Our World in Data', 'CC BY-NC-SA 3.0 IGO', 'How the simulation works',
-      // Package 4 (SPEC §12.2.4): the regional data's credits.
+      // Package 4 (SPEC §4.3): the regional data's credits.
       'Regional populations derived from GHS-POP R2023A (European Commission, Joint Research Centre; Schiavina et al. 2023), CC BY 4.0',
       'Natural Earth admin-1 v5.1.1 (public domain)']) {
       assert.ok(help.includes(w), `help mentions "${w}"`);
@@ -248,9 +258,9 @@ test('real build: fragment, preview and contract', async (t) => {
       // Added by the design pass: extras row, docking slot, story-marker toolbar, end-card pill and helper lines.
       'extras', 'transport-slot', 'story-bar', 'story-tip', 'final-pill', 'demo-verb', 'cp-lead', 'cp-strain', 'cp-note',
       'cp-why-title', 'resp-note', 'resp-result', 'ec-chain-title',
-      // Realism package 2 (SPEC §10.9): survivors in hiding and the behaviour meters in the country panel.
+      // Realism package 2 (SPEC §5): survivors in hiding and the behaviour meters in the country panel.
       'cp-hidden', 'cp-hidden-row', 'cp-behaviour',
-      // Package 4 (SPEC §12.7, §12.15): the Regions list and the setup's "Start in".
+      // Package 4 (SPEC §5.6, SPEC-HISTORY §12.15): the Regions list and the setup's "Start in".
       'panel-regions', 'setup-region', 'setup-region-row', 'cp-regions-list', 'cp-regions-more', 'cp-regions-news',
     ];
     for (const id of ids) {
@@ -259,7 +269,7 @@ test('real build: fragment, preview and contract', async (t) => {
     for (const region of ['world', 'n-america', 's-america', 'europe', 'africa', 'asia', 'oceania']) {
       assert.ok(markup.includes(`data-region="${region}"`), region);
     }
-    // Continents are "continents" in visible text (SPEC §12.7); the hooks keep their names.
+    // Continents are "continents" in visible text (SPEC §5.3); the hooks keep their names.
     assert.match(markup, /<div id="region-chips" role="group" aria-label="Zoom to continent">/);
     assert.match(markup, /<section id="panel-regions" class="cp-regions" data-regional hidden/);
     assert.match(markup, /<div class="row" id="setup-region-row" data-regional hidden><label for="setup-region">Start in<\/label><select id="setup-region"><\/select><\/div>/);
@@ -359,7 +369,7 @@ test('failure: output over the size limit fails the build', async (t) => {
 });
 
 // ---------------------------------------------------------------------------
-// 3. The realism scores (SPEC §11.10.2): staleness, the 16 KB limit, the placeholder's place.
+// 3. The realism scores (SPEC §5.8): staleness, the 16 KB limit, the placeholder's place.
 // ---------------------------------------------------------------------------
 async function realismRoot(t, engine, rows) {
   const root = await fixtureRoot(t);
@@ -398,6 +408,33 @@ test('realism: fresh when both hashes match, stale when either differs', async (
   assert.equal((await zrealismOf(noHash)).stale, true);
 });
 
+// Package 5 (SPEC §4.2, SPEC-HISTORY §13.6.1): the harness's near-limit flag reaches window.ZREALISM as {warn, text} only; its
+// checks and the rest of the flag stay behind; null stays null; rows without the field (older scores) get none; a
+// held-out row never carries one.
+test('realism: near-limit flags travel as {warn, text} only', async (t) => {
+  const simSrc = 'self.ZSim={VERSION:"1"};';
+  const engine = { zsimVersion: '4', simSha256: sha256(Buffer.from(simSrc)), zdataSha256: zdataHash(ZFIX) };
+  const check = (quantity, value, op, bound, type) => ({ quantity, type, value, op, bound, kind: type === 'real' ? 'continuous' : type });
+  const near = (warn, text) => ({ warn, kind: 'rho', quantity: 'ρ', value: 0.712, op: '≥', bound: 0.7, margin: 0.012, threshold: 0.03, text });
+  const rows = fixtureRows().map((r) => {
+    if (r.id === 'h1n1.rho') return Object.assign(r, { checks: [check('ρ', 0.712, '≥', 0.7, 'rho')], near: near(true, 'ρ 0.712 vs ≥ 0.70, margin 0.012; WARN at ≤ 0.03') });
+    if (r.id === 'h1n1.full') return Object.assign(r, { checks: [check('ρ', 0.734, '≥', 0.7, 'rho')], near: near(false, 'ρ 0.734 vs ≥ 0.70, margin 0.034; WARN at ≤ 0.03') });
+    if (r.id === 'borders.usLand') return Object.assign(r, { checks: [check('ratio', 9, '≥', 5, 'exempt')], near: null });
+    if (r.id === 'heldout.sarsMap') return Object.assign(r, { target: null, status: null, heldOut: true, near: null });
+    return r;
+  });
+  const root = await realismRoot(t, engine, rows);
+  await build({ root, zdata: ZFIX, quiet: true });
+  const Z = await zrealismOf(root);
+  const by = new Map(Z.rows.map((r) => [r.id, r]));
+  assert.deepEqual(by.get('h1n1.rho').near, { warn: true, text: 'ρ 0.712 vs ≥ 0.70, margin 0.012; WARN at ≤ 0.03' });
+  assert.deepEqual(by.get('h1n1.full').near, { warn: false, text: 'ρ 0.734 vs ≥ 0.70, margin 0.034; WARN at ≤ 0.03' });
+  assert.equal(by.get('borders.usLand').near, null);
+  assert.ok(!('near' in by.get('covid.rho')), 'no field in the scores, no field in the page');
+  assert.ok(!('near' in by.get('heldout.sarsMap')), 'held-out rows carry no near-limit flag');
+  assert.ok(Z.rows.every((r) => !('checks' in r)), 'the checks are not inlined');
+});
+
 test('realism: scores over 16 KB fail the build', async (t) => {
   const rows = fixtureRows().map((r) => Object.assign(r, { label: 'x'.repeat(1200) }));
   const root = await realismRoot(t, { simSha256: 'a', zdataSha256: 'b' }, rows);
@@ -409,4 +446,30 @@ test('failure: <!--@REALISM--> before <!--@ZDATA--> fails the build', async (t) 
   const tpl = base.replace('<!--@REALISM-->\n', '').replace('<!--@ZDATA-->', '<!--@REALISM--><!--@ZDATA-->');
   const root = await fixtureRoot(t, { template: tpl });
   await assert.rejects(build({ root, zdata: {}, quiet: true }), /REALISM/);
+});
+
+// ---------------------------------------------------------------------------
+// 4. P5-3 (SPEC §7.4): the README's near-limit list is the scores file's, in a fixed form a test can read:
+//    "Near-limit rows (from <REALISM_FILE>): " and the row ids in backticks, comma-separated, in the harness's row order.
+//    It skips while REALISM_FILE's rows carry no near-limit flags (tools/realism-v6.json), as D-6d skips.
+// ---------------------------------------------------------------------------
+test('P5-3: the README\'s near-limit list equals the rows with near.warn in REALISM_FILE, and names that file', async (t) => {
+  let file = null;
+  try { file = JSON.parse(await readFile(path.join(ROOT, REALISM_FILE), 'utf8')); } catch (e) { file = null; }
+  const rows = file && Array.isArray(file.rows) ? file.rows : [];
+  if (!rows.some((r) => r && Object.prototype.hasOwnProperty.call(r, 'near'))) {
+    t.skip(`${REALISM_FILE} carries no near-limit flags (scores from before package 5)`);
+    return;
+  }
+  const want = rows.filter((r) => r && r.near && r.near.warn === true).map((r) => r.id);
+  const readme = await readFile(path.join(ROOT, 'README.md'), 'utf8');
+  const lines = readme.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('Near-limit rows (from '));
+  assert.equal(lines.length, 1, 'README.md has exactly one "Near-limit rows (from …): " line');
+  const m = /^Near-limit rows \(from `?([^`()]+?)`?\): ?(.*?)\.?$/.exec(lines[0]);
+  assert.ok(m, `the line has the fixed form: ${lines[0].slice(0, 80)}`);
+  assert.equal(m[1], REALISM_FILE, 'the line names REALISM_FILE');
+  const ids = [...m[2].matchAll(/`([^`]+)`/g)].map((x) => x[1]);
+  const rest = m[2].replace(/`[^`]+`/g, '').replace(/,\s*/g, '').trim();
+  assert.ok(rest === '' || (rest === 'none' && ids.length === 0), `only backticked ids, comma-separated (left over: "${rest}")`);
+  assert.deepEqual(ids, want, 'the README lists exactly the rows the scores file flags, in its row order');
 });

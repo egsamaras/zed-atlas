@@ -1,0 +1,672 @@
+// tools/identity.mjs: the identity suite of package 5 (SPEC §7.3; owner S).
+//
+//   node tools/identity.mjs [--runs 600] [--meta-seed 1] [--a tools/baseline-v6/sim.js] [--b src/sim.js] [--no-fixed]
+//                           [--quiet] [--json]
+//
+// Prints IDENTITY: identical or the first difference; the runs, calls, days stepped, events and flight records compared;
+// the coverage counts; the event types seen (and any `_emit` type of src/sim.js not seen); the restructured fields. Exit
+// code 1 on a difference. --json also prints the result as one JSON line; --quiet drops the progress lines on stderr.
+//
+// A (tools/baseline-v6/sim.js) and B (src/sim.js) load in one process, each with its own world built from a separate
+// JSON.parse copy of buildZData()'s output, whose zdataHash must equal that of tools/baseline-v6/zdata.json. Both engines
+// get the same calls, and every observable of §7.3 is compared under its comparison rules: numbers by Object.is,
+// typed arrays by constructor, length and bytes, arrays element by element, plain objects by their keys in order and then
+// their values, Maps by their entries in insertion order. The first difference stops the run and is reported with its
+// path, e.g. `scenario 17 (lurker/356/seed 9), day 214, hist.Z[38120]: 1532.25 vs 1532.2501`.
+//
+// What runs: the static members (observable 1), the worlds (2, before the runs and again after them, when the engines'
+// caches are filled), the error list (8), the fixed set F of §7.3, and `runs` scenarios drawn from the meta-seed
+// (mulberry32 per scenario index). Every call on a pair of simulations is followed by the lockstep check (3); the deep
+// check (4 and 7) runs on two random days and at the end of every run; runHeadless results are compared whole (5); a
+// clone is checked when it is taken and replayed with the calls its original received afterwards (6).
+//
+// Fields that S restructured (observable 7's exceptions) are listed in RESTRUCTURED with the reason and the observable
+// that still covers what they held; the reviewer of SPEC-HISTORY §13.6.2 step 3b checks the list.
+//
+// Exported for test/identity.test.mjs (P5-1): runIdentity({runs, metaSeed, a, b, fixed}) → {diff, stats}.
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildZData, zdataHash } from "./zdata.mjs";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(import.meta.url);
+
+// Observable 7's exceptions: own properties of A's instance that B restructured, each with its reason and the observable
+// that still covers what it held. B may also add `_`-prefixed properties, which are not compared.
+export const RESTRUCTURED = Object.freeze({
+  _rateBuf: "scratch: one source's integer air routes (their rates), rewritten by every source that walks its routes and read only " +
+    "by that source's draws. B skips the walk for a discrete source whose Poisson draw is proved to be 0 (discreteAirZero in " +
+    "src/sim.js), so the buffer keeps an earlier source's values. What it fed is covered by observable 4 (_arng: the one draw " +
+    "made; state, history) and observable 3 (flight records, events).",
+  _edgeBuf: "scratch: the routes of _rateBuf (same reason and coverage).",
+});
+
+// ---------------------------------------------------------------- RNG of the generator (not the engine's)
+function mulberry32(s) {
+  return function () {
+    s |= 0; s = s + 0x6D2B79F5 | 0;
+    let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hash32(a, b) {
+  let h = (a ^ Math.imul(b + 1, 0x9E3779B9)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B); h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+// ---------------------------------------------------------------- comparison (§7.3)
+export class IdentityDiff extends Error {}
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function fmt(v) {
+  if (typeof v === "number") return Object.is(v, -0) ? "-0" : String(v);
+  if (typeof v === "string") return JSON.stringify(v.length > 120 ? v.slice(0, 120) + "…" : v);
+  if (v === null || v === undefined || typeof v === "boolean") return String(v);
+  if (typeof v === "function") return "function";
+  if (Array.isArray(v)) return `Array(${v.length})`;
+  if (ArrayBuffer.isView(v)) return `${v.constructor.name}(${v.length})`;
+  if (v instanceof Map) return `Map(${v.size})`;
+  return Object.prototype.toString.call(v);
+}
+function fail(where, path, a, b) {
+  throw new IdentityDiff(`${where}${path ? `, ${path}` : ""}: ${a} vs ${b}`);
+}
+const join = (path, k) => (path ? `${path}.${k}` : String(k));
+
+// cx: {where, worldA, worldB, simA, simB}; a reference to the world (or the simulation itself) compares by identity
+// with its counterpart.
+function cmp(a, b, path, cx) {
+  const ta = typeof a;
+  if (ta === "number") { if (typeof b !== "number" || !Object.is(a, b)) fail(cx.where, path, fmt(a), fmt(b)); return; }
+  if (a === null || ta !== "object") {
+    if (ta === "function") { if (typeof b !== "function") fail(cx.where, path, "function", fmt(b)); return; }
+    if (a !== b) fail(cx.where, path, fmt(a), fmt(b));
+    return;
+  }
+  if (cx.worldA !== undefined && a === cx.worldA) { if (b !== cx.worldB) fail(cx.where, path, "the world", fmt(b)); return; }
+  if (cx.simA !== undefined && a === cx.simA) { if (b !== cx.simB) fail(cx.where, path, "the simulation", fmt(b)); return; }
+  if (b === null || typeof b !== "object") fail(cx.where, path, fmt(a), fmt(b));
+  if (ArrayBuffer.isView(a)) {
+    if (!ArrayBuffer.isView(b) || a.constructor !== b.constructor || a.length !== b.length) fail(cx.where, path, fmt(a), fmt(b));
+    const ba = Buffer.from(a.buffer, a.byteOffset, a.byteLength), bb = Buffer.from(b.buffer, b.byteOffset, b.byteLength);
+    if (Buffer.compare(ba, bb) === 0) return;
+    for (let k = 0; k < a.length; k++) {
+      const x = a[k], y = b[k];
+      if (typeof x === "number" ? !Object.is(x, y) || x !== x : x !== y) {
+        if (x !== x && y !== y) continue; // NaN payloads: reported below if nothing else differs
+        fail(cx.where, `${path}[${k}]`, fmt(x), fmt(y));
+      }
+    }
+    fail(cx.where, path, "bytes differ", "(NaN payloads)");
+  }
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b)) fail(cx.where, path, fmt(a), fmt(b));
+    if (a.length !== b.length) fail(cx.where, `${path}.length`, a.length, b.length);
+    for (let k = 0; k < a.length; k++) cmp(a[k], b[k], `${path}[${k}]`, cx);
+    return;
+  }
+  if (a instanceof Map) {
+    if (!(b instanceof Map)) fail(cx.where, path, fmt(a), fmt(b));
+    if (a.size !== b.size) fail(cx.where, `${path}.size`, a.size, b.size);
+    const ea = [...a], eb = [...b];
+    for (let k = 0; k < ea.length; k++) {
+      cmp(ea[k][0], eb[k][0], `${path}<key ${k}>`, cx);
+      cmp(ea[k][1], eb[k][1], `${path}.get(${fmt(ea[k][0])})`, cx);
+    }
+    return;
+  }
+  if (a instanceof Set) {
+    if (!(b instanceof Set) || a.size !== b.size) fail(cx.where, path, fmt(a), fmt(b));
+    cmp([...a], [...b], path, cx);
+    return;
+  }
+  if (Array.isArray(b) || ArrayBuffer.isView(b) || b instanceof Map) fail(cx.where, path, fmt(a), fmt(b));
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length || ka.some((k, j) => k !== kb[j])) fail(cx.where, `${path} (keys)`, ka.join(","), kb.join(","));
+  for (const k of ka) cmp(a[k], b[k], join(path, k), cx);
+}
+
+// A call on both engines: the same error (constructor and message), or results identical under cmp. A call that
+// succeeds in A may not throw in B.
+function both(cx, label, fa, fb, noResult) {
+  let ra, rb, ea = null, eb = null;
+  try { ra = fa(); } catch (e) { ea = e; }
+  try { rb = fb(); } catch (e) { eb = e; }
+  if (ea || eb) {
+    const d = (e) => (e ? `throws ${e.constructor && e.constructor.name}: ${e.message}` : "returns");
+    if (!ea || !eb || ea.constructor.name !== eb.constructor.name || ea.message !== eb.message) fail(cx.where, label, d(ea), d(eb));
+    return { threw: true, message: ea.message };
+  }
+  if (!noResult) cmp(ra, rb, `${label} → result`, cx);
+  return { threw: false, ra, rb };
+}
+
+// ---------------------------------------------------------------- engines and worlds
+export async function loadEngines({ a = "tools/baseline-v6/sim.js", b = "src/sim.js" } = {}) {
+  const A = require(resolve(ROOT, a)), B = require(resolve(ROOT, b));
+  if (A === B) throw new Error("identity: A and B are the same module");
+  const zd = await buildZData({ root: ROOT, quiet: true });
+  const want = zdataHash(JSON.parse(readFileSync(resolve(ROOT, "tools/baseline-v6/zdata.json"), "utf8")));
+  const got = zdataHash(zd);
+  if (got !== want) throw new Error(`identity: buildZData's zdataHash ${got.slice(0, 8)}… differs from tools/baseline-v6/zdata.json's ${want.slice(0, 8)}…`);
+  const text = JSON.stringify(zd);
+  const zA = JSON.parse(text), zB = JSON.parse(text);
+  const wA = A.createWorld(zA), wB = B.createWorld(zB);
+  return { A, B, wA, wB, text, hash: got };
+}
+
+const STATIC = ["VERSION", "STATUS", "STATUS_LABEL", "FLAG", "VIA", "CONSTANTS", "PARAM_META", "DEFAULT_PARAMS", "PRESETS", "PRESET_ORDER", "DEMO"];
+
+// Observable 1: static members, and the functions' outputs on a fixed input list.
+function compareStatic(E, stats) {
+  const { A, B, wA, wB } = E;
+  const cx = { where: "static", worldA: wA, worldB: wB };
+  cmp(Object.keys(A), Object.keys(B), "ZSim (members)", cx);
+  cmp(Object.keys(A._internal), Object.keys(B._internal), "ZSim._internal (members)", cx);
+  for (const k of STATIC) cmp(A[k], B[k], `ZSim.${k}`, cx);
+  const n = wA.n;
+  const P = (id) => ({ ...A.DEFAULT_PARAMS, ...A.PRESETS[id].params });
+  const calls = [];
+  const add = (label, f) => calls.push([label, f]);
+  // strainOf
+  for (const id of A.PRESET_ORDER) add(`strainOf(${id})`, (Z) => Z.strainOf(P(id)));
+  for (const x of [null, undefined, {}, { ...P("lurker"), beta0: 0.9 }, { ...P("sprinter"), surveillance: 4 }]) add(`strainOf(${fmt(x)})`, (Z) => Z.strainOf(x));
+  // formatting
+  const nums = [0, -0, 0.4, 0.5, 1, 9.5, 999, 999.4, 999.5, 1000, 1049, 1050, 12345, 99949, 99950, 999499, 999500, 999999, 1e6, 1.5e6,
+    9.995e6, 1e8, 999.5e6, 999.95e6, 1e9, 1.234e9, 7.9e9, 1e12, -5, -1234, -2.5e6, NaN, Infinity, -Infinity, "12", null];
+  for (const x of nums) { add(`fmtCount(${fmt(x)})`, (Z) => Z.fmtCount(x)); add(`fmtPop(${fmt(x)})`, (Z) => Z.fmtPop(x)); }
+  // names
+  for (const opts of [undefined, { cap: true }, { article: false }, { cap: true, article: false }])
+    add(`nameOf(every country, ${fmt(opts)})`, (Z, w) => { const o = []; for (let i = 0; i < n; i++) o.push(Z.nameOf(w, i, opts), Z.nameOf(w, w.countries[i].key, opts)); return o; });
+  add("nameOf(invalid)", (Z, w) => [Z.nameOf(w, -1), Z.nameOf(w, n), Z.nameOf(w, 1.5), Z.nameOf(w, "nope"), Z.nameOf(null, 1), Z.nameOf(w, null), Z.nameOf({ countries: w.countries }, "076")]);
+  for (const opts of [undefined, { cap: true }, { article: false }])
+    add(`regionNameOf(every region, ${fmt(opts)})`, (Z, w) => { const o = []; for (let r = 0; r < (w.nR || 0); r++) o.push(Z.regionNameOf(w, r, opts)); return o; });
+  add("regionNameOf(invalid)", (Z, w) => [Z.regionNameOf(w, -1), Z.regionNameOf(w, w.nR), Z.regionNameOf(w, 0.5), Z.regionNameOf(null, 0)]);
+  // scenario codes
+  const scns = [];
+  const rnd = mulberry32(20261010);
+  for (let k = 0; k < 60; k++) {
+    let i;
+    do { i = Math.floor(rnd() * n); } while (!wA.inhabited[i]);
+    const params = {};
+    for (const m of A.PARAM_META) params[m.key] = m.steps[Math.floor(rnd() * m.steps.length)];
+    const sp = wA.split && wA.split[i] === 1, nr = sp ? wA.rFirst[i + 1] - wA.rFirst[i] : 0;
+    const region = sp && rnd() < 0.5 ? Math.floor(rnd() * nr) : (rnd() < 0.2 ? 0 : undefined);
+    scns.push({ patientZero: wA.countries[i].key, seed: Math.floor(rnd() * 4294967296), params, region });
+  }
+  scns.push({ patientZero: "076" }, { patientZero: "076", seed: -1, params: { beta0: 99, startMonth: 0.4 } }, { patientZero: "010" }, { patientZero: "zzz" },
+    { patientZero: "840", region: 14 }, { patientZero: "840", region: 15 }, { patientZero: "840", region: 1.5 }, { patientZero: "250", region: 1 });
+  for (const s of scns) add(`encode(${JSON.stringify(s).slice(0, 80)})`, (Z, w) => Z.encode(s, w));
+  for (const s of scns.slice(0, 60)) add(`decode(encode(…))`, (Z, w) => Z.decode(Z.encode(s, w), w));
+  for (const c of ["Z1-BRA-K3J9Q-7556225324512", "Z2-BRA-1-75562253245120", "Z3-USA-5-75562253245120-0XX", "z2-bra-1-75562253245120", "", "Z9-BRA-1-1",
+    "Z2-ATA-1-75562253245120", "Z2-BRA-ZZZZZZZ-75562253245120", "Z2-BRA-1-7556225324512", 42, null])
+    add(`decode(${fmt(c)})`, (Z, w) => Z.decode(c, w));
+  for (const inc of [0.05, 0.25, 1, 8, 14]) for (const km of [0, 500, 1000, 12000, -5, "x"]) add(`flightTurn(${inc}, ${km})`, (Z) => Z.flightTurn(inc, km));
+  add("defaultRegion(every country)", (Z, w) => { const o = []; for (let i = 0; i < n; i++) o.push(Z.defaultRegion(w, i), Z.defaultRegion(w, w.countries[i].key)); return o; });
+  // _internal: the RNG helpers on seeded state copies (the draws and the states after them)
+  add("_internal.mulberry32", (Z) => { const o = []; for (const s of [0, 1, 7, 436, 2 ** 31, 4294967295]) { const f = Z._internal.mulberry32(s); for (let k = 0; k < 40; k++) o.push(f()); } return o; });
+  add("_internal.hash32", (Z) => { const o = []; for (const a of [0, 1, 2, 999, 4294967295]) for (const b of [0, 1, 203, 204, 612, 1089, 4294967295]) o.push(Z._internal.hash32(a, b)); return o; });
+  const st0 = () => Uint32Array.from([1, 2, 3, 0x9E3779B9, 4294967295]);
+  add("_internal.rnd", (Z) => { const s = st0(), o = []; for (let k = 0; k < 200; k++) o.push(Z._internal.rnd(s, k % 5)); return [o, s]; });
+  add("_internal.poisson", (Z) => {
+    const s = st0(), o = [];
+    for (const lam of [0, -1, NaN, 1e-9, 0.1, 1, 5, 29.999, 30, 100, 1e6, 1e12]) for (let k = 0; k < 15; k++) o.push(Z._internal.poisson(s, k % 5, lam));
+    return [o, s];
+  });
+  add("_internal.binom", (Z) => {
+    const s = st0(), o = [];
+    for (const nn of [0, -3, 1, 5, 63, 64, 1000, 1e6]) for (const p of [0, -0.1, NaN, 1e-6, 0.1, 0.5, 0.999, 1, 2]) for (let k = 0; k < 3; k++) o.push(Z._internal.binom(s, k, nn, p));
+    return [o, s];
+  });
+  add("_internal.monthBlend", (Z) => { const o = []; for (let d = -400; d <= 800; d += 7) o.push(Array.from(Z._internal.monthBlend(d, [0, 0, 0]))); return o; });
+  add("_internal.haversineKm", (Z) => { const o = []; for (const a of [-89, -33.3, 0, 12.5, 89.9]) for (const b of [-179, -45, 0, 45.5, 180]) o.push(Z._internal.haversineKm(a, b, -a / 2, b / 3 + 1)); return o; });
+  add("_internal.MONTH_MID", (Z) => Z._internal.MONTH_MID);
+  add("_internal.fnv1a32", (Z, w) => { const o = []; for (let r = 0; r < (w.nR || 0); r++) o.push(Z._internal.fnv1a32(w.rId[r])); o.push(Z._internal.fnv1a32(""), Z._internal.fnv1a32("é∑")); return o; });
+  add("_internal.regionTurn", (Z, w) => [0.05, 1, 8].map((inc) => Z._internal.regionTurn(w, inc)));
+  add("_internal.AIR_MINOR_PER_DAY", (Z) => Z._internal.AIR_MINOR_PER_DAY);
+  for (const [label, f] of calls) { both(cx, label, () => f(A, wA), () => f(B, wB)); stats.staticCalls++; }
+}
+
+// Observable 2: every own property of A's world exists in B's and is identical (B may add `_`-prefixed ones only);
+// methods by behaviour.
+function compareWorld(E, label) {
+  const { wA, wB } = E;
+  const cx = { where: `world (${label})`, worldA: undefined, worldB: undefined };
+  for (const k of Object.keys(wA)) {
+    if (!hasOwn(wB, k)) fail(cx.where, `world.${k}`, "present", "missing");
+    if (typeof wA[k] === "function") { if (typeof wB[k] !== "function") fail(cx.where, `world.${k}`, "function", fmt(wB[k])); continue; }
+    cmp(wA[k], wB[k], `world.${k}`, cx);
+  }
+  for (const k of Object.keys(wB)) if (!hasOwn(wA, k) && !k.startsWith("_")) fail(cx.where, `world.${k}`, "missing", "present (a public property added)");
+  const keys = wA.countries.map((c) => c.key).concat(["nope", "", "XXX", "76"]);
+  cmp(keys.map((k) => wA.indexOf(k)), keys.map((k) => wB.indexOf(k)), "world.indexOf(every key)", cx);
+  for (const d of [0, 100, 200]) {
+    const ta = [], tb = [];
+    for (let i = 0; i < wA.n; i++) { ta.push(wA.tempAt(i, d)); tb.push(wB.tempAt(i, d)); }
+    cmp(ta, tb, `world.tempAt(every country, ${d})`, cx);
+    if (wA.rTempAt) {
+      const ra = [], rb = [];
+      for (let r = 0; r < wA.nR; r++) { ra.push(wA.rTempAt(r, d)); rb.push(wB.rTempAt(r, d)); }
+      cmp(ra, rb, `world.rTempAt(every region, ${d})`, cx);
+    }
+  }
+}
+
+// Observable 8: the fixed list of invalid calls.
+function compareErrors(E, stats) {
+  const { A, B, wA, wB, text } = E;
+  const cx = { where: "errors", worldA: wA, worldB: wB };
+  const P = { ...A.DEFAULT_PARAMS, ...A.PRESETS.lurker.params };
+  const usa = wA.indexOf("840"), nUSA = wA.split && wA.split[usa] ? wA.rFirst[usa + 1] - wA.rFirst[usa] : 1;
+  const sim = (Z, w) => Z.createSim(w, { ...P }, 1);
+  const list = [
+    ["createSim()", (Z) => Z.createSim()],
+    ["createSim(null)", (Z) => Z.createSim(null, {}, 1)],
+    ["createSim({})", (Z) => Z.createSim({}, {}, 1)],
+    ["seedOutbreak(unknown key)", (Z, w) => sim(Z, w).seedOutbreak("zzz", 5)],
+    ["seedOutbreak(uninhabited key)", (Z, w) => sim(Z, w).seedOutbreak("010", 5)],
+    ["seedOutbreak(uninhabited key 260)", (Z, w) => sim(Z, w).seedOutbreak("260", 5)],
+    ["seedOutbreak(840, region outside)", (Z, w) => sim(Z, w).seedOutbreak("840", 5, { region: nUSA })],
+    ["seedOutbreak(840, region -1)", (Z, w) => sim(Z, w).seedOutbreak("840", 5, { region: -1 })],
+    ["seedOutbreak(840, region 1.5)", (Z, w) => sim(Z, w).seedOutbreak("840", 5, { region: 1.5 })],
+    ["seedOutbreak(840, region name)", (Z, w) => sim(Z, w).seedOutbreak("840", 5, { region: "Atlantis" })],
+    ["seedOutbreak(840, region true)", (Z, w) => sim(Z, w).seedOutbreak("840", 5, { region: true })],
+    ["seedOutbreak(one-pool country, region 1)", (Z, w) => sim(Z, w).seedOutbreak("250", 5, { region: 1 })],
+    ["seedOutbreak(840, regions false, region 3)", (Z, w) => Z.createSim(w, { ...P, regions: false }, 1).seedOutbreak("840", 5, { region: 3 })],
+    ["setOverride(unknown key)", (Z, w) => sim(Z, w).setOverride("zzz", { air: "closed" })],
+    ["setOverride(uninhabited key)", (Z, w) => sim(Z, w).setOverride("010", { air: "closed" })],
+    ["setOverride(invalid air)", (Z, w) => sim(Z, w).setOverride("076", { air: "shut" })],
+    ["setOverride(invalid border)", (Z, w) => sim(Z, w).setOverride("076", { border: 1 })],
+    ["setParams(strain key)", (Z, w) => sim(Z, w).setParams({ beta0: 1 })],
+    ["setParams(not a number)", (Z, w) => sim(Z, w).setParams({ military: "lots" })],
+    ["explain(unknown key)", (Z, w) => sim(Z, w).explain("zzz")],
+    ["countryHistory(unknown key)", (Z, w) => sim(Z, w).countryHistory("zzz")],
+    ["regionHistory(unknown region)", (Z, w) => sim(Z, w).regionHistory(-1)],
+    ["regionHistory(nR)", (Z, w) => sim(Z, w).regionHistory(w.nR)],
+    ["encode(unknown patient zero)", (Z, w) => Z.encode({ patientZero: "zzz" }, w)],
+  ];
+  const zd = () => JSON.parse(text);
+  const malformed = [
+    ["missing countries", (z) => { delete z.countries; }],
+    ["empty countries", (z) => { z.countries = []; }],
+    ["a duplicate key", (z) => { z.countries[5].key = z.countries[4].key; }],
+    ["a country without a key", (z) => { z.countries[3].key = ""; }],
+    ["an air edge to an uninhabited country", (z) => { z.air = [{ from: 0, to: z.countries.findIndex((c) => c.key === "010"), perDay: 5, km: 100 }]; }],
+    ["an air edge with invalid endpoints", (z) => { z.air = [{ from: 1, to: 1, perDay: 5, km: 100 }]; }],
+    ["an invalid border class", (z) => { const b = (z.borders || []).find((x) => x.cls); if (b) b.cls = "porous"; else z.borders = [{ a: "076", b: "032", popA: 1, popB: 1, cls: "porous" }]; }],
+    ["an invalid closed-border mult", (z) => { z.closedBorders = [{ a: "076", b: "032", mult: 2 }]; }],
+    ["an unknown neighbour key", (z) => { z.countries[10].neighbors = ["zzz"]; }],
+    ["an invalid pop", (z) => { const c = z.countries.find((x) => x.key === "076"); c.pop = -1; }],
+    ["an invalid airport country", (z) => { if (z.airports && z.airports.length) z.airports[0].country = -1; }],
+    ["a malformed region row", (z) => { if (z.regions && z.regions.rows) z.regions.rows[0] = [1, 2]; }],
+    ["a sea route with an unknown kind", (z) => { if (z.sea && z.sea.length) z.sea[0].kind = "raft"; }],
+  ];
+  for (const [label, edit] of malformed) list.push([`createWorld(${label})`, (Z) => { const z = zd(); edit(z); return Z.createWorld(z); }]);
+  for (const [label, f] of list) {
+    const r = both(cx, label, () => f(A, wA), () => f(B, wB));
+    if (!r.threw && /^create(Sim|World)\(|seedOutbreak\(|setOverride\(|setParams\(|explain\(|History\(/.test(label) && !/regions false/.test(label)) fail("errors", label, "expected an error", "no error in either engine");
+    stats.errorCalls++;
+  }
+  // createWorld above replaced each engine's lastWorld (encode/decode's default world); restore it identically
+  A.createWorld(JSON.parse(text)); B.createWorld(JSON.parse(text));
+}
+
+// ---------------------------------------------------------------- simulation pairs
+const COV = ["discretePoolDays", "splitPatientZeros", "explicitRegions", "regionsFalse", "intlFalse", "runOn", "substeps", "cordons",
+  "overrides", "midRunSeeds", "clones", "seaArrivals", "seaRecords", "historyFalse", "threwCalls"];
+
+class Pair {
+  constructor(E, a, b, label, rnd, stats) {
+    this.E = E; this.a = a; this.b = b; this.label = label; this.rnd = rnd; this.stats = stats;
+    this.checkDays = [];
+  }
+  cx(path) { return { where: `${this.label}, day ${this.a.day}${path ? `, ${path}` : ""}`, worldA: this.E.wA, worldB: this.E.wB, simA: this.a, simB: this.b }; }
+  // one call on both simulations, then the lockstep check (observable 3)
+  call(name, args, ret) {
+    const a = this.a, b = this.b, d0 = a.day, e0 = a.events.length;
+    const cx = this.cx(`${name}(${args.map((x) => (typeof x === "object" && x ? JSON.stringify(x) : fmt(x))).join(", ")})`);
+    const r = both(cx, "call", () => a[name](...args), () => b[name](...args));
+    if (r.threw) this.stats.cov.threwCalls++;
+    this.stats.calls++;
+    this.lockstep(d0, e0);
+    if (ret === "pair" && !r.threw) return r;
+    return r;
+  }
+  lockstep(d0, e0) {
+    const a = this.a, b = this.b, cx = this.cx("");
+    cmp(a.day, b.day, "day", cx);
+    cmp(a.outcome, b.outcome, "outcome", cx);
+    cmp(a.endedAt, b.endedAt, "endedAt", cx);
+    cmp(a.globalAlertDay, b.globalAlertDay, "globalAlertDay", cx);
+    const fa = a.flightsSince(d0), fb = b.flightsSince(d0);
+    cmp(fa, fb, `flightsSince(${d0})`, cx);
+    if (a.events.length !== b.events.length) fail(cx.where, "events.length", a.events.length, b.events.length);
+    for (let k = e0; k < a.events.length; k++) cmp(a.events[k], b.events[k], `events[${k}]`, cx);
+    const st = this.stats;
+    st.days += a.day - d0; st.events += a.events.length - e0; st.flights += fa.length;
+    for (let k = e0; k < a.events.length; k++) {
+      const e = a.events[k];
+      st.types.add(e.type);
+      if (e.type === "arrival" && e.data && e.data.via === "sea") st.cov.seaArrivals++;
+    }
+    for (const f of fa) if (f.mode === "sea") st.cov.seaRecords++;
+    // discrete pools holding an outbreak at this call boundary
+    const M = a._nMode;
+    if (M) for (let k = 0; k < M.length; k++) if (M[k] === 1 && a._nE1[k] + a._nE2[k] + a._nZ[k] + a._nC[k] > 0) st.cov.discretePoolDays++;
+    // the deep check on the run's two random days (the first call boundary on or after each)
+    while (this.checkDays.length && a.day >= this.checkDays[0]) { this.checkDays.shift(); this.deep(); }
+  }
+  // observables 4 and 7
+  deep() {
+    const a = this.a, b = this.b, rnd = this.rnd, cx = this.cx("");
+    this.stats.deep++;
+    for (const k of Object.keys(a)) {
+      if (hasOwn(RESTRUCTURED, k)) continue;
+      if (!hasOwn(b, k)) fail(cx.where, `sim.${k}`, "present", "missing");
+      cmp(a[k], b[k], k, cx);
+    }
+    for (const k of Object.keys(b)) if (!hasOwn(a, k) && !k.startsWith("_")) fail(cx.where, `sim.${k}`, "missing", "present (a public property added)");
+    const day = a.day, w = this.E.wA, n = w.n;
+    const k1 = day >= 1 ? 1 + Math.floor(rnd() * day) : 0;
+    for (const d of [0, k1, day - 3]) cmp(a.flightsSince(d), b.flightsSince(d), `flightsSince(${d})`, cx);
+    for (let i = 0; i < n; i++) {
+      if (!w.inhabited[i]) continue;
+      const key = w.countries[i].key;
+      cmp(a.explain(key), b.explain(key), `explain(${key})`, cx);
+    }
+    for (let t = 0; t < 3; t++) {
+      const d = Math.floor(rnd() * (day + 1));
+      let i;
+      do { i = Math.floor(rnd() * n); } while (!w.inhabited[i]);
+      const key = w.countries[i].key, r = w.nR ? Math.floor(rnd() * w.nR) : -1;
+      cmp(a.dayView(d), b.dayView(d), `dayView(${d})`, cx);
+      cmp(a.regionView(d), b.regionView(d), `regionView(${d})`, cx);
+      cmp(a.countryHistory(key), b.countryHistory(key), `countryHistory(${key})`, cx);
+      if (r >= 0) cmp(a.regionHistory(r), b.regionHistory(r), `regionHistory(${r})`, cx);
+    }
+    cmp(a.massError(), b.massError(), "massError()", cx);
+    cmp(a.regionError(), b.regionError(), "regionError()", cx);
+    cmp(a.monthOf(day), b.monthOf(day), "monthOf(day)", cx);
+  }
+}
+
+function makePair(E, label, params, seed, opts, rnd, stats) {
+  const cx = { where: `${label}, createSim`, worldA: E.wA, worldB: E.wB };
+  const args = () => [{ ...params }, seed, opts === undefined ? undefined : { ...opts }];
+  let a, b;
+  // the instances are compared by observable 7 (deep), which lets B add `_`-prefixed properties
+  const r = both(cx, "createSim", () => (a = E.A.createSim(E.wA, ...args())), () => (b = E.B.createSim(E.wB, ...args())), true);
+  if (r.threw) throw new Error(`identity: createSim threw in both engines for ${label}: ${r.message}`);
+  const p = new Pair(E, a, b, label, rnd, stats);
+  stats.runs++;
+  p.deep();
+  return p;
+}
+
+// ---------------------------------------------------------------- the fixed set F (§7.3)
+const P7 = ["076", "356", "566", "276", "392"];
+
+function runFixed(E, stats, log) {
+  const { A, wA } = E;
+  const P = (id, extra = {}) => ({ ...A.DEFAULT_PARAMS, ...A.PRESETS[id].params, ...extra });
+  const rndFor = (tag) => mulberry32(hash32(0x5EED, [...tag].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)));
+  const withDays = (p, max) => { const r = p.rnd; p.checkDays = [1 + Math.floor(r() * max), 1 + Math.floor(r() * max)].sort((x, y) => x - y); return p; };
+  const finish = (p) => p.deep();
+  // 1. the §7 set: 4 presets × 5 patient zeros, seed 1, 730 days, full history, one day per call
+  for (const id of A.PRESET_ORDER) for (const pz of P7) {
+    const label = `F §7 set (${id}/${pz}/seed 1)`;
+    const p = withDays(makePair(E, label, P(id), 1, undefined, rndFor(label), stats), 730);
+    p.call("seedOutbreak", [pz, 5]);
+    while (!p.a.outcome) p.call("step", [1]);
+    finish(p);
+  }
+  log && log("F: §7 set done");
+  // 2. §7 test 12's configuration: step(730) in one call, and runHeadless
+  for (const id of A.PRESET_ORDER) {
+    const label = `F test 12 (${id}/076/seed 1)`;
+    const p = makePair(E, label, P(id), 1, undefined, rndFor(label), stats);
+    p.call("seedOutbreak", ["076", 5]);
+    p.call("step", [730]);
+    finish(p);
+  }
+  // 3. runHeadless (observable 5): every preset × Brazil, India and Nigeria × seeds 1-2 (and test 12's Brazil seed 1 among them)
+  for (const id of A.PRESET_ORDER) for (const pz of ["076", "356", "566"]) for (const seed of [1, 2]) {
+    const cx = { where: `F runHeadless (${id}/${pz}/seed ${seed})`, worldA: E.wA, worldB: E.wB };
+    both(cx, "runHeadless", () => A.runHeadless(E.wA, P(id), seed, pz), () => E.B.runHeadless(E.wB, P(id), seed, pz));
+    stats.headless++;
+  }
+  // runHeadless with its options (maxDays, seedCount, region)
+  for (const [pz, o] of [["840", { region: 0, seedCount: 2, maxDays: 200 }]]) {
+    const cx = { where: `F runHeadless (lurker/${pz}/${JSON.stringify(o)})`, worldA: E.wA, worldB: E.wB };
+    both(cx, "runHeadless", () => A.runHeadless(E.wA, P("lurker"), 3, pz, { ...o }), () => E.B.runHeadless(E.wB, P("lurker"), 3, pz, { ...o }));
+    stats.headless++;
+  }
+  log && log("F: test 12 and runHeadless done");
+  // 4. DEMO: to its startDay, then to its outcome
+  {
+    const D = A.DEMO, label = `F DEMO (${D.preset}/${D.patientZero}/seed ${D.seed})`;
+    const p = withDays(makePair(E, label, P(D.preset), D.seed, undefined, rndFor(label), stats), 130);
+    p.call("seedOutbreak", [D.patientZero, D.seedCount]);
+    p.call("runTo", [D.startDay]);
+    p.deep();
+    while (!p.a.outcome) p.call("step", [1]);
+    finish(p);
+  }
+  // 5. the C configuration (§7.4), seeds 1-3: Sprinter from Brazil, runOn to day 730, no history
+  for (const seed of [1, 2, 3]) {
+    const label = `F C configuration (sprinter/076/seed ${seed})`;
+    const p = withDays(makePair(E, label, P("sprinter", { runOn: true, maxDays: 730 }), seed, { history: false }, rndFor(label), stats), 730);
+    p.call("seedOutbreak", ["076", 5]);
+    p.call("runTo", [730]);
+    finish(p);
+    stats.cov.runOn++; stats.cov.historyFalse++;
+  }
+  // 6. a Revenant run with runOn to day 730 (full history, in calls of a week)
+  {
+    const label = "F Revenant runOn (revenant/076/seed 1)";
+    const p = withDays(makePair(E, label, P("revenant", { runOn: true, maxDays: 730 }), 1, undefined, rndFor(label), stats), 730);
+    p.call("seedOutbreak", ["076", 5]);
+    while (!p.a.outcome) p.call("step", [7]);
+    finish(p);
+    stats.cov.runOn++;
+  }
+  log && log("F: DEMO, C configuration and Revenant done");
+  // 7. the page's futures path (runOdds in src/app.js): createSim(world, {...params}, seed, {history: false}),
+  // seedOutbreak(pz, sc, {region}), then step(1) until the run ends. Lurker from Brazil, seeds 6-15, 5 bitten (U4-8), at
+  // its default region; and one split country with an explicit region other than its default: the United States from
+  // region 0 (the Northeast; its default is the South Atlantic), seed 6.
+  const fut = [];
+  for (let s = 6; s <= 15; s++) fut.push(["076", s, A.defaultRegion(wA, "076")]);
+  fut.push(["840", 6, 0]);
+  for (const [pz, seed, region] of fut) {
+    const label = `F futures (lurker/${pz}/seed ${seed}/region ${region})`;
+    const p = makePair(E, label, P("lurker"), seed, { history: false }, rndFor(label), stats);
+    p.call("seedOutbreak", [pz, 5, wA.split && wA.split[wA.indexOf(pz)] ? { region } : undefined]);
+    while (!p.a.outcome) p.call("step", [1]);
+    finish(p);
+    stats.cov.historyFalse++;
+    if (pz === "840") stats.cov.explicitRegions++;
+  }
+  log && log("F: futures done");
+}
+
+// ---------------------------------------------------------------- generated scenarios (§7.3)
+const STRAIN_KEYS = ["beta0", "incubDays", "toughness", "halfLife", "coldTol", "stealth", "mobility", "lethality", "reanim"];
+const LEVERS = ["surveillance", "military", "travelPolicy", "cordons"];
+
+export function genScenario(A, w, metaSeed, idx) {
+  const rnd = mulberry32(hash32(metaSeed >>> 0, idx));
+  const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+  const meta = Object.fromEntries(A.PARAM_META.map((m) => [m.key, m]));
+  const inh = [];
+  for (let i = 0; i < w.n; i++) if (w.inhabited[i]) inh.push(i);
+  const p = { ...A.DEFAULT_PARAMS };
+  const sIdx = Math.floor(rnd() * 5);
+  const strain = sIdx < 4 ? A.PRESET_ORDER[sIdx] : "custom";
+  if (sIdx < 4) Object.assign(p, A.PRESETS[strain].params);
+  else for (const k of STRAIN_KEYS) p[k] = pick(meta[k].steps);
+  for (const k of LEVERS) p[k] = pick(meta[k].steps);
+  p.startMonth = 1 + Math.floor(rnd() * 12);
+  for (const h of ["responses", "travel", "intl", "sea", "imports", "denial"]) p[h] = !(rnd() < 0.1);
+  p.regions = !(rnd() < 0.15);
+  p.runOn = rnd() < 0.2;
+  p.substeps = rnd() < 0.8 ? 0 : pick([1, 2, 4, 8, 16]);
+  p.maxDays = pick([60, 120, 200, 365, 730]);
+  const nRegions = (i) => (w.split && w.split[i] === 1 ? w.rFirst[i + 1] - w.rFirst[i] : 0);
+  const pzI = pick(inh);
+  const region = nRegions(pzI) > 0 && rnd() < 0.3 ? Math.floor(rnd() * nRegions(pzI)) : undefined;
+  const seedCount = pick([1, 2, 5, 20, 1000]);
+  const seed = Math.floor(rnd() * 4294967296) >>> 0;
+  const history = rnd() < 0.8;
+  const nInt = Math.floor(rnd() * 5);
+  const ints = [];
+  let cloned = false;
+  for (let k = 0; k < nInt; k++) {
+    const day = 1 + Math.floor(rnd() * Math.max(1, p.maxDays - 1));
+    let kind = pick(["setParams", "setOverride", "seedOutbreak", "clone"]);
+    if (kind === "clone" && cloned) kind = "setParams";
+    if (kind === "clone") { cloned = true; ints.push({ day, kind }); continue; }
+    if (kind === "setParams") {
+      const part = {};
+      for (const l of LEVERS) if (rnd() < 0.5) part[l] = pick(meta[l].steps);
+      if (!Object.keys(part).length) part[pick(LEVERS)] = pick(meta[pick(LEVERS)].steps);
+      ints.push({ day, kind, args: [part] });
+    } else if (kind === "setOverride") {
+      const modes = ["auto", "closed", "open"];
+      ints.push({ day, kind, args: [w.countries[pick(inh)].key, { air: pick(modes), border: pick(modes) }] });
+    } else {
+      let j;
+      do { j = pick(inh); } while (j === pzI && inh.length > 1);
+      const rg = nRegions(j) > 0 && rnd() < 0.5 ? Math.floor(rnd() * nRegions(j)) : undefined;
+      ints.push({ day, kind, args: [w.countries[j].key, pick([1, 2, 5, 20, 1000]), rg === undefined ? undefined : { region: rg }] });
+    }
+  }
+  ints.sort((x, y) => x.day - y.day);
+  const checkDays = [1 + Math.floor(rnd() * p.maxDays), 1 + Math.floor(rnd() * p.maxDays)].sort((x, y) => x - y);
+  return { idx, strain, key: w.countries[pzI].key, pzI, region, seedCount, seed, history, params: p, ints, checkDays,
+    stepSeed: Math.floor(rnd() * 4294967296) >>> 0, label: `scenario ${idx} (${strain}/${w.countries[pzI].key}/seed ${seed})` };
+}
+
+function runScenario(E, scn, stats) {
+  const w = E.wA, cov = stats.cov;
+  const rnd = mulberry32(scn.stepSeed);
+  const p = makePair(E, scn.label, scn.params, scn.seed, scn.history ? undefined : { history: false }, rnd, stats);
+  p.checkDays = scn.checkDays.slice();
+  if (w.split && w.split[scn.pzI] === 1) cov.splitPatientZeros++;
+  if (scn.region !== undefined) cov.explicitRegions++;
+  if (!scn.params.regions) cov.regionsFalse++;
+  if (!scn.params.intl) cov.intlFalse++;
+  if (scn.params.runOn) cov.runOn++;
+  if (scn.params.substeps) cov.substeps++;
+  if (scn.params.cordons > 0) cov.cordons++;
+  if (!scn.history) cov.historyFalse++;
+  // patient zero (an explicit region refused while regions are off: the same error in both, then the default region)
+  const r0 = p.call("seedOutbreak", [scn.key, scn.seedCount, scn.region === undefined ? undefined : { region: scn.region }]);
+  if (r0.threw) p.call("seedOutbreak", [scn.key, scn.seedCount]);
+  const ints = scn.ints.slice();
+  let clone = null;
+  const ops = (pair, log) => {
+    let guard = 0;
+    while (!pair.a.outcome) {
+      if (++guard > 20000) throw new Error(`identity: ${scn.label} does not end`);
+      while (ints.length && ints[0].day <= pair.a.day) {
+        const it = ints.shift();
+        if (it.kind === "clone") {
+          const cx = pair.cx("clone()");
+          let ca, cb;
+          both(cx, "clone", () => (ca = pair.a.clone()), () => (cb = pair.b.clone()), true);
+          cov.clones++;
+          clone = new Pair(E, ca, cb, `${scn.label} [clone of day ${pair.a.day}]`, mulberry32(scn.stepSeed ^ 0xC10E), stats);
+          clone.checkDays = pair.checkDays.slice();
+          clone.deep();
+          pair.deep();
+          clone.log = [];
+          continue;
+        }
+        if (it.kind === "setOverride") cov.overrides++;
+        if (it.kind === "seedOutbreak") cov.midRunSeeds++;
+        pair.call(it.kind, it.args);
+        if (clone && log) clone.log.push([it.kind, it.args]);
+      }
+      const nextInt = ints.length ? ints[0].day : Infinity;
+      const u = rnd();
+      let name, args;
+      if (u < 0.02) { name = "step"; args = [0]; }
+      else if (u < 0.5) { name = "step"; args = [1]; }
+      else if (u < 0.8) { name = "step"; args = [Math.max(1, Math.min(1 + Math.floor(rnd() * 30), nextInt - pair.a.day))]; }
+      else { name = "runTo"; args = [Math.min(pair.a.day + 1 + Math.floor(rnd() * 60), Math.max(pair.a.day + 1, nextInt))]; }
+      pair.call(name, args);
+      if (clone && log) clone.log.push([name, args]);
+    }
+  };
+  ops(p, true);
+  p.deep();
+  // the clone, run on with the calls its original received after the clone was taken
+  if (clone) {
+    for (const [name, args] of clone.log) clone.call(name, args);
+    while (!clone.a.outcome) clone.call("step", [1]);
+    clone.deep();
+  }
+}
+
+// ---------------------------------------------------------------- driver
+export async function runIdentity({ runs = 40, metaSeed = 20261010, a, b, fixed = true, log = null } = {}) {
+  const t0 = performance.now();
+  const stats = { runs: 0, scenarios: 0, calls: 0, days: 0, events: 0, flights: 0, deep: 0, headless: 0, staticCalls: 0, errorCalls: 0,
+    types: new Set(), cov: Object.fromEntries(COV.map((k) => [k, 0])), ms: 0 };
+  let diff = null;
+  try {
+    const E = await loadEngines({ a, b });
+    stats.zdataHash = E.hash;
+    compareStatic(E, stats);
+    compareWorld(E, "after createWorld");
+    compareErrors(E, stats);
+    if (fixed) runFixed(E, stats, log);
+    for (let k = 0; k < runs; k++) {
+      const scn = genScenario(E.A, E.wA, metaSeed, k);
+      runScenario(E, scn, stats);
+      stats.scenarios++;
+      if (log && (k + 1) % 50 === 0) log(`scenarios: ${k + 1} of ${runs}`);
+    }
+    compareWorld(E, "after the runs");
+  } catch (e) {
+    if (!(e instanceof IdentityDiff)) throw e;
+    diff = e.message;
+  }
+  stats.ms = performance.now() - t0;
+  return { diff, stats };
+}
+
+export const EMITTED_TYPES = () => {
+  const src = readFileSync(resolve(ROOT, "src/sim.js"), "utf8");
+  return [...new Set([...src.matchAll(/_emit\("([A-Za-z]+)"/g)].map((m) => m[1]))].sort();
+};
+
+export function summary({ diff, stats }, { runs, metaSeed }) {
+  const lines = [];
+  lines.push(diff ? `IDENTITY: DIFFERENT\n  first difference: ${diff}` : "IDENTITY: identical");
+  lines.push(`  meta-seed ${metaSeed}; F${stats.runs - stats.scenarios ? "" : " (skipped)"} + ${stats.scenarios} of ${runs} generated scenarios; ${(stats.ms / 1000).toFixed(1)} s`);
+  lines.push(`  runs ${stats.runs} (pairs of simulations, clones included), calls ${stats.calls}, days stepped ${stats.days}, events compared ${stats.events}, flight records compared ${stats.flights}, deep checks ${stats.deep}, runHeadless ${stats.headless}, static calls ${stats.staticCalls}, error calls ${stats.errorCalls}`);
+  lines.push(`  coverage: ${Object.entries(stats.cov).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+  const all = EMITTED_TYPES(), seen = [...stats.types].sort();
+  lines.push(`  event types seen ${seen.length} of ${all.length}: ${seen.join(", ")}`);
+  const missing = all.filter((t) => !stats.types.has(t));
+  if (missing.length) lines.push(`  event types NOT seen: ${missing.join(", ")}`);
+  lines.push(`  restructured fields (observable 7 exceptions): ${Object.keys(RESTRUCTURED).length ? Object.keys(RESTRUCTURED).join(", ") : "none"}`);
+  return lines.join("\n");
+}
+
+// ---------------------------------------------------------------- CLI
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+  const args = process.argv.slice(2);
+  const opt = (name, def) => { const k = args.indexOf(name); return k >= 0 ? args[k + 1] : def; };
+  const runs = +opt("--runs", 600), metaSeed = +opt("--meta-seed", 1);
+  const res = await runIdentity({ runs, metaSeed, a: opt("--a"), b: opt("--b"), fixed: !args.includes("--no-fixed"),
+    log: args.includes("--quiet") ? null : (m) => console.error(`# ${m}`) });
+  console.log(summary(res, { runs, metaSeed }));
+  if (args.includes("--json")) console.log(JSON.stringify({ ...res, stats: { ...res.stats, types: [...res.stats.types].sort() } }));
+  process.exitCode = res.diff ? 1 : 0;
+}

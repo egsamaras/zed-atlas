@@ -1,34 +1,49 @@
 /* Zed Atlas simulation engine (SPEC §2, §3). UMD, no DOM, no d3, no Math.random.
  *
- * Package 4, "regions" (SPEC §12; ZSim.VERSION "4"; the engine before it is frozen in tools/baseline-v5). The 37
+ * Package 5, "pay down the debt" (SPEC Appendix A18; ZSim.VERSION stays "4"): a speed pass whose results are identical to
+ * tools/baseline-v6/sim.js under SPEC §7.3's criterion (test P5-1 and tools/identity.mjs). No constant, preset, datum,
+ * event text or API member changed. Each change keeps the operations, their operands and their order, and the random draws:
+ *  - _stepOne coordinates phase functions (stepClimate … stepFlightList) that share the day's state through the
+ *    simulation, not through the 17 closures v6 created each day; doubles cross function boundaries in Float64Array
+ *    scratch (sim._sc, sim._pp), so V8 does not box them, and no single function is large enough to be recompiled over and
+ *    over while a fresh page warms up;
+ *  - private copies in other layouts, built lazily and shared: each air route's destination, volume and turning
+ *    probabilities interleaved (world._airData, per strain), the destinations' daily factors (sim._dPack), and tables of what
+ *    depends only on the day of the year (world._clim: temperature, cold, the rot law's power) or on whole days (RAMP);
+ *  - the Bernoulli and Poisson loops keep the mulberry32 state in a local (written back once) and count without a branch;
+ *  - a discrete source whose air draw is provably 0 (discreteAirZero) makes that one draw without walking its routes, so
+ *    the scratch buffers _rateBuf and _edgeBuf keep an earlier source's values (the identity test's restructured fields);
+ *  - state and history are created with all their keys (fast objects, same keys in the same order); hot loads are hoisted.
+ *
+ * Package 4, "regions" (SPEC-HISTORY §12; ZSim.VERSION "4"; the engine before it is frozen in tools/baseline-v5). The 37
  * largest countries are split into sub-national regions (ZDATA `regions`, from data/regions.json); each region is a
- * pool of its own. Design values of SPEC §12.3.2 (prototype B's p6); no existing constant and no strain preset changed.
- *  1. Layout (§12.3.1): N = n + nR nodes; node k < n is country k, node n + r is region r. All compartments live in
+ * pool of its own. Design values of SPEC §2.3 (prototype B's p6); no existing constant and no strain preset changed.
+ *  1. Layout (§2.1): N = n + nR nodes; node k < n is country k, node n + r is region r. All compartments live in
  *     node arrays (sim._nS … sim._nR, sim._nMode); sim.state.S … R and .mode are subarray(0, n) views and sim.rstate
  *     holds subarray(n, N) views. A split country's node is not a pool: it holds the sum of its regions plus its
  *     zombies walking between regions (transit), rewritten after every phase that moves people. Status, policy,
  *     announcements, flags, fear, learning, cordons and the country history stay national, on the sums.
- *  2. Local dynamics (§12.3.5): one kernel (_pool) for every pool. A region reads its own temperature (cold, rot),
+ *  2. Local dynamics (§2.7.1): one kernel (_pool) for every pool. A region reads its own temperature (cold, rot),
  *     people (density floor, the S/pop0 factor) and hideout capacity, and its country's rates (c, q, α, κ, σ, ω, the
  *     β factors); capture saturates on the country's zombies (Zcap national, transit included).
- *  3. Domestic movement (§12.3.6, step 5a): bitten people by road (only those still bitten at the boundary cross)
+ *  3. Domestic movement (§2.8.1, step 5a): bitten people by road (only those still bitten at the boundary cross)
  *     and by domestic flight (in-flight turning, the country's tarmac crews; airport closures ground them too), and
  *     zombies walking between region centroids at REG_WALK_KMD km a day in a transit ring, rotting on the way. Every
  *     draw on the country's domestic stream (hash32(seed, 3n + nR + i)).
- *  4. International movement (§12.3.7, step 5b): national edges, volumes and rates as before; departures from a split
+ *  4. International movement (§2.8.2, step 5b): national edges, volumes and rates as before; departures from a split
  *     country use access-weighted counts (air: the route's departure shares, below; land and links: border weights
  *     b = f·pop0_i/pop0_r, sea: the port region), so a uniform prevalence gives exactly the national flows; arrivals
  *     land in the region holding the route's arrival airport, a border-facing region or the port region. Integer draws
  *     are capped by Σ floor(avail) and allocated by sequential binomials on the country's allocation stream
  *     (hash32(seed, 4n + nR + i)); discrete regions holding fractions after travel are rounded at random on the
- *     domestic stream (§12.3.8).
- *  5. Region stamps and events (§12.3.11): rFirstDay, rOverDay, rFallDay, rVia; regionReached, regionFallen,
+ *     domestic stream (§2.8.6).
+ *  5. Region stamps and events (§2.9): rFirstDay, rOverDay, rFallDay, rVia; regionReached, regionFallen,
  *     lastRegion; history rows hist.rZ / hist.rO; explain(key).regions and .walking, with Rt and the hiding rates
- *     weighted over the regions (§12.3.12); outcome.summary.lastStand; Z3 scenario codes for a non-default region.
+ *     weighted over the regions (§3.3); outcome.summary.lastStand; Z3 scenario codes for a non-default region.
  *  Hidden hooks params.regions (false: every country one pool, identical to the v5 engine, test P4-0) and params.intl
  *  (false: no international movement of any kind; domestic movement continues).
  *  Package-4 fixes (approved items 3 and 4; no constant, preset value, data file or ZDATA byte changed):
- *  - Patient zero (item 3, SPEC §12.3.10). A country-level patient zero (seedOutbreak without opts.region, runHeadless,
+ *  - Patient zero (item 3, SPEC §3.3). A country-level patient zero (seedOutbreak without opts.region, runHeadless,
  *    DEMO, Z1/Z2 codes) starts in world.rDefault[i], the region holding the country's busiest airport (largest paxM,
  *    airports marked domestic only when the country has no other), not in region 0, the most populous. Evidence
  *    (regions.origins, seeds 1-15): region 0 of China (Henan and Shanxi) has no airport and no international border,
@@ -45,8 +60,8 @@
  *    contained in 87% of 15 runs, 40% as one pool; Sprinter 20% against 0%) comes from that default region, which has
  *    no land border: the regions bordering Mexico give 11-16 of 40 Revenant runs contained (one pool 18, the South
  *    Atlantic 32). No other simple rule tried (most international departures, busiest airport among border regions,
- *    the capital) matched the one-pool outcomes on every strain (SPEC §12.17, final fix).
- *  - Air routes (item 4, SPEC §12.3.7). Before, a split country's air departures used one access vector (rAirAcc) for
+ *    the capital) matched the one-pool outcomes on every strain (SPEC Appendix A3, final fix).
+ *  - Air routes (item 4, SPEC §2.8.2). Before, a split country's air departures used one access vector (rAirAcc) for
  *    every route and its arrivals landed by airport weight (rAirIn) independently of the route, so 413 of 879 air
  *    records into split countries (47%; Sprinter from Brazil, seeds 1-10, to day 120) named a destination airport
  *    outside the landing region. Now each route touching a split country is split by airport group (the regions that
@@ -60,9 +75,9 @@
  *    device. Land, link and sea attachments had no mismatch (every record's regions are the edge's attachments).
  *    A split country none of whose regions lists an airport (not in the shipped data) makes every region a group with
  *    population shares (final fix), so its air flows stay exact and its arrivals reach its regions (test P4-13c).
- *  Small, documented interpretations of SPEC §12:
+ *  Small, documented interpretations of SPEC-HISTORY §12:
  *  - Local dynamics run country by country (a split country's regions in index order at its place); every node draws
- *    on its own stream and reads only start-of-day national values, so this equals the node-order loop of §12.3.1
+ *    on its own stream and reads only start-of-day national values, so this equals the node-order loop of §2.1
  *    except for the float summation order of the world's newBites/newDeaths.
  *  - A region's capture rate uses the country's zombies as σ/(1 + (Z_k + Z_i,start − Z_k,start)/Zcap_i): its own
  *    current zombies plus every other zombie of its country (other regions and transit) at the start of the day.
@@ -75,7 +90,7 @@
  *    least one fallen region (a never-reached country is no "last stand").
  *  - A land edge with no border rows attaches to every region by population (f = pop0_r/pop0_i, b = 1); a sea edge
  *    with no port row leaves from and arrives in region 0. With the shipped data neither fallback is used.
- *  Calibration (SPEC §12.6; frozen data/regions.json of 2026-10-09: 273 regions in 37 countries, worst debit shares
+ *  Calibration (SPEC §2.12; frozen data/regions.json of 2026-10-09: 273 regions in 37 countries, worst debit shares
  *  0.178 bitten and 0.429 zombies, both Yukon). Run on the default metric list and every tool under
  *  tools/heldout-guard.mjs, compared only with tools/regions-v5.json; no held-out row was computed or read while tuning.
  *  At the design values every §7 band passed on the §7 set and on 230 runs, and 31 of the 34 harness rows with a target
@@ -91,7 +106,7 @@
  *  leave 6-10 of seeds 1-12 in the high mode; they keep their design values. Brazil's tail is trimodal: 2.6-3.4% when
  *  its government collapses around day 66-76, about 4.9-5.0% when it collapses around day 114-125, 5.6-5.7% when it
  *  never collapses.
- *  Not fixable in range (reported to the user, SPEC §12.6.2 items 4-5): the timing slope, 5.9 [2.1, 11.7] days per
+ *  Not fixable in range (reported to the user, SPEC-HISTORY §12.6.2 items 4-5): the timing slope, 5.9 [2.1, 11.7] days per
  *  tenfold area off and 11.3 [-6.1, 38.5] on, at every in-range value of all four region levers (5.7-6.1 off, 10.1-12.5
  *  on), while the added delay (the step rows) is 17.5 and 29.5 days; and §7 test 8's surveillance check, which no lever
  *  of the ladder moves (REG_* and the package-3 tunables ANN_MEAN, LEAK_BASE, IMPORT_P, IMPORT_PRE all give 1 -> 0):
@@ -105,20 +120,20 @@
  *  (`--compare tools/regions-v5.json`): 32 of 34 rows with a target pass, the two timing rows fail; COVID 0.750 ->
  *  0.797 (full 0.779), H1N1 0.733 -> 0.717 (full 0.740), both "no measurable change"; holdout 140 days (n 35, 20 of
  *  them >= 120); added delay 17.5 (off) and 29.5 (on) days; second waves as played 2 in 8,266 -> 80 in 7,887 (79 of
- *  them in split countries). DEMO re-picked (SPEC §12.6.4: seed 441's day-20 frame showed 8 mapped countries):
+ *  them in split countries). DEMO re-picked (SPEC §2.12: seed 441's day-20 frame showed 8 mapped countries):
  *  seed 436, startDay 20, top-ranked by tools/pick-demo.mjs (397 of seeds 1-500 meet §3.1, 367 the preferences): 12
  *  mapped countries on 4 continents, all 12 detected, 6 air arrivals in the last 3 days, 13 arcs; zombie flights from
  *  São Paulo into the United Kingdom (day 12), South Korea (15), France (16), Mexico and Turkey (17), Japan (18), the
  *  United States and Kazakhstan (19), Tunisia, the United Arab Emirates and India (20); 101 fallen (89 mapped) by day
  *  120; the world falls on day 117. A 730-day run with full history from Brazil (quiet machine): Shambler 163,
  *  Sprinter 55, Lurker 243, Revenant 156 ms (v5 101/28/147/83); 10 Lurker futures 2.36 s; createWorld 10-20 ms.
- *  Re-calibration after the approved fixes of items 3 and 4 (October 2026; SPEC §12.6.7 "Re-calibration after the
- *  approved fixes" and §12.17; the same procedure: default metric list, every tool under tools/heldout-guard.mjs,
+ *  Re-calibration after the approved fixes of items 3 and 4 (October 2026; SPEC-HISTORY §12.6.7 "Re-calibration after the
+ *  approved fixes" and Appendix A5; the same procedure: default metric list, every tool under tools/heldout-guard.mjs,
  *  compared with tools/regions-v5.json and the frozen package-4 engine, no held-out row computed while tuning). With the fixes at the calibrated values
  *  every §7 band passed on the §7 set and on 230 runs, and every harness row with a target but one: the Sprinter tail
  *  (Brazil at day 730, seeds 1-6) 5.10% against 1-5%, and test P2-2 (seeds 1-3, each 1-5%) failed with 2.97, 5.64,
  *  5.59%. Over seeds 1-36 the high mode is as common as before (10 of 36, 9 before the fixes): the 6-seed median is
- *  the per-seed coin flip of SPEC §12.6.1 (thin margin 3). The ladder, one lever at a time from the calibrated
+ *  the per-seed coin flip of SPEC-HISTORY §12.6.1 (thin margin 3). The ladder, one lever at a time from the calibrated
  *  setting, judged on the row and on P2-2: REG_WALK_KMD 15/16/17/18/19/20/21/22/23/24/25 gave the tail's median
  *  5.62/5.60/5.62/5.61/5.58/5.60/5.41/5.59/5.10/4.00/5.29% and P2-2 failed at every value (24 passes the row, but
  *  seeds 1 and 3 are 5.60 and 5.63%); at 23, REG_OPEN_E 1/1.25/1.5/1.75 gave 3.98/4.01/3.99/4.97% and REG_AIR_MIX
@@ -139,9 +154,9 @@
  *  11 mapped countries on 3 continents on the first frame, the world falls on day 110, 100 fallen (89 mapped) by day
  *  120). Quiet machine: Shambler 180, Sprinter 68-77, Lurker 269-273, Revenant 163 ms; 10 Lurker futures 2.58-2.60 s.
  *
- * Realism package 3, "trust and coverage" (SPEC §11; ZSim.VERSION "3"; the engine before it is frozen in
- * tools/baseline-v4). Design values F4 of SPEC §11; no strain preset and no existing constant was changed.
- *  1. Announcements (§11.3): detection is not announcement. A local detection plans the announcement after
+ * Realism package 3, "trust and coverage" (SPEC-HISTORY §11; ZSim.VERSION "3"; the engine before it is frozen in
+ * tools/baseline-v4). Design values F4 of SPEC-HISTORY §11; no strain preset and no existing constant was changed.
+ *  1. Announcements (§2.6.2): detection is not announcement. A local detection plans the announcement after
  *     d ~ Poisson(ANN_MEAN·(1 − govIndex)) days, drawn on the country's observation stream (hash32(seed, 2n + i),
  *     state _orng); until then the country is DETECTED with state.announceDay −1 and the planned day in _annAt, and
  *     FLAG.DENYING is set exactly while status === DETECTED && announceDay < 0 && _annAt ≥ 0 (every step, every history
@@ -155,13 +170,13 @@
  *     screening is unchanged: it turns bitten travellers back undiagnosed and alerts nobody. A planned delay of at least
  *     COVERUP_DAYS makes a `coverup` dispatch; a country cleared while denying "ends an outbreak it never admitted", and a
  *     reinfection restarts its announcement. Hooks params.denial / params.imports (hidden, default true).
- *  2. Sea routes (§11.4): a third edge type from zdata.sea (data/sea.json, curated ferry corridors and boat routes, each
+ *  2. Sea routes (§2.2.4): a third edge type from zdata.sea (data/sea.json, curated ferry corridors and boat routes, each
  *     direction with its documented persons a day, a flat SEA_FERRY_VOL / SEA_BOAT_VOL stand-in, or 0 when undocumented).
  *     Only bitten people sail, at LAND_E·seaShareE (vol/proxyK/pop0, the US land volumes' scale) × the source's cordon,
  *     a sealed destination border and fear at the destination as on land; from a state whose government is down every
  *     direction carries max(vol, SEA_BOAT_VOL)·SEA_EXODUS (an `exodus` dispatch at collapse). Sea routes never trigger a
  *     border closure and carry no zombies. Records have mode "sea" and `route`; arrivals via 5. Hook params.sea.
- *  3. Small countries (§11.5): ZDATA rows with `point: true` (indices 177+, no geometry, drawn as dots) are real countries
+ *  3. Small countries (§2.2.5): ZDATA rows with `point: true` (indices 177+, no geometry, drawn as dots) are real countries
  *     (world.point). Polygon couplings are unchanged: a polygon country's degree counts only edges to polygon countries,
  *     and borderScale, proxyK and zLenNorm are computed over polygon pairs only. The world-falls rule counts the
  *     countries that are not point countries (world.ruleCount, 175: 88 to fall; history.fallenRule,
@@ -176,15 +191,15 @@
  *  list in Builder D's file format) this engine gives, on the §7 set, Shambler contained 6/30 (humans left non-contained
  *  0.777), Sprinter fell 30/30 on day 106, Lurker reached 196 (174 mapped), Revenant fell 27/30 (0.466), New Zealand by
  *  day 180 0/10, Iceland contained 17/20, and DEMO seed 441's day-20 frame 16 mapped countries, falling on day 106: the
- *  F4 numbers of SPEC §11.9.1. The calibration on the shipped data is recorded in SPEC §11.9 and the README.
+ *  F4 numbers of SPEC-HISTORY §11.9.1. The calibration on the shipped data is recorded in SPEC-HISTORY §11.9 and the README.
  *
- * Calibration pass after realism package 3 (SPEC §11.9; `node tools/realism.mjs --compare tools/realism-v4-full.json
+ * Calibration pass after realism package 3 (SPEC-HISTORY §11.9; `node tools/realism.mjs --compare tools/realism-v4-full.json
  * tools/realism-v5.json`). NO constant was changed: the package-3 constants are the F4 design values (ANN_MEAN 20,
  * LEAK_BASE 0.02, COVERUP_DAYS 21, IMPORT_P 0.3, IMPORT_PRE 0.3, SEA_FERRY_VOL 2000, SEA_BOAT_VOL 200, SEA_EXODUS 10),
  * no older constant and no strain preset changed. On the shipped data (204 countries: 175 mapped, 27 point, 2
  * uninhabited; 41 sea routes) every §7 band and all 29 harness rows with a target pass as built. The calibration ran
  * on the default metric list under tools/heldout-guard.mjs: the held-out SARS 2003 and mpox 2022 rows were neither
- * computed nor read while it ran, and were measured once afterwards (README, SPEC §11.2.7). On the §7 set (seeds 1-6 x
+ * computed nor read while it ran, and were measured once afterwards (README, SPEC-HISTORY §11.2.7). On the §7 set (seeds 1-6 x
  * patient zeros 076/356/566/276/392; `node tools/calibrate.mjs`), v4 -> package 3, with 200 more runs (seeds 7-46) in
  * brackets:
  *   Shambler  contained 27% -> 23% (28% -> 23.5%)  humans left (non-contained) 0.784 -> 0.780 (0.781 -> 0.780)
@@ -200,23 +215,23 @@
  * world 28.7%, fallen 50M+ 2.38%, 126.5 countries fallen (112 mapped; keep >= 95). Global alert (median day) Shambler
  * 14.5 -> 19, Sprinter 7 -> 11.5, Lurker 27.5 -> 32. Thinnest margins: Revenant humans left 0.469 (<= 0.5), New
  * Zealand 1/10 (<= 2), the demo's fall day 103 (>= 100).
- * DEMO: seed 441, startDay 20, kept (SPEC §11.9.4: it still meets §3.1 and the preferences; 463 of seeds 1-500 meet
+ * DEMO: seed 441, startDay 20, kept (SPEC-HISTORY §11.9.4: it still meets §3.1 and the preferences; 463 of seeds 1-500 meet
  * §3.1 and 416 also the preferences). The first frame: 16 mapped countries reached (no small country) in 4 regions,
  * 12 detected; zombie flights from São Paulo into India (day 14), Thailand (15), China (16), Algeria (17), Russia (19)
  * and the United States (20), with crews containing those into the United States (18), Mexico and Spain (19);
  * Brazil confirms its cases on day 13 "after 8 days of denial" as martial law is declared; 98 countries fallen by day
  * 120 (88 of them mapped); the world falls on day 103 (v4: 106).
  *
- * Realism package 2 (SPEC §10; ZSim.VERSION "2"; the engine before it is frozen in tools/baseline-v3). Design values
- * F5 of SPEC §10.8; no strain preset was changed.
- *  1. Survivors who hide (§10.2): a new compartment state.R per country. People in the open (S) shelter once zombies
+ * Realism package 2 (SPEC-HISTORY §10; ZSim.VERSION "2"; the engine before it is frozen in tools/baseline-v3). Design values
+ * F5 of SPEC-HISTORY §10.8; no strain preset was changed.
+ *  1. Survivors who hide (§2.7.3): a new compartment state.R per country. People in the open (S) shelter once zombies
  *     are more than HIDE_Z_LO of the encounter pool, filling HIDE_RATE·drive of the empty hideout space a day up to
  *     world.hideCap = pop0·(HIDE_BASE + HIDE_RURAL·rural share). Hideouts are breached at HIDE_EPS of the street bite
  *     rate and hiders come out at HIDE_OUT a day once zombies fall below HIDE_SAFE. Hiders count as humans everywhere
  *     (history.humans, humansLeftFrac, the world-fell rules) but never travel, fight or mix. Bites, kills and breaches
  *     divide by Pd = max(S+E1+E2+Z, DENS_FLOOR·pop0): in an emptied country zombies must search for the hidden.
  *     FALLEN now means fewer than FALL_FRAC (0.10) of the people are left in the open (S+E1+E2).
- *  2. Behaviour that adapts (§10.3): awareness A (smoothed attacks per head, rising over FEAR_RISE days, fading over
+ *  2. Behaviour that adapts (§2.7.4): awareness A (smoothed attacks per head, rising over FEAR_RISE days, fading over
  *     FEAR_MEMORY) gives fear F = f·fatigue·trust with f = A/(A + FEAR_A50), fatigue = max(FAT_FLOOR, e^(−fear-days/
  *     FAT_DAYS)) and trust from govIndex. Fear cuts contact by FEAR_MAX·F (half in a collapsed state), combined with
  *     curfews by taking the larger cut (the collapse "panic" ×1.15 is gone), and cuts air travel at both ends and
@@ -224,18 +239,18 @@
  *     zombies (scale LEARN_SCALE·pop0). A new response lever, `cordons` (Off, Hot zones, Nationwide): fewer bitten
  *     exports, fewer zombie walk-outs, less mixing, at a cost in isolation. Scenario codes are Z2 (14 digits); Z1
  *     codes still decode with cordons Off.
- *  3. Border-crossing volumes (§10.4): bitten land flows use world.landShareE (BTS volumes for US–Mexico and
+ *  3. Border-crossing volumes (§2.2.3): bitten land flows use world.landShareE (BTS volumes for US–Mexico and
  *     US–Canada, scaled by world.proxyK; otherwise the package-1 border-population proxy × an openness class: open
  *     CLASS_OPEN, restricted CLASS_RESTRICTED); zombie land flows use world.landShareZ (the proxy × √(border length /
  *     LEN_REF_KM) clamped to LEN_MIN..LEN_MAX × terrain, renormalised by world.zLenNorm). ZDATA without the new
  *     border fields gives exactly package 1. sim.landFlowE counts the bitten land movers per edge.
  *  Hidden test hook: params.runOn keeps a run going past its outcome to maxDays (sim.endedAt records the outcome).
  *
- * Calibration pass after realism package 2 (SPEC §10.8; `node tools/realism.mjs --compare tools/realism-v3-full.json
- * tools/realism-v4.json`). NO constant was changed: CONSTANTS are the F5 design values of SPEC §10.12 (FALL_FRAC 0.10,
+ * Calibration pass after realism package 2 (SPEC-HISTORY §10.8; `node tools/realism.mjs --compare tools/realism-v3-full.json
+ * tools/realism-v4.json`). NO constant was changed: CONSTANTS are the F5 design values of SPEC-HISTORY §10.12 (FALL_FRAC 0.10,
  * LEARN_START 0.97, FEAR_MAX 0.30, FEAR_OVERLAP 0, DENS_FLOOR 0.3, HIDE_EPS 0.03, ...), and no strain preset changed.
  * Two design values differ from the roadmap: LEARN_START is 0.97, not ~0.85 (0.85 and 0.90 fail §7 test 6, New
- * Zealand by day 180 in 6/10 and 3/10 Shambler runs from Brazil; 0.95 sits on its limit; SPEC §10.3.6), and FALLEN
+ * Zealand by day 180 in 6/10 and 3/10 Shambler runs from Brazil; 0.95 sits on its limit; SPEC §2.7.5), and FALLEN
  * moved from 1% to 10% of the people left in the open. Every §7 band, every package-1 realism target and every
  * package-2 target with a threshold passes as built (harness: 22/22 rows with a target; 4 failed on v3). The final
  * review re-classed six land borders in data/borders.json (KHM-THA closed; AZE-GEO, AZE-IRN, AZE-RUS, NOR-RUS and
@@ -253,7 +268,7 @@
  *   fall window hold because of the redefinition (planned by the roadmap: "FALLEN = the open population is gone").
  *   Islands: New Zealand by day 180 0/10 (1/60 over seeds 1-60), Paraguay 10/10. Origin: Iceland contained 16/20,
  *   Nigeria 1/20. Levers: military x0.5 -> x2 humans left 0.67 -> 0.98; travel Lax -> Fortress 0.77 -> 0.81.
- * The thinnest margin is Revenant's humans left (0.47 against <= 0.5); SPEC §10.8.3 lists the knobs for it.
+ * The thinnest margin is Revenant's humans left (0.47 against <= 0.5); SPEC-HISTORY §10.8.3 lists the knobs for it.
  * Survivor tail (Sprinter from Brazil kept running to day 730, 6 seeds): Brazil 0.0007% -> 1.93% of its people, the world
  * 16.9% -> 29.1%, the median fallen (F) country of 50M+ 0.01% -> 2.4%; 104 -> 110.5 countries fallen (F) (keep >= 95).
  * Brazil's open population falls below one person on days 73-80 with 2.1-2.2% in hiding; the hiders come out from
@@ -263,7 +278,7 @@
  * land in a run (Lurker from the US, days 1-120), 78.4% go to Mexico (79.8% at equal prevalence). COVID rho 0.739 ->
  * 0.739, H1N1 0.714 -> 0.712, DMZ 0/16, India -> China 0/16. A run with full history: Shambler 79 -> 87, Sprinter
  * 26 -> 25, Lurker 106 -> 112, Revenant 70 -> 68 ms. Page 634 -> 684 KB.
- * Not reached: second waves in play (an approved target; SPEC §10.8.4 puts the decision to the user). As played there
+ * Not reached: second waves in play (an approved target; SPEC Appendix A9 puts the decision to the user). As played there
  * are 0 waves in 7,628 country-epidemics (v3: 1 in 7,399). Checked on this engine and data with the allowed knobs:
  * FEAR_OVERLAP 0.3 gives 5 in 7,506 but the world keeps 35.6% at day 730 (tail target <= 35%) and Sprinter falls on
  * day 132; FEAR_OVERLAP 0.5 gives 23 in 7,465 but Sprinter's world never falls (band >= 60%) and Revenant falls in 37%
@@ -307,7 +322,7 @@
  *     not detected the outbreak reports the day's zombie flights (event zombieFlight); the first one anywhere raises
  *     the global alert, and uncontained zombies make an undetected country detect the outbreak that day (a `detected`
  *     event with data.flight). Flight records gain `zombies`, `contained` and `km`; history.newDeaths counts in-flight
- *     turning. Approximation (SPEC §2.8): the flight is not deducted from the destination's next day, so a traveller's
+ *     turning. Approximation (SPEC §2.8.2): the flight is not deducted from the destination's next day, so a traveller's
  *     travel day progresses 24 h + τ (τ averages 9.2 h per international passenger). It moves some turning onto the
  *     plane, where crews can hold the zombies and the landing is noticed at once.
  *  5. Labels: an air edge is labelled by its largest airport pair that takes international flights; airports marked
@@ -351,7 +366,7 @@
  * Korea 4/64 times at 0.01 (1.0 per 16), 5 at 0.02, 8 at 0.03 and 15 at 0.05 (3.75 per 16, over the <= 2/16 target).
  * A Shambler from South Korea is now usually contained at home (64 seeds: contained 45, was 1; North Korea reached in
  * 14, was 63), so the overland row also reflects containment; of the runs that reach North Korea, 4 of 14 walk in.
- * Two SPEC §7 expectations changed with the network (test/sim.test.mjs): islands (test 6) now count New Zealand by
+ * Two SPEC §7.1 expectations changed with the network (test/sim.test.mjs): islands (test 6) now count New Zealand by
  * day 180, not over the whole run (the old top-24 network never flew there; the dense one does, on day 150-364 from
  * Brazil, always after Paraguay), and DEMO was re-picked (below).
  * Review fixes to the package (the numbers above include them): data/borders.json lists all 311 land border pairs;
@@ -386,7 +401,7 @@
  *  - The crossover event fires when zombies + dead (C+X) exceed living humans.
  *  - Country names in event text come from nameOf: "the United States" mid-sentence, "The United States ..." at the
  *    start, and the bare name as a modifier ("across the United States border").
- *  - govDown (SPEC §2.6) is captured at the moment of the fall: a country that rebuilt and later fell
+ *  - govDown (SPEC §2.6.1) is captured at the moment of the fall: a country that rebuilt and later fell
  *    without collapsing again keeps its government.
  */
 (function(root,f){const api=f();if(typeof module==='object'&&module.exports)module.exports=api;else root.ZSim=api;})(typeof self!=='undefined'?self:this,function(){'use strict';
@@ -411,21 +426,43 @@ function normal(rs, i) {
 function poisson(rs, i, lam) {
   if (!(lam > 0)) return 0;
   if (lam < 30) {
+    // (package 5: the stream's state stays in a local, written back once: the same draws as rnd(rs, i) each time)
     const L = Math.exp(-lam);
-    let k = 0, p = 1;
-    do { k++; p *= rnd(rs, i); } while (p > L);
+    let k = 0, p = 1, s = rs[i] | 0;
+    do {
+      k++;
+      s = s + 0x6D2B79F5 | 0;
+      let t = Math.imul(s ^ s >>> 15, 1 | s);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      p *= ((t ^ t >>> 14) >>> 0) / 4294967296;
+    } while (p > L);
+    rs[i] = s;
     return k - 1;
   }
-  return Math.max(0, Math.round(lam + Math.sqrt(lam) * normal(rs, i)));
+  return poissonNormal(rs, i, lam);
 }
+function poissonNormal(rs, i, lam) { return Math.max(0, Math.round(lam + Math.sqrt(lam) * normal(rs, i))); }
 function binom(rs, i, nn, p) {
   if (nn <= 0 || !(p > 0)) return 0;
   if (p >= 1) return nn;
   if (nn < 64) {
-    let k = 0;
-    for (let t = 0; t < nn; t++) if (rnd(rs, i) < p) k++;
+    // (package 5) the stream's state stays in a local, written back once: the same draws as rnd(rs, i) each time; and the
+    // uniform u/2^32 < p exactly when the integer u < p·2^32 (both sides exact: scaling by a power of two), counted
+    // without a branch
+    const pS = p * 4294967296;
+    let k = 0, s = rs[i] | 0;
+    for (let c = 0; c < nn; c++) {
+      s = s + 0x6D2B79F5 | 0;
+      let t = Math.imul(s ^ s >>> 15, 1 | s);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      k += +(((t ^ t >>> 14) >>> 0) < pS);
+    }
+    rs[i] = s;
     return k;
   }
+  return binomNormal(rs, i, nn, p);
+}
+function binomNormal(rs, i, nn, p) {
   const m = nn * p;
   const v = Math.round(m + Math.sqrt(m * (1 - p)) * normal(rs, i));
   return v < 0 ? 0 : (v > nn ? nn : v);
@@ -434,9 +471,9 @@ function binom(rs, i, nn, p) {
 // ---------------------------------------------------------------- static tables
 const STATUS = Object.freeze({CLEAN:0,HIDDEN:1,DETECTED:2,LOCKDOWN:3,COLLAPSED:4,FALLEN:5,CLEARED:6,UNINHABITED:7});
 const STATUS_LABEL = Object.freeze(["Untouched","Undetected","Outbreak","Martial law","Collapsed","Fallen","Cleared","Uninhabited"]);
-// DENYING (realism package 3, SPEC §11.3.2): set exactly while status is DETECTED, unannounced and with a planned announcement.
+// DENYING (realism package 3, SPEC §2.6.2): set exactly while status is DETECTED, unannounced and with a planned announcement.
 const FLAG = Object.freeze({AIR_CLOSED:1,BORDER_CLOSED:2,AIR_FORCED:4,BORDER_FORCED:8,DENYING:16});
-// Package 4 (SPEC §12.3.11): the ways a region is first reached add "road", "domestic air" and "walkers".
+// Package 4 (SPEC §2.9): the ways a region is first reached add "road", "domestic air" and "walkers".
 const VIA = Object.freeze(["none","origin","air","land","link","sea","road","domestic air","walkers"]);
 const CLEAN = 0, HIDDEN = 1, DETECTED = 2, LOCKDOWN = 3, COLLAPSED = 4, FALLEN = 5, CLEARED = 6, UNINHABITED = 7;
 const AIR_CLOSED = 1, BORDER_CLOSED = 2, AIR_FORCED = 4, BORDER_FORCED = 8, DENYING = 16;
@@ -454,7 +491,7 @@ const CONSTANTS = Object.freeze({
   FLIGHT_BASE_H: 3, FLIGHT_KMH: 800,                  // flight time τ = FLIGHT_BASE_H + km/FLIGHT_KMH hours
   TARMAC_BASE: 0.3, TARMAC_HEALTH: 0.6, TARMAC_MAX: 0.95, // tarmac containment of passengers who turned in flight
   BORDER_POP_FLOOR: 15000,  // a border side with no city of 15,000+ within 50 km still holds this many (data floor)
-  // Realism package 2 (SPEC §10): survivors who hide (§10.2.2)
+  // Realism package 2 (SPEC-HISTORY §10): survivors who hide (§2.3)
   DENS_FLOOR: 0.3,          // encounters and breaches divide by Pd = max(P, DENS_FLOOR·pop0)
   HIDE_RATE: 0.1,           // share of the empty hideout space (hideCap − R) filled per day at full drive
   HIDE_Z_LO: 0.001,         // zombie share Z/Pd where hiding starts
@@ -463,7 +500,7 @@ const CONSTANTS = Object.freeze({
   HIDE_EPS: 0.03,           // hideouts are breached at this share of the street bite rate
   HIDE_SAFE: 1e-4,          // hiders come out when Z/Pd falls below this
   HIDE_OUT: 0.05,           // share of hiders coming out per day while it is safe
-  // behaviour that adapts (§10.3.2)
+  // behaviour that adapts (§2.3)
   FEAR_MAX: 0.30,           // largest cut in contact from fear alone
   FEAR_A50: 3e-4,           // attacks per head per day (smoothed) for half fear
   FEAR_RISE: 7, FEAR_MEMORY: 30,     // awareness time constants (days)
@@ -475,23 +512,23 @@ const CONSTANTS = Object.freeze({
   LEARN_START: 0.97, LEARN_MAX: 1.35, LEARN_SCALE: 1.0,
   CORDON_LEVEL: Object.freeze([0, 0.3, 0.6]), // by the cordons setting
   CORDON_BETA: 0.2, CORDON_KAPPA: 0.6, CORDON_ZOMBIE: 0.5,
-  // border-crossing volumes (§10.4)
+  // border-crossing volumes (§2.2.3)
   CLASS_OPEN: 2.0, CLASS_RESTRICTED: 0.3,
   LEN_REF_KM: 414, LEN_MIN: 0.25, LEN_MAX: 3,
-  // Realism package 3 (SPEC §11): announcements, cover-ups, leaks and imported cases (§11.3.3)
+  // Realism package 3 (SPEC-HISTORY §11): announcements, cover-ups, leaks and imported cases (§2.3)
   ANN_MEAN: 20,             // mean days from detection to announcement at govIndex 0: delay ~ Poisson(ANN_MEAN·(1 − govIndex))
   LEAK_BASE: 0.02,          // daily leak hazard while denying, × (1 + log10(1 + Z))
   COVERUP_DAYS: 21,         // a planned delay of at least this many days makes a `coverup` dispatch
   IMPORT_P: 0.3,            // chance per still-bitten arriving air passenger that surveillance catches them (× health × (1 − stealth) × surveillance)
   IMPORT_PRE: 0.3,          // ... × this before the global alert is active
-  // sea routes (§11.4.3): persons a day on a route direction without a published count, and the exodus multiplier
+  // sea routes (§2.2.4): persons a day on a route direction without a published count, and the exodus multiplier
   SEA_FERRY_VOL: 2000, SEA_BOAT_VOL: 200, SEA_EXODUS: 10,
-  // formula numbers moved out of literals (§11.7; values unchanged): the crowding clamp of c_i, the rot law
+  // formula numbers moved out of literals (§3; values unchanged): the crowding clamp of c_i, the rot law
   // mu = ln2/halfLife·2^((max(T, ROT_FLOOR_C) − ROT_REF_C)/ROT_STEP_C), and martial law's multiplier on isolation and capture
   CROWD_MIN: 0.5, CROWD_MAX: 1.8, ROT_REF_C: 15, ROT_STEP_C: 10, ROT_FLOOR_C: -10, LOCK_RESP_MULT: 1.5,
-  // Package 4 (SPEC §12.3.2): regions. Design values except REG_WALK_KMD (20 -> 23 in calibration, SPEC §12.6.2: the
+  // Package 4 (SPEC §2.3): regions. Design values except REG_WALK_KMD (20 -> 23 in calibration, SPEC §2.12: the
   // Sprinter tail) and REG_LOCK (0.5 -> 0.6 in the re-calibration after the approved fixes of items 3 and 4, the Sprinter
-  // tail again); they move only by SPEC §12.6.2 (ranges REG_WALK_KMD 15–25, REG_OPEN_E 1–2, REG_AIR_MIX 0–1,
+  // tail again); they move only by SPEC §2.12 (ranges REG_WALK_KMD 15–25, REG_OPEN_E 1–2, REG_AIR_MIX 0–1,
   // REG_LOCK 0.3–1), recorded in the header.
   REG_OPEN_E: 2.0,          // internal boundary multiplier on LAND_E (an open border, CLASS_OPEN)
   REG_WALK: 1.0,            // internal boundary multiplier on LAND_Z
@@ -518,7 +555,7 @@ const MONTHS = ["January","February","March","April","May","June","July","August
 const MONTH_START = [0,31,59,90,120,151,181,212,243,273,304,334,365];
 // Mid-month day-of-year (day centres): January's mean belongs to doy 15.5, December's to 349.5.
 const MONTH_MID = MONTH_START.slice(0, 12).map((s, m) => (s + MONTH_START[m + 1]) / 2);
-// Monthly climate (SPEC §2.2): linear interpolation between mid-month means, wrapping December -> January.
+// Monthly climate (SPEC §2.2.1): linear interpolation between mid-month means, wrapping December -> January.
 // Writes [m0, m1, f] into out so that T = tm[m0]·(1 − f) + tm[m1]·f for the day whose index is doy (0..364).
 function monthBlend(doy, out) {
   const t = (((doy % 365) + 365) % 365) + 0.5;
@@ -540,7 +577,7 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 }
 const POLICY_LABELS = ["Lax","Measured","Aggressive","Fortress"];
 const CORDON_LABELS = ["Off","Hot zones","Nationwide"];
-// Land border openness classes (SPEC §10.4): world.landClass codes, and the bitten-flow multiplier of each class.
+// Land border openness classes (SPEC §2.2.3): world.landClass codes, and the bitten-flow multiplier of each class.
 const LAND_CLASS = Object.freeze(["normal", "open", "restricted", "closed"]);
 const CLASS_E = Object.freeze([1, K.CLASS_OPEN, K.CLASS_RESTRICTED, 1]);
 
@@ -669,13 +706,13 @@ function clampParams(p) {
   out.substeps = Number.isFinite(ss) ? Math.max(0, Math.min(1000, ss)) : 0;
   out.travel = out.travel !== false;
   out.responses = out.responses !== false;
-  // Hidden test hook (SPEC §10.2.5): keep running past the outcome to maxDays. Not in PARAM_META or scenario codes.
+  // Hidden test hook (SPEC §2.10): keep running past the outcome to maxDays. Not in PARAM_META or scenario codes.
   out.runOn = out.runOn === true;
-  // Hidden hooks of realism package 3 (SPEC §11.3.8, §11.4): announcement delays, imported-case checks, sea routes.
+  // Hidden hooks of realism package 3 (SPEC §2.3, §2.2.4): announcement delays, imported-case checks, sea routes.
   out.denial = out.denial !== false;
   out.imports = out.imports !== false;
   out.sea = out.sea !== false;
-  // Hidden hooks of package 4 (SPEC §12.3.14): regions (false: every country one pool, the v5 engine) and international
+  // Hidden hooks of package 4 (SPEC §2.3): regions (false: every country one pool, the v5 engine) and international
   // movement (false: no air, land, link or sea movement; domestic movement continues).
   out.regions = out.regions !== false;
   out.intl = out.intl !== false;
@@ -731,7 +768,7 @@ function legacyAir(list, n, inhabited, nApt) {
   return {airFrom, airTo, airPerDay, airFromApt, airToApt, airKm};
 }
 
-// Dense gravity air network (SPEC §2.8, realism package 1). Every country with airPaxM > 0 and an airport flies to every
+// Dense gravity air network (SPEC §2.2.2, realism package 1). Every country with airPaxM > 0 and an airport flies to every
 // other one: K_ij = Σ paxM_p·paxM_q/(d_pq + AIR_D0_KM) over airports p of i and q of j, and
 // perDay_ij = D_i·K_ij/Σ_k K_ik with D_i = world.airDaily (1e6·airPaxM/730·intlShare). Edges under AIR_MIN_PER_DAY
 // are dropped (0.05% of all traffic) and perDay is renormalised over the kept edges, so each source still sends D_i;
@@ -809,7 +846,7 @@ function denseAir(countries, airports, inhabited, airDaily, n) {
   return {airFrom, airTo, airPerDay, airFromApt, airToApt, airKm};
 }
 
-// Package 4 airport fix (SPEC §12.3.7): minor routes. A route touching a split country that carries fewer than
+// Package 4 airport fix (SPEC §2.8.2): minor routes. A route touching a split country that carries fewer than
 // AIR_MINOR_PER_DAY travellers a day (about 60% of those routes, 1.9% of the traffic out of and 1.5% into split
 // countries) computes its bitten travellers from the mean departure shares of its source's minor routes, and moves its
 // continuous arrivals by the mean arrival shares of its destination's minor routes; its integer draws (the regions that
@@ -817,12 +854,12 @@ function denseAir(countries, airports, inhabited, airDaily, n) {
 // device, not a model constant (the per-route shares cost about 85 ms per 730-day run without it): the means are still
 // airport shares with row sums 1, so uniform prevalence still gives the national flows exactly.
 const AIR_MINOR_PER_DAY = 50;
-// Regions (package 4, SPEC §12.3.3). ZDATA `regions` (tools/zdata.mjs, SPEC §12.15): rows [countryKey, id, name, pop,
+// Regions (package 4, SPEC §2.2.6). ZDATA `regions` (tools/zdata.mjs, SPEC-HISTORY §12.15): rows [countryKey, id, name, pop,
 // areaKm2, urbanPct, lon, lat, capital0or1, [airport indices], [12 tMonthly]] in engine order (country index, then
 // people descending); adj [ra, rb, kmCentroid, bandA, bandB, kind (0 land, 1 strait)]; borders [r, neighbourKey, f];
 // links [r, partnerKey]; sea [r, seaRouteIndex]. A country with two or more regions is split. Validates every row and
 // throws on unsorted rows, an unknown country or airport, a split country with one region, people not summing to the
-// country within 0.5, a region with no way in, or a worst-case daily debit share ≥ 0.5 (§12.3.8). Returns the
+// country within 0.5, a region with no way in, or a worst-case daily debit share ≥ 0.5 (§2.8.6). Returns the
 // world's region fields; with no `regions` block nR is 0 and the world is the v5 world.
 function buildRegions(zdata, X) {
   const {n, countries, airports, idxOf, inhabited, point, pop0, hideCap, intlShare, airFrom, airTo, airPerDay,
@@ -1027,7 +1064,7 @@ function buildRegions(zdata, X) {
   }
   const airIn = new Uint8Array(n);
   for (let e = 0; e < airTo.length; e++) airIn[airTo[e]] = 1;
-  // Default patient-zero region (package 4 fix, SPEC §12.3.10): the region holding the country's busiest airport (largest
+  // Default patient-zero region (package 4 fix, SPEC §2.2.6): the region holding the country's busiest airport (largest
   // paxM; airports marked `domestic` only when the country has no other; ties: the earlier region), region 0 when no
   // region lists an airport. −1 for a one-pool country.
   const rDefault = new Int32Array(n).fill(-1);
@@ -1040,12 +1077,12 @@ function buildRegions(zdata, X) {
     }
     rDefault[i] = bestR;
   }
-  // International air routes attached to the regions that own the airports (package 4 fix, SPEC §12.3.7). A split
+  // International air routes attached to the regions that own the airports (package 4 fix, SPEC §2.8.2). A split
   // country's airport groups are its regions that list an airport (agFrom/agReg CSR, rGroup[r] = the region's index in
   // its country's groups, −1 without an airport); a one-pool country is one group of all its airports. Each air edge e
   // touching a split country carries the block arW[arOff[e] + a·nB + b] = K_ab/Σ K over source group a and destination
   // group b, K_ab = Σ paxM_p·paxM_q/(d_pq + AIR_D0_KM) over airports p of a and q of b (the gravity weights of SPEC
-  // §2.8 split by airport owner), with its row sums adW (departure share of a source group, split sources only) and
+  // §2.2.2 split by airport owner), with its row sums adW (departure share of a source group, split sources only) and
   // column sums aaW (arrival share of a destination group, split destinations only). An old-format edge list attaches each
   // edge to the regions owning its fromAirport/toAirport (else by rAirW and rAirIn). A split country none of whose regions
   // lists an airport (not the case in the shipped data) makes every region a group: its blocks then have no gravity weight
@@ -1183,7 +1220,7 @@ function buildRegions(zdata, X) {
   for (let q = 0; q < lrReg.length; q++) if (lrF[q] > 0) way[lrReg[q]] = 1;
   for (let q = 0; q < srReg.length; q++) way[srReg[q]] = 1;
   for (let r = 0; r < nR; r++) if (!way[r]) bad(`region ${rId[r]} (${rName[r]}) has no way in`);
-  // Debit bound (§12.3.8): the worst-case daily share of a region's bitten people and of its zombies that domestic and
+  // Debit bound (§2.8.6): the worst-case daily share of a region's bitten people and of its zombies that domestic and
   // international movement can take, every daily factor at its maximum; at 0.5 or above a continuous debit could empty a
   // region in one day, so createWorld refuses the data.
   const dbB = new Float64Array(nR), dbZ = new Float64Array(nR);
@@ -1216,7 +1253,7 @@ function buildRegions(zdata, X) {
   }
   if (rDebitMax.bitten >= 0.5) bad(`region ${rId[rDebitMax.rBitten]} can lose ${rDebitMax.bitten.toFixed(3)} of its bitten people in a day (limit 0.5)`);
   if (rDebitMax.zombies >= 0.5) bad(`region ${rId[rDebitMax.rZombies]} can lose ${rDebitMax.zombies.toFixed(3)} of its zombies in a day (limit 0.5)`);
-  // Node arrays (§12.3.1): node k < n is country k, node n + r is region r.
+  // Node arrays (§2.1): node k < n is country k, node n + r is region r.
   const N = n + nR;
   const nodeCountry = new Int32Array(N), nodePop0 = new Float64Array(N), nodeHideCap = new Float64Array(N);
   for (let k = 0; k < n; k++) { nodeCountry[k] = k; nodePop0[k] = pop0[k]; nodeHideCap[k] = hideCap[k]; }
@@ -1234,9 +1271,9 @@ function buildRegions(zdata, X) {
     _rTurnCache: new Map()};
 }
 
-// Road and domestic-flight turning per internal edge (package 4, SPEC §12.3.6), cached on the world per incubDays:
+// Road and domestic-flight turning per internal edge (package 4, SPEC §2.8.1), cached on the world per incubDays:
 // by road a trip takes half the centroid distance at REG_ROAD_KMH, and only travellers still bitten at the boundary
-// cross (x = (2/incubDays)·(km/2/REG_ROAD_KMH)/24: g2 = e^−x for E2, g1 = e^−x(1 + x) for E1); by air the §2.8 law
+// cross (x = (2/incubDays)·(km/2/REG_ROAD_KMH)/24: g2 = e^−x for E2, g1 = e^−x(1 + x) for E1); by air the §2.8.2 law
 // (p1, p2, q12) over the centroid distance.
 function regionTurn(world, incubDays) {
   const cache = world._rTurnCache;
@@ -1283,7 +1320,7 @@ function createWorld(zdata) {
   const intlShare = new Float64Array(n), airDaily = new Float64Array(n);
   const lag = new Int16Array(n), lockLag = new Int16Array(n), region = new Int16Array(n);
   const regionNames = [];
-  // Realism package 3 (SPEC §11.5.7): point countries (no geometry, drawn as dots) and the world-falls rule set, the
+  // Realism package 3 (SPEC §2.2.5): point countries (no geometry, drawn as dots) and the world-falls rule set, the
   // inhabited countries that are not point countries.
   const point = new Uint8Array(n);
   let W0 = 0, inhabitedCount = 0, ruleCount = 0;
@@ -1327,7 +1364,7 @@ function createWorld(zdata) {
     airDaily[i] = 1e6 * Math.max(0, +r.airPaxM || 0) / 730 * intlShare[i];
   });
 
-  // Monthly climate (SPEC §2.2): 12 population-weighted monthly means per country (ZDATA tMonthly). A country
+  // Monthly climate (SPEC §2.2.1): 12 population-weighted monthly means per country (ZDATA tMonthly). A country
   // without them keeps tempC − amp·sign(lat)·cos(2π(doy − 15)/365).
   const tMonthly = new Float64Array(n * 12), hasTM = new Uint8Array(n);
   countries.forEach((r, i) => {
@@ -1351,7 +1388,7 @@ function createWorld(zdata) {
     if (a.key != null && countries[a.country].key !== a.key) throw new Error(`ZSim.createWorld: airport ${k} key ${a.key} does not match country ${a.country}`);
   });
 
-  // Air network (SPEC §2.8). ZDATA no longer carries one: it is built here from every airport pair. An explicit
+  // Air network (SPEC §2.2.2). ZDATA no longer carries one: it is built here from every airport pair. An explicit
   // zdata.air edge list (the old format) is still honoured, for experiments and the frozen baseline data.
   const air = Array.isArray(zdata.air) ? legacyAir(zdata.air, n, inhabited, airports.length) : denseAir(countries, airports, inhabited, airDaily, n);
   const {airFrom, airTo, airPerDay, airFromApt, airToApt, airKm} = air;
@@ -1383,7 +1420,7 @@ function createWorld(zdata) {
   const landTo = new Int32Array(landFrom[n]), landIsLink = new Uint8Array(landFrom[n]);
   lists.forEach((l, i) => l.forEach(([j, lk], k) => { landTo[landFrom[i] + k] = j; landIsLink[landFrom[i] + k] = lk; }));
 
-  // Land coupling (SPEC §2.8). B_i is the population living near the i side of the border with j: from ZDATA
+  // Land coupling (SPEC §2.2.3). B_i is the population living near the i side of the border with j: from ZDATA
   // borders (GeoNames cities within 50 km of the border, floored at BORDER_POP_FLOOR, put on the reach scale by
   // borderScale and capped at pop_i), or, for ZDATA with no border data, the reach-based estimate reach_i·pop_i/deg_i.
   // A bitten person (or zombie) in i crosses to j at
@@ -1394,7 +1431,7 @@ function createWorld(zdata) {
   // the old rate.
   const pairKey = (i, j) => i * n + j;
   const bPop = new Map(), bMult = new Map();
-  // Realism package 2 (SPEC §10.4.3): optional per-pair openness class, border length, terrain and crossing volume,
+  // Realism package 2 (SPEC §4.1): optional per-pair openness class, border length, terrain and crossing volume,
   // stored once per unordered pair (keyed by the lower index first).
   const bInfo = new Map();
   for (const b of zdata.borders || []) {
@@ -1420,7 +1457,7 @@ function createWorld(zdata) {
     if (!(m >= 0 && m <= 1)) throw new Error(`ZSim.createWorld: closed border ${b.a}-${b.b} has an invalid mult`);
     bMult.set(pairKey(i, j), m); bMult.set(pairKey(j, i), m);
   }
-  // Realism package 3 (SPEC §11.5.5): adding point countries changes no coupling between polygon countries. A polygon
+  // Realism package 3 (SPEC §2.2.3): adding point countries changes no coupling between polygon countries. A polygon
   // country's degree counts only its land and link edges to other polygon countries (a point country's counts all of
   // its edges), and borderScale, proxyK and zLenNorm are computed over edges between two polygon countries only.
   const polyPair = (i, j) => !point[i] && !point[j];
@@ -1461,7 +1498,7 @@ function createWorld(zdata) {
     if (bMult.has(k1)) landMult[e] = bMult.get(k1);
   }
 
-  // Border-crossing volumes (realism package 2, SPEC §10.4.4). Per land (non-link) edge e from i to j, with
+  // Border-crossing volumes (realism package 2, SPEC §2.2.3). Per land (non-link) edge e from i to j, with
   // base_e = min(B_i, B_j)·mult (package 1's daily capacity, landShare·landMult·pop0_i):
   //  - bitten people: W_e = vol/proxyK on the data pairs (BTS crossings; proxyK = exp(mean ln(vol/Bmin)) over them, so
   //    their geometric-mean coupling is kept and their ratio is the data's), otherwise base_e × the openness class
@@ -1509,11 +1546,11 @@ function createWorld(zdata) {
     landShareZ[e] = sh * landLZ[e] * zLenNorm;
   }
 
-  // Hideout capacity (SPEC §10.2.1): pop0·(HIDE_BASE + HIDE_RURAL·(1 − urbanPct/100)); 0 for uninhabited countries.
+  // Hideout capacity (SPEC §2.1): pop0·(HIDE_BASE + HIDE_RURAL·(1 − urbanPct/100)); 0 for uninhabited countries.
   const hideCap = new Float64Array(n);
   for (let i = 0; i < n; i++) if (inhabited[i]) hideCap[i] = pop0[i] * (K.HIDE_BASE + K.HIDE_RURAL * (1 - (+countries[i].urbanPct || 0) / 100));
 
-  // Sea routes (realism package 3, SPEC §11.4.3): a third edge type from zdata.sea, both directions of every route in a
+  // Sea routes (realism package 3, SPEC §2.2.4): a third edge type from zdata.sea, both directions of every route in a
   // CSR (each source's edges sorted by destination index). seaVol is persons a day in the edge's direction outside an
   // exodus (a documented count; null in ZDATA gives SEA_FERRY_VOL or SEA_BOAT_VOL by kind; 0, an undocumented
   // direction, gives 0). seaShareE = seaVol/proxyK/pop0_i is the per-person daily factor before LAND_E, as the US land
@@ -1566,7 +1603,7 @@ function createWorld(zdata) {
   countries.forEach((r) => {
     if (typeof r.iso3 === "string" && r.iso3) { isoToKey.set(r.iso3.toUpperCase(), r.key); keyToIso.set(r.key, r.iso3.toUpperCase()); }
   });
-  // Package 4 (SPEC §12.3.3): regions. No national field changes.
+  // Package 4 (SPEC §2.2.6): regions. No national field changes.
   const regions = buildRegions(zdata, {n, countries, airports, idxOf, inhabited, point, pop0, hideCap, intlShare, airFrom, airTo,
     airPerDay, airFromApt, airToApt, legacy: Array.isArray(zdata.air), landFrom, landTo, landIsLink, landShareE, landShareZ,
     seaFrom, seaTo, seaRoute, seaShareE, seaExShareE});
@@ -1590,7 +1627,7 @@ function createWorld(zdata) {
     // zdata.sea, persons a day, and the per-person daily factors before LAND_E outside and during an exodus).
     point, ruleCount, seaFrom, seaTo, seaKind, seaRoute, seaVol, seaShareE, seaExShareE,
     _seaRouteKind: seaRouteKind,
-    // package 4 (read-only, SPEC §12.3.3): nR regions in N = n + nR nodes; split (1: the country runs as regions),
+    // package 4 (read-only, SPEC §2.2.6): nR regions in N = n + nR nodes; split (1: the country runs as regions),
     // rFirst (CSR: the regions of country i are rFirst[i] … rFirst[i+1] − 1, most populous first), rCountry,
     // nodeCountry; per region rName, rId (Natural Earth adm1_code of the anchor unit), rPop0, rArea (km²), rUrban (urban
     // share in %), rLat, rLon (population centroid), rHideCap, rTM (12 monthly °C), rAirW (airport share), rAirAcc
@@ -1617,11 +1654,11 @@ function createWorld(zdata) {
 }
 
 // ---------------------------------------------------------------- simulation (SPEC §3.3)
-// Package 4 (SPEC §12.3.12) adds regionsReached, regionsOverrun, regionsFallen (regions stamped so far) and walkers
+// Package 4 (SPEC §3.3) adds regionsReached, regionsOverrun, regionsFallen (regions stamped so far) and walkers
 // (zombies walking between regions, world).
 const HIST_KEYS = ["humans","bitten","zombies","dead","newBites","newDeaths","reached","infected","detected","collapsed","fallen","cleared","hidden",
   "announced","denying","fallenRule","regionsReached","regionsOverrun","regionsFallen","walkers"];
-// Node arrays (package 4, SPEC §12.3.1): sim[NODE_KEYS[k]] holds compartment STATE_F64[k] of every node.
+// Node arrays (package 4, SPEC §2.1): sim[NODE_KEYS[k]] holds compartment STATE_F64[k] of every node.
 const NODE_KEYS = ["_nS","_nE1","_nE2","_nZ","_nC","_nX","_nR"];
 const STATE_F64 = ["S","E1","E2","Z","C","X","R"];
 const BEHAVIOUR_KEYS = ["A","D","F","fatigue","learn","K","cordon"];
@@ -1633,6 +1670,18 @@ const OV_CODE = {auto: 0, closed: 1, open: 2};
 const OV_NAME = ["auto", "closed", "open"];
 
 function Sim() {}
+// Package 5 (SPEC §7.3): state and history are created with all their keys at once, in the order v6's loops added
+// them (STATE_F64, STATE_U8, STATE_I16; HIST_KEYS), so V8 keeps them as fast objects; keys, order and values are unchanged.
+function stateSkeleton() {
+  return {S: null, E1: null, E2: null, Z: null, C: null, X: null, R: null, mode: null, status: null, flags: null, via: null,
+    firstDay: null, detectDay: null, lockDay: null, collapseDay: null, fallDay: null, airDay: null, borderDay: null, source: null,
+    viaFromAirport: null, viaToAirport: null, announceDay: null};
+}
+function historySkeleton() {
+  return {humans: null, bitten: null, zombies: null, dead: null, newBites: null, newDeaths: null, reached: null, infected: null,
+    detected: null, collapsed: null, fallen: null, cleared: null, hidden: null, announced: null, denying: null, fallenRule: null,
+    regionsReached: null, regionsOverrun: null, regionsFallen: null, walkers: null};
+}
 
 function createSim(world, params, seed, opts) {
   if (!world || !world.keyToIndex) throw new Error("ZSim.createSim: a world from ZSim.createWorld is required");
@@ -1645,7 +1694,7 @@ function createSim(world, params, seed, opts) {
   s.params = clampParams(params);
   s.day = 0;
   s.n = n;
-  // Package 4 (SPEC §12.3.1): N = n + nR nodes. With regions off (params.regions false) the region nodes stay empty and
+  // Package 4 (SPEC §2.1): N = n + nR nodes. With regions off (params.regions false) the region nodes stay empty and
   // every country node is a pool: the v5 engine.
   const nR = world.nR || 0, N = n + nR;
   s.N = N;
@@ -1654,7 +1703,7 @@ function createSim(world, params, seed, opts) {
   s._nMode = new Uint8Array(N).fill(1);
   for (let i = 0; i < n; i++) s._nS[i] = world.pop0[i];
   if (s._regOn) for (let r = 0; r < nR; r++) s._nS[n + r] = world.rPop0[r];
-  const st = {};
+  const st = stateSkeleton();
   for (const k of STATE_F64) st[k] = null;   // views, set by _views()
   for (const k of STATE_U8) st[k] = k === "mode" ? null : new Uint8Array(n);
   for (const k of STATE_I16) st[k] = new Int16Array(n).fill(-1);
@@ -1667,16 +1716,16 @@ function createSim(world, params, seed, opts) {
   s.outcome = null;
   s.overrides = new Map();
   const T = s.params.maxDays + 1;
-  s.history = {};
+  s.history = historySkeleton();
   for (const k of HIST_KEYS) s.history[k] = new Float64Array(T);
   s.hist = opts.history === false ? null : {
     S: new Float32Array(T * n), E: new Float32Array(T * n), Z: new Float32Array(T * n), D: new Float32Array(T * n),
     status: new Uint8Array(T * n), flags: new Uint8Array(T * n), R: new Float32Array(T * n),
-    // package 4 (SPEC §12.3.12): each region's zombies and open people (S+E1+E2) at the end of each day, index day·nR + r;
+    // package 4 (SPEC §3.3): each region's zombies and open people (S+E1+E2) at the end of each day, index day·nR + r;
     // null without regions
     rZ: s._regOn ? new Float32Array(T * nR) : null, rO: s._regOn ? new Float32Array(T * nR) : null
   };
-  // Realism package 2 (SPEC §10.3.1): people's behaviour per country, live and read-only for callers. A awareness
+  // Realism package 2 (SPEC §2.7.4): people's behaviour per country, live and read-only for callers. A awareness
   // (smoothed attacks per head per day), D fear-days, F the fear level the latest step used, fatigue, learn (the α
   // factor the latest step used), K zombies destroyed, cordon (the cordon strength the latest step used).
   const beh = {};
@@ -1684,10 +1733,10 @@ function createSim(world, params, seed, opts) {
   beh.fatigue.fill(1);
   for (let i = 0; i < n; i++) beh.learn[i] = world.inhabited[i] ? K.LEARN_START : 1;
   s.behaviour = beh;
-  s.landFlowE = new Float64Array(world.landFrom[n]); // cumulative bitten land movers per land/link edge (SPEC §10.4.5)
-  // cumulative bitten movers per sea edge (SPEC §11.4.3); a ZDATA without sea routes gives an empty array
+  s.landFlowE = new Float64Array(world.landFrom[n]); // cumulative bitten land movers per land/link edge (SPEC §2.8.4)
+  // cumulative bitten movers per sea edge (SPEC §2.8.5); a ZDATA without sea routes gives an empty array
   s.seaFlowE = new Float64Array(world.seaFrom ? world.seaFrom[n] : 0);
-  s.endedAt = null;                                   // {type, day} of the outcome under params.runOn (SPEC §10.2.5)
+  s.endedAt = null;                                   // {type, day} of the outcome under params.runOn (SPEC §2.10)
   // internals
   s._rng = new Uint32Array(n);
   for (let i = 0; i < n; i++) s._rng[i] = hash32(s.seed, i);
@@ -1696,6 +1745,7 @@ function createSim(world, params, seed, opts) {
   s._arng = new Uint32Array(n);
   for (let i = 0; i < n; i++) s._arng[i] = hash32(s.seed, n + i);
   s._tp = turnProbs(world, s.params.incubDays);  // per-air-edge in-flight turning probabilities (shared, read-only)
+  s._air = airData(world, s.params.incubDays);   // package 5: the same, interleaved with each edge's volume (shared)
   s._zfDay = new Int16Array(n).fill(-1);      // latest zombie-flight notice per country
   s._zfKind = new Uint8Array(n);              // strongest notice since the last clearing: 1 all contained, 2 zombies got through
   s._airAt = new Int16Array(n).fill(-1);
@@ -1713,17 +1763,17 @@ function createSim(world, params, seed, opts) {
   s._govDown = new Uint8Array(n);             // 1: fell while COLLAPSED, so the government stays gone
   s._clearDay = new Int16Array(n).fill(-1);   // latest CLEARED day (a quick return is reported quietly)
   s._regionHit = new Uint8Array(world.regionNames.length);
-  // Realism package 2 event flags (SPEC §10.6): top-level typed arrays, so clone() copies them.
+  // Realism package 2 event flags (SPEC §3): top-level typed arrays, so clone() copies them.
   s._hideEp = new Uint8Array(n);      // 0 idle, 1 release flagged today, 2 `reemerged` sent (episode open)
   s._relR = new Float64Array(n);      // hiders before the release that opened the episode
   s._fearSent = new Uint8Array(n);    // 1: `fear` sent (reset by `cleared`)
   s._learnSent = new Uint8Array(n);   // 1: `learned` sent (once per run)
-  // Realism package 3 (SPEC §11.3.2): the planned announcement day of a denying country (-1 when none is pending), and
+  // Realism package 3 (SPEC §2.6.2): the planned announcement day of a denying country (-1 when none is pending), and
   // each country's observation stream (hash32(seed, 2n + i)): announcement delays, leaks and imported-case checks.
   s._annAt = new Int16Array(n).fill(-1);
   s._orng = new Uint32Array(n);
   for (let i = 0; i < n; i++) s._orng[i] = hash32(s.seed, 2 * n + i);
-  // Package 4 (SPEC §12.3.11, §12.3.13): region stamps (day, −1 until set) and the way each region was first reached
+  // Package 4 (SPEC §2.9, §2.11): region stamps (day, −1 until set) and the way each region was first reached
   // (an index into VIA); streams: region local streams hash32(seed, 3n + r), each country's domestic stream
   // hash32(seed, 3n + nR + i) (domestic movement and the rounding after travel) and allocation stream
   // hash32(seed, 4n + nR + i) (which regions pay international departures and which receive arrivals); zombies walking
@@ -1755,7 +1805,7 @@ function createSim(world, params, seed, opts) {
   return s;
 }
 
-// Views of the node arrays (package 4, SPEC §12.3.1): state.S … R and .mode are nodes 0 … n−1, rstate nodes n … N−1.
+// Views of the node arrays (package 4, SPEC §2.1): state.S … R and .mode are nodes 0 … n−1, rstate nodes n … N−1.
 Sim.prototype._views = function () {
   const n = this.n, N = this.N, st = this.state, rs = {};
   STATE_F64.forEach((k, j) => { st[k] = this[NODE_KEYS[j]].subarray(0, n); rs[k] = this[NODE_KEYS[j]].subarray(n, N); });
@@ -1782,7 +1832,7 @@ Sim.prototype._allocScratch = function () {
   if (nR > 0) for (let r = 0; r < nR; r++) maxOut = Math.max(maxOut, w.riFrom[r + 1] - w.riFrom[r]);
   this._wBuf = new Float64Array(maxOut); this._kBuf = new Int32Array(maxOut); this._kBuf2 = new Int32Array(maxOut);
   this._hFR = new Int32Array(cap); this._hTR = new Int32Array(cap); this._hDG = new Int32Array(cap);
-  // package 4 airport fix (SPEC §12.3.7), per airport group of a split source: Σ pdi·w over its continuous routes (accA)
+  // package 4 airport fix (SPEC §2.8.2), per airport group of a split source: Σ pdi·w over its continuous routes (accA)
   // and the prevalences E1/pop0, E2/pop0 (gX1, gX2; 0 when none); per destination group the sums of a split-to-split
   // route (gY1, gY2); per region Σ pdi·w (accR) and a route's access (wDep); continuous air arrivals per group (aqG)
   let maxG = 1;
@@ -1795,7 +1845,7 @@ Sim.prototype._allocScratch = function () {
   this._aF = new Float64Array(n); this._inF = new Float64Array(n); this._pcA = new Float64Array(n); this._watch = new Uint8Array(n);
   this._zfTot = new Float64Array(n); this._zfCont = new Float64Array(n); this._zfBest = new Float64Array(n);
   this._zfEdge = new Int32Array(n); this._zfFrom = new Int32Array(n); this._preStatus = new Uint8Array(n);
-  // imported-case checks (SPEC §11.3.4): today's still-bitten air arrivals per country, the edge that brought the most
+  // imported-case checks (SPEC §2.6.2): today's still-bitten air arrivals per country, the edge that brought the most
   // of them, and that edge's count
   this._impA = new Float64Array(n); this._impEdge = new Int32Array(n); this._impMax = new Float64Array(n);
   let maxDeg = 1;
@@ -1806,7 +1856,20 @@ Sim.prototype._allocScratch = function () {
   this._hp = new Int32Array(cap); this._hFrom = new Int32Array(cap); this._hTo = new Int32Array(cap); this._hEdge = new Int32Array(cap);
   this._hMode = new Uint8Array(cap); this._hOrd = new Int32Array(cap);
   this._hCount = new Float64Array(cap); this._hZ = new Float64Array(cap); this._hC = new Float64Array(cap);
+  // package 5 (SPEC §7.3), shared by the step's phases: the day's seeding records, the heap's size and the moves'
+  // order number; the source's amounts taken today (E1, E2, Z); the destination factors of 5b (dPack, 4 per country);
+  // the scalars handed between phases as machine doubles (sc, indexed by the SC_ names); a pool's doubles (pp); a split
+  // source's airport groups holding bitten people (infA); the flight list's sort buffer; today's row of the climate tables
+  this._seeded = []; this._hSize = 0; this._ord = 0;
+  this._tk = new Float64Array(3); this._dPack = new Float64Array(4 * n); this._sc = new Float64Array(SC_N);
+  this._pp = new Float64Array(4); this._infA = new Int32Array(maxG); this._hSort = new Int32Array(cap); this._rot = 0;
 };
+
+// Package 5: the slots of sim._sc, scalars handed between the step's phases as machine doubles (never as tagged
+// arguments, which V8 boxes): the air loops' inputs (cI, ae1, ae2, rb1, rb2, mx, Ei) and sums (Rd, sc, sm1, sm2, minP),
+// the integer draws' λ inputs (aEi, p0i), today's smallest and largest inF, and the day's in-flight turning count.
+const SC_CI = 0, SC_AE1 = 1, SC_AE2 = 2, SC_RB1 = 3, SC_RB2 = 4, SC_MX = 5, SC_EI = 6, SC_RD = 7, SC_SC = 8, SC_SM1 = 9,
+  SC_SM2 = 10, SC_MINP = 11, SC_AEI = 12, SC_P0I = 13, SC_FMIN = 14, SC_FMAX = 15, SC_TURNED = 16, SC_N = 17;
 
 // In-flight turning (realism package 1). Flight time τ = (FLIGHT_BASE_H + km/FLIGHT_KMH) hours; with stage rate
 // ρ2 = 2/incubDays and x = ρ2·τ (days), a passenger who boards in E2 lands as a zombie with p2 = 1 − e^−x, one who boards
@@ -1827,6 +1890,33 @@ function turnProbs(world, incubDays) {
   tp = {p1, p2, q12};
   cache.set(incubDays, tp);
   return tp;
+}
+// Package 5 (SPEC §7.3): a private copy of the air edges' daily data in another layout, cached on the world per
+// incubDays (world._airData; built on the first createSim for a world and strain, never in createWorld) and shared by
+// clones: pack holds [airPerDay, p1, p2, q12] for each edge, one interleaved array (the destination stays in airTo, an
+// Int32Array); sum and min, per source, the Σ airPerDay over its routes and the smallest airPerDay (the discrete-source
+// bound of discreteAirZero).
+function airData(world, incubDays) {
+  const cache = world._airData || (world._airData = new Map());
+  let ad = cache.get(incubDays);
+  if (ad) return ad;
+  const n = world.n, m = world.airTo.length, af = world.airFrom, pd = world.airPerDay, to = world.airTo;
+  let sum, min;
+  const first = cache.values().next();
+  if (!first.done) { sum = first.value.sum; min = first.value.min; }
+  else {
+    sum = new Float64Array(n); min = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      let t = 0, mn = Infinity;
+      for (let e = af[i]; e < af[i + 1]; e++) { t += pd[e]; if (pd[e] < mn) mn = pd[e]; }
+      sum[i] = t; min[i] = mn;
+    }
+  }
+  const tp = turnProbs(world, incubDays), pack = new Float64Array(4 * m);
+  for (let e = 0, o = 0; e < m; e++, o += 4) { pack[o] = pd[e]; pack[o + 1] = tp.p1[e]; pack[o + 2] = tp.p2[e]; pack[o + 3] = tp.q12[e]; }
+  ad = {pack, sum, min};
+  cache.set(incubDays, ad);
+  return ad;
 }
 // The same probabilities for one trip (public helper): flight hours, and the chance that a passenger who boards in
 // E2 (p2) or E1 (p1) lands as a zombie, plus q12, the chance an E1 boarder who does not turn lands in E2.
@@ -1850,7 +1940,7 @@ Sim.prototype._idx = function (key, what) {
   return j;
 };
 
-// ---------------------------------------------------------------- announcements (realism package 3, SPEC §11.3.4)
+// ---------------------------------------------------------------- announcements (realism package 3, SPEC §2.6.2)
 // Detection is when a government learns of its outbreak; announcement is when the world does. announce() makes the
 // country's outbreak public: announceDay, the `detected` dispatch (its text by cause), the global alert if none is set
 // (responses on) and the first-announcement priority. Causes: "local" and "prompt" (no delay), "flight" (zombies got off
@@ -1934,6 +2024,36 @@ Sim.prototype._airSource = function (e) {
   return lo;
 };
 
+// Package 5 (SPEC §7.3): per-world tables of what depends only on the day of the year (and, for cold, on the strain's
+// cold tolerance): every node's temperature T, the rot law's factor 2^((max(T, ROT_FLOOR_C) − ROT_REF_C)/ROT_STEP_C), and
+// the cold factor 1 − 0.85·(1 − coldTol)/(1 + e^(T/3)). A row (one day of the year, every node) is filled on first use,
+// with the operations of the v6 daily loops; the world keeps the tables (world._clim), so later days and runs reuse them.
+function climRows(w, doy, coldTol) {
+  const N = w.n + (w.nR || 0);
+  let C = w._clim;
+  if (!C) C = w._clim = {N, T: new Float64Array(365 * N), rot: new Float64Array(365 * N), done: new Uint8Array(365), cold: new Map()};
+  const o = doy * N;
+  if (!C.done[doy]) {
+    const n = w.n, T = C.T, rot = C.rot, tM = w.tMonthly, hasTM = w.hasTM, rTM = w.rTM;
+    const cosS = Math.cos(2 * Math.PI * (doy - 15) / 365);
+    monthBlend(doy, BLEND);
+    const m0 = BLEND[0], m1 = BLEND[1], fm = BLEND[2];
+    for (let i = 0; i < n; i++)
+      T[o + i] = hasTM[i] ? tM[i * 12 + m0] * (1 - fm) + tM[i * 12 + m1] * fm : w.tempC[i] - w.amp[i] * w.latSign[i] * cosS;
+    for (let r = 0; r < N - n; r++) T[o + n + r] = rTM[r * 12 + m0] * (1 - fm) + rTM[r * 12 + m1] * fm;
+    for (let k = 0; k < N; k++) rot[o + k] = Math.pow(2, (Math.max(T[o + k], K.ROT_FLOOR_C) - K.ROT_REF_C) / K.ROT_STEP_C);
+    C.done[doy] = 1;
+  }
+  let cd = C.cold.get(coldTol);
+  if (!cd) { cd = {v: new Float64Array(365 * N), done: new Uint8Array(365)}; C.cold.set(coldTol, cd); }
+  if (!cd.done[doy]) {
+    const T = C.T, v = cd.v;
+    for (let k = 0; k < N; k++) v[o + k] = 1 - 0.85 * (1 - coldTol) / (1 + Math.exp(T[o + k] / 3));
+    cd.done[doy] = 1;
+  }
+  return cd.v;
+}
+
 Sim.prototype._startDoy = function () { return MONTH_START[this.params.startMonth - 1]; };
 Sim.prototype._tempAt = function (i, day) { return this.world.tempAt(i, (this._startDoy() + day) % 365); };
 Sim.prototype._readiness = function (i, day) {
@@ -1942,6 +2062,20 @@ Sim.prototype._readiness = function (i, day) {
   return 1 - Math.exp(-(day - g) * (0.2 + this.world.gov[i]) / K.PREP_DAYS);
 };
 function ramp(t0, day) { return (t0 >= 0 && day >= t0) ? 1 - Math.exp(-(day - t0) / 3) : 0; }
+// Package 5 (SPEC §7.3): ramp's values by whole days since t0, 1 − e^(−d/3), computed once (the same operations on the
+// same operands: d = day − t0 is an integer either way)
+let RAMP = new Float64Array(0);
+function rampAt(t0, day) {
+  if (!(t0 >= 0 && day >= t0)) return 0;
+  const d = day - t0;
+  if (d >= RAMP.length) {
+    const t = new Float64Array(Math.max(d + 1, 2 * RAMP.length, 256));
+    t.set(RAMP);
+    for (let k = RAMP.length; k < t.length; k++) t[k] = 1 - Math.exp(-k / 3);
+    RAMP = t;
+  }
+  return RAMP[d];
+}
 
 Sim.prototype.monthOf = function (day) {
   const doy = ((this._startDoy() + (day | 0)) % 365 + 365) % 365;
@@ -1949,7 +2083,7 @@ Sim.prototype.monthOf = function (day) {
   return 11;
 };
 
-// The region of country i that opts.region names (package 4, SPEC §12.3.10): an index into the country's regions (0 is
+// The region of country i that opts.region names (package 4, SPEC §3.3): an index into the country's regions (0 is
 // the most populous) or a region name (exact, case-insensitive); by default (undefined or null) world.rDefault[i], the
 // region holding the country's busiest airport. Returns the global region index, or −1 for a one-pool country (or any
 // country while regions are off), where only 0 or undefined is accepted. Throws otherwise.
@@ -1998,7 +2132,7 @@ Sim.prototype.seedOutbreak = function (key, count, opts) {
   if (st.status[i] === CLEAN) { st.status[i] = HIDDEN; this._arrDay[i] = this.day; }
   else if (st.status[i] === CLEARED) {
     // As the arrival sweep does: a government that detected an earlier outbreak knows at once, and one that never
-    // admitted it plans an announcement again (realism package 3, SPEC §11.3.4).
+    // admitted it plans an announcement again (realism package 3, SPEC §2.6.2).
     st.status[i] = st.detectDay[i] >= 0 ? DETECTED : HIDDEN;
     this._arrDay[i] = this.day;
     if (st.status[i] === DETECTED && st.announceDay[i] < 0 && this._annAt[i] < 0) this._startAnnouncement(i, "local");
@@ -2016,7 +2150,7 @@ Sim.prototype.seedOutbreak = function (key, count, opts) {
 };
 
 // A split country's node holds the sums of its regions (zombies in transit included in Z) and its mode is 1 exactly
-// when every region is discrete (package 4, SPEC §12.3.1, §12.3.8).
+// when every region is discrete (package 4, SPEC §2.1, §2.8.6).
 Sim.prototype._sumCountry = function (i) {
   const w = this.world, n = this.n, r0 = w.rFirst[i], r1 = w.rFirst[i + 1];
   const S = this._nS, E1 = this._nE1, E2 = this._nE2, Z = this._nZ, C = this._nC, X = this._nX, R = this._nR, mode = this._nMode;
@@ -2041,14 +2175,16 @@ Sim.prototype.runTo = function (day) {
   return this;
 };
 
-// One well-mixed pool for one day (SPEC §2.7, §10.2.3–§10.2.4; package 4 §12.3.5): node k, a one-pool country or a
+// One well-mixed pool for one day (SPEC §2.7.1, §2.7.3): node k, a one-pool country or a
 // region. Hiding and breaches, the sub-steps and the mode switch, with the node's own β (its cold) and μ (its
 // temperature), people (density floor, the S/pop0 factor) and hideout capacity, and its country's rates in L (α, σ,
-// Zcap, the stage probabilities, q). M0: the node's outbreak mass at the start. zO: the country's other zombies (its
-// other regions and its walkers in transit at the start of the day; 0 for a one-pool country), on which capture
-// saturates with the node's own. Draws on stream rsA[rsI]. Adds to L.nb, L.nd (world totals, in node order) and L.att,
+// Zcap, the stage probabilities, q); β, μ, M0 and zO in this._pp (package 5). M0: the node's outbreak mass at the
+// start. zO: the country's other zombies (its other regions and its walkers in transit at the start of the day; 0 for a
+// one-pool country), on which capture saturates with the node's own. Draws on stream rsA[rsI]. Adds to L.nb, L.nd (world totals, in node order) and L.att,
 // L.kill (the country's). For a one-pool country this is the v5 loop body, operation for operation.
-Sim.prototype._pool = function (k, M0, rsA, rsI, zO, beta, mu, L) {
+Sim.prototype._pool = function (k, rsA, rsI, L) {
+  // package 5: the node's doubles arrive as machine values in this._pp (M0, zO, β, μ), not as tagged arguments
+  const pp = this._pp, M0 = pp[0], zO = pp[1], beta = pp[2], mu = pp[3];
   const S = this._nS, E1 = this._nE1, E2 = this._nE2, Z = this._nZ, C = this._nC, X = this._nX, R = this._nR, mode = this._nMode;
   const p0 = this.world._nodePop0[k], pFloor = K.DENS_FLOOR * p0, capR = this.world._nodeHideCap[k];
   const alpha = L.alpha, sigma = L.sigma, Zcap = L.Zcap, pE = L.pE, shE = L.shE, pC = L.pC, shCZ = L.shCZ, qi = L.qi;
@@ -2071,7 +2207,7 @@ Sim.prototype._pool = function (k, M0, rsA, rsI, zO, beta, mu, L) {
         let kb = poisson(rsA, rsI, rr * -Math.expm1(-rb));
         const fR = Math.floor(rr);
         if (kb > fR) kb = fR;
-        const kbC = binom(rsA, rsI, kb, phi);
+        const kbC = kb <= 0 ? 0 : binom(rsA, rsI, kb, phi);
         rr -= kb; e1 += kb - kbC; cc += kbC;
         nb += kb - kbC; nd += kbC; att += kb;
       } else {
@@ -2121,11 +2257,13 @@ Sim.prototype._pool = function (k, M0, rsA, rsI, zO, beta, mu, L) {
       let kS = lamS > 0 ? poisson(rsA, rsI, s_ * (1 - Math.exp(-lamS * dt))) : 0;
       const fl = Math.floor(s_);
       if (kS > fl) kS = fl;
-      const kSC = binom(rsA, rsI, kS, phi), kSE = kS - kSC;
-      const l1 = binom(rsA, rsI, e1, pE), l1E = binom(rsA, rsI, l1, shE), l1X = l1 - l1E;
-      const l2 = binom(rsA, rsI, e2, pE), l2Z = binom(rsA, rsI, l2, shE), l2X = l2 - l2Z;
-      const lz = binom(rsA, rsI, z, 1 - Math.exp(-rz * dt)), lzC = rz > 0 ? binom(rsA, rsI, lz, (1 - h) * kz / rz) : 0, lzX = lz - lzC;
-      const lc = binom(rsA, rsI, cc, pC), lcZ = binom(rsA, rsI, lc, shCZ), lcX = lc - lcZ;
+      // (package 5: a count <= 0 skips binom, which returns 0 for it without a draw; written `x <= 0 ? 0 : binom(…)`, which
+      // also calls binom for a NaN count, as v6 did)
+      const kSC = kS <= 0 ? 0 : binom(rsA, rsI, kS, phi), kSE = kS - kSC;
+      const l1 = e1 <= 0 ? 0 : binom(rsA, rsI, e1, pE), l1E = l1 <= 0 ? 0 : binom(rsA, rsI, l1, shE), l1X = l1 - l1E;
+      const l2 = e2 <= 0 ? 0 : binom(rsA, rsI, e2, pE), l2Z = l2 <= 0 ? 0 : binom(rsA, rsI, l2, shE), l2X = l2 - l2Z;
+      const lz = z <= 0 ? 0 : binom(rsA, rsI, z, 1 - Math.exp(-rz * dt)), lzC = rz > 0 ? (lz <= 0 ? 0 : binom(rsA, rsI, lz, (1 - h) * kz / rz)) : 0, lzX = lz - lzC;
+      const lc = cc <= 0 ? 0 : binom(rsA, rsI, cc, pC), lcZ = lc <= 0 ? 0 : binom(rsA, rsI, lc, shCZ), lcX = lc - lcZ;
       if (rz > 0) kill += lz * kz / rz;
       att += kS;
       s_ -= kS;
@@ -2151,43 +2289,95 @@ Sim.prototype._pool = function (k, M0, rsA, rsI, zO, beta, mu, L) {
   L.nb = nb; L.nd = nd; L.att = att; L.kill = kill;
 };
 
+// ---------------------------------------------------------------- the day (package 5, SPEC Appendix A18)
+// _stepOne coordinates the day's phases. Each phase is a function of its own with the operations, the float evaluation
+// order and the random draws of the v6 step (tools/baseline-v6/sim.js), which was one function of about 1,250 lines that
+// created 17 closures a day. The phases share the day's state through the simulation (its arrays, and the private
+// scratch of _allocScratch), never through closures, so each compiles on its own and nothing is allocated per day but the
+// day's events and flight records.
+const MODES = ["air", "land", "link", "sea"];
+const BLEND = [0, 0, 0]; // monthBlend's output for the day being stepped (read at once)
+// Government gone: COLLAPSED, or FALLEN while COLLAPSED (it never comes back after the fall).
+function govDownOf(status, gd, j) { return status[j] === COLLAPSED || (status[j] === FALLEN && gd[j] === 1); }
+
 Sim.prototype._stepOne = function () {
   if (this.outcome) return false;
-  const w = this.world, P = this.params, st = this.state, n = this.n, rs = this._rng;
-  // Node arrays (package 4): index k < n is country k (for a split country, the sums of its regions), n + r region r.
-  const S = this._nS, E1 = this._nE1, E2 = this._nE2, Z = this._nZ, C = this._nC, X = this._nX;
-  const mode = this._nMode, status = st.status, flags = st.flags;
-  const regOn = this._regOn, nR = regOn ? w.nR : 0, split = w.split, rFirst = w.rFirst;
-  const inhab = w.inhabited, pop0 = w.pop0, gov = w.gov, health = w.health, mil = w.mil;
-  const respOn = P.responses, L = P.travelPolicy;
-  const Tt = this._T, coldA = this._cold, rA = this._r;
-  // Government gone: COLLAPSED, or FALLEN while COLLAPSED (it never comes back after the fall).
-  const gd = this._govDown;
-  const govDown = (j) => status[j] === COLLAPSED || (status[j] === FALLEN && gd[j] === 1);
-
+  const P = this.params;
   // 1-2. day, temperature, readiness
   const day = ++this.day;
-  const doy = (this._startDoy() + day) % 365;
-  const cosS = Math.cos(2 * Math.PI * (doy - 15) / 365);
-  const bl = monthBlend(doy, [0, 0, 0]), m0 = bl[0], m1 = bl[1], fm = bl[2];
-  const tM = w.tMonthly, hasTM = w.hasTM;
-  const gad0 = this.globalAlertDay;
+  stepClimate(this, P, day, (this._startDoy() + day) % 365);
+  // 2b. behaviour (SPEC §2.7.4, §2.7.5)
+  stepBehaviour(this);
+  // 3. policy (SPEC §2.6.1) and 3b. internal cordons (SPEC §2.7.6)
+  stepPolicy(this, P, day);
+  // 4. local dynamics (SPEC §2.7.1, §2.7.3)
+  stepLocal(this, P, day);
+  // 5. travel (SPEC §2.8.2; package 4 §2.8.1–§2.8.6)
+  stepTravel(this, P, day);
+  // 6. status sweep: arrivals, zombie flights, cleared, fallen
+  stepSweep(this, P, day);
+  // flights list (capped): seeding records first, then the largest other moves
+  stepFlightList(this, day);
+
+  // 7. bookkeeping
+  const w = this.world;
+  const sums = this._writeRow();
+  const zom = sums.zombies;
+  while (this._milestones < MILESTONES.length && zom >= MILESTONES[this._milestones][0]) {
+    const [thr, label] = MILESTONES[this._milestones++];
+    this._emit("milestone", -1, `World zombie count passes ${label}`, 60, {threshold: thr});
+  }
+  if (!this._hidingSent && sums.hidden >= 1e8) {
+    this._hidingSent = 1;
+    this._emit("hiding", -1, "100 million people are hiding from the dead", 60, {threshold: 1e8});
+  }
+  if (!this._crossover && zom + sums.dead > sums.humans) {
+    this._crossover = true;
+    this._emit("crossover", -1, "The dead now outnumber the living", 100, {});
+  }
+  if (zom > this._zPeak) { this._zPeak = zom; this._zPeakDay = day; }
+  let type = null;
+  if (sums.mass === 0) type = "contained";
+  // The world-falls rule counts the countries that are not point countries (SPEC §2.10): 88 of the 175 mapped ones.
+  else if (sums.humans < K.WORLD_FELL_HUMANS * w.W0 || sums.fallenRule >= K.WORLD_FELL_COUNTRIES * w.ruleCount) type = "fell";
+  else if (day >= P.maxDays) type = "survived";
+  if (!P.runOn) {
+    if (type) this._finish(type, sums);
+  } else {
+    // Hidden test hook (SPEC §2.10): record the outcome, keep running, finish on maxDays with the recorded type.
+    if (type && !this.endedAt) this.endedAt = {type, day};
+    if (day >= P.maxDays) this._finish(this.endedAt ? this.endedAt.type : "survived", sums);
+  }
+  return true;
+};
+
+// 1-2. temperature, cold and readiness of every node (package 4: each region's own monthly climate; readiness and
+// everything else stay national)
+function stepClimate(s, P, day, doy) {
+  const w = s.world, n = s.n, inhab = w.inhabited, gov = w.gov;
+  const nR = s._regOn ? w.nR : 0;
+  const Tt = s._T, coldA = s._cold, rA = s._r;
+  const respOn = P.responses;
+  const coldV = climRows(w, doy, P.coldTol), TV = w._clim.T, o = doy * w._clim.N;
+  const gad0 = s.globalAlertDay;
   for (let i = 0; i < n; i++) {
     if (!inhab[i]) continue;
-    const T = hasTM[i] ? tM[i * 12 + m0] * (1 - fm) + tM[i * 12 + m1] * fm : w.tempC[i] - w.amp[i] * w.latSign[i] * cosS;
-    Tt[i] = T;
-    coldA[i] = 1 - 0.85 * (1 - P.coldTol) / (1 + Math.exp(T / 3));
+    Tt[i] = TV[o + i];
+    coldA[i] = coldV[o + i];
     rA[i] = (respOn && gad0 >= 0 && day > gad0) ? 1 - Math.exp(-(day - gad0) * (0.2 + gov[i]) / K.PREP_DAYS) : 0;
   }
-  // package 4: each region's own monthly climate (cold and rot); readiness and everything else stay national
   for (let r = 0; r < nR; r++) {
-    const T = w.rTM[r * 12 + m0] * (1 - fm) + w.rTM[r * 12 + m1] * fm;
-    Tt[n + r] = T;
-    coldA[n + r] = 1 - 0.85 * (1 - P.coldTol) / (1 + Math.exp(T / 3));
+    Tt[n + r] = TV[o + n + r];
+    coldA[n + r] = coldV[o + n + r];
   }
-  // 2b. behaviour (SPEC §10.3.1, §10.3.6), from the state at the end of the previous day: fear from awareness, with
-  // compliance fatigue and trust, and the responders' learning factor. People's behaviour: it acts without responses.
-  const beh = this.behaviour, Aw = beh.A, Fd = beh.D, Fl = beh.F, fatA = beh.fatigue, learnA = beh.learn, Kd = beh.K, cordA = beh.cordon;
+  s._rot = o; // the offset of today's row of world._clim.rot
+}
+
+// 2b. behaviour (SPEC §2.7.4, §2.7.5), from the state at the end of the previous day: fear from awareness, with
+// compliance fatigue and trust, and the responders' learning factor. People's behaviour: it acts without responses.
+function stepBehaviour(s) {
+  const w = s.world, n = s.n, inhab = w.inhabited, gov = w.gov, pop0 = w.pop0;
+  const beh = s.behaviour, Aw = beh.A, Fd = beh.D, Fl = beh.F, fatA = beh.fatigue, learnA = beh.learn, Kd = beh.K;
   for (let i = 0; i < n; i++) {
     if (!inhab[i]) continue;
     const f = Aw[i] / (Aw[i] + K.FEAR_A50);
@@ -2197,38 +2387,45 @@ Sim.prototype._stepOne = function () {
     Fl[i] = f * fatA[i] * (K.TRUST_BASE + (1 - K.TRUST_BASE) * gov[i]);
     learnA[i] = K.LEARN_START + (K.LEARN_MAX - K.LEARN_START) * -Math.expm1(-Kd[i] / (K.LEARN_SCALE * pop0[i]));
   }
+}
 
-  // 3. policy (SPEC §2.6)
-  if (respOn && this.globalAlertDay >= 0 && day === this.globalAlertDay)
-    this._emit("globalAlert", -1, "Global alert: health authorities warn of a spreading outbreak", 85, {});
-  const airAt = this._airAt, borderAt = this._borderAt, lockAt = this._lockAt, lowDays = this._lowDays;
-  const airPend = this._airPend, borderPend = this._borderPend;
-  const detectDay = st.detectDay, annDay = st.announceDay, annAt = this._annAt, orng = this._orng;
+// 3. policy (SPEC §2.6.1) and 3b. internal cordons (SPEC §2.7.6)
+function stepPolicy(s, P, day) {
+  const w = s.world, st = s.state, n = s.n, rs = s._rng;
+  const Z = s._nZ, E1 = s._nE1, E2 = s._nE2, S = s._nS;
+  const status = st.status, flags = st.flags, gd = s._govDown;
+  const inhab = w.inhabited, pop0 = w.pop0, gov = w.gov, health = w.health, mil = w.mil;
+  const respOn = P.responses, L = P.travelPolicy, rA = s._r;
+  if (respOn && s.globalAlertDay >= 0 && day === s.globalAlertDay)
+    s._emit("globalAlert", -1, "Global alert: health authorities warn of a spreading outbreak", 85, {});
+  const airAt = s._airAt, borderAt = s._borderAt, lockAt = s._lockAt, lowDays = s._lowDays;
+  const airPend = s._airPend, borderPend = s._borderPend;
+  const detectDay = st.detectDay, annDay = st.announceDay, annAt = s._annAt, orng = s._orng;
   for (let i = 0; i < n; i++) {
     if (!inhab[i]) continue;
-    let s = status[i];
+    let s_ = status[i];
     if (respOn) {
       const g = gov[i];
-      // 0. denial (realism package 3, SPEC §11.3.4): the planned announcement, or a leak ("video goes viral"). Before
+      // 0. denial (realism package 3, SPEC §2.6.2): the planned announcement, or a leak ("video goes viral"). Before
       // detection, so a country detected today draws no leak today.
-      if (P.denial && s === DETECTED && annDay[i] < 0 && annAt[i] >= 0) {
-        if (day >= annAt[i]) this._announce(i, "delay");
-        else if (rnd(orng, i) < 1 - Math.exp(-K.LEAK_BASE * (1 + Math.log10(1 + Z[i])))) this._announce(i, "leak");
+      if (P.denial && s_ === DETECTED && annDay[i] < 0 && annAt[i] >= 0) {
+        if (day >= annAt[i]) s._announce(i, "delay");
+        else if (rnd(orng, i) < 1 - Math.exp(-K.LEAK_BASE * (1 + Math.log10(1 + Z[i])))) s._announce(i, "leak");
       }
       // 1. detection; the announcement follows at once or after a delay (_startAnnouncement)
-      if (s === HIDDEN) {
+      if (s_ === HIDDEN) {
         const haz = K.THETA0 * (0.15 + health[i]) * (1 + 3 * rA[i]) * (1 - 0.8 * P.stealth) * P.surveillance * (Z[i] + 0.1 * (E1[i] + E2[i]));
         const u = rnd(rs, i);
         if (u < 1 - Math.exp(-haz)) {
-          s = status[i] = DETECTED;
+          s_ = status[i] = DETECTED;
           detectDay[i] = day;
-          this._startAnnouncement(i, "local");
+          s._startAnnouncement(i, "local");
         }
       }
-      const alertOn = this.globalAlertDay >= 0 && day >= this.globalAlertDay;
+      const alertOn = s.globalAlertDay >= 0 && day >= s.globalAlertDay;
       // 3. airports: grounding flights is public, so the country's own trigger and its partners' are the announcements
       if (airAt[i] < 0) {
-        let trig = L >= 1 && ((s === DETECTED && annDay[i] >= 0) || s === LOCKDOWN || s === COLLAPSED);
+        let trig = L >= 1 && ((s_ === DETECTED && annDay[i] >= 0) || s_ === LOCKDOWN || s_ === COLLAPSED);
         if (!trig && L >= 2 && alertOn) {
           for (let k = 0; k < 5; k++) { const j = w.top5Air[i * 5 + k]; if (j >= 0 && annDay[j] >= 0) { trig = true; break; } }
         }
@@ -2253,42 +2450,42 @@ Sim.prototype._stepOne = function () {
       // 5. martial law
       const Pp = S[i] + E1[i] + E2[i] + Z[i];
       const zp = Pp > 0 ? Z[i] / Pp : 0;
-      if (s === DETECTED && zp > K.LOCK_Z && lockAt[i] < 0) lockAt[i] = day + w.lockLag[i];
-      if (s === DETECTED && lockAt[i] >= 0 && day >= lockAt[i]) {
-        if (annDay[i] < 0) this._announce(i, "lockdown"); // martial law cannot be hidden
-        s = status[i] = LOCKDOWN;
+      if (s_ === DETECTED && zp > K.LOCK_Z && lockAt[i] < 0) lockAt[i] = day + w.lockLag[i];
+      if (s_ === DETECTED && lockAt[i] >= 0 && day >= lockAt[i]) {
+        if (annDay[i] < 0) s._announce(i, "lockdown"); // martial law cannot be hidden
+        s_ = status[i] = LOCKDOWN;
         if (st.lockDay[i] < 0) st.lockDay[i] = day; // keep the first declaration (chip date, curfew ramp)
-        this._emit("lockdown", i, `Martial law declared in ${this._name(i)}`, 30, {});
+        s._emit("lockdown", i, `Martial law declared in ${s._name(i)}`, 30, {});
         if (borderAt[i] < 0 || borderAt[i] > day) borderAt[i] = day;
       }
       // 6. collapse
-      if ((s === DETECTED || s === LOCKDOWN) && zp > 0.03 + 0.12 * g + 0.05 * mil[i]) {
-        if (annDay[i] < 0) this._announce(i, "collapse"); // nor can a collapse
-        s = status[i] = COLLAPSED;
+      if ((s_ === DETECTED || s_ === LOCKDOWN) && zp > 0.03 + 0.12 * g + 0.05 * mil[i]) {
+        if (annDay[i] < 0) s._announce(i, "collapse"); // nor can a collapse
+        s_ = status[i] = COLLAPSED;
         st.collapseDay[i] = day;
         lowDays[i] = 0;
-        this._emit("collapse", i, `Contact lost with the government of ${this._name(i)}`, pop0[i] >= 5e7 ? 70 : 55, {});
+        s._emit("collapse", i, `Contact lost with the government of ${s._name(i)}`, pop0[i] >= 5e7 ? 70 : 55, {});
         const nSea = w.seaFrom ? w.seaFrom[i + 1] - w.seaFrom[i] : 0;
-        if (P.sea && nSea > 0) this._emit("exodus", i, `Boats crowded with refugees put out from ${this._name(i)}`, 35, {routes: nSea});
+        if (P.sea && nSea > 0) s._emit("exodus", i, `Boats crowded with refugees put out from ${s._name(i)}`, 35, {routes: nSea});
       }
       // 7. rebuild
-      if (s === COLLAPSED) {
+      if (s_ === COLLAPSED) {
         if (zp < K.REBUILD_Z) lowDays[i]++; else lowDays[i] = 0;
         if (lowDays[i] >= K.REBUILD_DAYS) {
-          s = status[i] = LOCKDOWN;
+          s_ = status[i] = LOCKDOWN;
           lowDays[i] = 0;
           if (st.lockDay[i] < 0) st.lockDay[i] = day;
-          this._emit("rebuilt", i, `${this._name(i, CAP)} restores order`, 40, {});
+          s._emit("rebuilt", i, `${s._name(i, CAP)} restores order`, 40, {});
           if (borderAt[i] < 0 || borderAt[i] > day) borderAt[i] = day;
         }
       }
     }
     // 8. effective flags
-    const ovA = this._ovAir[i], ovB = this._ovBorder[i];
+    const ovA = s._ovAir[i], ovB = s._ovBorder[i];
     const airRoute = airAt[i] >= 0 && day >= airAt[i];
     const borderRoute = borderAt[i] >= 0 && day >= borderAt[i];
     let f = 0;
-    const down = govDown(i);
+    const down = govDownOf(status, gd, i);
     if (ovA ? ovA === 1 : (down || airRoute)) f |= AIR_CLOSED;
     if (ovB ? ovB === 1 : borderRoute) f |= BORDER_CLOSED;
     if (ovA) f |= AIR_FORCED;
@@ -2297,41 +2494,54 @@ Sim.prototype._stepOne = function () {
     flags[i] = f;
     if ((f & AIR_CLOSED) && st.airDay[i] < 0) st.airDay[i] = day;
     if ((f & BORDER_CLOSED) && st.borderDay[i] < 0) st.borderDay[i] = day;
-    if (airRoute && !ovA && !(this._bits[i] & 1)) {
-      this._bits[i] |= 1;
+    if (airRoute && !ovA && !(s._bits[i] & 1)) {
+      s._bits[i] |= 1;
       if (!down && w.airFrom[i + 1] > w.airFrom[i])
-        this._emit("airClosed", i, `${this._name(i, CAP)} grounds all flights`, pop0[i] >= 5e7 ? 40 : 25, {});
+        s._emit("airClosed", i, `${s._name(i, CAP)} grounds all flights`, pop0[i] >= 5e7 ? 40 : 25, {});
     }
-    if (borderRoute && !ovB && !(this._bits[i] & 2)) {
-      this._bits[i] |= 2;
+    if (borderRoute && !ovB && !(s._bits[i] & 2)) {
+      s._bits[i] |= 2;
       // An island with no land borders, links or sea routes has nothing to seal: the flag is set, the dispatch is not.
       if (w.landFrom[i + 1] > w.landFrom[i] || (P.sea && w.seaFrom && w.seaFrom[i + 1] > w.seaFrom[i]))
-        this._emit("borderClosed", i, `${this._name(i, CAP)} seals its borders`, pop0[i] >= 5e7 ? 35 : 20, {});
+        s._emit("borderClosed", i, `${s._name(i, CAP)} seals its borders`, pop0[i] >= 5e7 ? 35 : 20, {});
     }
   }
 
-  // 3b. internal cordons (SPEC §10.3.7): a government measure, once an outbreak is confirmed. Hot zones act only once
+  // 3b. internal cordons (SPEC §2.7.6): a government measure, once an outbreak is confirmed. Hot zones act only once
   // martial law has been ordered; Nationwide from the announcement (a denying government cannot cordon districts without
-  // saying why, SPEC §11.3.4). None in collapsed, fallen, cleared, undetected or denying countries.
+  // saying why, SPEC §2.6.2). None in collapsed, fallen, cleared, undetected or denying countries.
+  const cordA = s.behaviour.cordon;
   const cordLvl = K.CORDON_LEVEL[P.cordons] || 0;
   for (let i = 0; i < n; i++) {
-    const s = status[i];
-    cordA[i] = respOn && cordLvl > 0 && inhab[i] && ((s === DETECTED && annDay[i] >= 0) || s === LOCKDOWN) && (P.cordons === 2 || s === LOCKDOWN || lockAt[i] >= 0)
+    const s_ = status[i];
+    cordA[i] = respOn && cordLvl > 0 && inhab[i] && ((s_ === DETECTED && annDay[i] >= 0) || s_ === LOCKDOWN) && (P.cordons === 2 || s_ === LOCKDOWN || lockAt[i] >= 0)
       ? cordLvl * (0.4 + 0.6 * gov[i]) : 0;
   }
+}
 
-  // 4. local dynamics (SPEC §2.7, §10.2.3; package 4 §12.3.5): every pool runs the same kernel (_pool) with its own
-  // temperature, people and hideout capacity and its country's rates. A split country's regions run at its place, in
-  // index order, each on its own stream; its node then holds their sums. Attacks, kills and comings-out are summed over
-  // the country's pools for fear, learning and the hiding events, which stay national.
+// 4. local dynamics (SPEC §2.7.1, §2.7.3): every pool runs the same kernel (_pool) with its own
+// temperature, people and hideout capacity and its country's rates. A split country's regions run at its place, in
+// index order, each on its own stream; its node then holds their sums. Attacks, kills and comings-out are summed over
+// the country's pools for fear, learning and the hiding events, which stay national.
+function stepLocal(s, P, day) {
+  const w = s.world, st = s.state, n = s.n, rs = s._rng;
+  const S = s._nS, E1 = s._nE1, E2 = s._nE2, Z = s._nZ, C = s._nC, R = s._nR;
+  const mode = s._nMode, status = st.status, gd = s._govDown;
+  const regOn = s._regOn, split = w.split, rFirst = w.rFirst;
+  const inhab = w.inhabited, pop0 = w.pop0, gov = w.gov, health = w.health, mil = w.mil;
+  const respOn = P.responses;
+  const Tt = s._T, coldA = s._cold, rA = s._r;
+  const beh = s.behaviour, Aw = beh.A, Fl = beh.F, learnA = beh.learn, Kd = beh.K, cordA = beh.cordon;
+  const detectDay = st.detectDay;
   const rho2 = 2 / P.incubDays;
   // Auto sub-steps follow the fastest per-day rate: incubation (rho2/2) or attack (2·beta0·C_MAX). Presets keep 4 (Sprinter 20).
   const nSub = P.substeps || Math.min(24, Math.max(4, Math.ceil(Math.max(rho2 / 2, 2 * P.beta0 * C_MAX))));
   const dt = 1 / nSub;
   const phi = P.lethality, zeta = P.reanim, h = K.H_PERM;
   const muBase = Math.LN2 / P.halfLife;
-  const R = this._nR, hideEp = this._hideEp, relR = this._relR, nodePop0 = w._nodePop0, rrng = this._rrng;
-  const LC = this._lc;
+  const hideEp = s._hideEp, relR = s._relR, nodePop0 = w._nodePop0, rrng = s._rrng;
+  const rot = w._clim.rot, ro = s._rot; // the rot law's factor of each node today (climRows)
+  const LC = s._lc;
   LC.nb = 0; LC.nd = 0; LC.phi = phi; LC.h = h; LC.nSub = nSub; LC.dt = dt;
   for (let i = 0; i < n; i++) {
     if (!inhab[i]) continue;
@@ -2364,16 +2574,16 @@ Sim.prototype._stepOne = function () {
     }
     // 4.2 early exit; awareness decays (a = 0)
     if (M0 === 0) {
-      if (sp) { for (let r = rFirst[i]; r < rFirst[i + 1]; r++) mode[n + r] = 1; this._sumCountry(i); }
+      if (sp) { for (let r = rFirst[i]; r < rFirst[i + 1]; r++) mode[n + r] = 1; s._sumCountry(i); }
       else mode[i] = 1;
       Aw[i] += (0 - Aw[i]) / (0 >= Aw[i] ? K.FEAR_RISE : K.FEAR_MEMORY);
       continue;
     }
     // 4.3 rates (fear and cordons in β, learning in α, the cordon cost in κ), national
-    const s = status[i], g = gov[i], Hx = health[i], r = rA[i];
-    const coll = govDown(i), lock = s === LOCKDOWN, cord = cordA[i];
-    const resp = respOn ? Math.max(K.PREP_WEIGHT * r, ramp(detectDay[i], day)) : 0;
-    const pi = 0.15 * g * resp + (lock ? 0.25 * g * ramp(st.lockDay[i], day) : 0);
+    const s_ = status[i], g = gov[i], Hx = health[i], r = rA[i];
+    const coll = govDownOf(status, gd, i), lock = s_ === LOCKDOWN, cord = cordA[i];
+    const resp = respOn ? Math.max(K.PREP_WEIGHT * r, rampAt(detectDay[i], day)) : 0;
+    const pi = 0.15 * g * resp + (lock ? 0.25 * g * rampAt(st.lockDay[i], day) : 0);
     const phiF = K.FEAR_MAX * Fl[i] * (coll ? K.FEAR_COLLAPSE : 1);
     const Bc = (pi > phiF ? pi : phiF) + K.FEAR_OVERLAP * (pi < phiF ? pi : phiF);
     const oneBc = 1 - Bc, cordF = 1 - K.CORDON_BETA * cord;
@@ -2391,818 +2601,1034 @@ Sim.prototype._stepOne = function () {
     LC.pC = 1 - Math.exp(-rc * dt); LC.shCZ = rc > 0 ? zeta / rc : 0;
     LC.att = 0; LC.kill = 0; // the day's attacks on people (S leavers and breaches) and zombies destroyed by humans
     if (!sp) {
-      const T = Tt[i];
-      const mu = muBase * Math.pow(2, (Math.max(T, K.ROT_FLOOR_C) - K.ROT_REF_C) / K.ROT_STEP_C);
-      this._pool(i, M0, rs, i, 0, P.beta0 * w.c[i] * coldA[i] * oneBc * cordF, mu, LC);
+      const mu = muBase * rot[ro + i];
+      const pp = s._pp;
+      pp[0] = M0; pp[1] = 0; pp[2] = P.beta0 * w.c[i] * coldA[i] * oneBc * cordF; pp[3] = mu;
+      s._pool(i, rs, i, LC);
     } else {
       const zStart = Z[i]; // the country's zombies (transit included) at the start of the day: capture saturates on them
       for (let rg = rFirst[i]; rg < rFirst[i + 1]; rg++) {
         const k = n + rg, Mk = E1[k] + E2[k] + Z[k] + C[k];
         if (Mk === 0) { mode[k] = 1; continue; }
-        const T = Tt[k];
-        const mu = muBase * Math.pow(2, (Math.max(T, K.ROT_FLOOR_C) - K.ROT_REF_C) / K.ROT_STEP_C);
-        this._pool(k, Mk, rrng, rg, zStart - Z[k], P.beta0 * w.c[i] * coldA[k] * oneBc * cordF, mu, LC);
+        const mu = muBase * rot[ro + k];
+        const pp = s._pp;
+        pp[0] = Mk; pp[1] = zStart - Z[k]; pp[2] = P.beta0 * w.c[i] * coldA[k] * oneBc * cordF; pp[3] = mu;
+        s._pool(k, rrng, rg, LC);
       }
-      this._sumCountry(i);
+      s._sumCountry(i);
     }
     // 4.7 awareness (rises over FEAR_RISE days, fades over FEAR_MEMORY) and the responders' experience
     const a = LC.att / p0;
     Aw[i] += (a - Aw[i]) / (a >= Aw[i] ? K.FEAR_RISE : K.FEAR_MEMORY);
     Kd[i] += LC.kill;
   }
-  this._nb = LC.nb; this._nd = LC.nd;
+  s._nb = LC.nb; s._nd = LC.nd;
+}
 
-  // 5. travel (SPEC §2.8; package 4 §12.3.6–§12.3.8): 5a domestic movement in split countries and 5b international
-  // movement both read the post-local state and write deltas, applied together; a region's whole people available to 5b
-  // exclude what 5a took. Then the pooled continuous air arrivals are spread, discrete regions holding fractions are
-  // rounded, and each split country's node is rewritten from its regions.
-  const seededRecs = [];
-  const cap = K.FLIGHTS_PER_DAY_CAP, hp = this._hp, hFrom = this._hFrom, hTo = this._hTo, hEdge = this._hEdge, hMode = this._hMode;
-  const hOrd = this._hOrd, hCount = this._hCount, hZ = this._hZ, hC = this._hC, hFR = this._hFR, hTR = this._hTR;
-  let hSize = 0, ord = 0;
-  const zfTot = this._zfTot, zfCont = this._zfCont, zfBest = this._zfBest, zfEdge = this._zfEdge, zfFrom = this._zfFrom;
-  zfTot.fill(0); zfCont.fill(0); zfBest.fill(0); zfEdge.fill(-1); zfFrom.fill(-1);
-  const MODES = ["air", "land", "link", "sea"];
-  // Flight records gain fromRegion and toRegion (package 4): the global region index at each end, −1 for a one-pool end.
-  // An air record touching a split country names the airport pair actually flown (SPEC §12.3.7, airport fix): the
-  // busiest pair between the airport group it took off from (dg: a region of a split source; the whole country otherwise)
-  // and the group it landed in (toRegion; the whole country for a one-pool destination), preferring airports with
-  // international flights as the national label does. Its km stays the route's (the distance of in-flight turning).
-  const makeRec = (i, j, md, e, cnt, zt, zc, seeded, fr, tr, dg) => {
-    let fa = md === 0 ? w.airFromApt[e] : -1, ta = md === 0 ? w.airToApt[e] : -1;
-    if (md === 0 && regOn && (split[i] === 1 || split[j] === 1)) {
-      // the block cell of (the group flown from, the group landed in): its busiest airport pair (world.arP, arQ)
-      const a = split[i] === 1 ? (dg >= 0 ? w.rGroup[dg] : -1) : 0, b = split[j] === 1 ? (tr >= 0 ? w.rGroup[tr] : -1) : 0;
-      if (a >= 0 && b >= 0) {
-        const nGj = split[j] === 1 ? w.agFrom[j + 1] - w.agFrom[j] : 1, c = w.arOff[e] + a * nGj + b;
-        if (w.arP[c] >= 0) { fa = w.arP[c]; ta = w.arQ[c]; }
-      }
+// ---- 5. travel: the moves of the day. Flight records: seeding moves become records at once (s._seeded); the rest
+// compete for the day's capped list (the FLIGHTS_PER_DAY_CAP largest by count, earlier first on ties) through a
+// min-heap of slot ids (s._hp, s._hSize; s._ord numbers the moves).
+// Flight records gain fromRegion and toRegion (package 4): the global region index at each end, −1 for a one-pool end.
+// An air record touching a split country names the airport pair actually flown (SPEC §2.8.2, airport fix): the
+// busiest pair between the airport group it took off from (dg: a region of a split source; the whole country otherwise)
+// and the group it landed in (toRegion; the whole country for a one-pool destination), preferring airports with
+// international flights as the national label does. Its km stays the route's (the distance of in-flight turning).
+function makeRec(s, day, i, j, md, e, cnt, zt, zc, seeded, fr, tr, dg) {
+  const w = s.world, split = w.split;
+  let fa = md === 0 ? w.airFromApt[e] : -1, ta = md === 0 ? w.airToApt[e] : -1;
+  if (md === 0 && s._regOn && (split[i] === 1 || split[j] === 1)) {
+    // the block cell of (the group flown from, the group landed in): its busiest airport pair (world.arP, arQ)
+    const a = split[i] === 1 ? (dg >= 0 ? w.rGroup[dg] : -1) : 0, b = split[j] === 1 ? (tr >= 0 ? w.rGroup[tr] : -1) : 0;
+    if (a >= 0 && b >= 0) {
+      const nGj = split[j] === 1 ? w.agFrom[j + 1] - w.agFrom[j] : 1, c = w.arOff[e] + a * nGj + b;
+      if (w.arP[c] >= 0) { fa = w.arP[c]; ta = w.arQ[c]; }
     }
-    return {day, from: i, to: j, fromKey: w.countries[i].key, toKey: w.countries[j].key,
-      fromAirport: fa, toAirport: ta, mode: MODES[md], count: cnt, seeded,
-      zombies: zt, contained: zc, km: md === 0 ? w.airKm[e] : 0, route: md === 3 ? w.seaRoute[e] : -1, fromRegion: fr, toRegion: tr};
-  };
-  // imported-case checks (SPEC §11.3.4): still-bitten air arrivals into each country today, and the edge with the most
-  const impA = this._impA, impEdge = this._impEdge, impMax = this._impMax;
-  impA.fill(0); impEdge.fill(-1); impMax.fill(0);
-  if (P.travel) {
-    const dE1 = this._dE1, dE2 = this._dE2, dZ = this._dZ, dX = this._dX;
-    dE1.fill(0); dE2.fill(0); dZ.fill(0); dX.fill(0);
-    const seedDay = this._seedDay, ar = this._arng;
-    const screenLvl = L >= 2 ? K.SCREEN_AGGRESSIVE : K.SCREEN_MEASURED;
+  }
+  return {day, from: i, to: j, fromKey: w.countries[i].key, toKey: w.countries[j].key,
+    fromAirport: fa, toAirport: ta, mode: MODES[md], count: cnt, seeded,
+    zombies: zt, contained: zc, km: md === 0 ? w.airKm[e] : 0, route: md === 3 ? w.seaRoute[e] : -1, fromRegion: fr, toRegion: tr};
+}
+// heap order: a is worse than b (a smaller count, or the same count and a later move)
+function heapWorse(hCount, hOrd, a, b) { return hCount[a] < hCount[b] || (hCount[a] === hCount[b] && hOrd[a] > hOrd[b]); }
+function heapSiftDown(hp, hCount, hOrd, hSize, k) {
+  for (;;) {
+    const l = 2 * k + 1, r = l + 1;
+    let m = k;
+    if (l < hSize && heapWorse(hCount, hOrd, hp[l], hp[m])) m = l;
+    if (r < hSize && heapWorse(hCount, hOrd, hp[r], hp[m])) m = r;
+    if (m === k) return;
+    const t = hp[k]; hp[k] = hp[m]; hp[m] = t; k = m;
+  }
+}
+// One move into j: a seeding move becomes a flight record at once; the rest compete for the day's capped list.
+function recordMove(s, day, i, j, md, e, cnt, zt, zc, fr, tr, dg) {
+  const o = s._ord++;
+  const sj = s.state.status[j], seedDay = s._seedDay;
+  if ((sj === CLEAN || sj === CLEARED) && seedDay[j] !== day && cnt - zc > 0) { // a fully contained flight infects no one
+    seedDay[j] = day;
+    s._seeded.push(makeRec(s, day, i, j, md, e, cnt, zt, zc, true, fr, tr, dg));
+    return;
+  }
+  const hp = s._hp, hCount = s._hCount, hOrd = s._hOrd;
+  let slot;
+  if (s._hSize < K.FLIGHTS_PER_DAY_CAP) {
+    slot = s._hSize;
+    hp[slot] = slot;
+    let k = s._hSize++;
+    s._hFrom[slot] = i; s._hTo[slot] = j; s._hMode[slot] = md; s._hEdge[slot] = e; hCount[slot] = cnt; s._hZ[slot] = zt; s._hC[slot] = zc; hOrd[slot] = o;
+    s._hFR[slot] = fr; s._hTR[slot] = tr; s._hDG[slot] = dg;
+    while (k > 0) { const pk = (k - 1) >> 1; if (!heapWorse(hCount, hOrd, hp[k], hp[pk])) break; const t = hp[k]; hp[k] = hp[pk]; hp[pk] = t; k = pk; }
+    return;
+  }
+  slot = hp[0];
+  if (!(cnt > hCount[slot])) return; // ties keep the earlier record
+  s._hFrom[slot] = i; s._hTo[slot] = j; s._hMode[slot] = md; s._hEdge[slot] = e; hCount[slot] = cnt; s._hZ[slot] = zt; s._hC[slot] = zc; hOrd[slot] = o;
+  s._hFR[slot] = fr; s._hTR[slot] = tr; s._hDG[slot] = dg;
+  heapSiftDown(hp, hCount, hOrd, s._hSize, 0);
+}
+// zombie flights noticed in j today
+function noticeFlight(s, i, j, e, zt, zc) {
+  const zfTot = s._zfTot, zfCont = s._zfCont, zfBest = s._zfBest;
+  zfTot[j] += zt; zfCont[j] += zc;
+  if (zt > zfBest[j]) { zfBest[j] = zt; s._zfEdge[j] = e; s._zfFrom[j] = i; }
+}
+// region bookkeeping (package 4): rd*: region deltas; rv*: outbreak mass delivered today to regions not yet reached,
+// by kind of arrival (an index into VIA), and the largest integer delivery's source
+function deliver(s, r, kind, from, d1, d2, dz, dx) {
+  s._rdE1[r] += d1; s._rdE2[r] += d2; s._rdZ[r] += dz; s._rdX[r] += dx;
+  if (s.rFirstDay[r] < 0) {
+    const m = d1 + d2 + dz;
+    if (m > 0) { const q = r * 9 + kind, rvSum = s._rvSum, rvMax = s._rvMax; rvSum[q] += m; if (from >= 0 && m > rvMax[q]) { rvMax[q] = m; s._rvFrom[q] = from; } }
+  }
+}
+// Attachment lists: q in [q0, q1), region regA ? regA[q] : q, weight wA[q]. V is a node array, T a taken array.
+// eff3 writes the weighted counts Σ w·E1, Σ w·E2, Σ w·Z of a list into effB (one pass).
+function eff3(s, q0, q1, regA, wA) {
+  const n = s.n, E1 = s._nE1, E2 = s._nE2, Z = s._nZ, effB = s._effB;
+  let a = 0, b = 0, c = 0;
+  for (let q = q0; q < q1; q++) { const k = n + (regA ? regA[q] : q), x = wA[q]; a += x * E1[k]; b += x * E2[k]; c += x * Z[k]; }
+  effB[0] = a; effB[1] = b; effB[2] = c;
+}
+// whole people still available over the regions with weight > 0 (§2.8.6 the integer cap)
+function availOf(n, V, T, q0, q1, regA, wA) {
+  let s = 0;
+  for (let q = q0; q < q1; q++) {
+    if (!(wA[q] > 0)) continue;
+    const r = regA ? regA[q] : q, v = Math.floor(V[n + r] - T[r]);
+    if (v > 0) s += v;
+  }
+  return s;
+}
+// §2.8.6 the capped allocation of k whole travellers on the source's allocation stream, then the remainder pass
+function takeInt(s, i, V, T, D, k, q0, q1, regA, wA) {
+  if (!(k > 0)) return;
+  const n = s.n, grng = s._grng, rGive = s._rGive;
+  let W = 0;
+  for (let q = q0; q < q1; q++) {
+    if (!(wA[q] > 0)) continue;
+    const r = regA ? regA[q] : q, v = Math.floor(V[n + r] - T[r]);
+    if (v > 0) W += wA[q] * v;
+  }
+  let left = k;
+  for (let q = q0; q < q1 && left > 0; q++) {
+    if (!(wA[q] > 0)) continue;
+    const r = regA ? regA[q] : q, v = Math.floor(V[n + r] - T[r]);
+    if (!(v > 0)) continue;
+    const wq = wA[q] * v;
+    let c = wq >= W ? left : binom(grng, i, left, wq / W);
+    if (c > v) c = v;
+    W -= wq; left -= c; T[r] += c; D[r] -= c; rGive[r] += c;
+  }
+  for (let q = q0; q < q1 && left > 0; q++) {
+    if (!(wA[q] > 0)) continue;
+    const r = regA ? regA[q] : q, v = Math.floor(V[n + r] - T[r]);
+    if (!(v > 0)) continue;
+    const c = v < left ? v : left;
+    left -= c; T[r] += c; D[r] -= c; rGive[r] += c;
+  }
+}
+// the region that gave the most of the move just allocated (and clear the tallies)
+function topGive(rGive, q0, q1, regA) {
+  let best = -1, bv = 0;
+  for (let q = q0; q < q1; q++) { const r = regA ? regA[q] : q; if (rGive[r] > bv) { bv = rGive[r]; best = r; } rGive[r] = 0; }
+  return best;
+}
+// continuous debits ∝ weight·value: a move m = rate·Σ w·V takes rate·w·V from each region (the debit bound keeps
+// each below half of what the region holds); rate1, rate2, rateZ per person of E1, E2, Z
+function takeCont(s, rate1, rate2, rateZ, q0, q1, regA, wA) {
+  const n = s.n, E1 = s._nE1, E2 = s._nE2, Z = s._nZ;
+  const tE1 = s._tE1, tE2 = s._tE2, tZ = s._tZ, rdE1 = s._rdE1, rdE2 = s._rdE2, rdZ = s._rdZ;
+  for (let q = q0; q < q1; q++) {
+    const r = regA ? regA[q] : q, k = n + r, x = wA[q];
+    const c1 = rate1 * x * E1[k], c2 = rate2 * x * E2[k], cz = rateZ * x * Z[k];
+    tE1[r] += c1; rdE1[r] -= c1; tE2[r] += c2; rdE2[r] -= c2;
+    if (cz !== 0) { tZ[r] += cz; rdZ[r] -= cz; }
+  }
+}
+// the region with the largest weight·(E1 + E2 + Z) (a continuous move's fromRegion)
+function topW(s, q0, q1, regA, wA) {
+  const n = s.n, E1 = s._nE1, E2 = s._nE2, Z = s._nZ;
+  let best = -1, bv = 0;
+  for (let q = q0; q < q1; q++) {
+    const r = regA ? regA[q] : q, k = n + r, v = wA[q] * (E1[k] + E2[k] + Z[k]);
+    if (v > bv) { bv = v; best = r; }
+  }
+  return best;
+}
+// integer arrivals: one region per edge and day, drawn ∝ the weights on the destination's allocation stream
+function pickR(s, j, q0, q1, regA, wA) {
+  if (q1 - q0 === 1) return regA ? regA[q0] : q0;
+  let W = 0;
+  for (let q = q0; q < q1; q++) W += wA[q];
+  let u = rnd(s._grng, j) * W, last = q0;
+  for (let q = q0; q < q1; q++) {
+    if (!(wA[q] > 0)) continue;
+    last = q; u -= wA[q];
+    if (u < 0) break;
+  }
+  return regA ? regA[last] : last;
+}
+// continuous arrivals spread ∝ the weights
+function giveCont(s, j, d1, d2, dz, dx, q0, q1, regA, wA, kind) {
+  let W = 0;
+  for (let q = q0; q < q1; q++) W += wA[q];
+  for (let q = q0; q < q1; q++) {
+    if (!(wA[q] > 0)) continue;
+    const f = wA[q] / W;
+    deliver(s, regA ? regA[q] : q, kind, -1, d1 * f, d2 * f, dz * f, dx * f);
+  }
+}
+// k whole travellers over the edges 0 … m−1 of wB by sequential binomials ∝ wB (the last positive weight takes the rest)
+function splitK(wB, drng, K0, m, i, out) {
+  let last = -1, rem = 0;
+  for (let q = 0; q < m; q++) { out[q] = 0; if (wB[q] > 0) { last = q; rem += wB[q]; } }
+  let left = K0;
+  for (let q = 0; q <= last && left > 0; q++) {
+    const wq = wB[q];
+    if (!(wq > 0)) continue;
+    const c = q === last || !(wq < rem) ? left : binom(drng, i, left, wq / rem);
+    out[q] = c; left -= c; rem -= wq;
+  }
+}
+
+function stepTravel(s, P, day) {
+  const n = s.n, w = s.world;
+  s._seeded.length = 0;
+  s._hSize = 0; s._ord = 0;
+  s._zfTot.fill(0); s._zfCont.fill(0); s._zfBest.fill(0); s._zfEdge.fill(-1); s._zfFrom.fill(-1);
+  // imported-case checks (SPEC §2.6.2): still-bitten air arrivals into each country today, and the edge with the most
+  s._impA.fill(0); s._impEdge.fill(-1); s._impMax.fill(0);
+  if (!P.travel) return;
+  s._dE1.fill(0); s._dE2.fill(0); s._dZ.fill(0); s._dX.fill(0);
+  // Per-destination factors for the day: aF = airport opening (aOut/aIn), inF = aIn·(1 − screening), pcA = tarmac
+  // containment of passengers who turned in flight (0 without responses or a government).
+  {
+    const st = s.state, status = st.status, flags = st.flags, gd = s._govDown;
+    const inhab = w.inhabited, gov = w.gov, health = w.health, rA = s._r, Fl = s.behaviour.F;
+    const screenLvl = P.travelPolicy >= 2 ? K.SCREEN_AGGRESSIVE : K.SCREEN_MEASURED;
     const stealthF = 1 - P.stealth;
-    const ovAir = this._ovAir;
-    // Per-destination factors for the day: aF = airport opening (aOut/aIn), inF = aIn·(1 − screening), pcA = tarmac
-    // containment of passengers who turned in flight (0 without responses or a government).
-    const aF = this._aF, inF = this._inF, pcA = this._pcA, watch = this._watch;
-    const annDay = st.announceDay, annAt = this._annAt;
+    const ovAir = s._ovAir, respOn = P.responses;
+    const aF = s._aF, inF = s._inF, pcA = s._pcA, watch = s._watch;
+    const annDay = st.announceDay, annAt = s._annAt, detectDay = st.detectDay;
     for (let j = 0; j < n; j++) {
       const sj = status[j];
       // zombie flights are news here (step 6): undetected countries, and denying ones (a leak by flight)
       watch[j] = sj === CLEAN || sj === HIDDEN || sj === CLEARED || (sj === DETECTED && annDay[j] < 0 && annAt[j] >= 0) ? 1 : 0;
       if (!inhab[j]) { aF[j] = 0; inF[j] = 0; pcA[j] = 0; continue; }
-      const down = govDown(j);
+      const down = govDownOf(status, gd, j);
       const a = ovAir[j] === 2 ? 1 : (down ? 0.02 : ((flags[j] & AIR_CLOSED) ? 1 - (0.7 + 0.29 * gov[j]) : 1));
       aF[j] = a;
-      // fear at the destination: people avoid going where the dead are (SPEC §10.3.5)
+      // fear at the destination: people avoid going where the dead are (SPEC §2.8.2)
       inF[j] = a * (1 - rA[j] * screenLvl * health[j] * stealthF) * (1 - K.FEAR_AIR * Fl[j]);
       if (respOn && !down) {
-        const rsp = Math.max(K.PREP_WEIGHT * rA[j], ramp(detectDay[j], day));
+        const rsp = Math.max(K.PREP_WEIGHT * rA[j], rampAt(detectDay[j], day));
         const pc = (K.TARMAC_BASE + K.TARMAC_HEALTH * health[j]) * (0.5 + 0.5 * Math.max(rA[j], rsp));
         pcA[j] = pc < 0 ? 0 : (pc > K.TARMAC_MAX ? K.TARMAC_MAX : pc);
       } else pcA[j] = 0;
     }
-    // One move into j: seeding moves become flight records at once; the rest compete for the day's capped list
-    // (the FLIGHTS_PER_DAY_CAP largest by count, earlier first on ties) through a min-heap of slot ids.
-    const worse = (a, b) => hCount[a] < hCount[b] || (hCount[a] === hCount[b] && hOrd[a] > hOrd[b]);
-    const siftDown = (k) => {
-      for (;;) {
-        const l = 2 * k + 1, r = l + 1;
-        let m = k;
-        if (l < hSize && worse(hp[l], hp[m])) m = l;
-        if (r < hSize && worse(hp[r], hp[m])) m = r;
-        if (m === k) return;
-        const t = hp[k]; hp[k] = hp[m]; hp[m] = t; k = m;
-      }
-    };
-    const hDG = this._hDG;
-    const record = (i, j, md, e, cnt, zt, zc, fr, tr, dg) => {
-      const o = ord++;
-      const sj = status[j];
-      if (dg === undefined) dg = -1;
-      if ((sj === CLEAN || sj === CLEARED) && seedDay[j] !== day && cnt - zc > 0) { // a fully contained flight infects no one
-        seedDay[j] = day;
-        seededRecs.push(makeRec(i, j, md, e, cnt, zt, zc, true, fr, tr, dg));
-        return;
-      }
-      let slot;
-      if (hSize < cap) {
-        slot = hSize;
-        hp[hSize] = slot;
-        let k = hSize++;
-        hFrom[slot] = i; hTo[slot] = j; hMode[slot] = md; hEdge[slot] = e; hCount[slot] = cnt; hZ[slot] = zt; hC[slot] = zc; hOrd[slot] = o;
-        hFR[slot] = fr; hTR[slot] = tr; hDG[slot] = dg;
-        while (k > 0) { const pk = (k - 1) >> 1; if (!worse(hp[k], hp[pk])) break; const t = hp[k]; hp[k] = hp[pk]; hp[pk] = t; k = pk; }
-        return;
-      }
-      slot = hp[0];
-      if (!(cnt > hCount[slot])) return; // ties keep the earlier record
-      hFrom[slot] = i; hTo[slot] = j; hMode[slot] = md; hEdge[slot] = e; hCount[slot] = cnt; hZ[slot] = zt; hC[slot] = zc; hOrd[slot] = o;
-      hFR[slot] = fr; hTR[slot] = tr; hDG[slot] = dg;
-      siftDown(0);
-    };
-    const notice = (i, j, e, zt, zc) => {
-      zfTot[j] += zt; zfCont[j] += zc;
-      if (zt > zfBest[j]) { zfBest[j] = zt; zfEdge[j] = e; zfFrom[j] = i; }
-    };
-    const tp = this._tp, p1A = tp.p1, p2A = tp.p2, q12A = tp.q12;
-    const rateBuf = this._rateBuf, edgeBuf = this._edgeBuf, cntBuf = this._cntBuf;
-    const airFrom = w.airFrom, airTo = w.airTo, perDayA = w.airPerDay;
-    const landFrom = w.landFrom, landTo = w.landTo, landIsLink = w.landIsLink, landShareE = w.landShareE, landShareZ = w.landShareZ;
-    const flowE = this.landFlowE;
-    const seaOn = P.sea && !!w.seaFrom, seaFrom = w.seaFrom, seaTo = w.seaTo, seaShA = w.seaShareE, seaExA = w.seaExShareE;
-    const seaFlowE = this.seaFlowE;
-    let turned = 0;
-
-    // ---- package 4: region bookkeeping. rd*: region deltas; t*: amounts taken from a region today (5a and 5b); aq*:
-    // the REG_AIR_IN_MIX share of continuous air arrivals into a split country, pooled and spread by people after travel
-    // (aqR*: the rest, pooled per region, SPEC §12.3.7); rv*: outbreak mass delivered
-    // today to regions not yet reached, by kind of arrival (an index into VIA), and the largest integer delivery's source.
-    const rdE1 = this._rdE1, rdE2 = this._rdE2, rdZ = this._rdZ, rdX = this._rdX, tE1 = this._tE1, tE2 = this._tE2, tZ = this._tZ;
-    const aqE1 = this._aqE1, aqE2 = this._aqE2, aqZ = this._aqZ, aqX = this._aqX;
-    const rvSum = this._rvSum, rvMax = this._rvMax, rvFrom = this._rvFrom, rGive = this._rGive, rFD = this.rFirstDay;
-    const grng = this._grng, drng = this._drng;
-    if (regOn) {
-      rdE1.fill(0); rdE2.fill(0); rdZ.fill(0); rdX.fill(0); tE1.fill(0); tE2.fill(0); tZ.fill(0);
-      aqE1.fill(0); aqE2.fill(0); aqZ.fill(0); aqX.fill(0); rvSum.fill(0); rvMax.fill(0); rvFrom.fill(-1);
-      this._aqG.fill(0); this._mq.fill(0);
+    // package 5: the destination factors of 5b interleaved: [inF, pcA, 1·discrete + 2·watch + 4·split-and-regions-on];
+    // the day's smallest and largest inF over inhabited countries (the discrete-source bound in intlAir). A snapshot taken
+    // before 5a, exact because nothing in 5a or 5b writes _nMode, _watch, _inF or _pcA (see discreteAirZero)
+    const dp = s._dPack, mode = s._nMode, split = w.split, regOn = s._regOn;
+    let fMin = Infinity, fMax = -Infinity;
+    for (let j = 0; j < n; j++) if (inhab[j]) { const f = inF[j]; if (f < fMin) fMin = f; if (f > fMax) fMax = f; }
+    s._sc[SC_FMIN] = fMin; s._sc[SC_FMAX] = fMax;
+    for (let j = 0, q = 0; j < n; j++, q += 4) {
+      dp[q] = inF[j]; dp[q + 1] = pcA[j];
+      dp[q + 2] = (mode[j] === 1 ? 1 : 0) + (watch[j] === 1 ? 2 : 0) + (regOn && split[j] === 1 ? 4 : 0);
     }
-    const deliver = (s, kind, from, d1, d2, dz, dx) => {
-      rdE1[s] += d1; rdE2[s] += d2; rdZ[s] += dz; rdX[s] += dx;
-      if (rFD[s] < 0) {
-        const m = d1 + d2 + dz;
-        if (m > 0) { const q = s * 9 + kind; rvSum[q] += m; if (from >= 0 && m > rvMax[q]) { rvMax[q] = m; rvFrom[q] = from; } }
-      }
-    };
-    // Attachment lists: q in [q0, q1), region regA ? regA[q] : q, weight wA[q]. V is a node array, T a taken array.
-    // eff3 writes the weighted counts Σ w·E1, Σ w·E2, Σ w·Z of a list into effB (one pass).
-    const effB = this._effB;
-    const eff3 = (q0, q1, regA, wA) => {
-      let a = 0, b = 0, c = 0;
-      for (let q = q0; q < q1; q++) { const k = n + (regA ? regA[q] : q), x = wA[q]; a += x * E1[k]; b += x * E2[k]; c += x * Z[k]; }
-      effB[0] = a; effB[1] = b; effB[2] = c;
-    };
-    // whole people still available over the regions with weight > 0 (§12.3.8 the integer cap)
-    const availOf = (V, T, q0, q1, regA, wA) => {
-      let s = 0;
-      for (let q = q0; q < q1; q++) {
-        if (!(wA[q] > 0)) continue;
-        const r = regA ? regA[q] : q, v = Math.floor(V[n + r] - T[r]);
-        if (v > 0) s += v;
-      }
-      return s;
-    };
-    // §12.3.8 the capped allocation of k whole travellers on the source's allocation stream, then the remainder pass
-    const takeInt = (i, V, T, D, k, q0, q1, regA, wA) => {
-      if (!(k > 0)) return;
-      let W = 0;
-      for (let q = q0; q < q1; q++) {
-        if (!(wA[q] > 0)) continue;
-        const r = regA ? regA[q] : q, v = Math.floor(V[n + r] - T[r]);
-        if (v > 0) W += wA[q] * v;
-      }
-      let left = k;
-      for (let q = q0; q < q1 && left > 0; q++) {
-        if (!(wA[q] > 0)) continue;
-        const r = regA ? regA[q] : q, v = Math.floor(V[n + r] - T[r]);
-        if (!(v > 0)) continue;
-        const wq = wA[q] * v;
-        let c = wq >= W ? left : binom(grng, i, left, wq / W);
-        if (c > v) c = v;
-        W -= wq; left -= c; T[r] += c; D[r] -= c; rGive[r] += c;
-      }
-      for (let q = q0; q < q1 && left > 0; q++) {
-        if (!(wA[q] > 0)) continue;
-        const r = regA ? regA[q] : q, v = Math.floor(V[n + r] - T[r]);
-        if (!(v > 0)) continue;
-        const c = v < left ? v : left;
-        left -= c; T[r] += c; D[r] -= c; rGive[r] += c;
-      }
-    };
-    // the region that gave the most of the move just allocated (and clear the tallies)
-    const topGive = (q0, q1, regA) => {
-      let best = -1, bv = 0;
-      for (let q = q0; q < q1; q++) { const r = regA ? regA[q] : q; if (rGive[r] > bv) { bv = rGive[r]; best = r; } rGive[r] = 0; }
-      return best;
-    };
-    // continuous debits ∝ weight·value: a move m = rate·Σ w·V takes rate·w·V from each region (the debit bound keeps
-    // each below half of what the region holds); rate1, rate2, rateZ per person of E1, E2, Z
-    const takeCont = (rate1, rate2, rateZ, q0, q1, regA, wA) => {
-      for (let q = q0; q < q1; q++) {
-        const r = regA ? regA[q] : q, k = n + r, x = wA[q];
-        const c1 = rate1 * x * E1[k], c2 = rate2 * x * E2[k], cz = rateZ * x * Z[k];
-        tE1[r] += c1; rdE1[r] -= c1; tE2[r] += c2; rdE2[r] -= c2;
-        if (cz !== 0) { tZ[r] += cz; rdZ[r] -= cz; }
-      }
-    };
-    // the region with the largest weight·(E1 + E2 + Z) (a continuous move's fromRegion)
-    const topW = (q0, q1, regA, wA) => {
-      let best = -1, bv = 0;
-      for (let q = q0; q < q1; q++) {
-        const r = regA ? regA[q] : q, k = n + r, v = wA[q] * (E1[k] + E2[k] + Z[k]);
-        if (v > bv) { bv = v; best = r; }
-      }
-      return best;
-    };
-    // integer arrivals: one region per edge and day, drawn ∝ the weights on the destination's allocation stream
-    const pickR = (j, q0, q1, regA, wA) => {
-      if (q1 - q0 === 1) return regA ? regA[q0] : q0;
-      let W = 0;
-      for (let q = q0; q < q1; q++) W += wA[q];
-      let u = rnd(grng, j) * W, last = q0;
-      for (let q = q0; q < q1; q++) {
-        if (!(wA[q] > 0)) continue;
-        last = q; u -= wA[q];
-        if (u < 0) break;
-      }
-      return regA ? regA[last] : last;
-    };
-    // continuous arrivals spread ∝ the weights
-    const giveCont = (j, d1, d2, dz, dx, q0, q1, regA, wA, kind) => {
-      let W = 0;
-      for (let q = q0; q < q1; q++) W += wA[q];
-      for (let q = q0; q < q1; q++) {
-        if (!(wA[q] > 0)) continue;
-        const f = wA[q] / W;
-        deliver(regA ? regA[q] : q, kind, -1, d1 * f, d2 * f, dz * f, dx * f);
-      }
-    };
-
-    // 5a. Domestic movement (SPEC §12.3.6), split countries only, from the post-local state, on the domestic stream.
-    if (regOn) {
-      const rt = regionTurn(w, P.incubDays), g1A = rt.g1, g2A = rt.g2, dp1 = rt.p1, dp2 = rt.p2, dq12 = rt.q12;
-      const riFrom = w.riFrom, riTo = w.riTo, riG = w.riG, riA = w.riA, riZ = w.riZ, riD = w.riD;
-      const trZ = this._trZ, trN = this._trN, LT = K.REG_DELAY_MAX + 1, slot = day % LT;
-      const wB = this._wBuf, kB = this._kBuf, kB2 = this._kBuf2;
-      // k whole travellers over the edges f0 … f1−1 by sequential binomials ∝ wB (the last positive weight takes the rest)
-      const splitK = (K0, m, i, out) => {
-        let last = -1, rem = 0;
-        for (let q = 0; q < m; q++) { out[q] = 0; if (wB[q] > 0) { last = q; rem += wB[q]; } }
-        let left = K0;
-        for (let q = 0; q <= last && left > 0; q++) {
-          const wq = wB[q];
-          if (!(wq > 0)) continue;
-          const c = q === last || !(wq < rem) ? left : binom(drng, i, left, wq / rem);
-          out[q] = c; left -= c; rem -= wq;
-        }
-      };
-      for (let i = 0; i < n; i++) {
-        if (split[i] !== 1) continue;
-        const r0 = rFirst[i], r1 = rFirst[i + 1];
-        // 1. walkers due today join their destination (whole zombies)
-        if (trN[i] > 0) {
-          for (let s = r0; s < r1; s++) {
-            const q = s * LT + slot, a = trZ[q];
-            if (!(a > 0)) continue;
-            trZ[q] = 0; trN[i] -= a;
-            deliver(s, 8, -1, 0, 0, a, 0);
-          }
-        }
-        if (!(E1[i] + E2[i] > 0) && !(Z[i] > 0)) continue;
-        // daily factors of the country (§12.3.6): road, domestic air (airport closures ground it) and walkers
-        const cord = cordA[i];
-        const fG = (1 - cord) * (1 - K.FEAR_LAND * Fl[i]) * (status[i] === LOCKDOWN ? K.REG_LOCK : 1) * (govDown(i) ? K.REFUGEE_MULT : 1);
-        const fA = aF[i] * (1 - K.FEAR_AIR * Fl[i]) * (1 - cord);
-        const fZ0 = P.mobility * (1 - K.CORDON_ZOMBIE * cord);
-        const pc = pcA[i];
-        for (let r = r0; r < r1; r++) {
-          const k = n + r, e1 = E1[k], e2 = E2[k], z = Z[k];
-          if (!(e1 + e2 > 0) && !(z > 0)) continue;
-          const f0 = riFrom[r], f1 = riFrom[r + 1], m = f1 - f0;
-          if (m === 0) continue;
-          // 4. walkers leaving: whole zombies (Poisson in a discrete region, the expected number rounded at random in a
-          // continuous one), capped at floor(Z_r), split over the edges ∝ rate; Bin(k, e^−μ_r·riD) survive the walk, the
-          // rest rot on the way (X_r today); survivors enter the transit slot of their arrival day
-          if (z > 0) {
-            const fZ = fZ0 * coldA[k];
-            let sZ = 0;
-            for (let q = 0; q < m; q++) { wB[q] = fZ * riZ[f0 + q]; sZ += wB[q]; }
-            if (sZ > 0) {
-              const mz = sZ * z;
-              let KZ;
-              if (mode[k] === 1) KZ = poisson(drng, i, mz);
-              else { const fl = Math.floor(mz); KZ = rnd(drng, i) < mz - fl ? fl + 1 : fl; }
-              const az = Math.floor(z);
-              if (KZ > az) KZ = az;
-              if (KZ > 0) {
-                const muR = muBase * Math.pow(2, (Math.max(Tt[k], K.ROT_FLOOR_C) - K.ROT_REF_C) / K.ROT_STEP_C);
-                splitK(KZ, m, i, kB);
-                tZ[r] += KZ; rdZ[r] -= KZ;
-                for (let q = 0; q < m; q++) {
-                  const kz = kB[q];
-                  if (!kz) continue;
-                  const e = f0 + q, surv = binom(drng, i, kz, Math.exp(-muR * riD[e]));
-                  rdX[r] += kz - surv;
-                  if (surv > 0) { trZ[riTo[e] * LT + (day + riD[e]) % LT] += surv; trN[i] += surv; }
-                }
-              }
-            }
-          }
-          if (!(e1 + e2 > 0)) continue;
-          // 2-3. bitten people by road (only those still bitten at the boundary cross) and by domestic flight (in-flight
-          // turning; the country's tarmac crews hold pc of those who turned); integers when the region or any
-          // destination is discrete (5.), expected values otherwise
-          let disc = mode[k] === 1;
-          if (!disc) for (let e = f0; e < f1; e++) if (mode[n + riTo[e]] === 1) { disc = true; break; }
-          if (disc) {
-            let sG1 = 0, sG2 = 0, sA = 0;
-            for (let e = f0; e < f1; e++) { const rg = fG * riG[e]; sG1 += rg * g1A[e]; sG2 += rg * g2A[e]; sA += fA * riA[e]; }
-            let a1 = Math.floor(e1), a2 = Math.floor(e2);
-            let K2 = e2 > 0 && sG2 > 0 ? poisson(drng, i, sG2 * e2) : 0; if (K2 > a2) K2 = a2; a2 -= K2;
-            let K1 = e1 > 0 && sG1 > 0 ? poisson(drng, i, sG1 * e1) : 0; if (K1 > a1) K1 = a1; a1 -= K1;
-            let F2 = e2 > 0 && sA > 0 ? poisson(drng, i, sA * e2) : 0; if (F2 > a2) F2 = a2;
-            let F1 = e1 > 0 && sA > 0 ? poisson(drng, i, sA * e1) : 0; if (F1 > a1) F1 = a1;
-            if (K2 + K1 + F2 + F1 === 0) continue;
-            tE1[r] += K1 + F1; tE2[r] += K2 + F2; rdE1[r] -= K1 + F1; rdE2[r] -= K2 + F2;
-            if (K2 > 0) {
-              for (let q = 0; q < m; q++) wB[q] = fG * riG[f0 + q] * g2A[f0 + q];
-              splitK(K2, m, i, kB);
-              for (let q = 0; q < m; q++) if (kB[q]) deliver(riTo[f0 + q], 6, -1, 0, kB[q], 0, 0);
-            }
-            if (K1 > 0) {
-              for (let q = 0; q < m; q++) wB[q] = fG * riG[f0 + q] * g1A[f0 + q];
-              splitK(K1, m, i, kB);
-              for (let q = 0; q < m; q++) if (kB[q]) deliver(riTo[f0 + q], 6, -1, kB[q], 0, 0, 0);
-            }
-            if (F2 + F1 > 0) {
-              for (let q = 0; q < m; q++) wB[q] = fA * riA[f0 + q];
-              splitK(F2, m, i, kB2);
-              splitK(F1, m, i, kB);
-              for (let q = 0; q < m; q++) {
-                const f2 = kB2[q], f1 = kB[q];
-                if (f1 + f2 === 0) continue;
-                const e = f0 + q;
-                const z2 = f2 > 0 ? binom(drng, i, f2, dp2[e]) : 0, z1 = f1 > 0 ? binom(drng, i, f1, dp1[e]) : 0;
-                const prog = f1 - z1 > 0 ? binom(drng, i, f1 - z1, dq12[e]) : 0;
-                const zt = z1 + z2, zc = zt > 0 ? binom(drng, i, zt, pc) : 0;
-                deliver(riTo[e], 7, -1, f1 - z1 - prog, f2 - z2 + prog, zt - zc, zc);
-                turned += zt;
-              }
-            }
-          } else {
-            let o1 = 0, o2 = 0;
-            for (let e = f0; e < f1; e++) {
-              const rg = fG * riG[e], ra = fA * riA[e], s = riTo[e];
-              const m1 = rg * g1A[e] * e1, m2 = rg * g2A[e] * e2, a1 = ra * e1, a2 = ra * e2;
-              if (m1 + m2 > 0) deliver(s, 6, -1, m1, m2, 0, 0);
-              if (a1 + a2 > 0) {
-                const z1 = a1 * dp1[e], z2 = a2 * dp2[e], prog = (a1 - z1) * dq12[e], zt = z1 + z2, zc = zt * pc;
-                deliver(s, 7, -1, a1 - z1 - prog, a2 - z2 + prog, zt - zc, zc);
-                turned += zt;
-              }
-              o1 += m1 + a1; o2 += m2 + a2;
-            }
-            tE1[r] += o1; tE2[r] += o2; rdE1[r] -= o1; rdE2[r] -= o2;
-          }
-        }
-      }
-    }
-
-    // 5b. International movement (SPEC §2.8, §10.4, §11.4; package 4 §12.3.7). Edges, volumes and rates are national;
-    // a split country's departures use access-weighted counts and are taken from its regions, arrivals land in regions.
-    const rAirAcc = w.rAirAcc, lrFrom = w.lrFrom, lrReg = w.lrReg, lrB = w.lrB, lrF = w.lrF;
-    const srFrom = w.srFrom, srReg = w.srReg, landRev = w._landRev, seaRev = w._seaRev, lrTop = w._lrTop;
-    // package 4 airport fix: route blocks and per-source scratch (SPEC §12.3.7)
-    const MIX = K.REG_AIR_MIX, rPop0 = w.rPop0, agFrom = w.agFrom, agReg = w.agReg, rGroup = w.rGroup;
-    const arOff = w.arOff, arW = w.arW, adOff = w.adOff, adW = w.adW, aaOff = w.aaOff, aaW = w.aaW, aTop = w._aTop;
-    const aMinor = w.aMinor, adBar = w.adBar, aaBar = w.aaBar, aaBarTop = w._aaBarTop, mq = this._mq;
-    const accA = this._accA, accR = this._accR, wDep = this._wDep, gX1 = this._gX1, gX2 = this._gX2, gY1 = this._gY1, gY2 = this._gY2;
-    const aqG = this._aqG;
-    for (let i = 0; P.intl && i < n; i++) {
-      if (!inhab[i]) continue;
-      const e1 = E1[i], e2 = E2[i], z = Z[i], Ei = e1 + e2;
-      if (!(Ei > 0) && !(z > 0)) continue;
-      let t1 = 0, t2 = 0, tz = 0;
-      const di = mode[i] === 1;
-      const spI = regOn && split[i] === 1, ra0 = spI ? rFirst[i] : 0, ra1 = spI ? rFirst[i + 1] : 0;
-      // Air. Moves between two continuous countries are expected values. Every edge with a discrete end is drawn
-      // as integers: one Poisson draw for the source's total (the sum of the per-edge Poissons), split over those
-      // edges in proportion to their rates (exactly the per-edge Poisson law), so a negligible edge costs nothing.
-      // Package 4 (SPEC §12.3.7, airport fix): a route touching a split country is the sum of its airport pairs. A split
-      // source's route e uses ẽ_e = MIX·E_i + (1 − MIX)·pop0_i·Σ_a w_ea·E_a/pop0_a over its airport groups a (w_ea = adW,
-      // the share of the route's gravity weight from airports of a; MIX = REG_AIR_MIX), so a region r gives
-      // a_er = MIX + (1 − MIX)·w_er·pop0_i/pop0_r per bitten person and a uniform prevalence gives the national flow.
-      // Arrivals in a split destination land in the group b holding the arrival airport, by the route's block arW
-      // (s_ab) from the groups that took off: continuous MIX·E_i·v_b + (1 − MIX)·pop0_i·Σ_a s_ab·E_a/pop0_a (v = aaW);
-      // integer one joint draw of (a, b) for the lead region (§12.3.8). REG_AIR_IN_MIX of the arrivals land by people.
-      let ae1 = e1, ae2 = e2, aEi = Ei, nInf = 0, rb1 = 0, rb2 = 0; // nInf: airport groups holding bitten people
-      const gI0 = spI ? agFrom[i] : 0, nGi = spI ? agFrom[i + 1] - gI0 : 1, p0i = pop0[i], mx = (1 - MIX) * p0i;
-      if (spI) {
-        let sb1 = 0, sb2 = 0;
-        for (let a = 0; a < nGi; a++) {
-          const r = agReg[gI0 + a], k = n + r, x1 = E1[k], x2 = E2[k];
-          accA[a] = 0;
-          if (!(x1 + x2 > 0)) { gX1[a] = 0; gX2[a] = 0; continue; }
-          const y1 = x1 / rPop0[r], y2 = x2 / rPop0[r], wb = adBar[gI0 + a];
-          gX1[a] = y1; gX2[a] = y2;
-          nInf++;
-          sb1 += wb * y1; sb2 += wb * y2;
-        }
-        ae1 = MIX * e1; ae2 = MIX * e2; aEi = MIX > 0 ? Ei : (nInf > 0 ? 1 : 0); // aEi > 0: some route can carry bitten people
-        rb1 = ae1 + mx * sb1; rb2 = ae2 + mx * sb2; // a minor route's bitten counts (the minor routes' mean shares)
-      }
-      if (aEi > 0 && airFrom[i + 1] > airFrom[i]) {
-        // frightened people cancel trips; cordons hold the bitten in (SPEC §10.3.5, §10.3.7)
-        const cI = aF[i] * (1 - K.FEAR_AIR * Fl[i]) * (1 - cordA[i]) / pop0[i], c1 = cI * ae1, c2 = cI * ae2;
-        let nd = 0, Rd = 0, sc = 0, sm1 = 0, sm2 = 0, minP = 0;
-        const inMix = K.REG_AIR_IN_MIX, km = 1 - inMix;
-        if (!spI) {
-          // a one-pool source (every source while regions are off: the v5 loop, plus the arrivals in split destinations)
-          for (let e = airFrom[i]; e < airFrom[i + 1]; e++) {
-            const j = airTo[e];
-            const pdi = perDayA[e] * inF[j];
-            if (!(pdi > 0)) continue;
-            if (di || mode[j] === 1) { const rate = cI * pdi; rateBuf[nd] = rate; edgeBuf[nd++] = e; Rd += rate; continue; }
-            // both ends continuous (so j is neither Untouched nor Cleared: no seeding)
-            const m1 = c1 * pdi, m2 = c2 * pdi;
-            const z1 = m1 * p1A[e], z2 = m2 * p2A[e], prog = (m1 - z1) * q12A[e], zt = z1 + z2, zc = zt * pcA[j];
-            sc += pdi;
-            dE1[j] += m1 - z1 - prog; dE2[j] += m2 - z2 + prog; dZ[j] += zt - zc; dX[j] += zc;
-            let tr = -1;
-            if (regOn && split[j] === 1) {
-              // arrivals by the destination's airport groups: the route's shares (the block's single row), or for a minor
-              // route pooled per country and spread by the minor routes' mean shares after travel
-              const q1 = km * (m1 - z1 - prog), q2 = km * (m2 - z2 + prog), qz = km * (zt - zc), qx = km * zc;
-              if (inMix > 0) { aqE1[j] += inMix * (m1 - z1 - prog); aqE2[j] += inMix * (m2 - z2 + prog); aqZ[j] += inMix * (zt - zc); aqX[j] += inMix * zc; }
-              const gJ0 = agFrom[j];
-              if (aMinor[e] === 1) {
-                const q = 4 * j;
-                mq[q] += q1; mq[q + 1] += q2; mq[q + 2] += qz; mq[q + 3] += qx;
-                tr = agReg[gJ0 + aaBarTop[j]];
-              } else {
-                const o = arOff[e];
-                for (let g = gJ0, g4 = 4 * gJ0, b = 0; g < agFrom[j + 1]; g++, g4 += 4, b++) {
-                  const v = arW[o + b];
-                  aqG[g4] += q1 * v; aqG[g4 + 1] += q2 * v; aqG[g4 + 2] += qz * v; aqG[g4 + 3] += qx * v;
-                }
-                tr = agReg[gJ0 + aTop[e]];
-              }
-            }
-            turned += zt;
-            if (watch[j] === 1) {
-              if (zt > 0) notice(i, j, e, zt, zc);
-              const b = m1 + m2 - zt;
-              if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
-            }
-            const cnt = m1 + m2;
-            if (cnt >= 1 && (hSize < cap || cnt > hCount[hp[0]])) record(i, j, 0, e, cnt, zt, zc, -1, tr, -1);
-          }
-        } else {
-          // a split source: each route's bitten counts ẽ1, ẽ2 from its departure shares (a minor continuous route: the
-          // mean shares); on a continuous route Σ pdi·w_ea per infected group a (accA; minP on minor routes), for the debits
-          for (let e = airFrom[i]; e < airFrom[i + 1]; e++) {
-            const j = airTo[e];
-            const pdi = perDayA[e] * inF[j];
-            if (!(pdi > 0)) continue;
-            const cont = !(di || mode[j] === 1), minor = aMinor[e] === 1;
-            let re1, re2;
-            if (minor || nGi === 1) { re1 = rb1; re2 = rb2; if (cont) minP += pdi; } // one group: every route's share is 1
-            else {
-              let s1 = 0, s2 = 0;
-              const o = adOff[e];
-              if (cont) for (let a = 0; a < nGi; a++) { const wv = adW[o + a]; s1 += wv * gX1[a]; s2 += wv * gX2[a]; accA[a] += pdi * wv; }
-              else for (let a = 0; a < nGi; a++) { const wv = adW[o + a]; s1 += wv * gX1[a]; s2 += wv * gX2[a]; }
-              re1 = ae1 + mx * s1; re2 = ae2 + mx * s2;
-            }
-            if (!cont) { const rate = cI * pdi * (re1 + re2); if (rate > 0) { rateBuf[nd] = rate; edgeBuf[nd++] = e; Rd += rate; } continue; }
-            const m1 = cI * pdi * re1, m2 = cI * pdi * re2;
-            const z1 = m1 * p1A[e], z2 = m2 * p2A[e], prog = (m1 - z1) * q12A[e], zt = z1 + z2, zc = zt * pcA[j];
-            sc += pdi; sm1 += m1; sm2 += m2;
-            const q1 = m1 - z1 - prog, q2 = m2 - z2 + prog, qz = zt - zc;
-            dE1[j] += q1; dE2[j] += q2; dZ[j] += qz; dX[j] += zc;
-            let tr = -1;
-            if (split[j] === 1) {
-              // arrivals by the destination's airport groups, from the groups that took off (spreadBlock), or for a minor
-              // route pooled per country and spread by the minor routes' mean shares after travel
-              const gJ0 = agFrom[j];
-              if (inMix > 0) { aqE1[j] += inMix * q1; aqE2[j] += inMix * q2; aqZ[j] += inMix * qz; aqX[j] += inMix * zc; }
-              if (minor) {
-                const q = 4 * j;
-                mq[q] += km * q1; mq[q + 1] += km * q2; mq[q + 2] += km * qz; mq[q + 3] += km * zc;
-                tr = agReg[gJ0 + aaBarTop[j]];
-              } else {
-                // group b receives E1 boarders f1·(ae1·v_b + mx·Σ_a s_ab·x1_a) and E2 boarders f2·(ae2·v_b + mx·Σ_a s_ab·x2_a)
-                // (s: the route's block, row-major; v: its arrival shares), turned in flight and on the tarmac as the route's total
-                const nGj = agFrom[j + 1] - gJ0, oa = aaOff[e];
-                for (let b = 0; b < nGj; b++) { gY1[b] = 0; gY2[b] = 0; }
-                for (let a = 0, ro = arOff[e]; a < nGi; a++, ro += nGj) {
-                  const xa1 = gX1[a], xa2 = gX2[a];
-                  if (xa1 === 0 && xa2 === 0) continue;
-                  for (let b = 0; b < nGj; b++) { const sv = arW[ro + b]; gY1[b] += sv * xa1; gY2[b] += sv * xa2; }
-                }
-                const f1 = re1 > 0 ? km * m1 / re1 : 0, f2 = re2 > 0 ? km * m2 / re2 : 0, p1e = p1A[e], p2e = p2A[e], q12e = q12A[e], pcj = pcA[j];
-                let bv = -1;
-                for (let b = 0, g4 = 4 * gJ0; b < nGj; b++, g4 += 4) {
-                  const vb = aaW[oa + b], b1 = f1 * (ae1 * vb + mx * gY1[b]), b2 = f2 * (ae2 * vb + mx * gY2[b]);
-                  if (!(b1 + b2 > 0)) continue;
-                  const bz1 = b1 * p1e, bz2 = b2 * p2e, bpr = (b1 - bz1) * q12e, bzt = bz1 + bz2, bzc = bzt * pcj;
-                  aqG[g4] += b1 - bz1 - bpr; aqG[g4 + 1] += b2 - bz2 + bpr; aqG[g4 + 2] += bzt - bzc; aqG[g4 + 3] += bzc;
-                  if (b1 + b2 > bv) { bv = b1 + b2; tr = agReg[gJ0 + b]; }
-                }
-              }
-            }
-            turned += zt;
-            if (watch[j] === 1) {
-              if (zt > 0) notice(i, j, e, zt, zc);
-              const b = m1 + m2 - zt;
-              if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
-            }
-            const cnt = m1 + m2;
-            if (cnt >= 1 && (hSize < cap || cnt > hCount[hp[0]])) {
-              // the home region giving the most (a_er·(E1 + E2)) and the airport group flying the most, by the shares used
-              const wS = minor ? adBar : adW, o = minor ? gI0 : adOff[e];
-              let fr = -1, dg = -1, bv = 0, gv = -1;
-              for (let r = ra0; r < ra1; r++) {
-                const g = rGroup[r], a = MIX + (g >= 0 ? (1 - MIX) * wS[o + g] * p0i / rPop0[r] : 0), v = a * (E1[n + r] + E2[n + r]);
-                if (v > bv) { bv = v; fr = r; }
-              }
-              for (let a = 0; a < nGi; a++) {
-                const r = agReg[gI0 + a], v = wS[o + a] * (MIX * Ei + mx * (E1[n + r] + E2[n + r]) / rPop0[r]);
-                if (v > gv) { gv = v; dg = r; }
-              }
-              record(i, j, 0, e, cnt, zt, zc, fr, tr, dg);
-            }
-          }
-        }
-        if (sc > 0) {
-          if (spI) {
-            // each region pays its own share: rate_r = cI·(MIX·Σ pdi + (1 − MIX)·(pop0_i/pop0_r)·Σ pdi·w_er) per bitten person
-            t1 += sm1; t2 += sm2; dE1[i] -= sm1; dE2[i] -= sm2;
-
-            for (let r = ra0; r < ra1; r++) accR[r] = 0;
-            for (let a = 0; a < nGi; a++) accR[agReg[gI0 + a]] = accA[a] + minP * adBar[gI0 + a];
-            for (let r = ra0; r < ra1; r++) {
-              const k = n + r, x1 = E1[k], x2 = E2[k];
-              if (!(x1 + x2 > 0)) continue;
-              const rate = cI * (MIX * sc + (1 - MIX) * (p0i / rPop0[r]) * accR[r]), d1 = rate * x1, d2 = rate * x2;
-              tE1[r] += d1; rdE1[r] -= d1; tE2[r] += d2; rdE2[r] -= d2;
-            }
-          } else { const m1 = c1 * sc, m2 = c2 * sc; t1 += m1; t2 += m2; dE1[i] -= m1; dE2[i] -= m2; }
-        }
-        if (Rd > 0) {
-          let a2 = spI ? availOf(E2, tE2, ra0, ra1, null, rAirAcc) : Math.max(0, Math.floor(e2 - t2));
-          const a1 = spI ? availOf(E1, tE1, ra0, ra1, null, rAirAcc) : Math.max(0, Math.floor(e1 - t1));
-          let kT = spI ? poisson(ar, i, Rd) : poisson(ar, i, Rd * aEi);
-          if (kT > a1 + a2) kT = a1 + a2;
-          if (kT > 0) {
-            for (let k = 0; k < nd; k++) cntBuf[k] = 0;
-            if (kT <= 12) {
-              for (let m = 0; m < kT; m++) {
-                const u = rnd(ar, i) * Rd;
-                let acc = 0, k = 0;
-                for (; k < nd - 1; k++) { acc += rateBuf[k]; if (u < acc) break; }
-                cntBuf[k]++;
-              }
-            } else {
-              let left = kT, rem = Rd;
-              for (let k = 0; k < nd && left > 0; k++) {
-                const r = rateBuf[k];
-                const c = (k === nd - 1 || !(r < rem)) ? left : binom(ar, i, left, r / rem);
-                cntBuf[k] = c; left -= c; rem -= r;
-              }
-            }
-            for (let k = 0; k < nd; k++) {
-              const c = cntBuf[k];
-              if (!c) continue;
-              const e = edgeBuf[k], j = airTo[e];
-              const k2 = c < a2 ? c : a2, k1 = c - k2; // bitten travellers come from E2 first
-              a2 -= k2;
-              t1 += k1; t2 += k2;
-              let fr = -1, dg = -1, ga = -1, gb = -1;
-              const spJ = regOn && split[j] === 1;
-              if (spI) {
-                // the route's per-person access of every region, then the capped allocation (§12.3.8)
-                const o = adOff[e];
-                for (let r = ra0; r < ra1; r++) { const g = rGroup[r]; wDep[r] = MIX + (g >= 0 ? (1 - MIX) * adW[o + g] * p0i / rPop0[r] : 0); }
-                takeInt(i, E2, tE2, rdE2, k2, ra0, ra1, null, wDep);
-                takeInt(i, E1, tE1, rdE1, k1, ra0, ra1, null, wDep);
-                fr = topGive(ra0, ra1, null);
-                // the airport group they fly from (a) and, into a split country, the group they land in (b): one draw of
-                // (a, b) ∝ s_ab·(MIX + (1 − MIX)·(pop0_i/pop0_fr)·[a is fr's group]) on the source's allocation stream;
-                // into a one-pool country, the most likely a (no draw)
-                const gf = fr >= 0 ? rGroup[fr] : -1, own = gf >= 0 ? (1 - MIX) * p0i / rPop0[fr] : 0;
-                const nGj = spJ ? agFrom[j + 1] - agFrom[j] : 1, ob = arOff[e];
-                if (spJ) {
-                  let W = 0;
-                  for (let a = 0; a < nGi; a++) W += adW[o + a] * (MIX + (a === gf ? own : 0));
-                  const flat = !(W > 0); // (REG_AIR_MIX 0 and a lead region without an airport) the route's own shares
-                  if (flat) W = 1;
-                  let u = rnd(grng, i) * W, hit = false;
-                  for (let a = 0; a < nGi && !hit; a++) {
-                    const f = flat ? 1 : MIX + (a === gf ? own : 0);
-                    if (!(f > 0)) continue;
-                    for (let b = 0; b < nGj; b++) {
-                      const v = arW[ob + a * nGj + b] * f;
-                      if (!(v > 0)) continue;
-                      ga = a; gb = b; u -= v;
-                      if (u < 0) { hit = true; break; }
-                    }
-                  }
-                } else {
-                  let bv = -1;
-                  for (let a = 0; a < nGi; a++) { const v = adW[o + a] * (MIX + (a === gf ? own : 0)); if (v > bv) { bv = v; ga = a; } }
-                }
-                if (ga >= 0) dg = agReg[gI0 + ga];
-              } else if (spJ) {
-                // from a one-pool country: the landing group ∝ the route's arrival shares, on the destination's stream
-                const nGj = agFrom[j + 1] - agFrom[j], ob = arOff[e];
-                let u = rnd(grng, j);
-                for (let b = 0; b < nGj; b++) { const v = arW[ob + b]; if (!(v > 0)) continue; gb = b; u -= v; if (u < 0) break; }
-              }
-              const z2 = k2 > 0 ? binom(ar, i, k2, p2A[e]) : 0;
-              const z1 = k1 > 0 ? binom(ar, i, k1, p1A[e]) : 0;
-              const prog = k1 - z1 > 0 ? binom(ar, i, k1 - z1, q12A[e]) : 0;
-              const zt = z1 + z2, zc = zt > 0 ? binom(ar, i, zt, pcA[j]) : 0;
-              dE1[i] -= k1; dE2[i] -= k2;
-              dE1[j] += k1 - z1 - prog; dE2[j] += k2 - z2 + prog; dZ[j] += zt - zc; dX[j] += zc;
-              let tr = -1;
-              if (spJ) {
-                tr = gb >= 0 ? agReg[agFrom[j] + gb] : rFirst[j];
-                // REG_AIR_IN_MIX (0 as shipped): that share of arrivals lands by people instead
-                if (K.REG_AIR_IN_MIX > 0 && rnd(grng, j) < K.REG_AIR_IN_MIX) tr = pickR(j, rFirst[j], rFirst[j + 1], null, rPop0);
-                deliver(tr, 2, i, k1 - z1 - prog, k2 - z2 + prog, zt - zc, zc);
-              }
-              turned += zt;
-              if (watch[j] === 1) {
-                if (zt > 0) notice(i, j, e, zt, zc);
-                const b = c - zt;
-                if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
-              }
-              record(i, j, 0, e, c, zt, zc, fr, tr, dg);
-            }
-          }
-        }
-      }
-      // Land and links: per edge, drawn on the destination's stream when either end is discrete. Bitten people follow
-      // crossing volumes and openness classes (landShareE), zombies border length and terrain (landShareZ); cordons
-      // hold both back at the source, fear at the destination turns bitten people away (SPEC §10.4.5). A split source
-      // uses Σ b_er·E_r and Σ b_er·Z_r over the regions attached to the edge; a split destination receives in the
-      // regions attached to the reverse edge, ∝ f.
-      if (landFrom[i + 1] > landFrom[i]) {
-        const baseE = K.LAND_E * (govDown(i) ? K.REFUGEE_MULT : 1) * (1 - cordA[i]);
-        const baseZ = K.LAND_Z * P.mobility * coldA[i] * (1 - K.CORDON_ZOMBIE * cordA[i]);
-        for (let e = landFrom[i]; e < landFrom[i + 1]; e++) {
-          const j = landTo[e], link = landIsLink[e] === 1;
-          const bc = (flags[j] & BORDER_CLOSED) !== 0;
-          const rE = baseE * landShareE[e] * (bc ? 1 - (0.6 + 0.35 * gov[j]) : 1) * (1 - K.FEAR_LAND * Fl[j]);
-          const rZ = baseZ * landShareZ[e] * (link ? K.LINK_Z_MULT : 1) * (bc ? (status[j] === LOCKDOWN ? 1 - 0.6 * mil[j] : 1 - 0.25 * mil[j]) : 1);
-          const md = link ? 2 : 1;
-          const l0 = spI ? lrFrom[e] : 0, l1 = spI ? lrFrom[e + 1] : 0;
-          if (spI) eff3(l0, l1, lrReg, lrB);
-          const le1 = spI ? effB[0] : e1, le2 = spI ? effB[1] : e2, lz = spI ? effB[2] : z, lEi = spI ? le1 + le2 : Ei;
-          const spJ = regOn && split[j] === 1, er = spJ ? landRev[e] : -1, kind = link ? 4 : 3;
-          if (di || mode[j] === 1) {
-            let kE = lEi > 0 ? poisson(rs, j, rE * lEi) : 0;
-            let kZ = lz > 0 ? poisson(rs, j, rZ * lz) : 0;
-            let k1 = 0, k2 = 0;
-            if (kE > 0) {
-              const a2 = spI ? availOf(E2, tE2, l0, l1, lrReg, lrB) : Math.max(0, Math.floor(e2 - t2));
-              const a1 = spI ? availOf(E1, tE1, l0, l1, lrReg, lrB) : Math.max(0, Math.floor(e1 - t1));
-              if (kE > a1 + a2) kE = a1 + a2;
-              k2 = kE < a2 ? kE : a2; k1 = kE - k2;
-            }
-            if (kZ > 0) { const az = spI ? availOf(Z, tZ, l0, l1, lrReg, lrB) : Math.max(0, Math.floor(z - tz)); if (kZ > az) kZ = az; }
-            if (kE + kZ <= 0) continue;
-            flowE[e] += k1 + k2;
-            t1 += k1; t2 += k2; tz += kZ;
-            let fr = -1, tr = -1;
-            if (spI) {
-              takeInt(i, E2, tE2, rdE2, k2, l0, l1, lrReg, lrB);
-              takeInt(i, E1, tE1, rdE1, k1, l0, l1, lrReg, lrB);
-              takeInt(i, Z, tZ, rdZ, kZ, l0, l1, lrReg, lrB);
-              fr = topGive(l0, l1, lrReg);
-            }
-            dE1[i] -= k1; dE2[i] -= k2; dZ[i] -= kZ; dE1[j] += k1; dE2[j] += k2; dZ[j] += kZ;
-            if (spJ) { tr = pickR(j, lrFrom[er], lrFrom[er + 1], lrReg, lrF); deliver(tr, kind, i, k1, k2, kZ, 0); }
-            record(i, j, md, e, kE + kZ, kZ, 0, fr, tr);
-          } else {
-            const m1 = rE * le1, m2 = rE * le2, mz = rZ * lz;
-            flowE[e] += m1 + m2;
-            t1 += m1; t2 += m2; tz += mz;
-            if (spI) takeCont(rE, rE, rZ, l0, l1, lrReg, lrB);
-            dE1[i] -= m1; dE2[i] -= m2; dZ[i] -= mz; dE1[j] += m1; dE2[j] += m2; dZ[j] += mz;
-            if (spJ) giveCont(j, m1, m2, mz, 0, lrFrom[er], lrFrom[er + 1], lrReg, lrF, kind);
-            if (m1 + m2 + mz >= 1)
-              record(i, j, md, e, m1 + m2 + mz, mz, 0, spI ? topW(l0, l1, lrReg, lrB) : -1, spJ ? lrReg[lrFrom[er] + lrTop[er]] : -1);
-          }
-        }
-      }
-      // Sea routes (realism package 3, SPEC §11.4.3): bitten people only (zombies and hiders never sail), E2 first, from
-      // what the earlier edges left; drawn on the destination's stream when either end is discrete. The source's
-      // cordons, a sealed border and fear at the destination act as on land; from a state whose government is down every
-      // route carries the exodus share. An edge with share 0 (an undocumented direction) draws nothing. A split country
-      // sails from and to the region holding the route's port (b = pop0_i/pop0_r).
-      if (seaOn && Ei > 0 && seaFrom[i + 1] > seaFrom[i]) {
-        const down = govDown(i);
-        const baseS = K.LAND_E * (1 - cordA[i]);
-        for (let e = seaFrom[i]; e < seaFrom[i + 1]; e++) {
-          const share = down ? seaExA[e] : seaShA[e];
-          if (!(share > 0)) continue;
-          const j = seaTo[e];
-          const bc = (flags[j] & BORDER_CLOSED) !== 0;
-          const rS = baseS * share * (bc ? 1 - (0.6 + 0.35 * gov[j]) : 1) * (1 - K.FEAR_LAND * Fl[j]);
-          let se1 = e1, se2 = e2, sEi = Ei, pr = -1;
-          if (spI) { pr = srReg[srFrom[e]]; const b = pop0[i] / w.rPop0[pr]; se1 = b * E1[n + pr]; se2 = b * E2[n + pr]; sEi = se1 + se2; }
-          const spJ = regOn && split[j] === 1, tr = spJ ? srReg[srFrom[seaRev[e]]] : -1;
-          if (di || mode[j] === 1) {
-            let kE = poisson(rs, j, rS * sEi);
-            if (kE <= 0) continue;
-            const a2 = spI ? Math.max(0, Math.floor(E2[n + pr] - tE2[pr])) : Math.max(0, Math.floor(e2 - t2));
-            const a1 = spI ? Math.max(0, Math.floor(E1[n + pr] - tE1[pr])) : Math.max(0, Math.floor(e1 - t1));
-            if (kE > a1 + a2) kE = a1 + a2;
-            if (kE <= 0) continue;
-            const k2 = kE < a2 ? kE : a2, k1 = kE - k2;
-            seaFlowE[e] += kE;
-            t1 += k1; t2 += k2;
-            if (spI) { tE1[pr] += k1; tE2[pr] += k2; rdE1[pr] -= k1; rdE2[pr] -= k2; }
-            dE1[i] -= k1; dE2[i] -= k2; dE1[j] += k1; dE2[j] += k2;
-            if (spJ) deliver(tr, 5, i, k1, k2, 0, 0);
-            record(i, j, 3, e, kE, 0, 0, pr, tr);
-          } else {
-            const m1 = rS * se1, m2 = rS * se2;
-            seaFlowE[e] += m1 + m2;
-            t1 += m1; t2 += m2;
-            if (spI) { tE1[pr] += m1; tE2[pr] += m2; rdE1[pr] -= m1; rdE2[pr] -= m2; }
-            dE1[i] -= m1; dE2[i] -= m2; dE1[j] += m1; dE2[j] += m2;
-            if (spJ) deliver(tr, 5, -1, m1, m2, 0, 0);
-            if (m1 + m2 >= 1) record(i, j, 3, e, m1 + m2, 0, 0, pr, tr);
-          }
-        }
-      }
-    }
-    for (let i = 0; i < n; i++) {
-      if (regOn && split[i] === 1) continue; // a split country's node is rewritten from its regions below
-      if (dE1[i] !== 0) E1[i] += dE1[i];
-      if (dE2[i] !== 0) E2[i] += dE2[i];
-      if (dZ[i] !== 0) Z[i] += dZ[i];
-      if (dX[i] !== 0) X[i] += dX[i];
-    }
-    if (regOn) {
-      // continuous air arrivals, pooled per region (each route's arrivals by the groups holding its arrival airports),
-      // and the REG_AIR_IN_MIX share (0 as shipped) pooled per country and spread by people
-      for (let j = 0; j < n; j++) { // minor routes' arrivals, by the mean arrival shares
-        const q = 4 * j;
-        if (mq[q] === 0 && mq[q + 1] === 0 && mq[q + 2] === 0 && mq[q + 3] === 0) continue;
-        for (let g = agFrom[j], g4 = 4 * g; g < agFrom[j + 1]; g++, g4 += 4) {
-          const v = aaBar[g];
-          aqG[g4] += mq[q] * v; aqG[g4 + 1] += mq[q + 1] * v; aqG[g4 + 2] += mq[q + 2] * v; aqG[g4 + 3] += mq[q + 3] * v;
-        }
-      }
-      for (let g = 0, nG = aqG.length >> 2; g < nG; g++) {
-        const q1 = aqG[4 * g], q2 = aqG[4 * g + 1], qz = aqG[4 * g + 2], qx = aqG[4 * g + 3];
-        if (q1 !== 0 || q2 !== 0 || qz !== 0 || qx !== 0) deliver(agReg[g], 2, -1, q1, q2, qz, qx);
-      }
-      for (let j = 0; j < n; j++) {
-        if (split[j] !== 1) continue;
-        const q1 = aqE1[j], q2 = aqE2[j], qz = aqZ[j], qx = aqX[j];
-        if (q1 !== 0 || q2 !== 0 || qz !== 0 || qx !== 0) giveCont(j, q1, q2, qz, qx, rFirst[j], rFirst[j + 1], null, w.rPop0, 2);
-      }
-      for (let r = 0; r < nR; r++) {
-        const k = n + r;
-        if (rdE1[r] !== 0) E1[k] += rdE1[r];
-        if (rdE2[r] !== 0) E2[k] += rdE2[r];
-        if (rdZ[r] !== 0) Z[k] += rdZ[r];
-        if (rdX[r] !== 0) X[k] += rdX[r];
-      }
-      // Rounding after travel (§12.3.8): every discrete region holding a fraction in E1, E2, Z or C is rounded at random,
-      // in region order and in the order E1, E2, Z, C, on its country's domestic stream; the residue goes to S, or to X
-      // if S would go negative (as in the mode switch). Then each split country's node is rewritten from its regions.
-      for (let i = 0; i < n; i++) {
-        if (split[i] !== 1) continue;
-        for (let r = rFirst[i]; r < rFirst[i + 1]; r++) {
-          const k = n + r;
-          if (mode[k] !== 1) continue;
-          let res = 0, v, fl, x;
-          x = E1[k]; if (x !== (fl = Math.floor(x))) { v = rnd(drng, i) < x - fl ? fl + 1 : fl; res += x - v; E1[k] = v; }
-          x = E2[k]; if (x !== (fl = Math.floor(x))) { v = rnd(drng, i) < x - fl ? fl + 1 : fl; res += x - v; E2[k] = v; }
-          x = Z[k]; if (x !== (fl = Math.floor(x))) { v = rnd(drng, i) < x - fl ? fl + 1 : fl; res += x - v; Z[k] = v; }
-          x = C[k]; if (x !== (fl = Math.floor(x))) { v = rnd(drng, i) < x - fl ? fl + 1 : fl; res += x - v; C[k] = v; }
-          if (res !== 0) { if (S[k] + res >= 0) S[k] += res; else X[k] += res; }
-        }
-        this._sumCountry(i);
-      }
-    }
-    this._nd += turned; // passengers who turned in flight: bitten -> zombie (or removed on the tarmac)
   }
+  // ---- package 4: region bookkeeping. rd*: region deltas; t*: amounts taken from a region today (5a and 5b); aq*:
+  // the REG_AIR_IN_MIX share of continuous air arrivals into a split country, pooled and spread by people after travel
+  // (aqG: the rest, pooled per airport group, SPEC §2.8.2); rv*: outbreak mass delivered today to regions not yet
+  // reached, by kind of arrival (an index into VIA), and the largest integer delivery's source.
+  if (s._regOn) {
+    s._rdE1.fill(0); s._rdE2.fill(0); s._rdZ.fill(0); s._rdX.fill(0); s._tE1.fill(0); s._tE2.fill(0); s._tZ.fill(0);
+    s._aqE1.fill(0); s._aqE2.fill(0); s._aqZ.fill(0); s._aqX.fill(0); s._rvSum.fill(0); s._rvMax.fill(0); s._rvFrom.fill(-1);
+    s._aqG.fill(0); s._mq.fill(0);
+  }
+  // the passengers who turned in flight today, summed in the order of the moves (s._sc[SC_TURNED])
+  s._sc[SC_TURNED] = 0;
+  // 5a. Domestic movement (SPEC §2.8.1), split countries only, from the post-local state, on the domestic stream.
+  if (s._regOn) stepDomestic(s, P, day);
+  // 5b. International movement (SPEC §2.8.2, §2.2.3, §2.8.5; package 4 §2.8.4)
+  if (P.intl) stepIntl(s, P, day);
+  // 5c. deltas, pooled continuous air arrivals, rounding after travel
+  stepApply(s);
+  s._nd += s._sc[SC_TURNED]; // passengers who turned in flight: bitten -> zombie (or removed on the tarmac)
+}
 
-  // 6. status sweep: arrivals, zombie flights, cleared, fallen
-  const regionHit = this._regionHit, preStatus = this._preStatus;
+// 5a. Domestic movement (SPEC §2.8.1), split countries only, from the post-local state, on the domestic stream.
+// Adds the passengers who turned in flight to s._sc[SC_TURNED], in order.
+function stepDomestic(s, P, day) {
+  let turned = s._sc[SC_TURNED];
+  const w = s.world, n = s.n, st = s.state, status = st.status, gd = s._govDown;
+  const E1 = s._nE1, E2 = s._nE2, Z = s._nZ, mode = s._nMode;
+  const split = w.split, rFirst = w.rFirst;
+  const coldA = s._cold, Tt = s._T, cordA = s.behaviour.cordon, Fl = s.behaviour.F, aF = s._aF, pcA = s._pcA;
+  const tE1 = s._tE1, tE2 = s._tE2, tZ = s._tZ, rdE1 = s._rdE1, rdE2 = s._rdE2, rdZ = s._rdZ, rdX = s._rdX;
+  const rFD = s.rFirstDay, rvSum = s._rvSum;
+  const drng = s._drng;
+  const muBase = Math.LN2 / P.halfLife;
+  const rt = regionTurn(w, P.incubDays), g1A = rt.g1, g2A = rt.g2, dp1 = rt.p1, dp2 = rt.p2, dq12 = rt.q12;
+  const riFrom = w.riFrom, riTo = w.riTo, riG = w.riG, riA = w.riA, riZ = w.riZ, riD = w.riD;
+  const trZ = s._trZ, trN = s._trN, LT = K.REG_DELAY_MAX + 1, slot = day % LT;
+  const wB = s._wBuf, kB = s._kBuf, kB2 = s._kBuf2;
+  const rotV = w._clim.rot, ro = s._rot;
+  for (let i = 0; i < n; i++) {
+    if (split[i] !== 1) continue;
+    const r0 = rFirst[i], r1 = rFirst[i + 1];
+    // 1. walkers due today join their destination (whole zombies)
+    if (trN[i] > 0) {
+      for (let s2 = r0; s2 < r1; s2++) {
+        const q = s2 * LT + slot, a = trZ[q];
+        if (!(a > 0)) continue;
+        trZ[q] = 0; trN[i] -= a;
+        deliver(s, s2, 8, -1, 0, 0, a, 0);
+      }
+    }
+    if (!(E1[i] + E2[i] > 0) && !(Z[i] > 0)) continue;
+    // daily factors of the country (§2.8.1): road, domestic air (airport closures ground it) and walkers
+    const cord = cordA[i];
+    const fG = (1 - cord) * (1 - K.FEAR_LAND * Fl[i]) * (status[i] === LOCKDOWN ? K.REG_LOCK : 1) * (govDownOf(status, gd, i) ? K.REFUGEE_MULT : 1);
+    const fA = aF[i] * (1 - K.FEAR_AIR * Fl[i]) * (1 - cord);
+    const fZ0 = P.mobility * (1 - K.CORDON_ZOMBIE * cord);
+    const pc = pcA[i];
+    for (let r = r0; r < r1; r++) {
+      const k = n + r, e1 = E1[k], e2 = E2[k], z = Z[k];
+      if (!(e1 + e2 > 0) && !(z > 0)) continue;
+      const f0 = riFrom[r], f1 = riFrom[r + 1], m = f1 - f0;
+      if (m === 0) continue;
+      // 4. walkers leaving: whole zombies (Poisson in a discrete region, the expected number rounded at random in a
+      // continuous one), capped at floor(Z_r), split over the edges ∝ rate; Bin(k, e^−μ_r·riD) survive the walk, the
+      // rest rot on the way (X_r today); survivors enter the transit slot of their arrival day
+      if (z > 0) {
+        const fZ = fZ0 * coldA[k];
+        let sZ = 0;
+        for (let q = 0; q < m; q++) { wB[q] = fZ * riZ[f0 + q]; sZ += wB[q]; }
+        if (sZ > 0) {
+          const mz = sZ * z;
+          let KZ;
+          if (mode[k] === 1) KZ = poisson(drng, i, mz);
+          else { const fl = Math.floor(mz); KZ = rnd(drng, i) < mz - fl ? fl + 1 : fl; }
+          const az = Math.floor(z);
+          if (KZ > az) KZ = az;
+          if (KZ > 0) {
+            const muR = muBase * rotV[ro + k];
+            splitK(wB, drng, KZ, m, i, kB);
+            tZ[r] += KZ; rdZ[r] -= KZ;
+            for (let q = 0; q < m; q++) {
+              const kz = kB[q];
+              if (!kz) continue;
+              const e = f0 + q, surv = binom(drng, i, kz, Math.exp(-muR * riD[e]));
+              rdX[r] += kz - surv;
+              if (surv > 0) { trZ[riTo[e] * LT + (day + riD[e]) % LT] += surv; trN[i] += surv; }
+            }
+          }
+        }
+      }
+      if (!(e1 + e2 > 0)) continue;
+      // 2-3. bitten people by road (only those still bitten at the boundary cross) and by domestic flight (in-flight
+      // turning; the country's tarmac crews hold pc of those who turned); integers when the region or any
+      // destination is discrete (5.), expected values otherwise
+      let disc = mode[k] === 1;
+      if (!disc) for (let e = f0; e < f1; e++) if (mode[n + riTo[e]] === 1) { disc = true; break; }
+      if (disc) {
+        let sG1 = 0, sG2 = 0, sA = 0;
+        for (let e = f0; e < f1; e++) { const rg = fG * riG[e]; sG1 += rg * g1A[e]; sG2 += rg * g2A[e]; sA += fA * riA[e]; }
+        let a1 = Math.floor(e1), a2 = Math.floor(e2);
+        let K2 = e2 > 0 && sG2 > 0 ? poisson(drng, i, sG2 * e2) : 0; if (K2 > a2) K2 = a2; a2 -= K2;
+        let K1 = e1 > 0 && sG1 > 0 ? poisson(drng, i, sG1 * e1) : 0; if (K1 > a1) K1 = a1; a1 -= K1;
+        let F2 = e2 > 0 && sA > 0 ? poisson(drng, i, sA * e2) : 0; if (F2 > a2) F2 = a2;
+        let F1 = e1 > 0 && sA > 0 ? poisson(drng, i, sA * e1) : 0; if (F1 > a1) F1 = a1;
+        if (K2 + K1 + F2 + F1 === 0) continue;
+        tE1[r] += K1 + F1; tE2[r] += K2 + F2; rdE1[r] -= K1 + F1; rdE2[r] -= K2 + F2;
+        if (K2 > 0) {
+          for (let q = 0; q < m; q++) wB[q] = fG * riG[f0 + q] * g2A[f0 + q];
+          splitK(wB, drng, K2, m, i, kB);
+          for (let q = 0; q < m; q++) if (kB[q]) deliver(s, riTo[f0 + q], 6, -1, 0, kB[q], 0, 0);
+        }
+        if (K1 > 0) {
+          for (let q = 0; q < m; q++) wB[q] = fG * riG[f0 + q] * g1A[f0 + q];
+          splitK(wB, drng, K1, m, i, kB);
+          for (let q = 0; q < m; q++) if (kB[q]) deliver(s, riTo[f0 + q], 6, -1, kB[q], 0, 0, 0);
+        }
+        if (F2 + F1 > 0) {
+          for (let q = 0; q < m; q++) wB[q] = fA * riA[f0 + q];
+          splitK(wB, drng, F2, m, i, kB2);
+          splitK(wB, drng, F1, m, i, kB);
+          for (let q = 0; q < m; q++) {
+            const f2 = kB2[q], f1q = kB[q];
+            if (f1q + f2 === 0) continue;
+            const e = f0 + q;
+            const z2 = f2 > 0 ? binom(drng, i, f2, dp2[e]) : 0, z1 = f1q > 0 ? binom(drng, i, f1q, dp1[e]) : 0;
+            const prog = f1q - z1 > 0 ? binom(drng, i, f1q - z1, dq12[e]) : 0;
+            const zt = z1 + z2, zc = zt > 0 ? binom(drng, i, zt, pc) : 0;
+            deliver(s, riTo[e], 7, -1, f1q - z1 - prog, f2 - z2 + prog, zt - zc, zc);
+            turned += zt;
+          }
+        }
+      } else {
+        let o1 = 0, o2 = 0;
+        for (let e = f0; e < f1; e++) {
+          const rg = fG * riG[e], ra = fA * riA[e], s2 = riTo[e];
+          const m1 = rg * g1A[e] * e1, m2 = rg * g2A[e] * e2, a1 = ra * e1, a2 = ra * e2;
+          // deliver(s2, 6, −1, m1, m2, 0, 0) and deliver(s2, 7, −1, …), written out (the same operations)
+          if (m1 + m2 > 0) {
+            rdE1[s2] += m1; rdE2[s2] += m2; rdZ[s2] += 0; rdX[s2] += 0;
+            if (rFD[s2] < 0) { const mm = m1 + m2 + 0; if (mm > 0) rvSum[s2 * 9 + 6] += mm; }
+          }
+          if (a1 + a2 > 0) {
+            const z1 = a1 * dp1[e], z2 = a2 * dp2[e], prog = (a1 - z1) * dq12[e], zt = z1 + z2, zc = zt * pc;
+            const d1 = a1 - z1 - prog, d2 = a2 - z2 + prog, dz = zt - zc;
+            rdE1[s2] += d1; rdE2[s2] += d2; rdZ[s2] += dz; rdX[s2] += zc;
+            if (rFD[s2] < 0) { const mm = d1 + d2 + dz; if (mm > 0) rvSum[s2 * 9 + 7] += mm; }
+            turned += zt;
+          }
+          o1 += m1 + a1; o2 += m2 + a2;
+        }
+        tE1[r] += o1; tE2[r] += o2; rdE1[r] -= o1; rdE2[r] -= o2;
+      }
+    }
+  }
+  s._sc[SC_TURNED] = turned;
+}
+
+// 5b. International movement (SPEC §2.8.2, §2.2.3, §2.8.5; package 4 §2.8.4). Edges, volumes and rates are national;
+// a split country's departures use access-weighted counts and are taken from its regions, arrivals land in regions.
+// s._tk holds the source's amounts taken so far today (E1, E2, Z), which the integer caps read.
+function stepIntl(s, P, day) {
+  const w = s.world, n = s.n, inhab = w.inhabited;
+  const E1 = s._nE1, E2 = s._nE2, Z = s._nZ;
+  const tk = s._tk;
+  for (let i = 0; i < n; i++) {
+    if (!inhab[i]) continue;
+    const e1 = E1[i], e2 = E2[i], z = Z[i], Ei = e1 + e2;
+    if (!(Ei > 0) && !(z > 0)) continue;
+    tk[0] = 0; tk[1] = 0; tk[2] = 0;
+    intlAir(s, P, day, i);
+    if (w.landFrom[i + 1] > w.landFrom[i]) intlLand(s, P, day, i);
+    if (P.sea && !!w.seaFrom && Ei > 0 && w.seaFrom[i + 1] > w.seaFrom[i]) intlSea(s, P, day, i);
+  }
+}
+
+// Air. Moves between two continuous countries are expected values. Every edge with a discrete end is drawn as
+// integers: one Poisson draw for the source's total (the sum of the per-edge Poissons), split over those edges in
+// proportion to their rates (exactly the per-edge Poisson law), so a negligible edge costs nothing.
+// Package 4 (SPEC §2.8.2, airport fix): a route touching a split country is the sum of its airport pairs. A split
+// source's route e uses ẽ_e = MIX·E_i + (1 − MIX)·pop0_i·Σ_a w_ea·E_a/pop0_a over its airport groups a (w_ea = adW,
+// the share of the route's gravity weight from airports of a; MIX = REG_AIR_MIX), so a region r gives
+// a_er = MIX + (1 − MIX)·w_er·pop0_i/pop0_r per bitten person and a uniform prevalence gives the national flow.
+// Arrivals in a split destination land in the group b holding the arrival airport, by the route's block arW
+// (s_ab) from the groups that took off: continuous MIX·E_i·v_b + (1 − MIX)·pop0_i·Σ_a s_ab·E_a/pop0_a (v = aaW);
+// integer one joint draw of (a, b) for the lead region (§2.8.6). REG_AIR_IN_MIX of the arrivals land by people.
+function intlAir(s, P, day, i) {
+  const w = s.world, n = s.n;
+  const E1 = s._nE1, E2 = s._nE2, mode = s._nMode;
+  const regOn = s._regOn, split = w.split, rFirst = w.rFirst, pop0 = w.pop0;
+  const e1 = E1[i], e2 = E2[i], Ei = e1 + e2;
+  const tk = s._tk;
+  const di = mode[i] === 1;
+  const spI = regOn && split[i] === 1, ra0 = spI ? rFirst[i] : 0, ra1 = spI ? rFirst[i + 1] : 0;
+  const MIX = K.REG_AIR_MIX, rPop0 = w.rPop0, agFrom = w.agFrom, agReg = w.agReg;
+  const adBar = w.adBar, accA = s._accA, gX1 = s._gX1, gX2 = s._gX2;
+  let ae1 = e1, ae2 = e2, aEi = Ei, nInf = 0, rb1 = 0, rb2 = 0; // nInf: airport groups holding bitten people
+  const gI0 = spI ? agFrom[i] : 0, nGi = spI ? agFrom[i + 1] - gI0 : 1, p0i = pop0[i], mx = (1 - MIX) * p0i;
+  if (spI) {
+    let sb1 = 0, sb2 = 0;
+    for (let a = 0; a < nGi; a++) {
+      const r = agReg[gI0 + a], k = n + r, x1 = E1[k], x2 = E2[k];
+      accA[a] = 0;
+      if (!(x1 + x2 > 0)) { gX1[a] = 0; gX2[a] = 0; continue; }
+      const y1 = x1 / rPop0[r], y2 = x2 / rPop0[r], wb = adBar[gI0 + a];
+      gX1[a] = y1; gX2[a] = y2;
+      nInf++;
+      sb1 += wb * y1; sb2 += wb * y2;
+    }
+    ae1 = MIX * e1; ae2 = MIX * e2; aEi = MIX > 0 ? Ei : (nInf > 0 ? 1 : 0); // aEi > 0: some route can carry bitten people
+    rb1 = ae1 + mx * sb1; rb2 = ae2 + mx * sb2; // a minor route's bitten counts (the minor routes' mean shares)
+  }
+  const airFrom = w.airFrom;
+  if (!(aEi > 0 && airFrom[i + 1] > airFrom[i])) return;
+  // frightened people cancel trips; cordons hold the bitten in (SPEC §2.8.2, §2.7.6)
+  const cI = s._aF[i] * (1 - K.FEAR_AIR * s.behaviour.F[i]) * (1 - s.behaviour.cordon[i]) / pop0[i], c1 = cI * ae1, c2 = cI * ae2;
+  if (di && discreteAirZero(s, i, cI, spI ? 0 : aEi, spI, ae1 + ae2, mx, nGi)) return;
+  const sc8 = s._sc;
+  let nd;
+  if (!spI) nd = airLoopPool(s, day, i);
+  else {
+    sc8[SC_CI] = cI; sc8[SC_AE1] = ae1; sc8[SC_AE2] = ae2; sc8[SC_RB1] = rb1; sc8[SC_RB2] = rb2; sc8[SC_MX] = mx; sc8[SC_EI] = Ei;
+    nd = airLoopSplit(s, day, i);
+  }
+  const Rd = sc8[SC_RD], sc = sc8[SC_SC], sm1 = sc8[SC_SM1], sm2 = sc8[SC_SM2], minP = sc8[SC_MINP];
+  const dE1 = s._dE1, dE2 = s._dE2;
+  if (sc > 0) {
+    if (spI) {
+      // each region pays its own share: rate_r = cI·(MIX·Σ pdi + (1 − MIX)·(pop0_i/pop0_r)·Σ pdi·w_er) per bitten person
+      tk[0] += sm1; tk[1] += sm2; dE1[i] -= sm1; dE2[i] -= sm2;
+      const accR = s._accR, tE1 = s._tE1, tE2 = s._tE2, rdE1 = s._rdE1, rdE2 = s._rdE2;
+      for (let r = ra0; r < ra1; r++) accR[r] = 0;
+      for (let a = 0; a < nGi; a++) accR[agReg[gI0 + a]] = accA[a] + minP * adBar[gI0 + a];
+      for (let r = ra0; r < ra1; r++) {
+        const k = n + r, x1 = E1[k], x2 = E2[k];
+        if (!(x1 + x2 > 0)) continue;
+        const rate = cI * (MIX * sc + (1 - MIX) * (p0i / rPop0[r]) * accR[r]), d1 = rate * x1, d2 = rate * x2;
+        tE1[r] += d1; rdE1[r] -= d1; tE2[r] += d2; rdE2[r] -= d2;
+      }
+    } else { const m1 = c1 * sc, m2 = c2 * sc; tk[0] += m1; tk[1] += m2; dE1[i] -= m1; dE2[i] -= m2; }
+  }
+  if (Rd > 0) {
+    sc8[SC_AEI] = aEi; sc8[SC_P0I] = p0i; sc8[SC_MX] = mx;
+    airDraws(s, P, day, i, nd, spI, ra0, ra1, gI0, nGi);
+  }
+}
+
+// Package 5 (SPEC §7.3): a discrete source's air routes only feed one Poisson draw, kT = poisson(λ) on its air stream
+// (λ = Rd·E_i one-pool, Rd split), and every route is then integer, so nothing else is computed from them. That draw is 0
+// with exactly one uniform u when u ≤ e^−λ (poisson's first multiplication gives p = u ≤ L). With bounds from today's
+// largest inF (≤ 1), the source's Σ airPerDay and, for a split source, the largest per-person counts, λ ≤ λ̄, so
+// u < e^−λ̄·(1 − 1e-9) proves kT = 0: the stream advances by that one step and the routes are not walked. Also needed: λ > 0
+// (proved from the smallest inF and airPerDay, so the draw happens at all) and λ̄ < 30 (poisson's product branch).
+// Margins of 1e-9 cover every rounding of the sums and of Math.exp (each within 1 ulp). Returns true when it applies.
+// λ > 0 needs every route's rate > 0 (cI·pMin·fMin) and, one-pool, E_i too (λ = Rd·E_i could underflow to 0 for a tiny
+// E_i, when v6's poisson returns 0 without a draw), so both products are checked well above the subnormal range. The
+// bound also assumes 0 ≤ REG_AIR_MIX ≤ 1, non-negative counts in a discrete split country's regions (gX ≥ 0), each
+// route's departure shares summing to 1 within rounding, and every air destination inhabited (createWorld rejects an air
+// edge to an uninhabited country).
+// The inputs it reads (fMin and fMax, and in the loops _dPack's inF, pcA and its discrete and watch bits) are a snapshot
+// taken once a day before 5a. That is exact: nothing in 5a or 5b writes _nMode, _watch, _inF or _pcA (the only mode
+// write in travel is _sumCountry in 5c, after the air loops), so v6's fresh reads of mode[j] and watch[j] per route
+// give the same values.
+function discreteAirZero(s, i, cI, aE, spI, aSum, mx, nGi) {
+  const w = s.world, fMin = s._sc[SC_FMIN], fMax = s._sc[SC_FMAX];
+  const ad = s._air, S = ad.sum[i], pMin = ad.min[i];
+  if (!(fMin > 0) || !(cI * (pMin * fMin) > 1e-280)) return false;
+  if (!spI && !(aE * cI * (pMin * fMin) > 1e-280)) return false;
+  let reUB;
+  if (spI) {
+    // re1 + re2 ≤ ae1 + ae2 + mx·(max gX1 + max gX2) (route shares sum to 1); positive since ae1 + ae2 > 0
+    if (!(aSum * cI * (pMin * fMin) > 1e-280)) return false;
+    const gX1 = s._gX1, gX2 = s._gX2;
+    let m1 = 0, m2 = 0;
+    for (let a = 0; a < nGi; a++) { if (gX1[a] > m1) m1 = gX1[a]; if (gX2[a] > m2) m2 = gX2[a]; }
+    reUB = (aSum + mx * (m1 + m2)) * (1 + 1e-9);
+  } else reUB = aE;
+  const lamUB = cI * fMax * S * reUB * (1 + 1e-9);
+  if (!(lamUB < 30)) return false;
+  const Lmin = Math.exp(-lamUB) * (1 - 1e-9);
+  // the next uniform of the source's air stream, not yet drawn
+  const ar = s._arng;
+  let st = ar[i] | 0;
+  st = st + 0x6D2B79F5 | 0;
+  let t = Math.imul(st ^ st >>> 15, 1 | st);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  if (!(((t ^ t >>> 14) >>> 0) / 4294967296 < Lmin)) return false;
+  ar[i] = st;
+  return true;
+}
+
+// the air routes of a one-pool source (every source while regions are off: the v5 loop, plus the arrivals in split
+// destinations). Writes Rd, sc and turned to s._sc and the discrete routes' rates into rateBuf/edgeBuf; returns their count.
+function airLoopPool(s, day, i) {
+  const w = s.world, mode = s._nMode, regOn = s._regOn, split = w.split;
+  // the source's discreteness and per-person rates, computed here as intlAir computes them (the same operations on the
+  // same operands), so the loop holds them as machine values
+  const di = mode[i] === 1;
+  const cI = s._aF[i] * (1 - K.FEAR_AIR * s.behaviour.F[i]) * (1 - s.behaviour.cordon[i]) / w.pop0[i], c1 = cI * s._nE1[i], c2 = cI * s._nE2[i];
+  const airFrom = w.airFrom, airTo = w.airTo, perDayA = w.airPerDay;
+  const tp = s._tp, p1A = tp.p1, p2A = tp.p2, q12A = tp.q12;
+  const inF = s._inF, pcA = s._pcA, watch = s._watch;
+  const dE1 = s._dE1, dE2 = s._dE2, dZ = s._dZ, dX = s._dX;
+  const rateBuf = s._rateBuf, edgeBuf = s._edgeBuf;
+  const impA = s._impA, impMax = s._impMax, impEdge = s._impEdge;
+  const aqE1 = s._aqE1, aqE2 = s._aqE2, aqZ = s._aqZ, aqX = s._aqX, mq = s._mq, aqG = s._aqG;
+  const agFrom = w.agFrom, agReg = w.agReg, aMinor = w.aMinor, aaBarTop = w._aaBarTop, arOff = w.arOff, arW = w.arW, aTop = w._aTop;
+  const hCount = s._hCount, hp = s._hp, cap = K.FLIGHTS_PER_DAY_CAP;
+  const inMix = K.REG_AIR_IN_MIX, km = 1 - inMix;
+  const zfTot = s._zfTot, zfCont = s._zfCont, zfBest = s._zfBest, zfEdge = s._zfEdge, zfFrom = s._zfFrom;
+  let nd = 0, Rd = 0, sc = 0, turned = s._sc[SC_TURNED];
+  // the capped list's admission threshold: a move of cnt >= 1 enters (or seeds) when cnt > thr (−∞ while the heap has room)
+  let thr = s._hSize < cap ? -Infinity : hCount[hp[0]];
+  const ap = s._air.pack, dp = s._dPack;
+  for (let e = airFrom[i], eEnd = airFrom[i + 1], o = 4 * e; e < eEnd; e++, o += 4) {
+    const j = airTo[e], q = 4 * j;
+    const pdi = ap[o] * dp[q];
+    if (!(pdi > 0)) continue;
+    const code = dp[q + 2];
+    if (di || (code & 1) !== 0) { const rate = cI * pdi; rateBuf[nd] = rate; edgeBuf[nd++] = e; Rd += rate; continue; }
+    // both ends continuous (so j is neither Untouched nor Cleared: no seeding)
+    const m1 = c1 * pdi, m2 = c2 * pdi;
+    const z1 = m1 * ap[o + 1], z2 = m2 * ap[o + 2], prog = (m1 - z1) * ap[o + 3], zt = z1 + z2, zc = zt * dp[q + 1];
+    sc += pdi;
+    dE1[j] += m1 - z1 - prog; dE2[j] += m2 - z2 + prog; dZ[j] += zt - zc; dX[j] += zc;
+    let tr = -1;
+    if ((code & 4) !== 0) {
+      // arrivals by the destination's airport groups: the route's shares (the block's single row), or for a minor
+      // route pooled per country and spread by the minor routes' mean shares after travel
+      const q1 = km * (m1 - z1 - prog), q2 = km * (m2 - z2 + prog), qz = km * (zt - zc), qx = km * zc;
+      if (inMix > 0) { aqE1[j] += inMix * (m1 - z1 - prog); aqE2[j] += inMix * (m2 - z2 + prog); aqZ[j] += inMix * (zt - zc); aqX[j] += inMix * zc; }
+      const gJ0 = agFrom[j];
+      if (aMinor[e] === 1) {
+        const q4 = 4 * j;
+        mq[q4] += q1; mq[q4 + 1] += q2; mq[q4 + 2] += qz; mq[q4 + 3] += qx;
+        tr = agReg[gJ0 + aaBarTop[j]];
+      } else {
+        const ob = arOff[e];
+        for (let g = gJ0, g4 = 4 * gJ0, b = 0; g < agFrom[j + 1]; g++, g4 += 4, b++) {
+          const v = arW[ob + b];
+          aqG[g4] += q1 * v; aqG[g4 + 1] += q2 * v; aqG[g4 + 2] += qz * v; aqG[g4 + 3] += qx * v;
+        }
+        tr = agReg[gJ0 + aTop[e]];
+      }
+    }
+    turned += zt;
+    if ((code & 2) !== 0) {
+      if (zt > 0) { zfTot[j] += zt; zfCont[j] += zc; if (zt > zfBest[j]) { zfBest[j] = zt; zfEdge[j] = e; zfFrom[j] = i; } }
+      const b = m1 + m2 - zt;
+      if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
+    }
+    const cnt = m1 + m2;
+    if (cnt >= 1 && cnt > thr) { recordMove(s, day, i, j, 0, e, cnt, zt, zc, -1, tr, -1); thr = s._hSize < cap ? -Infinity : hCount[hp[0]]; }
+  }
+  const sc8 = s._sc;
+  sc8[SC_RD] = Rd; sc8[SC_SC] = sc; sc8[SC_SM1] = 0; sc8[SC_SM2] = 0; sc8[SC_MINP] = 0;
+  s._sc[SC_TURNED] = turned;
+  return nd;
+}
+
+// the air routes of a split source: each route's bitten counts ẽ1, ẽ2 from its departure shares (a minor continuous
+// route: the mean shares); on a continuous route Σ pdi·w_ea per infected group a (accA; minP on minor routes), for the
+// debits. Writes Rd, sc, sm1, sm2, minP and turned to s._sc and the discrete routes' rates; returns their count.
+function airLoopSplit(s, day, i) {
+  const w = s.world, n = s.n, mode = s._nMode, split = w.split;
+  const sc8 = s._sc, cI = sc8[SC_CI], ae1 = sc8[SC_AE1], ae2 = sc8[SC_AE2], rb1 = sc8[SC_RB1], rb2 = sc8[SC_RB2], mx = sc8[SC_MX], Ei = sc8[SC_EI];
+  let turned = s._sc[SC_TURNED];
+  const di = mode[i] === 1;
+  const E1 = s._nE1, E2 = s._nE2;
+  const airFrom = w.airFrom, airTo = w.airTo, perDayA = w.airPerDay;
+  const tp = s._tp, p1A = tp.p1, p2A = tp.p2, q12A = tp.q12;
+  const inF = s._inF, pcA = s._pcA, watch = s._watch;
+  const dE1 = s._dE1, dE2 = s._dE2, dZ = s._dZ, dX = s._dX;
+  const rateBuf = s._rateBuf, edgeBuf = s._edgeBuf;
+  const impA = s._impA, impMax = s._impMax, impEdge = s._impEdge;
+  const aqE1 = s._aqE1, aqE2 = s._aqE2, aqZ = s._aqZ, aqX = s._aqX, mq = s._mq, aqG = s._aqG;
+  const MIX = K.REG_AIR_MIX, rPop0 = w.rPop0, agFrom = w.agFrom, agReg = w.agReg, rGroup = w.rGroup, rFirst = w.rFirst;
+  const arOff = w.arOff, arW = w.arW, adOff = w.adOff, adW = w.adW, aaOff = w.aaOff, aaW = w.aaW;
+  const aMinor = w.aMinor, adBar = w.adBar, aaBarTop = w._aaBarTop;
+  const accA = s._accA, gX1 = s._gX1, gX2 = s._gX2, gY1 = s._gY1, gY2 = s._gY2;
+  const hCount = s._hCount, hp = s._hp, cap = K.FLIGHTS_PER_DAY_CAP;
+  const inMix = K.REG_AIR_IN_MIX, km = 1 - inMix;
+  const gI0 = agFrom[i], nGi = agFrom[i + 1] - gI0, p0i = w.pop0[i], ra0 = rFirst[i], ra1 = rFirst[i + 1];
+  // the source's airport groups holding bitten people (gX1 or gX2 not 0), in increasing order
+  const infA = s._infA;
+  let nInfA = 0;
+  for (let a = 0, nG = agFrom[i + 1] - agFrom[i]; a < nG; a++) if (!(gX1[a] === 0 && gX2[a] === 0)) infA[nInfA++] = a;
+  let nd = 0, Rd = 0, sc = 0, sm1 = 0, sm2 = 0, minP = 0;
+  let thr = s._hSize < cap ? -Infinity : hCount[hp[0]];
+  for (let e = airFrom[i], eEnd = airFrom[i + 1]; e < eEnd; e++) {
+    const j = airTo[e];
+    const pdi = perDayA[e] * inF[j];
+    if (!(pdi > 0)) continue;
+    const cont = !(di || mode[j] === 1), minor = aMinor[e] === 1;
+    let re1, re2;
+    if (minor || nGi === 1) { re1 = rb1; re2 = rb2; if (cont) minP += pdi; } // one group: every route's share is 1
+    else {
+      let s1 = 0, s2 = 0;
+      const o = adOff[e];
+      if (cont) for (let a = 0; a < nGi; a++) { const wv = adW[o + a]; s1 += wv * gX1[a]; s2 += wv * gX2[a]; accA[a] += pdi * wv; }
+      else for (let a = 0; a < nGi; a++) { const wv = adW[o + a]; s1 += wv * gX1[a]; s2 += wv * gX2[a]; }
+      re1 = ae1 + mx * s1; re2 = ae2 + mx * s2;
+    }
+    if (!cont) { const rate = cI * pdi * (re1 + re2); if (rate > 0) { rateBuf[nd] = rate; edgeBuf[nd++] = e; Rd += rate; } continue; }
+    const m1 = cI * pdi * re1, m2 = cI * pdi * re2;
+    const z1 = m1 * p1A[e], z2 = m2 * p2A[e], prog = (m1 - z1) * q12A[e], zt = z1 + z2, zc = zt * pcA[j];
+    sc += pdi; sm1 += m1; sm2 += m2;
+    const q1 = m1 - z1 - prog, q2 = m2 - z2 + prog, qz = zt - zc;
+    dE1[j] += q1; dE2[j] += q2; dZ[j] += qz; dX[j] += zc;
+    let tr = -1;
+    if (split[j] === 1) {
+      // arrivals by the destination's airport groups, from the groups that took off (spreadBlock), or for a minor
+      // route pooled per country and spread by the minor routes' mean shares after travel
+      const gJ0 = agFrom[j];
+      if (inMix > 0) { aqE1[j] += inMix * q1; aqE2[j] += inMix * q2; aqZ[j] += inMix * qz; aqX[j] += inMix * zc; }
+      if (minor) {
+        const q = 4 * j;
+        mq[q] += km * q1; mq[q + 1] += km * q2; mq[q + 2] += km * qz; mq[q + 3] += km * zc;
+        tr = agReg[gJ0 + aaBarTop[j]];
+      } else {
+        // group b receives E1 boarders f1·(ae1·v_b + mx·Σ_a s_ab·x1_a) and E2 boarders f2·(ae2·v_b + mx·Σ_a s_ab·x2_a)
+        // (s: the route's block, row-major; v: its arrival shares), turned in flight and on the tarmac as the route's total
+        // (package 5: gY_b = Σ_a s_ab·x_a is summed for one b at a time, over the source's groups holding bitten people in
+        // increasing a, the order and the operands of v6's row-by-row pass; the scratch gY keeps the same values)
+        const nGj = agFrom[j + 1] - gJ0, oa = aaOff[e], ro0 = arOff[e];
+        const f1 = re1 > 0 ? km * m1 / re1 : 0, f2 = re2 > 0 ? km * m2 / re2 : 0, p1e = p1A[e], p2e = p2A[e], q12e = q12A[e], pcj = pcA[j];
+        let bv = -1;
+        for (let b = 0, g4 = 4 * gJ0; b < nGj; b++, g4 += 4) {
+          let y1 = 0, y2 = 0;
+          for (let t = 0; t < nInfA; t++) { const a = infA[t], sv = arW[ro0 + a * nGj + b]; y1 += sv * gX1[a]; y2 += sv * gX2[a]; }
+          gY1[b] = y1; gY2[b] = y2;
+          const vb = aaW[oa + b], b1 = f1 * (ae1 * vb + mx * y1), b2 = f2 * (ae2 * vb + mx * y2);
+          if (!(b1 + b2 > 0)) continue;
+          const bz1 = b1 * p1e, bz2 = b2 * p2e, bpr = (b1 - bz1) * q12e, bzt = bz1 + bz2, bzc = bzt * pcj;
+          aqG[g4] += b1 - bz1 - bpr; aqG[g4 + 1] += b2 - bz2 + bpr; aqG[g4 + 2] += bzt - bzc; aqG[g4 + 3] += bzc;
+          if (b1 + b2 > bv) { bv = b1 + b2; tr = agReg[gJ0 + b]; }
+        }
+      }
+    }
+    turned += zt;
+    if (watch[j] === 1) {
+      if (zt > 0) noticeFlight(s, i, j, e, zt, zc);
+      const b = m1 + m2 - zt;
+      if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
+    }
+    const cnt = m1 + m2;
+    if (cnt >= 1 && cnt > thr) {
+      // the home region giving the most (a_er·(E1 + E2)) and the airport group flying the most, by the shares used
+      const wS = minor ? adBar : adW, o = minor ? gI0 : adOff[e];
+      let fr = -1, dg = -1, bv = 0, gv = -1;
+      for (let r = ra0; r < ra1; r++) {
+        const g = rGroup[r], a = MIX + (g >= 0 ? (1 - MIX) * wS[o + g] * p0i / rPop0[r] : 0), v = a * (E1[n + r] + E2[n + r]);
+        if (v > bv) { bv = v; fr = r; }
+      }
+      for (let a = 0; a < nGi; a++) {
+        const r = agReg[gI0 + a], v = wS[o + a] * (MIX * Ei + mx * (E1[n + r] + E2[n + r]) / rPop0[r]);
+        if (v > gv) { gv = v; dg = r; }
+      }
+      recordMove(s, day, i, j, 0, e, cnt, zt, zc, fr, tr, dg);
+      thr = s._hSize < cap ? -Infinity : hCount[hp[0]];
+    }
+  }
+  sc8[SC_RD] = Rd; sc8[SC_SC] = sc; sc8[SC_SM1] = sm1; sc8[SC_SM2] = sm2; sc8[SC_MINP] = minP;
+  s._sc[SC_TURNED] = turned;
+  return nd;
+}
+
+// the integer air moves of source i: one Poisson draw for all its routes with a discrete end, split over them
+function airDraws(s, P, day, i, nd, spI, ra0, ra1, gI0, nGi) {
+  const sc8 = s._sc, Rd = sc8[SC_RD], aEi = sc8[SC_AEI], p0i = sc8[SC_P0I], mx = sc8[SC_MX];
+  const w = s.world, n = s.n, regOn = s._regOn, split = w.split, rFirst = w.rFirst;
+  const E1 = s._nE1, E2 = s._nE2, tk = s._tk;
+  const e1 = E1[i], e2 = E2[i];
+  const ar = s._arng, grng = s._grng;
+  const airTo = w.airTo, tp = s._tp, p1A = tp.p1, p2A = tp.p2, q12A = tp.q12, pcA = s._pcA, watch = s._watch;
+  const rateBuf = s._rateBuf, edgeBuf = s._edgeBuf, cntBuf = s._cntBuf;
+  const dE1 = s._dE1, dE2 = s._dE2, dZ = s._dZ, dX = s._dX;
+  const impA = s._impA, impMax = s._impMax, impEdge = s._impEdge;
+  const MIX = K.REG_AIR_MIX, rPop0 = w.rPop0, agFrom = w.agFrom, agReg = w.agReg, rGroup = w.rGroup, rAirAcc = w.rAirAcc;
+  const arOff = w.arOff, arW = w.arW, adOff = w.adOff, adW = w.adW;
+  const tE1 = s._tE1, tE2 = s._tE2, rdE1 = s._rdE1, rdE2 = s._rdE2, wDep = s._wDep;
+  let a2 = spI ? availOf(n, E2, tE2, ra0, ra1, null, rAirAcc) : Math.max(0, Math.floor(e2 - tk[1]));
+  const a1 = spI ? availOf(n, E1, tE1, ra0, ra1, null, rAirAcc) : Math.max(0, Math.floor(e1 - tk[0]));
+  let kT = spI ? poisson(ar, i, Rd) : poisson(ar, i, Rd * aEi);
+  if (kT > a1 + a2) kT = a1 + a2;
+  if (!(kT > 0)) return;
+  let turned = s._sc[SC_TURNED];
+  for (let k = 0; k < nd; k++) cntBuf[k] = 0;
+  if (kT <= 12) {
+    for (let m = 0; m < kT; m++) {
+      const u = rnd(ar, i) * Rd;
+      let acc = 0, k = 0;
+      for (; k < nd - 1; k++) { acc += rateBuf[k]; if (u < acc) break; }
+      cntBuf[k]++;
+    }
+  } else {
+    let left = kT, rem = Rd;
+    for (let k = 0; k < nd && left > 0; k++) {
+      const r = rateBuf[k];
+      const c = (k === nd - 1 || !(r < rem)) ? left : binom(ar, i, left, r / rem);
+      cntBuf[k] = c; left -= c; rem -= r;
+    }
+  }
+  for (let k = 0; k < nd; k++) {
+    const c = cntBuf[k];
+    if (!c) continue;
+    const e = edgeBuf[k], j = airTo[e];
+    const k2 = c < a2 ? c : a2, k1 = c - k2; // bitten travellers come from E2 first
+    a2 -= k2;
+    tk[0] += k1; tk[1] += k2;
+    let fr = -1, dg = -1, ga = -1, gb = -1;
+    const spJ = regOn && split[j] === 1;
+    if (spI) {
+      // the route's per-person access of every region, then the capped allocation (§2.8.6)
+      const o = adOff[e];
+      for (let r = ra0; r < ra1; r++) { const g = rGroup[r]; wDep[r] = MIX + (g >= 0 ? (1 - MIX) * adW[o + g] * p0i / rPop0[r] : 0); }
+      takeInt(s, i, E2, tE2, rdE2, k2, ra0, ra1, null, wDep);
+      takeInt(s, i, E1, tE1, rdE1, k1, ra0, ra1, null, wDep);
+      fr = topGive(s._rGive, ra0, ra1, null);
+      // the airport group they fly from (a) and, into a split country, the group they land in (b): one draw of
+      // (a, b) ∝ s_ab·(MIX + (1 − MIX)·(pop0_i/pop0_fr)·[a is fr's group]) on the source's allocation stream;
+      // into a one-pool country, the most likely a (no draw)
+      const gf = fr >= 0 ? rGroup[fr] : -1, own = gf >= 0 ? (1 - MIX) * p0i / rPop0[fr] : 0;
+      const nGj = spJ ? agFrom[j + 1] - agFrom[j] : 1, ob = arOff[e];
+      if (spJ) {
+        let W = 0;
+        for (let a = 0; a < nGi; a++) W += adW[o + a] * (MIX + (a === gf ? own : 0));
+        const flat = !(W > 0); // (REG_AIR_MIX 0 and a lead region without an airport) the route's own shares
+        if (flat) W = 1;
+        let u = rnd(grng, i) * W, hit = false;
+        for (let a = 0; a < nGi && !hit; a++) {
+          const f = flat ? 1 : MIX + (a === gf ? own : 0);
+          if (!(f > 0)) continue;
+          for (let b = 0; b < nGj; b++) {
+            const v = arW[ob + a * nGj + b] * f;
+            if (!(v > 0)) continue;
+            ga = a; gb = b; u -= v;
+            if (u < 0) { hit = true; break; }
+          }
+        }
+      } else {
+        let bv = -1;
+        for (let a = 0; a < nGi; a++) { const v = adW[o + a] * (MIX + (a === gf ? own : 0)); if (v > bv) { bv = v; ga = a; } }
+      }
+      if (ga >= 0) dg = agReg[gI0 + ga];
+    } else if (spJ) {
+      // from a one-pool country: the landing group ∝ the route's arrival shares, on the destination's stream
+      const nGj = agFrom[j + 1] - agFrom[j], ob = arOff[e];
+      let u = rnd(grng, j);
+      for (let b = 0; b < nGj; b++) { const v = arW[ob + b]; if (!(v > 0)) continue; gb = b; u -= v; if (u < 0) break; }
+    }
+    const z2 = k2 > 0 ? binom(ar, i, k2, p2A[e]) : 0;
+    const z1 = k1 > 0 ? binom(ar, i, k1, p1A[e]) : 0;
+    const prog = k1 - z1 > 0 ? binom(ar, i, k1 - z1, q12A[e]) : 0;
+    const zt = z1 + z2, zc = zt > 0 ? binom(ar, i, zt, pcA[j]) : 0;
+    dE1[i] -= k1; dE2[i] -= k2;
+    dE1[j] += k1 - z1 - prog; dE2[j] += k2 - z2 + prog; dZ[j] += zt - zc; dX[j] += zc;
+    let tr = -1;
+    if (spJ) {
+      tr = gb >= 0 ? agReg[agFrom[j] + gb] : rFirst[j];
+      // REG_AIR_IN_MIX (0 as shipped): that share of arrivals lands by people instead
+      if (K.REG_AIR_IN_MIX > 0 && rnd(grng, j) < K.REG_AIR_IN_MIX) tr = pickR(s, j, rFirst[j], rFirst[j + 1], null, rPop0);
+      deliver(s, tr, 2, i, k1 - z1 - prog, k2 - z2 + prog, zt - zc, zc);
+    }
+    turned += zt;
+    if (watch[j] === 1) {
+      if (zt > 0) noticeFlight(s, i, j, e, zt, zc);
+      const b = c - zt;
+      if (b > 0) { impA[j] += b; if (b > impMax[j]) { impMax[j] = b; impEdge[j] = e; } }
+    }
+    recordMove(s, day, i, j, 0, e, c, zt, zc, fr, tr, dg);
+  }
+  s._sc[SC_TURNED] = turned;
+}
+
+// Land and links: per edge, drawn on the destination's stream when either end is discrete. Bitten people follow
+// crossing volumes and openness classes (landShareE), zombies border length and terrain (landShareZ); cordons
+// hold both back at the source, fear at the destination turns bitten people away (SPEC §2.8.4). A split source
+// uses Σ b_er·E_r and Σ b_er·Z_r over the regions attached to the edge; a split destination receives in the
+// regions attached to the reverse edge, ∝ f.
+function intlLand(s, P, day, i) {
+  const w = s.world, n = s.n, st = s.state, status = st.status, flags = st.flags, gd = s._govDown;
+  const E1 = s._nE1, E2 = s._nE2, Z = s._nZ, mode = s._nMode, rs = s._rng;
+  const regOn = s._regOn, split = w.split, gov = w.gov, mil = w.mil;
+  const e1 = E1[i], e2 = E2[i], z = Z[i], Ei = e1 + e2;
+  const di = mode[i] === 1, spI = regOn && split[i] === 1;
+  const tk = s._tk, cordA = s.behaviour.cordon, Fl = s.behaviour.F, coldA = s._cold;
+  const landFrom = w.landFrom, landTo = w.landTo, landIsLink = w.landIsLink, landShareE = w.landShareE, landShareZ = w.landShareZ;
+  const flowE = s.landFlowE;
+  const lrFrom = w.lrFrom, lrReg = w.lrReg, lrB = w.lrB, lrF = w.lrF, landRev = w._landRev, lrTop = w._lrTop;
+  const tE1 = s._tE1, tE2 = s._tE2, tZ = s._tZ, rdE1 = s._rdE1, rdE2 = s._rdE2, rdZ = s._rdZ;
+  const dE1 = s._dE1, dE2 = s._dE2, dZ = s._dZ, effB = s._effB;
+  const baseE = K.LAND_E * (govDownOf(status, gd, i) ? K.REFUGEE_MULT : 1) * (1 - cordA[i]);
+  const baseZ = K.LAND_Z * P.mobility * coldA[i] * (1 - K.CORDON_ZOMBIE * cordA[i]);
+  for (let e = landFrom[i]; e < landFrom[i + 1]; e++) {
+    const j = landTo[e], link = landIsLink[e] === 1;
+    const bc = (flags[j] & BORDER_CLOSED) !== 0;
+    const rE = baseE * landShareE[e] * (bc ? 1 - (0.6 + 0.35 * gov[j]) : 1) * (1 - K.FEAR_LAND * Fl[j]);
+    const rZ = baseZ * landShareZ[e] * (link ? K.LINK_Z_MULT : 1) * (bc ? (status[j] === LOCKDOWN ? 1 - 0.6 * mil[j] : 1 - 0.25 * mil[j]) : 1);
+    const md = link ? 2 : 1;
+    const l0 = spI ? lrFrom[e] : 0, l1 = spI ? lrFrom[e + 1] : 0;
+    if (spI) eff3(s, l0, l1, lrReg, lrB);
+    const le1 = spI ? effB[0] : e1, le2 = spI ? effB[1] : e2, lz = spI ? effB[2] : z, lEi = spI ? le1 + le2 : Ei;
+    const spJ = regOn && split[j] === 1, er = spJ ? landRev[e] : -1, kind = link ? 4 : 3;
+    if (di || mode[j] === 1) {
+      let kE = lEi > 0 ? poisson(rs, j, rE * lEi) : 0;
+      let kZ = lz > 0 ? poisson(rs, j, rZ * lz) : 0;
+      let k1 = 0, k2 = 0;
+      if (kE > 0) {
+        const a2 = spI ? availOf(n, E2, tE2, l0, l1, lrReg, lrB) : Math.max(0, Math.floor(e2 - tk[1]));
+        const a1 = spI ? availOf(n, E1, tE1, l0, l1, lrReg, lrB) : Math.max(0, Math.floor(e1 - tk[0]));
+        if (kE > a1 + a2) kE = a1 + a2;
+        k2 = kE < a2 ? kE : a2; k1 = kE - k2;
+      }
+      if (kZ > 0) { const az = spI ? availOf(n, Z, tZ, l0, l1, lrReg, lrB) : Math.max(0, Math.floor(z - tk[2])); if (kZ > az) kZ = az; }
+      if (kE + kZ <= 0) continue;
+      flowE[e] += k1 + k2;
+      tk[0] += k1; tk[1] += k2; tk[2] += kZ;
+      let fr = -1, tr = -1;
+      if (spI) {
+        takeInt(s, i, E2, tE2, rdE2, k2, l0, l1, lrReg, lrB);
+        takeInt(s, i, E1, tE1, rdE1, k1, l0, l1, lrReg, lrB);
+        takeInt(s, i, Z, tZ, rdZ, kZ, l0, l1, lrReg, lrB);
+        fr = topGive(s._rGive, l0, l1, lrReg);
+      }
+      dE1[i] -= k1; dE2[i] -= k2; dZ[i] -= kZ; dE1[j] += k1; dE2[j] += k2; dZ[j] += kZ;
+      if (spJ) { tr = pickR(s, j, lrFrom[er], lrFrom[er + 1], lrReg, lrF); deliver(s, tr, kind, i, k1, k2, kZ, 0); }
+      recordMove(s, day, i, j, md, e, kE + kZ, kZ, 0, fr, tr, -1);
+    } else {
+      const m1 = rE * le1, m2 = rE * le2, mz = rZ * lz;
+      flowE[e] += m1 + m2;
+      tk[0] += m1; tk[1] += m2; tk[2] += mz;
+      if (spI) takeCont(s, rE, rE, rZ, l0, l1, lrReg, lrB);
+      dE1[i] -= m1; dE2[i] -= m2; dZ[i] -= mz; dE1[j] += m1; dE2[j] += m2; dZ[j] += mz;
+      if (spJ) giveCont(s, j, m1, m2, mz, 0, lrFrom[er], lrFrom[er + 1], lrReg, lrF, kind);
+      if (m1 + m2 + mz >= 1)
+        recordMove(s, day, i, j, md, e, m1 + m2 + mz, mz, 0, spI ? topW(s, l0, l1, lrReg, lrB) : -1, spJ ? lrReg[lrFrom[er] + lrTop[er]] : -1, -1);
+    }
+  }
+}
+
+// Sea routes (realism package 3, SPEC §2.8.5): bitten people only (zombies and hiders never sail), E2 first, from
+// what the earlier edges left; drawn on the destination's stream when either end is discrete. The source's
+// cordons, a sealed border and fear at the destination act as on land; from a state whose government is down every
+// route carries the exodus share. An edge with share 0 (an undocumented direction) draws nothing. A split country
+// sails from and to the region holding the route's port (b = pop0_i/pop0_r).
+function intlSea(s, P, day, i) {
+  const w = s.world, n = s.n, st = s.state, status = st.status, flags = st.flags, gd = s._govDown;
+  const E1 = s._nE1, E2 = s._nE2, mode = s._nMode, rs = s._rng;
+  const regOn = s._regOn, split = w.split, gov = w.gov, pop0 = w.pop0;
+  const e1 = E1[i], e2 = E2[i], Ei = e1 + e2;
+  const di = mode[i] === 1, spI = regOn && split[i] === 1;
+  const tk = s._tk, cordA = s.behaviour.cordon, Fl = s.behaviour.F;
+  const seaFrom = w.seaFrom, seaTo = w.seaTo, seaShA = w.seaShareE, seaExA = w.seaExShareE, seaFlowE = s.seaFlowE;
+  const srFrom = w.srFrom, srReg = w.srReg, seaRev = w._seaRev;
+  const tE1 = s._tE1, tE2 = s._tE2, rdE1 = s._rdE1, rdE2 = s._rdE2;
+  const dE1 = s._dE1, dE2 = s._dE2;
+  const down = govDownOf(status, gd, i);
+  const baseS = K.LAND_E * (1 - cordA[i]);
+  for (let e = seaFrom[i]; e < seaFrom[i + 1]; e++) {
+    const share = down ? seaExA[e] : seaShA[e];
+    if (!(share > 0)) continue;
+    const j = seaTo[e];
+    const bc = (flags[j] & BORDER_CLOSED) !== 0;
+    const rS = baseS * share * (bc ? 1 - (0.6 + 0.35 * gov[j]) : 1) * (1 - K.FEAR_LAND * Fl[j]);
+    let se1 = e1, se2 = e2, sEi = Ei, pr = -1;
+    if (spI) { pr = srReg[srFrom[e]]; const b = pop0[i] / w.rPop0[pr]; se1 = b * E1[n + pr]; se2 = b * E2[n + pr]; sEi = se1 + se2; }
+    const spJ = regOn && split[j] === 1, tr = spJ ? srReg[srFrom[seaRev[e]]] : -1;
+    if (di || mode[j] === 1) {
+      let kE = poisson(rs, j, rS * sEi);
+      if (kE <= 0) continue;
+      const a2 = spI ? Math.max(0, Math.floor(E2[n + pr] - tE2[pr])) : Math.max(0, Math.floor(e2 - tk[1]));
+      const a1 = spI ? Math.max(0, Math.floor(E1[n + pr] - tE1[pr])) : Math.max(0, Math.floor(e1 - tk[0]));
+      if (kE > a1 + a2) kE = a1 + a2;
+      if (kE <= 0) continue;
+      const k2 = kE < a2 ? kE : a2, k1 = kE - k2;
+      seaFlowE[e] += kE;
+      tk[0] += k1; tk[1] += k2;
+      if (spI) { tE1[pr] += k1; tE2[pr] += k2; rdE1[pr] -= k1; rdE2[pr] -= k2; }
+      dE1[i] -= k1; dE2[i] -= k2; dE1[j] += k1; dE2[j] += k2;
+      if (spJ) deliver(s, tr, 5, i, k1, k2, 0, 0);
+      recordMove(s, day, i, j, 3, e, kE, 0, 0, pr, tr, -1);
+    } else {
+      const m1 = rS * se1, m2 = rS * se2;
+      seaFlowE[e] += m1 + m2;
+      tk[0] += m1; tk[1] += m2;
+      if (spI) { tE1[pr] += m1; tE2[pr] += m2; rdE1[pr] -= m1; rdE2[pr] -= m2; }
+      dE1[i] -= m1; dE2[i] -= m2; dE1[j] += m1; dE2[j] += m2;
+      if (spJ) deliver(s, tr, 5, -1, m1, m2, 0, 0);
+      if (m1 + m2 >= 1) recordMove(s, day, i, j, 3, e, m1 + m2, 0, 0, pr, tr, -1);
+    }
+  }
+}
+
+// 5c. the deltas of one-pool countries; then (regions) the pooled continuous air arrivals, the region deltas, and the
+// rounding after travel (§2.8.6): every discrete region holding a fraction in E1, E2, Z or C is rounded at random, in
+// region order and in the order E1, E2, Z, C, on its country's domestic stream; the residue goes to S, or to X if S
+// would go negative (as in the mode switch). Then each split country's node is rewritten from its regions.
+function stepApply(s) {
+  const w = s.world, n = s.n, regOn = s._regOn, split = w.split, rFirst = w.rFirst;
+  const S = s._nS, E1 = s._nE1, E2 = s._nE2, Z = s._nZ, C = s._nC, X = s._nX, mode = s._nMode;
+  const dE1 = s._dE1, dE2 = s._dE2, dZ = s._dZ, dX = s._dX;
+  for (let i = 0; i < n; i++) {
+    if (regOn && split[i] === 1) continue; // a split country's node is rewritten from its regions below
+    if (dE1[i] !== 0) E1[i] += dE1[i];
+    if (dE2[i] !== 0) E2[i] += dE2[i];
+    if (dZ[i] !== 0) Z[i] += dZ[i];
+    if (dX[i] !== 0) X[i] += dX[i];
+  }
+  if (!regOn) return;
+  const nR = w.nR, agFrom = w.agFrom, agReg = w.agReg, aaBar = w.aaBar, mq = s._mq, aqG = s._aqG;
+  const aqE1 = s._aqE1, aqE2 = s._aqE2, aqZ = s._aqZ, aqX = s._aqX;
+  const rdE1 = s._rdE1, rdE2 = s._rdE2, rdZ = s._rdZ, rdX = s._rdX, drng = s._drng;
+  // continuous air arrivals, pooled per region (each route's arrivals by the groups holding its arrival airports),
+  // and the REG_AIR_IN_MIX share (0 as shipped) pooled per country and spread by people
+  for (let j = 0; j < n; j++) { // minor routes' arrivals, by the mean arrival shares
+    const q = 4 * j;
+    if (mq[q] === 0 && mq[q + 1] === 0 && mq[q + 2] === 0 && mq[q + 3] === 0) continue;
+    for (let g = agFrom[j], g4 = 4 * g; g < agFrom[j + 1]; g++, g4 += 4) {
+      const v = aaBar[g];
+      aqG[g4] += mq[q] * v; aqG[g4 + 1] += mq[q + 1] * v; aqG[g4 + 2] += mq[q + 2] * v; aqG[g4 + 3] += mq[q + 3] * v;
+    }
+  }
+  for (let g = 0, nG = aqG.length >> 2; g < nG; g++) {
+    const q1 = aqG[4 * g], q2 = aqG[4 * g + 1], qz = aqG[4 * g + 2], qx = aqG[4 * g + 3];
+    if (q1 !== 0 || q2 !== 0 || qz !== 0 || qx !== 0) deliver(s, agReg[g], 2, -1, q1, q2, qz, qx);
+  }
+  for (let j = 0; j < n; j++) {
+    if (split[j] !== 1) continue;
+    const q1 = aqE1[j], q2 = aqE2[j], qz = aqZ[j], qx = aqX[j];
+    if (q1 !== 0 || q2 !== 0 || qz !== 0 || qx !== 0) giveCont(s, j, q1, q2, qz, qx, rFirst[j], rFirst[j + 1], null, w.rPop0, 2);
+  }
+  for (let r = 0; r < nR; r++) {
+    const k = n + r;
+    if (rdE1[r] !== 0) E1[k] += rdE1[r];
+    if (rdE2[r] !== 0) E2[k] += rdE2[r];
+    if (rdZ[r] !== 0) Z[k] += rdZ[r];
+    if (rdX[r] !== 0) X[k] += rdX[r];
+  }
+  for (let i = 0; i < n; i++) {
+    if (split[i] !== 1) continue;
+    for (let r = rFirst[i]; r < rFirst[i + 1]; r++) {
+      const k = n + r;
+      if (mode[k] !== 1) continue;
+      let res = 0, v, fl, x;
+      x = E1[k]; if (x !== (fl = Math.floor(x))) { v = rnd(drng, i) < x - fl ? fl + 1 : fl; res += x - v; E1[k] = v; }
+      x = E2[k]; if (x !== (fl = Math.floor(x))) { v = rnd(drng, i) < x - fl ? fl + 1 : fl; res += x - v; E2[k] = v; }
+      x = Z[k]; if (x !== (fl = Math.floor(x))) { v = rnd(drng, i) < x - fl ? fl + 1 : fl; res += x - v; Z[k] = v; }
+      x = C[k]; if (x !== (fl = Math.floor(x))) { v = rnd(drng, i) < x - fl ? fl + 1 : fl; res += x - v; C[k] = v; }
+      if (res !== 0) { if (S[k] + res >= 0) S[k] += res; else X[k] += res; }
+    }
+    s._sumCountry(i);
+  }
+}
+
+// 6. status sweep: arrivals, zombie flights, cleared, fallen
+function stepSweep(s, P, day) {
+  const w = s.world, st = s.state, n = s.n;
+  const S = s._nS, E1 = s._nE1, E2 = s._nE2, Z = s._nZ, C = s._nC, R = s._nR, mode = s._nMode;
+  const status = st.status, gd = s._govDown, detectDay = st.detectDay;
+  const inhab = w.inhabited, pop0 = w.pop0, health = w.health;
+  const respOn = P.responses, lockAt = s._lockAt, lowDays = s._lowDays;
+  const Fl = s.behaviour.F, learnA = s.behaviour.learn, hideEp = s._hideEp, relR = s._relR;
+  const zfTot = s._zfTot, zfCont = s._zfCont, zfEdge = s._zfEdge, zfFrom = s._zfFrom;
+  const regionHit = s._regionHit, preStatus = s._preStatus;
   preStatus.set(status); // zombie-flight notices go by the status before today's arrivals
-  for (const f of seededRecs) {
+  const seededRecs = s._seeded;
+  for (let q = 0; q < seededRecs.length; q++) {
+    const f = seededRecs[q];
     const j = f.to, i = f.from, sj = status[j];
     if (sj === CLEAN) {
       status[j] = HIDDEN;
-      st.firstDay[j] = day; st.source[j] = i; this._arrDay[j] = day;
+      st.firstDay[j] = day; st.source[j] = i; s._arrDay[j] = day;
       const via = f.mode === "air" ? 2 : (f.mode === "land" ? 3 : (f.mode === "sea" ? 5 : 4));
       st.via[j] = via;
       st.viaFromAirport[j] = f.mode === "air" ? f.fromAirport : -1;
@@ -3213,23 +3639,23 @@ Sim.prototype._stepOne = function () {
       let text;
       if (f.mode === "air") {
         const a = f.fromAirport >= 0 ? w.airports[f.fromAirport] : null;
-        const city = a ? (a.city || a.name) : this._name(i);
-        text = `Infection lands in ${this._name(j)} on a flight from ${city}${a && a.iata ? ` (${a.iata})` : ""}`;
-      } else if (f.mode === "land") text = `${this._name(j, CAP)} reports cases across the ${this._name(i, BARE)} border`;
-      else if (f.mode === "sea") text = w._seaRouteKind[f.route] === 1 ? `Boats from ${this._name(i)} bring the infection to ${this._name(j)}`
-        : `Infection reaches ${this._name(j)} on a ferry from ${this._name(i)}`;
-      else text = `Infection crosses into ${this._name(j)} from ${this._name(i)} by fixed link`;
+        const city = a ? (a.city || a.name) : s._name(i);
+        text = `Infection lands in ${s._name(j)} on a flight from ${city}${a && a.iata ? ` (${a.iata})` : ""}`;
+      } else if (f.mode === "land") text = `${s._name(j, CAP)} reports cases across the ${s._name(i, BARE)} border`;
+      else if (f.mode === "sea") text = w._seaRouteKind[f.route] === 1 ? `Boats from ${s._name(i)} bring the infection to ${s._name(j)}`
+        : `Infection reaches ${s._name(j)} on a ferry from ${s._name(i)}`;
+      else text = `Infection crosses into ${s._name(j)} from ${s._name(i)} by fixed link`;
       const ad = {from: w.countries[i].key, via: f.mode, fromAirport: f.fromAirport, toAirport: f.toAirport, n: f.count};
       if (f.mode === "sea") ad.route = f.route;
       ad.region = f.toRegion; // package 4: the region it landed in (−1 for a one-pool country)
-      this._emit("arrival", j, text, pri, ad);
+      s._emit("arrival", j, text, pri, ad);
     } else if (sj === CLEARED) {
       status[j] = detectDay[j] >= 0 ? DETECTED : HIDDEN;
-      this._arrDay[j] = day;
-      const quick = this._clearDay[j] >= 0 && day - this._clearDay[j] <= 30;
-      this._emit("reinfected", j, `Infection returns to ${this._name(j)}`, quick ? 15 : 30, {});
-      // A government that never admitted its earlier outbreak may cover this one up too (SPEC §11.3.4)
-      if (status[j] === DETECTED && st.announceDay[j] < 0 && this._annAt[j] < 0) this._startAnnouncement(j, "local");
+      s._arrDay[j] = day;
+      const quick = s._clearDay[j] >= 0 && day - s._clearDay[j] <= 30;
+      s._emit("reinfected", j, `Infection returns to ${s._name(j)}`, quick ? 15 : 30, {});
+      // A government that never admitted its earlier outbreak may cover this one up too (SPEC §2.6.2)
+      if (status[j] === DETECTED && st.announceDay[j] < 0 && s._annAt[j] < 0) s._startAnnouncement(j, "local");
     }
   }
   // Zombie flights (realism package 1): passengers who turned in flight are seen on landing. A country that had not
@@ -3238,45 +3664,45 @@ Sim.prototype._stepOne = function () {
   // the airport crews). The first notice anywhere raises the global alert, and uncontained zombies make an undetected
   // country detect the outbreak that day. Each country reports once per kind until it is next declared Cleared: a
   // contained flight, then zombies getting through (only the second can follow the first).
-  // Realism package 3 (SPEC §11.3.4): zombies walking off a plane into a country that is denying now (including a denial
+  // Realism package 3 (SPEC §2.8.3): zombies walking off a plane into a country that is denying now (including a denial
   // that today's arrivals restarted) force its announcement, a leak by flight, instead of a zombieFlight notice.
-  const zfDay = this._zfDay, zfKind = this._zfKind;
+  const zfDay = s._zfDay, zfKind = s._zfKind;
   for (let j = 0; j < n; j++) {
     const zt = zfTot[j];
     if (!(zt >= 1)) continue;
-    if (respOn && P.denial && this._denying(j) && zt - zfCont[j] >= 0.5) {
-      this._announce(j, "leak", {flight: true, edge: zfEdge[j], from: zfFrom[j], zombies: zt, contained: zfCont[j]});
+    if (respOn && P.denial && s._denying(j) && zt - zfCont[j] >= 0.5) {
+      s._announce(j, "leak", {flight: true, edge: zfEdge[j], from: zfFrom[j], zombies: zt, contained: zfCont[j]});
       continue;
     }
     const sj = preStatus[j];
     if (sj !== CLEAN && sj !== HIDDEN && sj !== CLEARED) continue;
     const zc = zfCont[j], allC = zt - zc < 0.5, kind = allC ? 1 : 2;
     let alert = false;
-    if (respOn && this.globalAlertDay < 0) { this.globalAlertDay = day + K.GLOBAL_ALERT_DELAY; alert = true; }
+    if (respOn && s.globalAlertDay < 0) { s.globalAlertDay = day + K.GLOBAL_ALERT_DELAY; alert = true; }
     if (kind > zfKind[j] || alert) {
       zfDay[j] = day; if (kind > zfKind[j]) zfKind[j] = kind;
       const i = zfFrom[j], e = zfEdge[j], fa = w.airFromApt[e], ta = w.airToApt[e];
       const a = fa >= 0 ? w.airports[fa] : null;
-      const city = a ? (a.city || a.name) : this._name(i);
-      this._emit("zombieFlight", j,
-        `A flight from ${city}${a && a.iata ? ` (${a.iata})` : ""} lands in ${this._name(j)} with zombies aboard${allC ? "; airport crews contain them" : ""}`,
+      const city = a ? (a.city || a.name) : s._name(i);
+      s._emit("zombieFlight", j,
+        `A flight from ${city}${a && a.iata ? ` (${a.iata})` : ""} lands in ${s._name(j)} with zombies aboard${allC ? "; airport crews contain them" : ""}`,
         alert ? 70 : (allC ? 30 : 50),
         {from: w.countries[i].key, fromAirport: fa, toAirport: ta, zombies: zt, contained: zc, alert});
     }
     if (respOn && !allC && status[j] === HIDDEN) {
       status[j] = DETECTED;
       detectDay[j] = day;
-      this._startAnnouncement(j, "flight"); // announced at once: zombies walked off the plane
+      s._startAnnouncement(j, "flight"); // announced at once: zombies walked off the plane
     }
   }
-  // Imported-case checks (SPEC §11.3.4): bitten passengers who landed still bitten can be confirmed after entry. One draw
+  // Imported-case checks (SPEC §2.6.2): bitten passengers who landed still bitten can be confirmed after entry. One draw
   // per candidate country (undetected after today's arrivals, untouched, undetected or cleared before them) on its
   // observation stream, over all of the day's arrivals: P = 1 − (1 − p)^A with p = IMPORT_P·health·(1 − stealth)·
   // surveillance (× IMPORT_PRE before the global alert). An imported case is announced at once.
   if (respOn && P.imports && K.IMPORT_P > 0) {
-    const alertOn = this.globalAlertDay >= 0 && day >= this.globalAlertDay;
+    const alertOn = s.globalAlertDay >= 0 && day >= s.globalAlertDay;
     const pBase = K.IMPORT_P * (1 - P.stealth) * P.surveillance * (alertOn ? 1 : K.IMPORT_PRE);
-    const impA = this._impA, impEdge = this._impEdge, orng = this._orng;
+    const impA = s._impA, impEdge = s._impEdge, orng = s._orng;
     for (let j = 0; j < n; j++) {
       const A = impA[j];
       if (!(A > 0) || status[j] !== HIDDEN) continue;
@@ -3288,7 +3714,7 @@ Sim.prototype._stepOne = function () {
         status[j] = DETECTED;
         detectDay[j] = day;
         const e = impEdge[j];
-        this._startAnnouncement(j, "imported", {edge: e, from: e >= 0 ? this._airSource(e) : -1});
+        s._startAnnouncement(j, "imported", {edge: e, from: e >= 0 ? s._airSource(e) : -1});
       }
     }
   }
@@ -3296,111 +3722,95 @@ Sim.prototype._stepOne = function () {
   // count), except when the whole world is empty: the run ends 'contained' today, so clear everything now.
   let worldEmpty = true;
   for (let i = 0; i < n; i++) if (E1[i] + E2[i] + Z[i] + C[i] > 0) { worldEmpty = false; break; }
-  const zeroDays = this._zeroDays;
+  const zeroDays = s._zeroDays;
   for (let i = 0; i < n; i++) {
     if (!inhab[i]) continue;
-    const s = status[i];
-    if (mode[i] === 1 && s >= HIDDEN && s <= COLLAPSED && E1[i] + E2[i] + Z[i] + C[i] === 0) {
+    const s_ = status[i];
+    if (mode[i] === 1 && s_ >= HIDDEN && s_ <= COLLAPSED && E1[i] + E2[i] + Z[i] + C[i] === 0) {
       if (++zeroDays[i] >= K.CLEAR_DAYS || worldEmpty) {
         status[i] = CLEARED;
-        zeroDays[i] = 0; this._clearDay[i] = day;
+        zeroDays[i] = 0; s._clearDay[i] = day;
         lockAt[i] = -1; lowDays[i] = 0; // a returning infection must earn martial law again (Z/P > LOCK_Z)
-        this._zfKind[i] = 0;            // a cleared country reports zombie flights afresh
-        this._lastR[i] = 0;             // package 4: a returning infection may report a last free region again
-        if (this._annAt[i] >= 0) {
-          // cleared while denying: the outbreak is never announced (SPEC §11.3.4)
-          this._annAt[i] = -1;
+        s._zfKind[i] = 0;               // a cleared country reports zombie flights afresh
+        s._lastR[i] = 0;                // package 4: a returning infection may report a last free region again
+        if (s._annAt[i] >= 0) {
+          // cleared while denying: the outbreak is never announced (SPEC §2.6.2)
+          s._annAt[i] = -1;
           st.flags[i] &= ~DENYING;
-          this._emit("cleared", i, `${this._name(i, CAP)} ends an outbreak it never admitted`, 35, {denied: true});
-          this._fearSent[i] = 0;
+          s._emit("cleared", i, `${s._name(i, CAP)} ends an outbreak it never admitted`, 35, {denied: true});
+          s._fearSent[i] = 0;
         } else if (detectDay[i] >= 0) {
-          this._emit("cleared", i, `${this._name(i, CAP)} declares itself zombie-free`, 35, {});
-          this._fearSent[i] = 0;        // fear may be reported again if the dead return
-        } else this._emit("fizzled", i, `An unnoticed outbreak in ${this._name(i)} burns out`, 15, {});
+          s._emit("cleared", i, `${s._name(i, CAP)} declares itself zombie-free`, 35, {});
+          s._fearSent[i] = 0;           // fear may be reported again if the dead return
+        } else s._emit("fizzled", i, `An unnoticed outbreak in ${s._name(i)} burns out`, 15, {});
       }
     } else zeroDays[i] = 0;
-    // FALLEN (SPEC §10.2.4): fewer than FALL_FRAC of the people are left in the open (hiders don't count)
+    // FALLEN (SPEC §2.7.3): fewer than FALL_FRAC of the people are left in the open (hiders don't count)
     if (status[i] !== FALLEN && S[i] + E1[i] + E2[i] < K.FALL_FRAC * pop0[i]) {
-      if (this._denying(i)) this._announce(i, "fallen"); // a fall cannot be denied (SPEC §11.3.4)
+      if (s._denying(i)) s._announce(i, "fallen"); // a fall cannot be denied (SPEC §2.6.2)
       gd[i] = status[i] === COLLAPSED ? 1 : 0;
       status[i] = FALLEN;
       st.fallDay[i] = day;
       const hid = R[i];
-      this._emit("fallen", i, `${this._name(i, CAP)}, home to ${fmtPop(pop0[i])}, falls`, pop0[i] >= 5e7 ? 75 : 55, {pop: pop0[i], hidden: hid});
+      s._emit("fallen", i, `${s._name(i, CAP)}, home to ${fmtPop(pop0[i])}, falls`, pop0[i] >= 5e7 ? 75 : 55, {pop: pop0[i], hidden: hid});
       if (hid >= 0.005 * pop0[i] && pop0[i] >= 2e7)
-        this._emit("hideout", i, `${fmtPop(hid)} survivors hold out in hiding in ${this._name(i)}`, pop0[i] >= 5e7 ? 45 : 30,
+        s._emit("hideout", i, `${fmtPop(hid)} survivors hold out in hiding in ${s._name(i)}`, pop0[i] >= 5e7 ? 45 : 30,
           {hidden: hid, share: hid / pop0[i]});
     }
   }
-  // Survivors come out of hiding (SPEC §10.2.7): one dispatch per episode, flagged by the release in local dynamics.
+  // Survivors come out of hiding (SPEC §2.9): one dispatch per episode, flagged by the release in local dynamics.
   for (let i = 0; i < n; i++) {
     if (hideEp[i] !== 1) continue;
     hideEp[i] = 2;
-    this._emit("reemerged", i, `Survivors come out of hiding in ${this._name(i)}`, 40, {hidden: relR[i]});
+    s._emit("reemerged", i, `Survivors come out of hiding in ${s._name(i)}`, 40, {hidden: relR[i]});
   }
-  // Fear (SPEC §10.3.8): streets empty once fear passes one half, again only after a clearing.
-  const fearSent = this._fearSent, learnSent = this._learnSent;
+  // Fear (SPEC §2.9): streets empty once fear passes one half, again only after a clearing.
+  const fearSent = s._fearSent, learnSent = s._learnSent;
   for (let i = 0; i < n; i++) {
     if (!inhab[i] || fearSent[i] !== 0 || !(Fl[i] >= 0.5) || pop0[i] < 5e6) continue;
     fearSent[i] = 1;
-    this._emit("fear", i, `Streets empty in ${this._name(i)} as fear of the dead spreads`, 15, {level: Fl[i]});
+    s._emit("fear", i, `Streets empty in ${s._name(i)} as fear of the dead spreads`, 15, {level: Fl[i]});
   }
-  // Learning (SPEC §10.3.8): once per run, only in a country that still stands.
+  // Learning (SPEC §2.9): once per run, only in a country that still stands.
   for (let i = 0; i < n; i++) {
     if (!inhab[i] || learnSent[i] !== 0 || !(learnA[i] >= 1.15) || status[i] === FALLEN || status[i] === COLLAPSED) continue;
     learnSent[i] = 1;
-    this._emit("learned", i, `Fighters in ${this._name(i)} have learned how to put the dead down`, 20, {factor: learnA[i]});
+    s._emit("learned", i, `Fighters in ${s._name(i)} have learned how to put the dead down`, 20, {factor: learnA[i]});
   }
   // A hiding episode ends once almost nobody is left in hiding (no dispatch).
   for (let i = 0; i < n; i++) if (hideEp[i] === 2 && R[i] < 1e-4 * pop0[i]) hideEp[i] = 0;
-  // Package 4 (SPEC §12.3.11): region stamps and region events, after the national sweep
-  if (regOn) this._regionSweep(day);
+  // Package 4 (SPEC §2.9): region stamps and region events, after the national sweep
+  if (s._regOn) s._regionSweep(day);
+}
 
-  // flights list (capped): seeding records first, then the largest other moves, each by count (earlier first on ties)
-  const byCount = (a, b) => (b.count - a.count);
-  const fl = seededRecs.slice().sort(byCount).slice(0, cap); // stable sort: ties keep their order
+// flights list (capped): seeding records first, then the largest other moves, each by count (earlier first on ties)
+function byCount(a, b) { return b.count - a.count; }
+function stepFlightList(s, day) {
+  const cap = K.FLIGHTS_PER_DAY_CAP;
+  const fl = s._seeded.slice().sort(byCount).slice(0, cap); // stable sort: ties keep their order
+  const hSize = s._hSize;
   if (fl.length < cap && hSize > 0) {
-    const slots = Array.from(hp.subarray(0, hSize)).sort((a, b) => (hCount[b] - hCount[a]) || (hOrd[a] - hOrd[b]));
-    for (const sl of slots) {
+    const hp = s._hp, hCount = s._hCount, hOrd = s._hOrd;
+    // the heap's slots by count, descending, earlier moves first on ties (a strict total order: any sort gives v6's
+    // order); an insertion sort into a scratch copy
+    const slots = s._hSort;
+    for (let k = 0; k < hSize; k++) {
+      const v = hp[k], cv = hCount[v], ov = hOrd[v];
+      let m = k;
+      while (m > 0) { const u = slots[m - 1]; if (hCount[u] > cv || (hCount[u] === cv && hOrd[u] < ov)) break; slots[m] = u; m--; }
+      slots[m] = v;
+    }
+    for (let k = 0; k < hSize; k++) {
+      const sl = slots[k];
       if (fl.length >= cap) break;
-      fl.push(makeRec(hFrom[sl], hTo[sl], hMode[sl], hEdge[sl], hCount[sl], hZ[sl], hC[sl], false, this._hFR[sl], this._hTR[sl], this._hDG[sl]));
+      fl.push(makeRec(s, day, s._hFrom[sl], s._hTo[sl], s._hMode[sl], s._hEdge[sl], hCount[sl], s._hZ[sl], s._hC[sl], false, s._hFR[sl], s._hTR[sl], s._hDG[sl]));
     }
   }
-  this.flights = fl;
-  this._ring[day % 7] = {day, list: fl};
+  s.flights = fl;
+  s._ring[day % 7] = {day, list: fl};
+}
 
-  // 7. bookkeeping
-  const sums = this._writeRow();
-  const zom = sums.zombies;
-  while (this._milestones < MILESTONES.length && zom >= MILESTONES[this._milestones][0]) {
-    const [thr, label] = MILESTONES[this._milestones++];
-    this._emit("milestone", -1, `World zombie count passes ${label}`, 60, {threshold: thr});
-  }
-  if (!this._hidingSent && sums.hidden >= 1e8) {
-    this._hidingSent = 1;
-    this._emit("hiding", -1, "100 million people are hiding from the dead", 60, {threshold: 1e8});
-  }
-  if (!this._crossover && zom + sums.dead > sums.humans) {
-    this._crossover = true;
-    this._emit("crossover", -1, "The dead now outnumber the living", 100, {});
-  }
-  if (zom > this._zPeak) { this._zPeak = zom; this._zPeakDay = day; }
-  let type = null;
-  if (sums.mass === 0) type = "contained";
-  // The world-falls rule counts the countries that are not point countries (SPEC §11.5.8): 88 of the 175 mapped ones.
-  else if (sums.humans < K.WORLD_FELL_HUMANS * w.W0 || sums.fallenRule >= K.WORLD_FELL_COUNTRIES * w.ruleCount) type = "fell";
-  else if (day >= P.maxDays) type = "survived";
-  if (!P.runOn) {
-    if (type) this._finish(type, sums);
-  } else {
-    // Hidden test hook (SPEC §10.2.5): record the outcome, keep running, finish on maxDays with the recorded type.
-    if (type && !this.endedAt) this.endedAt = {type, day};
-    if (day >= P.maxDays) this._finish(this.endedAt ? this.endedAt.type : "survived", sums);
-  }
-  return true;
-};
-
-// Region stamps and events (package 4, SPEC §12.3.11), after the national status sweep, regions in index order:
+// Region stamps and events (package 4, SPEC §2.9), after the national status sweep, regions in index order:
 // rFirstDay (first day with outbreak mass, transit excluded) with rVia, the kind of arrival that brought it the most
 // that day; rOverDay (open people below REG_OVERRUN·pop0_r); rFallDay (below FALL_FRAC·pop0_r). regionReached is not
 // sent for a country's first region reached (its arrival or outbreak event covers it: the region reached with the most
@@ -3484,21 +3894,24 @@ Sim.prototype._writeRow = function () {
   let hum = 0, bit = 0, zom = 0, dead = 0, mass = 0, reached = 0, infected = 0, detected = 0, collapsed = 0, fallen = 0, cleared = 0;
   let hid = 0, open = 0, announced = 0, denying = 0, fallenRule = 0, reachedRule = 0;
   const H = this.hist, off = d * n, pt = w.point, ann = st.announceDay, flags = st.flags;
+  const firstDay = st.firstDay, detectDay = st.detectDay;
+  const HS = H ? H.S : null, HE = H ? H.E : null, HZ = H ? H.Z : null, HD = H ? H.D : null, Hst = H ? H.status : null;
+  const Hfl = H ? H.flags : null, HR = H ? H.R : null;
   for (let i = 0; i < n; i++) {
     const e = E1[i] + E2[i], M = e + Z[i] + C[i];
     hum += S[i] + e + R[i]; bit += e; zom += Z[i]; dead += C[i] + X[i]; mass += M;
     hid += R[i]; open += S[i] + e;
     const rule = !pt || pt[i] === 0;
-    if (st.firstDay[i] >= 0) { reached++; if (rule) reachedRule++; }
+    if (firstDay[i] >= 0) { reached++; if (rule) reachedRule++; }
     if (M > 0) infected++;
-    if (st.detectDay[i] >= 0) detected++;
+    if (detectDay[i] >= 0) detected++;
     if (ann[i] >= 0) announced++;
     if (flags[i] & DENYING) denying++;
     const s = status[i];
     if (s === COLLAPSED) collapsed++; else if (s === FALLEN) { fallen++; if (rule) fallenRule++; } else if (s === CLEARED) cleared++;
     if (H) {
-      H.S[off + i] = S[i]; H.E[off + i] = e; H.Z[off + i] = Z[i]; H.D[off + i] = C[i] + X[i];
-      H.status[off + i] = s; H.flags[off + i] = st.flags[i]; H.R[off + i] = R[i];
+      HS[off + i] = S[i]; HE[off + i] = e; HZ[off + i] = Z[i]; HD[off + i] = C[i] + X[i];
+      Hst[off + i] = s; Hfl[off + i] = flags[i]; HR[off + i] = R[i];
     }
   }
   const h = this.history;
@@ -3508,7 +3921,7 @@ Sim.prototype._writeRow = function () {
   h.collapsed[d] = collapsed; h.fallen[d] = fallen; h.cleared[d] = cleared;
   h.hidden[d] = hid;
   h.announced[d] = announced; h.denying[d] = denying; h.fallenRule[d] = fallenRule;
-  // package 4 (SPEC §12.3.12): regions stamped so far, zombies walking between regions, and the region history rows
+  // package 4 (SPEC §3.3): regions stamped so far, zombies walking between regions, and the region history rows
   let rReached = 0, rOver = 0, rFell = 0, walkers = 0;
   if (this._regOn) {
     const nR = w.nR;
@@ -3537,7 +3950,7 @@ Sim.prototype._finish = function (type, sums) {
     const fd = st.firstDay[i];
     if (fd < 0) { untouched++; continue; }
     if (st.status[i] === FALLEN && st.fallDay[i] >= 0) {
-      // fastest fall: countries of 1M+ people, like the holdout (SPEC §11.5.8)
+      // fastest fall: countries of 1M+ people, like the holdout (SPEC §2.10)
       const dd = st.fallDay[i] - fd;
       if (w.pop0[i] >= 1e6 && (!fastest || dd < fastest.days)) fastest = {key: w.countries[i].key, days: dd};
     } else if (i !== pz && w.pop0[i] >= 1e6 && (!holdout || fd < holdout.firstDay)) { // patient zero is never the holdout
@@ -3580,7 +3993,7 @@ Sim.prototype._finish = function (type, sums) {
   this._emit("outcome", -1, text, 100, {type});
 };
 
-// The last stand (package 4, SPEC §12.3.12): among split countries with at least one fallen region, the region of ≥ 1M
+// The last stand (package 4, SPEC §3.3): among split countries with at least one fallen region, the region of ≥ 1M
 // people that has not fallen with the highest open share now (ties: more people); null when there is none.
 Sim.prototype._lastStand = function () {
   if (!this._regOn) return null;
@@ -3601,7 +4014,7 @@ Sim.prototype._lastStand = function () {
   return best;
 };
 
-// Region history (package 4, SPEC §12.3.12): each region's zombies and open people on `day`, as views (null without
+// Region history (package 4, SPEC §3.3): each region's zombies and open people on `day`, as views (null without
 // history or regions); regionHistory(r) copies region r's rows for days 0 … today.
 Sim.prototype.regionView = function (day) {
   const H = this.hist;
@@ -3750,7 +4163,7 @@ Sim.prototype.explain = function (key) {
   const coll = s === COLLAPSED || (s === FALLEN && this._govDown[i] === 1), lock = s === LOCKDOWN;
   const resp = respOn ? Math.max(K.PREP_WEIGHT * r, ramp(st.detectDay[i], day)) : 0;
   const pi = 0.15 * g * resp + (lock ? 0.25 * g * ramp(st.lockDay[i], day) : 0);
-  // Behaviour (SPEC §10.3): the fear level, learning factor and cordon strength the latest step used (never
+  // Behaviour (SPEC §2.7.4): the fear level, learning factor and cordon strength the latest step used (never
   // recomputed from A or K, so explain() right after step() returns the rates that step used).
   const bh = this.behaviour, Fi = bh.F[i], fat = bh.fatigue[i], learn = bh.learn[i], cord = bh.cordon[i];
   const trust = K.TRUST_BASE + (1 - K.TRUST_BASE) * g;
@@ -3780,13 +4193,13 @@ Sim.prototype.explain = function (key) {
     const den = alpha * (Ho / Pd) * (1 - (1 - K.H_PERM) * pRean) + mu + capture;
     Rt = den > 0 ? num / den : 0;
   }
-  // Hiding (SPEC §10.2.8), from the current state.
+  // Hiding (SPEC §3.3), from the current state.
   const zp = Z / Pd;
   const drive = Math.min(1, Math.max(0, (zp - K.HIDE_Z_LO) / (K.HIDE_Z_HI - K.HIDE_Z_LO)));
   const B1 = 1 - Bc;
   const hiding = {hidden: Rh, share: Rh / p0, cap: w.hideCap[i] / p0, drive, inflow: K.HIDE_RATE * drive, breach: beta * K.HIDE_EPS * zp,
     comingOut: zp < K.HIDE_SAFE && Rh > 0, density: Pp > 0 ? Pd / Pp : 1};
-  // Package 4 (SPEC §12.3.12): in a split country the national sums mislead (the zombies sit in overrun regions, the
+  // Package 4 (SPEC §3.3): in a split country the national sums mislead (the zombies sit in overrun regions, the
   // open people elsewhere), so Rt is the zombie-weighted mean of the regions' Rt, the hiding rates are weighted by the
   // people they apply to (drive, inflow and density by open people, breach and coming out by hidden people), each
   // region 0's value when its weights are 0; T, the β factors, decay and the rest stay national.
@@ -3834,7 +4247,7 @@ Sim.prototype.explain = function (key) {
     hiding,
     fear: {awareness: bh.A[i], level: Fi / (fat * trust), fatigue: fat, trust, F: Fi, travel: 1 - K.FEAR_AIR * Fi},
     cordon: cord,
-    // Announcement (realism package 3, SPEC §11.3.7): plannedDay is -1 when none is pending; leak is today's leak
+    // Announcement (realism package 3, SPEC §3.3): plannedDay is -1 when none is pending; leak is today's leak
     // probability while denying, else 0.
     announce: {detectDay: st.detectDay[i], announceDay: st.announceDay[i], denying,
       plannedDay: this._annAt[i], leak: denying ? 1 - Math.exp(-K.LEAK_BASE * (1 + Math.log10(1 + Z))) : 0},
@@ -3858,7 +4271,7 @@ Sim.prototype.massError = function () {
   return Math.abs(sum - w.W0) / w.W0;
 };
 
-// Package 4 (SPEC §12.3.13): Σ |Σ regions (+ transit in Z) − the country's node| over the split countries' seven
+// Package 4 (SPEC §2.11): Σ |Σ regions (+ transit in Z) − the country's node| over the split countries' seven
 // compartments, / W0. 0 without regions.
 Sim.prototype.regionError = function () {
   if (!this._regOn) return 0;
@@ -3884,11 +4297,11 @@ Sim.prototype.clone = function () {
     else c[k] = v;
   }
   // the node arrays were copied above (top-level typed arrays); state's compartments and rstate are views of them
-  const st = {};
+  const st = stateSkeleton();
   for (const k of Object.keys(this.state)) st[k] = STATE_F64.includes(k) || k === "mode" ? null : this.state[k].slice();
   c.state = st;
   c._views();
-  c.history = {};
+  c.history = historySkeleton();
   for (const k of HIST_KEYS) c.history[k] = this.history[k].slice();
   if (this.hist) {
     c.hist = {};
@@ -3925,7 +4338,7 @@ function runHeadless(world, params, seed, patientZeroKey, opts) {
     regionsOverrun: rO, regionsFallen: rF};
 }
 
-// ---------------------------------------------------------------- scenario code (SPEC §3.6, §12.8)
+// ---------------------------------------------------------------- scenario code (SPEC §3.6)
 // FNV-1a, 32-bit, over a string's bytes (region ids are ASCII): the check characters of a Z3 code.
 function fnv1a32(str) {
   let h = 0x811c9dc5;

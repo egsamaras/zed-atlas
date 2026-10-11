@@ -1,4 +1,4 @@
-// tools/zdata.mjs: builds the ZDATA object (SPEC §4.1, §11.5.7) from the files in data/.
+// tools/zdata.mjs: builds the ZDATA object (SPEC §4.1) from the files in data/.
 // Usage as a module: `const zdata = await buildZData({root})`; `zdataHash(zdata)` is its sha256 without `builtAt`.
 // Usage as a script: `node tools/zdata.mjs [--json out.json]` prints a summary.
 //
@@ -6,7 +6,7 @@
 // `point: true` (small countries the 110m map does not draw) follow, sorted by key, with their centroid at their
 // capital; and `sea` lists the curated sea routes of data/sea.json with country keys. Without point rows and without
 // data/sea.json the countries are exactly those of version 3 and `sea` is empty.
-// ZDATA version 5 (package 4, SPEC §12.15): a new top-level `regions` block from data/regions.json (step 13), in engine
+// ZDATA version 5 (package 4, SPEC-HISTORY §12.15): a new top-level `regions` block from data/regions.json (step 13), in engine
 // order with indices into its own rows, `airports` and `sea`. Every version-4 field is unchanged. Without
 // data/regions.json the block is empty and the engine runs every country as one pool. A region row's 12th element is
 // its article flag (THE_REGION_IDS).
@@ -21,7 +21,7 @@ const UNINHABITED = ["010", "260"];
 const NUMERIC = ["pop", "areaKm2", "urbanPct", "gdpPcUsd", "milIndex", "healthIndex", "govIndex", "gunsPer100", "tempC", "airPaxM"];
 const R_EARTH = 6371;
 
-// International share of airport passengers (SPEC §2.8): the engine's daily international departures are
+// International share of airport passengers (SPEC §2.2.2): the engine's daily international departures are
 // D_i = 1e6 · airPaxM_i / 730 · intlShare_i. Where an open national statistic is known it sets intlShare (international
 // passengers / all passengers at the country's airports, arrivals plus departures, 2019); every other country keeps the
 // area formula 1/(1 + (areaKm2/1.5e6)^0.8). The table fixes the outliers the realism study found (Japan was modelled at
@@ -128,10 +128,10 @@ export const THE_REGION_IDS = Object.freeze([
   "ZAF-1189", // the Western and Eastern Cape
 ]);
 
-// Sea-route kinds (SPEC §11.4.1), the values of `kind` in data/sea.json and ZDATA `sea`.
+// Sea-route kinds (SPEC §4.4), the values of `kind` in data/sea.json and ZDATA `sea`.
 export const SEA_KINDS = Object.freeze(["ferry", "boat"]);
 
-// sha256 (hex) of JSON.stringify of a ZDATA object without `builtAt` (SPEC §11.5.7): the harness stores it with its
+// sha256 (hex) of JSON.stringify of a ZDATA object without `builtAt` (SPEC §4.1): the harness stores it with its
 // results and build.mjs compares it, so scores measured on other data are flagged as stale.
 export function zdataHash(zdata) {
   const { builtAt, ...rest } = zdata || {};
@@ -139,10 +139,10 @@ export function zdataHash(zdata) {
   return createHash("sha256").update(JSON.stringify(rest)).digest("hex");
 }
 
-// Land border openness classes (SPEC §10.4.2), the values of `cls` in data/borders.json and ZDATA `borders`.
+// Land border openness classes (SPEC §4.4), the values of `cls` in data/borders.json and ZDATA `borders`.
 export const BORDER_CLASSES = Object.freeze(["open", "normal", "restricted", "closed"]);
 
-// SPEC §10.4.3: once any ZDATA border pair carries a class, the pairs of class "closed" must be exactly the closed
+// SPEC §4.1: once any ZDATA border pair carries a class, the pairs of class "closed" must be exactly the closed
 // list (`closedBorders`, which carries the multipliers); throws otherwise. Pairs are ZDATA rows ({a, b} keys).
 export function checkClosedClass(borders, closedBorders) {
   if (!borders.some((b) => b.cls != null)) return;
@@ -273,7 +273,7 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
   });
   const missing = keys.filter((k) => !rowByKey.has(k));
   if (missing.length) throw new Error(`zdata: no country row for geometry key(s) ${missing.join(", ")}`);
-  // Point countries (SPEC §11.5.7): rows with `point: true` and no geometry follow the geometries, sorted by key.
+  // Point countries (SPEC §4.1): rows with `point: true` and no geometry follow the geometries, sorted by key.
   const nGeo = geoms.length, pointKeys = [];
   for (const [k, r] of rowByKey) {
     if (keyToIndex.has(k)) {
@@ -390,7 +390,7 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
     })
     .map((a, order) => ({ a, order }))
     .sort((x, y) => (y.a.paxM - x.a.paxM) || (x.order - y.order))
-    // `src` (package 3: the provenance of a row's passenger count) stays in data/airports.json (SPEC §11.15).
+    // `src` (package 3: the provenance of a row's passenger count) stays in data/airports.json (SPEC-HISTORY §11.15).
     .map(({ a }) => { const { src, ...r } = a; void src; return { ...r, country: keyToIndex.get(a.key), virtual: false }; });
   const aptsOf = keys.map(() => []);
   airports.forEach((a, k) => aptsOf[a.country].push(k));
@@ -405,7 +405,7 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
   });
 
   // 8. Air network: none at build time. ZSim.createWorld builds the dense gravity network from the airports and the
-  // countries' airPaxM / intlShare (SPEC §2.8), which keeps about 360 KB of edges out of the page.
+  // countries' airPaxM / intlShare (SPEC §2.2.2), which keeps about 360 KB of edges out of the page.
 
   // 9. climate: 12 monthly mean temperatures per country (data/climate.json, population-weighted 1991-2020 normals).
   // A country without them keeps the engine's annual tempC + latitude cosine.
@@ -431,7 +431,7 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
 
   // 10. land borders (data/borders.json): population near each side of each land border, and closed borders.
   // Pairs are stored with country keys; pairs that are not land neighbours here (overseas cuts, links) are dropped.
-  // Realism package 2 (SPEC §10.4.3): each pair also carries, when the source pair has them, its openness class
+  // Realism package 2 (SPEC §4.1): each pair also carries, when the source pair has them, its openness class
   // (`cls`), shared border length (`lenKm`), terrain factor (`terrain`) and BTS crossing volume (`vol`, persons/day).
   // A file without them still builds (the engine then falls back to package 1). `elev80`, `bloc` and `volSrc` stay in
   // data/borders.json only.
@@ -496,7 +496,7 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
     return c;
   });
 
-  // 11. sea routes (data/sea.json, SPEC §11.4.1): rows with country keys, a before b by index, sorted; vol[0] is the
+  // 11. sea routes (data/sea.json, SPEC §4.1): rows with country keys, a before b by index, sorted; vol[0] is the
   // a -> b direction and vol[1] b -> a: a number (documented persons a day), null (documented, the engine's flat
   // stand-in) or 0 (not documented). Ports swap with a and b when the index order differs from the iso3 order.
   const sea = [];
@@ -539,7 +539,7 @@ export async function buildZData({ root = process.cwd(), quiet = false } = {}) {
     sea.sort((x, y) => (keyToIndex.get(x.a) - keyToIndex.get(y.a)) || (keyToIndex.get(x.b) - keyToIndex.get(y.b)));
   } else log("zdata: data/sea.json missing; no sea routes");
 
-  // 13. regions (package 4, SPEC §12.2.5 -> §12.15): data/regions.json rows {id, iso3, name, units, pop, areaKm2,
+  // 13. regions (package 4, SPEC §4.4 -> SPEC-HISTORY §12.15): data/regions.json rows {id, iso3, name, units, pop, areaKm2,
   // urbanPct, lat, lon, capital, airports (IATA), tMonthly, ports ("A-B" route keys)} become rows
   // [countryKey, id, name, pop, areaKm2, urbanPct, lon, lat, capital0or1, [airport indices], [12 tMonthly]] in engine
   // order (country index, then people descending, then id); adj [ra, rb, kmCentroid, bandA, bandB, kind] with ra < rb;

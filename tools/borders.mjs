@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tools/borders.mjs: builds data/borders.json, the land-border data behind the engine's land coupling (SPEC §2.8, §10.4),
+// tools/borders.mjs: builds data/borders.json, the land-border data behind the engine's land coupling (SPEC §2.8.4, §2.2.3),
 // and data/reference/bts-border-crossings.json, the BTS totals the realism harness and the tests check against.
 //
 // Usage: node tools/borders.mjs [--check]
@@ -18,7 +18,7 @@
 //     curl -G https://data.bts.gov/resource/keg4-3bc2.json --data-urlencode '$select=border,measure,sum(value)' \
 //       --data-urlencode "\$where=date between 'Y-01-01T00:00:00' and 'Y-12-31T23:59:59'" --data-urlencode '$group=border,measure'
 //
-// Fields of each pairs[] row (SPEC §10.4.2), with source and licence:
+// Fields of each pairs[] row (SPEC §4.4), with source and licence:
 //   popA, popB  people in GeoNames cities (15,000+) within 50 km of the shared border, on side a and side b (GeoNames,
 //               CC BY 4.0). Every GeoNames city is assigned to the nearest sample of a border of its own country (arcs
 //               sampled every 0.1°) and counts towards that pair's side when it lies within 50 km. A side with no such
@@ -36,7 +36,7 @@
 //   terrain     TERRAIN_OVERRIDES[pair] ?? max(0.2, exp(−max(0, elev80 − 1500)/2000)), 2 decimals.
 //   vol, volSrc measured inbound persons per day, data pairs only (VOLUMES; BTS, public domain).
 //
-// Small countries (realism package 3, SPEC §11.5.4). The 27 small countries drawn as dots (data/countries.json rows with
+// Small countries (realism package 3, SPEC §4.4). The 27 small countries drawn as dots (data/countries.json rows with
 // `point: true`) have no 110m shape, so their land pairs come from the rows' `landBorders` (not from buildZData, whose
 // polygon pairs are used for every other pair) and get the point rule instead of the arc rule:
 //   popA/popB   the point side: every GeoNames place (15,000+) of the point country, at any distance (none of these
@@ -144,7 +144,7 @@ export const TERRAIN_OVERRIDES = Object.freeze([
   ["COL", "PAN", 0.2, "Darién Gap: roadless rainforest, no road crossing"],
 ]);
 
-// [a, b, lenKm, source]: the land borders of the small countries drawn as dots (SPEC §11.5.4), which the 110m map cannot
+// [a, b, lenKm, source]: the land borders of the small countries drawn as dots (SPEC §4.4), which the 110m map cannot
 // measure. Every pair here must be a `landBorders` pair of data/countries.json, and every such pair must be here.
 const FACTBOOK = "CIA World Factbook, Land boundaries (public domain)";
 export const POINT_BORDERS = Object.freeze([
@@ -175,7 +175,7 @@ const BTS = Object.freeze({
   measures: ["Personal Vehicle Passengers", "Bus Passengers", "Pedestrians", "Train Passengers"],
   unit: "inbound persons per calendar year",
   borders: { MEX: "US-Mexico Border", CAN: "US-Canada Border" },
-  design2024: { MEX: 182851245, CAN: 46398443 }, // the totals SPEC §10.4.1 was designed with
+  design2024: { MEX: 182851245, CAN: 46398443 }, // the totals SPEC §4.3 was designed with
 });
 const VOLUME_SOURCES = Object.freeze({
   bts2024: { year: "2024", pairs: { "CAN-USA": "CAN", "MEX-USA": "MEX" } },
@@ -191,7 +191,7 @@ const sortPair = (a, b) => (a < b ? [a, b] : [b, a]);
 const byPair = (x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : x.b < y.b ? -1 : x.b > y.b ? 1 : 0);
 const leap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 
-// The BTS reference object (schema: SPEC §10.12, B -> H), built from the raw query responses when they are in the
+// The BTS reference object (schema: SPEC-HISTORY §10.12, B -> H), built from the raw query responses when they are in the
 // repo, else read back from the reference file; null when neither exists.
 function btsReference(root) {
   const rawPath = join(root, BTS_RAW), refPath = join(root, BTS_REF);

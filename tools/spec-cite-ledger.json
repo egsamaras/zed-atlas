@@ -1,0 +1,5199 @@
+{
+ "about": "Citations rewritten by tools/spec-cite.mjs --write (SPEC §7.8.1): file, line, the old section number, the text it replaced, the new citation (without a SPEC prefix) and its kind (\", chosen\" when the author chose it by reading the text). tools/spec-check.mjs item 8 checks each entry against Appendix C and the file.",
+ "total": {
+  "keep": 126,
+  "rewrite": 292,
+  "history": 71,
+  "manual": 291,
+  "unknown": 0,
+  "chosen": 315
+ },
+ "perFile": {
+  "src/app.js": {
+   "keep": 3,
+   "rewrite": 13,
+   "history": 1,
+   "manual": 32,
+   "unknown": 0,
+   "chosen": 32
+  },
+  "src/sim.js": {
+   "keep": 39,
+   "rewrite": 110,
+   "history": 13,
+   "manual": 64,
+   "unknown": 0,
+   "chosen": 70
+  },
+  "src/styles.css": {
+   "keep": 1,
+   "rewrite": 0,
+   "history": 0,
+   "manual": 2,
+   "unknown": 0,
+   "chosen": 2
+  },
+  "build.mjs": {
+   "keep": 1,
+   "rewrite": 7,
+   "history": 2,
+   "manual": 3,
+   "unknown": 0,
+   "chosen": 3
+  },
+  "tools/bench.mjs": {
+   "keep": 1,
+   "rewrite": 5,
+   "history": 0,
+   "manual": 0,
+   "unknown": 0,
+   "chosen": 0
+  },
+  "tools/borders.mjs": {
+   "keep": 0,
+   "rewrite": 4,
+   "history": 1,
+   "manual": 3,
+   "unknown": 0,
+   "chosen": 4
+  },
+  "tools/calibrate.mjs": {
+   "keep": 9,
+   "rewrite": 2,
+   "history": 1,
+   "manual": 2,
+   "unknown": 0,
+   "chosen": 2
+  },
+  "tools/check-data.mjs": {
+   "keep": 0,
+   "rewrite": 1,
+   "history": 0,
+   "manual": 3,
+   "unknown": 0,
+   "chosen": 3
+  },
+  "tools/heldout-guard.mjs": {
+   "keep": 0,
+   "rewrite": 0,
+   "history": 0,
+   "manual": 2,
+   "unknown": 0,
+   "chosen": 2
+  },
+  "tools/heldout-refs.mjs": {
+   "keep": 0,
+   "rewrite": 9,
+   "history": 6,
+   "manual": 7,
+   "unknown": 0,
+   "chosen": 17
+  },
+  "tools/identity.mjs": {
+   "keep": 4,
+   "rewrite": 7,
+   "history": 1,
+   "manual": 1,
+   "unknown": 0,
+   "chosen": 1
+  },
+  "tools/pick-demo.mjs": {
+   "keep": 5,
+   "rewrite": 1,
+   "history": 0,
+   "manual": 2,
+   "unknown": 0,
+   "chosen": 2
+  },
+  "tools/realism.mjs": {
+   "keep": 12,
+   "rewrite": 52,
+   "history": 13,
+   "manual": 47,
+   "unknown": 0,
+   "chosen": 51
+  },
+  "tools/smoke.mjs": {
+   "keep": 0,
+   "rewrite": 9,
+   "history": 2,
+   "manual": 9,
+   "unknown": 0,
+   "chosen": 9
+  },
+  "tools/spec-check.mjs": {
+   "keep": 6,
+   "rewrite": 1,
+   "history": 0,
+   "manual": 13,
+   "unknown": 0,
+   "chosen": 14
+  },
+  "tools/spec-cite.mjs": {
+   "keep": 5,
+   "rewrite": 0,
+   "history": 0,
+   "manual": 4,
+   "unknown": 0,
+   "chosen": 4
+  },
+  "tools/zdata.mjs": {
+   "keep": 0,
+   "rewrite": 3,
+   "history": 3,
+   "manual": 11,
+   "unknown": 0,
+   "chosen": 11
+  },
+  "tools/regions/build.mjs": {
+   "keep": 0,
+   "rewrite": 8,
+   "history": 0,
+   "manual": 4,
+   "unknown": 0,
+   "chosen": 4
+  },
+  "tools/climate/build.mjs": {
+   "keep": 0,
+   "rewrite": 1,
+   "history": 0,
+   "manual": 0,
+   "unknown": 0,
+   "chosen": 0
+  },
+  "test/borders.test.mjs": {
+   "keep": 0,
+   "rewrite": 2,
+   "history": 0,
+   "manual": 3,
+   "unknown": 0,
+   "chosen": 3
+  },
+  "test/build.test.mjs": {
+   "keep": 1,
+   "rewrite": 4,
+   "history": 2,
+   "manual": 9,
+   "unknown": 0,
+   "chosen": 9
+  },
+  "test/data.test.mjs": {
+   "keep": 0,
+   "rewrite": 2,
+   "history": 0,
+   "manual": 7,
+   "unknown": 0,
+   "chosen": 8
+  },
+  "test/identity.test.mjs": {
+   "keep": 0,
+   "rewrite": 4,
+   "history": 0,
+   "manual": 0,
+   "unknown": 0,
+   "chosen": 0
+  },
+  "test/p3-fixture.mjs": {
+   "keep": 0,
+   "rewrite": 1,
+   "history": 1,
+   "manual": 1,
+   "unknown": 0,
+   "chosen": 1
+  },
+  "test/p4-fixture.mjs": {
+   "keep": 0,
+   "rewrite": 0,
+   "history": 0,
+   "manual": 2,
+   "unknown": 0,
+   "chosen": 2
+  },
+  "test/realism.test.mjs": {
+   "keep": 0,
+   "rewrite": 11,
+   "history": 15,
+   "manual": 13,
+   "unknown": 0,
+   "chosen": 13
+  },
+  "test/regions.test.mjs": {
+   "keep": 0,
+   "rewrite": 2,
+   "history": 0,
+   "manual": 3,
+   "unknown": 0,
+   "chosen": 3
+  },
+  "test/sim-regions.test.mjs": {
+   "keep": 2,
+   "rewrite": 7,
+   "history": 0,
+   "manual": 6,
+   "unknown": 0,
+   "chosen": 7
+  },
+  "test/sim.test.mjs": {
+   "keep": 8,
+   "rewrite": 7,
+   "history": 1,
+   "manual": 10,
+   "unknown": 0,
+   "chosen": 10
+  },
+  "test/spec.test.mjs": {
+   "keep": 0,
+   "rewrite": 0,
+   "history": 0,
+   "manual": 2,
+   "unknown": 0,
+   "chosen": 2
+  },
+  "test/tail.test.mjs": {
+   "keep": 0,
+   "rewrite": 1,
+   "history": 0,
+   "manual": 2,
+   "unknown": 0,
+   "chosen": 2
+  },
+  "test/zdata.test.mjs": {
+   "keep": 0,
+   "rewrite": 1,
+   "history": 1,
+   "manual": 6,
+   "unknown": 0,
+   "chosen": 6
+  },
+  "README.md": {
+   "keep": 29,
+   "rewrite": 17,
+   "history": 8,
+   "manual": 18,
+   "unknown": 0,
+   "chosen": 18
+  }
+ },
+ "entries": [
+  {
+   "file": "build.mjs",
+   "line": 10,
+   "old": "11.10.2",
+   "from": "SPEC §11.10.2",
+   "new": "§5.8",
+   "kind": "rewrite"
+  },
+  {
+   "file": "build.mjs",
+   "line": 14,
+   "old": "12.15",
+   "from": "§12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "build.mjs",
+   "line": 14,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.8",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "build.mjs",
+   "line": 16,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§4.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "build.mjs",
+   "line": 32,
+   "old": "11.10.2",
+   "from": "SPEC §11.10.2",
+   "new": "§5.8",
+   "kind": "rewrite"
+  },
+  {
+   "file": "build.mjs",
+   "line": 43,
+   "old": "12.15",
+   "from": "SPEC §12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "build.mjs",
+   "line": 53,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "build.mjs",
+   "line": 115,
+   "old": "11.10.2",
+   "from": "SPEC §11.10.2",
+   "new": "§5.8",
+   "kind": "rewrite"
+  },
+  {
+   "file": "build.mjs",
+   "line": 131,
+   "old": "12.6",
+   "from": "SPEC §12.6",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "build.mjs",
+   "line": 157,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "build.mjs",
+   "line": 172,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§4.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "build.mjs",
+   "line": 239,
+   "old": "11.10.2",
+   "from": "SPEC §11.10.2",
+   "new": "§5.8",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 44,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 46,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 82,
+   "old": "11.0",
+   "from": "SPEC §11.0",
+   "new": "SPEC-HISTORY §11.0",
+   "kind": "history"
+  },
+  {
+   "file": "README.md",
+   "line": 84,
+   "old": "12.6.5",
+   "from": "SPEC §12.6.5",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 90,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 92,
+   "old": "11.15",
+   "from": "SPEC §11.15",
+   "new": "SPEC-HISTORY §11.15",
+   "kind": "history"
+  },
+  {
+   "file": "README.md",
+   "line": 96,
+   "old": "11.2.5",
+   "from": "SPEC §11.2.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 103,
+   "old": "12.5.1",
+   "from": "SPEC §12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 105,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 111,
+   "old": "12.5.6",
+   "from": "SPEC §12.5.6",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 150,
+   "old": "12.2.1",
+   "from": "SPEC §12.2.1",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 168,
+   "old": "12.5",
+   "from": "SPEC §12.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 179,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 232,
+   "old": "12",
+   "from": "SPEC §12",
+   "new": "SPEC-HISTORY §12",
+   "kind": "history"
+  },
+  {
+   "file": "README.md",
+   "line": 238,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "SPEC-HISTORY §12.17",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 275,
+   "old": "12.6.7",
+   "from": "SPEC §12.6.7",
+   "new": "SPEC-HISTORY §12.6.7",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 276,
+   "old": "12.6.7",
+   "from": "SPEC §12.6.7",
+   "new": "SPEC-HISTORY §12.6.7",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 280,
+   "old": "12.6.4",
+   "from": "SPEC §12.6.4",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 285,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "SPEC-HISTORY §12.17",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 297,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 301,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "SPEC-HISTORY §12.17",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 306,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 309,
+   "old": "12.18",
+   "from": "SPEC §12.18",
+   "new": "Appendix A14",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 315,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "SPEC-HISTORY §12.17",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 317,
+   "old": "12.16",
+   "from": "SPEC §12.16",
+   "new": "SPEC-HISTORY §12.16",
+   "kind": "history"
+  },
+  {
+   "file": "README.md",
+   "line": 323,
+   "old": "12.12",
+   "from": "SPEC §12.12",
+   "new": "Appendix B",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 345,
+   "old": "11",
+   "from": "SPEC §11",
+   "new": "SPEC-HISTORY §11",
+   "kind": "history"
+  },
+  {
+   "file": "README.md",
+   "line": 386,
+   "old": "11",
+   "from": "SPEC §11",
+   "new": "SPEC-HISTORY §11",
+   "kind": "history"
+  },
+  {
+   "file": "README.md",
+   "line": 401,
+   "old": "10",
+   "from": "SPEC §10",
+   "new": "SPEC-HISTORY §10",
+   "kind": "history"
+  },
+  {
+   "file": "README.md",
+   "line": 435,
+   "old": "10.3.6",
+   "from": "SPEC §10.3.6",
+   "new": "§2.7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 435,
+   "old": "10.12",
+   "from": "SPEC §10.12",
+   "new": "SPEC-HISTORY §10.12",
+   "kind": "history"
+  },
+  {
+   "file": "README.md",
+   "line": 437,
+   "old": "11.12",
+   "from": "SPEC §11.12",
+   "new": "Appendix A9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 437,
+   "old": "10.8.4",
+   "from": "SPEC §10.8.4",
+   "new": "SPEC-HISTORY §10.8.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 444,
+   "old": "10.8.4",
+   "from": "SPEC §10.8.4",
+   "new": "Appendix B",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 446,
+   "old": "10.8.4",
+   "from": "SPEC §10.8.4",
+   "new": "Appendix B",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 452,
+   "old": "9",
+   "from": "§9",
+   "new": "SPEC-HISTORY §9",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 452,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.2.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 484,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 514,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 514,
+   "old": "11.10",
+   "from": "SPEC §11.10",
+   "new": "§5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 514,
+   "old": "10.9",
+   "from": "SPEC §10.9",
+   "new": "§5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 578,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "README.md",
+   "line": 582,
+   "old": "12.9",
+   "from": "SPEC §12.9",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 187,
+   "old": "11.10",
+   "from": "SPEC §11.10",
+   "new": "§5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 227,
+   "old": "10.9",
+   "from": "SPEC §10.9",
+   "new": "§5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 232,
+   "old": "11.10.1",
+   "from": "SPEC §11.10.1",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 239,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 247,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 268,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 276,
+   "old": "10.3.7",
+   "from": "SPEC §10.3.7",
+   "new": "§2.7.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 320,
+   "old": "11.10.1",
+   "from": "SPEC §11.10.1",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 355,
+   "old": "12",
+   "from": "SPEC §12",
+   "new": "SPEC-HISTORY §12",
+   "kind": "history"
+  },
+  {
+   "file": "src/app.js",
+   "line": 359,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 366,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "Appendix A3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 412,
+   "old": "10.9",
+   "from": "SPEC §10.9",
+   "new": "§5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 536,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 541,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 543,
+   "old": "11.10.1",
+   "from": "SPEC §11.10.1",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 604,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 857,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "Appendix A4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 874,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 1099,
+   "old": "12.7",
+   "from": "§12.7",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 1099,
+   "old": "11.10.1",
+   "from": "SPEC §11.10.1",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 1261,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 1267,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 1295,
+   "old": "11.10.1",
+   "from": "SPEC §11.10.1",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 1941,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 1996,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 2660,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 2998,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 3347,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 3719,
+   "old": "10.9",
+   "from": "SPEC §10.9",
+   "new": "§5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 3804,
+   "old": "10.9",
+   "from": "SPEC §10.9",
+   "new": "§5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 4024,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 4178,
+   "old": "12.8",
+   "from": "SPEC §12.8",
+   "new": "§3.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 4371,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 4495,
+   "old": "13.4.6",
+   "from": "SPEC §13.4.6",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 4503,
+   "old": "12.9",
+   "from": "§12.9",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 4503,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5150,
+   "old": "11.10.2",
+   "from": "SPEC §11.10.2",
+   "new": "§5.8",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5265,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5283,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§5.8",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5352,
+   "old": "13.2.2",
+   "from": "SPEC §13.2.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5387,
+   "old": "12.2.1",
+   "from": "SPEC §12.2.1",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5410,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.8",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5437,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "Appendix A3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5448,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "Appendix A3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5488,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/app.js",
+   "line": 5869,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3,
+   "old": "13.4",
+   "from": "SPEC §13.4",
+   "new": "Appendix A18",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 4,
+   "old": "13.4.1",
+   "from": "SPEC §13.4.1",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 18,
+   "old": "12",
+   "from": "SPEC §12",
+   "new": "SPEC-HISTORY §12",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 20,
+   "old": "12.3.2",
+   "from": "SPEC §12.3.2",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 21,
+   "old": "12.3.1",
+   "from": "§12.3.1",
+   "new": "§2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 26,
+   "old": "12.3.5",
+   "from": "§12.3.5",
+   "new": "§2.7.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 29,
+   "old": "12.3.6",
+   "from": "§12.3.6",
+   "new": "§2.8.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 33,
+   "old": "12.3.7",
+   "from": "§12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 39,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 40,
+   "old": "12.3.11",
+   "from": "§12.3.11",
+   "new": "§2.9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 42,
+   "old": "12.3.12",
+   "from": "§12.3.12",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 46,
+   "old": "12.3.10",
+   "from": "SPEC §12.3.10",
+   "new": "§3.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 63,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "Appendix A3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 64,
+   "old": "12.3.7",
+   "from": "SPEC §12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 78,
+   "old": "12",
+   "from": "SPEC §12",
+   "new": "SPEC-HISTORY §12",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 80,
+   "old": "12.3.1",
+   "from": "§12.3.1",
+   "new": "§2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 93,
+   "old": "12.6",
+   "from": "SPEC §12.6",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 109,
+   "old": "12.6.2",
+   "from": "SPEC §12.6.2",
+   "new": "SPEC-HISTORY §12.6.2",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 123,
+   "old": "12.6.4",
+   "from": "SPEC §12.6.4",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 130,
+   "old": "12.6.7",
+   "from": "SPEC §12.6.7",
+   "new": "SPEC-HISTORY §12.6.7",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 131,
+   "old": "12.17",
+   "from": "§12.17",
+   "new": "Appendix A5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 136,
+   "old": "12.6.1",
+   "from": "SPEC §12.6.1",
+   "new": "SPEC-HISTORY §12.6.1",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 157,
+   "old": "11",
+   "from": "SPEC §11",
+   "new": "SPEC-HISTORY §11",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 158,
+   "old": "11",
+   "from": "SPEC §11",
+   "new": "SPEC-HISTORY §11",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 159,
+   "old": "11.3",
+   "from": "§11.3",
+   "new": "§2.6.2",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 173,
+   "old": "11.4",
+   "from": "§11.4",
+   "new": "§2.2.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 179,
+   "old": "11.5",
+   "from": "§11.5",
+   "new": "§2.2.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 194,
+   "old": "11.9",
+   "from": "SPEC §11.9",
+   "new": "SPEC-HISTORY §11.9",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 194,
+   "old": "11.9.1",
+   "from": "SPEC §11.9.1",
+   "new": "SPEC-HISTORY §11.9.1",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 196,
+   "old": "11.9",
+   "from": "SPEC §11.9",
+   "new": "SPEC-HISTORY §11.9",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 202,
+   "old": "11.2.7",
+   "from": "SPEC §11.2.7",
+   "new": "SPEC-HISTORY §11.2.7",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 218,
+   "old": "11.9.4",
+   "from": "SPEC §11.9.4",
+   "new": "SPEC-HISTORY §11.9.4",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 225,
+   "old": "10",
+   "from": "SPEC §10",
+   "new": "SPEC-HISTORY §10",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 226,
+   "old": "10.8",
+   "from": "SPEC §10.8",
+   "new": "SPEC-HISTORY §10.8",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 227,
+   "old": "10.2",
+   "from": "§10.2",
+   "new": "§2.7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 234,
+   "old": "10.3",
+   "from": "§10.3",
+   "new": "§2.7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 242,
+   "old": "10.4",
+   "from": "§10.4",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 249,
+   "old": "10.8",
+   "from": "SPEC §10.8",
+   "new": "SPEC-HISTORY §10.8",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 250,
+   "old": "10.12",
+   "from": "SPEC §10.12",
+   "new": "SPEC-HISTORY §10.12",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 253,
+   "old": "10.3.6",
+   "from": "SPEC §10.3.6",
+   "new": "§2.7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 271,
+   "old": "10.8.3",
+   "from": "SPEC §10.8.3",
+   "new": "SPEC-HISTORY §10.8.3",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 281,
+   "old": "10.8.4",
+   "from": "SPEC §10.8.4",
+   "new": "Appendix A9",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 325,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 369,
+   "old": "7",
+   "from": "SPEC §7",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 404,
+   "old": "2.6",
+   "from": "SPEC §2.6",
+   "new": "§2.6.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 474,
+   "old": "11.3.2",
+   "from": "SPEC §11.3.2",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 476,
+   "old": "12.3.11",
+   "from": "SPEC §12.3.11",
+   "new": "§2.9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 494,
+   "old": "10.2.2",
+   "from": "§10.2.2",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 494,
+   "old": "10",
+   "from": "SPEC §10",
+   "new": "SPEC-HISTORY §10",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 503,
+   "old": "10.3.2",
+   "from": "§10.3.2",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 515,
+   "old": "10.4",
+   "from": "§10.4",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 518,
+   "old": "11.3.3",
+   "from": "§11.3.3",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 518,
+   "old": "11",
+   "from": "SPEC §11",
+   "new": "SPEC-HISTORY §11",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 524,
+   "old": "11.4.3",
+   "from": "§11.4.3",
+   "new": "§2.2.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 526,
+   "old": "11.7",
+   "from": "§11.7",
+   "new": "§3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 529,
+   "old": "12.6.2",
+   "from": "SPEC §12.6.2",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 529,
+   "old": "12.3.2",
+   "from": "SPEC §12.3.2",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 531,
+   "old": "12.6.2",
+   "from": "SPEC §12.6.2",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 558,
+   "old": "2.2",
+   "from": "SPEC §2.2",
+   "new": "§2.2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 580,
+   "old": "10.4",
+   "from": "SPEC §10.4",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 709,
+   "old": "10.2.5",
+   "from": "SPEC §10.2.5",
+   "new": "§2.10",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 711,
+   "old": "11.4",
+   "from": "§11.4",
+   "new": "§2.2.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 711,
+   "old": "11.3.8",
+   "from": "SPEC §11.3.8",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 715,
+   "old": "12.3.14",
+   "from": "SPEC §12.3.14",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 771,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.2.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 849,
+   "old": "12.3.7",
+   "from": "SPEC §12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 857,
+   "old": "12.15",
+   "from": "SPEC §12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 857,
+   "old": "12.3.3",
+   "from": "SPEC §12.3.3",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 862,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1067,
+   "old": "12.3.10",
+   "from": "SPEC §12.3.10",
+   "new": "§2.2.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1080,
+   "old": "12.3.7",
+   "from": "SPEC §12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1085,
+   "old": "2.8",
+   "from": "§2.8",
+   "new": "§2.2.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1223,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1256,
+   "old": "12.3.1",
+   "from": "§12.3.1",
+   "new": "§2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1274,
+   "old": "12.3.6",
+   "from": "SPEC §12.3.6",
+   "new": "§2.8.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1276,
+   "old": "2.8",
+   "from": "§2.8",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1323,
+   "old": "11.5.7",
+   "from": "SPEC §11.5.7",
+   "new": "§2.2.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1367,
+   "old": "2.2",
+   "from": "SPEC §2.2",
+   "new": "§2.2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1391,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.2.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1423,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.2.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1434,
+   "old": "10.4.3",
+   "from": "SPEC §10.4.3",
+   "new": "§4.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1460,
+   "old": "11.5.5",
+   "from": "SPEC §11.5.5",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1501,
+   "old": "10.4.4",
+   "from": "SPEC §10.4.4",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1549,
+   "old": "10.2.1",
+   "from": "SPEC §10.2.1",
+   "new": "§2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1553,
+   "old": "11.4.3",
+   "from": "SPEC §11.4.3",
+   "new": "§2.2.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1606,
+   "old": "12.3.3",
+   "from": "SPEC §12.3.3",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1630,
+   "old": "12.3.3",
+   "from": "SPEC §12.3.3",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1657,
+   "old": "12.3.12",
+   "from": "SPEC §12.3.12",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1661,
+   "old": "12.3.1",
+   "from": "SPEC §12.3.1",
+   "new": "§2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1673,
+   "old": "13.4.3",
+   "from": "SPEC §13.4.3",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1697,
+   "old": "12.3.1",
+   "from": "SPEC §12.3.1",
+   "new": "§2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1724,
+   "old": "12.3.12",
+   "from": "SPEC §12.3.12",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1728,
+   "old": "10.3.1",
+   "from": "SPEC §10.3.1",
+   "new": "§2.7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1736,
+   "old": "10.4.5",
+   "from": "SPEC §10.4.5",
+   "new": "§2.8.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1737,
+   "old": "11.4.3",
+   "from": "SPEC §11.4.3",
+   "new": "§2.8.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1739,
+   "old": "10.2.5",
+   "from": "SPEC §10.2.5",
+   "new": "§2.10",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1766,
+   "old": "10.6",
+   "from": "SPEC §10.6",
+   "new": "§3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1771,
+   "old": "11.3.2",
+   "from": "SPEC §11.3.2",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1776,
+   "old": "12.3.13",
+   "from": "§12.3.13",
+   "new": "§2.11",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1776,
+   "old": "12.3.11",
+   "from": "SPEC §12.3.11",
+   "new": "§2.9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1808,
+   "old": "12.3.1",
+   "from": "SPEC §12.3.1",
+   "new": "§2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1835,
+   "old": "12.3.7",
+   "from": "SPEC §12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1848,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1859,
+   "old": "13.4.3",
+   "from": "SPEC §13.4.3",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1894,
+   "old": "13.4.3",
+   "from": "SPEC §13.4.3",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 1943,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2027,
+   "old": "13.4.3",
+   "from": "SPEC §13.4.3",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2065,
+   "old": "13.4.3",
+   "from": "SPEC §13.4.3",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2086,
+   "old": "12.3.10",
+   "from": "SPEC §12.3.10",
+   "new": "§3.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2135,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2153,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2153,
+   "old": "12.3.1",
+   "from": "SPEC §12.3.1",
+   "new": "§2.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2178,
+   "old": "12.3.5",
+   "from": "§12.3.5",
+   "new": "§2.7.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2178,
+   "old": "10.2.4",
+   "from": "§10.2.4",
+   "new": "§2.7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2178,
+   "old": "10.2.3",
+   "from": "§10.2.3",
+   "new": "§2.7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2178,
+   "old": "2.7",
+   "from": "SPEC §2.7",
+   "new": "§2.7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2292,
+   "old": "13.4",
+   "from": "SPEC §13.4",
+   "new": "Appendix A18",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2309,
+   "old": "10.3.6",
+   "from": "§10.3.6",
+   "new": "§2.7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2309,
+   "old": "10.3.1",
+   "from": "SPEC §10.3.1",
+   "new": "§2.7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2311,
+   "old": "10.3.7",
+   "from": "SPEC §10.3.7",
+   "new": "§2.7.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2311,
+   "old": "2.6",
+   "from": "SPEC §2.6",
+   "new": "§2.6.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2313,
+   "old": "12.3.5",
+   "from": "§12.3.5",
+   "new": "§2.7.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2313,
+   "old": "10.2.3",
+   "from": "§10.2.3",
+   "new": "§2.7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2313,
+   "old": "2.7",
+   "from": "SPEC §2.7",
+   "new": "§2.7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2315,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2315,
+   "old": "12.3.6",
+   "from": "§12.3.6",
+   "new": "§2.8.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2315,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2341,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2347,
+   "old": "10.2.5",
+   "from": "SPEC §10.2.5",
+   "new": "§2.10",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2376,
+   "old": "10.3.6",
+   "from": "§10.3.6",
+   "new": "§2.7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2376,
+   "old": "10.3.1",
+   "from": "SPEC §10.3.1",
+   "new": "§2.7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2392,
+   "old": "10.3.7",
+   "from": "SPEC §10.3.7",
+   "new": "§2.7.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2392,
+   "old": "2.6",
+   "from": "SPEC §2.6",
+   "new": "§2.6.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2409,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2510,
+   "old": "10.3.7",
+   "from": "SPEC §10.3.7",
+   "new": "§2.7.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2512,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2522,
+   "old": "12.3.5",
+   "from": "§12.3.5",
+   "new": "§2.7.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2522,
+   "old": "10.2.3",
+   "from": "§10.2.3",
+   "new": "§2.7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2522,
+   "old": "2.7",
+   "from": "SPEC §2.7",
+   "new": "§2.7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2632,
+   "old": "12.3.7",
+   "from": "SPEC §12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2712,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2722,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2819,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2841,
+   "old": "10.3.5",
+   "from": "SPEC §10.3.5",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2863,
+   "old": "12.3.7",
+   "from": "SPEC §12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2872,
+   "old": "12.3.6",
+   "from": "SPEC §12.3.6",
+   "new": "§2.8.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2874,
+   "old": "12.3.7",
+   "from": "§12.3.7",
+   "new": "§2.8.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2874,
+   "old": "11.4",
+   "from": "§11.4",
+   "new": "§2.8.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2874,
+   "old": "10.4",
+   "from": "§10.4",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2874,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2881,
+   "old": "12.3.6",
+   "from": "SPEC §12.3.6",
+   "new": "§2.8.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 2911,
+   "old": "12.3.6",
+   "from": "§12.3.6",
+   "new": "§2.8.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3017,
+   "old": "12.3.7",
+   "from": "§12.3.7",
+   "new": "§2.8.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3017,
+   "old": "11.4",
+   "from": "§11.4",
+   "new": "§2.8.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3017,
+   "old": "10.4",
+   "from": "§10.4",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3017,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3038,
+   "old": "12.3.7",
+   "from": "SPEC §12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3044,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3073,
+   "old": "10.3.7",
+   "from": "§10.3.7",
+   "new": "§2.7.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3073,
+   "old": "10.3.5",
+   "from": "SPEC §10.3.5",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3106,
+   "old": "13.4.3",
+   "from": "SPEC §13.4.3",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3372,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3436,
+   "old": "10.4.5",
+   "from": "SPEC §10.4.5",
+   "new": "§2.8.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3500,
+   "old": "11.4.3",
+   "from": "SPEC §11.4.3",
+   "new": "§2.8.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3554,
+   "old": "12.3.8",
+   "from": "§12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3657,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3667,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.8.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3698,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3737,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3748,
+   "old": "10.2.4",
+   "from": "SPEC §10.2.4",
+   "new": "§2.7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3750,
+   "old": "11.3.4",
+   "from": "SPEC §11.3.4",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3761,
+   "old": "10.2.7",
+   "from": "SPEC §10.2.7",
+   "new": "§2.9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3767,
+   "old": "10.3.8",
+   "from": "SPEC §10.3.8",
+   "new": "§2.9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3774,
+   "old": "10.3.8",
+   "from": "SPEC §10.3.8",
+   "new": "§2.9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3782,
+   "old": "12.3.11",
+   "from": "SPEC §12.3.11",
+   "new": "§2.9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3813,
+   "old": "12.3.11",
+   "from": "SPEC §12.3.11",
+   "new": "§2.9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3924,
+   "old": "12.3.12",
+   "from": "SPEC §12.3.12",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3953,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 3996,
+   "old": "12.3.12",
+   "from": "SPEC §12.3.12",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 4017,
+   "old": "12.3.12",
+   "from": "SPEC §12.3.12",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 4166,
+   "old": "10.3",
+   "from": "SPEC §10.3",
+   "new": "§2.7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 4196,
+   "old": "10.2.8",
+   "from": "SPEC §10.2.8",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 4202,
+   "old": "12.3.12",
+   "from": "SPEC §12.3.12",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 4250,
+   "old": "11.3.7",
+   "from": "SPEC §11.3.7",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 4274,
+   "old": "12.3.13",
+   "from": "SPEC §12.3.13",
+   "new": "§2.11",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/sim.js",
+   "line": 4341,
+   "old": "12.8",
+   "from": "§12.8",
+   "new": "§3.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "src/styles.css",
+   "line": 621,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "src/styles.css",
+   "line": 1724,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§5.8",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/borders.test.mjs",
+   "line": 1,
+   "old": "10.10",
+   "from": "SPEC §10.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/borders.test.mjs",
+   "line": 2,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/borders.test.mjs",
+   "line": 198,
+   "old": "11.5.5",
+   "from": "SPEC §11.5.5",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/borders.test.mjs",
+   "line": 223,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/borders.test.mjs",
+   "line": 242,
+   "old": "10.4.3",
+   "from": "SPEC §10.4.3",
+   "new": "§4.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 1,
+   "old": "7",
+   "from": "SPEC §7",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 69,
+   "old": "12.4",
+   "from": "SPEC §12.4",
+   "new": "§3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 75,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 102,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§4.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 112,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 154,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 188,
+   "old": "12.2.4",
+   "from": "SPEC §12.2.4",
+   "new": "§4.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 261,
+   "old": "10.9",
+   "from": "SPEC §10.9",
+   "new": "§5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 263,
+   "old": "12.15",
+   "from": "§12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 263,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 272,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 372,
+   "old": "11.10.2",
+   "from": "SPEC §11.10.2",
+   "new": "§5.8",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 411,
+   "old": "13.6.1",
+   "from": "§13.6.1",
+   "new": "SPEC-HISTORY §13.6.1",
+   "kind": "history"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 411,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§4.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/build.test.mjs",
+   "line": 452,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/data.test.mjs",
+   "line": 1,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/data.test.mjs",
+   "line": 39,
+   "old": "11.5.2",
+   "from": "SPEC §11.5.2",
+   "new": "§4.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/data.test.mjs",
+   "line": 79,
+   "old": "11.5.1",
+   "from": "SPEC §11.5.1",
+   "new": "§2.2.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/data.test.mjs",
+   "line": 92,
+   "old": "11.5.2",
+   "from": "SPEC §11.5.2",
+   "new": "SPEC-HISTORY §11.5.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/data.test.mjs",
+   "line": 111,
+   "old": "11.5.4",
+   "from": "SPEC §11.5.4",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/data.test.mjs",
+   "line": 212,
+   "old": "11.4.2",
+   "from": "SPEC §11.4.2",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/data.test.mjs",
+   "line": 254,
+   "old": "11.4.2",
+   "from": "SPEC §11.4.2",
+   "new": "§2.2.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/data.test.mjs",
+   "line": 296,
+   "old": "11.4.2",
+   "from": "SPEC §11.4.2",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/data.test.mjs",
+   "line": 312,
+   "old": "11.5.6",
+   "from": "SPEC §11.5.6",
+   "new": "SPEC-HISTORY §11.5.6",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "test/identity.test.mjs",
+   "line": 1,
+   "old": "13.4.2",
+   "from": "SPEC §13.4.2",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/identity.test.mjs",
+   "line": 2,
+   "old": "13.4.1",
+   "from": "§13.4.1",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/identity.test.mjs",
+   "line": 5,
+   "old": "13.4.2",
+   "from": "§13.4.2",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/identity.test.mjs",
+   "line": 15,
+   "old": "13.4.1",
+   "from": "SPEC §13.4.1",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/p3-fixture.mjs",
+   "line": 1,
+   "old": "11.0",
+   "from": "SPEC §11.0",
+   "new": "SPEC-HISTORY §11.0",
+   "kind": "history"
+  },
+  {
+   "file": "test/p3-fixture.mjs",
+   "line": 2,
+   "old": "11.5",
+   "from": "SPEC §11.5",
+   "new": "§2.2.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/p3-fixture.mjs",
+   "line": 58,
+   "old": "11.5.3",
+   "from": "SPEC §11.5.3",
+   "new": "§4.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/p4-fixture.mjs",
+   "line": 1,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/p4-fixture.mjs",
+   "line": 2,
+   "old": "12.2.5",
+   "from": "SPEC §12.2.5",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 2,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 3,
+   "old": "13.3.4",
+   "from": "SPEC §13.3.4",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 3,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 4,
+   "old": "13.6.1",
+   "from": "§13.6.1",
+   "new": "SPEC-HISTORY §13.6.1",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 4,
+   "old": "13.2.2",
+   "from": "§13.2.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 5,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 60,
+   "old": "10.12",
+   "from": "SPEC §10.12",
+   "new": "SPEC-HISTORY §10.12",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 198,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 208,
+   "old": "12.5.5",
+   "from": "SPEC §12.5.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 208,
+   "old": "12.15",
+   "from": "§12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 208,
+   "old": "12.5.5",
+   "from": "§12.5.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 208,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 212,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 266,
+   "old": "11.13",
+   "from": "SPEC §11.13",
+   "new": "SPEC-HISTORY §11.13",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 271,
+   "old": "12.11",
+   "from": "SPEC §12.11",
+   "new": "SPEC-HISTORY §12.11",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 280,
+   "old": "13.2.2",
+   "from": "SPEC §13.2.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 286,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 298,
+   "old": "13.3.4",
+   "from": "SPEC §13.3.4",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 301,
+   "old": "13.3",
+   "from": "SPEC §13.3",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 349,
+   "old": "12.6.6",
+   "from": "SPEC §12.6.6",
+   "new": "SPEC-HISTORY §12.6.6",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 356,
+   "old": "12.6.5",
+   "from": "SPEC §12.6.5",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 378,
+   "old": "12.11",
+   "from": "SPEC §12.11",
+   "new": "SPEC-HISTORY §12.11",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 380,
+   "old": "12.5.6",
+   "from": "SPEC §12.5.6",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 384,
+   "old": "12.11",
+   "from": "SPEC §12.11",
+   "new": "SPEC-HISTORY §12.11",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 387,
+   "old": "12.11",
+   "from": "SPEC §12.11",
+   "new": "SPEC-HISTORY §12.11",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 610,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 719,
+   "old": "12.0",
+   "from": "SPEC §12.0",
+   "new": "SPEC-HISTORY §12.0",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 742,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 748,
+   "old": "12.2.1",
+   "from": "SPEC §12.2.1",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 778,
+   "old": "12.11",
+   "from": "SPEC §12.11",
+   "new": "SPEC-HISTORY §12.11",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 811,
+   "old": "12.11",
+   "from": "SPEC §12.11",
+   "new": "SPEC-HISTORY §12.11",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 860,
+   "old": "13.6.1",
+   "from": "§13.6.1",
+   "new": "SPEC-HISTORY §13.6.1",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 860,
+   "old": "13.3",
+   "from": "§13.3",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 860,
+   "old": "13.2",
+   "from": "SPEC §13.2",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 861,
+   "old": "13.3.1",
+   "from": "SPEC §13.3.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 865,
+   "old": "13.2.2",
+   "from": "SPEC §13.2.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 980,
+   "old": "13.2.1",
+   "from": "SPEC §13.2.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 1033,
+   "old": "13.6.1",
+   "from": "SPEC §13.6.1",
+   "new": "SPEC-HISTORY §13.6.1",
+   "kind": "history"
+  },
+  {
+   "file": "test/realism.test.mjs",
+   "line": 1038,
+   "old": "13.6.2",
+   "from": "SPEC §13.6.2",
+   "new": "SPEC-HISTORY §13.6.2",
+   "kind": "history"
+  },
+  {
+   "file": "test/regions.test.mjs",
+   "line": 1,
+   "old": "12.10",
+   "from": "§12.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/regions.test.mjs",
+   "line": 1,
+   "old": "12.2.6",
+   "from": "SPEC §12.2.6",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/regions.test.mjs",
+   "line": 80,
+   "old": "12.2.1",
+   "from": "§12.2.1",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/regions.test.mjs",
+   "line": 152,
+   "old": "12.5.1",
+   "from": "§12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/regions.test.mjs",
+   "line": 261,
+   "old": "12.3.8",
+   "from": "SPEC §12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 1,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 34,
+   "old": "12.3.13",
+   "from": "§12.3.13",
+   "new": "§2.11",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 92,
+   "old": "12.6.2",
+   "from": "SPEC §12.6.2",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 92,
+   "old": "12.3.2",
+   "from": "SPEC §12.3.2",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 93,
+   "old": "12.6.7",
+   "from": "SPEC §12.6.7",
+   "new": "Appendix A5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 142,
+   "old": "12.3.10",
+   "from": "SPEC §12.3.10",
+   "new": "§2.2.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 188,
+   "old": "12.3.3",
+   "from": "§12.3.3",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 449,
+   "old": "12.3.7",
+   "from": "SPEC §12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 480,
+   "old": "12.3.7",
+   "from": "SPEC §12.3.7",
+   "new": "§2.8.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 741,
+   "old": "12.3.10",
+   "from": "SPEC §12.3.10",
+   "new": "§2.2.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 771,
+   "old": "12.12",
+   "from": "SPEC §12.12",
+   "new": "SPEC-HISTORY §12.12",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 938,
+   "old": "12.3.12",
+   "from": "§12.3.12",
+   "new": "§3.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim-regions.test.mjs",
+   "line": 1108,
+   "old": "12.9",
+   "from": "§12.9",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 1,
+   "old": "7",
+   "from": "SPEC §7",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 120,
+   "old": "12.3.10",
+   "from": "SPEC §12.3.10",
+   "new": "§2.2.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 155,
+   "old": "11.5",
+   "from": "SPEC §11.5",
+   "new": "§2.2.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 237,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 294,
+   "old": "12.6.7",
+   "from": "§12.6.7",
+   "new": "Appendix A2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 626,
+   "old": "12.9",
+   "from": "SPEC §12.9",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 627,
+   "old": "12.18",
+   "from": "SPEC §12.18",
+   "new": "§7.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 662,
+   "old": "12.6.4",
+   "from": "SPEC §12.6.4",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 676,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 1120,
+   "old": "10.10",
+   "from": "SPEC §10.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 1443,
+   "old": "12.3.8",
+   "from": "SPEC §12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 1473,
+   "old": "11.5.5",
+   "from": "SPEC §11.5.5",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 1508,
+   "old": "10.4.6",
+   "from": "SPEC §10.4.6",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 1711,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 1724,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 1744,
+   "old": "11.15",
+   "from": "SPEC §11.15",
+   "new": "SPEC-HISTORY §11.15",
+   "kind": "history"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 1803,
+   "old": "11.5.5",
+   "from": "SPEC §11.5.5",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/sim.test.mjs",
+   "line": 2412,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/tail.test.mjs",
+   "line": 1,
+   "old": "13.2.3",
+   "from": "SPEC §13.2.3",
+   "new": "§7.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/tail.test.mjs",
+   "line": 2,
+   "old": "13.2.1",
+   "from": "SPEC §13.2.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/tail.test.mjs",
+   "line": 22,
+   "old": "13.2",
+   "from": "SPEC §13.2",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/zdata.test.mjs",
+   "line": 1,
+   "old": "7",
+   "from": "SPEC §7",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/zdata.test.mjs",
+   "line": 343,
+   "old": "10.10",
+   "from": "§10.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/zdata.test.mjs",
+   "line": 343,
+   "old": "10.4.3",
+   "from": "SPEC §10.4.3",
+   "new": "§4.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "test/zdata.test.mjs",
+   "line": 414,
+   "old": "11.11",
+   "from": "§11.11",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/zdata.test.mjs",
+   "line": 414,
+   "old": "11.4.1",
+   "from": "§11.4.1",
+   "new": "§4.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/zdata.test.mjs",
+   "line": 414,
+   "old": "11.5.7",
+   "from": "SPEC §11.5.7",
+   "new": "§4.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/zdata.test.mjs",
+   "line": 526,
+   "old": "12.10",
+   "from": "§12.10",
+   "new": "§7.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "test/zdata.test.mjs",
+   "line": 526,
+   "old": "12.15",
+   "from": "SPEC §12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "tools/bench.mjs",
+   "line": 1,
+   "old": "13.4.6",
+   "from": "SPEC §13.4.6",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/bench.mjs",
+   "line": 21,
+   "old": "13.4.6",
+   "from": "§13.4.6",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/bench.mjs",
+   "line": 82,
+   "old": "13.4.6",
+   "from": "§13.4.6",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/bench.mjs",
+   "line": 255,
+   "old": "13.4.6",
+   "from": "§13.4.6",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/bench.mjs",
+   "line": 256,
+   "old": "13.4.6",
+   "from": "§13.4.6",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/borders.mjs",
+   "line": 2,
+   "old": "10.4",
+   "from": "§10.4",
+   "new": "§2.2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/borders.mjs",
+   "line": 2,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.8.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/borders.mjs",
+   "line": 21,
+   "old": "10.4.2",
+   "from": "SPEC §10.4.2",
+   "new": "§4.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/borders.mjs",
+   "line": 39,
+   "old": "11.5.4",
+   "from": "SPEC §11.5.4",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/borders.mjs",
+   "line": 147,
+   "old": "11.5.4",
+   "from": "SPEC §11.5.4",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/borders.mjs",
+   "line": 178,
+   "old": "10.4.1",
+   "from": "SPEC §10.4.1",
+   "new": "§4.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/borders.mjs",
+   "line": 194,
+   "old": "10.12",
+   "from": "SPEC §10.12",
+   "new": "SPEC-HISTORY §10.12",
+   "kind": "history"
+  },
+  {
+   "file": "tools/calibrate.mjs",
+   "line": 3,
+   "old": "11.15",
+   "from": "SPEC §11.15",
+   "new": "SPEC-HISTORY §11.15",
+   "kind": "history"
+  },
+  {
+   "file": "tools/calibrate.mjs",
+   "line": 4,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/calibrate.mjs",
+   "line": 5,
+   "old": "12.6.2",
+   "from": "SPEC §12.6.2",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/calibrate.mjs",
+   "line": 6,
+   "old": "13.2.2",
+   "from": "SPEC §13.2.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/calibrate.mjs",
+   "line": 84,
+   "old": "13.2.1",
+   "from": "SPEC §13.2.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/check-data.mjs",
+   "line": 4,
+   "old": "11.5",
+   "from": "SPEC §11.5",
+   "new": "§2.2.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/check-data.mjs",
+   "line": 63,
+   "old": "11.5.2",
+   "from": "SPEC §11.5.2",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/check-data.mjs",
+   "line": 298,
+   "old": "11.4.1",
+   "from": "SPEC §11.4.1",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/check-data.mjs",
+   "line": 324,
+   "old": "12.2",
+   "from": "SPEC §12.2",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/climate/build.mjs",
+   "line": 19,
+   "old": "11.5.6",
+   "from": "SPEC §11.5.6",
+   "new": "§4.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/heldout-guard.mjs",
+   "line": 1,
+   "old": "11.8",
+   "from": "§11.8",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/heldout-guard.mjs",
+   "line": 1,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/heldout-refs.mjs",
+   "line": 2,
+   "old": "11.2",
+   "from": "SPEC §11.2",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/heldout-refs.mjs",
+   "line": 7,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/heldout-refs.mjs",
+   "line": 11,
+   "old": "11.2.3",
+   "from": "SPEC §11.2.3",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/heldout-refs.mjs",
+   "line": 12,
+   "old": "11.2.6",
+   "from": "SPEC §11.2.6",
+   "new": "§4.3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/heldout-refs.mjs",
+   "line": 17,
+   "old": "11.2.7",
+   "from": "SPEC §11.2.7",
+   "new": "SPEC-HISTORY §11.2.7",
+   "kind": "history"
+  },
+  {
+   "file": "tools/heldout-refs.mjs",
+   "line": 34,
+   "old": "11.5.1",
+   "from": "SPEC §11.5.1",
+   "new": "§2.2.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/heldout-refs.mjs",
+   "line": 38,
+   "old": "11.2.7",
+   "from": "SPEC §11.2.7",
+   "new": "SPEC-HISTORY §11.2.7",
+   "kind": "history"
+  },
+  {
+   "file": "tools/heldout-refs.mjs",
+   "line": 320,
+   "old": "11.2.5",
+   "from": "SPEC §11.2.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/identity.mjs",
+   "line": 1,
+   "old": "13.4.2",
+   "from": "§13.4.2",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/identity.mjs",
+   "line": 1,
+   "old": "13.4.1",
+   "from": "SPEC §13.4.1",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/identity.mjs",
+   "line": 12,
+   "old": "13.4.1",
+   "from": "§13.4.1",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/identity.mjs",
+   "line": 18,
+   "old": "13.4.2",
+   "from": "§13.4.2",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/identity.mjs",
+   "line": 24,
+   "old": "13.6.2",
+   "from": "§13.6.2",
+   "new": "SPEC-HISTORY §13.6.2",
+   "kind": "history"
+  },
+  {
+   "file": "tools/identity.mjs",
+   "line": 61,
+   "old": "13.4.1",
+   "from": "§13.4.1",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/identity.mjs",
+   "line": 409,
+   "old": "13.4.2",
+   "from": "§13.4.2",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/identity.mjs",
+   "line": 458,
+   "old": "13.2.1",
+   "from": "§13.2.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/identity.mjs",
+   "line": 496,
+   "old": "13.4.2",
+   "from": "§13.4.2",
+   "new": "§7.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/pick-demo.mjs",
+   "line": 8,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/pick-demo.mjs",
+   "line": 10,
+   "old": "12.6.4",
+   "from": "SPEC §12.6.4",
+   "new": "§2.12",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/pick-demo.mjs",
+   "line": 10,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 16,
+   "old": "13.6.2",
+   "from": "SPEC §13.6.2",
+   "new": "SPEC-HISTORY §13.6.2",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 23,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 25,
+   "old": "12.5",
+   "from": "SPEC §12.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 30,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 32,
+   "old": "12.5.1",
+   "from": "SPEC §12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 35,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 42,
+   "old": "12.5.6",
+   "from": "SPEC §12.5.6",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 51,
+   "old": "10.12",
+   "from": "SPEC §10.12",
+   "new": "SPEC-HISTORY §10.12",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 52,
+   "old": "11.8",
+   "from": "SPEC §11.8",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 53,
+   "old": "12.5",
+   "from": "SPEC §12.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 55,
+   "old": "11.15",
+   "from": "SPEC §11.15",
+   "new": "SPEC-HISTORY §11.15",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 59,
+   "old": "13.3",
+   "from": "§13.3",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 59,
+   "old": "13.2",
+   "from": "SPEC §13.2",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 66,
+   "old": "10.7",
+   "from": "SPEC §10.7",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 85,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 91,
+   "old": "11.13",
+   "from": "SPEC §11.13",
+   "new": "SPEC-HISTORY §11.13",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 93,
+   "old": "12.16",
+   "from": "§12.16",
+   "new": "SPEC-HISTORY §12.16",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 93,
+   "old": "12.11",
+   "from": "SPEC §12.11",
+   "new": "SPEC-HISTORY §12.11",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 95,
+   "old": "13.6.2",
+   "from": "SPEC §13.6.2",
+   "new": "SPEC-HISTORY §13.6.2",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 99,
+   "old": "12.5.6",
+   "from": "§12.5.6",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 99,
+   "old": "11.8",
+   "from": "SPEC §11.8",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 105,
+   "old": "12.5.1",
+   "from": "SPEC §12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 108,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 113,
+   "old": "12.2.1",
+   "from": "SPEC §12.2.1",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 118,
+   "old": "13.2.1",
+   "from": "SPEC §13.2.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 120,
+   "old": "13.3.1",
+   "from": "SPEC §13.3.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 129,
+   "old": "11.2.4",
+   "from": "SPEC §11.2.4",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 146,
+   "old": "11.4.5",
+   "from": "SPEC §11.4.5",
+   "new": "SPEC-HISTORY §11.4.5",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 193,
+   "old": "11.2.5",
+   "from": "SPEC §11.2.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 207,
+   "old": "11.2.5",
+   "from": "SPEC §11.2.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 246,
+   "old": "11.8",
+   "from": "SPEC §11.8",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 251,
+   "old": "11.2.3",
+   "from": "§11.2.3",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 251,
+   "old": "11.2.2",
+   "from": "SPEC §11.2.2",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 261,
+   "old": "11.2.7",
+   "from": "SPEC §11.2.7",
+   "new": "SPEC-HISTORY §11.2.7",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 275,
+   "old": "11.5.7",
+   "from": "SPEC §11.5.7",
+   "new": "§4.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 290,
+   "old": "10.12",
+   "from": "SPEC §10.12",
+   "new": "SPEC-HISTORY §10.12",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 337,
+   "old": "11.8",
+   "from": "§11.8",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 337,
+   "old": "10.12",
+   "from": "SPEC §10.12",
+   "new": "SPEC-HISTORY §10.12",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 352,
+   "old": "12.5",
+   "from": "SPEC §12.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 382,
+   "old": "11.2.5",
+   "from": "§11.2.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 382,
+   "old": "11.2.4",
+   "from": "SPEC §11.2.4",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 388,
+   "old": "12.5.1",
+   "from": "SPEC §12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 422,
+   "old": "12.5.1",
+   "from": "SPEC §12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 470,
+   "old": "11.2.5",
+   "from": "SPEC §11.2.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 515,
+   "old": "11.2.5",
+   "from": "SPEC §11.2.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 581,
+   "old": "11.2",
+   "from": "SPEC §11.2",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 583,
+   "old": "12.5.1",
+   "from": "SPEC §12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 659,
+   "old": "10.7",
+   "from": "SPEC §10.7",
+   "new": "SPEC-HISTORY §10.7",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 901,
+   "old": "13.3.1",
+   "from": "SPEC §13.3.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 905,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 916,
+   "old": "11.5.8",
+   "from": "SPEC §11.5.8",
+   "new": "§2.10",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 948,
+   "old": "12.9",
+   "from": "§12.9",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 948,
+   "old": "12.5.5",
+   "from": "SPEC §12.5.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 982,
+   "old": "10.7",
+   "from": "SPEC §10.7",
+   "new": "SPEC-HISTORY §10.7",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 988,
+   "old": "13.2.2",
+   "from": "SPEC §13.2.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1053,
+   "old": "13.2.1",
+   "from": "SPEC §13.2.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1078,
+   "old": "13.2.2",
+   "from": "SPEC §13.2.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1144,
+   "old": "10.7",
+   "from": "SPEC §10.7",
+   "new": "SPEC-HISTORY §10.7",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1190,
+   "old": "12.5.5",
+   "from": "SPEC §12.5.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1249,
+   "old": "12.5.5",
+   "from": "SPEC §12.5.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1265,
+   "old": "10.7",
+   "from": "SPEC §10.7",
+   "new": "SPEC-HISTORY §10.7",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1288,
+   "old": "11.3.2",
+   "from": "SPEC §11.3.2",
+   "new": "§2.6.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1392,
+   "old": "11.8",
+   "from": "§11.8",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1392,
+   "old": "11.3",
+   "from": "SPEC §11.3",
+   "new": "§2.6.2",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1421,
+   "old": "11.8",
+   "from": "§11.8",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1421,
+   "old": "11.4",
+   "from": "SPEC §11.4",
+   "new": "§2.2.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1481,
+   "old": "11.8",
+   "from": "§11.8",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1481,
+   "old": "11.5",
+   "from": "SPEC §11.5",
+   "new": "§2.2.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1506,
+   "old": "11.8",
+   "from": "§11.8",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1506,
+   "old": "11.3.9",
+   "from": "SPEC §11.3.9",
+   "new": "Appendix B",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1521,
+   "old": "12.5",
+   "from": "SPEC §12.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1524,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1530,
+   "old": "12.2.1",
+   "from": "SPEC §12.2.1",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1543,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1552,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1592,
+   "old": "12.15",
+   "from": "SPEC §12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1640,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1655,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1707,
+   "old": "12.5.4",
+   "from": "SPEC §12.5.4",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1759,
+   "old": "12.15",
+   "from": "SPEC §12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1770,
+   "old": "12.5.5",
+   "from": "SPEC §12.5.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1794,
+   "old": "12.5.5",
+   "from": "SPEC §12.5.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1811,
+   "old": "12.3.3",
+   "from": "SPEC §12.3.3",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1925,
+   "old": "11.8",
+   "from": "SPEC §11.8",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 1940,
+   "old": "13.3",
+   "from": "SPEC §13.3",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2009,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2020,
+   "old": "13.3.1",
+   "from": "SPEC §13.3.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2031,
+   "old": "13.3.4",
+   "from": "SPEC §13.3.4",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2038,
+   "old": "13.3.2",
+   "from": "SPEC §13.3.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2058,
+   "old": "13.3.2",
+   "from": "SPEC §13.3.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2084,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2223,
+   "old": "13.2.2",
+   "from": "SPEC §13.2.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2246,
+   "old": "10.8.4",
+   "from": "SPEC §10.8.4",
+   "new": "Appendix B",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2266,
+   "old": "11.12",
+   "from": "SPEC §11.12",
+   "new": "Appendix A9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2269,
+   "old": "12.5.5",
+   "from": "SPEC §12.5.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2324,
+   "old": "13.3.1",
+   "from": "SPEC §13.3.1",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2355,
+   "old": "12.9",
+   "from": "SPEC §12.9",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2367,
+   "old": "12.9",
+   "from": "SPEC §12.9",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2375,
+   "old": "12.5.5",
+   "from": "§12.5.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2375,
+   "old": "12.5.2",
+   "from": "SPEC §12.5.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2516,
+   "old": "13.3.4",
+   "from": "§13.3.4",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2525,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2602,
+   "old": "12.5.1",
+   "from": "SPEC §12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2613,
+   "old": "12.5.6",
+   "from": "§12.5.6",
+   "new": "§7.5",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2613,
+   "old": "11.8",
+   "from": "SPEC §11.8",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2614,
+   "old": "12.5.1",
+   "from": "§12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2664,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2711,
+   "old": "11.2.5",
+   "from": "SPEC §11.2.5",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2734,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§7.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2745,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/realism.mjs",
+   "line": 2801,
+   "old": "11.2.1",
+   "from": "SPEC §11.2.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 1,
+   "old": "12.2.4",
+   "from": "SPEC §12.2.4",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 12,
+   "old": "12.2.6",
+   "from": "SPEC §12.2.6",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 51,
+   "old": "12.5.1",
+   "from": "SPEC §12.5.1",
+   "new": "§7.5",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 53,
+   "old": "12.3.2",
+   "from": "SPEC §12.3.2",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 156,
+   "old": "12.2.3",
+   "from": "SPEC §12.2.3",
+   "new": "§4.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 174,
+   "old": "12.2.3",
+   "from": "SPEC §12.2.3",
+   "new": "§4.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 279,
+   "old": "12.2.3",
+   "from": "SPEC §12.2.3",
+   "new": "§4.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 287,
+   "old": "12.3.8",
+   "from": "SPEC §12.3.8",
+   "new": "§2.8.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 292,
+   "old": "12.3.2",
+   "from": "§12.3.2",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 400,
+   "old": "12.3.3",
+   "from": "SPEC §12.3.3",
+   "new": "§2.2.6",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/regions/build.mjs",
+   "line": 401,
+   "old": "12.3.2",
+   "from": "§12.3.2",
+   "new": "§2.3",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 10,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 12,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 15,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "SPEC-HISTORY §12.17",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 17,
+   "old": "13.6.1",
+   "from": "§13.6.1",
+   "new": "SPEC-HISTORY §13.6.1",
+   "kind": "history"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 17,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§5.8",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 22,
+   "old": "13.4.6",
+   "from": "SPEC §13.4.6",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 27,
+   "old": "13.4.5",
+   "from": "SPEC §13.4.5",
+   "new": "Appendix A18",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 524,
+   "old": "12.7",
+   "from": "SPEC §12.7",
+   "new": "§5.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 632,
+   "old": "12.3.11",
+   "from": "SPEC §12.3.11",
+   "new": "§2.9",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 661,
+   "old": "11.11",
+   "from": "SPEC §11.11",
+   "new": "§7.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 826,
+   "old": "13.3.3",
+   "from": "SPEC §13.3.3",
+   "new": "§5.8",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 873,
+   "old": "13.6.1",
+   "from": "§13.6.1",
+   "new": "SPEC-HISTORY §13.6.1",
+   "kind": "history"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 873,
+   "old": "13.2.2",
+   "from": "SPEC §13.2.2",
+   "new": "§7.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 1030,
+   "old": "12.10",
+   "from": "SPEC §12.10",
+   "new": "§7.6",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 1284,
+   "old": "12.5.3",
+   "from": "SPEC §12.5.3",
+   "new": "Appendix A1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 1377,
+   "old": "12.17",
+   "from": "SPEC §12.17",
+   "new": "Appendix A3",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 1480,
+   "old": "12.9",
+   "from": "SPEC §12.9",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 1506,
+   "old": "13.4.6",
+   "from": "SPEC §13.4.6",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 1638,
+   "old": "13.4.6",
+   "from": "§13.4.6",
+   "new": "§7.7",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/smoke.mjs",
+   "line": 1638,
+   "old": "13.4.5",
+   "from": "SPEC §13.4.5",
+   "new": "Appendix A18",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/spec-check.mjs",
+   "line": 216,
+   "old": "13.5.1",
+   "from": "§13.5.1",
+   "new": "SPEC-HISTORY §13.5.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/spec-check.mjs",
+   "line": 224,
+   "old": "12.12",
+   "from": "§12.12",
+   "new": "SPEC-HISTORY §12.12",
+   "kind": "rewrite, chosen"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 1,
+   "old": "11.5.7",
+   "from": "§11.5.7",
+   "new": "§4.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 9,
+   "old": "12.15",
+   "from": "SPEC §12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 24,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.2.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 131,
+   "old": "11.4.1",
+   "from": "SPEC §11.4.1",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 134,
+   "old": "11.5.7",
+   "from": "SPEC §11.5.7",
+   "new": "§4.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 142,
+   "old": "10.4.2",
+   "from": "SPEC §10.4.2",
+   "new": "§4.4",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 145,
+   "old": "10.4.3",
+   "from": "SPEC §10.4.3",
+   "new": "§4.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 276,
+   "old": "11.5.7",
+   "from": "SPEC §11.5.7",
+   "new": "§4.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 393,
+   "old": "11.15",
+   "from": "SPEC §11.15",
+   "new": "SPEC-HISTORY §11.15",
+   "kind": "history"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 408,
+   "old": "2.8",
+   "from": "SPEC §2.8",
+   "new": "§2.2.2",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 434,
+   "old": "10.4.3",
+   "from": "SPEC §10.4.3",
+   "new": "§4.1",
+   "kind": "rewrite"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 499,
+   "old": "11.4.1",
+   "from": "SPEC §11.4.1",
+   "new": "§4.1",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 542,
+   "old": "12.15",
+   "from": "§12.15",
+   "new": "SPEC-HISTORY §12.15",
+   "kind": "history"
+  },
+  {
+   "file": "tools/zdata.mjs",
+   "line": 542,
+   "old": "12.2.5",
+   "from": "SPEC §12.2.5",
+   "new": "§4.4",
+   "kind": "manual, chosen"
+  }
+ ]
+}

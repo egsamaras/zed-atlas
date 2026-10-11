@@ -1,4 +1,4 @@
-// SPEC §11.11, tests D-1, D-2, D-3 and D-5 (Builder D): the realism-package-3 data. The 27 small countries drawn as
+// SPEC §7.1, tests D-1, D-2, D-3 and D-5 (Builder D): the realism-package-3 data. The 27 small countries drawn as
 // dots (data/countries.json rows with `point: true`), their airports (data/airports.json), the sea routes
 // (data/sea.json) and their climate (data/climate.json). D-4 is in test/borders.test.mjs, D-6 to D-8 in
 // test/realism.test.mjs.
@@ -36,7 +36,7 @@ const hav = (la1, lo1, la2, lo2) => {
   return 2 * R_KM * Math.asin(Math.sqrt(h));
 };
 
-// SPEC §11.5.2: key, iso3 and the fixed attributes of the 27
+// SPEC §4.3: key, iso3 and the fixed attributes of the 27
 const POINTS = {
   "020": ["AND", "Andorra", false, ["FRA", "ESP"], []], "028": ["ATG", "Antigua and Barbuda", true, [], []],
   "048": ["BHR", "Bahrain", true, [], ["SAU"]], "052": ["BRB", "Barbados", true, [], []],
@@ -76,7 +76,7 @@ test("D-1a. the 27 point rows: keys, iso3, names, point: true, after the 177 geo
 test("D-1b. every numeric field finite and in range; capitals from GeoNames; src on every value", () => {
   for (const r of points) {
     for (const f of NUM) assert.ok(typeof r[f] === "number" && Number.isFinite(r[f]), `${r.iso3}.${f}`);
-    assert.ok(Number.isInteger(r.pop) && r.pop >= 30000, `${r.iso3}: at least 30,000 people (SPEC §11.5.1)`);
+    assert.ok(Number.isInteger(r.pop) && r.pop >= 30000, `${r.iso3}: at least 30,000 people (SPEC §2.2.5)`);
     for (const f of ["milIndex", "healthIndex", "govIndex"]) assert.ok(r[f] >= 0 && r[f] <= 1, `${r.iso3}.${f}`);
     assert.ok(r.urbanPct >= 0 && r.urbanPct <= 100 && r.areaKm2 > 0 && r.gdpPcUsd > 0 && r.gunsPer100 >= 0 && r.airPaxM >= 0, r.iso3);
     assert.ok(r.capital && typeof r.capital.name === "string" && Math.abs(r.capital.lat) <= 90 && Math.abs(r.capital.lon) <= 180, `${r.iso3} capital`);
@@ -89,7 +89,7 @@ test("D-1b. every numeric field finite and in range; capitals from GeoNames; src
     assert.match(r.src.capital, /GeoNames/);
   }
   assert.equal(byIso.get("MCO").areaKm2, 2.1, "Monaco: the CIA World Factbook's land area, not WDI's 74.9 km²");
-  // W0 rises by about 21.7 million (SPEC §11.5.2)
+  // W0 rises by about 21.7 million (SPEC-HISTORY §11.5.2)
   const added = points.reduce((s, r) => s + r.pop, 0);
   assert.ok(Math.abs(added - 21.72e6) < 0.05e6, `${added}`);
   // capitals are GeoNames cities15000 PPLC points (data/raw is not in the repo; skipped without it)
@@ -108,7 +108,7 @@ test("D-1b. every numeric field finite and in range; capitals from GeoNames; src
   }
 });
 
-test("D-1c. landBorders and extraLinks: valid, symmetric links, as SPEC §11.5.4", () => {
+test("D-1c. landBorders and extraLinks: valid, symmetric links, as SPEC §4.4", () => {
   const isoList = (keys) => keys.map((k) => byKey.get(k)?.iso3);
   for (const r of points) {
     const [, , , land, links] = POINTS[r.key];
@@ -209,7 +209,7 @@ function kmToShape(lon, lat, f) { // 0 inside; else the distance to the nearest 
   }
   return best;
 }
-// SPEC §11.4.2: the five offshore ports the 110m map does not draw
+// SPEC §4.4: the five offshore ports the 110m map does not draw
 const OFFSHORE = { AUS: ["Christmas Island"], BHS: ["Matthew Town, Inagua"], ESP: ["Arguineguín, Gran Canaria", "La Restinga, El Hierro", "Los Cristianos, Tenerife"] };
 
 test("D-3a. sea.json: schema, 41 routes (25 ferry, 16 boat), a < b, sorted, no duplicates, a source with a URL on each", () => {
@@ -251,7 +251,7 @@ test("D-3b. vol: documented directions only; ferries both ways; 12 one-way boat 
   }
   assert.deepEqual(routes.filter((r) => r.estimate).map((r) => `${r.a}-${r.b}`), ["CUB-USA", "CYP-LBN", "DJI-YEM", "IND-LKA", "SOM-YEM"]);
   assert.equal(oneWay, 12);
-  // the sourced volumes (SPEC §11.4.2, as checked against their sources before the freeze; see each volSource)
+  // the sourced volumes (SPEC §2.2.4, as checked against their sources before the freeze; see each volSource)
   const vol = (a, b) => routes.find((r) => r.a === a && r.b === b).vol;
   assert.deepEqual(vol("IDN", "SGP"), { IDN: 6000, SGP: 6000 });
   assert.deepEqual(vol("ITA", "MLT"), { ITA: 480, MLT: 480 });
@@ -293,7 +293,7 @@ test("D-3d. alsoLand exactly on land neighbours; no route duplicates a fixed lin
     for (const iso of ["NZL", "ISL"]) assert.ok(r.a !== iso && r.b !== iso, `${k} touches ${iso}`);
   }
   assert.deepEqual(routes.filter((r) => r.alsoLand).map((r) => `${r.a}-${r.b}`), ["FIN-SWE", "GRC-TUR", "IDN-MYS"]);
-  // the existing links stay links (SPEC §11.4.2)
+  // the existing links stay links (SPEC §4.4)
   for (const k of ["FRA-GBR", "DNK-SWE", "EST-FIN", "ESP-MAR", "CYN-TUR", "TTO-VEN"]) assert.ok(links.has(k), k);
   // when the engine's zdata reads data/sea.json, it carries every route
   if (Array.isArray(z.sea) && z.sea.length) assert.equal(z.sea.length, routes.length);
@@ -309,7 +309,7 @@ test("D-5. climate: 204 rows; CHN, MYS and SAU within 0.2 degC of v4; no point c
   for (const r of points) assert.ok(climate[r.key].basis !== "polygon", `${r.iso3} basis ${climate[r.key].basis}`);
   // only Samoa lacks a usable GeoNames place (its capital's cell, 2.7 deg away)
   assert.deepEqual(points.filter((r) => climate[r.key].basis).map((r) => `${r.iso3}:${climate[r.key].basis}`), ["WSM:capital"]);
-  // SPEC §11.5.6 expected at most 0.1; the shipped file (identical to the F4 prototype's) moves China by 0.2 in Dec-Feb and
+  // SPEC-HISTORY §11.5.6 expected at most 0.1; the shipped file (identical to the F4 prototype's) moves China by 0.2 in Dec-Feb and
   // Saudi Arabia by 0.2 in Jul and Sep: their GeoNames places for Hong Kong, Macao and Bahrain also carried a share of the
   // rural remainder. Every other v4 country is unchanged.
   for (const c of baseV4.countries) {

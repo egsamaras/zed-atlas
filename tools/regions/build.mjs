@@ -1,4 +1,4 @@
-// tools/regions/build.mjs: the last step of the region pipeline (SPEC §12.2.4) and the engine-side helpers it needs.
+// tools/regions/build.mjs: the last step of the region pipeline (SPEC §4.4) and the engine-side helpers it needs.
 //
 //   sh tools/regions/fetch.sh                              # raw inputs into data/raw/ (sha256-checked)
 //   data/raw/regions/venv/bin/python -I tools/regions/grid.py   # GHS-POP -> data/raw/regions/grid005.npz
@@ -9,7 +9,7 @@
 // Modes
 //   (none)    reads data/raw/regions/regions-geo.json (build.py) and the package-1 climate inputs (data/raw/: GHCN_CAMS
 //             1991-2020 normals, ETOPO1 cell elevations, GeoNames cities15000 and countryInfo), writes data/regions.json
-//             and prints the checks of SPEC §12.2.6 that need no test runner (sums, climate shift, debit bound).
+//             and prints the checks of SPEC §4.4 that need no test runner (sums, climate shift, debit bound).
 //   --check   builds the same text in memory and compares it with data/regions.json byte for byte (exit 1 on a
 //             difference, 2 when the raw inputs are missing).
 //   --base    writes data/raw/regions/base.json for build.py: the engine's countries (tools/zdata.mjs: order, iso3,
@@ -48,9 +48,9 @@ export const RAW_REGIONS = join(ROOT, "data", "raw", "regions");
 export const GEO_FILE = join(RAW_REGIONS, "regions-geo.json");
 const BASE_FILE = join(RAW_REGIONS, "base.json");
 
-// Engine and harness origin units (SPEC §12.5.1): each must sit in exactly one region of its country.
+// Engine and harness origin units (SPEC §7.5): each must sit in exactly one region of its country.
 export const ORIGIN_UNITS = Object.freeze({ covid: "CHN-1807", h1n1: "MEX-2734", sars: "CHN-1180" });
-// Design values of the REG_* constants (SPEC §12.3.2), used for the debit bound when the engine does not carry them.
+// Design values of the REG_* constants (SPEC §2.3), used for the debit bound when the engine does not carry them.
 export const REG_DESIGN = Object.freeze({ REG_OPEN_E: 2.0, REG_WALK: 1.0, REG_AIR_MIX: 0.25, REG_DOM_AIR: 1 });
 
 const readJSON = (p) => JSON.parse(readFileSync(p, "utf8"));
@@ -153,7 +153,7 @@ async function regionClimate(geo, countries, climateDoc) {
 }
 
 // ---------------------------------------------------------------- scaling and rounding helpers
-// Integers proportional to w summing exactly to total; the last entry takes the rounding (SPEC §12.2.3).
+// Integers proportional to w summing exactly to total; the last entry takes the rounding (SPEC §4.4).
 function scaleInts(w, total) {
   const s = w.reduce((a, x) => a + x, 0);
   const v = w.map((x) => Math.round((x * total) / s));
@@ -171,7 +171,7 @@ function shares4(w) {
 }
 const logit = (p) => Math.log(p / (1 - p));
 const expit = (x) => 1 / (1 + Math.exp(-x));
-// One delta per country on the logit scale so the population-weighted mean share equals target (SPEC §12.2.3).
+// One delta per country on the logit scale so the population-weighted mean share equals target (SPEC §4.4).
 function shiftUrban(shares, pops, target) {
   const s = shares.map((u) => logit(Math.min(0.995, Math.max(0.005, u))));
   const P = pops.reduce((a, x) => a + x, 0);
@@ -276,7 +276,7 @@ export async function buildRegions({ geoFile = GEO_FILE, log = console.log } = {
 
   // report
   const dmax = Math.max(...isos.map((iso3) => Math.max(...tm.get(`delta:${iso3}`).map(Math.abs))));
-  if (dmax > 1.5) throw new Error(`regions: climate shift ${dmax.toFixed(2)} degC exceeds 1.5 (SPEC §12.2.3)`);
+  if (dmax > 1.5) throw new Error(`regions: climate shift ${dmax.toFixed(2)} degC exceeds 1.5 (SPEC §4.4)`);
   const worst = isos.map((iso3) => [iso3, Math.max(...tm.get(`delta:${iso3}`).map(Math.abs))]).sort((a, b) => b[1] - a[1]).slice(0, 5);
   log(`regions: ${regions.length} in ${isos.length} countries; adj ${adj.length}; borders ${borders.length}; links ${links.length}; seaLinks ${seaLinks.length}; ${Buffer.byteLength(text)} bytes`);
   log(`climate shift: max |delta| ${dmax.toFixed(2)} degC (${worst.map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}); ${notes.length} regions without a GeoNames place`);
@@ -284,12 +284,12 @@ export async function buildRegions({ geoFile = GEO_FILE, log = console.log } = {
   return { doc, text, climateDeltaMax: dmax };
 }
 
-// ---------------------------------------------------------------- worst-case daily debit shares (SPEC §12.3.8)
+// ---------------------------------------------------------------- worst-case daily debit shares (SPEC §2.8.6)
 // From the national world of the engine (createWorld on ZDATA) and the region file, with every daily factor at its
 // maximum: bitten = sum riG*REFUGEE_MULT + sum riA + a_r * sum_e airPerDay_e / pop0_i + sum_land LAND_E*REFUGEE_MULT*
 // landShareE_e*b_er + sum_sea LAND_E*max(seaShareE_e, seaExShareE_e)*b_er; zombies = sum riZ + sum_land LAND_Z*
 // landShareZ_e*(link ? LINK_Z_MULT : 1)*b_er. The REG_* constants come from ZSim.CONSTANTS when the engine has them,
-// else the §12.3.2 design values. Returns {bitten, zombies, rBitten, rZombies, rows}.
+// else the §2.3 design values. Returns {bitten, zombies, rBitten, rZombies, rows}.
 export function regionDebits(ZSim, world, zdata, doc) {
   const K = ZSim.CONSTANTS, RK = { ...REG_DESIGN };
   for (const k of Object.keys(RK)) if (typeof K[k] === "number") RK[k] = K[k];
@@ -397,8 +397,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else {
       writeFileSync(FILE, res.text);
       console.log(`wrote ${relative(ROOT, FILE)}`);
-      // the national world of the engine: package 4 changes no national field (SPEC §12.3.3), so the frozen v5 engine
-      // gives the same airPerDay, landShareE/Z and seaShareE; the REG_* constants are the §12.3.2 design values
+      // the national world of the engine: package 4 changes no national field (SPEC §2.2.6), so the frozen v5 engine
+      // gives the same airPerDay, landShareE/Z and seaShareE; the REG_* constants are the §2.3 design values
       const ZSim = (await import("../baseline-v5/sim.js")).default;
       const z = await buildZData({ root: ROOT, quiet: true });
       const d = regionDebits(ZSim, ZSim.createWorld(z), z, res.doc);
