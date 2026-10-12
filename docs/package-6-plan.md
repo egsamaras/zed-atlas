@@ -33,6 +33,16 @@ invariants · 5 cost · 6 UI · 7 harness rows · 8 spec handling · 9 tests · 
 | D3 | **Accepted as planned.** The constants of §3.4 and the report-only rows of §7 are fixed by this commit; any change needs the user. |
 | D4 | **As planned.** A setup checkbox, a "Fog of war" button in the map tools and the `F` key; saved per viewer as `zed.fog`; off by default; switchable mid-run; not part of scenario codes. |
 
+### 0.2 The user's decisions after the build (2026-10-12, before the changes they allow)
+
+| # | Decision |
+|---|---|
+| U1 | **Reported cases are never below reported deaths.** The frozen §3.3–§3.5 definitions let a country report more dead than cases (37 of 40 harness runs ended with the world's reported dead above its reported cases). Every reported death is also a reported case: after each report, a country's reported cases become max(reported cases, reported deaths). Truth is unaffected; invariants still hold (reported deaths ≤ true dead ≤ true victims). The report-only rows of §7 are re-measured. This is a change to a D3-fixed definition, made after seeing the result, and is recorded as such. |
+| U2 | **The spec addition may exceed the 30,000-byte stop limit** (the draft adds about 44,000 bytes), recorded by decision record; SPEC.md must still pass spec-check item 13 under the 450,000-byte ceiling of D1/A25. |
+| U3 | **The citation ledger may be re-pointed** for line moves (about 128 line numbers) where the cited text is unchanged, verified by the tool; acceptance item 1's "ledgers unchanged" is read as "no cited text changed". |
+| U4 | **The 5 ms observer budget is judged on the median of the bench rounds**, as every other speed result in the project is. |
+| U5 | **No change** to the tercile statistic (§7's ratio of sums stays the only one) or to the documented late-attach reveal edge path (§3.9). |
+
 ## 1. Scope and guarantees
 
 **What gets built.** An optional **viewing mode**, off by default. In it the player sees only what governments officially
