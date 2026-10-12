@@ -31,7 +31,13 @@
  *    reporting, on days t with t mod CADENCE = off_i. (a) and (d) report data of day t and restart the counting ramp;
  *    (b) and (c) report data lagC_i (cases, active) and lagD_i (dead) days old, never older than the previous report's;
  *  - report k adds min(ΔV, a_c·ΔV·j(i, 3k)) cases and min(ΔD, a_d·ΔD·j(i, 3k + 1)) dead, and sets active to
- *    min(A_CAP·A, a_c·A·j(i, 3k + 2)); the jitter j is a pure function of the seed, the country and the index.
+ *    min(A_CAP·A, a_c·A·j(i, 3k + 2)); the jitter j is a pure function of the seed, the country and the index;
+ *  - the published cases are max(1, casesRaw, deaths): an announced country confirms at least its one case, and every
+ *    reported death is also a reported case (the user's decision U1, plan section 0.2), so after each report a country's
+ *    reported cases are never below its reported dead. casesRaw, the counted cases alone, is kept as it was (≤ V on its
+ *    data day); the published value is formed from casesRaw and the dead wherever it is read (pubCases): the view, the
+ *    reports, the world sums and humans left, the first report and the reveal. Both terms never decrease, so neither
+ *    does the published value.
  */
 (function(root,f){const api=f();if(typeof module==='object'&&module.exports)module.exports=api;else root.ZOfficial=api;})(typeof self!=='undefined'?self:this,function(){'use strict';
 
@@ -67,6 +73,10 @@ const O_NONE = 0, O_OUTBREAK = 1, O_LOCKDOWN = 2, O_NODATA = 3, O_FALLEN = 4, O_
 // Publication kinds (plan section 3.5), as stored in obs._kind (the latest publication of each country)
 const KIND_A = 1, KIND_D = 2, KIND_C = 3, KIND_B = 4;
 const TWO32 = 4294967296;
+
+// The published cases of a report from its counted cases cr and its dead de: max(1, cr, de). The 1-case floor (an
+// announced country confirms at least one case) and U1 (every reported death is also a reported case).
+function pubCases(cr, de) { const c = cr > 1 ? cr : 1; return de > c ? de : c; }
 
 // ---------------------------------------------------------------- pure helpers (the guide, tooltips and tests)
 function caseBase(h) { return K.A_LO + (K.A_HI - K.A_LO) * Math.pow(h, K.A_POW); }
@@ -155,13 +165,13 @@ function Observer(sim) {
   this._asOfD = new Int16Array(n).fill(-1);    // its data day for the dead
   this._t0 = new Int16Array(n).fill(-1);       // the ramp's start: the latest (a) or (d)
   this._kind = new Uint8Array(n);              // its rule: 1 (a), 2 (d), 3 (c), 4 (b)
-  this._casesRaw = new Float64Array(n);        // cumulative reported cases before the 1-case floor
+  this._casesRaw = new Float64Array(n);        // cumulative counted cases, before the 1-case floor and the dead (pubCases)
   this._deaths = new Float64Array(n);
   this._active = new Float64Array(n);
   this._vRep = new Float64Array(n);            // the truth the reports so far were based on (V, Dt)
   this._dRep = new Float64Array(n);
   this._vAnn = new Float64Array(n);            // V at announceDay: on the first report's data day, refreshed by a re-sample
-  this._firstCases = new Float64Array(n);      // reported cases in the first report
+  this._firstCases = new Float64Array(n);      // published cases in the first report
   // the report log, country by country (capacity _cap per country; grows if ever needed)
   const cap = Math.ceil(T / CADENCE) + Math.ceil(T / 30) + 2;
   this._cap = cap;
@@ -329,8 +339,8 @@ Observer.prototype._pass = function (t, resample, stA, stO, flA, gd, st) {
         this._publish(i, t, kind, stF, svF);
       }
     }
-    const cr = casesRaw[i];
-    sumC += cr > 1 ? cr : 1; sumD += deaths[i]; sumA += active[i];
+    const de = deaths[i];
+    sumC += pubCases(casesRaw[i], de); sumD += de; sumA += active[i];
     if (reporting) rep++; else nod++;
     if (o === O_FALLEN) { kf++; if (!point[i]) kfr++; }
   }
@@ -369,7 +379,7 @@ Observer.prototype._publish = function (i, t, kind, stF, svF) {
   if (Vd > this._vRep[i]) this._vRep[i] = Vd;
   if (Dd > this._dRep[i]) this._dRep[i] = Dd;
   this._asOf[i] = dd; this._asOfD[i] = ddD; this._pubDay[i] = t; this._kind[i] = kind;
-  if (k === 0) { this._vAnn[i] = Vd; this._firstCases[i] = cr > 1 ? cr : 1; }
+  if (k === 0) { this._vAnn[i] = Vd; this._firstCases[i] = pubCases(cr, de); }
   if (k >= this._cap) this._grow();
   const q = i * this._cap + k;
   this._logPub[q] = t; this._logAsOf[q] = dd; this._logAsOfD[q] = ddD; this._logCases[q] = cr; this._logDeaths[q] = de; this._logActive[q] = act;
@@ -418,7 +428,7 @@ Observer.prototype.view = function (day) {
         any = true; cr = this._logCases[q]; de = this._logDeaths[q]; ac = this._logActive[q]; ao = this._logAsOf[q]; pb = this._logPub[q];
       }
     }
-    const c = any ? (cr > 1 ? cr : 1) : 0, hu = pop0[i] - c;
+    const c = any ? pubCases(cr, de) : 0, hu = pop0[i] - c;
     cases[i] = c; deaths[i] = de; active[i] = ac; humans[i] = hu > 0 ? hu : 0; asOf[i] = ao; pub[i] = pb;
   }
   this._vDay = d;
@@ -433,7 +443,7 @@ Observer.prototype.reports = function (key) {
   const m = this._nrep[i], q0 = i * this._cap;
   const pub = this._logPub.slice(q0, q0 + m), asOf = this._logAsOf.slice(q0, q0 + m);
   const cases = this._logCases.slice(q0, q0 + m), deaths = this._logDeaths.slice(q0, q0 + m), active = this._logActive.slice(q0, q0 + m);
-  for (let k = 0; k < m; k++) if (!(cases[k] > 1)) cases[k] = 1;
+  for (let k = 0; k < m; k++) cases[k] = pubCases(cases[k], deaths[k]);
   return {pub, asOf, cases, deaths, active};
 };
 
@@ -483,8 +493,9 @@ Observer.prototype.reveal = function () {
     }
     const k = this._at(i, E);
     const q = i * this._cap + k;
-    const cr = k >= 0 ? this._logCases[q] : 0, c = k >= 0 ? (cr > 1 ? cr : 1) : 0;
-    if (pop0[i] >= 1e6) gaps.push({key: keys[i], cases: c, victims: V[i], ratio: cr < 1 ? null : V[i] / c, _i: i});
+    const cr = k >= 0 ? this._logCases[q] : 0, de = k >= 0 ? this._logDeaths[q] : 0, c = k >= 0 ? pubCases(cr, de) : 0;
+    // ratio null: the published cases are the 1-case floor alone (neither the counted cases nor the dead reach 1)
+    if (pop0[i] >= 1e6) gaps.push({key: keys[i], cases: c, victims: V[i], ratio: cr < 1 && de < 1 ? null : V[i] / c, _i: i});
     const dt = detectDay[i];
     if (dt >= 0 && a > dt) coverups.push({key: keys[i], detectDay: dt, announceDay: a, days: a - dt, victims: this._vAnn[i], firstReport: this._firstCases[i], _i: i});
     // frozen on day E: announced and not reporting (contact lost, or fallen before E), as the world's noData counts

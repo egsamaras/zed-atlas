@@ -2864,8 +2864,12 @@ if (!isMainThread && workerData && workerData.kind === TAIL_WORKER) {
 // plan's hash of the seed, with a copy of the engine's one-line hash32), and their data days, and compares them with
 // obs.reports(key); then it checks every day's obs.view(t) and obs.world against those reports and the truth. It counts
 // the violations of I1 to I5 and I7 (I6 and I8, determinism and clones, are the unit tests' alone) and keeps the first
-// examples. An observer exception is not caught: it stops the harness. On an engine without state.announceDay
-// (baseline-v2 to baseline-v4), or without src/official.js, every row is n/a.
+// examples. Reported cases are max(1, counted cases, reported dead) (the user's decision U1, plan section 0.2): every
+// reported death is also a reported case, and a country's true dead can exceed its own victims (zombies and travellers
+// from abroad die there too), so I3 bounds the reported cases by max(1, V(asOf), the reported dead), and humans left
+// below by pop0 − that bound; the dead stay bounded by Dt on their own data day. An observer exception is not caught:
+// it stops the harness. On an engine without state.announceDay (baseline-v2 to baseline-v4), or without
+// src/official.js, every row is n/a.
 
 // The observer module (UMD, loaded like sim.js), once per context; {missing} when the file is not there.
 function officialModule(ctx) {
@@ -3005,8 +3009,8 @@ export function officialRun(ctx, Z, preset, pz, seed, aux) {
         }
         if (q >= 0 && q <= t) {
           ck.I3 += 3;
-          const vq = Math.max(1, V[q * n + i]), dq = Dt[ddD * n + i], aq = K.A_CAP * A[q * n + i];
-          if (!(L.cases[k] <= vq + tol(vq))) bad("I3", t, i, `cases ${L.cases[k]} > max(1, V(${q})) = ${vq}`);
+          const vq = Math.max(1, V[q * n + i], L.deaths[k]), dq = Dt[ddD * n + i], aq = K.A_CAP * A[q * n + i];
+          if (!(L.cases[k] <= vq + tol(vq))) bad("I3", t, i, `cases ${L.cases[k]} > max(1, V(${q}), deaths) = ${vq}`);
           if (!(L.deaths[k] <= dq + tol(dq))) bad("I3", t, i, `deaths ${L.deaths[k]} > Dt(${ddD}) = ${dq}`);
           if (!(L.active[k] <= aq + tol(aq))) bad("I3", t, i, `active ${L.active[k]} > A_CAP·A(${q}) = ${aq}`);
         }
@@ -3053,7 +3057,7 @@ export function officialRun(ctx, Z, preset, pz, seed, aux) {
         ck.I7++; ck.I3++;
         if (!close(h, Math.max(0, pop0[i] - c))) bad("I7", t, i, `humans ${h}, pop0 − cases ${pop0[i] - c}`);
         const q = v.asOf[i];
-        if (q >= 0 && q <= t) { const lo = pop0[i] - Math.max(1, V[q * n + i]); if (!(h >= lo - tol(pop0[i]))) bad("I3", t, i, `humans ${h} < pop0 − max(1, V(${q})) = ${lo}`); }
+        if (q >= 0 && q <= t) { const lo = pop0[i] - Math.max(1, V[q * n + i], d); if (!(h >= lo - tol(pop0[i]))) bad("I3", t, i, `humans ${h} < pop0 − max(1, V(${q}), deaths) = ${lo}`); }
         if (!dn && !frozen) nRep++; else nNo++;
         if (s === FAL) { nKF++; if (!(pt && pt[i])) nKFR++; }
       }

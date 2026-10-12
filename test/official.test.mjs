@@ -7,7 +7,9 @@
 // header says.
 //
 // The invariants of plan section 4.2 are checked by tools/identity.mjs's checkObserver, against a truth record that the test
-// writes at every sample from the simulation's state, independently of the observer (recLive, recFill, recJump).
+// writes at every sample from the simulation's state, independently of the observer (recLive, recFill, recJump), with I9:
+// the user's decision U1 (plan section 0.2), reported cases are max(1, counted cases, reported dead), so never below the
+// reported dead.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -313,25 +315,29 @@ test("P6-3. I1, nothing before the announcement: cleared while denying, an undet
 });
 
 // ------------------------------------------------------------------ P6-4
-test("P6-4. I2, I3, I7 over every preset × Brazil, India, Nigeria × seeds 1-2, run on to day 730", () => {
-  let reports = 0, days = 0;
+test("P6-4. I2, I3, I7 and I9 over every preset × Brazil, India, Nigeria × seeds 1-2, run on to day 730", () => {
+  let reports = 0, days = 0, fromDead = 0;
   for (const r of theRuns()) {
     assert.equal(r.res.violations, 0, `${r.id}/${r.pz}/${r.seed}: ${r.res.msgs.join("\n")}`);
     assert.equal(r.sim.day, 730);
     assert.equal(r.obs._viol, 0);
-    reports += r.res.cov.reports; days += r.res.days;
-    // all values finite and ≥ 0; counts never decrease (the checker's I2 per report, here per day of the view)
+    reports += r.res.cov.reports; days += r.res.days; fromDead += r.res.cov.casesFromDead;
+    // all values finite and ≥ 0; counts never decrease (the checker's I2 per report, here per day of the view); reported
+    // cases never below reported dead, per country and for the world (the checker's I9 per report, here per day)
     let prev = null;
     for (const d of [100, 300, 730]) {
       const v = r.obs.view(d);
       for (let i = 0; i < world.n; i++) {
         for (const k of ["cases", "deaths", "active", "humans"]) assert.ok(Number.isFinite(v[k][i]) && v[k][i] >= 0, `${k}[${i}] day ${d}`);
         if (prev) { assert.ok(v.cases[i] >= prev.cases[i] && v.deaths[i] >= prev.deaths[i] && v.asOf[i] >= prev.asOf[i]); }
+        assert.ok(v.cases[i] >= v.deaths[i], `${world.countries[i].key} day ${d}: cases ${v.cases[i]} < dead ${v.deaths[i]} (I9)`);
       }
       prev = { cases: v.cases.slice(), deaths: v.deaths.slice(), asOf: v.asOf.slice() };
     }
+    for (let d = 0; d <= 730; d++) assert.ok(r.obs.world.cases[d] >= r.obs.world.deaths[d], `world day ${d} (I9)`);
   }
   assert.ok(reports > 100000, `${reports} reports`);
+  assert.ok(fromDead > 1000, `the dead set the reported cases in ${fromDead} reports (U1 binds)`);
   assert.equal(days, 24 * 731);
 });
 
@@ -466,7 +472,7 @@ test("P6-6. I4 and contact lost, on a fixture: collapse, rebuild, COLLAPSED → 
 });
 
 // ------------------------------------------------------------------ P6-7
-test("P6-7. the formulas: each report's shares, ramps, jitters (3k, 3k+1, 3k+2), caps and increments equal plan section 3.5 to 1e-12", () => {
+test("P6-7. the formulas: each report's shares, ramps, jitters (3k, 3k+1, 3k+2), caps and increments equal plan section 3.5 to 1e-12; the published cases are max(1, counted, dead) (U1)", () => {
   const rows = [{ key: "AAA", pop0: 5e7, health: 0.62, gov: 0.41 }, { key: "BBB", pop0: 2e6, health: 0.95, gov: 0.93 }, { key: "CCC", pop0: 9e5, health: 0.1, gov: 0.07 }];
   const sim = fixture(rows, { seed: 4242, maxDays: 160, stealth: 0.3, surveillance: 4 });
   const st = sim.state, n = 3;
@@ -490,10 +496,11 @@ test("P6-7. the formulas: each report's shares, ramps, jitters (3k, 3k+1, 3k+2),
   recLive(rec, sim, 0);
   for (let t = 1; t <= 160; t++) { sim.day = t; apply(t); obs.sample(); recLive(rec, sim, t); }
   checked(obs, rec, sim, "P6-7: ");
-  // the plan's formulas, written out here independently (section 3.4's numbers as literals)
+  // the plan's formulas, written out here independently (section 3.4's numbers as literals); the fixture's true dead
+  // exceed its victims from day 10 to day 85, so its published cases are often its reported dead (U1)
   const base = hash32(4242, 0x0FF1C1A1);
   const close = (x, y, what) => assert.ok(Math.abs(x - y) <= 1e-12 * Math.max(1, Math.abs(y)), `${what}: ${x} vs ${y}`);
-  let capsC = 0, capsA = 0, checkedReports = 0;
+  let capsC = 0, capsA = 0, checkedReports = 0, fromDead = 0;
   for (let i = 0; i < n; i++) {
     const h = rows[i].health, g = rows[i].gov, lagC = Math.round(3 + 11 * (1 - g)), lagD = lagC + 7, si = hash32(base, i);
     const j = (m) => Math.exp(0.2 * (2 * (hash32(si, m) / 2 ** 32) - 1));
@@ -516,7 +523,8 @@ test("P6-7. the formulas: each report's shares, ramps, jitters (3k, 3k+1, 3k+2),
       if (ac * j(3 * k + 2) > 0.95) capsA++;
       Vrep = Math.max(Vrep, Vmax[dd]); Drep = Math.max(Drep, Dmax[ddD]);
       close(r.asOf[k], dd, `${rows[i].key} report ${k} data day`);
-      close(r.cases[k], Math.max(1, casesRaw), `${rows[i].key} report ${k} cases`);
+      close(r.cases[k], Math.max(1, casesRaw, deaths), `${rows[i].key} report ${k} cases`);
+      if (deaths > Math.max(1, casesRaw)) fromDead++;
       close(r.deaths[k], deaths, `${rows[i].key} report ${k} deaths`);
       close(r.active[k], active, `${rows[i].key} report ${k} active`);
       close(obs._logAsOfD[i * obs._cap + k], ddD, `${rows[i].key} report ${k} death data day`);
@@ -525,6 +533,7 @@ test("P6-7. the formulas: each report's shares, ramps, jitters (3k, 3k+1, 3k+2),
   }
   assert.ok(checkedReports > 40, `${checkedReports} reports`);
   assert.ok(capsC >= 1 && capsA >= 1, `the caps bind (cases ${capsC}, active ${capsA})`);
+  assert.ok(fromDead >= 5, `the dead set the published cases in ${fromDead} reports`);
 });
 
 // ------------------------------------------------------------------ P6-8
@@ -683,7 +692,7 @@ test("P6-12. cost and memory: observer self-time per 730-day full-history run (B
 });
 
 // ------------------------------------------------------------------ P6-13
-test("P6-13. reveal(): plan section 3.9's definitions (day E, true dead, sums, gaps, cover-ups, silent, frozen)", () => {
+test("P6-13. reveal(): plan section 3.9's definitions (day E, true dead, sums, gaps, cover-ups, silent, frozen; reported dead as cases, U1)", () => {
   // E = outcome.day: the true dead equal the end card's summary.dead
   const w = watched(P("lurker"), 1, "076", { history: false }).run();
   const o = w.obs, s = w.sim, r = o.reveal(), E = s.outcome.day;
@@ -760,6 +769,26 @@ test("P6-13. reveal(): plan section 3.9's definitions (day E, true dead, sums, g
   assert.deepEqual(rx.gaps.map((g) => g.key), ["BIG", "FLO", "IMP"]);
   assert.deepEqual(rx.gaps[2], { key: "IMP", cases: 1, victims: 0, ratio: null });
   assert.deepEqual(rx.frozen, { count: 1, cases: 1, victims: 2e5 });
+  // U1: a country whose counted cases stay 0 (no victims of its own: V 0) while it reports dead (zombies and travellers
+  // from abroad die there) publishes its dead as its cases; humans left subtract them, and its ratio is 0, not null
+  const fdx = fixture([{ key: "DTH", pop0: 2e6, health: 0.5, gov: 0.5 }], { maxDays: 40 });
+  const ds = fdx.state;
+  const applyD = (t) => {
+    setTruth(fdx, 0, 0, 300 * t, 0);
+    if (t === 2) { ds.status[0] = ST.DETECTED; ds.detectDay[0] = 2; ds.announceDay[0] = 2; ds.firstDay[0] = 1; }
+  };
+  applyD(0);
+  const od = ZOfficial.observe(fdx), recD = newRec(fdx);
+  recLive(recD, fdx, 0);
+  for (let t = 1; t <= 40; t++) { fdx.day = t; applyD(t); od.sample(); recLive(recD, fdx, t); }
+  checked(od, recD, fdx, "U1 fixture: ");
+  fdx.outcome = { day: 40 };
+  const vd = od.view(40), rdx = od.reveal(), rpd = od.reports("DTH");
+  assert.ok(od._casesRaw[0] === 0 && vd.deaths[0] > 1, `counted ${od._casesRaw[0]}, dead ${vd.deaths[0]}`);
+  assert.deepEqual([vd.cases[0], vd.humans[0], od.world.cases[40], od.world.humans[40]], [vd.deaths[0], 2e6 - vd.deaths[0], vd.deaths[0], 2e6 - vd.deaths[0]]);
+  for (let k = 0; k < rpd.pub.length; k++) assert.equal(rpd.cases[k], Math.max(1, rpd.deaths[k]), `report ${k}`);
+  assert.deepEqual(rdx.gaps, [{ key: "DTH", cases: vd.deaths[0], victims: 0, ratio: 0 }]);
+  assert.equal(rdx.world.cases[0], vd.deaths[0]);
   // a cover-up's victims are V at announceDay: a re-sample on the announcement day (a mid-run seedOutbreak) refreshes
   // them after the first report was published; the first report itself stands (R-O review, S1)
   const fc = fixture([{ key: "COV", pop0: 5e6, health: 0.5, gov: 0.5 }], { maxDays: 40 });

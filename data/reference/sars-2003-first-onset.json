@@ -415,6 +415,31 @@
     "data/reference/mpox-2022-first-cases.json"
    ],
    "note": "No held-out value was displayed. Logged because the entry above counts every test run of the final fixer, and this run came after it."
+  },
+  {
+   "stage": "package-6: the U1 fixer's and the spec builder's runs, the final review's reads and the review fixer's reads (after the final fixer's addendum)",
+   "date": "2026-10-12",
+   "configs": [
+    "U1 fixer: npm run build once (the page bundles the guide's held-out rows; build.mjs reads tools/realism-v7.json), one smoke run, and tools/spec-check.mjs on a scratch copy of the repository that held copies of the held-out files (items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory); npm test, whose 2-seed held-out rows standing entry 4 covers. As its report states, only summary, size and check lines were printed and no held-out value",
+    "Spec builder: tools/spec-check.mjs on the repository and on a scratch copy of it (items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory, never printed) and npm test (standing entry 4's 2-seed rows); only check and summary lines were printed, no held-out value. No scratch copy in the session scratchpad holds a held-out file now",
+    "Final review (1): a node script printed the exposures field of both references (stages, dates, and the full text of entries 25-28) after reading them via git show b8d8fec and from disk; no held-out value",
+    "Final review (2) npm test once (summary and named test lines only); (3) tools/spec-check.mjs once (item lines only); (4) build.mjs into a scratch folder in the repository (.p6rf/dist, deleted), printing only bytes and stale:false, then a line compare with dist/index.html that printed a 120-character window of the one differing line (ZDATA's builtAt) only after checking it held no held/sars/mpox/REALISM text; (5) smoke once with --no-shots on that scratch page, printing only PASS/FAIL and the U6 lines",
+    "Final review (6) README.md: lines 17-63 and 494-end read, git diff -U0 hunk ranges printed with context stripped, and line 319 (package-4 results section) checked only with grep -c counts, its content never printed; (7) src/app.js lines 6178-6205 shown by a grep for sars/mpox (row ids, labels and code; no values); (8) tools/identity.mjs --observer meta-seed 1 and three ad-hoc scripts on src/sim.js and src/official.js, no held-out row computed. No held-out value was printed in any of the eight",
+    "Review fixer: a node script printed only the entry counts and the last two exposure entries of both references (their exposures field only); npm run build once, printing only the build log's border, size and freshness lines (the page bundles the guide's held-out rows; build.mjs reads tools/realism-v7.json)",
+    "Review fixer: a scratch script (session scratchpad) loaded dist/preview.html in headless Chrome 17 times (fog on, a Brazil Sprinter run from its scenario code, once under reduced motion; the guide never opened) and printed only zombie-flight notice days, country names, held flags, arc counts and page-error counts; the full smoke once with --no-shots, printing only the PASS count, FAIL lines (none), the last lines and the U6-3 and U6-8 lines",
+    "Review fixer: npm test once (235 and 1 tests; the standing 2-seed held-out rows, computed in memory), printing only the summary lines; tools/spec-check.mjs twice (items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory), printing only its result line; node tools/realism.mjs with the default metrics (no held-out metric, no reference opened), printing only a few demo, islands and regions rows and the totals",
+    "Review fixer, README.md: only lines 620-630 (package 6's results and cost, cut to 600 characters), five lines matching 'arc' (lines 45-49, 530, 555) and the context of the page-size figure on line 627 were printed; SPEC.md (which holds no held-out value): A28, Appendix B.1 and lines 919, 937, 1190 and 1497. After this entry was appended, D-6c and D-6d ran alone (--test-name-pattern) once, printing only their lines and the summary"
+   ],
+   "files": [
+    "tools/realism-v6.json",
+    "tools/realism-v7.json",
+    "dist/index.html",
+    "dist/preview.html",
+    "README.md",
+    "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json"
+   ],
+   "note": "No held-out row was computed outside the test suite's standing 2-seed rows, and no held-out value was displayed. Logged for acceptance item 10, which counts tools/realism-v* from v5 on and dist/ as held-out files: entry 28 ended the final fixer's runs, and these runs came after it."
   }
  ],
  "origin": "CHN",

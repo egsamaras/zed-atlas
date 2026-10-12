@@ -1536,7 +1536,7 @@
       (s) => { sv('path', { class: 'arc', d: 'M1 9 Q7 -2 14 5', fill: 'none' }, s); sv('circle', { class: 'arc-head', cx: 14, cy: 5, r: 1.8 }, s); });
     legendItem(row, 'Zombies walk off', 'Hollow square: passengers turned in flight and walked off as zombies',
       (s) => { sv('path', { class: 'arc arc-z', d: 'M1 9 Q7 -2 13 4.5', fill: 'none' }, s); sv('rect', { class: 'arc-zhead', x: 11.2, y: 2.7, width: 3.6, height: 3.6 }, s); });
-    legendItem(row, 'Held on landing', '\u00d7: airport crews held the zombies aboard; the arc fades when nobody infected got off',
+    legendItem(row, 'Held on landing', '\u00d7: airport crews held the zombies aboard' + (fogOn ? '' : '; the arc fades when nobody infected got off'),
       (s) => { sv('path', { class: 'arc arc-held', d: 'M1 9 Q6 -1 11 4', fill: 'none' }, s); sv('path', { class: 'held-x', d: 'M10.6 2.1l4 4m0-4l-4 4' }, s); });
     if (world.seaFrom && world.seaFrom[N] > 0 && !fogOn) {
       legendItem(row, 'Sea crossing', 'Dashed curve: bitten people crossing by ferry or boat',
@@ -1792,8 +1792,8 @@
     if (L) for (const d of L.days) if (d.day > day && d.day <= sim.day) for (const r of d.recs) out.push(r);
     return out;
   }
-  // The day's movements to draw: the engine's air and land records, and the sea crossings from the log above.
-  const fxFlights = (day) => sim.flightsSince(day).filter((f) => f.mode !== 'sea').concat(seaSince(day));
+  // The day's movements to draw: the engine's air and land records, and the sea crossings from the log above (fog: the notices').
+  const fxFlights = (day) => (fogActive() ? fogFlights(day) : sim.flightsSince(day).filter((f) => f.mode !== 'sea').concat(seaSince(day)));
   // Every day the live run takes goes through here, so no first arrival is missed (sim.flights holds one day).
   function stepLive(s) {
     const ok = s.step(1);
@@ -1989,8 +1989,8 @@
     return z - (+f.contained || 0) >= 0.5 ? 1 : 2;
   }
   // A held flight (kind 2) on which nobody infectious got off: no bitten passenger landed and it seeded nothing.
-  // Only such a flight fades; one that also landed bitten passengers (or infected the country) is drawn in full.
-  const quietHeld = (f) => flightKind(f) === 2 && !f.seeded && (+f.count || 0) - (+f.zombies || 0) < 0.5;
+  // Only such a flight fades; one that also landed bitten passengers (or infected the country) is drawn in full; a fog arc never.
+  const quietHeld = (f) => !f.notice && flightKind(f) === 2 && !f.seeded && (+f.count || 0) - (+f.zombies || 0) < 0.5;
   // Where along the path a zombie flight's head turns: the mean turning time of a passenger who boards in the
   // second bitten stage and turns before landing (rate 2/incubDays a day; flight 3 h + 1 h per 800 km),
   // as a share of the flight. A Sprinter turns soon after take-off, a Shambler on a long-haul flight mid-way.
@@ -2004,26 +2004,26 @@
   const FLASH_MS = 650, HELD_MS = 1100;   // landing marks: zombies' flash, the held flight's ×
 
   // New flights → moving arcs (air) and chevrons (land/link seeding).
-  // Fog of war: only the public flights are drawn, the ones a zombieFlight notice reports ("zombies walk off" and "held
-  // on landing"); no bitten-only arcs, sea crossings or land chevrons.
-  let zfn = { sim: null, n: 0, set: new Set() };
-  function fogFlights(list) {
-    if (zfn.sim !== sim || zfn.n > sim.events.length) zfn = { sim, n: 0, set: new Set() };
+  // Fog of war (fxFlights, drawStaticArcs): no flight record; one arc per zombieFlight notice after day `since`, from the notice
+  // alone (its airports; held or not as its text says: zombies 1, contained 1 or 0), never seeded or faded, so at any speed.
+  let zfn = { sim: null, n: 0, recs: [] };
+  function fogFlights(since) {
+    if (zfn.sim !== sim || zfn.n > sim.events.length) zfn = { sim, n: 0, recs: [] };
     for (let k = zfn.n; k < sim.events.length; k++) {
-      const e = sim.events[k];
-      if (e.type === 'zombieFlight' && e.key) zfn.set.add(e.day + ':' + world.indexOf(e.key));
+      const e = sim.events[k], d = e.data || {}, A = world.airports[d.fromAirport], B = world.airports[d.toAirport];
+      if (e.type === 'zombieFlight' && e.key && A && B) zfn.recs.push({ notice: true, day: e.day, mode: 'air', to: world.indexOf(e.key), fromAirport: d.fromAirport,
+        toAirport: d.toAirport, toRegion: -1, km: d3.geoDistance([A.lon, A.lat], [B.lon, B.lat]) * 6371, seeded: false, count: 0, zombies: 1, contained: zfHeld(e) ? 1 : 0 });
     }
     zfn.n = sim.events.length;
-    return list.filter((f) => f.mode === 'air' && flightKind(f) >= 1 && zfn.set.has(f.day + ':' + f.to));
+    return zfn.recs.filter((f) => f.day > since && f.day <= sim.day);
   }
   function fxAddFlights(list, initial) {
-    if (list && fogActive()) list = fogFlights(list);
     if (!list || !list.length || reduced() || scrubbing()) return;
     const now = performance.now(), dayMs = 1000 / SPEED_DPS[speed], cap = arcCap();
     const air = [], sea = [];
     for (const f of list) {
       if (f.mode === 'air') {
-        if (f.fromAirport >= 0 && f.toAirport >= 0 && (initial || speed < 3 || f.seeded)) air.push(f);
+        if (f.fromAirport >= 0 && f.toAirport >= 0 && (initial || speed < 3 || f.seeded || f.notice)) air.push(f);
       } else if (f.mode === 'sea') {
         // At speed 3 only the crossings that infect a country are drawn, as with flights.
         if (initial || speed < 3 || f.seeded) sea.push(f);
@@ -2045,7 +2045,7 @@
       const k = fx.sea.findIndex((x) => !x.seeded);
       fx.sea.splice(k < 0 ? 0 : k, 1);
     }
-    // Seeding flights first, then flights with zombies aboard, then the busiest.
+    // Seeding flights first, then flights with zombies aboard, then the busiest (a fog arc: by kind alone, in notice order).
     const rank = (f) => (f.seeded ? 4 : 0) + (flightKind(f) === 1 ? 2 : flightKind(f) === 2 ? 1 : 0);
     air.sort((a, b) => (rank(b) - rank(a)) || (b.count - a.count));
     for (const f of air.slice(0, cap)) {
@@ -2267,7 +2267,7 @@
     return any;
   }
   // Reduced motion: still arcs from the last 3 sim days, alpha by age. A flight whose zombies walked off ends in
-  // a hollow square at its airport; a held one ends in an × (fainter when nobody infectious got off).
+  // a hollow square at its airport; a held one ends in an × (fainter when nobody infectious got off; never in fog).
   function drawStaticArcs() {
     // map.rGen: which region dots are drawn (an arc into a split country ends at its region's dot while that is drawn)
     const fogOn = fogActive();
@@ -2278,8 +2278,8 @@
       fx.staticSea = fogOn ? [] : seaSince(sim.day - 3).filter((f) => speed < 3 || f.seeded)
         .sort((a, b) => (b.day - a.day) || (b.seeded - a.seeded) || (b.count - a.count)).slice(0, seaCap())
         .map((f) => Object.assign({ day: f.day, from: f.from, to: f.to, seeded: !!f.seeded }, seaPorts(f)));
-      let list = sim.flightsSince(sim.day - 3).filter((f) => f.mode === 'air' && f.fromAirport >= 0 && f.toAirport >= 0);
-      if (fogOn) list = fogFlights(list);
+      // In fog the notices' own arcs (fogFlights), as for moving arcs.
+      const list = fogOn ? fogFlights(sim.day - 3) : sim.flightsSince(sim.day - 3).filter((f) => f.mode === 'air' && f.fromAirport >= 0 && f.toAirport >= 0);
       list.sort((a, b) => (b.day - a.day) || (b.seeded - a.seeded) || (flightKind(b) === 1) - (flightKind(a) === 1) || (b.count - a.count));
       fx.staticList = list.slice(0, arcCap()).map((f) => {
         const a = arcEnd(f, false), b = arcEnd(f, true);
@@ -6434,7 +6434,7 @@
       '<li><strong>What you see.</strong> With fog of war on (the “Fog of war” button under the map, the setup\'s checkbox, or F), the map, the tiles, the timeline, the panels and the dispatches show only what governments have reported. The outbreak is the same either way: governments act on the true state, and scenario codes don\'t change.</li>' +
       '<li><strong>Nothing before the announcement.</strong> A country reports nothing until it announces its outbreak, so a cover-up stays invisible until it leaks or is admitted. A government that loses contact, or a country that falls, stops reporting: its figures freeze, and the map shows “No data” (or “Fallen”, once it has fallen).</li>' +
       `<li><strong>Weekly and late.</strong> Each government publishes every ${O('CADENCE')} days, on a weekday of its own. Its case figures run late, by between ${O('LAG_MIN')} days for a perfectly effective government and ${O('LAG_MAX')} for one with no effectiveness at all (${gv('derived.obsLagTypical', 'days')} days for a typical one), and its deaths by a further ${O('LAG_DEATH')} days. A first report, and the first after contact returns, gives that day's figures.</li>` +
-      `<li><strong>Under-counted.</strong> Only part of each new case is counted, set by the health system: from ${O('A_LO', 'pct')} to ${O('A_HI', 'pct')} of the truth, never more than ${O('A_CAP', 'pct')}. For a Shambler that is about ${gv('derived.obsCaseTypical', 'pctr')} in a typical country, ${gv('derived.obsCaseWorst', 'pctr')} in the weakest and ${gv('derived.obsCaseBest', 'pctr')} in the strongest. A stealthy strain hides more: the share is multiplied by 1 − ${O('STEALTH_K')} × stealth. Deaths are counted by state capacity, from ${O('D_LO', 'pct')} to ${O('D_HI', 'pct')}, about ${gv('derived.obsDeathTypical', 'pctr')} for a typical government. Counting starts low after a government's first report (at ${O('RAMP0_C', 'pct')} of its capacity for cases and ${O('RAMP0_D', 'pct')} for deaths) and improves over about ${O('RAMP_DAYS')} days. Cases missed stay missed. Each report's new figures are also off by a random factor, e raised to a power between −${O('NOISE')} and ${O('NOISE')}.</li>` +
+      `<li><strong>Under-counted.</strong> Only part of each new case is counted, set by the health system: from ${O('A_LO', 'pct')} to ${O('A_HI', 'pct')} of the truth, never more than ${O('A_CAP', 'pct')}. For a Shambler that is about ${gv('derived.obsCaseTypical', 'pctr')} in a typical country, ${gv('derived.obsCaseWorst', 'pctr')} in the weakest and ${gv('derived.obsCaseBest', 'pctr')} in the strongest. A stealthy strain hides more: the share is multiplied by 1 − ${O('STEALTH_K')} × stealth. Deaths are counted by state capacity, from ${O('D_LO', 'pct')} to ${O('D_HI', 'pct')}, about ${gv('derived.obsDeathTypical', 'pctr')} for a typical government. Counting starts low after a government's first report (at ${O('RAMP0_C', 'pct')} of its capacity for cases and ${O('RAMP0_D', 'pct')} for deaths) and improves over about ${O('RAMP_DAYS')} days. Missed cases are not added later, but every reported death also counts as a reported case, so a country's reported cases never fall below its reported dead; in most reports the dead set them. Each report's new figures are also off by a random factor, e raised to a power between −${O('NOISE')} and ${O('NOISE')}.</li>` +
       `<li><strong>Surveillance.</strong> Raising surveillance raises the reported figures too: the counted share grows with surveillance to the power ${O('SURV_POW')}, so ×4 surveillance doubles it.</li>` +
       '<li><strong>The reveal.</strong> The end card says what the reports missed: official against true totals, the biggest gaps, the largest cover-up, and the countries that never reported.</li></ul>' +
       `<p>The curves sit between COVID-19, whose mild cases were mostly missed, and Ebola, a severe disease that was mostly seen. Evidence they are anchored on:</p><ul class="g-list">${ev}</ul>`, 'g-official');

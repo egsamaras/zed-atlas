@@ -671,11 +671,12 @@ function firstDiff(made, live) {
 // FOG_ADDED (empty: a non-empty list needs a decision record; P6-1I pins it).
 // After each B run the observers' records are checked against the invariants of the plan's section 4.2 (checkObserver): the truth is
 // recorded by this tool at every sample from B's state (the history rows on filled days), independently of the
-// observer. I1–I5 and I7 for every observer, I7's contact-lost equality on every live sample, and I8 for clones (the
-// clone's observer, continued with the original's calls, equals the original's observer). The print-out adds the
+// observer. I1–I5, I7 and I9 for every observer, I7's contact-lost equality on every live sample, and I8 for clones (the
+// clone's observer, continued with the original's calls, equals the original's observer). I9 is the user's decision U1
+// (plan section 0.2): reported cases are never below reported dead. The print-out adds the
 // observer's coverage counts, and a run with any invariant violation exits 1 like a difference.
 export const FOG_ADDED = Object.freeze({ zsim: Object.freeze([]), world: Object.freeze([]), sim: Object.freeze([]) });
-const OBS_COV = ["reports", "freezes", "resumeRebuild", "resumeClear", "resumeFall", "finalReports", "collapseFallSameDay",
+const OBS_COV = ["reports", "casesFromDead", "freezes", "resumeRebuild", "resumeClear", "resumeFall", "finalReports", "collapseFallSameDay",
   "rebuildFallSameDay", "firstWhileDown", "firstOnCleared", "firstWhileFallen", "resampleAnnouncements", "unannouncedFalls", "coverups",
   "gapFillDays", "jumpDays"];
 const ST_NAME = ["CLEAN", "HIDDEN", "DETECTED", "LOCKDOWN", "COLLAPSED", "FALLEN", "CLEARED", "UNINHABITED"];
@@ -804,7 +805,7 @@ function drive(p, sim, name, args) {
   if (name === "seedOutbreak" && list) sampleAll(p, list, true);
   return r;
 }
-// The end of a B run: every observer checked (I1–I5, I7); for a clone (orig: the pair it was cloned from), I8.
+// The end of a B run: every observer checked (I1–I5, I7, I9); for a clone (orig: the pair it was cloned from), I8.
 function endRun(E, p, stats, orig) {
   const so = stats.obs, list = E.obs.map.get(p.b);
   for (const en of list) {
@@ -841,6 +842,12 @@ export function diffObservers(o1, o2) {
 // Recomputed independently of the observer: the public status by the plan's ordered table (section 3.5), the publication each day should
 // carry (precedence (a) > (d) > (c) > (b), the weekday offset hash32(hash32(seed, SALT), i) mod CADENCE, the lags from
 // govIndex), its data days, the bounds against the truth, monotonicity and the world sums (index order, exact).
+// I9 (the user's decision U1, plan section 0.2): every report's published cases (obs.reports) are max(1, counted cases,
+// reported dead), so never below its reported dead, and the world's reported cases are never below its reported dead.
+// With U1, I3's bound on the published cases is max(1, V_i(asOf_i), deaths_i): the counted cases stay ≤ V on their data
+// day and the dead ≤ Dt on theirs, and a country's true dead can exceed its own victims (zombies and travellers from
+// abroad die there too), so the published cases may exceed V by the dead as by the 1-case floor; the same holds for
+// humans left (pop0 − the published cases). cov.casesFromDead counts the reports whose published cases are their dead.
 // Returns {violations, msgs (the first 10), days (recorded days checked, jumped ones excluded), cov}.
 export function checkObserver(Zo, obs, rec, sim, label = "") {
   const K = Zo.CONSTANTS, OS = Zo.OSTATUS;
@@ -857,7 +864,7 @@ export function checkObserver(Zo, obs, rec, sim, label = "") {
   const wKf = new Float64Array(T), wKfr = new Float64Array(T);
   for (let d = first; d <= last; d++) if (rec.kind[d] !== 3) out.days++;
   for (let i = 0; i < n; i++) {
-    const key = w.countries[i].key, m = nrep[i], q0 = i * cap;
+    const key = w.countries[i].key, m = nrep[i], q0 = i * cap, RP = m > 0 ? obs.reports(key) : null;
     if (!w.inhabited[i]) {
       if (m !== 0) bad(`${key}: uninhabited with ${m} reports`);
       for (let d = first; d <= last; d++) if ((OST[d * n + i] & 15) !== OS.UNINHABITED) { bad(`${key}: uninhabited, public status ${OST[d * n + i] & 15} on day ${d}`); break; }
@@ -868,7 +875,7 @@ export function checkObserver(Zo, obs, rec, sim, label = "") {
     const off = hash32(base, i) % K.CADENCE;
     for (let k = 1; k < m; k++) if (!(LP[q0 + k] > LP[q0 + k - 1])) bad(`${key}: report ${k} published on day ${LP[q0 + k]}, after one on day ${LP[q0 + k - 1]} (I5)`);
     let ptr = 0, prevDown = 0, prevS = -1, frozenPrev = false, has = false;
-    let asOf = -1, asOfD = -1, cRaw = 0, de = 0, ac = 0;
+    let asOf = -1, asOfD = -1, cRaw = 0, de = 0, ac = 0, pcPrev = 0;
     for (let d = first; d <= last; d++) {
       const kd = rec.kind[d], row = d * n + i, ob = OST[row], os = ob & 15, of = ob >> 4;
       if (kd === 3) { // jumped: nothing is published and every value stands
@@ -905,22 +912,27 @@ export function checkObserver(Zo, obs, rec, sim, label = "") {
         if (ek === 0) { dd = LA[q]; ddD = LAD[q]; }
         if (LA[q] !== dd) bad(`${key}: report of day ${d} (${KIND_NAME[ek]}) has data day ${LA[q]}, the rules give ${dd} (I5)`);
         if (LAD[q] !== ddD) bad(`${key}: report of day ${d} (${KIND_NAME[ek]}) has death data day ${LAD[q]}, the rules give ${ddD} (I5)`);
-        const c = LC[q], x = LD[q], y = LX[q];
+        const c = LC[q], x = LD[q], y = LX[q], pc = RP.cases[ptr];
         if (!(Number.isFinite(c) && Number.isFinite(x) && Number.isFinite(y) && c >= 0 && x >= 0 && y >= 0)) bad(`${key}: report of day ${d} has a value that is not finite or < 0 (I7)`);
+        // I9 (U1): the published cases are max(1, the counted cases, the reported dead), so never below the dead
+        if (!(pc >= x)) bad(`${key}: report of day ${d}: published cases ${pc} < reported dead ${x} (I9)`);
+        if (!Object.is(pc, Math.max(1, c, x))) bad(`${key}: report of day ${d}: published cases ${pc}, not max(1, counted ${c}, dead ${x}) (I9)`);
+        if (x > c && x > 1) out.cov.casesFromDead++;
         if (dd >= first && dd <= last) {
           const Vd = rec.V[dd * n + i], Ad = rec.A[dd * n + i];
           if (!(c <= Vd)) bad(`${key}: report of day ${d}: cases before the floor ${c} > V(${dd}) ${Vd} (I3)`);
+          if (!(pc <= Math.max(1, Vd, x))) bad(`${key}: report of day ${d}: published cases ${pc} > max(1, V(${dd}) ${Vd}, dead ${x}) (I3)`);
           if (!(y <= K.A_CAP * Ad)) bad(`${key}: report of day ${d}: active ${y} > A_CAP·A(${dd}) ${K.A_CAP * Ad} (I3)`);
         }
         if (ddD >= first && ddD <= last) { const Dd = rec.D[ddD * n + i]; if (!(x <= Dd)) bad(`${key}: report of day ${d}: dead ${x} > Dt(${ddD}) ${Dd} (I3)`); }
-        if (!(c >= cRaw) || !(x >= de)) bad(`${key}: report of day ${d}: a cumulative count fell (I2)`);
+        if (!(c >= cRaw) || !(x >= de) || !(pc >= pcPrev)) bad(`${key}: report of day ${d}: a cumulative count fell (I2)`);
         if (!(dd >= asOf) || !(ddD >= asOfD)) bad(`${key}: report of day ${d}: a data day went back (I2)`);
         const cv = out.cov;
         cv.reports++;
         if (ek === 2) { if (s === 3) cv.resumeRebuild++; else if (s === 6) cv.resumeClear++; else if (s === 5) cv.resumeFall++; }
         if (ek === 3) cv.finalReports++;
         if (ek === 1) { if (dn) cv.firstWhileDown++; if (s === 6) cv.firstOnCleared++; if (s === 5) cv.firstWhileFallen++; if (dt >= 0 && a > dt) cv.coverups++; }
-        asOf = dd; asOfD = ddD; cRaw = c; de = x; ac = y; has = true; ptr++;
+        asOf = dd; asOfD = ddD; cRaw = c; de = x; ac = y; pcPrev = pc; has = true; ptr++;
       }
       if (s === 5 && fd === d && prevS >= 0) {
         if (gdi === 1 && prevS !== 4) out.cov.collapseFallSameDay++;
@@ -931,7 +943,7 @@ export function checkObserver(Zo, obs, rec, sim, label = "") {
       if (frozen && !frozenPrev) out.cov.freezes++;
       frozenPrev = frozen;
       if (ann) {
-        wC[d] += has ? (cRaw > 1 ? cRaw : 1) : 0; wD[d] += de; wA[d] += ac;
+        wC[d] += has ? Math.max(1, cRaw, de) : 0; wD[d] += de; wA[d] += ac;
         if (reporting) wRep[d]++; else wNod[d]++;
         if (eo === OS.FALLEN) { wKf[d]++; if (!isPoint) wKfr[d]++; }
       }
@@ -940,7 +952,7 @@ export function checkObserver(Zo, obs, rec, sim, label = "") {
     if (ptr !== m) bad(`${key}: ${m - ptr} reports on days the record does not hold`);
   }
   // the world series: the sums over countries in index order (exact), humans W0 − Σcases, finite and ≥ 0; the
-  // cumulative ones never fall (I2, I7)
+  // cumulative ones never fall (I2, I7); reported cases never below reported dead (I9)
   const series = [["cases", obs._wCases, wC], ["deaths", obs._wDeaths, wD], ["active", obs._wActive, wA], ["reporting", obs._wReporting, wRep],
     ["noData", obs._wNoData, wNod], ["knownFallen", obs._wKnownFallen, wKf], ["knownFallenRule", obs._wKnownFallenRule, wKfr]];
   let prev = -1;
@@ -956,6 +968,7 @@ export function checkObserver(Zo, obs, rec, sim, label = "") {
     if (!Object.is(obs._wHumans[d], w.W0 - wC[d])) bad(`world.humans[${d}] ${obs._wHumans[d]}, not W0 − Σcases ${w.W0 - wC[d]} (I7)`);
     for (const [name, X] of [...series, ["humans", obs._wHumans]]) if (!(Number.isFinite(X[d]) && X[d] >= 0)) { bad(`world.${name}[${d}] ${X[d]} (I7)`); break; }
     if (prev >= 0 && (!(obs._wCases[d] >= obs._wCases[prev]) || !(obs._wDeaths[d] >= obs._wDeaths[prev]))) bad(`world cases or deaths fell on day ${d} (I2)`);
+    if (!(obs._wCases[d] >= obs._wDeaths[d])) bad(`world.cases[${d}] ${obs._wCases[d]} < world.deaths[${d}] ${obs._wDeaths[d]} (I9)`);
     prev = d;
   }
   return out;
@@ -1010,7 +1023,7 @@ export function summary({ diff, stats }, { runs, metaSeed }) {
     const o = stats.obs;
     lines.push(`  observer ${stats.observer} on every B simulation and clone (ZDATA checked against tools/baseline-v7/zdata.json; both sides one day per call): ` +
       `observers ${o.observers} (late ${o.late}), samples ${o.samples} (re-samples ${o.resamples}), observer exceptions ${o.exceptions}`);
-    lines.push(`  OBSERVER INVARIANTS (I1–I5, I7, I8): ${o.violations ? `${o.violations} VIOLATIONS; first: ${o.first.join(" || ")}` : "0 violations"} over ${o.daysChecked} observer-days`);
+    lines.push(`  OBSERVER INVARIANTS (I1–I5, I7, I8, I9): ${o.violations ? `${o.violations} VIOLATIONS; first: ${o.first.join(" || ")}` : "0 violations"} over ${o.daysChecked} observer-days`);
     lines.push(`  observer coverage: ${Object.entries(o.cov).map(([k, v]) => `${k} ${v}`).join(", ")}`);
     lines.push(`  FOG_ADDED: zsim [${FOG_ADDED.zsim.join(", ")}], world [${FOG_ADDED.world.join(", ")}], sim [${FOG_ADDED.sim.join(", ")}]`);
   }

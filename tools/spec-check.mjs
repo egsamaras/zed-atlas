@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 
-export const SIZE_CEILING = 400000;   // bytes (SPEC §7.8 item 13)
+export const SIZE_CEILING = 450000;   // bytes (SPEC §7.8 item 13; Appendix A25 raised it from 400,000 in package 6)
 export const SIZE_TARGET = 335000;    // bytes, reported
 export const HISTORY_FILE = "SPEC-HISTORY.md";
 export const LEDGER_FILE = "tools/spec-ledger.json";
@@ -214,12 +214,14 @@ export const SOURCE_NAMES = Object.freeze([
 const LICENCE_RES = [/CC BY(?:-[A-Z]{2})*(?:-[A-Z]{2})? \d\.\d(?: IGO)?/g, /public domain/gi, /ODbL/g, /WHO terms(?: of use)?/g,
   /no restrictions/gi];
 // Item 6: the decision records of the package-5 plan (SPEC-HISTORY §13.5.1), each a heading of Appendix A with a keyword of its title.
+// Package 6 adds its plan's records (A25–A27) and the user's decisions after its build (A28: U1–U5).
 export const DECISION_RECORDS = Object.freeze([
   ["A1", "D1"], ["A2", "test 8"], ["A3", "busiest airport"], ["A4", "air routes"], ["A5", "REG_LOCK"],
   ["A6", "held-out rule"], ["A7", "origin rule"], ["A8", "isolated instrument"], ["A9", "Second waves"],
   ["A10", "holdout definition"], ["A11", "domestic flights"], ["A12", "Web Worker"], ["A13", "futures"],
   ["A14", "test 12"], ["A15", "survivor check"], ["A16", "near-limit"], ["A17", "NEAR_EXEMPT"], ["A18", "identity"],
-  ["A19", "consolidation"],
+  ["A19", "consolidation"], ["A25", "ceiling"], ["A26", "observer"], ["A27", "official-figures constants"],
+  ["A28", "U1"],
 ]);
 // Item 12: the 13 items of the old known-limits list (SPEC-HISTORY §12.12), the README's "Choices still open" and the declined
 // amendment C1, each by a keyword that Appendix B must contain.
@@ -227,7 +229,7 @@ export const OLD_LIMITS = Object.freeze(["set by one constant", "step, not a slo
   "Behaviour players will notice", "Airports are coarse", "Curation is human input", "Cost", "Every published number moves",
   "Domestic flights stop", "URLs", "Phones", "Flight records", "Region names"]);
 export const README_CHOICES = Object.freeze(["default start region", "instrument's start region", "Sprinter tail",
-  "REG_AIR_MIX", "Test 12", "holdout's definition"]);
+  "REG_AIR_MIX", "Test 12", "holdout's definition", "official figures"]);
 export const EXTRA_CHOICES = Object.freeze(["flip"]);
 // Item 8: the only citations exempt from resolving (SPEC Appendix A22, the user's decision of 2026-10-11): the 20 old
 // section numbers that sit in strings the tools write into frozen data files (rebuilt byte for byte by D-7c, B10 and
@@ -264,6 +266,8 @@ const lineSha = (line) => createHash("sha256").update(line).digest("hex").slice(
 
 // ---------------------------------------------------------------- the items ----------------------------------------
 function loadZSim() { return require(join(ROOT, "src/sim.js")); }
+// The official-figures observer (package 6, SPEC §2.13 and §3.8): null when the file is missing (items 1 and 10 then fail).
+function loadZOfficial(root = ROOT) { const p = join(root, "src/official.js"); return existsSync(p) ? require(p) : null; }
 function realismFile() {
   const m = rd("build.mjs").match(/export const REALISM_FILE\s*=\s*['"]([^'"]+)['"]/);
   if (!m) throw new Error("build.mjs: no REALISM_FILE");
@@ -286,7 +290,7 @@ export async function runItems({ only = null, root = ROOT } = {}) {
     results.push({ item: n, name, pass: missing.length === 0, missing, note });
   };
 
-  await item(1, "CONSTANTS in §2.3 with exact values", () => {
+  await item(1, "CONSTANTS in §2.3 and ZOfficial.CONSTANTS in §2.13 with exact values", () => {
     const Z = loadZSim();
     const rows = new Map();
     for (const c of table(sec("2.3"))) { const m = c[0] && c[0].match(/^`([A-Z][A-Z0-9_]*)`$/); if (m) rows.set(m[1], c[1]); }
@@ -298,7 +302,21 @@ export async function runItems({ only = null, root = ROOT } = {}) {
         : Number(cell) === v;
       if (!ok) miss.push(`${k}: §2.3 says ${cell}, the engine ${JSON.stringify(v)}`);
     }
-    return { missing: miss, note: `${Object.keys(Z.CONSTANTS).length} constants` };
+    // Package 6 (Appendix A27): every key of ZOfficial.CONSTANTS with its exact value in §2.13's constants table, where a
+    // row may name several keys and give their values in the same order ("`A_LO`, `A_HI`, `A_POW`" | "0.03, 0.75, 1.5").
+    const O = loadZOfficial(root), orows = new Map();
+    if (!O) miss.push("src/official.js (ZOfficial) is missing");
+    else {
+      for (const c of table(sec("2.13"))) {
+        const ks = (c[0] || "").split(/,\s*/), vs = (c[1] || "").split(/,\s*/);
+        if (ks.length === vs.length && ks.every((x) => /^`[A-Z][A-Z0-9_]*`$/.test(x))) ks.forEach((x, j) => orows.set(x.slice(1, -1), vs[j]));
+      }
+      for (const [k, v] of Object.entries(O.CONSTANTS)) {
+        if (!orows.has(k)) { miss.push(`ZOfficial.CONSTANTS.${k} (no row in §2.13)`); continue; }
+        if (Number(orows.get(k)) !== v) miss.push(`ZOfficial.CONSTANTS.${k}: §2.13 says ${orows.get(k)}, the observer ${JSON.stringify(v)}`);
+      }
+    }
+    return { missing: miss, note: `${Object.keys(Z.CONSTANTS).length} constants; ${O ? Object.keys(O.CONSTANTS).length : 0} official-figures constants` };
   });
 
   await item(2, "PARAM_META, DEFAULT_PARAMS and PRESETS", () => {
@@ -443,15 +461,25 @@ export async function runItems({ only = null, root = ROOT } = {}) {
     return { missing: types.filter((x) => !has(t, "`" + x + "`")), note: `${types.length} types` };
   });
 
-  await item(10, "ZSim members and public Sim.prototype methods in §3", async () => {
+  await item(10, "ZSim members and public Sim.prototype methods in §3; ZOfficial members and public observer methods in §3.8", async () => {
     const Z = loadZSim(), t = sec("3"), miss = [];
-    for (const k of Object.keys(Z)) if (!new RegExp(`(?<![\\w])${escapeRe(k)}(?![\\w])`).test(t)) miss.push(`ZSim.${k}`);
+    const named = (text, k) => new RegExp(`(?<![\\w])${escapeRe(k)}(?![\\w])`).test(text);
+    for (const k of Object.keys(Z)) if (!named(t, k)) miss.push(`ZSim.${k}`);
     const { buildZData } = await import(pathToFileURL(join(root, "tools/zdata.mjs")).href);
     const zdata = await buildZData({ root, quiet: true });
     const sim = Z.createSim(Z.createWorld(zdata), {}, 1);
     const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(sim)).filter((k) => k !== "constructor" && !k.startsWith("_"));
-    for (const k of methods) if (!new RegExp(`(?<![\\w])${escapeRe(k)}(?![\\w])`).test(t)) miss.push(`Sim.prototype.${k}`);
-    return { missing: miss, note: `${Object.keys(Z).length} members, ${methods.length} methods` };
+    for (const k of methods) if (!named(t, k)) miss.push(`Sim.prototype.${k}`);
+    // Package 6: the observer module's members and the public methods of an observer (on this simulation) in §3.8.
+    const O = loadZOfficial(root), t38 = sec("3.8");
+    let om = [];
+    if (!O) miss.push("src/official.js (ZOfficial) is missing");
+    else {
+      for (const k of Object.keys(O)) if (!named(t38, k)) miss.push(`ZOfficial.${k} (§3.8)`);
+      om = Object.getOwnPropertyNames(Object.getPrototypeOf(O.observe(sim))).filter((k) => k !== "constructor" && !k.startsWith("_"));
+      for (const k of om) if (!named(t38, k)) miss.push(`observer method ${k} (§3.8)`);
+    }
+    return { missing: miss, note: `${Object.keys(Z).length} members, ${methods.length} methods; ZOfficial ${O ? Object.keys(O).length : 0} members, ${om.length} observer methods` };
   });
 
   await item(11, "test ids and smoke check ids in §7", () => {
@@ -483,9 +511,12 @@ export async function runItems({ only = null, root = ROOT } = {}) {
   });
 
   await item(13, "size", () => {
+    // Appendix A25: the ceiling has no per-package cap; its trigger is that the first package whose draft would take
+    // SPEC.md past the ceiling first moves Appendices C and D out to SPEC-MAP.md, before adding its own text.
     const b = Buffer.byteLength(spec, "utf8");
-    return { missing: b < SIZE_CEILING ? [] : [`SPEC.md is ${b} bytes, over the ${SIZE_CEILING}-byte ceiling`],
-      note: `${b} bytes (target ${SIZE_TARGET}: ${b <= SIZE_TARGET ? "met" : "not met"}; ceiling ${SIZE_CEILING})` };
+    const trigger = "Appendix A25's trigger: before adding its own text, the package moves Appendices C and D out to SPEC-MAP.md (a rule is never dropped for size)";
+    return { missing: b < SIZE_CEILING ? [] : [`SPEC.md is ${b} bytes, over the ${SIZE_CEILING}-byte ceiling: ${trigger}`],
+      note: `${b} bytes (target ${SIZE_TARGET}: ${b <= SIZE_TARGET ? "met" : "not met"}; ceiling ${SIZE_CEILING}, ${SIZE_CEILING - b} bytes below it, Appendix A25)` };
   });
 
   await item(14, "the rule ledger", () => {
