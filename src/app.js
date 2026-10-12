@@ -104,6 +104,16 @@
     if (p < 0.1) return '<0.1%';
     return (p > 99.9 ? '>99.9' : p.toFixed(digits)) + '%';
   }
+  // Fog of war's board: reported shares stay small for most of a run, so below 1% (and, for what is left, above 99%)
+  // they keep two significant figures where the whole-percent format would read "<1%" on every row.
+  function fmtPctFog(f, left) {
+    if (!isFinite(f)) return '–';
+    const q = (left ? 1 - f : f) * 100;
+    if (!(q > 0) || q >= 1) return fmtPct(f, 0);
+    if (q < 1e-5) return left ? '>99.99999%' : '<0.00001%';
+    const d = 1 - Math.floor(Math.log10(q));
+    return (left ? (100 - q).toFixed(d) : q.toFixed(d)).replace(/\.?0+$/, '') + '%';
+  }
   const fmtDelta = (x) => (x < 0 ? MINUS : '+') + fmtCount(Math.abs(x));
   // Big tile numbers: always 3 significant figures, trailing zeros kept ("8.00B", "39.2M", "811K"),
   // so the value never changes width as it counts. ZSim.fmtCount stays as it is for everything else.
@@ -332,6 +342,11 @@
   let evCursor = 0;        // sim.events already handled
   let fxDay = 0;           // last sim day whose flights were harvested
   let endShownFor = null;  // the sim whose end card was shown
+  // Fog of war (package 6, SPEC §5.9): a viewing mode, off by default, showing only what governments report. The
+  // observer (window.ZOfficial) follows every live run, so fog can be switched on at any time. on: the viewer's choice
+  // (zed.fog); obs: this run's observer (null once detached); sim: its run; failed: the observer threw (fog is off and
+  // unavailable for this run); everOn: fog was on during this run (the end card reveals); trueMap: "Show the true map".
+  const fog = { on: false, obs: null, sim: null, failed: false, everOn: false, trueMap: false, failMsg: '' };
 
   const viewDay = () => (!sim ? 0 : scrubDay == null ? sim.day : scrubDay);
   const scrubbing = () => scrubDay != null;
@@ -398,6 +413,8 @@
   // Per-country arrays for the view day (live day included), cached per render.
   let vcache = { sim: null, day: -1, simDay: -1, v: null };
   function viewData() {
+    // The single switch point to the official view (fog of war, SPEC §5.9).
+    if (fogActive()) { const ov = officialView(); if (ov) return ov; }
     const d = viewDay();
     if (vcache.sim === sim && vcache.day === d && vcache.simDay === sim.day) return vcache.v;
     let v = sim.hist ? sim.dayView(d) : null;
@@ -418,7 +435,9 @@
   // (sim.hist.rZ / rO, via regionView), or the live region state. Null without regions.
   let rvcache = { sim: null, day: -1, simDay: -1, v: null };
   function regionData() {
-    if (!regOn()) return null;
+    // The second switch point: no region figures in fog (they would be the truth); region surfaces use the reported
+    // phases instead (fogPhase).
+    if (!regOn() || fogActive()) return null;
     const d = viewDay();
     if (rvcache.sim === sim && rvcache.day === d && rvcache.simDay === sim.day) return rvcache.v;
     let v = sim.hist && sim.hist.rO && typeof sim.regionView === 'function' ? sim.regionView(d) : null;
@@ -473,6 +492,229 @@
     for (let r = rFirstOf(i); r < rEndOf(i); r++) zr += rv.Z[r];
     if (h && h.Z) return Math.max(0, h.Z[viewDay() * N + i] - zr);
     try { const x = sim.explain(keyOf(i)); return Math.max(0, +x.walking || 0); } catch (e) { return 0; }
+  }
+
+  /* ================
+   * 3b. Fog of war: the observer, its guard and the official view (package 6, SPEC §5.9)
+   * ================ */
+  // The observer module (src/official.js), read at each run: without it the toggle stays hidden and nothing changes.
+  const zOfficial = () => {
+    const Z = window.ZOfficial;
+    return Z && typeof Z === 'object' && typeof Z.observe === 'function' ? Z : null;
+  };
+  // Official statuses (ZOfficial.OSTATUS; these defaults are the frozen API's), their labels, their chips, and the
+  // engine status each maps to so the map's classes work unchanged: NONE→CLEAN, OUTBREAK→DETECTED, LOCKDOWN→LOCKDOWN,
+  // NODATA→COLLAPSED, FALLEN→FALLEN, CLEARED→CLEARED, UNINHABITED→UNINHABITED. The view never holds HIDDEN or DENYING.
+  let OST = { NONE: 0, OUTBREAK: 1, LOCKDOWN: 2, NODATA: 3, FALLEN: 4, CLEARED: 5, UNINHABITED: 6 };
+  let OST_LABEL = ['No reports', 'Outbreak', 'Martial law', 'No data', 'Fallen', 'Cleared', 'Uninhabited'];
+  let OST_CHIP = [], OST_TO_ST = new Uint8Array(8);
+  function fogCodes(Z) {
+    if (Z && Z.OSTATUS && typeof Z.OSTATUS === 'object') OST = Object.assign({}, OST, Z.OSTATUS);
+    if (Z && Array.isArray(Z.OSTATUS_LABEL)) OST_LABEL = Z.OSTATUS_LABEL.slice();
+    OST_CHIP = []; OST_TO_ST = new Uint8Array(8);
+    const pairs = [['NONE', ST.CLEAN, 'clean'], ['OUTBREAK', ST.DETECTED, 'detected'], ['LOCKDOWN', ST.LOCKDOWN, 'lockdown'], ['NODATA', ST.COLLAPSED, 'nodata'],
+      ['FALLEN', ST.FALLEN, 'fallen'], ['CLEARED', ST.CLEARED, 'cleared'], ['UNINHABITED', ST.UNINHABITED, 'uninhabited']];
+    for (const [k, st, chip] of pairs) { OST_TO_ST[OST[k]] = st; OST_CHIP[OST[k]] = chip; }
+  }
+  fogCodes(null);
+  const FOG_UNAVAILABLE = 'Fog of war is unavailable for this run';
+  const FOG_EMPTY = 'No government has reported a case yet.';
+  const FOG_RESP = 'The effect of this change shows when the truth comes out.';
+  // Fog is shown: chosen, an observer follows the live run, and "Show the true map" was not pressed.
+  const fogActive = () => !!(fog.on && fog.obs && sim && fog.sim === sim && !fog.failed && !fog.trueMap);
+
+  // Every page call into the observer goes through here (observe, sample, view, reports, reveal and the world series).
+  // On any exception the observer is detached for the rest of the run, the view falls back to the truth, the fog
+  // controls are disabled with a title saying why, #live says so once and one console.error is logged. Playback, the
+  // frame loop and every fog-off surface go on exactly as without fog (SPEC §5.9).
+  function fogCall(fn, fallback) {
+    const o = fog.obs;
+    if (!o) return fallback;
+    try { return fn(o); } catch (e) { fogFail(e); return fallback; }
+  }
+  function fogFail(err) {
+    if (fog.failed) return;
+    const wasOn = fogActive();
+    fog.failed = true;
+    fog.obs = null;
+    try { if (window.console) console.error('Zed Atlas: the official figures failed, so fog of war is off for this run.', err); } catch (e) { /* ignore */ }
+    fog.failMsg = 'Fog of war is unavailable for this run: you see the true state.';
+    // A run still starting (startRun's first days) says so once it is on screen.
+    if (sim && fog.sim === sim) {
+      fogSyncControls();
+      if (wasOn) fogRefresh();
+      announce(fog.failMsg);
+      fog.failMsg = '';
+    }
+  }
+  // A fresh observer for a new live run (before the demo's first days), sampled on the run's current day.
+  function fogAttach(s) {
+    Object.assign(fog, { obs: null, sim: s, failed: false, everOn: false, trueMap: false, failMsg: '' });
+    const Z = zOfficial();
+    if (!Z) return;
+    try { fogCodes(Z); fog.obs = Z.observe(s); } catch (e) { fog.obs = null; fogFail(e); }
+    fog.everOn = !!(fog.on && fog.obs);
+  }
+  // After every live step (stepLive): the observer samples the day just stepped.
+  function fogSample(s) {
+    if (fog.obs && fog.sim === s) fogCall((o) => o.sample());
+  }
+  const fogLast = () => fogCall((o) => o.lastDay, -1);
+  // The world series (cases, deaths, active, humans, reporting, noData, knownFallen, knownFallenRule per day).
+  const fogWorld = () => fogCall((o) => o.world, null);
+  // No government has reported anything by day d.
+  const fogNone = (d) => { const W = fogWorld(); return !!W && !(W.cases[d] > 0); };
+
+  // The official view of a day, in viewData()'s shape: S humans, E 0, Z active, D deaths, R none, status mapped (above),
+  // flags public only; plus the report's figures and dates per country (cases, asOf, pub) and the official status (ost).
+  // Copied, so nothing the observer reuses can change under the page; cached per day like viewData().
+  let ovc = { obs: null, day: -1, last: -2, v: null };
+  let zeroN = null;
+  function officialView(day) {
+    const d = day == null ? viewDay() : day, o = fog.obs;
+    if (!o) return null;
+    const last = fogLast();
+    if (ovc.obs === o && ovc.day === d && ovc.last === last && fog.obs) return ovc.v;
+    const w = fogCall((ob) => ob.view(d), null);
+    if (!w) return null;
+    if (!zeroN || zeroN.length !== N) zeroN = new Float64Array(N);
+    const v = { official: true, S: Float64Array.from(w.humans), E: zeroN, Z: Float64Array.from(w.active), D: Float64Array.from(w.deaths), R: null,
+      status: new Uint8Array(N), flags: Uint8Array.from(w.flags), cases: Float64Array.from(w.cases), asOf: Int32Array.from(w.asOf),
+      pub: Int32Array.from(w.pub), ost: Uint8Array.from(w.status) };
+    for (let i = 0; i < N; i++) v.status[i] = OST_TO_ST[v.ost[i]];
+    ovc = { obs: o, day: d, last, v };
+    return v;
+  }
+  // A country has made its outbreak public by day d (the engine's announcement; once set it stays).
+  const announcedBy = (i, d) => { const a = sim.state.announceDay; return !!a && i >= 0 && a[i] >= 0 && a[i] <= d; };
+  // The first day of the current "no data" period of a country that is NODATA on day d: its government has been lost
+  // (COLLAPSED) since then. Collapses are public (the "Contact lost" dispatch).
+  function fogDownDay(i, d) {
+    const h = sim.hist;
+    if (!h || !h.status) return d;
+    let t = d;
+    while (t > 0 && h.status[(t - 1) * N + i] === ST.COLLAPSED) t--;
+    return t;
+  }
+  // "As of day 120 (report of day 127)", "No data since day 90 · last report day 84" or "No reported cases".
+  function fogAsOf(i, v, d) {
+    const o = v.ost[i];
+    if (o === OST.NONE || o === OST.UNINHABITED || v.pub[i] < 0) return 'No reported cases';
+    if (o === OST.NODATA) return `No data since day ${fogDownDay(i, d)} · last report day ${v.pub[i]}`;
+    return `As of day ${v.asOf[i]} (report of day ${v.pub[i]})`;
+  }
+  // A region's reported phase: its phase on its country's latest data day (the engine's stamps), or −1 for a country
+  // with no report (no dots, no rows).
+  function fogPhase(r, v) {
+    const i = rCountryOf(r), o = v.ost[i];
+    return o === OST.NONE || o === OST.UNINHABITED || v.asOf[i] < 0 ? -1 : rPhase(r, v.asOf[i]);
+  }
+  // A country's reports (obs.reports: pub, asOf, cases, deaths, active, in order), cached until the observer moves on.
+  let fogRep = { obs: null, last: -2, by: new Map() };
+  function fogReports(i) {
+    const o = fog.obs;
+    if (!o || i < 0) return null;
+    const last = fogLast();
+    if (fogRep.obs !== o || fogRep.last !== last) fogRep = { obs: o, last, by: new Map() };
+    let r = fogRep.by.get(i);
+    if (r === undefined) { r = fogCall((ob) => ob.reports(keyOf(i)), null); fogRep.by.set(i, r); }
+    return r;
+  }
+  // Country i's official figures per day 0..upto (the latest report published on or before each day).
+  function fogCountrySeries(i, upto) {
+    const len = Math.max(1, upto + 1), r = fogReports(i);
+    const cases = new Float64Array(len), active = new Float64Array(len), deaths = new Float64Array(len);
+    if (r && r.pub) {
+      let k = -1;
+      for (let t = 0; t < len; t++) {
+        while (k + 1 < r.pub.length && r.pub[k + 1] <= t) k++;
+        if (k >= 0) { cases[t] = r.cases[k]; active[t] = r.active[k]; deaths[t] = r.deaths[k]; }
+      }
+    }
+    return { len, cases, active, deaths };
+  }
+  // The pure helpers of ZOfficial (lags and shares), guarded: a missing or failing helper reads as nothing.
+  function fogHelper(fn) {
+    const Z = zOfficial();
+    if (!Z) return null;
+    try { return fn(Z); } catch (e) { return null; }
+  }
+
+  /* Which dispatches are seen in fog (SPEC §5.9 "Which events are visible"): the player's own seeding, announcements
+   * (without the lag or the denial they ended), public acts, and news of a country that had announced by then. Region
+   * dispatches are released late, on the first publication day whose report covers them, without their source.
+   * Generated milestones follow the reported zombie count. Deterministic, so scrubbing is safe. */
+  const FOG_NEVER = new Set(['arrival', 'fizzled', 'coverup', 'hideout', 'milestone', 'hiding', 'crossover']);
+  const FOG_IF_ANNOUNCED = new Set(['fallen', 'cleared', 'reinfected', 'reemerged', 'fear', 'learned']);
+  const OFF_MILESTONES = [[1e3, '1 thousand'], [1e6, '1 million'], [1e8, '100 million'], [1e9, '1 billion']];
+  // The first publication day of country i whose report covers day `day` (−1: not yet).
+  function fogRelease(i, day) {
+    const r = fogReports(i);
+    if (!r || !r.pub) return -1;
+    for (let k = 0; k < r.pub.length; k++) if (r.asOf[k] >= day) return r.pub[k];
+    return -1;
+  }
+  let fogCopies = new WeakMap(), fogMiles = new Map();
+  let fev = { sim: null, obs: null, n: -1, last: -2, list: [] };
+  function fogEvents() {
+    const o = fog.obs, last = fogLast();
+    if (fev.sim === sim && fev.obs === o && fev.n === sim.events.length && fev.last === last) return fev.list;
+    const all = [];
+    sim.events.forEach((e, k) => {
+      if (FOG_NEVER.has(e.type)) return;
+      const i = e.key ? world.indexOf(e.key) : -1;
+      if (isRegionEv(e)) {
+        const p = i >= 0 ? fogRelease(i, e.day) : -1;
+        if (p < 0) return;
+        let c = fogCopies.get(e);
+        if (!c || c.day !== p) {
+          // "{Region}, {Country}: first cases reported": never the source, which only the truth knows.
+          const text = e.type === 'regionReached' ? `${rAddress(+e.data.region)}: first cases reported` : e.text;
+          c = { type: e.type, key: e.key, day: p, pri: e.pri, text, data: e.data, fogDay: e.day };
+          fogCopies.set(e, c);
+        }
+        all.push({ ev: c, day: p, ord: 1e9 + k });
+        return;
+      }
+      if (FOG_IF_ANNOUNCED.has(e.type) && !announcedBy(i, e.day)) return;
+      all.push({ ev: e, day: e.day, ord: k });
+    });
+    const W = fogWorld();
+    if (W && W.active) {
+      let m = 0;
+      for (let d = 0; d <= last && m < OFF_MILESTONES.length; d++) {
+        while (m < OFF_MILESTONES.length && W.active[d] >= OFF_MILESTONES[m][0]) {
+          const [thr, label] = OFF_MILESTONES[m++], id = thr + ':' + d;
+          let e = fogMiles.get(id);
+          if (!e) { e = { type: 'officialMilestone', key: null, day: d, pri: 60, text: `Reported zombie count passes ${label}`, data: { threshold: thr } }; fogMiles.set(id, e); }
+          all.push({ ev: e, day: d, ord: 2e9 + m });
+        }
+      }
+    }
+    all.sort((a, b) => (a.day - b.day) || (a.ord - b.ord));
+    fev = { sim, obs: o, n: sim.events.length, last, list: all.map((x) => x.ev) };
+    return fev.list;
+  }
+  // The dispatches every surface reads: the engine's, or in fog the visible ones.
+  const viewEvents = () => (fogActive() ? fogEvents() : sim.events);
+  // Fog dispatches already handled live (the feed, the headline, #live and the pulses take only new ones).
+  let fogSeen = new WeakSet();
+  function fogMarkSeen() {
+    fogSeen = new WeakSet();
+    if (fogActive()) for (const e of fogEvents()) fogSeen.add(e);
+  }
+  function fogFresh() {
+    const out = [], d = sim.day;
+    for (const e of fogEvents()) if (e.day <= d && !fogSeen.has(e)) { fogSeen.add(e); out.push(e); }
+    return out;
+  }
+  // An announcement in fog: "{Name} confirms its first cases", or the leak, imported-case or flight text; never the
+  // days of lag or of denial (the end card reveals them).
+  function fogDetectedText(e) {
+    const d = e.data || {}, i = world.indexOf(e.key);
+    if (d.leak || d.imported) return e.text;
+    if (d.flight) return `${nameStart(i)} confirms its first cases as zombies walk off a plane`;
+    return `${nameStart(i)} confirms its first cases`;
   }
 
   /* ================
@@ -862,7 +1104,7 @@
   function aptRegionOf(k) { return NR && map.aptR && k >= 0 && k < map.aptR.length ? map.aptR[k] : -1; }
   function arcEndRegion(f, end) {
     const r = end && f.toRegion >= 0 && regOn() ? f.toRegion : aptRegionOf(end ? f.toAirport : f.fromAirport);
-    return r >= 0 && regOn() && map.rdots[r] && map.rdots[r].on ? r : -1;
+    return r >= 0 && regOn() && map.rdots[r] && map.rdots[r].on && !map.rdots[r].fogHide ? r : -1;
   }
   function arcEnd(f, end) {
     const r = arcEndRegion(f, end);
@@ -916,7 +1158,7 @@
     if (!NR || regionsDisplayOnly()) return -1;
     let best = -1, bd = Infinity;
     for (const D of map.rdots) {
-      if (!D.on) continue;
+      if (!D.on || D.fogHide) continue;
       const d = Math.hypot(D.x - x, D.y - y);
       if (d <= D.rad && d < bd) { bd = d; best = D.r; }
     }
@@ -931,8 +1173,22 @@
     const on = regOn(), rv = on ? regionData() : null, d = viewDay();
     const pzR = on && run ? pzRegion() : -1;
     const last = new Map();
+    // Fog of war: only countries with a report show dots, each in its phase on the report's data day; no humans shade,
+    // no last free region (those are the truth).
+    const fv = on && fogActive() ? officialView() : null;
     for (const D of map.rdots) {
       if (!D.on) continue;
+      if (fv) {
+        const ph = fogPhase(D.r, fv);
+        D.fogHide = ph < 0;
+        let c = 'region rg-' + Math.max(0, ph) + (ph < 0 ? ' rg-none' : '');
+        if (D.r === pzR) c += ' is-pz';
+        if (D.r === selRegion) c += ' is-sel';
+        if (D.r === hoverRegion) c += ' is-hover';
+        if (c !== D.cls) { D.cls = c; D.el.setAttribute('class', c); D.halo.setAttribute('class', 'rg-halo' + c.slice(6)); }
+        continue;
+      }
+      D.fogHide = false;
       if (!last.has(D.i)) last.set(D.i, rv ? lastFree(D.i, rv) : -1);
       let c = 'region rg-' + (rv ? rPhase(D.r, d) : 0);
       if (metricHumans && rv) {
@@ -989,7 +1245,7 @@
     let c = 'country ' + (metricHumans ? humClass(i, v) : stageClass(i, v));
     if (st === ST.HIDDEN) c += ' is-hidden';
     else if (isDenying(i, v)) c += ' is-denying';
-    else if (st === ST.COLLAPSED) c += ' is-collapsed';
+    else if (st === ST.COLLAPSED) c += v.official ? ' is-collapsed fog-nodata' : ' is-collapsed';
     if (i === selIdx) c += ' selected';
     if (i === hoverIdx || i === boardHoverIdx) c += ' is-hover';
     return c;
@@ -1150,6 +1406,15 @@
 
   function updateMapAria() {
     if (!sim) return;
+    if (fogActive()) {
+      const v = officialView(sim.day), W = fogWorld();
+      if (v && W) {
+        let n = 0;
+        for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) n++;
+        setAttr(map.svg, 'aria-label', `Day ${sim.day} (official figures): ${n} ${n === 1 ? 'country' : 'countries'} reporting cases, ${W.knownFallen[sim.day]} known fallen`);
+        return;
+      }
+    }
     const d = sim.day, H = sim.history;
     const inf = H.infected[d];
     setAttr(map.svg, 'aria-label', `Day ${d}: ${inf} ${inf === 1 ? 'country' : 'countries'} infected, ${H.fallen[d]} fallen`);
@@ -1158,10 +1423,12 @@
   /* ================
    * 6. Legend
    * ================ */
-  const legend = { el: null, toggle: null, rows: [], open: false };
+  const legend = { el: null, toggle: null, rows: [], open: false, nodata: null };
 
   function initLegend() {
     const L = legend.el = $('legend');
+    // The "No data" key of fog of war is in the page's markup; it moves into the first row while fog is on.
+    legend.nodata = $('legend-nodata');
     L.textContent = '';
     legend.toggle = hel('button', { type: 'button', class: 'legend-toggle', 'aria-expanded': 'false', 'aria-controls': 'legend-row-1 legend-row-2' }, 'Key', L);
     legend.rows = [hel('div', { class: 'legend-row', id: 'legend-row-1' }, null, L), hel('div', { class: 'legend-row', id: 'legend-row-2' }, null, L)];
@@ -1172,6 +1439,39 @@
     });
     fillLegendStages();
     fillLegendMarks();
+  }
+  // Fog of war: the stages are reported cases per person; "No reports" is the untouched swatch, and "No data" (an
+  // announced country whose government is lost: the no-data fill under the collapse hatch) replaces "Collapsed".
+  function fillLegendStagesFog(row) {
+    hel('span', { class: 'legend-head' }, metricHumans ? 'Reported humans left' : 'Reported cases per person', row);
+    // (in the humans colouring a country with no report shows all its people: the 80%+ shade)
+    if (!metricHumans) legendItem(row, 'No reports', 'No government report yet: the country may still be infected', (s) => sv('rect', Object.assign({ class: 'st-0' }, SW_RECT), s));
+    if (metricHumans) {
+      [['hum-5', '80%+'], ['hum-4', '60–80%'], ['hum-3', '40–60%'], ['hum-2', '20–40%'], ['hum-1', 'Under 20%']].forEach(([c, l]) =>
+        legendItem(row, l, 'Share of the starting population still human, as reported', (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
+    } else {
+      [['st-1', 'Trace', 'Reported cases: under 1 in a million people'],
+        ['st-2', 'Spreading', 'Reported cases: 1 in a million to 1 in 10,000'],
+        ['st-3', 'Epidemic', 'Reported cases: 1 in 10,000 to 1 in 100'],
+        ['st-4', 'Overrun', 'Reported cases: over 1 in 100']].forEach(([c, l, t]) =>
+        legendItem(row, l, t, (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
+    }
+    const nd = legend.nodata;
+    if (nd) {
+      nd.textContent = '';
+      nd.title = 'No data: contact with the government is lost, so its figures stopped at its last report';
+      const sw = sv('svg', { class: 'swatch', viewBox: '0 0 16 10', width: 16, height: 10, 'aria-hidden': 'true' }, nd);
+      sv('rect', Object.assign({ class: 'fog-nodata' }, SW_RECT), sw);
+      sv('path', { class: 'overlay-collapsed', d: SW_PATH }, sw);
+      hel('span', null, 'No data', nd);
+      row.appendChild(nd);
+      setHidden(nd, false);
+    }
+    legendItem(row, 'Fallen', 'Fine light hatching: the country is known to have fallen', (s) => {
+      sv('rect', Object.assign({ class: metricHumans ? 'hum-1' : 'st-5' }, SW_RECT), s);
+      sv('path', { class: 'overlay-fallen', d: SW_PATH }, s);
+    });
+    if (!metricHumans) legendItem(row, 'Cleared', 'Declared free of the infection', (s) => sv('rect', Object.assign({ class: 'cleared' }, SW_RECT), s));
   }
   function legendItem(row, label, title, build, wide, swW) {
     const it = hel('div', { class: 'legend-item' + (wide ? ' legend-item--wide' : ''), title }, null, row);
@@ -1187,7 +1487,10 @@
   const SW_PATH = 'M0.5 0.5h15v9h-15z';
   function fillLegendStages() {
     const row = legend.rows[0];
+    // The "No data" key waits, hidden, outside the rows unless fog is on.
+    if (legend.nodata) { setHidden(legend.nodata, true); legend.el.appendChild(legend.nodata); }
     row.textContent = '';
+    if (fogActive()) { fillLegendStagesFog(row); return; }
     const hatchItems = (collapsedFill, fallenFill) => {
       legendItem(row, 'Collapsed', 'Coarse dark hatching: the government is lost and defences are failing', (s) => {
         sv('rect', Object.assign({ class: collapsedFill }, SW_RECT), s);
@@ -1219,21 +1522,23 @@
       (s) => sv('path', { class: 'overlay-border', d: 'M1.5 1.5h13v7h-13z' }, s));
     legendItem(row, 'Flights grounded', 'Slashed ring: airports closed',
       (s) => { sv('circle', { class: 'airport closed', cx: 8, cy: 5, r: 3.6 }, s); sv('line', { class: 'airport-slash', x1: 4.4, y1: 8.6, x2: 11.6, y2: 1.4 }, s); });
-    legendItem(row, 'Undetected', 'Dotted outline: infected but not yet noticed',
+    // Fog of war: nothing undetected, denying, bitten-only or by sea is drawn, so their keys go too.
+    const fogOn = fogActive();
+    if (!fogOn) legendItem(row, 'Undetected', 'Dotted outline: infected but not yet noticed',
       (s) => sv('rect', Object.assign({ class: 'is-hidden' }, SW_RECT), s));
     // Realism package 3: a government that knows but has not told anyone (dash-dot, apart from the dotted
     // undetected outline in pattern as well as hue).
-    if (DENY) {
+    if (DENY && !fogOn) {
       legendItem(row, 'Denying', 'Dash-dot outline: the government knows of its outbreak but denies it. It may still have sealed its borders or grounded flights because of other countries\' news; the dash-dot then replaces the sealed-border dashes (the tooltip says which)',
         (s) => sv('rect', Object.assign({ class: 'is-denying' }, SW_RECT), s));
     }
-    legendItem(row, 'Infected flight', 'Arc: bitten travellers in the air',
+    if (!fogOn) legendItem(row, 'Infected flight', 'Arc: bitten travellers in the air',
       (s) => { sv('path', { class: 'arc', d: 'M1 9 Q7 -2 14 5', fill: 'none' }, s); sv('circle', { class: 'arc-head', cx: 14, cy: 5, r: 1.8 }, s); });
     legendItem(row, 'Zombies walk off', 'Hollow square: passengers turned in flight and walked off as zombies',
       (s) => { sv('path', { class: 'arc arc-z', d: 'M1 9 Q7 -2 13 4.5', fill: 'none' }, s); sv('rect', { class: 'arc-zhead', x: 11.2, y: 2.7, width: 3.6, height: 3.6 }, s); });
     legendItem(row, 'Held on landing', '\u00d7: airport crews held the zombies aboard; the arc fades when nobody infected got off',
       (s) => { sv('path', { class: 'arc arc-held', d: 'M1 9 Q6 -1 11 4', fill: 'none' }, s); sv('path', { class: 'held-x', d: 'M10.6 2.1l4 4m0-4l-4 4' }, s); });
-    if (world.seaFrom && world.seaFrom[N] > 0) {
+    if (world.seaFrom && world.seaFrom[N] > 0 && !fogOn) {
       legendItem(row, 'Sea crossing', 'Dashed curve: bitten people crossing by ferry or boat',
         (s) => { sv('path', { class: 'arc-sea', d: 'M1 8.5 Q7.5 0.5 14 7', fill: 'none' }, s); sv('path', { class: 'arc-sea-head', d: 'M11.4 4.4l2.8 2.7-3.6 1', fill: 'none' }, s); });
     }
@@ -1267,6 +1572,7 @@
   // A region dot's tooltip (SPEC §5.4): "{Region}, {Country} · {people} · {open}% in the open · reached day {d}" (or
   // "untouched"), plus "overrun day {d}" / "fell day {d}"; its zombies, and a last-free-region note.
   function renderRegionTip(r) {
+    if (fogActive() && renderRegionTipFog(r)) return;
     const i = rCountryOf(r), d = viewDay(), rv = regionData();
     const ph = rv ? rPhase(r, d) : 0, p0 = world.rPop0[r];
     const stamp = (a) => a >= 0 && a <= d;
@@ -1281,6 +1587,26 @@
     if (r === pzRegion()) html += '<div class="tt-note">Patient zero began here</div>';
     setHTML(tip.el, html);
   }
+  // Fog of war: the region's phase on its country's latest data day, and the stamps up to that day; no share in the
+  // open, no zombies, no last free region.
+  function renderRegionTipFog(r) {
+    const v = officialView();
+    if (!v) return false;
+    const i = rCountryOf(r), ph = fogPhase(r, v), p0 = world.rPop0[r];
+    let html = `<div class="tt-name">${esc(rAddress(r))}</div>`;
+    if (ph < 0) html += `<span class="chip chip--clean">${esc(OST_LABEL[OST.NONE])}</span><div class="tt-line">${esc(fmtPop(p0) + ' people')}</div>`;
+    else {
+      const a = v.asOf[i], stamp = (x) => x >= 0 && x <= a;
+      const parts = [fmtPop(p0) + ' people', stamp(sim.rFirstDay[r]) ? `reached day ${sim.rFirstDay[r]}` : 'untouched'];
+      if (stamp(sim.rOverDay[r])) parts.push(`overrun day ${sim.rOverDay[r]}`);
+      if (stamp(sim.rFallDay[r])) parts.push(`fell day ${sim.rFallDay[r]}`);
+      parts.push(`as of day ${a}`);
+      html += `<span class="chip chip--rg chip--rg-${ph}">${esc(RG_PHASE[ph])}</span><div class="tt-line">${esc(parts.join(' · '))}</div>`;
+    }
+    if (r === pzRegion()) html += '<div class="tt-note">Patient zero began here</div>';
+    setHTML(tip.el, html);
+    return true;
+  }
   function tipMove(e) {
     const r = map.wrap.getBoundingClientRect();
     const tw = tip.el.offsetWidth || 220, th = tip.el.offsetHeight || 150;
@@ -1294,6 +1620,7 @@
   // The status chip of a country on the view day: "Denying" replaces "Outbreak" while the government knows but has not
   // announced (realism package 3, SPEC §5.6). Returns [class suffix, label].
   function chipOf(i, v) {
+    if (v.official) { const o = v.ost[i]; return [OST_CHIP[o] || 'clean', OST_LABEL[o] || '']; }
     const st = v.status[i];
     return isDenying(i, v) ? ['denying', 'Denying'] : [STATUS_KEYS[st], STATUS_LABEL[st]];
   }
@@ -1322,6 +1649,7 @@
     const c = world.countries[i], v = viewData();
     const [ck, cl] = chipOf(i, v);
     let html = `<div class="tt-name">${esc(c.name)}</div><span class="chip chip--${ck}">${esc(cl)}</span>`;
+    if (v.official) { renderTipFog(i, v, html); return; }
     if (ck === 'denying') {
       const since = denialStart(i, viewDay());
       if (since >= 0) html += `<div class="tt-note">Officials have known since day ${since}</div>`;
@@ -1353,6 +1681,46 @@
     setHTML(tip.el, html);
   }
 
+  // Fog of war: the official figures, the report's date, the first report; the Regions row in reported phases; the
+  // Borders and Flights rows as ever (public acts); the sparkline in reported figures.
+  function renderTipFog(i, v, html) {
+    const d = viewDay(), o = v.ost[i];
+    if (!world.inhabited[i]) { setHTML(tip.el, html + ttRow('Population', 'None')); return; }
+    if (o !== OST.NONE) html += ttRow('Reported cases', fmtCount(v.cases[i])) + ttRow('Reported dead', fmtCount(v.D[i])) + ttRow('Reported zombies', fmtCount(v.Z[i]));
+    html += `<div class="tt-asof">${esc(fogAsOf(i, v, d))}</div>`;
+    const a = sim.state.announceDay ? sim.state.announceDay[i] : -1;
+    html += ttRow('First reported', o !== OST.NONE && a >= 0 && a <= d ? `Day ${a}` : 'None yet');
+    if (regOn() && isSplit(i) && o !== OST.NONE) {
+      const n = [0, 0, 0, 0];
+      for (let r = rFirstOf(i); r < rEndOf(i); r++) n[Math.max(0, fogPhase(r, v))]++;
+      const hit = n[1] + n[2] + n[3];
+      html += ttRow('Regions', `${hit} of ${rCount(i)} reached` + (n[2] + n[3] ? ` · ${n[2] + n[3]} overrun` : ''));
+    }
+    const f = v.flags[i];
+    html += ttRow('Borders', !sealDeg[i] ? 'None' : f & FLAG.BORDER_CLOSED ? 'Sealed' : 'Open');
+    html += ttRow('Flights', !airDeg[i] ? 'None' : f & FLAG.AIR_CLOSED ? 'Grounded' : 'Flying');
+    html += sparkSVGFog(i);
+    setHTML(tip.el, html);
+  }
+  // A step line through daily values: official figures change only on publication days.
+  function stepPath(arr, len, X, Y, maxPts) {
+    const idx = sampleIdx(len, Math.max(8, maxPts));
+    let d = '';
+    for (const k of idx) {
+      const x = f1(X(k)), y = f1(Y(arr[k]));
+      d += d ? 'H' + x + 'V' + y : 'M' + x + ',' + y;
+    }
+    return d;
+  }
+  // The tooltip's sparkline in fog: reported cases (dashed) and reported zombies (solid) as steps, on a log scale of
+  // the country's people.
+  function sparkSVGFog(i) {
+    const d = viewDay(), W = 200, Hh = 44, A = fogCountrySeries(i, d), xm = Math.max(d, 10);
+    const lmax = Math.max(3, Math.log10(pop0[i] || 1000));
+    const X = (t) => t / xm * W, Y = (v) => Hh - 2 - (Hh - 4) * Math.min(1, log10p(v) / lmax);
+    return `<svg class="tt-spark" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" aria-hidden="true">` +
+      `<path class="line-off-cases" d="${stepPath(A.cases, A.len, X, Y, W)}"/><path class="line-off-zombies" d="${stepPath(A.active, A.len, X, Y, W)}"/></svg>`;
+  }
   function sparkSVG(i) {
     const d = viewDay(), W = 200, Hh = 44;
     const A = countryArrays(i, d);
@@ -1431,6 +1799,7 @@
     const ok = s.step(1);
     noteArrivals(s);
     noteSea(s);
+    fogSample(s);   // fog of war: the observer follows every live day (guarded; never stops the run)
     return ok;
   }
   // 1: everyone infectious who got off had turned; 2: zombies and still-bitten passengers both got off.
@@ -1635,7 +2004,20 @@
   const FLASH_MS = 650, HELD_MS = 1100;   // landing marks: zombies' flash, the held flight's ×
 
   // New flights → moving arcs (air) and chevrons (land/link seeding).
+  // Fog of war: only the public flights are drawn, the ones a zombieFlight notice reports ("zombies walk off" and "held
+  // on landing"); no bitten-only arcs, sea crossings or land chevrons.
+  let zfn = { sim: null, n: 0, set: new Set() };
+  function fogFlights(list) {
+    if (zfn.sim !== sim || zfn.n > sim.events.length) zfn = { sim, n: 0, set: new Set() };
+    for (let k = zfn.n; k < sim.events.length; k++) {
+      const e = sim.events[k];
+      if (e.type === 'zombieFlight' && e.key) zfn.set.add(e.day + ':' + world.indexOf(e.key));
+    }
+    zfn.n = sim.events.length;
+    return list.filter((f) => f.mode === 'air' && flightKind(f) >= 1 && zfn.set.has(f.day + ':' + f.to));
+  }
   function fxAddFlights(list, initial) {
+    if (list && fogActive()) list = fogFlights(list);
     if (!list || !list.length || reduced() || scrubbing()) return;
     const now = performance.now(), dayMs = 1000 / SPEED_DPS[speed], cap = arcCap();
     const air = [], sea = [];
@@ -1888,14 +2270,16 @@
   // a hollow square at its airport; a held one ends in an × (fainter when nobody infectious got off).
   function drawStaticArcs() {
     // map.rGen: which region dots are drawn (an arc into a split country ends at its region's dot while that is drawn)
-    const key = sim.day + ':' + speed + ':' + (isPhone() ? 1 : 0) + ':' + map.rGen;
+    const fogOn = fogActive();
+    const key = sim.day + ':' + speed + ':' + (isPhone() ? 1 : 0) + ':' + map.rGen + (fogOn ? ':fog' : '');
     if (fx.staticKey !== key || !fx.staticList) {
       fx.staticKey = key;
-      // Sea crossings of the last 3 sim days: still dashed curves ending in their chevron.
-      fx.staticSea = seaSince(sim.day - 3).filter((f) => speed < 3 || f.seeded)
+      // Sea crossings of the last 3 sim days: still dashed curves ending in their chevron (none in fog).
+      fx.staticSea = fogOn ? [] : seaSince(sim.day - 3).filter((f) => speed < 3 || f.seeded)
         .sort((a, b) => (b.day - a.day) || (b.seeded - a.seeded) || (b.count - a.count)).slice(0, seaCap())
         .map((f) => Object.assign({ day: f.day, from: f.from, to: f.to, seeded: !!f.seeded }, seaPorts(f)));
-      const list = sim.flightsSince(sim.day - 3).filter((f) => f.mode === 'air' && f.fromAirport >= 0 && f.toAirport >= 0);
+      let list = sim.flightsSince(sim.day - 3).filter((f) => f.mode === 'air' && f.fromAirport >= 0 && f.toAirport >= 0);
+      if (fogOn) list = fogFlights(list);
       list.sort((a, b) => (b.day - a.day) || (b.seeded - a.seeded) || (flightKind(b) === 1) - (flightKind(a) === 1) || (b.count - a.count));
       fx.staticList = list.slice(0, arcCap()).map((f) => {
         const a = arcEnd(f, false), b = arcEnd(f, true);
@@ -1971,7 +2355,36 @@
     return ZSim.PRESETS[id] ? ZSim.PRESETS[id].label : 'Custom';
   }
 
+  // Fog of war: the reported world. Humans left = W0 − Σ reported cases; zombies = Σ reported active cases; countries
+  // fallen = the known falls among the countries drawn as shapes. Deltas are weekly (reports are). Survivors in hiding
+  // stay out. Until the first report the sub-lines say so.
+  function renderTilesFog() {
+    const d = viewDay(), W = fogWorld(), v = officialView(), W0 = world.W0;
+    if (!W || !v) return false;
+    const back = Math.max(0, d - 7), none = !(W.cases[d] > 0);
+    setText($('tv-day'), String(d));
+    setText($('ts-day'), `Began in ${nameIn(run.pzIdx)} · ${strainName(run.params0)}`);
+    const hum = W.humans[d];
+    setText($('tv-humans'), fmtTile(hum));
+    setHTML($('ts-humans'), none ? esc(FOG_EMPTY) : `${esc(fmtPct(hum / W0))} of start · <span class="delta">${esc(fmtDelta(hum - W.humans[back]))} this week</span>`);
+    const z = W.active[d];
+    setText($('tv-zombies'), fmtTile(z));
+    let peak = 0, peakDay = 0;
+    for (let t = 0; t <= d; t++) if (W.active[t] > peak) { peak = W.active[t]; peakDay = t; }
+    setText($('ts-zombies'), none ? FOG_EMPTY : `${fmtDelta(z - W.active[back])} this week` + (peak > 0 ? ` · reported peak ${fmtCount(peak)} on day ${peakDay}` : ''));
+    let announced = 0;
+    for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) announced++;
+    const known = Math.round(W.knownFallenRule[d]), rc = ruleCount(), wf = worldFallCount();
+    setText($('tv-fallen'), `${known} / ${rc}`);
+    setText($('ts-fallen'), none ? FOG_EMPTY : `${announced} of ${world.inhabitedCount} have reported cases · world falls at ${wf} of ${rc}`);
+    setAttr($('tile-fallen'), 'title', `${known} of the ${rc} countries drawn as shapes are known to have fallen; the world falls at ${wf}. ` +
+      'Countries that fell without telling anyone are not counted until the end.' +
+      (pointCount ? ` The ${pointCount} small countries drawn as dots don't count towards it.` : ''));
+    renderStrip(known);
+    return true;
+  }
   function renderTiles() {
+    if (fogActive() && renderTilesFog()) return;
     const d = viewDay(), H = sim.history, W0 = world.W0;
     setText($('tv-day'), String(d));
     setText($('ts-day'), `Began in ${nameIn(run.pzIdx)} · ${strainName(run.params0)}`);
@@ -2069,6 +2482,25 @@
     tl.hidLabel = sv('text', { class: 'band-label band-label--hidden', dy: '0.35em' }, svg);
     tl.hidLabel.textContent = 'In hiding';
     setHidden(tl.hidLabel, true);
+    // Fog of war (package 6): the official lines, empty unless fog is on. The reported humans share (a solid step
+    // line), and on the log axis reported zombies (solid) and reported cases (dashed); their labels; the empty state.
+    tl.pOffCHalo = sv('path', { class: 'line-log-halo line-log-halo--thin' }, svg);
+    tl.pOffC = sv('path', { class: 'line-off-cases' }, svg);
+    tl.pOffZHalo = sv('path', { class: 'line-log-halo' }, svg);
+    tl.pOffZ = sv('path', { class: 'line-off-zombies' }, svg);
+    tl.pOffHHalo = sv('path', { class: 'line-log-halo' }, svg);
+    tl.pOffH = sv('path', { class: 'line-off-humans' }, svg);
+    tl.offLabels = [['band-label band-label--official', 'Humans (reported)'], ['log-label log-label--zombies', 'Zombies (reported)'],
+      ['log-label log-label--official', 'Cases (reported)']].map(([c, t]) => {
+      const e = sv('text', { class: c, dy: '0.35em' }, svg);
+      e.textContent = t;
+      setHidden(e, true);
+      return e;
+    });
+    tl.fogEmpty = sv('text', { class: 'fog-empty-tl', 'text-anchor': 'middle', dy: '0.35em' }, svg);
+    tl.fogEmpty.textContent = FOG_EMPTY;
+    setHidden(tl.fogEmpty, true);
+    tl.offOn = false;
     tl.gGhost = sv('g', { class: 'ghosts' }, svg);
     tl.gInt = sv('g', { class: 'interventions' }, svg);
     tl.scrub = sv('line', { class: 'scrub-rule' }, svg);
@@ -2229,7 +2661,7 @@
     tl.svg.setAttribute('height', h);
     tl.pxScale = (tl.svg.getBoundingClientRect().width || w) / w;
     tl.axisKey = ''; tl.storyKey = ''; tl.storySig = '';
-    tl.labels.concat(tl.logLabels, [tl.hidLabel]).forEach((el) => { el._len = 0; });
+    tl.labels.concat(tl.logLabels, [tl.hidLabel], tl.offLabels).forEach((el) => { el._len = 0; });
     tl.hScale = null;
     // A finished run's fitted domain leaves room for the labels at this width.
     if (sim && sim.outcome && !tl.tween) tl.xMax = domainWant();
@@ -2361,8 +2793,50 @@
   // handle, or (last resort) just left of it, over the chart.
   const endCands = (xd, len) => [{ x: xd + 5 }, { x: xd + 13, pen: 6 }, { x: xd - 6 - len, pen: 40 }];
 
+  // Fog of war: the official lines and their labels (items for placeEndLabels); true when they were drawn.
+  function drawOfficial(items) {
+    const W = fogWorld();
+    if (!W) return false;
+    const last = sim.day, W0 = world.W0, maxPts = Math.max(60, tl.w), xd = tx(last);
+    const hp = stepPath(W.humans, last + 1, tx, (v) => ty(clamp01(v / W0)), maxPts);
+    const zp = stepPath(W.active, last + 1, tx, tyLog, maxPts), cp = stepPath(W.cases, last + 1, tx, tyLog, maxPts);
+    tl.pOffH.setAttribute('d', hp); tl.pOffHHalo.setAttribute('d', hp);
+    tl.pOffZ.setAttribute('d', zp); tl.pOffZHalo.setAttribute('d', zp);
+    tl.pOffC.setAttribute('d', cp); tl.pOffCHalo.setAttribute('d', cp);
+    tl.offOn = true;
+    const yh = ty(clamp01(W.humans[last] / W0));
+    items.push({ el: tl.offLabels[0], prio: -3, y: yh, lo: yh - 40, hi: yh + 40, hh: 4.5, wy: 2, est: 90, cands: endCands(xd, textLen(tl.offLabels[0], 90)) });
+    [[W.active[last], 1], [W.cases[last], 2]].forEach(([v, k]) => {
+      const el = tl.offLabels[k];
+      if (!(v >= 1)) { setHidden(el, true); return; }
+      const y = tyLog(v);
+      items.push({ el, prio: k - 3, y, lo: y - 40, hi: y + 40, hh: 6.5, wy: 2, est: 96, cands: endCands(xd, textLen(el, 96)) });
+    });
+    const none = !(W.cases[last] > 0);
+    setHidden(tl.fogEmpty, !none);
+    if (none) { setAttr(tl.fogEmpty, 'x', f1((tl.m.l + tl.w - tl.m.r) / 2)); setAttr(tl.fogEmpty, 'y', f1(ty(0.62))); }
+    return true;
+  }
+  function clearOfficial() {
+    if (!tl.offOn) return;
+    tl.offOn = false;
+    for (const p of [tl.pOffH, tl.pOffHHalo, tl.pOffZ, tl.pOffZHalo, tl.pOffC, tl.pOffCHalo]) p.setAttribute('d', '');
+    tl.offLabels.forEach((el) => setHidden(el, true));
+    setHidden(tl.fogEmpty, true);
+    tl.svg.classList.remove('fog-reveal');
+  }
   function drawAreas() {
     const last = sim.day, H = sim.history;
+    // Fog of war: no truth areas until the end; then they fade in under the official lines (SPEC §5.9).
+    const offItems = [], fogOn = fogActive() && drawOfficial(offItems);
+    if (!fogOn) clearOfficial();
+    else if (!sim.outcome) {
+      for (const p of [tl.pHum, tl.pHid, tl.pBit, tl.pBitH, tl.pZom, tl.pDead, tl.pLogZ, tl.pLogZHalo, tl.pLogB, tl.pLogBHalo]) p.setAttribute('d', '');
+      tl.labels.concat(tl.logLabels, [tl.hidLabel]).forEach((el) => setHidden(el, true));
+      tl.svg.classList.remove('fog-reveal');
+      tl.endItems = offItems;
+      return;
+    } else tl.svg.classList.add('fog-reveal');
     const A = worldArrays(last);
     const maxPts = Math.max(60, tl.w);
     const P = stackPaths(A, tx, ty, world.W0, maxPts);
@@ -2372,17 +2846,18 @@
     tl.pBitH.setAttribute('d', P.bit);
     tl.pZom.setAttribute('d', P.zom);
     tl.pDead.setAttribute('d', P.dead);
-    const zd = logPath(H.zombies, last + 1, tx, tyLog, maxPts), bd = logPath(H.bitten, last + 1, tx, tyLog, maxPts);
+    // (at the end in fog the true log lines stay off: the official ones are on that axis)
+    const zd = fogOn ? '' : logPath(H.zombies, last + 1, tx, tyLog, maxPts), bd = fogOn ? '' : logPath(H.bitten, last + 1, tx, tyLog, maxPts);
     tl.pLogZ.setAttribute('d', zd); tl.pLogZHalo.setAttribute('d', zd);
     tl.pLogB.setAttribute('d', bd); tl.pLogBHalo.setAttribute('d', bd);
     // Right-end labels for the bands (each stays inside its own band) and the two log lines (near
     // their last point); placeEndLabels() lays them out with the ghost labels.
     const W0 = world.W0, s = A.s[last] / W0, e = A.e[last] / W0, z = A.z[last] / W0;
     const bands = [[0, s], [s, s + e], [s + e, s + e + z], [s + e + z, 1]];
-    const xd = tx(last), items = [];
+    const xd = tx(last), items = offItems;
     [[H.zombies[last], 0], [H.bitten[last], 1]].forEach(([v, k]) => {
       const el = tl.logLabels[k];
-      if (v < 1) { setHidden(el, true); return; }
+      if (v < 1 || fogOn) { setHidden(el, true); return; }
       const y = tyLog(v);
       items.push({ el, prio: k, y, lo: y - 40, hi: y + 40, hh: 6.5, wy: 2, est: 62, cands: endCands(xd, textLen(el, 62)) });
     });
@@ -2406,7 +2881,8 @@
     const g = tl.gGhost;
     g.textContent = '';
     tl.ghostItems = [];
-    if (!sim || !ghosts.length) return;
+    // Fog of war: a projection to day 730 would show the truth, so ghost lines wait for the end.
+    if (!sim || !ghosts.length || (fogActive() && !sim.outcome)) return;
     const W0 = world.W0;
     ghosts.forEach((gh, k) => {
       const end = Math.min(gh.endDay, Math.floor(tl.xMax));
@@ -2437,7 +2913,7 @@
   const STORY_GAP = 18;
   function pickStories() {
     const cand = [];
-    sim.events.forEach((e, k) => { const p = prio(e); if (p >= 60) cand.push({ e, k, p }); });
+    viewEvents().forEach((e, k) => { const p = prio(e); if (p >= 60) cand.push({ e, k, p }); });
     cand.sort((a, b) => (b.p - a.p) || (a.e.day - b.e.day) || (a.k - b.k));
     const kept = [];
     for (const o of cand) {
@@ -2451,7 +2927,7 @@
   }
   function drawStory(force) {
     if (!sim) return;
-    const key = sim.events.length + ':' + tl.w + ':' + f1(tl.xMax);
+    const key = (fogActive() ? 'f' + fogEvents().length : sim.events.length) + ':' + tl.w + ':' + f1(tl.xMax);
     if (!force && key === tl.storyKey) return;
     tl.storyKey = key;
     const stories = pickStories();
@@ -2519,7 +2995,9 @@
     setAttr(sc, 'aria-valuemax', sim.day);
     setAttr(sc, 'aria-valuenow', d);
     const orders = tl.ints.length ? intText(d) : '';
-    setAttr(sc, 'aria-valuetext', `Day ${d}: ${fmtPop(H.humans[d])} humans, ${fmtPop(H.zombies[d])} zombies` + (orders ? `. Orders: ${orders}` : ''));
+    const W = fogActive() ? fogWorld() : null;
+    setAttr(sc, 'aria-valuetext', (W ? `Day ${d}: ${fmtPop(W.humans[d])} humans reported, ${fmtPop(W.active[d])} zombies reported`
+      : `Day ${d}: ${fmtPop(H.humans[d])} humans, ${fmtPop(H.zombies[d])} zombies`) + (orders ? `. Orders: ${orders}` : ''));
     if (tl.tipKind === 'int' || (orders && document.activeElement === sc)) syncIntTip();
   }
 
@@ -2572,10 +3050,13 @@
   // feed, headline, callout, story markers and announcements read them as one: the air arrival hosts the notice
   // (and the detection), or, with no arrival that day, the detection hosts the notice. A flight whose zombies were
   // all held stays its own line: that is different news. Display only; sim.events is untouched.
+  // In fog of war arrivals are never seen, so the detection hosts the notice (a second index, kept apart).
   const zfMerge = { sim: null, scanned: 0, day: -1, by: null, host: new WeakMap(), absorbed: new WeakSet() };
+  const zfMergeFog = { sim: null, scanned: 0, day: -1, by: null, host: new WeakMap(), absorbed: new WeakSet(), fog: true };
   function zfIndex() {
-    if (!sim) return zfMerge;
-    const m = zfMerge, evs = sim.events;
+    const fogOn = fogActive();
+    if (!sim) return fogOn ? zfMergeFog : zfMerge;
+    const m = fogOn ? zfMergeFog : zfMerge, evs = sim.events;
     if (m.sim !== sim || m.scanned > evs.length) {
       m.sim = sim; m.scanned = 0; m.day = -1; m.by = null; m.host = new WeakMap(); m.absorbed = new WeakSet();
     }
@@ -2584,7 +3065,7 @@
       if (e.day !== m.day) { m.day = e.day; m.by = new Map(); }
       if (!e.key) continue;
       let slot;
-      if (e.type === 'arrival' && e.data && e.data.via === 'air') slot = 'arr';
+      if (e.type === 'arrival' && e.data && e.data.via === 'air') { if (m.fog) continue; slot = 'arr'; }
       else if (e.type === 'zombieFlight' && !zfHeld(e)) slot = 'zf';
       // (a leak by flight, into a country that was denying, carries its own text and no zombie-flight notice)
       else if (e.type === 'detected' && e.data && e.data.flight && !e.data.leak) slot = 'det';
@@ -2622,6 +3103,7 @@
         ? `Infection lands in ${nameIn(i)} as zombies walk off a flight from ${from}`
         : `${nameStart(i)} confirms its first cases as zombies walk off a flight from ${from}`;
     }
+    if (e.type === 'detected' && e.key && fogActive()) return fogDetectedText(e);
     // Zombies walking off a plane gave the outbreak away the day it landed ("0 days after arrival" says it badly).
     if (e.type === 'detected' && e.key && e.data && e.data.flight && !e.data.leak && !e.data.lagDays) {
       return `${nameStart(world.indexOf(e.key))} confirms its first cases as zombies walk off a plane`;
@@ -2663,7 +3145,7 @@
   }
   // Load and scrub: the highest-priority event of the 10 days up to the view day (latest wins ties).
   function headlineForView() {
-    const d = viewDay(), evs = sim.events;
+    const d = viewDay(), evs = viewEvents();
     let best = null;
     for (let k = evs.length - 1; k >= 0; k--) {
       const e = evs[k];
@@ -2704,7 +3186,8 @@
       if (zfHost(e)) return `Zombies fly into ${nameIn(i)}`;
       if (d.leak) return d.flight ? `${nameStart(i)}: zombies walk off a flight` : `${nameStart(i)}: video leaks`;
       if (d.imported) return `${nameStart(i)}: imported case`;
-      return d.denied ? `${nameStart(i)} admits its outbreak` : `${nameStart(i)} confirms cases`;
+      // (fog of war never says a denial ended: the end card reveals it)
+      return d.denied && !fogActive() ? `${nameStart(i)} admits its outbreak` : `${nameStart(i)} confirms cases`;
     },
     airClosed: (i) => `${nameStart(i)} grounds flights`, borderClosed: (i) => `${nameStart(i)} seals borders`, lockdown: (i) => `Martial law in ${nameIn(i)}`,
     collapse: (i) => `${nameStart(i)}: government lost`, rebuilt: (i) => `${nameStart(i)} restores order`, fallen: (i) => `${nameStart(i)} falls`,
@@ -2715,7 +3198,7 @@
     reemerged: (i) => `${nameStart(i)}: survivors come out`, learned: (i) => `${nameStart(i)}: fighters learn`,
     coverup: (i) => `${nameStart(i)} denies attacks`, exodus: (i) => `Refugee boats leave ${nameIn(i)}`,
     // Package 4: region dispatches point at the region's dot.
-    regionReached: (i, e) => `${rNameStart(e.data.region)}: first cases`,
+    regionReached: (i, e) => `${rNameStart(e.data.region)}: first cases` + (e.fogDay != null ? ' reported' : ''),
     regionFallen: (i, e) => `${rNameStart(e.data.region)} falls`,
     lastRegion: (i, e) => `${rNameStart(e.data.region)} holds out`,
   };
@@ -2805,7 +3288,7 @@
   // Feed items, newest first: single events, or one line per (day, type) for low-priority
   // events that share both ("7 countries seal their borders: …").
   function feedItems(fromDay, toDay, max) {
-    const evs = sim.events, items = [], groups = new Map();
+    const evs = viewEvents(), items = [], groups = new Map();
     for (let k = evs.length - 1; k >= 0; k--) {
       const e = evs[k];
       if (e.day > toDay) continue;
@@ -2844,7 +3327,7 @@
   }
   function fillGroup(p, it) {
     const n = it.evs.length, open = feed.open.has(it.gk), shown = open ? n : Math.min(3, n);
-    p.textContent = GROUP_TEXT[it.type](n) + ': ';
+    p.textContent = (it.type === 'regionReached' && it.evs[0].fogDay != null ? `First cases reported in ${n} more regions` : GROUP_TEXT[it.type](n)) + ': ';
     // Region names hold commas and "and" ("Rio de Janeiro and Espírito Santo, Brazil"): their list is set off by semicolons.
     const regional = isRegionEv(it.evs[0]);
     for (let k = 0; k < shown; k++) {
@@ -2979,7 +3462,7 @@
     const li = hel('li');
     const b = hel('button', { type: 'button', class: 'board-row', 'data-key': keyOf(i) }, null, li);
     li._rank = hel('span', { class: 'rank' }, '', b);
-    hel('span', { class: 'name' }, nameOf(i), b);
+    li._name = hel('span', { class: 'name' }, nameOf(i), b);
     const s = sv('svg', { class: 'minibar', viewBox: '0 0 64 8', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, b);
     sv('rect', { class: 'mb-track', x: 0, y: 0, width: 64, height: 8 }, s);
     li._fill = sv('rect', { class: 'mb-fill', x: 0, y: 0, width: 0, height: 8 }, s);
@@ -2991,6 +3474,9 @@
     if (!sim) return;
     const v = viewData(), rows = [];
     let untouched = 0, reached = 0;
+    // Fog of war: hardest hit by reported cases per head (every country that has reported); holding out among the
+    // countries still reporting, by reported humans share; a row whose figures stopped says "(no data)".
+    const fogOn = !!v.official;
     for (let i = 0; i < N; i++) {
       if (!world.inhabited[i]) continue;
       if (v.status[i] === ST.CLEAN) { untouched++; continue; }
@@ -2999,6 +3485,12 @@
       // otherwise fill the board. The counts in the footer take in every country.
       if (pop0[i] < BOARD_MIN_POP) continue;
       const left = leftFrac(i, v);
+      if (fogOn) {
+        const o = v.ost[i], rep = o === OST.OUTBREAK || o === OST.LOCKDOWN || o === OST.CLEARED;
+        if (board.tab === 'hold' && !rep) continue;
+        rows.push({ i, left, lost: v.cases[i] / pop0[i], z: v.Z[i], nd: o === OST.NODATA });
+        continue;
+      }
       rows.push({ i, left, lost: 1 - left, z: v.Z[i] });
     }
     const hit = board.tab === 'hit';
@@ -3015,11 +3507,17 @@
       let li = board.items.get(r.i);
       if (!li) { li = makeBoardRow(r.i); board.items.set(r.i, li); }
       const val = hit ? r.lost : r.left;
-      const txt = fmtPct(val, 0);
+      const txt = fogOn ? fmtPctFog(val, !hit) : fmtPct(val, 0);
       setText(li._rank, String(rank + 1));
-      setText(li._val, `${txt} ${hit ? 'lost' : 'left'}`);
+      if (fogOn) {
+        setHTML(li._name, esc(nameOf(r.i)) + (r.nd ? ' <span class="nd">(no data)</span>' : ''));
+        setText(li._val, `${txt} ${hit ? 'cases' : 'left'}`);
+        setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ` + (hit ? `${txt} of people reported as cases` : `${txt} of humans left, as reported`) + (r.nd ? ' (no data)' : ''));
+      } else {
+        setText(li._val, `${txt} ${hit ? 'lost' : 'left'}`);
+        setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ${txt} of humans ${hit ? 'lost' : 'left'}`);
+      }
       setAttr(li._fill, 'width', f1(64 * val));
-      setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ${txt} of humans ${hit ? 'lost' : 'left'}`);
       if (board.list.children[rank] !== li) board.list.insertBefore(li, board.list.children[rank] || null);
     });
     if (animate) {
@@ -3030,7 +3528,7 @@
         if (Math.abs(dy) > 0.5) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' });
       }
     }
-    setText(board.foot, (hit
+    setText(board.foot, (fogOn ? `${reached} ${reached === 1 ? 'country has' : 'countries have'} reported cases` : hit
       ? (reached ? `${reached} ${reached === 1 ? 'country' : 'countries'} reached` : 'No countries reached yet')
       : `${untouched} ${untouched === 1 ? 'country' : 'countries'} untouched`) + ' · ranking countries of 1M+ people');
   }
@@ -3043,6 +3541,11 @@
     { id: 'name', label: 'Country' }, { id: 'status', label: 'Status' }, { id: 'humans', label: 'Humans left %' },
     { id: 'zombies', label: 'Zombies' }, { id: 'first', label: 'First case' },
   ];
+  // Fog of war: the official columns (on a phone: Country, Status, Humans %).
+  const TABLE_COLS_FOG = [
+    { id: 'name', label: 'Country' }, { id: 'status', label: 'Status' }, { id: 'humans', label: 'Humans left % (reported)' },
+    { id: 'zombies', label: 'Reported zombies' }, { id: 'last', label: 'Last report' },
+  ];
   // Severity order for sorting by status.
   const STATUS_RANK = [0, 2, 3, 4, 5, 6, 1, -1];
 
@@ -3053,7 +3556,7 @@
       if (!b) return;
       const col = b.getAttribute('data-col');
       if (table.sort === col) table.dir = -table.dir;
-      else { table.sort = col; table.dir = col === 'name' || col === 'humans' || col === 'first' ? 1 : -1; }
+      else { table.sort = col; table.dir = col === 'name' || col === 'humans' || col === 'first' || col === 'last' ? 1 : -1; }
       buildTableHead();
       renderTable();
       const nb = thead.querySelector(`button[data-col="${col}"]`);
@@ -3074,7 +3577,7 @@
   }
   function buildTableHead() {
     const thead = $('country-table').tHead;
-    thead.innerHTML = '<tr>' + TABLE_COLS.map((c) => {
+    thead.innerHTML = '<tr>' + (fogActive() ? TABLE_COLS_FOG : TABLE_COLS).map((c) => {
       const sort = table.sort === c.id ? ` aria-sort="${table.dir > 0 ? 'ascending' : 'descending'}"` : '';
       return `<th scope="col"${sort}><button type="button" data-col="${c.id}">${esc(c.label)}</button></th>`;
     }).join('') + '</tr>';
@@ -3084,7 +3587,8 @@
     const v = viewData(), d = viewDay(), s = sim.state, rows = [];
     for (let i = 0; i < N; i++) {
       if (!world.inhabited[i]) continue;
-      const fd = s.firstDay[i];
+      // (fog of war: the last report's publication day stands in the first-case column)
+      const fd = v.official ? v.pub[i] : s.firstDay[i];
       rows.push({ i, name: nameOf(i), st: v.status[i], left: leftFrac(i, v), z: v.Z[i], first: fd >= 0 && fd <= d ? fd : Infinity });
     }
     const dir = table.dir;
@@ -3094,6 +3598,7 @@
       humans: (a, b) => a.left - b.left,
       zombies: (a, b) => a.z - b.z,
       first: (a, b) => (a.first === b.first ? 0 : a.first < b.first ? -1 : 1),
+      last: (a, b) => (a.first === b.first ? 0 : a.first < b.first ? -1 : 1),
     }[table.sort];
     rows.sort((a, b) => dir * cmp(a, b) || a.name.localeCompare(b.name));
     // Keyed rows, updated in place: the row buttons survive every tick, so keyboard focus and a
@@ -3160,6 +3665,10 @@
     cpc.pLogB = sv('path', { class: 'line-bitten-log' }, svg);
     cpc.pLogZHalo = sv('path', { class: 'line-log-halo' }, svg);
     cpc.pLogZ = sv('path', { class: 'line-zombies-log' }, svg);
+    // Fog of war: the reported humans share (a step line) and reported zombies and cases on the log axis.
+    cpc.pOffC = sv('path', { class: 'line-off-cases' }, svg);
+    cpc.pOffZ = sv('path', { class: 'line-off-zombies' }, svg);
+    cpc.pOffH = sv('path', { class: 'line-off-humans' }, svg);
     cpc.rule = sv('line', { class: 'scrub-rule' }, svg);
     cpc.today = sv('line', { class: 'today-rule' }, svg);
 
@@ -3317,10 +3826,13 @@
     setClass(chip, 'chip chip--' + ck);
     setText(chip, cl);
     const R = inh ? hiddenOf(i, v) : 0;
+    // Fog of war: the official view's figures, the report's date, and no bitten figure (the view has none).
+    const fogOn = !!v.official;
+    if (fogOn) setText($('cp-asof'), inh ? fogAsOf(i, v, d) : '');
     if (inh) {
       setText($('cp-humans'), `${fmtCount(humansOf(i, v))} · ${fmtPct(leftFrac(i, v), 0)}`);
       setText($('cp-zombies'), fmtCount(v.Z[i]));
-      setText($('cp-bitten'), fmtCount(v.E[i]));
+      setText($('cp-bitten'), fogOn ? '' : fmtCount(v.E[i]));
       setText($('cp-dead'), fmtCount(v.D[i]));
     } else {
       ['cp-humans', 'cp-zombies', 'cp-bitten', 'cp-dead'].forEach((id) => setText($(id), '—'));
@@ -3331,13 +3843,15 @@
       setHidden(hidRow, !(R > 0));
       if (R > 0) setText($('cp-hidden'), `${fmtCount(R)} · ${fmtPct(R / pop0[i], 1)}`);
     }
-    setHTML($('cp-origin'), originHTML(i, d));
+    setHTML($('cp-origin'), fogOn ? fogOriginHTML(i, d) : originHTML(i, d));
     drawCountryChart(i);
-    renderCpTimeline(i, d);
+    if (fogOn) renderCpTimelineFog(i, d, v); else renderCpTimeline(i, d);
     let x = null;
-    if (inh) { try { x = sim.explain(keyOf(i)); } catch (e) { x = null; } }
+    // (no rates, behaviour or attribute bars in fog: they explain the true state)
+    if (inh && !fogOn) { try { x = sim.explain(keyOf(i)); } catch (e) { x = null; } }
     renderWhy(i, x);
     renderRegions(i, x);
+    setHidden($('cp-bars'), fogOn);
     if (full || !$('cp-bars')._for || $('cp-bars')._for !== i) renderBullets(i);
     renderBehaviour(i, x);
     renderLevers(i);
@@ -3400,7 +3914,7 @@
       const fill = hel('span', { class: 'rg-fill' }, null, hel('span', { class: 'rg-track' }, null, open));
       const pct = hel('span', { class: 'rg-pct' }, '', open);
       const meta = hel('span', { class: 'rg-meta', 'aria-hidden': 'true' }, null, b);
-      cpr.rows.push({ r, li, b, dot, name, fill, pct, meta, sig: '' });
+      cpr.rows.push({ r, li, b, dot, name, fill, pct, meta, open, sig: '' });
     }
     const wl = hel('li', { class: 'rg-walk' }, null, list);
     hel('span', { class: 'rg-name' }, 'Walking between regions', wl);
@@ -3412,6 +3926,7 @@
     const on = regOn() && isSplit(i) && !!world.inhabited[i];
     setHidden(box, !on);
     if (!on) { cpr.i = -1; return; }
+    if (fogActive()) { renderRegionsFog(i); return; }
     const rv = regionData();
     if (!rv) { setHidden(box, true); return; }
     if (cpr.i !== i || cpr.sim !== sim || !cpr.rows.length) buildRegionRows(i);
@@ -3459,17 +3974,57 @@
       (last >= 0 ? `. ${rNameStart(last)} is the last free region.` : '.'));
     renderRegionNews(i, d);
   }
-  // The country's region dispatches up to the view day, newest first (the panel's regional history).
+  // Fog of war: the reported phases on the country's latest data day, with the stamps up to it; no share in the open,
+  // no zombie counts, no last free region, no walkers; "No reports" before the country's first report.
+  function renderRegionsFog(i) {
+    const v = officialView();
+    if (!v) return;
+    if (cpr.i !== i || cpr.sim !== sim || !cpr.rows.length) buildRegionRows(i);
+    const none = v.ost[i] === OST.NONE || v.asOf[i] < 0, a = v.asOf[i], n = [0, 0, 0, 0];
+    const phone = isPhone(), cap = phone && !cpr.all ? RG_PHONE_ROWS : Infinity;
+    setHidden(cpr.walk.parentNode, true);
+    cpr.rows.forEach((row, k) => {
+      const r = row.r, ph = none ? 0 : rPhase(r, a), isPz = r === pzRegion();
+      n[ph]++;
+      setHidden(row.open, true);
+      const chips = [];
+      const add = (label, day, cls) => { if (!none && day >= 0 && day <= a) chips.push(`<span class="chip ${cls}">${label} <span class="chip-day">D${day}</span></span>`); };
+      add('Reached', sim.rFirstDay[r], 'chip--rg-1');
+      add('Overrun', sim.rOverDay[r], 'chip--rg-2');
+      add('Fell', sim.rFallDay[r], 'chip--rg-3');
+      const sig = ['fog', none, a, ph, chips.join(''), isPz, r === selRegion, k < cap].join('|');
+      if (sig === row.sig) return;
+      row.sig = sig;
+      setClass(row.dot, 'rg-dot rg-' + ph);
+      setHTML(row.meta, `<span class="rg-pop">${esc(fmtPop(world.rPop0[r]))}</span>` + (isPz ? ' · <span class="rg-tag rg-tag--pz">Patient zero</span>' : '') +
+        (chips.length ? `<span class="rg-chips">${chips.join('')}</span>` : ''));
+      row.li.setAttribute('data-z', '');
+      row.li.classList.remove('is-last');
+      row.li.classList.toggle('is-sel', r === selRegion);
+      setAttr(row.b, 'aria-pressed', r === selRegion);
+      setAttr(row.b, 'aria-label', none ? `${rName(r)}: no reports` + (isPz ? '; patient zero began here' : '')
+        : `${rName(r)}: ${RG_PHASE[ph].toLowerCase()} as of day ${a}` + (isPz ? '; patient zero began here' : ''));
+      setHidden(row.li, k >= cap && row.b !== document.activeElement && r !== selRegion);
+    });
+    const more = $('cp-regions-more'), total = cpr.rows.length;
+    setHidden(more, !phone || total <= RG_PHONE_ROWS);
+    setText(more, cpr.all ? 'Show the largest 8' : `Show all (${total})`);
+    setAttr(more, 'aria-expanded', !!cpr.all);
+    setText($('cp-regions-sum'), none ? 'No reports' : `${total} regions: ${n[1] + n[2] + n[3]} reached, ${n[2] + n[3]} overrun, ${n[3]} fallen, as of day ${a}`);
+    renderRegionNews(i, viewDay());
+  }
+  // The country's region dispatches up to the view day, newest first (the panel's regional history); in fog the ones a
+  // report has released, on their release day.
   function renderRegionNews(i, d) {
     const det = $('cp-regions-news');
     if (!det) return;
-    const key = keyOf(i), evs = sim.events, items = [];
+    const key = keyOf(i), evs = viewEvents(), items = [];
     for (let k = evs.length - 1; k >= 0 && items.length < 60; k--) {
       const e = evs[k];
       if (e.day > d || e.key !== key || !isRegionEv(e)) continue;
       items.push(e);
     }
-    const sig = i + ':' + d + ':' + items.length + ':' + evs.length;
+    const sig = i + ':' + d + ':' + items.length + ':' + evs.length + (fogActive() ? ':fog' : '');
     if (sig === cpr.newsKey) return;
     cpr.newsKey = sig;
     setHidden(det, !items.length);
@@ -3503,6 +4058,50 @@
     return `Infected via ${src}${how ? ' · ' + how : ''}${inR} · Day ${L.first}`;
   }
 
+  // Fog of war: "First reported on day N", with the public cause; nothing before the announcement.
+  function fogOriginHTML(i, d) {
+    if (!world.inhabited[i]) return 'Uninhabited. There is nobody here to infect.';
+    if (run && i === run.pzIdx && !announcedBy(i, d)) return 'Patient zero began here. No reported cases yet.';
+    if (!announcedBy(i, d)) return 'No reported cases';
+    const ann = annInfo(i), dd = ann && ann.ev && ann.ev.data ? ann.ev.data : {};
+    let why = '';
+    if (dd.imported) {
+      const a = dd.fromAirport >= 0 ? world.airports[dd.fromAirport] : null, src = dd.from ? world.indexOf(dd.from) : -1;
+      why = `an imported case from ${esc(a ? (a.city || a.name) : src >= 0 ? nameIn(src) : 'abroad')}`;
+    } else if (dd.leak) why = dd.flight ? 'zombies walked off a flight' : 'video leaked';
+    else if (dd.flight) why = 'zombies walked off a flight';
+    else if (dd.forced) why = { lockdown: 'forced by martial law', collapse: 'forced by the collapse', fallen: 'forced by the fall' }[dd.forced] || '';
+    return `First reported on day ${ann.day}${why ? ` · ${why}` : ''}`;
+  }
+  // Fog of war: public steps only (no Arrived or Detected, nothing before the announcement but closures).
+  function renderCpTimelineFog(i, d, v) {
+    if (!world.inhabited[i]) { setHTML($('cp-timeline'), ''); return; }
+    const s = sim.state, items = [], ann = annInfo(i), pub = announcedBy(i, d);
+    const add = (label, day, cls) => { if (day >= 0 && day <= d) items.push({ label, day, cls }); };
+    if (pub && ann) {
+      add('Admitted', ann.day, 'chip chip--detected');
+      if (ann.ev && ann.ev.data && ann.ev.data.imported) add('Imported case', ann.day, 'chip chip--detected');
+    }
+    if (airDeg[i]) add('Flights grounded', s.airDay[i], 'chip');
+    if (sealDeg[i]) add('Borders sealed', s.borderDay[i], 'chip');
+    if (pub) {
+      add('Martial law', s.lockDay[i], 'chip chip--lockdown');
+      add('Contact lost', s.collapseDay[i], 'chip chip--nodata');
+      let back = -1, cl = -1;
+      const key = keyOf(i);
+      for (const e of sim.events) {
+        if (e.day > d) break;
+        if (e.key !== key) continue;
+        if (e.type === 'rebuilt') back = e.day;
+        else if (e.type === 'cleared' && announcedBy(i, e.day)) cl = e.day;
+      }
+      add('Restored', back, 'chip');
+      if (v.ost[i] === OST.FALLEN) add('Fallen', s.fallDay[i], 'chip chip--fallen');
+      if (v.ost[i] === OST.CLEARED) add('Cleared', cl, 'chip chip--cleared');
+    }
+    items.sort((a, b) => a.day - b.day);
+    setHTML($('cp-timeline'), items.map((it) => `<li class="${it.cls}">${esc(it.label)} <span class="chip-day">Day ${it.day}</span></li>`).join(''));
+  }
   function drawCountryChart(i) {
     const w = Math.max(160, Math.round(cpc.svg.clientWidth || 320)), h = 120, m = cpc.m;
     cpc.w = w;
@@ -3531,23 +4130,34 @@
       }
     }
     const paths = [cpc.pHum, cpc.pHid, cpc.pBit, cpc.pBitH, cpc.pZom, cpc.pDead, cpc.pLogZ, cpc.pLogZHalo, cpc.pLogB, cpc.pLogBHalo];
+    const offPaths = [cpc.pOffH, cpc.pOffZ, cpc.pOffC];
     if (!world.inhabited[i]) {
-      paths.forEach((p) => p.setAttribute('d', ''));
+      paths.concat(offPaths).forEach((p) => p.setAttribute('d', ''));
       setHidden(cpc.rule, true);
       setHidden(cpc.today, true);
       return;
     }
-    const A = countryArrays(i, D);
-    const P = stackPaths(A, X, Y, 0, w);
-    cpc.pHum.setAttribute('d', P.hum);
-    cpc.pHid.setAttribute('d', P.hid || '');
-    cpc.pBit.setAttribute('d', P.bit);
-    cpc.pBitH.setAttribute('d', P.bit);
-    cpc.pZom.setAttribute('d', P.zom);
-    cpc.pDead.setAttribute('d', P.dead);
-    const zd = logPath(A.z, A.len, X, YL, w), bd = logPath(A.e, A.len, X, YL, w);
-    cpc.pLogZ.setAttribute('d', zd); cpc.pLogZHalo.setAttribute('d', zd);
-    cpc.pLogB.setAttribute('d', bd); cpc.pLogBHalo.setAttribute('d', bd);
+    if (fogActive()) {
+      paths.forEach((p) => p.setAttribute('d', ''));
+      const F = fogCountrySeries(i, D), p0 = pop0[i] || 1;
+      const hum = F.cases.map((c) => Math.max(0, p0 - c));
+      cpc.pOffH.setAttribute('d', stepPath(hum, F.len, X, (v) => Y(clamp01(v / p0)), w));
+      cpc.pOffZ.setAttribute('d', stepPath(F.active, F.len, X, YL, w));
+      cpc.pOffC.setAttribute('d', stepPath(F.cases, F.len, X, YL, w));
+    } else if (cpc.pOffH.getAttribute('d')) offPaths.forEach((p) => p.setAttribute('d', ''));
+    const A = fogActive() ? null : countryArrays(i, D);
+    const P = A ? stackPaths(A, X, Y, 0, w) : null;
+    if (P) {
+      cpc.pHum.setAttribute('d', P.hum);
+      cpc.pHid.setAttribute('d', P.hid || '');
+      cpc.pBit.setAttribute('d', P.bit);
+      cpc.pBitH.setAttribute('d', P.bit);
+      cpc.pZom.setAttribute('d', P.zom);
+      cpc.pDead.setAttribute('d', P.dead);
+      const zd = logPath(A.z, A.len, X, YL, w), bd = logPath(A.e, A.len, X, YL, w);
+      cpc.pLogZ.setAttribute('d', zd); cpc.pLogZHalo.setAttribute('d', zd);
+      cpc.pLogB.setAttribute('d', bd); cpc.pLogBHalo.setAttribute('d', bd);
+    }
     const xs = f1(X(viewDay()));
     cpc.rule.setAttribute('x1', xs); cpc.rule.setAttribute('x2', xs);
     cpc.rule.setAttribute('y1', m.t); cpc.rule.setAttribute('y2', h - m.b);
@@ -3630,6 +4240,16 @@
   function renderWhy(i, x) {
     const el = $('cp-why-text'), title = $('cp-why-title');
     if (!world.inhabited[i]) { setText(title, 'Why nothing happens'); setText(el, 'Nobody lives here, so nothing can hold or fall.'); return; }
+    // Fog of war: what officials say, and how late and how often they say it.
+    const fv = fogActive() ? officialView() : null;
+    if (fv) {
+      setText(title, 'What officials report');
+      const lag = fogHelper((Z) => Z.lagOf(world, i)), K = fogHelper((Z) => Z.CONSTANTS) || {};
+      const every = `Reports come about every ${K.CADENCE || 7} days` + (lag && lag.cases >= 0 ? `, ${lag.cases} days behind.` : '.');
+      setText(el, fv.ost[i] === OST.NONE || fv.pub[i] < 0 ? `No reported cases. ${every}`
+        : `Officials report ${fmtCount(fv.cases[i])} cases and ${fmtCount(fv.D[i])} dead as of day ${fv.asOf[i]}. ${every}`);
+      return;
+    }
     if (!x) { setText(el, ''); return; }
     const s = sim.state, st = s.status[i];
     const rt = isFinite(x.Rt) ? x.Rt : 0;
@@ -3834,6 +4454,8 @@
   // A change mid-run keeps closures already in force; ones not yet in force are re-checked (engine ENG-1).
   function sliderHelp(meta, v) {
     if (meta.key === 'cordons') return `${meta.help} ${CORDON_HELP[stepIndex(meta, v)] || ''}`.trim();
+    // Fog of war: wider surveillance also counts more cases (shares scale with surveillance^SURV_POW).
+    if (meta.key === 'surveillance' && fogActive()) return `${meta.help} Higher surveillance also raises the reported figures.`;
     return meta.key === 'travelPolicy' ? (POLICY_HELP[stepIndex(meta, v)] || meta.help) + ' Closures already in force stay; pending ones are re-checked under the new policy.' : meta.help;
   }
   function sliderRow(meta, value, onInput, onChange) {
@@ -3956,6 +4578,14 @@
   // (a newer change replaces it) and then runs in slices.
   const endLeft = (s) => s.history.humans[s.day] / world.W0;
   let ghostTok = 0;
+  // The World response panel's result sentence (the projection of the latest change); in fog it waits for the end.
+  let respText = '';
+  function renderRespResult() {
+    const res = $('resp-result');
+    if (!respText) { setHidden(res, true); return; }
+    setText(res, fogActive() && sim && !sim.outcome ? FOG_RESP : respText);
+    setHidden(res, false);
+  }
   // kept: optional phrase for the ghost's old setting ("with nationwide cordons kept"); without it the ghost is
   // "Without {what}".
   function intervene(what, apply, kept) {
@@ -3984,10 +4614,10 @@
           const is = endLeft(now), pts = Math.round((is - was) * 100);
           const diff = pts === 0 ? 'no change' : `${pts > 0 ? '+' : MINUS}${Math.abs(pts)} ${Math.abs(pts) === 1 ? 'point' : 'points'}`;
           const sentence = `${cap1(what)}: ${fmtPct(is, 0)} of humans left by day ${now.day}, against ${fmtPct(was, 0)} ${kept || 'without it'} (${diff}).`;
-          const res = $('resp-result');
-          setText(res, sentence);
-          setHidden(res, false);
-          announce(sentence);
+          // Fog of war: the projection is the truth, so it waits for the end.
+          respText = sentence;
+          renderRespResult();
+          announce(fogActive() && !sim.outcome ? FOG_RESP : sentence);
         }
         ghosts.push({ label, fromDay, humans: Float64Array.from(g.history.humans.subarray(0, g.day + 1)), endDay: g.day });
         while (ghosts.length > 2) ghosts.shift();
@@ -4296,6 +4926,9 @@
     panelT(true);
     if (tableOn) tableT(true);
     updateMapAria();
+    // Fog of war: the end reveals the truth on the timeline (areas, ghost lines) and the response result.
+    if (fogActive()) { drawAreas(); drawGhosts(); placeEndLabels(); }
+    renderRespResult();
     if (endShownFor === sim) return;
     endShownFor = sim;
     const lost = focusLost();
@@ -4439,12 +5072,52 @@
       return `<li class="chain-step">${glyph(g)}<span><span class="sr-only">${how}: </span>${esc(nameOfKey(c.key))} · D${c.day}</span></li>`;
     }).join(''));
     setText($('ec-new'), run && run.demo ? 'Start your own' : 'New seed');
+    renderReveal();
     const ec = $('endcard');
     const wasHidden = ec.hidden;
     if (isPhone() && !$('country').hidden) closePanel(false);
     ec.hidden = false;
     if (wasHidden) sheetOpened(ec, trigger || null);
     showFinalPill();
+  }
+  // Fog of war (SPEC §5.9): when fog was on at any point of the run, the end card says what the reports missed, from
+  // obs.reveal() on the outcome day: official against true totals, the biggest gaps, the largest cover-up, the
+  // countries hit that never reported, and those that stopped reporting (fallen or out of contact). While fog is on,
+  // "Show the true map" switches the map to the truth for the rest of the run. On a phone, the top 3 gaps.
+  const fogRatio = (x) => (x >= 10 ? Math.round(x).toLocaleString('en-US') : x.toFixed(1));
+  function renderReveal() {
+    const box = $('ec-reveal'), btn = $('ec-reveal-map');
+    const R = sim && sim.outcome && fog.everOn && fog.obs && fog.sim === sim ? fogCall((o) => o.reveal(), null) : null;
+    if (!R) { setHidden(box, true); return; }
+    const total = (k, a, b, ka, kb) => `<li class="rv-total"><span class="rv-k">${esc(k)}</span> <span class="rv-o">${esc(a)} ${ka}</span> · <span class="rv-t">${esc(b)} ${kb}</span></li>`;
+    const W = R.world || {}, items = [];
+    if (W.cases) items.push(total('Cases', fmtCount(W.cases[0]), fmtCount(W.cases[1]), 'reported', 'in truth'));
+    if (W.deaths) items.push(total('Dead', fmtCount(W.deaths[0]), fmtCount(W.deaths[1]), 'reported', 'in truth'));
+    if (W.fallenRule) items.push(total('Countries fallen', String(W.fallenRule[0]), String(W.fallenRule[1]), 'known', 'in truth'));
+    const gaps = (R.gaps || []).slice(0, isPhone() ? 3 : 5);
+    for (const g of gaps) {
+      const i = world.indexOf(g.key);
+      if (i < 0) continue;
+      items.push(`<li class="rv-gap">${esc(g.ratio == null ? `${nameStart(i)}: only its first case reported, ${fmtCount(g.victims)} in truth`
+        : `${nameStart(i)}: ${fmtCount(g.cases)} reported, ${fmtCount(g.victims)} in truth (${fogRatio(g.ratio)}×)`)}</li>`);
+    }
+    let big = null;
+    for (const c of R.coverups || []) if (!big || c.victims > big.victims) big = c;
+    const bi = big ? world.indexOf(big.key) : -1;
+    if (bi >= 0) items.push(`<li class="rv-coverup">${esc(`The cover-up in ${nameIn(bi)} hid ${fmtCount(big.victims)} victims for ${big.days} ${big.days === 1 ? 'day' : 'days'}`)}</li>`);
+    const S = R.silent || {};
+    if (S.count > 0) {
+      items.push(`<li class="rv-silent">${esc(`${S.count} ${S.count === 1 ? 'country was' : 'countries were'} hit but never reported a case` +
+        (S.coveredUp > 0 ? ` (${S.coveredUp} of them knew and kept quiet)` : '') + (S.fell > 0 ? `; ${S.fell} of them fell` : ''))}</li>`);
+    }
+    const F = R.frozen || {};
+    // obs.reveal().frozen: announced and not reporting on day E, whether the government fell or lost contact
+    if (F.count > 0) items.push(`<li class="rv-frozen">${esc(`${F.count} ${F.count === 1 ? 'country stopped reporting: its government fell or lost contact' : 'countries stopped reporting: their governments fell or lost contact'}`)}</li>`);
+    setHTML($('ec-reveal-list'), items.join(''));
+    // The true map is one press away while fog is on; Replay and New seed reset it.
+    setHidden(btn, !fog.on);
+    setAttr(btn, 'aria-pressed', fog.trueMap);
+    setHidden(box, false);
   }
   // Tablet (and short or scrolled desktops): the end card can open off screen. A pill points to it
   // instead of yanking the page: over the map while the map's top is on screen, otherwise floating
@@ -4753,6 +5426,7 @@
 
   function renderView() {
     if (!sim) return;
+    setHidden($('fog-empty'), !(fogActive() && fogNone(viewDay())));
     updateMapClasses();
     updateOverlays();
     updateAirports();
@@ -4774,6 +5448,9 @@
     return out;
   }
   function handleFresh(evs) {
+    // Fog of war: the new dispatches are the newly visible ones (announcements, public acts, released region news,
+    // reported milestones), with pulses at announcements instead of arrivals.
+    if (fogActive()) { handleFreshFog(fogFresh()); return; }
     if (!evs.length) return;
     let best = null;
     for (const e of evs) {
@@ -4787,6 +5464,40 @@
       feedUpdate(evs);
       considerHeadline(evs);
       if (best) announce(evText(best));
+    }
+  }
+
+  function handleFreshFog(evs) {
+    if (!evs.length) return;
+    let best = null;
+    for (const e of evs) {
+      if (prio(e) >= 60 && (!best || prio(e) >= prio(best))) best = e;
+      if ((e.type === 'detected' || e.type === 'outbreak') && e.key) {
+        fxArrival(world.indexOf(e.key), e.day, evs.length < 40, e.type === 'outbreak' && e.data && e.data.region >= 0 ? +e.data.region : -1);
+      }
+    }
+    if (!scrubbing()) {
+      feedUpdate(evs);
+      considerHeadline(evs);
+      if (best) announce(evText(best));
+    }
+  }
+  // The arrival rings of the last 7 days, for the mode on screen (a new run, or fog switched).
+  function fxRingsRebuild() {
+    fx.rings = [];
+    if (!sim) return;
+    if (fogActive()) {
+      for (const e of fogEvents()) {
+        if ((e.type === 'detected' || e.type === 'outbreak') && e.key && e.day <= sim.day && sim.day - e.day < 7) {
+          fxArrival(world.indexOf(e.key), e.day, false, e.type === 'outbreak' && e.data && e.data.region >= 0 ? +e.data.region : -1);
+        }
+      }
+      return;
+    }
+    for (const e of sim.events) {
+      if ((e.type === 'arrival' || e.type === 'outbreak' || e.type === 'regionReached') && e.key && sim.day - e.day < 7) {
+        fxArrival(world.indexOf(e.key), e.day, false, e.data && e.data.region >= 0 ? +e.data.region : -1);
+      }
     }
   }
 
@@ -4837,11 +5548,15 @@
     if (tl.tween) { tl.tween.stop(); tl.tween = null; }
     ghosts = [];
     let s;
+    const fogWas = Object.assign({}, fog);
     try {
       s = ZSim.createSim(world, cfg.params, cfg.seed >>> 0, { history: true });
       s.seedOutbreak(cfg.pz, cfg.seedCount || 5, seedOpts(cfg.pz, cfg.region));
+      // Fog of war: a fresh observer follows every live run from before its first stepped day (guarded).
+      fogAttach(s);
       while (s.day < (cfg.preDays || 0) && !s.outcome) { if (!stepLive(s)) break; }
     } catch (e) {
+      Object.assign(fog, fogWas);
       if (window.console) console.error('Zed Atlas: could not start the run', e);
       return false;
     }
@@ -4851,7 +5566,9 @@
     selRegion = -1;
     feed.open.clear();
     headline.seen.clear();
+    respText = '';
     setHidden($('resp-result'), true);
+    fogModeSync();
     demoMode = run.demo;
     bodyClass('is-demo', demoMode);
     setHidden($('demo-banner'), !demoMode || store.get('zed.demoDismissed') === '1');
@@ -4868,11 +5585,7 @@
     fx.rings = [];
     fx.staticList = null;
     fx.staticKey = '';
-    for (const e of sim.events) {
-      if ((e.type === 'arrival' || e.type === 'outbreak' || e.type === 'regionReached') && e.key && sim.day - e.day < 7) {
-        fxArrival(world.indexOf(e.key), e.day, false, e.data && e.data.region >= 0 ? +e.data.region : -1);
-      }
-    }
+    fxRingsRebuild();
     tl.xMax = domainWant();
     tl.axisKey = ''; tl.storyKey = '';
     tl.ints = []; tl.intHover = false;
@@ -4900,7 +5613,9 @@
     // The live region forgets the old run and says what just started.
     const pzWhere = pzRegion() >= 0 ? rAddress(pzRegion()) : nameIn(run.pzIdx);
     resetLive(`${run.demo ? 'Demo outbreak' : 'New outbreak'}: ${strainName(run.params0)} strain, patient zero in ${pzWhere}. ` +
-      (willPlay || (run.demo && !reduced()) ? 'Playing.' : `Paused at day ${sim.day}.`));
+      (willPlay || (run.demo && !reduced()) ? 'Playing.' : `Paused at day ${sim.day}.`) + (fogActive() ? ' Fog of war is on: you see only official figures.' : ''));
+    // An observer that failed while the run was starting says so once.
+    if (fog.failMsg) { announce(fog.failMsg); fog.failMsg = ''; }
     if (willPlay) play();
     else updateTransport();
     fxRender(performance.now());
@@ -4976,11 +5691,12 @@
   const SHORTCUTS = [
     [['Space'], 'Play or pause'], [['.'], 'Step one day'], [['←', '→'], 'View day −1 / +1 (Shift: ±10)'],
     [['1', '2', '3'], 'Speed'], [['R'], 'Replay (same seed)'], [['N'], 'New seed'], [['/'], 'Find a country'],
-    [['S'], 'Open setup'], [['T'], 'Cycle theme: system, light, dark'], [['G'], 'How it works'], [['Esc'], 'Close sheet, drawer or popover'],
+    [['S'], 'Open setup'], [['T'], 'Cycle theme: system, light, dark'], [['F'], 'Fog of war on or off'], [['G'], 'How it works'], [['Esc'], 'Close sheet, drawer or popover'],
     [['?'], 'Shortcuts and data sources'],
   ];
   function initHelp() {
-    $('help-list').innerHTML = SHORTCUTS.map(([keys, what]) =>
+    // (F only with the observer module: without it there is no fog of war)
+    $('help-list').innerHTML = SHORTCUTS.filter(([keys]) => keys[0] !== 'F' || !!zOfficial()).map(([keys, what]) =>
       `<div><dt>${keys.map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}</dt><dd>${esc(what)}</dd></div>`).join('');
     $('help').setAttribute('tabindex', '-1');
     $('btn-help').addEventListener('click', () => toggleHelp());
@@ -5045,6 +5761,8 @@
       case '/': e.preventDefault(); if (tableOn) setTable(false); focusEl($('country-search')); break;
       case 's': case 'S': openSetup(document.activeElement); break;
       case 't': case 'T': cycleTheme(); break;
+      // Fog of war: F alone (ignored with Shift as with Ctrl, Alt or Meta).
+      case 'f': case 'F': if (!e.shiftKey) { e.preventDefault(); toggleFog(); } break;
       case 'g': case 'G': {
         e.preventDefault();
         const a = document.activeElement;
@@ -5103,6 +5821,114 @@
       store.set('zed.demoDismissed', '1');
       focusEl($('btn-play'));
     });
+  }
+
+  /* ================
+   * 25a. Fog of war: the toggle and the switch (package 6, SPEC §5.9)
+   * ================ */
+  // The labels that say "reported" while fog is on: [element, fog off, fog on].
+  const fogLabelEls = () => [
+    [document.querySelector('#tile-humans .tile-label'), 'Humans left', 'Humans left (reported)'],
+    [document.querySelector('#tile-zombies .tile-label'), 'Zombies', 'Zombies (reported)'],
+    [document.querySelector('#tile-fallen .tile-label'), 'Countries fallen', 'Countries fallen (known)'],
+    [$('cp-humans').previousElementSibling, 'Humans left', 'Humans left (reported)'],
+    [$('cp-zombies').previousElementSibling, 'Zombies', 'Reported zombies'],
+    [$('cp-dead').previousElementSibling, 'Dead', 'Reported dead'],
+  ];
+  // The toggle's three controls (the map tools' button, the setup's checkbox and F) agree; without the observer
+  // module they are hidden, and after an observer failure they are disabled for the rest of the run.
+  function fogSyncControls() {
+    const avail = !!zOfficial(), btn = $('btn-fog'), box = $('setup-fog');
+    if (!btn || !box) return;
+    setHidden(btn, !avail);
+    setHidden($('setup-fog-row'), !avail);
+    const dis = avail && fog.failed && !!sim && fog.sim === sim;
+    setDisabled(btn, dis);
+    setDisabled(box, dis);
+    btn.title = dis ? FOG_UNAVAILABLE : 'Show only official figures (F)';
+    if (dis) box.title = FOG_UNAVAILABLE; else box.removeAttribute('title');
+    const on = fog.on && !dis;
+    // While "Show the true map" is on, the button reads not pressed: the official view is not on screen
+    setAttr(btn, 'aria-pressed', on && !fog.trueMap);
+    if (box.checked !== on) box.checked = on;
+    setHidden($('fog-stamp'), !fogActive());
+    bodyClass('fog-on', fogActive());
+  }
+  // The mode on screen changed (a new run, the toggle, "Show the true map", or a failure): everything that depends on it
+  // at build time follows (labels, legend, table head, Regions list, board rows, caches, the dispatches already seen).
+  let fogShown = false;   // the mode the surfaces were last built for
+  function fogModeSync() {
+    const on = fogActive();
+    fogSyncControls();
+    vcache.sim = null; rvcache.sim = null; ovc.obs = null;
+    fogMarkSeen();
+    if (on === fogShown) return;
+    fogShown = on;
+    for (const [el, off, onText] of fogLabelEls()) if (el) setText(el, on ? onText : off);
+    setHidden($('cp-bitten').parentNode, on);
+    setHidden($('cp-asof'), !on);
+    if (on && table.sort === 'first') table.sort = 'last';
+    else if (!on && table.sort === 'last') table.sort = 'first';
+    buildTableHead();
+    for (const li of board.items.values()) li.remove();
+    board.items.clear();
+    cpr.i = -1;
+    fillLegendStages();
+    fillLegendMarks();
+    if (META_BY_KEY.surveillance) setSlider('surveillance', sim ? sim.params.surveillance : setup.resp.surveillance);
+  }
+  // Switch every surface within one frame: map, tiles, timeline, feed, story bar, board, table, panel, tooltip, legend
+  // and the fallen strip; turning fog off shows the truth at once.
+  function fogRefresh() {
+    if (!sim) return;
+    fogModeSync();
+    fxClearMotion();
+    fx.staticList = null;
+    fx.staticKey = '';
+    fxRingsRebuild();
+    map.ovSig = ['', '', '', ''];
+    rebuildFeed();
+    headlineForView();
+    tl.storyKey = '';
+    tl.storySig = '';
+    drawTimelineAll();
+    renderRespResult();
+    renderView();
+    updateMapAria();
+    boardT(true);
+    panelT(true);
+    if (tableOn) tableT(true);
+    if (tip.idx >= 0) tipT(true);
+    if (sim.outcome && !$('endcard').hidden) renderReveal();
+    fxRender(performance.now());
+  }
+  const FOG_ON_TEXT = 'Fog of war on: you see only what governments report, as of their last report.';
+  const FOG_OFF_TEXT = 'Fog of war off: you see the true state.';
+  function setFog(on) {
+    if (!zOfficial()) return;
+    on = !!on;
+    if (fog.failed && sim && fog.sim === sim) { fogSyncControls(); return; }   // unavailable for this run
+    const changed = fog.on !== on || fog.trueMap;
+    fog.on = on;
+    fog.trueMap = false;
+    store.set('zed.fog', on ? '1' : '0');
+    if (fogActive()) fog.everOn = true;
+    if (!changed) { fogSyncControls(); return; }
+    fogRefresh();
+    announce(on ? FOG_ON_TEXT : FOG_OFF_TEXT);
+  }
+  // The button and F: after "Show the true map", one press returns to the official view (fog stays on).
+  function toggleFog() { setFog(fog.trueMap ? true : !fog.on); }
+  function initFog() {
+    fog.on = store.get('zed.fog') === '1';
+    $('btn-fog').addEventListener('click', toggleFog);
+    $('setup-fog').addEventListener('change', (e) => setFog(e.target.checked));
+    $('ec-reveal-map').addEventListener('click', () => {
+      if (!fog.obs || !sim || !sim.outcome) return;
+      fog.trueMap = !fog.trueMap;
+      fogRefresh();
+    });
+    fogSyncControls();
   }
 
   let layoutRaf = 0;
@@ -5178,7 +6004,34 @@
     seaExodusMin: { about: 'SEA_BOAT_VOL × SEA_EXODUS', f: (K) => K.SEA_BOAT_VOL * K.SEA_EXODUS },
     kappaLock: { about: 'KAPPA_MAX × LOCK_RESP_MULT', f: (K) => K.KAPPA_MAX * K.LOCK_RESP_MULT },
     sigmaLock: { about: 'SIGMA_MAX × LOCK_RESP_MULT', f: (K) => K.SIGMA_MAX * K.LOCK_RESP_MULT },
+    // Fog of war (package 6): from ZOfficial's own helpers, over the inhabited countries, never re-derived here. Shares are
+    // a Shambler's (DEFAULT_PARAMS: stealth 0.2) at surveillance ×1, counting fully ramped up.
+    obsLagTypical: { about: 'the median of ZOfficial.lagOf(world, i).cases', f: () => medianOf(fogOverWorld((Z, i) => Z.lagOf(world, i).cases)) },
+    obsCaseTypical: { about: 'the median of ZOfficial.caseShare(world, i, DEFAULT_PARAMS)', f: () => medianOf(fogOverWorld((Z, i) => Z.caseShare(world, i, ZSim.DEFAULT_PARAMS))) },
+    obsCaseBest: { about: 'the largest ZOfficial.caseShare(world, i, DEFAULT_PARAMS)', f: () => Math.max(...fogOverWorld((Z, i) => Z.caseShare(world, i, ZSim.DEFAULT_PARAMS))) },
+    obsCaseWorst: { about: 'the smallest ZOfficial.caseShare(world, i, DEFAULT_PARAMS)', f: () => Math.min(...fogOverWorld((Z, i) => Z.caseShare(world, i, ZSim.DEFAULT_PARAMS))) },
+    obsDeathTypical: { about: 'the median of ZOfficial.deathShare(world, i)', f: () => medianOf(fogOverWorld((Z, i) => Z.deathShare(world, i))) },
   });
+  // A ZOfficial helper's value for every inhabited country (empty without the module).
+  function fogOverWorld(fn) {
+    const Z = zOfficial(), out = [];
+    if (!Z) return out;
+    for (let i = 0; i < N; i++) if (world.inhabited[i]) out.push(+fn(Z, i));
+    return out;
+  }
+  // Fog of war: the evidence the official-figures model is anchored on, as the guide quotes it. Literals only from here,
+  // each a fragment of a row of SPEC §2.13's evidence table (as reviewer R-E verified it); test/build.test.mjs (U6-B)
+  // checks that every text appears there.
+  const GUIDE_EVIDENCE = Object.freeze([
+    { text: 'a median of about 51 infections per confirmed case worldwide in the third quarter of 2020 (about 1.9% reported), and 10.5 in the third quarter of 2021 (about 9.5%)', source: 'Bergeri et al. 2022, PLOS Medicine' },
+    { text: 'CDC multiplied reported Ebola cases by 2.5 (about 40% reported)', source: 'Meltzer et al. 2014, MMWR' },
+    { text: '14.83M excess deaths against 5.42M reported, so 2.74× (about 36% reported)', source: 'Msemburi et al. 2023, Nature' },
+    { text: 'Nearly 40% of the world\'s deaths go unregistered', source: 'WHO SCORE assessment' },
+    { text: 'the median outbreak took 20 days from its start to discovery and 32 days from its start to public communication', source: 'Kluberg et al. 2016, Emerging Infectious Diseases' },
+    { text: 'symptom onset to report averaged 3.2 days', source: 'Shim et al. 2022, J Clin Med (Korea)' },
+    { text: 'the median time from onset to laboratory confirmation was 12 days (range 8–18) in early January 2020 and 3 (1–7) by early February', source: 'WHO–China Joint Mission, 2020' },
+    { text: 'Tanzania stopped publishing COVID-19 figures at 509 cases and 21 deaths', source: 'BBC News, 2020' },
+  ]);
 
   // world.<name>: counts read off the world the page runs on.
   function guideWorld() {
@@ -5223,6 +6076,7 @@
     if (!guideCache) guideCache = { w: guideWorld(), z: guideZdata() };
     switch (p[0]) {
       case 'CONSTANTS': return KC[p[1]];
+      case 'OFFICIAL': { const Z = zOfficial(); return Z && Z.CONSTANTS ? Z.CONSTANTS[p[1]] : undefined; }
       case 'PARAM_META': return META_BY_KEY[p[1]] ? META_BY_KEY[p[1]][p[2]] : undefined;
       case 'PRESETS': return ZSim.PRESETS[p[1]] ? ZSim.PRESETS[p[1]].params[p[3]] : undefined;
       case 'DEFAULT_PARAMS': return ZSim.DEFAULT_PARAMS[p[1]];
@@ -5235,7 +6089,8 @@
       default: return undefined;
     }
   }
-  // Formats: n (as is, thousands separated), pct (×100 with "%"), x ("×" prefix), inv (1/value, thousands separated),
+  // Formats: n (as is, thousands separated), pct (×100 with "%"), pctr (×100 rounded to a whole percent, for shares
+  // derived from the data, such as the official-figures medians), x ("×" prefix), inv (1/value, thousands separated),
   // int, days (a whole number of days).
   function gvFormat(v, fmt) {
     if (typeof v !== 'number' || !isFinite(v)) return '—';
@@ -5243,6 +6098,7 @@
     const num = (x) => { x = clean(x); return Math.abs(x) >= 1000 ? x.toLocaleString('en-US', { maximumFractionDigits: 6 }) : String(x); };
     switch (fmt) {
       case 'pct': return num(v * 100) + '%';
+      case 'pctr': return Math.round(v * 100) + '%';
       case 'x': return '×' + num(Math.round(v * 100) / 100);
       case 'inv': return Math.round(1 / v).toLocaleString('en-US');
       case 'int': return Math.round(v).toLocaleString('en-US');
@@ -5264,7 +6120,7 @@
   const gSec = (id, title, body, attrs) => `<section class="g-sec" id="${id}" aria-labelledby="${id}-h"${attrs || ''}><h3 id="${id}-h" tabindex="-1">${esc(title)}</h3>${body}</section>`;
   // Sentences that name sub-national regions carry data-regional (SPEC §5.3); empty without regions.
   const gReg = (html) => (NR > 0 ? `<span data-regional>${html}</span>` : '');
-  const gRule = (title, body) => `<div class="g-rule"><h4>${esc(title)}</h4>${body}</div>`;
+  const gRule = (title, body, id) => `<div class="g-rule"${id ? ` id="${id}"` : ''}><h4>${esc(title)}</h4>${body}</div>`;
   const gSw = (cls) => `<svg class="g-sw" viewBox="0 0 22 12" width="22" height="12" aria-hidden="true" focusable="false"><rect class="${cls}" x="0.5" y="0.5" width="21" height="11"/>${cls === 'area-bitten' ? '<rect class="area-bitten-hatch" x="0.5" y="0.5" width="21" height="11"/>' : ''}</svg>`;
   const gChip = (cls, label) => `<span class="chip chip--${cls}">${esc(label)}</span>`;
   // A table that scrolls sideways inside its own frame on a narrow screen; its title stays outside, always readable.
@@ -5566,6 +6422,23 @@
     const words = WORDS[whole] ? WORDS[whole] + (half > whole ? ' and a half' : '') + (half === 1 ? ' month' : ' months') : `${half} months`;
     return `on day ${m[1]}, about ${words} into play`;
   }
+  // "Official figures (fog of war)", a sub-section of the rules, right after "Noticing, telling and covering up"
+  // (#g-official). Numbers through gv: OFFICIAL.<K> are ZOfficial.CONSTANTS, derived.obs* ZOfficial's helpers. Without
+  // the observer module there is no fog of war, and no sub-section.
+  function guideOfficial() {
+    const Z = zOfficial();
+    if (!Z || !Z.CONSTANTS) return '';
+    const O = (k, fmt) => gv('OFFICIAL.' + k, fmt);
+    const ev = GUIDE_EVIDENCE.map((e) => `<li>${esc(e.text)} <span class="g-small">(${esc(e.source)})</span></li>`).join('');
+    return gRule('Official figures (fog of war)', '<ul class="g-list">' +
+      '<li><strong>What you see.</strong> With fog of war on (the “Fog of war” button under the map, the setup\'s checkbox, or F), the map, the tiles, the timeline, the panels and the dispatches show only what governments have reported. The outbreak is the same either way: governments act on the true state, and scenario codes don\'t change.</li>' +
+      '<li><strong>Nothing before the announcement.</strong> A country reports nothing until it announces its outbreak, so a cover-up stays invisible until it leaks or is admitted. A government that loses contact, or a country that falls, stops reporting: its figures freeze, and the map shows “No data” (or “Fallen”, once it has fallen).</li>' +
+      `<li><strong>Weekly and late.</strong> Each government publishes every ${O('CADENCE')} days, on a weekday of its own. Its case figures run late, by between ${O('LAG_MIN')} days for a perfectly effective government and ${O('LAG_MAX')} for one with no effectiveness at all (${gv('derived.obsLagTypical', 'days')} days for a typical one), and its deaths by a further ${O('LAG_DEATH')} days. A first report, and the first after contact returns, gives that day's figures.</li>` +
+      `<li><strong>Under-counted.</strong> Only part of each new case is counted, set by the health system: from ${O('A_LO', 'pct')} to ${O('A_HI', 'pct')} of the truth, never more than ${O('A_CAP', 'pct')}. For a Shambler that is about ${gv('derived.obsCaseTypical', 'pctr')} in a typical country, ${gv('derived.obsCaseWorst', 'pctr')} in the weakest and ${gv('derived.obsCaseBest', 'pctr')} in the strongest. A stealthy strain hides more: the share is multiplied by 1 − ${O('STEALTH_K')} × stealth. Deaths are counted by state capacity, from ${O('D_LO', 'pct')} to ${O('D_HI', 'pct')}, about ${gv('derived.obsDeathTypical', 'pctr')} for a typical government. Counting starts low after a government's first report (at ${O('RAMP0_C', 'pct')} of its capacity for cases and ${O('RAMP0_D', 'pct')} for deaths) and improves over about ${O('RAMP_DAYS')} days. Cases missed stay missed. Each report's new figures are also off by a random factor, e raised to a power between −${O('NOISE')} and ${O('NOISE')}.</li>` +
+      `<li><strong>Surveillance.</strong> Raising surveillance raises the reported figures too: the counted share grows with surveillance to the power ${O('SURV_POW')}, so ×4 surveillance doubles it.</li>` +
+      '<li><strong>The reveal.</strong> The end card says what the reports missed: official against true totals, the biggest gaps, the largest cover-up, and the countries that never reported.</li></ul>' +
+      `<p>The curves sit between COVID-19, whose mild cases were mostly missed, and Ebola, a severe disease that was mostly seen. Evidence they are anchored on:</p><ul class="g-list">${ev}</ul>`, 'g-official');
+  }
   function guideHTML() {
     const L = (k) => (META_BY_KEY.travelPolicy && META_BY_KEY.travelPolicy.labels ? META_BY_KEY.travelPolicy.labels[k] : '');
     const C = (k) => (META_BY_KEY.cordons && META_BY_KEY.cordons.labels ? META_BY_KEY.cordons.labels[k] : '');
@@ -5621,6 +6494,7 @@
       '<li><strong>Screening.</strong> Airport screening turns some bitten travellers back before they enter. Nobody diagnoses them, so screening alerts no one. An imported case is different: a traveller who got in and was confirmed by doctors, which the country announces at once.</li>' +
       `<li><strong>The global alert</strong> sounds ${K_('GLOBAL_ALERT_DELAY')} days after the first announcement anywhere, or after the first plane that lands zombies anywhere, even if airport crews contain them. Every country then gets ready, the more effective governments faster: 63% of the way in about ${gv('derived.prepBest', 'days')} days for the most effective, ${gv('derived.prepTypical', 'days')} for a typical one and ${gv('derived.prepWorst', 'days')} for the least effective.</li>` +
       '<li>Government effectiveness stands in for honesty; real governments differ.</li></ul>');
+    r += guideOfficial();
     r += gRule('The government ladder', '<ul class="g-ladder">' +
       `<li>${gChip('clean', S[0])} No infection yet.</li>` +
       `<li>${gChip('hidden', S[1])} Infected, and nobody has noticed.</li>` +
@@ -5685,7 +6559,7 @@
       '<li>Every scenario uses today\'s air network.</li>' +
       '<li>Small countries are dots, and the 1:110m map is coarse.</li>' +
       '<li>Government effectiveness stands in for honesty.</li>' +
-      '<li>Official figures are not modelled: the map always shows the truth.</li>' +
+      '<li>Governments act on the true state, not on their own figures; fog of war changes only what you see.</li>' +
       '<li>Ferries without a published count carry a flat stand-in volume.</li>' +
       `<li>The demo is chosen so that the world falls ${demoFallText()}.</li></ul>`);
     return h;
@@ -5852,6 +6726,13 @@
       },
       get selRegion() { return selRegion; },
       get runRegion() { return run ? run.region || 0 : 0; },
+      // Fog of war (package 6): the live run's observer (null once detached), the mode, the switch, and the dispatches
+      // fog shows (type, key, day, text) as the page words them.
+      get obs() { return fog.obs; },
+      get fog() { return { on: fog.on, active: fogActive(), failed: fog.failed, everOn: fog.everOn, trueMap: fog.trueMap, avail: !!zOfficial() }; },
+      setFog(on) { setFog(on); return fogActive(); },
+      fogEvents(upto) { const u = upto == null ? viewDay() : upto; return fogActive() ? fogEvents().filter((e) => e.day <= u).map((e) => ({ type: e.type, key: e.key, day: e.day, text: evText(e), region: e.data && e.data.region >= 0 ? +e.data.region : -1, fogDay: e.fogDay == null ? null : e.fogDay })) : null; },
+      tokens() { return Object.assign({}, tok); },
     };
   }
 
@@ -5902,6 +6783,7 @@
     initHelp();
     initGuide();
     initMapTools();
+    initFog();
     document.addEventListener('keydown', onKey);
     setSpeed(speed, false);
     layoutMap(true);

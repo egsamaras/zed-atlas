@@ -338,6 +338,83 @@
     "data/reference/mpox-2022-first-cases.json"
    ],
    "note": "No held-out row was computed outside the test suite's standing 2-seed rows, and none was displayed. Logged because one line of a README results section was printed."
+  },
+  {
+   "stage": "package-6: the spec builder's text search and the integrator's reads (step 5)",
+   "date": "2026-10-12",
+   "configs": [
+    "Spec builder S: a recursive grep -rn for \"400000\" over src, tools, test, build.mjs and README.md scanned tools/realism-v4-full.json, tools/realism-v5.json, tools/realism-v6.json, tools/realism-v7.json, tools/heldout-ladder.json and README.md; it printed only \"pop\" lines of tools/realism-v6.json and tools/realism-v7.json (the same lines are in the guard-safe tools/realism-p5-after.json) and no held-out value",
+    "Integrator, README.md: its heading list and its 'Run it', 'Test it', 'Publish it', 'Data sources and licences', 'Layout' and 'The model' sections were read; of the package-4 results section only the 'Choices still open' block (lines 304-313 before the edit) was printed, by a script that masked any line naming the held-out rows (none did); no other line of a results section was displayed",
+    "npm test: three paired runs of the current tree and three of the plan commit's tree (extracted with git archive into the session scratchpad), one final run, test 12 alone and targeted runs of U6-B, P6-1I and D-6c: the standing entry's 2-seed held-out rows, computed in memory; only summary lines and test names were printed",
+    "tools/spec-check.mjs on the repository, on the plan commit's extracted tree and on a scratch copy of the repository with the spec builder's drafts applied: items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory, never printed; the scratch copies (session scratchpad) held copies of the held-out files and were deleted afterwards",
+    "npm run build on the repository and on the plan commit's extracted tree: the page bundles the guide's held-out rows; only the build's size and freshness lines were printed, and neither page was opened",
+    "smoke: four runs of the current page and one of the plan commit's page, all with --no-shots: the pages render the guide's held-out rows; only PASS and FAIL lines were written and no screenshot was saved",
+    "the harness under tools/heldout-guard.mjs: --only official (tools/official-p6.json) and the default list at 40 seeds, then --compare with tools/realism-p5-after.json; no held-out row was computed",
+    "both held-out references: a node script printed their entry counts, whether each is in the writer's form, the stage, date and files of their last 12 entries and two entries in full (no held-out value); this entry was appended by the writer script i6/log-exposure.mjs (session scratchpad), which prints only the stage and the entry counts"
+   ],
+   "files": [
+    "README.md",
+    "tools/realism-v4-full.json",
+    "tools/realism-v5.json",
+    "tools/realism-v6.json",
+    "tools/realism-v7.json",
+    "tools/heldout-ladder.json",
+    "dist/index.html",
+    "dist/preview.html",
+    "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json"
+   ],
+   "note": "No held-out row was computed outside the test suite's standing 2-seed rows, and none was displayed. Logged because the spec builder's text search scanned files that hold held-out rows and printed lines of two of them, and because one block of a README results section was printed (the package-6 plan's acceptance item 10)."
+  },
+  {
+   "stage": "package-6: integrator's addendum (README diff hunk headers)",
+   "date": "2026-10-12",
+   "configs": [
+    "After the entry above, a git diff -U0 090a960 -- README.md listing of hunk headers printed git's context text for each hunk, cut to its first characters: two of those were lines of README results sections (the line before the 'Choices still open' addition, starting 'The \"After\" column is the engine after the user's four approved items', and a line starting 'The reference files in `data/reference/` are validation data only'); neither carried a held-out value"
+   ],
+   "files": [
+    "README.md"
+   ],
+   "note": "No held-out value was displayed. Logged because the previous entry states that no other line of a README results section was displayed, which stopped being true."
+  },
+  {
+   "stage": "package-6: final fixer's reads, and both skeptics' reads (step 5 reviews)",
+   "date": "2026-10-12",
+   "configs": [
+    "Skeptic 1 (read-only, so not logged by them): build.mjs realismData() parsed tools/realism-v7.json in memory and printed only 'stale: false' and two booleans for matching hashes; git show 090a960:dist/index.html | wc -c printed only a byte count",
+    "Skeptic 2: built the page into a scratch folder from the current src, and a v7 page from git archive 090a960, printing only sizes; loaded both in headless Chrome (the pages bundle the guide's held-out rows); every text dump excluded #guide, only #g-official and one limits line of the guide were read, and no screenshot of the guide's realism section was taken",
+    "Final fixer, README.md: its heading list and its 'Test it' and 'Fog of war' sections were read, and only lines added to the 'Fog of war' section were printed from git diff; no line of a results section was displayed",
+    "npm test three times on the repository and once on a scratch copy of it with the spec builder's drafts applied, and the speed test alone twice: the standing entry's 2-seed held-out rows, computed in memory; only summary lines, failing test names and a few named test lines were printed",
+    "tools/spec-check.mjs on the repository and on the scratch copy: items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory, never printed",
+    "npm run build once (the page bundles the guide's held-out rows): only the realism size and freshness lines and the page sizes were printed",
+    "smoke: one --fog-only run and three full runs, all with --no-shots: the page renders the guide's held-out rows; FAIL lines (none), the totals and named fog-of-war check lines were printed, and no screenshot was saved",
+    "the scratch copy of the repository (session scratchpad, outside the repository) held copies of the held-out files and was deleted afterwards",
+    "both held-out references: a node script printed only the entry count and the last six exposure entries of the SARS reference (its `exposures` field only); this entry was appended by the writer script i6/log-exposure.mjs (session scratchpad), which prints only the stage and the entry counts"
+   ],
+   "files": [
+    "tools/realism-v6.json",
+    "tools/realism-v7.json",
+    "dist/index.html",
+    "dist/preview.html",
+    "README.md",
+    "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json"
+   ],
+   "note": "No held-out row was computed outside the test suite's standing 2-seed rows, and no held-out value was displayed. The skeptics' reads are logged here for strictness, as acceptance item 10 asks."
+  },
+  {
+   "stage": "package-6: final fixer's addendum (realism tests after the entry above)",
+   "date": "2026-10-12",
+   "configs": [
+    "After the entry above was appended, node --test test/realism.test.mjs ran once to check D-6c and D-6d on the new entry: the standing 2-seed held-out rows, computed in memory; only the summary and the D-6c and D-6d lines were printed. After this addendum, D-6c and D-6d ran alone (--test-name-pattern), printing only their lines and the summary"
+   ],
+   "files": [
+    "tools/realism-v6.json",
+    "tools/realism-v7.json",
+    "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json"
+   ],
+   "note": "No held-out value was displayed. Logged because the entry above counts every test run of the final fixer, and this run came after it."
   }
  ],
  "origin": "CHN",

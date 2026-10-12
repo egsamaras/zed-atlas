@@ -5,7 +5,7 @@
 <!--@STYLES-->
 <a class="skip-link" href="#main">Skip to simulation</a>
 <header id="masthead">
-  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span class="standfirst">A fictional zombie virus, simulated across <span id="standfirst-n">202</span> countries.</span></div>
+  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span id="fog-stamp" class="fog-stamp" hidden>Official figures</span><span class="standfirst">A fictional zombie virus, simulated across <span id="standfirst-n">202</span> countries.</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
     <button id="btn-guide" aria-expanded="false" aria-controls="guide" aria-label="How it works" title="How the simulation works (G)"><span class="guide-long">How it works</span><span class="guide-short" aria-hidden="true">Guide</span></button>
@@ -28,7 +28,8 @@
       <canvas id="fx" aria-hidden="true"></canvas>
       <div id="tooltip" role="tooltip" hidden></div>
       <div id="callout" hidden></div>
-      <div id="legend"></div>
+      <p id="fog-empty" class="fog-empty" role="note" hidden>No government has reported a case yet.</p>
+      <div id="legend"><div id="legend-nodata" class="legend-item" hidden></div></div>
       <button id="final-pill" type="button" hidden>Final edition <span class="pill-arrow" aria-hidden="true">↓</span></button>
     </div>
     <div id="map-tools">
@@ -37,7 +38,7 @@
       </div>
       <label class="search"><span>Find country</span><input id="country-search" list="country-options" autocomplete="off"></label>
       <datalist id="country-options"></datalist>
-      <div class="view-tools"><button id="btn-metric" aria-pressed="false">Show humans left</button><button id="btn-table" aria-pressed="false">Table</button></div>
+      <div class="view-tools"><button id="btn-metric" aria-pressed="false">Show humans left</button><button id="btn-fog" type="button" aria-pressed="false" title="Show only official figures (F)" hidden>Fog of war</button><button id="btn-table" aria-pressed="false">Table</button></div>
     </div>
     <div id="table-wrap" hidden><table id="country-table"><caption class="sr-only">Countries</caption><thead></thead><tbody></tbody></table></div>
     <div id="transport-slot"><section id="transport" aria-label="Playback">
@@ -60,6 +61,7 @@
     <section id="endcard" class="panel" hidden aria-labelledby="ec-title">
       <p id="ec-kicker" class="kicker"></p><h2 id="ec-title"></h2><p id="ec-sub"></p>
       <dl id="ec-stats"></dl><h3 id="ec-chain-title" class="ec-chain-title"></h3><ol id="ec-chain" aria-labelledby="ec-chain-title"></ol>
+      <section id="ec-reveal" class="ec-reveal" aria-labelledby="ec-reveal-title" hidden><h3 id="ec-reveal-title" class="ec-chain-title">What the reports missed</h3><ul id="ec-reveal-list"></ul><button id="ec-reveal-map" type="button" aria-pressed="false" hidden>Show the true map</button></section>
       <div class="actions"><button id="ec-replay">Replay</button><button id="ec-new" class="primary">New seed</button><button id="ec-odds">Run 10 futures</button><button id="ec-close" aria-label="Close">×</button></div>
     </section>
     <section id="country" class="panel" hidden aria-labelledby="cp-name">
@@ -70,6 +72,7 @@
         <div><dt>Bitten</dt><dd id="cp-bitten"></dd></div><div><dt>Dead</dt><dd id="cp-dead"></dd></div>
         <div id="cp-hidden-row" hidden><dt>In hiding</dt><dd id="cp-hidden"></dd></div>
       </dl>
+      <p id="cp-asof" class="cp-asof" hidden></p>
       <p id="cp-origin"></p>
       <svg id="cp-chart" aria-hidden="true"></svg>
       <ol id="cp-timeline" class="chips" aria-label="Response timeline"></ol>
@@ -118,6 +121,7 @@
   <div class="row"><label for="seed-input">Seed</label><input id="seed-input" spellcheck="false" autocomplete="off"><button id="seed-reroll">New seed</button></div>
   <div class="row"><label for="code-input">Scenario code</label><input id="code-input" spellcheck="false" autocomplete="off"><button id="code-copy">Copy</button><button id="code-load">Load</button></div>
   <p id="code-status" class="sr-only" role="status"></p>
+  <div class="row fog-row" id="setup-fog-row" hidden><label class="fog-check" for="setup-fog"><input type="checkbox" id="setup-fog" aria-describedby="setup-fog-help"><span>Fog of war: show only what governments report</span></label><p id="setup-fog-help" class="help">Figures arrive late and under-counted, and stop when a government falls. The truth is revealed at the end. The outbreak itself is the same, so scenario codes don't change.</p></div>
   <button id="btn-start" class="primary">Start outbreak</button>
 </div>
 <div id="help" class="popover" role="dialog" aria-labelledby="help-title about-title" hidden><h2 id="help-title">Shortcuts</h2><dl id="help-list"></dl>
@@ -156,4 +160,5 @@
 <!--@ZDATA-->
 <!--@REALISM-->
 <!--@SIM-->
+<!--@OFFICIAL-->
 <!--@APP-->

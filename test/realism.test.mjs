@@ -33,7 +33,7 @@ const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.pars
 const PACKAGE1 = ["covid", "h1n1", "climate", "borders", "flights", "detection", "personalities", "demo", "perf"];
 const PACKAGE2 = ["tail", "waves", "cordons", "behaviour"];
 const PACKAGE3 = ["denial", "sea", "islands", "micro", "observe"];
-const PACKAGE4 = ["regions"];
+const PACKAGE4 = ["regions"], PACKAGE6 = ["official"]; // package 6: the report-only official metric (H-11 at the end)
 const PRESETS = ["shambler", "sprinter", "lurker", "revenant"];
 
 test("reference files load, carry provenance and cover enough countries", () => {
@@ -184,7 +184,7 @@ test("the CLI accepts --baseline-v3 and --only with the package-2 metrics", () =
   assert.equal(o.engine, resolve(root, BASELINE_V3.engine));
   assert.equal(o.zdata, resolve(root, BASELINE_V3.zdata));
   assert.deepEqual(o.only, PACKAGE2);
-  assert.deepEqual([...METRICS], [...PACKAGE1, ...PACKAGE2, ...PACKAGE3, ...PACKAGE4]);
+  assert.deepEqual([...METRICS], [...PACKAGE1, ...PACKAGE2, ...PACKAGE3, ...PACKAGE4, ...PACKAGE6]);
   assert.throws(() => parseArgs(["--only", "tail,nope"]), /unknown metric nope/);
   const cli = resolve(root, "tools/realism.mjs");
   const ok = spawnSync(process.execPath, [cli, "--baseline-v3", "--only", "tail,waves,cordons,behaviour", "--help"], { encoding: "utf8" });
@@ -757,11 +757,11 @@ test("H-6 tools/regions-v5.json: every default row, no held-out row, the baselin
   const p = resolve(root, "tools/regions-v5.json"), text = readFileSync(p, "utf8"), j = JSON.parse(text);
   assert.ok(!/"heldOut"\s*:\s*true/.test(text), "no held-out row");
   assert.equal(j.options.heldout, false);
-  assert.deepEqual(j.options.only, [...METRICS]);
+  assert.deepEqual(j.options.only, [...PACKAGE1, ...PACKAGE2, ...PACKAGE3, ...PACKAGE4]); // the default list it was written with (package 4; official came in package 6)
   assert.equal(j.engine.sim, BASELINE_V5.engine);
   assert.equal(j.engine.simSha256, sha(readFileSync(resolve(root, BASELINE_V5.engine))), "measured on tools/baseline-v5/sim.js");
   const ids = new Set(j.rows.map((r) => r.id));
-  for (const m of METRICS) assert.ok(j.rows.some((r) => r.metric === m), `rows for ${m}`);
+  for (const m of [...PACKAGE1, ...PACKAGE2, ...PACKAGE3, ...PACKAGE4]) assert.ok(j.rows.some((r) => r.metric === m), `rows for ${m}`);
   for (const id of [...REGION_ROWS, ...TARGET_ROWS]) assert.ok(ids.has(id), id);
   assert.ok(!j.rows.some((r) => r.id.startsWith("heldout.")));
   const c = passCount(j.rows);
@@ -1045,4 +1045,75 @@ test("H-10 tools/baseline-v7/ is the engine and ZDATA that tools/realism-v7.json
   const rows = j.rows.filter((r) => !r.heldOut);
   for (const r of rows.filter((x) => !x.hidden && x.status)) assert.ok(Array.isArray(r.checks) && "near" in r, `${r.id}: checks and near`);
   tailShape(rows.find((r) => r.id === "tail.brazil"));
+});
+
+// ------------------------------------------------------------------ package 6 (H-11: the report-only `official` metric)
+// docs/package-6-plan.md, section 9: a 2-seed --only official run returns the seven rows, with official.invariants 0;
+// on --baseline-v3 the rows are n/a; the default list contains official and no held-out row. Added here: the rows
+// stay out of the pass count, and the invariant counter is not vacuous (a planted over-report and a dropped report are
+// counted). Appended at the end of the file so that no line the citation ledger pins moves.
+const OFFICIAL_IDS = ["ascertainment", "caseGap", "deathGap", "lag", "noData", "coverup", "invariants"].map((k) => `official.${k}`);
+test("H-11 official (report only): seven rows, invariants 0 on a 2-seed run, n/a on --baseline-v3, in the default list without a held-out row", async () => {
+  // the default list holds official (last) and no held-out metric; --only takes it
+  assert.equal(METRICS[METRICS.length - 1], "official");
+  assert.deepEqual(metricList({}), [...METRICS]);
+  assert.ok(!metricList({}).some((m) => HELD_OUT_METRICS.includes(m)));
+  assert.deepEqual(parseArgs(["--only", "official"]).only, ["official"]);
+  assert.ok(existsSync(resolve(root, "src/official.js")), "src/official.js (the observer the metric measures)");
+  // a 2-seed --only official run: 4 presets × the 5 patient zeros × cap(6) = 1 seed
+  const t0 = performance.now();
+  const res = await runRealism({ seeds: 2, only: ["official"] });
+  const ms = performance.now() - t0;
+  assert.deepEqual(res.rows.map((r) => r.id), OFFICIAL_IDS);
+  for (const r of res.rows) {
+    assert.equal(r.status, null, `${r.id} has no status`);
+    assert.equal(r.target, "report only", r.id);
+    assert.ok(!r.heldOut && !("checks" in r) && !("near" in r), `${r.id}: no target, so no checks or near`);
+    assert.ok(typeof r.display === "string" && !/^n\/a/.test(r.display), `${r.id}: ${r.display}`);
+  }
+  assert.deepEqual([passCount(res.rows).withTarget, passCount(res.rows).heldOut], [0, 0]);
+  const m = res.metrics.official;
+  assert.equal(m.available, true);
+  assert.deepEqual([m.runs, m.runsPerPreset, m.seedsPer], [20, 5, 1]);
+  assert.deepEqual(m.presetOrder, ["shambler", "sprinter", "lurker", "revenant"]);
+  assert.match(m.observer.sha256, /^[0-9a-f]{64}$/);
+  const inv = res.rows.find((r) => r.id === "official.invariants");
+  assert.equal(inv.value, 0, `official.invariants: ${inv.display}\n${(inv.examples || []).join("\n")}`);
+  assert.deepEqual(Object.keys(inv.checked), ["I1", "I2", "I3", "I4", "I5", "I7"]);
+  for (const [k, c] of Object.entries(inv.checked)) assert.ok(c > 0, `${k} was checked`);
+  // the numbers are shares and ratios in range (no NaN reaches a row)
+  for (const id of m.presetOrder) {
+    const p = m.presets[id];
+    assert.equal(p.runs, 5, id);
+    for (const d of ["d30", "d60", "outcome"]) { const v = p.ascertainment[d].median; assert.ok(v >= 0 && v <= 1, `${id} ascertainment ${d} ${v}`); }
+    const w = p.deathGap.world.median;
+    assert.ok(w === "inf" || w >= 1, `${id}: reported deaths never exceed the truth (world ratio ${w})`);
+    assert.ok(p.noData.share.median >= p.noData.silent.median, id);
+    assert.ok(p.reports > 0, id);
+  }
+  // the counter is not vacuous: an observer whose reports over-report, or drop the first report, is caught
+  const { officialMetric } = await import("../tools/realism.mjs");
+  const ctx = context(await loadEngine({}));
+  const Z = createRequire(import.meta.url)(resolve(root, "src/official.js"));
+  const planted = (edit) => ({ ...Z, observe(sim) {
+    const o = Z.observe(sim);
+    return new Proxy(o, { get(target, p) {
+      if (p === "reports") return (key) => edit(target.reports(key));
+      const v = target[p];
+      return typeof v === "function" ? v.bind(target) : v;
+    } });
+  } });
+  const one = (Zx) => officialMetric(ctx, 1, { Z: Zx, presets: ["sprinter"], patientZeros: ["076"] }).invariants;
+  assert.equal(one(Z).total, 0, "the plain observer, one run");
+  const over = one(planted((L) => { for (let k = 0; k < L.cases.length; k++) L.cases[k] *= 1e6; return L; }));
+  assert.ok(over.violations.I3 > 0, `an over-report is counted under I3: ${JSON.stringify(over.violations)}`);
+  const drop = (a) => a.slice(1);
+  const dropped = one(planted((L) => ({ pub: drop(L.pub), asOf: drop(L.asOf), cases: drop(L.cases), deaths: drop(L.deaths), active: drop(L.active) })));
+  assert.ok(dropped.violations.I5 > 0, `a missing first report is counted under I5: ${JSON.stringify(dropped.violations)}`);
+  // an engine without announcements: every row n/a
+  const v3 = await runRealism({ ...BASELINE_V3, seeds: 2, only: ["official"] });
+  assert.deepEqual(v3.rows.map((r) => r.id), OFFICIAL_IDS);
+  for (const r of v3.rows) assert.ok(r.value === null && /^n\/a \(engine has no announcements\)$/.test(r.display), `${r.id}: ${r.display}`);
+  assert.equal(v3.metrics.official.available, false);
+  console.log(`# H-11 official, 2 seeds (20 runs): ${ms.toFixed(0)} ms; ${inv.display}`);
 });

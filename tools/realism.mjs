@@ -81,7 +81,7 @@ import { availableParallelism } from "node:os";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const REF_DIR = resolve(ROOT, "data/reference");
 export const METRICS = Object.freeze(["covid", "h1n1", "climate", "borders", "flights", "detection", "personalities", "demo", "perf",
-  "tail", "waves", "cordons", "behaviour", "denial", "sea", "islands", "micro", "observe", "regions"]);
+  "tail", "waves", "cordons", "behaviour", "denial", "sea", "islands", "micro", "observe", "regions", "official"]); // official: package 6, report only (section 20)
 // Held-out metrics are never in the default list (SPEC §7.5).
 export const HELD_OUT_METRICS = Object.freeze(["heldout"]);
 export const ALL_METRICS = Object.freeze([...METRICS, ...HELD_OUT_METRICS]);
@@ -2057,7 +2057,7 @@ export function rowsOf(want, metrics, { near = true, warnings = [] } = {}) {
 // One row per number. `value` is what --compare subtracts; `display` is what the table prints. A row with a target
 // declares its checks (declareChecks; SPEC §7.4).
 function rowsFor(key, m) {
-  const R = [];
+  const R = []; if (key === "official") return officialRows(m); // package 6 (section 20 at the end of the file)
   const row = (id, label, value, display, target = "", status = null, extra = {}) => {
     const r = { id: `${key}.${id}`, metric: key, label, value: value ?? null, display, target, status, ...extra };
     R.push(r);
@@ -2556,7 +2556,7 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
     micro: () => micro(ctx, refs.covid, seeds, cap(6)),
     observe: () => observe(ctx, refs, cap(20)),
     heldout: () => heldoutRows(ctx, held, seeds),
-    regions: () => regionsMetric(ctx, longRunsOnce, cap(15)),
+    regions: () => regionsMetric(ctx, longRunsOnce, cap(15)), official: () => officialMetric(ctx, cap(6)),
   };
   for (const k of want) {
     const t = performance.now();
@@ -2840,4 +2840,392 @@ if (!isMainThread && workerData && workerData.kind === TAIL_WORKER) {
   const ZSim = createRequire(import.meta.url)(enginePath);
   const ctx = context({ ZSim, world: ZSim.createWorld(zdata), zdata, enginePath, root });
   for (const s of seeds) parentPort.postMessage({ s, rec: tailRunNow(ctx, preset, s) });
+}
+
+// ------------------------------------------------------------------ 20. official figures (package 6; report only)
+// The `official` metric measures the fog-of-war observer, src/official.js (ZOfficial), against the truth it hides. Its
+// runs and rows are pre-registered in docs/package-6-plan.md (section 7; the constants in its section 3.4, the
+// publication rules in its section 3.5, the outcome day E in its section 3.9). Every row is report only: no target, no
+// status, outside the pass count, so the 34 rows with a target are unchanged. The code sits at the end of this file so
+// that the lines the citation ledger pins (tools/spec-cite-ledger.json) keep their numbers, and it is written as
+// function declarations only: they are hoisted, so the CLI's top-level await reaches them before their lines run.
+//
+// Runs: each preset × the §7 set's patient zeros × seeds 1…cap(6) (120 runs at --seeds 40): createSim(world, P(id),
+// seed, {history: false}), seedOutbreak(pz, 5), ZOfficial.observe(sim), then step(1) and obs.sample() to the outcome.
+// "At the outcome" means day E: sim.endedAt.day under runOn, else sim.outcome.day (these runs have no runOn).
+// The harness keeps its own truth, read from the engine after every step: victims V_i(t) = max(V_i(t−1), pop0_i −
+// S_i − R_i), dead Dt_i(t) = max(Dt_i(t−1), C_i + X_i), active A_i = E1_i + E2_i + Z_i, the status, and down_i(t) =
+// COLLAPSED, or FALLEN with the documented private sim._govDown[i] = 1. Terciles are over the inhabited countries'
+// world.health and world.gov (the indices the observer reads), as `denial` cuts them: ≤ the 1/3 quantile is low,
+// > the 2/3 quantile is high.
+//
+// official.invariants re-derives every country's publications from the plan's rules, (a) the first report, (d) a
+// resumption, (c) a final report, (b) the weekly report on the days t with t mod CADENCE = off_i (off_i from the
+// plan's hash of the seed, with a copy of the engine's one-line hash32), and their data days, and compares them with
+// obs.reports(key); then it checks every day's obs.view(t) and obs.world against those reports and the truth. It counts
+// the violations of I1 to I5 and I7 (I6 and I8, determinism and clones, are the unit tests' alone) and keeps the first
+// examples. An observer exception is not caught: it stops the harness. On an engine without state.announceDay
+// (baseline-v2 to baseline-v4), or without src/official.js, every row is n/a.
+
+// The observer module (UMD, loaded like sim.js), once per context; {missing} when the file is not there.
+function officialModule(ctx) {
+  if (ctx.officialModule !== undefined) return ctx.officialModule;
+  const root = ctx.root || ROOT, p = resolve(root, "src/official.js");
+  if (!existsSync(p)) return (ctx.officialModule = { missing: "no src/official.js" });
+  const Z = createRequire(import.meta.url)(p);
+  return (ctx.officialModule = { Z, file: relative(root, p), sha256: sha256(readFileSync(p)) });
+}
+// The engine's hash32, the same one line as src/sim.js's: the harness re-derives the weekday offsets with it.
+function officialHash32(a,b){let h=(a^Math.imul(b+1,0x9E3779B9))>>>0;h=Math.imul(h^(h>>>16),0x85EBCA6B);h=Math.imul(h^(h>>>13),0xC2B2AE35);return(h^(h>>>16))>>>0;}
+// Type-7 quantile that keeps +Infinity (a ratio over a zero denominator) and drops null and NaN.
+function officialQ(a, p) {
+  const v = a.filter((x) => typeof x === "number" && !Number.isNaN(x)).sort((x, y) => (x === y ? 0 : x - y));
+  if (!v.length) return NaN;
+  const h = (v.length - 1) * p, lo = Math.floor(h), hi = Math.ceil(h), f = h - lo;
+  if (f === 0 || v[lo] === v[hi]) return v[lo];
+  if (v[hi] === Infinity) return Infinity;
+  return v[lo] + f * (v[hi] - v[lo]);
+}
+// A number for the JSON: rounded, "inf" for +Infinity, null otherwise.
+function officialJ(x, d = 4) { return Number.isFinite(x) ? rnd(x, d) : x === Infinity ? "inf" : null; }
+// {median, q1, q3, n} of the numbers in `a` (n counts the values that entered, Infinity included).
+function officialStat(a, d = 4) {
+  const v = a.filter((x) => typeof x === "number" && !Number.isNaN(x));
+  return { median: officialJ(officialQ(v, 0.5), d), q1: officialJ(officialQ(v, 0.25), d), q3: officialJ(officialQ(v, 0.75), d), n: v.length };
+}
+// Tercile cut points of an index over the inhabited countries: of(x) is 0 (≤ q1), 1 or 2 (> q2).
+function officialTerciles(world, arr) {
+  const v = [];
+  for (let i = 0; i < world.n; i++) if (world.inhabited[i]) v.push(+arr[i] || 0);
+  const q1 = quantile(v, 1 / 3), q2 = quantile(v, 2 / 3);
+  return { q: [rnd(q1, 4), rnd(q2, 4)], of: (x) => (x <= q1 ? 0 : x > q2 ? 2 : 1) };
+}
+// The truth buffers, (T + 1)·n per series, reused across runs.
+function officialScratch(ctx, T, n) {
+  const need = (T + 1) * n;
+  let s = ctx.officialScratch;
+  if (!s || s.need < need) {
+    s = ctx.officialScratch = { need, V: new Float64Array(need), Dt: new Float64Array(need), A: new Float64Array(need),
+      stat: new Uint8Array(need), down: new Uint8Array(need), sumV: new Float64Array(T + 1), sumA: new Float64Array(T + 1),
+      sumZ: new Float64Array(T + 1) };
+  }
+  return s;
+}
+// The invariants the harness counts (I6 and I8 are the unit tests' alone). A function, not a const: see the header.
+function officialKeys() { return ["I1", "I2", "I3", "I4", "I5", "I7"]; }
+// The violation counters shared by a metric's runs.
+export function officialInvariants() {
+  const z = () => Object.fromEntries(officialKeys().map((k) => [k, 0]));
+  return { violations: z(), checks: z(), examples: [], approxRuns: 0 };
+}
+
+// One run (see the section header). aux = {hT, gT, inv}: the health and gov terciles and the violation counters.
+// Returns the run's numbers for the rows; the violations go into aux.inv.
+export function officialRun(ctx, Z, preset, pz, seed, aux) {
+  const { ZSim, world, P } = ctx;
+  const n = world.n, inh = world.inhabited, pop0 = world.pop0, pt = world.point, gov = world.gov, health = world.health;
+  const ST = ZSim.STATUS, OS = Z.OSTATUS, K = Z.CONSTANTS, inv = aux.inv, ck = inv.checks;
+  const COL = ST.COLLAPSED, FAL = ST.FALLEN;
+  const sim = ZSim.createSim(world, P(preset), seed, { history: false });
+  sim.seedOutbreak(pz, 5);
+  const obs = Z.observe(sim);
+  const T = sim.params.maxDays, { V, Dt, A, stat, down, sumV, sumA, sumZ } = officialScratch(ctx, T, n);
+  // ---- the truth of the day just stepped (day 0: after the seeding)
+  const truth = () => {
+    const t = sim.day, st = sim.state, S = st.S, R = st.R, E1 = st.E1, E2 = st.E2, Zs = st.Z, C = st.C, X = st.X, s = st.status;
+    const gd = sim._govDown instanceof Uint8Array ? sim._govDown : null;
+    const o = t * n, p = o - n;
+    let v0 = 0, a0 = 0, z0 = 0;
+    for (let i = 0; i < n; i++) {
+      const k = o + i, si = s[i];
+      stat[k] = si;
+      if (!inh[i]) { V[k] = 0; Dt[k] = 0; A[k] = 0; down[k] = 0; continue; }
+      const v = pop0[i] - S[i] - (R ? R[i] : 0), d = C[i] + X[i], pv = t > 0 ? V[p + i] : 0, pd = t > 0 ? Dt[p + i] : 0;
+      V[k] = v > pv ? v : pv; Dt[k] = d > pd ? d : pd;
+      const a = E1[i] + E2[i] + Zs[i];
+      A[k] = a;
+      down[k] = si === COL || (si === FAL && gd !== null && gd[i] === 1) ? 1 : 0;
+      v0 += V[k]; a0 += a; z0 += Zs[i];
+    }
+    sumV[t] = v0; sumA[t] = a0; sumZ[t] = z0;
+  };
+  truth();
+  while (!sim.outcome) {
+    if (!sim.step(1)) break;
+    obs.sample();
+    truth();
+  }
+  const E = sim.endedAt ? sim.endedAt.day : sim.outcome ? sim.outcome.day : sim.day;
+  const st = sim.state, ann = st.announceDay, fallDay = st.fallDay, firstDay = st.firstDay, detectDay = st.detectDay;
+  const where = `${preset}/${pz}/seed ${seed}`;
+  const name = (i) => world.countries[i].iso3 || world.countries[i].key;
+  const bad = (I, t, i, msg) => {
+    inv.violations[I]++;
+    if (inv.examples.length < 12) inv.examples.push(`${I} ${where}${t >= 0 ? `, day ${t}` : ""}${i >= 0 ? `, ${name(i)}` : ""}: ${msg}`);
+  };
+  if (obs.approx) inv.approxRuns++;
+  const tol = (x) => 1e-9 * Math.max(1, Math.abs(x));
+  // ---- 1. publications: the rules re-derived from the truth, against obs.reports(key) (I1, I2, I3, I4, I5)
+  const CAD = K.CADENCE, base = officialHash32(sim.seed >>> 0, K.SALT), RULE = ["", "a", "d", "c", "b"];
+  const logs = new Array(n).fill(null), everDown = new Uint8Array(n);
+  let reports = 0;
+  for (let i = 0; i < n; i++) {
+    if (!inh[i]) continue;
+    const L = obs.reports(world.countries[i].key), m = L.pub.length;
+    logs[i] = L; reports += m;
+    const lagC = Math.round(K.LAG_MIN + (K.LAG_MAX - K.LAG_MIN) * (1 - gov[i])), lagD = lagC + K.LAG_DEATH;
+    const lg = Z.lagOf(world, i);
+    ck.I5++;
+    if (!lg || lg.cases !== lagC || lg.deaths !== lagD) bad("I5", -1, i, `lagOf ${JSON.stringify(lg)}, expected ${lagC}/${lagD}`);
+    const off = officialHash32(base, i) % CAD, a0 = ann[i], fd = fallDay[i];
+    let k = 0, prevDD = -1, prevDDd = -1;
+    for (let t = 0; t <= E; t++) {
+      const o = t * n + i, s = stat[o], dn = down[o];
+      if (dn) everDown[i] = 1;
+      const announced = a0 >= 0 && a0 <= t, frozen = s === FAL && fd >= 0 && fd < t, reporting = announced && !dn && !frozen;
+      const type = !announced ? 0 : t === a0 ? 1 : t > 0 && down[o - n] === 1 && !dn && reporting ? 2
+        : s === FAL && fd === t && !dn ? 3 : reporting && t % CAD === off ? 4 : 0;
+      const has = k < m && L.pub[k] === t;
+      if (!type) {
+        const I = !announced ? "I1" : dn || frozen ? "I4" : "I5";
+        ck[I]++;
+        if (has) { bad(I, t, i, "a report no rule makes"); k++; }
+      } else if (!has) {
+        ck.I5++;
+        bad("I5", t, i, `no report (${RULE[type]})`);
+      } else {
+        ck.I5++;
+        const dd = type <= 2 ? t : Math.max(prevDD, t - lagC), ddD = type <= 2 ? t : Math.max(prevDDd, t - lagD), q = L.asOf[k];
+        if (q !== dd) bad("I5", t, i, `report (${RULE[type]}) with asOf ${q}, expected ${dd}`);
+        if (k > 0) {
+          ck.I2 += 3;
+          if (L.cases[k] < L.cases[k - 1]) bad("I2", t, i, `cases fell ${L.cases[k - 1]} → ${L.cases[k]}`);
+          if (L.deaths[k] < L.deaths[k - 1]) bad("I2", t, i, `deaths fell ${L.deaths[k - 1]} → ${L.deaths[k]}`);
+          if (q < L.asOf[k - 1]) bad("I2", t, i, `asOf fell ${L.asOf[k - 1]} → ${q}`);
+        }
+        if (q >= 0 && q <= t) {
+          ck.I3 += 3;
+          const vq = Math.max(1, V[q * n + i]), dq = Dt[ddD * n + i], aq = K.A_CAP * A[q * n + i];
+          if (!(L.cases[k] <= vq + tol(vq))) bad("I3", t, i, `cases ${L.cases[k]} > max(1, V(${q})) = ${vq}`);
+          if (!(L.deaths[k] <= dq + tol(dq))) bad("I3", t, i, `deaths ${L.deaths[k]} > Dt(${ddD}) = ${dq}`);
+          if (!(L.active[k] <= aq + tol(aq))) bad("I3", t, i, `active ${L.active[k]} > A_CAP·A(${q}) = ${aq}`);
+        }
+        prevDD = q; prevDDd = ddD; k++;
+        while (k < m && L.pub[k] === t) { ck.I5++; bad("I5", t, i, "a second report on one day"); k++; }
+      }
+    }
+    if (k < m) { ck.I5++; bad("I5", L.pub[k], i, `${m - k} report(s) out of order or after the outcome`); }
+  }
+  // ---- 2. every day's view and world series (I1, I2, I3, I4, I7)
+  const W = obs.world, W0 = world.W0, kp = new Int32Array(n).fill(-1);
+  const close = (x, y) => Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y));
+  let prevC = 0, prevD = 0, casesE = null, deathsE = null;
+  for (let t = 0; t <= E; t++) {
+    const v = obs.view(t);
+    let sC = 0, sD = 0, sA = 0, nRep = 0, nNo = 0, nKF = 0, nKFR = 0;
+    for (let i = 0; i < n; i++) {
+      const vs = v.status[i];
+      if (!inh[i]) { ck.I7++; if (vs !== OS.UNINHABITED) bad("I7", t, i, `status ${vs} for an uninhabited country`); continue; }
+      const L = logs[i], m = L.pub.length;
+      let k = kp[i];
+      while (k + 1 < m && L.pub[k + 1] <= t) k++;
+      kp[i] = k;
+      const o = t * n + i, s = stat[o], dn = down[o], a0 = ann[i];
+      const announced = a0 >= 0 && a0 <= t, frozen = s === FAL && fallDay[i] >= 0 && fallDay[i] < t;
+      const c = v.cases[i], d = v.deaths[i], ac = v.active[i], h = v.humans[i];
+      ck.I7 += 2;
+      if (!(c >= 0 && d >= 0 && ac >= 0 && h >= 0 && Number.isFinite(c + d + ac + h))) bad("I7", t, i, `a value not finite or negative: ${c}, ${d}, ${ac}, ${h}`);
+      if (announced && (s === ST.CLEAN || s === ST.HIDDEN)) bad("I7", t, i, `announced, and the engine's status is ${s}`);
+      const want = !announced ? OS.NONE : s === COL ? OS.NODATA : s === FAL ? OS.FALLEN : s === ST.LOCKDOWN ? OS.LOCKDOWN
+        : s === ST.CLEARED ? OS.CLEARED : s === ST.DETECTED ? OS.OUTBREAK : -1;
+      const I = !announced ? "I1" : "I7";
+      if (want >= 0) { ck[I]++; if (vs !== want) bad(I, t, i, `public status ${vs}, expected ${want}`); }
+      if (k < 0) {
+        ck[I]++;
+        if (c !== 0 || d !== 0 || ac !== 0 || v.asOf[i] !== -1 || v.pub[i] !== -1) bad(I, t, i, "figures without a report");
+      } else {
+        const J = dn || frozen ? "I4" : "I7";
+        ck[J]++;
+        if (v.pub[i] !== L.pub[k] || v.asOf[i] !== L.asOf[k] || !close(c, L.cases[k]) || !close(d, L.deaths[k]) || !close(ac, L.active[k]))
+          bad(J, t, i, `the view differs from the report of day ${L.pub[k]}`);
+      }
+      if (announced) {
+        ck.I7++; ck.I3++;
+        if (!close(h, Math.max(0, pop0[i] - c))) bad("I7", t, i, `humans ${h}, pop0 − cases ${pop0[i] - c}`);
+        const q = v.asOf[i];
+        if (q >= 0 && q <= t) { const lo = pop0[i] - Math.max(1, V[q * n + i]); if (!(h >= lo - tol(pop0[i]))) bad("I3", t, i, `humans ${h} < pop0 − max(1, V(${q})) = ${lo}`); }
+        if (!dn && !frozen) nRep++; else nNo++;
+        if (s === FAL) { nKF++; if (!(pt && pt[i])) nKFR++; }
+      }
+      sC += c; sD += d; sA += ac;
+    }
+    ck.I7 += 8; ck.I2 += 2;
+    const wc = W.cases[t], wd = W.deaths[t];
+    if (!close(wc, sC)) bad("I7", t, -1, `world cases ${wc}, sum ${sC}`);
+    if (!close(wd, sD)) bad("I7", t, -1, `world deaths ${wd}, sum ${sD}`);
+    if (!close(W.active[t], sA)) bad("I7", t, -1, `world active ${W.active[t]}, sum ${sA}`);
+    if (!close(W.humans[t], W0 - sC)) bad("I7", t, -1, `world humans ${W.humans[t]}, W0 − sum of cases ${W0 - sC}`);
+    if (W.reporting[t] !== nRep) bad("I7", t, -1, `reporting ${W.reporting[t]}, counted ${nRep}`);
+    if (W.noData[t] !== nNo) bad("I7", t, -1, `noData ${W.noData[t]}, counted ${nNo}`);
+    if (W.knownFallen[t] !== nKF) bad("I7", t, -1, `knownFallen ${W.knownFallen[t]}, counted ${nKF}`);
+    if (W.knownFallenRule[t] !== nKFR) bad("I7", t, -1, `knownFallenRule ${W.knownFallenRule[t]}, counted ${nKFR}`);
+    if (wc < prevC) bad("I2", t, -1, `world cases fell ${prevC} → ${wc}`);
+    if (wd < prevD) bad("I2", t, -1, `world deaths fell ${prevD} → ${wd}`);
+    prevC = wc; prevD = wd;
+    if (t === E) { casesE = Float64Array.from(v.cases); deathsE = Float64Array.from(v.deaths); }
+  }
+  // ---- 3. the rows' numbers
+  const ratio = (a, b) => (b > 0 ? a / b : a > 0 ? Infinity : NaN);
+  const asc = { outcome: W.cases[E] / sumV[E] };
+  for (const d of [30, 60, 120]) asc[`d${d}`] = d <= E ? W.cases[d] / sumV[d] : null;
+  const oE = E * n, cg = [[0, 0], [0, 0], [0, 0]], dg = { world: [0, 0], standing: [0, 0], terc: [[0, 0], [0, 0], [0, 0]] };
+  const lags = [];
+  let censored = 0;
+  for (let i = 0; i < n; i++) {
+    if (!inh[i]) continue;
+    const vi = V[oE + i], di = Dt[oE + i];
+    if (vi >= 100) { const g = cg[aux.hT.of(health[i])]; g[0] += vi; g[1] += casesE[i]; }
+    dg.world[0] += di; dg.world[1] += deathsE[i];
+    const g = dg.terc[aux.gT.of(gov[i])]; g[0] += di; g[1] += deathsE[i];
+    if (ann[i] >= 0 && ann[i] <= E && !everDown[i] && stat[oE + i] !== FAL) { dg.standing[0] += di; dg.standing[1] += deathsE[i]; }
+    const f0 = firstDay[i];
+    if (f0 >= 0 && f0 <= E) { if (logs[i].pub.length) lags.push([aux.gT.of(gov[i]), logs[i].pub[0] - f0]); else censored++; }
+  }
+  // peaks: the true active peak (ΣA), the true zombie peak (the engine's, as the end card reports it), the reported one
+  let tA = 0, tR = -1, mR = 0, tZ = 0;
+  for (let t = 0; t <= E; t++) {
+    if (sumA[t] > sumA[tA]) tA = t;
+    if (sumZ[t] > sumZ[tZ]) tZ = t;
+    if (W.active[t] > mR) { mR = W.active[t]; tR = t; }
+  }
+  const sum = sim.outcome && sim.outcome.summary;
+  if (sum && Number.isInteger(sum.zombiesPeakDay) && sum.zombiesPeakDay >= 0 && sum.zombiesPeakDay <= E) tZ = sum.zombiesPeakDay;
+  // no current figures on the true zombie peak day: reached and silent, or announced and down or frozen after a fall
+  let reached = 0, silent = 0, dark = 0;
+  for (let i = 0; i < n; i++) {
+    if (!inh[i] || firstDay[i] < 0 || firstDay[i] > tZ) continue;
+    reached++;
+    if (!(ann[i] >= 0 && ann[i] <= tZ)) { silent++; continue; }
+    const o = tZ * n + i;
+    if (down[o] || (stat[o] === FAL && fallDay[i] >= 0 && fallDay[i] < tZ)) dark++;
+  }
+  // cover-ups: announceDay > detectDay; planned delays ≥ COVERUP_DAYS are the `coverup` dispatches
+  const victims = [], first = [], planned = new Set();
+  for (let i = 0; i < n; i++) {
+    if (!inh[i] || !(ann[i] >= 0 && ann[i] <= E && detectDay[i] >= 0 && ann[i] > detectDay[i])) continue;
+    victims.push(V[ann[i] * n + i]);
+    first.push(logs[i].pub.length ? logs[i].cases[0] : NaN);
+  }
+  for (const e of sim.events) if (e.type === "coverup" && e.day <= E && e.key != null) planned.add(e.key);
+  return { preset, pz, seed, E, outcome: sim.outcome ? sim.outcome.type : null, reports, asc,
+    caseGap: cg.map(([a, b]) => ratio(a, b)),
+    deathGap: { world: ratio(...dg.world), standing: ratio(...dg.standing), terc: dg.terc.map(([a, b]) => ratio(a, b)) },
+    lags, censored, trail: tR >= 0 ? tR - tA : null, trailZ: tR >= 0 ? tR - tZ : null,
+    noData: { day: tZ, reached, silent, dark, share: reached ? (silent + dark) / reached : NaN, silentShare: reached ? silent / reached : NaN },
+    coverup: { n: victims.length, planned: planned.size, victims, first } };
+}
+
+// The metric: every run, then the per-preset summaries. opts (tests only): Z (an observer module to use instead of
+// src/official.js), presets, patientZeros.
+export function officialMetric(ctx, seedsPer, opts = {}) {
+  const { ZSim, world, features: f } = ctx;
+  const presets = opts.presets || Object.keys(ZSim.PRESETS), pzs = opts.patientZeros || PZ5;
+  const out = { seedsPer, patientZeros: [...pzs], presets: null, presetOrder: [...presets], available: false };
+  if (!f.announce) return { ...out, na: "n/a (engine has no announcements)" };
+  const mod = opts.Z ? { Z: opts.Z, file: "(injected)", sha256: null } : officialModule(ctx);
+  if (mod.missing) return { ...out, na: `n/a (${mod.missing})` };
+  const Z = mod.Z;
+  const aux = { hT: officialTerciles(world, world.health), gT: officialTerciles(world, world.gov), inv: officialInvariants() };
+  const t0 = performance.now();
+  const per = {};
+  let runs = 0;
+  for (const id of presets) {
+    const rs = [];
+    for (const pz of pzs) for (let s = 1; s <= seedsPer; s++) rs.push(officialRun(ctx, Z, id, pz, s, aux));
+    per[id] = officialSummary(rs);
+    runs += rs.length;
+  }
+  const v = aux.inv.violations;
+  return { ...out, available: true, presets: per, runs, runsPerPreset: pzs.length * seedsPer,
+    observer: { file: mod.file, sha256: mod.sha256, version: Z.VERSION ?? null, constants: Z.CONSTANTS ? { ...Z.CONSTANTS } : null },
+    coverupDays: ZSim.CONSTANTS && Number.isFinite(ZSim.CONSTANTS.COVERUP_DAYS) ? ZSim.CONSTANTS.COVERUP_DAYS : null,
+    terciles: { health: aux.hT.q, gov: aux.gT.q },
+    invariants: { total: officialKeys().reduce((t, k) => t + v[k], 0), ...aux.inv },
+    ms: Math.round(performance.now() - t0) };
+}
+function officialSummary(rs) {
+  const S = officialStat, by = (f) => rs.map(f);
+  const lagBy = [[], [], []];
+  for (const r of rs) for (const [g, l] of r.lags) lagBy[g].push(l);
+  const outcomes = {};
+  for (const r of rs) outcomes[r.outcome] = (outcomes[r.outcome] || 0) + 1;
+  const victims = rs.flatMap((r) => r.coverup.victims), first = rs.flatMap((r) => r.coverup.first);
+  return {
+    runs: rs.length, outcomes, outcomeDay: S(by((r) => r.E), 1), reports: rs.reduce((t, r) => t + r.reports, 0),
+    ascertainment: { d30: S(by((r) => r.asc.d30)), d60: S(by((r) => r.asc.d60)), d120: S(by((r) => r.asc.d120)), outcome: S(by((r) => r.asc.outcome)) },
+    caseGap: { low: S(by((r) => r.caseGap[0])), mid: S(by((r) => r.caseGap[1])), high: S(by((r) => r.caseGap[2])) },
+    deathGap: { world: S(by((r) => r.deathGap.world)), standing: S(by((r) => r.deathGap.standing)),
+      low: S(by((r) => r.deathGap.terc[0])), mid: S(by((r) => r.deathGap.terc[1])), high: S(by((r) => r.deathGap.terc[2])) },
+    lag: { low: S(lagBy[0], 1), mid: S(lagBy[1], 1), high: S(lagBy[2], 1), all: S(lagBy.flat(), 1),
+      censored: rs.reduce((t, r) => t + r.censored, 0), peakTrail: S(by((r) => r.trail), 1), peakTrailZombies: S(by((r) => r.trailZ), 1) },
+    noData: { share: S(by((r) => r.noData.share)), silent: S(by((r) => r.noData.silentShare)), peakDay: S(by((r) => r.noData.day), 1) },
+    coverup: { perRun: S(by((r) => r.coverup.n), 1), planned: S(by((r) => r.coverup.planned), 1), countries: victims.length,
+      victims: S(victims, 0), firstReport: S(first, 0), shown: S(victims.map((x, k) => (x > 0 ? first[k] / x : NaN))) },
+  };
+}
+
+// The seven rows (report only: target "report only", status null).
+function officialRows(m) {
+  const R = [];
+  const num = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const row = (id, label, value, display, extra = {}) =>
+    R.push({ id: `official.${id}`, metric: "official", label, value: num(value), display, target: "report only", status: null, ...extra });
+  const runsTxt = `${m.runsPerPreset ?? (m.patientZeros || PZ5).length * m.seedsPer} runs per strain (§7 set, ${seedsN(m.seedsPer)} per patient zero)`;
+  const ids = m.presetOrder || [], Name = (id) => `${id[0].toUpperCase()}${id.slice(1)}`;
+  const P = (id) => m.presets[id];
+  const pc = (x) => (x === "inf" ? "∞" : pctS(x));
+  const rt = (x) => (x === "inf" ? "∞" : typeof x !== "number" ? "n/a" : x >= 100 ? String(Math.round(x)) : x >= 10 ? x.toFixed(1) : x.toFixed(2));
+  const dy = (x) => (typeof x === "number" ? fmt(x, 1) : "n/a");
+  const pp = (x) => (typeof x === "number" ? Math.round(x).toLocaleString("en-US") : "n/a");
+  const each = (f) => ids.map((id) => `${Name(id)} ${f(P(id))}`).join("; ");
+  const first = (f) => (m.available && ids.length ? f(P(ids[0])) : null);
+  const na = m.available ? null : m.na;
+  const labels = {
+    ascertainment: `World reported / true cases (Σcases / ΣV) on days 30 · 60 · 120 · at the outcome, median [IQR] of ${runsTxt}; ` +
+      "benchmark COVID-19: about 1.9% (Q3 2020) → about 9.5% (Q3 2021)",
+    caseGap: "True / reported cases at the outcome (ΣV / Σcases over countries with V ≥ 100) by healthIndex tercile, low · mid · high, " +
+      "median of runs; benchmark COVID-19 Q3 2021: high-income Americas 1.8, African region 176.7; Ebola 1.5–2.5",
+    deathGap: "True / reported dead at the outcome (ΣDt / Σdeaths): all countries (standing countries: announced, never down, not " +
+      "fallen; diagnostic) · by govIndex tercile, low · mid · high, median of runs; benchmark COVID-19, all countries: 2.74 (WHO), " +
+      "3.07 (IHME); India about 10",
+    lag: "Days from a country's first true case to its first report by govIndex tercile, low · mid · high (median over the reached " +
+      "countries that reported by the outcome) · days the reported world-active peak trails the true one (median of runs); " +
+      "benchmark outbreak start to public communication: 32 days (1996–2014)",
+    noData: "Reached countries with no current figures on the day of the true world zombie peak: silent, down or frozen after a fall " +
+      "(of them silent), median of runs",
+    coverup: `Cover-ups per run, announceDay > detectDay (of them a planned delay ≥ ${m.coverupDays ?? "COVERUP_DAYS"} days), median · ` +
+      "median true victims at the announcement against the first report; benchmark Beijing SARS 2003: 37 shown against 339",
+    invariants: "Invariant violations I1–I5 and I7 over every run (data plumbing, expected 0; the unit tests enforce it)",
+  };
+  const cell = (s, runs) => (!s || s.n === 0 ? "ended" : `${pc(s.median)} [${pc(s.q1)}–${pc(s.q3)}]${s.n < runs ? ` (n=${s.n})` : ""}`);
+  row("ascertainment", labels.ascertainment, first((p) => p.ascertainment.outcome.median),
+    na || each((p) => ["d30", "d60", "d120", "outcome"].map((d) => cell(p.ascertainment[d], p.runs)).join(" · ")));
+  row("caseGap", labels.caseGap, first((p) => p.caseGap.low.median),
+    na || each((p) => ["low", "mid", "high"].map((g) => rt(p.caseGap[g].median)).join(" · ")));
+  row("deathGap", labels.deathGap, first((p) => p.deathGap.world.median),
+    na || each((p) => `${rt(p.deathGap.world.median)} (standing ${rt(p.deathGap.standing.median)}) · ` +
+      ["low", "mid", "high"].map((g) => rt(p.deathGap[g].median)).join(" · ")));
+  row("lag", labels.lag, first((p) => p.lag.low.median),
+    na || each((p) => `${["low", "mid", "high"].map((g) => dy(p.lag[g].median)).join(" · ")} d · peak ` +
+      `${typeof p.lag.peakTrail.median === "number" && p.lag.peakTrail.median > 0 ? "+" : ""}${dy(p.lag.peakTrail.median)} d`));
+  row("noData", labels.noData, first((p) => p.noData.share.median),
+    na || each((p) => `${pc(p.noData.share.median)} (silent ${pc(p.noData.silent.median)})`));
+  row("coverup", labels.coverup, first((p) => p.coverup.perRun.median),
+    na || each((p) => `${dy(p.coverup.perRun.median)} (${dy(p.coverup.planned.median)}) · ${pp(p.coverup.victims.median)} vs ${pp(p.coverup.firstReport.median)}`));
+  const iv = m.available ? m.invariants : null;
+  row("invariants", labels.invariants, iv ? iv.total : null,
+    na || `${iv.total} in ${officialKeys().reduce((t, k) => t + iv.checks[k], 0).toLocaleString("en-US")} checks over ${m.runs} runs ` +
+      `(${officialKeys().map((k) => `${k} ${iv.violations[k]}`).join(" · ")})${iv.approxRuns ? `; ${iv.approxRuns} runs with gap fills` : ""}`,
+    iv ? { violations: iv.violations, checked: iv.checks, examples: iv.examples } : {}); // `checked`, not `checks` (the near-limit field)
+  return R;
 }

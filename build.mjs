@@ -15,6 +15,8 @@
 // holdout detail row carries the United States' medians (`usa`), which the guide's text quotes.
 // Package 5 (SPEC §4.2): a row's near-limit flag travels as `near: {warn, text}` only (never its checks), so the
 // guide can show "Near limit" beside a passing row; null when the harness gave none, absent from older scores files.
+// Package 6 (fog of war): <!--@OFFICIAL--> (between the engine and the app) inlines src/official.js, the observer
+// (window.ZOfficial). It is not the engine: the scores stay fresh on src/sim.js and the ZDATA alone.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -25,9 +27,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const TITLE = '<title>Zed Atlas</title>';
-export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 'APP']);
-// Inline <script> elements in the output: ZDATA, REALISM, SIM, APP.
-export const INLINE_SCRIPTS = 4;
+export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'APP']);
+// Inline <script> elements in the output: ZDATA, REALISM, SIM, OFFICIAL, APP.
+export const INLINE_SCRIPTS = 5;
 
 // The realism scores the guide shows (SPEC §5.8): only scores, never reference dates.
 export const REALISM_FILE = 'tools/realism-v7.json';
@@ -207,10 +209,11 @@ export async function build({
 
   const data = zdata ?? (await loadZData(root, quiet));
   const read = (rel) => readFile(path.join(root, rel), 'utf8');
-  const [template, css, simBytes, app] = await Promise.all([
+  const [template, css, simBytes, official, app] = await Promise.all([
     read('src/index.html'),
     read('src/styles.css'),
     readFile(path.join(root, 'src', 'sim.js')),
+    read('src/official.js'),
     read('src/app.js'),
   ]);
   const sim = simBytes.toString('utf8');
@@ -234,6 +237,9 @@ export async function build({
   if (template.indexOf('<!--@REALISM-->') < template.indexOf('<!--@ZDATA-->')) {
     throw new Error('src/index.html: <!--@REALISM--> must come after <!--@ZDATA-->');
   }
+  if (!(template.indexOf('<!--@SIM-->') < template.indexOf('<!--@OFFICIAL-->') && template.indexOf('<!--@OFFICIAL-->') < template.indexOf('<!--@APP-->'))) {
+    throw new Error('src/index.html: <!--@OFFICIAL--> must come after <!--@SIM--> and before <!--@APP-->');
+  }
   if (/<\/style/i.test(css)) throw new Error('src/styles.css must not contain "</style"');
 
   // ---- realism scores for the guide (SPEC §5.8) ---------------------------
@@ -250,16 +256,17 @@ export async function build({
     ZDATA: '<script>window.ZDATA=' + serializeData(data) + ';</script>',
     REALISM: '<script>window.ZREALISM=' + realismJson + ';</script>',
     SIM: '<script>' + escapeScript(sim) + '</script>',
+    OFFICIAL: '<script>' + escapeScript(official) + '</script>',
     APP: '<script>' + escapeScript(app) + '</script>',
   };
   const fragment = template
     .trimStart()
-    .replace(/<!--@(STYLES|ZDATA|REALISM|SIM|APP)-->/g, (_, name) => parts[name]);
+    .replace(/<!--@(STYLES|ZDATA|REALISM|SIM|OFFICIAL|APP)-->/g, (_, name) => parts[name]);
 
   if (/<!--@[A-Za-z0-9_]*-->/.test(fragment.replace(/<script>[\s\S]*?<\/script>/g, ''))) {
     throw new Error('placeholder left in output');
   }
-  // Exactly one `</script` per real script element: 2 CDN + ZDATA + REALISM + SIM + APP.
+  // Exactly one `</script` per real script element: 2 CDN + ZDATA + REALISM + SIM + OFFICIAL + APP.
   const closes = (fragment.match(/<\/script/gi) || []).length;
   if (closes !== CDN_SCRIPTS.length + INLINE_SCRIPTS) {
     throw new Error(`expected ${CDN_SCRIPTS.length + INLINE_SCRIPTS} </script> tags in output, found ${closes}`);
@@ -280,6 +287,7 @@ export async function build({
     realism: Buffer.byteLength(parts.REALISM),
     css: Buffer.byteLength(parts.STYLES),
     sim: Buffer.byteLength(parts.SIM),
+    official: Buffer.byteLength(parts.OFFICIAL),
     app: Buffer.byteLength(parts.APP),
   };
   const previewBytes = Buffer.byteLength(preview, 'utf8');

@@ -1,7 +1,7 @@
 // tools/bench.mjs: the paired A/B speed bench of package 5 (SPEC §7.7; owner S).
 //
 //   node tools/bench.mjs [--a tools/baseline-v6/sim.js] [--b src/sim.js] [--self] [--rounds 15] [--warmup 3]
-//                        [--cold N] [--json <file>] [--only full,headless,futures] [--session]
+//                        [--cold N] [--json <file>] [--only full,headless,futures,official] [--session] (official: package 6's observer; see the end)
 //
 // A and B load in one process, each with its own world from the same ZDATA (buildZData; its zdataHash must equal
 // tools/baseline-v6/zdata.json's). W warm-up rounds, then R measured rounds. Each round runs, for each preset in
@@ -203,7 +203,7 @@ function report(title, warm, cold) {
   const lines = [`== ${title}`];
   if (warm) {
     lines.push("workload                  A med ms   B med ms   B/A median [IQR]          speed-up");
-    for (const r of warm) lines.push(`${r.name.padEnd(24)} ${f1(r.aMed).padStart(9)}  ${f1(r.bMed).padStart(9)}   ${f3(r.ratioMed)} [${f3(r.ratioQ1)}–${f3(r.ratioQ3)}]   ${(100 * r.speedUp).toFixed(1)}%`);
+    for (const r of warm) lines.push(`${r.name.padEnd(24)} ${f1(r.aMed).padStart(9)}  ${f1(r.bMed).padStart(9)}   ${f3(r.ratioMed)} [${f3(r.ratioQ1)}–${f3(r.ratioQ3)}]   ${(100 * r.speedUp).toFixed(1)}%${r.note ? `\n  ${r.note}` : ""}`);
   }
   if (cold) {
     lines.push(`cold children (N = ${cold.N} per engine; median [range] ms; paired ratio B/A median [IQR]); futures identical: ${cold.futuresIdentical}`);
@@ -227,7 +227,7 @@ async function benchOnce({ aPath, bPath, self, rounds, warmup, only, coldN, log 
   }
   try {
     const E = await loadPair(aPath, b);
-    const warm = only && only.size === 0 ? null : warmBench(E, { rounds, warmup, only, log });
+    const warm = withOfficial(only && (only.size === 0 || [...only].every((k) => k === "official")) ? null : warmBench(E, { rounds, warmup, only, log }), only && only.has("official") ? officialBench(E, { rounds, warmup, self, log }) : null);
     const cold = coldN > 0 ? await coldBench(aPath, b, E.text, coldN, log) : null;
     return { a: aPath, b: self ? `${aPath} (copy)` : bPath, self, warm, cold };
   } finally { if (tmp) rmSync(tmp, { recursive: true, force: true }); }
@@ -261,6 +261,72 @@ async function main() {
     out.load = { load1: loadavg()[0] };
   }
   if (json) writeFileSync(json, JSON.stringify(out, null, 1));
+}
+
+// ---------------------------------------------------------------- the observer workload (package 6: docs/package-6-plan.md section 5; owner O)
+// --only official: the cost of the fog-of-war observer (src/official.js, ZOfficial) on the engine B (src/sim.js; in
+// --self, B's copy of A). For each preset, Brazil, seed 1, full history, to the outcome (day 730 at most): A = the run
+// alone, B = the same run with ZOfficial.observe after the seeding and sample() after each step(1); both sides time
+// each step(1) and the gap after it with performance.now(), so they differ only by sample(). A and B alternate within a
+// round (A first in odd rounds) like the other workloads, so the rows (official <preset>) report the paired wall ratio
+// B/A, which is the cross-check, and enter the A-against-A gate. The budget metric is timed directly: the observer's
+// self-time (observe plus every sample), against the same run's engine time (the sum of its step(1) intervals);
+// budget ≤ 3% and ≤ 5 ms per preset. In --self both sides run without an observer (the gate).
+// The A-against-A gate should run on the same engine as the measurement: --a tools/baseline-v7/sim.js (src/sim.js's
+// bytes) with --session, e.g. `node tools/bench.mjs --a tools/baseline-v7/sim.js --only official --session`.
+function officialBench(E, { rounds, warmup, self, log }) {
+  const Zo = require(resolve(ROOT, "src/official.js"));
+  const Z = E.B, w = E.wB;
+  const P = (id) => ({ ...Z.DEFAULT_PARAMS, ...Z.PRESETS[id].params });
+  const ids = ["shambler", "sprinter", "lurker", "revenant"];
+  const res = ids.map((id) => ({ id, a: [], b: [], ratio: [], self: [], engine: [], frac: [] }));
+  const run = (id, observed) => {
+    const t0 = performance.now();
+    const s = Z.createSim(w, P(id), 1);
+    s.seedOutbreak("076", 5);
+    let o = null, selfT = 0, stepT = 0;
+    if (observed) { const a = performance.now(); o = Zo.observe(s); selfT += performance.now() - a; }
+    while (!s.outcome) {
+      const a = performance.now();
+      s.step(1);
+      const b = performance.now();
+      if (o) o.sample();
+      const c = performance.now();
+      stepT += b - a; selfT += c - b;
+    }
+    return { wall: performance.now() - t0, stepT, selfT, day: s.day, obs: o };
+  };
+  for (let r = 0; r < warmup + rounds; r++) {
+    const measured = r >= warmup, odd = (r - warmup) % 2 === 0;
+    ids.forEach((id, k) => {
+      let A, B;
+      if (odd) { A = run(id, false); B = run(id, !self); } else { B = run(id, !self); A = run(id, false); }
+      if (A.day !== B.day) throw new Error(`bench: official ${id} ends on day ${A.day} alone and on day ${B.day} observed`);
+      if (measured) {
+        const x = res[k];
+        x.a.push(A.wall); x.b.push(B.wall); x.ratio.push(B.wall / A.wall);
+        if (!self) { x.self.push(B.selfT); x.engine.push(B.stepT); x.frac.push(B.selfT / B.stepT); }
+      }
+    });
+    if (log) log(`official round ${r + 1} of ${warmup + rounds}${measured ? "" : " (warm-up)"}`);
+  }
+  return res.map((x) => {
+    const ratioMed = median(x.ratio), out = { name: `official ${x.id}`, aMed: median(x.a), bMed: median(x.b), ratioMed,
+      ratioQ1: quantile(x.ratio, 0.25), ratioQ3: quantile(x.ratio, 0.75), speedUp: 1 - ratioMed, a: x.a, b: x.b, ratio: x.ratio };
+    if (self) { out.note = "A against A: both sides run without an observer"; return out; }
+    out.selfMed = median(x.self); out.selfMax = Math.max(...x.self); out.engineMed = median(x.engine); out.fracMed = median(x.frac);
+    out.self = x.self; out.engine = x.engine; out.frac = x.frac;
+    out.budget = out.fracMed <= 0.03 && out.selfMed <= 5;
+    out.crossCheck = ratioMed - 1;
+    out.note = `observer self-time ${f3(out.selfMed)} ms median (max ${f3(out.selfMax)}) = ${(100 * out.fracMed).toFixed(2)}% of the run's engine time ` +
+      `${f1(out.engineMed)} ms: budget ≤ 3% and ≤ 5 ms ${out.budget ? "PASS" : "FAIL"}; cross-check (paired wall B/A − 1) ` +
+      `${(100 * out.crossCheck).toFixed(2)}%${out.crossCheck > 0.05 ? " (above 5%: report to the user)" : ""}`;
+    return out;
+  });
+}
+function withOfficial(warm, official) {
+  if (!official) return warm;
+  return [...(warm || []), ...official];
 }
 
 await main();

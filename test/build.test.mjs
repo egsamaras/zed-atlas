@@ -7,7 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { build, CDN_SCRIPTS, PREVIEW_HEAD, PREVIEW_TAIL, MAX_BYTES, TITLE, INLINE_SCRIPTS, ZREALISM_ROWS, REALISM_MAX_BYTES, REALISM_FILE } from '../build.mjs';
+import { build, CDN_SCRIPTS, PREVIEW_HEAD, PREVIEW_TAIL, MAX_BYTES, TITLE, INLINE_SCRIPTS, PLACEHOLDERS, ZREALISM_ROWS, REALISM_MAX_BYTES, REALISM_FILE } from '../build.mjs';
 import { buildZData, zdataHash } from '../tools/zdata.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,8 +44,9 @@ test('real build: fragment, preview and contract', async (t) => {
   });
 
   await t.test('no stray </script inside inlined content', () => {
-    // 2 CDN scripts + ZDATA + REALISM + SIM + APP, and not one more closing tag.
-    assert.equal(INLINE_SCRIPTS, 4);
+    // 2 CDN scripts + ZDATA + REALISM + SIM + OFFICIAL + APP, and not one more closing tag.
+    assert.equal(INLINE_SCRIPTS, 5);
+    assert.deepEqual([...PLACEHOLDERS], ['STYLES', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'APP']);
     assert.equal((html.match(/<\/script/gi) || []).length, CDN_SCRIPTS.length + INLINE_SCRIPTS);
     const bodies = inlineScripts(html);
     assert.equal(bodies.length, INLINE_SCRIPTS);
@@ -66,6 +67,11 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.ok(ctx.ZREALISM === null || typeof ctx.ZREALISM === 'object');
     vm.runInContext(bodies[2], ctx);
     assert.equal(typeof ctx.ZSim, 'object');
+    // Package 6: the observer (window.ZOfficial), inlined between the engine and the app.
+    vm.runInContext(bodies[3], ctx);
+    assert.equal(typeof ctx.ZOfficial, 'object');
+    assert.equal(ctx.ZOfficial.VERSION, '1');
+    assert.equal(typeof ctx.ZOfficial.observe, 'function');
     // Package 4 (SPEC §3): the engine with regions; ZDATA version 5 carries them.
     assert.equal(ctx.ZSim.VERSION, '4');
     assert.equal(ctx.ZDATA.version, 5);
@@ -75,7 +81,9 @@ test('real build: fragment, preview and contract', async (t) => {
   // U-1 (SPEC §7.1): the guide's hooks, the realism scores and their staleness, the formula facts, the help credits.
   await t.test('U-1: guide DOM ids exist exactly once', () => {
     const markup = markupOnly(html);
-    for (const id of ['btn-guide', 'guide', 'guide-title', 'guide-close', 'guide-toc', 'guide-body', 'help-guide', 'standfirst-n']) {
+    for (const id of ['btn-guide', 'guide', 'guide-title', 'guide-close', 'guide-toc', 'guide-body', 'help-guide', 'standfirst-n',
+      // Package 6 (fog of war): the toggle (map tools, setup), the masthead stamp, the end card's reveal and the legend's key.
+      'btn-fog', 'setup-fog', 'fog-stamp', 'ec-reveal', 'ec-reveal-map', 'legend-nodata']) {
       assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
     }
     assert.match(markup, /<div id="guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>/);
@@ -226,16 +234,17 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.equal(res.bytes, bytes);
   });
 
-  await t.test('order: styles, skeleton, CDN scripts, ZDATA, REALISM, SIM, APP', () => {
+  await t.test('order: styles, skeleton, CDN scripts, ZDATA, REALISM, SIM, OFFICIAL, APP', () => {
     const iStyle = html.indexOf('<style>');
     const iSkip = html.indexOf('class="skip-link"');
     const iLive = html.indexOf('id="live"');
     const iD3 = html.indexOf(CDN_SCRIPTS[0]);
     const iTopo = html.indexOf(CDN_SCRIPTS[1]);
-    const [iZ, iR, iS, iA] = [...html.matchAll(/<script>/g)].map((m) => m.index);
-    assert.ok(iStyle < iSkip && iSkip < iLive && iLive < iD3 && iD3 < iTopo && iTopo < iZ && iZ < iR && iR < iS && iS < iA);
+    const [iZ, iR, iS, iO, iA] = [...html.matchAll(/<script>/g)].map((m) => m.index);
+    assert.ok(iStyle < iSkip && iSkip < iLive && iLive < iD3 && iD3 < iTopo && iTopo < iZ && iZ < iR && iR < iS && iS < iO && iO < iA);
     assert.ok(html.slice(iZ, iZ + 30).startsWith('<script>window.ZDATA='));
     assert.ok(html.slice(iR, iR + 30).startsWith('<script>window.ZREALISM='));
+    assert.ok(html.slice(iO, iA).includes('ZOfficial'), 'the observer between the engine and the app');
   });
 
   await t.test('DOM skeleton (SPEC §5.3) is intact', () => {
@@ -293,7 +302,7 @@ test('real build: fragment, preview and contract', async (t) => {
 // ---------------------------------------------------------------------------
 // 2. Escaping and failure modes, on a fixture root with hostile sources.
 // ---------------------------------------------------------------------------
-async function fixtureRoot(t, { template, sim, app } = {}) {
+async function fixtureRoot(t, { template, sim, official, app } = {}) {
   const dir = await tempDir('fx');
   t.after(() => rm(dir, { recursive: true, force: true }));
   await mkdir(path.join(dir, 'src'), { recursive: true });
@@ -301,6 +310,7 @@ async function fixtureRoot(t, { template, sim, app } = {}) {
   const tpl = template ?? (await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8'));
   await writeFile(path.join(dir, 'src', 'index.html'), tpl);
   await writeFile(path.join(dir, 'src', 'sim.js'), sim ?? 'self.ZSim={VERSION:"1"};');
+  await writeFile(path.join(dir, 'src', 'official.js'), official ?? 'self.ZOfficial={VERSION:"1"};');
   await writeFile(path.join(dir, 'src', 'app.js'), app ?? 'window.APP=1;');
   return dir;
 }
@@ -312,6 +322,10 @@ const HOSTILE_SIM = [
   'self.SIM_R = /<\\/x>/.test("</x>");',
   '// a comment with </script> in it',
 ].join('\n');
+const HOSTILE_OFFICIAL = [
+  "self.OFF_S = '</script><!--';",
+  "self.OFF_T = `<!--@SIM-->`;",
+].join('\n');
 const HOSTILE_APP = [
   "window.APP_D = \"$& $' $` $$\";", // String.replace patterns must not be expanded
   "window.APP_S = '</SCRIPT >';",
@@ -319,7 +333,7 @@ const HOSTILE_APP = [
 ].join('\n');
 
 test('escaping: hostile script and data contents round-trip exactly', async (t) => {
-  const root = await fixtureRoot(t, { sim: HOSTILE_SIM, app: HOSTILE_APP });
+  const root = await fixtureRoot(t, { sim: HOSTILE_SIM, official: HOSTILE_OFFICIAL, app: HOSTILE_APP });
   const zdata = { countries: [{ name: '</script><script>x()</script>' }], note: '<!-- <script>', ls: 'a' + LS + 'b' };
   const outFile = path.join(root, 'dist', 'index.html');
   await build({ root, outFile, zdata, quiet: true });
@@ -340,6 +354,8 @@ test('escaping: hostile script and data contents round-trip exactly', async (t) 
   assert.equal(ctx.SIM_C, '<!--<script>');
   assert.equal(ctx.SIM_T, '</b> 2');
   assert.equal(ctx.SIM_R, true);
+  assert.equal(ctx.OFF_S, '</script><!--');
+  assert.equal(ctx.OFF_T, '<!--@SIM-->');
   assert.equal(ctx.APP_D, "$& $' $` $$");
   assert.equal(ctx.APP_S, '</SCRIPT >');
   assert.equal(ctx.APP_P, '<!--@APP--> <!--@ZDATA-->');
@@ -349,6 +365,13 @@ test('failure: a missing placeholder fails the build', async (t) => {
   const tpl = (await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8')).replace('<!--@APP-->', '');
   const root = await fixtureRoot(t, { template: tpl });
   await assert.rejects(build({ root, zdata: {}, quiet: true }), /<!--@APP-->/);
+});
+
+test('failure: <!--@OFFICIAL--> outside SIM … APP fails the build', async (t) => {
+  const base = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8');
+  const tpl = base.replace('<!--@OFFICIAL-->\n', '').replace('<!--@APP-->', '<!--@APP-->\n<!--@OFFICIAL-->');
+  const root = await fixtureRoot(t, { template: tpl });
+  await assert.rejects(build({ root, zdata: {}, quiet: true }), /OFFICIAL/);
 });
 
 test('failure: a duplicated placeholder fails the build', async (t) => {
@@ -472,4 +495,29 @@ test('P5-3: the README\'s near-limit list equals the rows with near.warn in REAL
   const rest = m[2].replace(/`[^`]+`/g, '').replace(/,\s*/g, '').trim();
   assert.ok(rest === '' || (rest === 'none' && ids.length === 0), `only backticked ids, comma-separated (left over: "${rest}")`);
   assert.deepEqual(ids, want, 'the README lists exactly the rows the scores file flags, in its row order');
+});
+
+// ---------------------------------------------------------------------------
+// 5. U6-B (package 6, fog of war): every evidence fact the guide quotes (GUIDE_EVIDENCE in src/app.js, its only literal
+//    evidence) appears in SPEC §2.13's evidence table, the table reviewer R-E verified against its sources. Until builder
+//    S has written §2.13 (step 4 of the package) the test is skipped with that reason; from then on it is strict.
+// ---------------------------------------------------------------------------
+test('U6-B: every GUIDE_EVIDENCE text appears in SPEC §2.13\'s evidence table', async (t) => {
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  const from = app.indexOf('const GUIDE_EVIDENCE');
+  assert.ok(from >= 0, 'src/app.js has GUIDE_EVIDENCE');
+  const block = app.slice(from, app.indexOf(']);', from));
+  const unq = (x) => x.replace(/\\(.)/g, '$1');
+  const facts = [...block.matchAll(/\{ text: '((?:[^'\\]|\\.)+)', source: '((?:[^'\\]|\\.)+)' \}/g)].map((m) => ({ text: unq(m[1]), source: unq(m[2]) }));
+  assert.ok(facts.length >= 5, `${facts.length} evidence facts parsed`);
+  assert.equal(block.split('{ text:').length - 1, facts.length, 'every entry is one { text, source } line');
+  const spec = await readFile(path.join(ROOT, 'SPEC.md'), 'utf8');
+  const at = spec.search(/^### 2\.13 /m);
+  if (at < 0) { t.skip('SPEC §2.13 is not written yet (step 4, builder S): U6-B runs once it is'); return; }
+  const rest = spec.slice(at + 4), end = rest.search(/^#{2,3} /m), sec = end < 0 ? rest : rest.slice(0, end);
+  const norm = (x) => x.replace(/\*+/g, '').replace(/[‘’]/g, "'").replace(/\s+/g, ' ');
+  const table = norm(sec.split('\n').filter((l) => l.trim().startsWith('|')).join(' '));
+  assert.ok(table.length > 0, 'SPEC §2.13 has an evidence table');
+  const missing = facts.filter((f) => !table.includes(norm(f.text))).map((f) => f.text);
+  assert.deepEqual(missing, [], 'GUIDE_EVIDENCE texts missing from SPEC §2.13\'s evidence table');
 });

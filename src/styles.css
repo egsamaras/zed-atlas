@@ -54,6 +54,13 @@
   /* A caution, not an alarm (package 5): the guide's "Near limit" pill. Ochre, AA as small text on --surface and --bg,
      and kept apart from the fail colour (--zombie-text) by its hue and by the pill's dashed border. */
   --warn-text: #8a5a00;
+  /* Fog of war (package 6): a country that stopped reporting ("No data", under the collapse hatch), the official
+     figures' lines on the timeline and charts, and the masthead's "Official figures" stamp. Slate, no purple, far from
+     vermilion and blue for every colour-vision type (ΔE76 ≥ 22 against --zombie, --human and --land under deuteranopia,
+     protanopia and tritanopia; ≥ 45 against --zombie). */
+  --nodata: #9ba5a9;
+  --official: #213c47;
+  --fog-stamp: #2f5361;
 
   /* derived: recomputed from the tokens above in either theme */
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
@@ -124,6 +131,9 @@
     --removed-text: #958f82;
     --warn-text: #e0a43a;
     --fx-sea: #5fb0bf;
+    --nodata: #56636a;
+    --official: #c3d6dc;
+    --fog-stamp: #9cc0cb;
   }
 }
 
@@ -156,6 +166,9 @@
   --removed-text: #958f82;
   --warn-text: #e0a43a;
   --fx-sea: #5fb0bf;
+  --nodata: #56636a;
+  --official: #c3d6dc;
+  --fog-stamp: #9cc0cb;
 }
 
 /* ---------- 2. Base ---------- */
@@ -742,6 +755,7 @@ svg.swatch--wide { width: 32px; }
 #tooltip > .chip { margin-bottom: 6px; }
 /* A denying country: since when its officials have known. */
 .tt-note { margin: -2px 0 5px; font-size: 11.5px; font-weight: 600; color: var(--zombie-text); }
+.tt-asof { margin: 3px 0 2px; font-size: 11.5px; line-height: 1.3; color: var(--ink-2); }
 .tt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 1px 0; }
 .tt-k { color: var(--ink-2); }
 .tt-v { font-weight: 600; text-align: right; }
@@ -1752,6 +1766,92 @@ body.metric-humans #tile-humans .tile-label::before { box-shadow: 0 0 0 2px var(
 
 @keyframes zed-blink { 0% { opacity: 1; } 100% { opacity: 0.2; } }
 
+/* ---------- 19a. Fog of war (package 6, SPEC §5.9) ----------
+   An optional viewing mode: the page shows only what governments report. app.js adds body.fog-on while it is on and
+   keeps every truth surface out; these rules style the official surfaces. Fog off: none of them shows. */
+/* The masthead stamp beside the day stamp. Not a control. */
+.fog-stamp:not([hidden]) {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 8px 2px;
+  font-size: 11px; line-height: 1.3; font-weight: 800; font-stretch: 75%;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--fog-stamp);
+  border: 1.5px dashed var(--fog-stamp);
+  white-space: nowrap;
+}
+.fog-stamp::before { content: ""; width: 7px; height: 7px; flex: none; background: var(--fog-stamp); }
+/* The toggle in the map tools: a dashed square says "fog", pressed it is ink like every pressed tool. */
+#btn-fog { flex: none; }
+#btn-fog::before { content: ""; width: 8px; height: 8px; flex: none; border: 1.5px dashed currentColor; }
+/* Until the first report: one caption on the plate. */
+.fog-empty:not([hidden]) {
+  position: absolute; left: 50%; top: 40%; z-index: 4;
+  transform: translate(-50%, -50%);
+  width: max-content; max-width: min(84%, 380px); margin: 0;
+  padding: 6px 12px 7px;
+  font-family: var(--font-news); font-style: italic; font-size: 16px; line-height: 1.3; text-align: center;
+  color: var(--ink); background: var(--glass);
+  border: 1px dashed var(--fog-stamp);
+  pointer-events: none;
+}
+/* "No data": an announced country whose government is lost. Its fill, under the collapse hatch; dots likewise. */
+.country.fog-nodata, .swatch .fog-nodata { fill: var(--nodata); }
+#map circle.country.point.fog-nodata { fill: var(--nodata); }
+.chip--nodata { color: var(--ink); border-color: var(--nodata); background: color-mix(in srgb, var(--nodata) 30%, transparent); }
+/* A country with no report shows no region dots. */
+#map circle.region.rg-none, #map circle.rg-halo.rg-none { display: none; }
+.legend-head { font-weight: 700; color: var(--ink); white-space: nowrap; }
+#legend-nodata:not([hidden]) { display: inline-flex; }
+/* The timeline and the charts: the reported humans share (a solid step line), reported zombies (solid) and reported
+   cases (dashed) on the log axis. The truth areas come back under them at the end, fading in. */
+.line-off-humans, .line-off-zombies, .line-off-cases { fill: none; stroke-linejoin: miter; stroke-linecap: butt; pointer-events: none; }
+.line-off-humans { stroke: var(--official); stroke-width: 2.25; }
+.line-off-zombies { stroke: var(--zombie); stroke-width: 2; }
+.line-off-cases { stroke: var(--official); stroke-width: 1.4; stroke-dasharray: 4 2.5; }
+svg.tt-spark .line-off-humans { stroke-width: 1.75; }
+svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.25; }
+.band-label--official { fill: var(--official); }
+.log-label--official { fill: var(--official); }
+.fog-empty-tl {
+  fill: var(--ink-2);
+  font-family: var(--font-news); font-size: 14px; font-style: italic;
+  pointer-events: none;
+}
+#timeline-svg.fog-reveal :is(.area-humans, .area-hidden, .area-bitten, .area-bitten-hatch, .area-zombies, .area-dead, .band-label:not(.band-label--official)) {
+  animation: fog-reveal-in 0.4s var(--ease) both;
+}
+@keyframes fog-reveal-in { from { opacity: 0; } to { opacity: 1; } }
+/* The country panel: no bitten figure in fog, so the dead take the whole last row; the official figures' date under them. */
+.cp-stats:has(> div[hidden] > #cp-bitten) > div:has(> #cp-dead) { grid-column: 1 / -1; }
+/* The country panel: the official figures' date, under the stats. */
+.cp-asof:not([hidden]) { display: block; margin: -4px 0 8px; font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+.cp-asof .nd { color: var(--ink); font-weight: 600; }
+/* The leaderboard: an announced country whose figures stopped. */
+.board-row .nd { margin-left: 4px; font-weight: 400; color: var(--ink-2); }
+/* The setup drawer's checkbox (a viewing preference, not part of the scenario). */
+.drawer .fog-row:not([hidden]) { padding-top: 2px; }
+.drawer .fog-row > label.fog-check {
+  display: flex; align-items: center; gap: 10px;
+  min-height: var(--tap);
+  font-size: 14px; line-height: 1.3; font-weight: 600; font-stretch: 100%; letter-spacing: 0; text-transform: none;
+  color: var(--ink); cursor: pointer;
+}
+.fog-check input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--ink); cursor: pointer; }
+.fog-row .help { flex: 1 0 100%; margin: -4px 0 0 28px; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+/* The end card's reveal: what the reports missed (shown when fog was on during the run). */
+.ec-reveal:not([hidden]) { display: block; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--ink); }
+#ec-reveal-list { display: grid; gap: 5px; margin: 0 0 10px; }
+#ec-reveal-list > li {
+  position: relative; padding-left: 13px;
+  font-family: var(--font-news); font-size: 14.5px; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere;
+}
+#ec-reveal-list > li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 6px; height: 6px; background: var(--fog-stamp); }
+#ec-reveal-list > li.rv-total { padding-left: 0; font-family: var(--font-ui); font-size: 13px; }
+#ec-reveal-list > li.rv-total::before { display: none; }
+.rv-total .rv-k { display: inline-block; min-width: 7.4em; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.rv-total .rv-o { font-weight: 700; color: var(--fog-stamp); }
+.rv-total .rv-t { font-weight: 700; }
+
 /* ---------- 19b. Short desktops: keep Play and the timeline nearer the fold */
 @media (min-width: 1100px) and (max-height: 920px) {
   #masthead { margin-top: 10px; }
@@ -1871,7 +1971,10 @@ body.metric-humans #tile-humans .tile-label::before { box-shadow: 0 0 0 2px var(
   .search { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); margin-left: 0; }
   #country-search { width: 100%; font-size: 16px; }
   .view-tools { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  #btn-metric, #btn-table { width: 100%; min-width: 0; padding: 0 8px; white-space: normal; line-height: 1.15; }
+  #btn-metric, #btn-table, #btn-fog { width: 100%; min-width: 0; padding: 0 8px; white-space: normal; line-height: 1.15; }
+  /* Fog of war (package 6): the toggle joins the two view tools, three across. */
+  .view-tools:has(> #btn-fog:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fog-empty:not([hidden]) { font-size: 14px; top: 46%; }
 
   #table-wrap { max-height: 70vh; }
   #country-table th:nth-child(n+4), #country-table td:nth-child(n+4) { display: none; }

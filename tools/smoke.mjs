@@ -16,6 +16,10 @@
 // holding their arrival airport, and the guide words decision D1 (the failed pre-registered slope) plainly.
 // Package 5 (SPEC §5.8, SPEC-HISTORY §13.6.1): U5-1, the guide's "Near limit" pills, and U5-2, the survivor-tail row's 72 seeds.
 // Both pass only on a build whose scores carry the package-5 fields (tools/realism-v7.json).
+// Package 6 (SPEC §5.9): fog of war, U6-1 … U6-10, last and in a browser context of their own (so every check above runs
+// with fog off): the toggle, fog off unchanged and the same outbreak either way, the map, the surfaces, the dispatches,
+// the reveal, phones and themes, the guide's sub-section and frames, a leak scan, and an observer that throws.
+// --fog-only runs just these.
 //
 //   node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH]
 //
@@ -57,8 +61,9 @@ function parseArgs(argv) {
     } else if (a === '--compare') {
       o.compare = true;
       if (argv[k + 1] != null && !argv[k + 1].startsWith('--')) o.compareWith = argv[++k];
-    } else if (a === '-h' || a === '--help') {
-      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful]\n' +
+    } else if (a === '--fog-only') o.fogOnly = true;
+    else if (a === '-h' || a === '--help') {
+      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful] [--fog-only]\n' +
         '       node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH] [--headful]');
       process.exit(0);
     } else { console.error('unknown argument: ' + a); process.exit(2); }
@@ -97,9 +102,11 @@ function instrumentRaf() {
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ type: 'longtask' }); } catch (e) { /* unsupported */ }
 }
 
-async function openPage(browser, label, { view = VIEW.desktop, dark = false, reduced = false, hash = '', instrument = false, block = null, url = opt.url } = {}) {
+async function openPage(browser, label, { view = VIEW.desktop, dark = false, reduced = false, hash = '', instrument = false, block = null, url = opt.url, fog = null } = {}) {
   const page = await browser.newPage();
   if (instrument) await page.evaluateOnNewDocument(instrumentRaf);
+  // Package 6: the viewer's fog-of-war choice before the page's first script (fog checks only, in their own context).
+  if (fog != null) await page.evaluateOnNewDocument((v) => { try { localStorage.setItem('zed.fog', v); } catch (e) { /* ignore */ } }, fog ? '1' : '0');
   if (block) {
     await page.setRequestInterception(true);
     page.on('request', (r) => (r.url().includes(block) ? r.abort() : r.continue()));
@@ -769,9 +776,18 @@ const gvCheck = (page) => page.evaluate(() => {
   const DV = { annTypical: K.ANN_MEAN * (1 - med), annBest: K.ANN_MEAN * (1 - Math.max(...gov)), worldFallsAt: Math.ceil(K.WORLD_FELL_COUNTRIES * rule),
     prepBest: K.PREP_DAYS / (0.2 + Math.max(...gov)), prepTypical: K.PREP_DAYS / (0.2 + med), prepWorst: K.PREP_DAYS / (0.2 + Math.min(...gov)),
     seaExodusMin: K.SEA_BOAT_VOL * K.SEA_EXODUS, kappaLock: K.KAPPA_MAX * K.LOCK_RESP_MULT, sigmaLock: K.SIGMA_MAX * K.LOCK_RESP_MULT };
+  // Package 6 (fog of war): the official-figures numbers, from window.ZOfficial (its constants and its own helpers over
+  // the inhabited countries; shares for DEFAULT_PARAMS, a Shambler at surveillance ×1).
+  const ZO = window.ZOfficial, mdn = (a) => { const s = a.slice().sort((x, y) => x - y), n = s.length; return !n ? NaN : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+  if (ZO) {
+    const cs = inh.map((i) => ZO.caseShare(w, i, Z.DEFAULT_PARAMS));
+    Object.assign(DV, { obsLagTypical: mdn(inh.map((i) => ZO.lagOf(w, i).cases)), obsCaseTypical: mdn(cs), obsCaseBest: Math.max(...cs), obsCaseWorst: Math.min(...cs),
+      obsDeathTypical: mdn(inh.map((i) => ZO.deathShare(w, i))) });
+  }
   const val = (src) => {
     const p = src.split('.');
     if (p[0] === 'CONSTANTS') return K[p[1]];
+    if (p[0] === 'OFFICIAL') return ZO && ZO.CONSTANTS ? ZO.CONSTANTS[p[1]] : undefined;
     if (p[0] === 'PARAM_META') return meta[p[1]] && meta[p[1]][p[2]];
     if (p[0] === 'PRESETS') return Z.PRESETS[p[1]].params[p[3]];
     if (p[0] === 'DEFAULT_PARAMS') return Z.DEFAULT_PARAMS[p[1]];
@@ -785,18 +801,19 @@ const gvCheck = (page) => page.evaluate(() => {
   const fmt = (v, f) => {
     if (typeof v !== 'number' || !isFinite(v)) return 'MISSING';
     if (f === 'pct') return num(v * 100) + '%';
+    if (f === 'pctr') return Math.round(v * 100) + '%';
     if (f === 'x') return '×' + num(Math.round(v * 100) / 100);
     if (f === 'inv') return Math.round(1 / v).toLocaleString('en-US');
     if (f === 'int') return Math.round(v).toLocaleString('en-US');
     if (f === 'days') return String(Math.round(v));
     return num(v).replace(/^-(?=\d)/, '\u2212');
   };
-  const SRC = /^(CONSTANTS\.\w+|PARAM_META\.\w+\.\w+|PRESETS\.\w+\.params\.\w+|DEFAULT_PARAMS\.\w+|world\.c\.[A-Z]{3}|world\.\w+|zdata\.\w+|derived\.\w+)$/;
+  const SRC = /^(CONSTANTS\.\w+|OFFICIAL\.\w+|PARAM_META\.\w+\.\w+|PRESETS\.\w+\.params\.\w+|DEFAULT_PARAMS\.\w+|world\.c\.[A-Z]{3}|world\.\w+|zdata\.\w+|derived\.\w+)$/;
   const bad = [];
   const spans = [...document.querySelectorAll('#guide-body .gv')];
   for (const el of spans) {
     const src = el.getAttribute('data-src'), f = el.getAttribute('data-fmt');
-    if (!SRC.test(src || '') || !['n', 'pct', 'x', 'inv', 'int', 'days'].includes(f)) { bad.push(`bad source ${src} ${f}`); continue; }
+    if (!SRC.test(src || '') || !['n', 'pct', 'pctr', 'x', 'inv', 'int', 'days'].includes(f)) { bad.push(`bad source ${src} ${f}`); continue; }
     const want = fmt(val(src), f);
     if (el.textContent !== want) bad.push(`${src} (${f}): "${el.textContent}" ≠ "${want}"`);
   }
@@ -1503,6 +1520,799 @@ async function oddsRegionChecks(page, label) {
     b[0] === 'Run 10 futures' && b[1] === 'Run 10 futures' && ok && first < 5000 && ms < 3000 && r.text === r.want, `${b.join(' / ')}; ${times.join(' then ')} ms; "${r.text}" vs "${r.want}"`);
 }
 
+// ---------------------------------------------------------------- package 6: fog of war (SPEC §5.9, U6-1 … U6-10)
+// The fog checks run last, in a browser context of their own: its localStorage (zed.fog) never reaches a page of the
+// checks above, which all run with fog off, as a visitor first sees the page. Captures of the guide are of its fog
+// sub-section (#g-official) and of section 9's line only, by selector (the guide's held-out rows are never read).
+const FOG_EMPTY = 'No government has reported a case yet.';
+const FOG_RESP = 'The effect of this change shows when the truth comes out.';
+const ICELAND = 'Z2-ISL-8-75562253245102';   // the contained Shambler of the [hash] checks
+const scenarioCode = (page, pz, preset, seed) => page.evaluate((a, b, c) => window.ZSim.encode({ patientZero: a, seed: c,
+  params: Object.assign({}, window.ZSim.DEFAULT_PARAMS, window.ZSim.PRESETS[b].params) }), pz, preset, seed);
+// Loads a scenario code through the URL hash (a run of the visitor's own, paused at day 0).
+async function loadCode(page, code) {
+  await page.evaluate((c) => { window.location.hash = c; }, code);
+  const ok = await waitFor(page, (c) => decodeURIComponent(location.hash) === '#' + c && window.ZedDebug.sim.day === 0 &&
+    !document.body.classList.contains('is-demo'), code, 10000);
+  await page.evaluate(() => window.ZedDebug.pause());
+  return ok;
+}
+// The first day any government reports in a scenario: an observer-attached replay of the code inside the page (as the
+// page starts a run), so the live run can stop the day before.
+const firstReportDay = (page, code) => page.evaluate((c) => {
+  const Z = window.ZSim, w = window.ZedDebug.world, dec = Z.decode(c), i = w.indexOf(dec.patientZero);
+  const s = Z.createSim(w, Object.assign({}, Z.DEFAULT_PARAMS, dec.params), dec.seed >>> 0, { history: true });
+  const reg = Number.isInteger(dec.region) ? dec.region : Z.defaultRegion(w, dec.patientZero);
+  s.seedOutbreak(dec.patientZero, 5, w.split && w.split[i] === 1 ? { region: reg } : undefined);
+  const o = window.ZOfficial.observe(s);
+  while (!(o.world.cases[s.day] > 0) && s.day < 120 && !s.outcome) { if (!s.step(1)) break; o.sample(); }
+  return o.world.cases[s.day] > 0 ? s.day : -1;
+}, code);
+// sha256 of a simulation's history and per-day rows (every typed array, by key), in the page.
+async function installFogHelpers(page) {
+  await page.evaluate(() => {
+    window.__simSha = async (s) => {
+      const parts = [];
+      for (const k of Object.keys(s.history).sort()) { const a = s.history[k]; parts.push(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)); }
+      for (const k of Object.keys(s.hist || {}).sort()) { const a = s.hist[k]; if (a) parts.push(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)); }
+      let n = 0;
+      for (const p of parts) n += p.length;
+      const all = new Uint8Array(n);
+      let o = 0;
+      for (const p of parts) { all.set(p, o); o += p.length; }
+      const d = await crypto.subtle.digest('SHA-256', all);
+      return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    };
+    // The stage class a country takes in fog: from the official view (status, reported active cases per person).
+    window.__fogStage = (i, v) => {
+      const w = window.ZedDebug.world, O = window.ZOfficial.OSTATUS, o = v.status[i];
+      if (!w.inhabited[i] || o === O.UNINHABITED) return 'uninhabited';
+      if (o === O.NONE) return 'st-0';
+      if (o === O.FALLEN) return 'st-5';
+      if (o === O.CLEARED) return 'cleared';
+      const p = v.active[i] / +w.countries[i].pop;
+      return p >= 1e-2 ? 'st-4' : p >= 1e-4 ? 'st-3' : p >= 1e-6 ? 'st-2' : 'st-1';
+    };
+  });
+}
+// What a fog page shows of its own state.
+const fogState = (page) => page.evaluate(() => ({ fog: window.ZedDebug.fog, btn: document.getElementById('btn-fog').getAttribute('aria-pressed'),
+  box: document.getElementById('setup-fog').checked, stamp: !document.getElementById('fog-stamp').hidden, body: document.body.classList.contains('fog-on'),
+  code: document.getElementById('code-input').value, hash: location.hash, stored: localStorage.getItem('zed.fog') }));
+
+// U6-1: the toggle.
+async function fogToggleChecks(ctx) {
+  const p = await openPage(ctx, 'fog-toggle', { view: VIEW.desktop });
+  await p.evaluate(() => window.ZedDebug.pause());
+  const a = await fogState(p);
+  check('[fog] U6-1: fog of war is off by default (button, checkbox, no stamp, nothing stored)',
+    a.fog.avail && !a.fog.on && !a.fog.active && a.btn === 'false' && !a.box && !a.stamp && !a.body && a.stored === null, JSON.stringify(a));
+  await p.click('#btn-fog');
+  const b = await fogState(p);
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  await p.keyboard.press('f');
+  const c = await fogState(p);
+  const mods = [];
+  for (const m of ['Shift', 'Control', 'Alt', 'Meta']) {
+    await p.keyboard.down(m);
+    await p.keyboard.press('KeyF');
+    await p.keyboard.up(m);
+    mods.push((await fogState(p)).fog.on);
+  }
+  await p.click('#btn-setup');
+  await waitFor(p, () => !document.getElementById('setup').hidden);
+  await p.click('#setup-fog');
+  const d = await fogState(p);
+  await p.click('#setup-close');
+  const live = await waitFor(p, () => /^Fog of war on: you see only what governments report, as of their last report\.$/.test(document.getElementById('live').textContent), null, 7000);
+  check('[fog] U6-1: the map tools\' button, the setup\'s checkbox and F agree; F with Shift, Ctrl, Alt or Meta does nothing; #live says so',
+    b.fog.on && b.fog.active && b.btn === 'true' && b.box && b.stamp && b.body && !c.fog.on && c.btn === 'false' && !c.box && !c.stamp && !c.body &&
+    mods.every((x) => x === false) && d.fog.on && d.btn === 'true' && d.box && d.stamp && live,
+    `button ${b.btn}/${b.box}/${b.stamp}; F ${c.btn}/${c.box}/${c.stamp}; with modifiers ${mods.join(',')}; checkbox ${d.btn}/${d.box}/${d.stamp}; #live ${live}`);
+  check('[fog] U6-1: toggling changes neither the scenario code nor the URL hash', [b, c, d].every((x) => x.code === a.code && x.hash === a.hash),
+    `${a.code} "${a.hash}" -> ${[b, c, d].map((x) => `${x.code} "${x.hash}"`).join(', ')}`);
+  const btnH = await p.evaluate(() => ({ text: document.getElementById('btn-fog').textContent, title: document.getElementById('btn-fog').title,
+    next: document.getElementById('btn-fog').previousElementSibling && document.getElementById('btn-fog').previousElementSibling.id,
+    help: [...document.querySelectorAll('#help-list > div')].map((x) => x.textContent).find((t) => /^F/.test(t)) || '' }));
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+  const e = await fogState(p);
+  const demo = await p.evaluate(() => document.body.classList.contains('is-demo'));
+  check('[fog] U6-1: zed.fog persists across a reload and applies to the demo; the button reads "Fog of war" beside "Show humans left", with its shortcut in the help',
+    e.stored === '1' && e.fog.on && e.fog.active && e.btn === 'true' && e.box && e.stamp && demo && btnH.text === 'Fog of war' &&
+    btnH.title === 'Show only official figures (F)' && btnH.next === 'btn-metric' && btnH.help === 'FFog of war on or off',
+    `${JSON.stringify(e.fog)}, demo ${demo}; ${JSON.stringify(btnH)}`);
+  await p.evaluate(() => localStorage.setItem('zed.fog', '0'));
+  reportLog(p);
+  await p.close();
+}
+
+// U6-2: fog off is unchanged (no fog element shows), and the outbreak is the same with fog on, with fog off and with no
+// observer at all (L5); U4-8's futures still match runHeadless with fog on.
+async function fogOffChecks(ctx) {
+  const off = await openPage(ctx, 'fog-off', { view: VIEW.desktop, fog: false });
+  await installFogHelpers(off);
+  await off.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(90); });
+  await off.evaluate(() => { const i = document.getElementById('country-search'); i.value = 'Brazil'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await sleep(400);
+  const shown = () => off.evaluate(() => {
+    const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
+    const out = [];
+    for (const id of ['fog-stamp', 'fog-empty', 'legend-nodata', 'cp-asof', 'ec-reveal']) if (vis(document.getElementById(id))) out.push('#' + id);
+    if (document.body.classList.contains('fog-on')) out.push('body.fog-on');
+    if (document.querySelector('#map .fog-nodata, #map .rg-none')) out.push('.fog-nodata');
+    for (const el of document.querySelectorAll('.line-off-humans, .line-off-zombies, .line-off-cases, .fog-empty-tl')) if (vis(el) && (el.getAttribute('d') || el.tagName === 'text')) out.push(el.getAttribute('class'));
+    if (/reported|official/i.test([...document.querySelectorAll('.tile-label, .cp-stats dt, #country-table th')].map((x) => x.textContent).join(' '))) out.push('"reported" labels');
+    if (document.getElementById('btn-fog').getAttribute('aria-pressed') !== 'false') out.push('#btn-fog pressed');
+    return out;
+  });
+  const s1 = await shown();
+  await off.evaluate(() => { window.ZedDebug.runToEnd(); });
+  await sleep(300);
+  const s2 = await shown();
+  check('[fog] U6-2: with fog off no fog element shows (stamp, caption, key, as-of line, official lines, reveal, "reported" labels), mid-run or at the end',
+    s1.length === 0 && s2.length === 0, s1.concat(s2).join(', ') || 'none');
+  reportLog(off);
+  await off.close();
+  // L5: one scenario code to day 60 with fog on, with fog off, and as an observer-free simulation built in the page.
+  const run60 = async (fog, label) => {
+    const p = await openPage(ctx, label, { view: VIEW.desktop, fog });
+    await installFogHelpers(p);
+    const code = await scenarioCode(p, '076', 'lurker', 5);
+    await loadCode(p, code);
+    await p.evaluate(() => window.ZedDebug.runTo(60));
+    const r = await p.evaluate(async (c) => {
+      const D = window.ZedDebug, Z = window.ZSim, w = D.world, dec = Z.decode(c), i = w.indexOf(dec.patientZero);
+      const s = Z.createSim(w, Object.assign({}, Z.DEFAULT_PARAMS, dec.params), dec.seed >>> 0, { history: true });
+      const reg = Number.isInteger(dec.region) ? dec.region : Z.defaultRegion(w, dec.patientZero);
+      s.seedOutbreak(dec.patientZero, 5, w.split && w.split[i] === 1 ? { region: reg } : undefined);
+      while (s.day < 60 && !s.outcome) if (!s.step(1)) break;
+      return { day: D.sim.day, sha: await window.__simSha(D.sim), free: await window.__simSha(s), freeDay: s.day, code: document.getElementById('code-input').value,
+        fog: D.fog.active, obs: !!D.obs };
+    }, code);
+    return { p, r, code };
+  };
+  const A = await run60(true, 'fog-l5-on'), B = await run60(false, 'fog-l5-off');
+  check('[fog] U6-2: L5: the same scenario code at day 60 gives one history (sha256 of history and per-day rows) and one #code-input with fog on, with fog off and with no observer',
+    A.r.fog && !B.r.fog && A.r.obs && B.r.obs && A.r.day === 60 && B.r.day === 60 && A.r.freeDay === 60 && A.r.sha === B.r.sha && A.r.sha === A.r.free && B.r.sha === B.r.free &&
+    A.r.code === B.r.code && A.r.code === A.code, `on ${A.r.sha.slice(0, 12)}, off ${B.r.sha.slice(0, 12)}, observer-free ${A.r.free.slice(0, 12)} / ${B.r.free.slice(0, 12)}; code ${A.r.code}`);
+  // U4-8 with fog on: the futures still match runHeadless. (A page behind another tab gets no animation frames, which
+  // a click waits for: the page comes to the front first.)
+  await A.p.bringToFront();
+  await A.p.click('#odds-run');
+  const ok = await waitFor(A.p, () => /^In \d+ futures/.test(document.getElementById('odds-text').textContent), null, 30000);
+  const f = await A.p.evaluate(() => {
+    const D = window.ZedDebug, s = D.sim, n = { fell: 0, survived: 0, contained: 0 }, left = [];
+    for (let k = 0; k < 10; k++) {
+      const h = window.ZSim.runHeadless(D.world, Object.assign({}, s.params), (s.seed + k + 1) >>> 0, '076', { seedCount: 5 });
+      n[h.outcome]++; left.push(h.humansLeftFrac);
+    }
+    left.sort((a, b) => a - b);
+    const med = (left[4] + left[5]) / 2, pct = (k) => Math.round(100 * k / 10);
+    return { text: document.getElementById('odds-text').textContent,
+      want: `In 10 futures: fell ${pct(n.fell)}%, long night ${pct(n.survived)}%, contained ${pct(n.contained)}%. Median humans left ${Math.round(med * 100)}%.` };
+  });
+  check('[fog] U6-2: with fog on, the 10 futures still match 10 runHeadless calls (U4-8)', ok && f.text === f.want, `"${f.text}" vs "${f.want}"`);
+  reportLog(A.p); reportLog(B.p);
+  await A.p.close(); await B.p.close();
+}
+
+// U6-3: the map in fog. A country infected but unannounced is st-0, never outlined as undetected or denying; an
+// announced one takes the stage of its official figures; a country whose government is lost carries .fog-nodata; dots
+// likewise; the legend keys "No data".
+const fogMapState = (page) => page.evaluate(() => {
+  const D = window.ZedDebug, s = D.sim, w = D.world, st = s.state, d = D.viewDay, v = D.obs.view(d), O = window.ZOfficial.OSTATUS;
+  const bad = [];
+  let silent = 0, nodata = 0, dots = 0, checked = 0;
+  const one = (el, i) => {
+    const cls = (el.getAttribute('class') || '').split(/\s+/);
+    if (cls.includes('is-hidden') || cls.includes('is-denying')) bad.push(`${w.countries[i].name}: a truth outline`);
+    const want = window.__fogStage(i, v);
+    if (!cls.includes(want)) bad.push(`${w.countries[i].name}: ${cls.join('.')} (want ${want})`);
+    if (st.firstDay[i] >= 0 && st.firstDay[i] <= d && !(st.announceDay[i] >= 0 && st.announceDay[i] <= d)) { silent++; if (!cls.includes('st-0')) bad.push(`${w.countries[i].name}: silent, not st-0`); }
+    if (v.status[i] === O.NODATA) { nodata++; if (!cls.includes('fog-nodata')) bad.push(`${w.countries[i].name}: no data without .fog-nodata`); }
+    checked++;
+  };
+  for (const p of document.querySelectorAll('#map path.country')) { const i = w.indexOf(p.getAttribute('data-key')); if (i >= 0 && w.inhabited[i]) one(p, i); }
+  for (const c of document.querySelectorAll('#map circle.country.point')) { const i = w.indexOf(c.getAttribute('data-key')); if (i >= 0 && w.inhabited[i]) { one(c, i); dots++; } }
+  const deny = document.querySelector('#map .overlay-deny'), outlines = document.querySelectorAll('#map .pt.is-hidden, #map .pt.is-denying').length;
+  if (outlines || (deny && (deny.getAttribute('d') || '').length)) bad.push(`${outlines} dots outlined undetected or denying; denial overlay ${deny ? (deny.getAttribute('d') || '').length : 0}`);
+  const leg = document.getElementById('legend-nodata');
+  return { day: d, bad, silent, nodata, dots, checked, legend: !!leg && !leg.closest('[hidden]') && leg.textContent === 'No data' };
+});
+
+// U6-4: tiles, tooltip, panel and table in fog.
+async function fogSurfaceState(page, key) {
+  await page.evaluate((k) => { const i = document.getElementById('country-search'); i.value = window.ZedDebug.world.countries[window.ZedDebug.world.indexOf(k)].name; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, key);
+  await sleep(400);
+  const pt = await page.evaluate((k) => window.ZedDebug.mapXY(k), key);
+  await page.mouse.move(pt.x, pt.y);
+  await waitFor(page, () => !document.getElementById('tooltip').hidden, null, 1500);
+  const r = await page.evaluate(() => {
+    const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
+    const tip = document.getElementById('tooltip');
+    return {
+      labels: [...document.querySelectorAll('.tile-label')].map((x) => x.textContent),
+      tip: tip.innerText.replace(/\s+/g, ' '), tipRows: [...tip.querySelectorAll('.tt-row .tt-k')].map((x) => x.textContent),
+      bars: vis(document.getElementById('cp-bars')), bitten: vis(document.getElementById('cp-bitten')), behaviour: vis(document.getElementById('cp-behaviour')),
+      asof: vis(document.getElementById('cp-asof')) ? document.getElementById('cp-asof').textContent : '',
+      origin: document.getElementById('cp-origin').textContent, chips: [...document.querySelectorAll('#cp-timeline li')].map((x) => x.textContent),
+      why: document.getElementById('cp-why-text').textContent, whyTitle: document.getElementById('cp-why-title').textContent,
+      dts: [...document.querySelectorAll('.cp-stats dt')].filter(vis).map((x) => x.textContent),
+    };
+  });
+  await page.mouse.move(5, 5);
+  await page.evaluate(() => { const c = document.getElementById('cp-close'); if (!document.getElementById('country').hidden) c.click(); });
+  await page.click('#btn-table');
+  const t = await page.evaluate(() => ({ cols: [...document.querySelectorAll('#country-table thead th')].map((x) => x.textContent),
+    last: [...document.querySelectorAll('#country-table tbody tr')].slice(0, 40).map((tr) => tr.lastElementChild.textContent) }));
+  await page.click('#btn-table');
+  return Object.assign(r, t);
+}
+
+// U6-5: dispatches in fog: no hidden-type text, nothing of a country before it announced, region news only once a report
+// covers it and without its source, announcements without their lag or denial, the reported milestones; the same for
+// the story markers, the headline, #live and #cp-regions-news.
+const fogDispatchState = (page) => page.evaluate(() => {
+  const D = window.ZedDebug, s = D.sim, w = D.world, st = s.state, d = D.viewDay;
+  const NEVER = new Set(['arrival', 'fizzled', 'coverup', 'hideout', 'milestone', 'hiding', 'crossover']);
+  const IF_ANN = new Set(['fallen', 'cleared', 'reinfected', 'reemerged', 'fear', 'learned']);
+  const REGION = new Set(['regionReached', 'regionFallen', 'lastRegion']);
+  const ann = (i, day) => i >= 0 && st.announceDay[i] >= 0 && st.announceDay[i] <= day;
+  const fe = D.fogEvents(), bad = [];
+  const reps = new Map(), repOf = (k) => { if (!reps.has(k)) reps.set(k, D.obs.reports(k)); return reps.get(k); };
+  let regions = 0, miles = 0;
+  for (const e of fe) {
+    const i = e.key ? w.indexOf(e.key) : -1;
+    if (NEVER.has(e.type)) bad.push(`hidden type ${e.type}: ${e.text}`);
+    if (IF_ANN.has(e.type) && !ann(i, e.day)) bad.push(`before its announcement: ${e.text}`);
+    if (e.type === 'detected' && /\bdays? (after|of denial)\b|\bafter arrival\b/.test(e.text)) bad.push(`lag or denial shown: ${e.text}`);
+    if (e.type === 'officialMilestone') { miles++; if (!/^Reported zombie count passes (1 thousand|1 million|100 million|1 billion)$/.test(e.text)) bad.push(`milestone text: ${e.text}`); }
+    if (REGION.has(e.type)) {
+      regions++;
+      const r = repOf(e.key);
+      let first = -1;
+      for (let k = 0; k < r.pub.length; k++) if (r.asOf[k] >= e.fogDay) { first = r.pub[k]; break; }
+      if (e.fogDay == null || first !== e.day) bad.push(`region news released on day ${e.day}, not on the first report covering day ${e.fogDay} (${first})`);
+      if (/ from |, on a flight|, by road|, by sea|walk into/.test(e.text)) bad.push(`region news with its source: ${e.text}`);
+      if (e.type === 'regionReached' && !/: first cases reported$/.test(e.text)) bad.push(`region text: ${e.text}`);
+    }
+  }
+  // The DOM: no engine text of a hidden type or of a region arrival, and no announcement with its lag.
+  const hidden = s.events.filter((e) => e.day <= d && (NEVER.has(e.type) || e.type === 'regionReached' ||
+    (e.type === 'detected' && /\bdays? (after|of denial)\b/.test(e.text)))).map((e) => e.text);
+  const markers = [...document.querySelectorAll('#story-bar .story-marker')].map((b) => b.getAttribute('aria-label') || '');
+  const dom = [...document.querySelectorAll('#feed .dispatch-text, #feed .dispatch-text button')].map((x) => x.textContent + ' ' + (x.getAttribute('title') || ''))
+    .concat([document.getElementById('headline').textContent, document.getElementById('live').textContent, document.getElementById('callout').textContent], markers);
+  for (const t of hidden) if (dom.some((x) => x.includes(t))) bad.push(`shown: ${t}`);
+  // (the story bar shows the whole run up to the live day, whatever day is viewed)
+  const texts = new Set(D.fogEvents(s.day).map((e) => `Day ${e.day}: ${e.text}`));
+  for (const m of markers) if (!texts.has(m.replace(/^\d+\. /, ''))) bad.push(`story marker not a visible dispatch: ${m}`);
+  // a split country's regional dispatches (Brazil's panel)
+  const news = [...document.querySelectorAll('#cp-regions-news li')].map((li) => li.textContent);
+  for (const n of news) if (/Infection (reaches|lands|crosses)|walk into/.test(n)) bad.push(`regional dispatch with the truth's text: ${n}`);
+  return { day: d, n: fe.length, regions, miles, markers: markers.length, news: news.length, bad };
+});
+async function fogMapChecks(ctx) {
+  // The demo (a Sprinter with many collapses) at day 90, and a Lurker from Brazil (late announcements).
+  const dm = await openPage(ctx, 'fog-demo', { view: VIEW.desktop, fog: true });
+  await installFogHelpers(dm);
+  await dm.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(90); });
+  await sleep(300);
+  const lu = await openPage(ctx, 'fog-lurker', { view: VIEW.desktop, fog: true });
+  await installFogHelpers(lu);
+  const code = await scenarioCode(lu, '076', 'lurker', 5);
+  await loadCode(lu, code);
+  // The first day any government reports (fog's empty state lasts until then); the live run stops the day before it.
+  const first = await firstReportDay(lu, code);
+  if (first > 0) await lu.evaluate((t) => window.ZedDebug.runTo(t), first - 1);
+  await sleep(300);
+  const empty = await lu.evaluate(() => {
+    const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
+    const D = window.ZedDebug, s = D.sim, st = s.state;
+    let reached = 0;
+    for (let i = 0; i < s.world.n; i++) if (st.firstDay[i] >= 0) reached++;
+    return { day: s.day, reached, map: vis(document.getElementById('fog-empty')) && document.getElementById('fog-empty').textContent,
+      tiles: ['ts-humans', 'ts-zombies', 'ts-fallen'].map((id) => document.getElementById(id).textContent),
+      tl: vis(document.querySelector('#timeline-svg .fog-empty-tl')) && document.querySelector('#timeline-svg .fog-empty-tl').textContent };
+  });
+  check(`[fog] U6-4: before any announcement (a Lurker, day ${empty.day}, ${empty.reached} countries reached) "${FOG_EMPTY}" shows on the map, the tiles and the timeline`,
+    first > 0 && empty.reached >= 1 && empty.map === FOG_EMPTY && empty.tiles.every((t) => t === FOG_EMPTY) && empty.tl === FOG_EMPTY,
+    `first report day ${first}; ${JSON.stringify(empty)}`);
+  const m0 = await fogMapState(lu);
+  await lu.evaluate(() => window.ZedDebug.runTo(70));
+  await sleep(300);
+  const m1 = await fogMapState(lu), m2 = await fogMapState(dm);
+  check('[fog] U6-3: the map shows the reports: a silent country is st-0 with no truth outline, an announced one the stage of obs.view(d), no data .fog-nodata; dots likewise; the legend keys "No data"',
+    [m0, m1, m2].every((m) => m.bad.length === 0 && m.checked > 150 && m.dots === 27) && m0.silent + m1.silent >= 1 && m2.nodata >= 1 && m2.legend,
+    `Lurker day ${m0.day}: ${m0.silent} silent; day ${m1.day}: ${m1.silent} silent, ${m1.nodata} no data; demo day ${m2.day}: ${m2.silent} silent, ${m2.nodata} no data, legend ${m2.legend}; ` +
+    (m0.bad.concat(m1.bad, m2.bad).slice(0, 4).join('; ') || 'clean'));
+  await dm.bringToFront();
+  await shot(dm, 'fog-demo-90');
+  // Tiles, tooltip, panel and table: an announced country with no data on the demo (Brazil), and one reporting.
+  const sv = await fogSurfaceState(dm, '076');
+  const reporting = await dm.evaluate(() => {
+    const D = window.ZedDebug, w = D.world, v = D.obs.view(D.viewDay), O = window.ZOfficial.OSTATUS;
+    for (let i = 0; i < w.n; i++) if (w.inhabited[i] && !(w.point && w.point[i]) && (v.status[i] === O.OUTBREAK || v.status[i] === O.LOCKDOWN) && +w.countries[i].pop > 1e7) return w.countries[i].key;
+    return null;
+  });
+  const sr = reporting ? await fogSurfaceState(dm, reporting) : null;
+  const okLabels = (x) => x.labels.join('|') === 'Day|Humans left (reported)|Zombies (reported)|Countries fallen (known)' &&
+    x.dts.join('|') === 'Humans left (reported)|Reported zombies|Reported dead';
+  const okPanel = (x) => !x.bars && !x.bitten && !x.behaviour && /^(As of day \d+ \(report of day \d+\)|No data since day \d+ · last report day \d+)$/.test(x.asof) &&
+    !/Infected via|across the border|by air from|by sea from|first cases in/.test(x.origin) && /^First reported on day \d+/.test(x.origin) &&
+    !x.chips.some((c) => /^(Arrived|Detected|Burned out|Returned)\b/.test(c)) && x.whyTitle === 'What officials report' &&
+    /^Officials report [\d.,]+[KMB]? cases and [\d.,]+[KMB]? dead as of day \d+\. Reports come about every 7 days, \d+ days behind\.$/.test(x.why);
+  const okTip = (x) => x.tipRows.slice(0, 3).join('|') === 'Reported cases|Reported dead|Reported zombies' && x.tipRows.includes('First reported') &&
+    !x.tipRows.includes('Humans left') && !x.tipRows.includes('First case') && /(As of day \d+ \(report of day \d+\)|No data since day \d+ · last report day \d+)/.test(x.tip);
+  check('[fog] U6-4: tiles, panel and tooltip say "reported" or "known"; the panel has an as-of line and no rates, bitten figure or arrival lineage; the tooltip the report\'s date',
+    okLabels(sv) && okPanel(sv) && okTip(sv) && !!sr && okPanel(sr) && okTip(sr) && /^No data since/.test(sv.asof),
+    `Brazil: ${sv.asof} | ${sv.origin} | ${sv.chips.join(', ')} | ${sv.why} | tip ${sv.tip.slice(0, 140)}; ${reporting}: ${sr ? sr.asof + ' | ' + sr.tip.slice(0, 120) : 'none'}`);
+  check('[fog] U6-4: the table\'s columns are Country, Status, Humans left % (reported), Reported zombies, Last report',
+    sv.cols.join('|') === 'Country|Status|Humans left % (reported)|Reported zombies|Last report' && sv.last.every((t) => t === '—' || /^Day \d+$/.test(t)), sv.cols.join(' | '));
+  // U6-5 on both pages, with Brazil's panel open (its regional dispatches)
+  for (const pg of [dm, lu]) {
+    await pg.bringToFront();
+    await pg.evaluate(() => { const i = document.getElementById('country-search'); i.value = 'Brazil'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await sleep(300);
+    await pg.evaluate(() => { const n = document.getElementById('cp-regions-news'); if (n) n.open = true; });
+  }
+  await dm.bringToFront();
+  const d1 = await fogDispatchState(dm), d2 = await fogDispatchState(lu);
+  // and a past day, scrubbed
+  await dm.evaluate(() => window.ZedDebug.view(45));
+  await sleep(200);
+  const d3 = await fogDispatchState(dm);
+  await dm.evaluate(() => window.ZedDebug.view(window.ZedDebug.sim.day));
+  check('[fog] U6-5: dispatches, story markers, the headline, #live and the regional dispatches show only what is public: no hidden type, nothing before an announcement, region news on the report that covers it without its source, reported milestones',
+    [d1, d2, d3].every((x) => x.bad.length === 0) && d1.regions >= 1 && d1.miles >= 2 && d1.markers >= 1 && d1.news >= 1,
+    `demo day ${d1.day}: ${d1.n} dispatches, ${d1.regions} region, ${d1.miles} milestones, ${d1.markers} markers, ${d1.news} regional; Lurker day ${d2.day}: ${d2.n}; demo day ${d3.day}: ${d3.n}; ` +
+    (d1.bad.concat(d2.bad, d3.bad).slice(0, 4).join('; ') || 'clean'));
+  reportLog(dm); reportLog(lu);
+  await dm.close(); await lu.close();
+}
+
+// U6-6: the reveal, at an end where the world fell (the demo) and at a contained end (Iceland); "Show the true map";
+// the truth areas and ghost lines only at the end; instant under reduced motion; fog switched off before the end still
+// reveals; a run with fog never on reveals nothing.
+const revealState = (page) => page.evaluate(() => {
+  const D = window.ZedDebug, w = D.world, Z = window.ZSim, fc = Z.fmtCount, R = D.obs ? D.obs.reveal() : null;
+  const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
+  const got = [...document.querySelectorAll('#ec-reveal-list > li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim());
+  const want = [];
+  const nm = (k, cap) => Z.nameOf(w, w.indexOf(k), cap ? { cap: true } : undefined);
+  if (R) {
+    want.push(`Cases ${fc(R.world.cases[0])} reported · ${fc(R.world.cases[1])} in truth`, `Dead ${fc(R.world.deaths[0])} reported · ${fc(R.world.deaths[1])} in truth`,
+      `Countries fallen ${R.world.fallenRule[0]} known · ${R.world.fallenRule[1]} in truth`);
+    const phone = matchMedia('(max-width: 699px)').matches;
+    for (const g of R.gaps.slice(0, phone ? 3 : 5)) {
+      want.push(g.ratio == null ? `${nm(g.key, true)}: only its first case reported, ${fc(g.victims)} in truth`
+        : `${nm(g.key, true)}: ${fc(g.cases)} reported, ${fc(g.victims)} in truth (${g.ratio >= 10 ? Math.round(g.ratio).toLocaleString('en-US') : g.ratio.toFixed(1)}×)`);
+    }
+    let big = null;
+    for (const c of R.coverups) if (!big || c.victims > big.victims) big = c;
+    if (big) want.push(`The cover-up in ${nm(big.key)} hid ${fc(big.victims)} victims for ${big.days} ${big.days === 1 ? 'day' : 'days'}`);
+    if (R.silent.count > 0) want.push(`${R.silent.count} ${R.silent.count === 1 ? 'country was' : 'countries were'} hit but never reported a case` +
+      (R.silent.coveredUp > 0 ? ` (${R.silent.coveredUp} of them knew and kept quiet)` : '') + (R.silent.fell > 0 ? `; ${R.silent.fell} of them fell` : ''));
+    if (R.frozen.count > 0) want.push(R.frozen.count === 1 ? '1 country stopped reporting: its government fell or lost contact' : `${R.frozen.count} countries stopped reporting: their governments fell or lost contact`);
+  }
+  const svg = document.getElementById('timeline-svg'), hum = svg.querySelector('.area-humans');
+  return { shown: vis(document.getElementById('ec-reveal')), title: (document.getElementById('ec-reveal-title') || {}).textContent, got, want, coverups: R ? R.coverups.length : 0,
+    type: D.sim.outcome && D.sim.outcome.type, map: vis(document.getElementById('ec-reveal-map')), pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'),
+    areas: (hum.getAttribute('d') || '').length > 0, fade: svg.classList.contains('fog-reveal'), anim: getComputedStyle(hum).animationName,
+    ghosts: svg.querySelectorAll('.ghost-line').length, res: document.getElementById('resp-result').hidden ? '' : document.getElementById('resp-result').textContent,
+    sheet: getComputedStyle(document.getElementById('endcard')).position, fog: D.fog };
+});
+async function fogRevealChecks(ctx) {
+  const dm = await openPage(ctx, 'fog-reveal-demo', { view: VIEW.desktop, fog: true });
+  await dm.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(40); });
+  // a mid-run change: in fog its ghost line and its result wait for the end
+  await dm.evaluate(() => {
+    const inp = document.getElementById('p-travelPolicy');
+    inp.value = String(+inp.max);
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await sleep(2500);
+  const mid = await dm.evaluate(() => ({ ghosts: document.querySelectorAll('#timeline-svg .ghost-line').length, res: document.getElementById('resp-result').textContent,
+    resShown: !document.getElementById('resp-result').hidden, areas: (document.querySelector('#timeline-svg .area-humans').getAttribute('d') || '').length }));
+  await dm.evaluate(() => window.ZedDebug.runToEnd());
+  await sleep(800);
+  const a = await revealState(dm);
+  check('[fog] U6-6: mid-run in fog no truth areas and no ghost line, the result waits; at the end they appear (the areas fading in) with the true result',
+    mid.ghosts === 0 && mid.resShown && mid.res === FOG_RESP && mid.areas === 0 && a.ghosts >= 1 && a.areas && a.fade && a.anim === 'fog-reveal-in' &&
+    /^Fortress travel policy: [<>]?\d+% of humans left by day \d+/.test(a.res), `mid ${JSON.stringify(mid)}; end ghosts ${a.ghosts}, areas ${a.areas}, ${a.anim}, "${a.res.slice(0, 80)}"`);
+  check('[fog] U6-6: the world fell: "What the reports missed" equals obs.reveal() (totals, biggest gaps, the cover-up, the silent and the frozen countries)',
+    a.type === 'fell' && a.shown && a.title === 'What the reports missed' && JSON.stringify(a.got) === JSON.stringify(a.want) && (a.coverups === 0 || a.got.some((t) => /^The cover-up in /.test(t))),
+    a.got.join(' | ').slice(0, 400) + (JSON.stringify(a.got) === JSON.stringify(a.want) ? '' : ` ≠ ${a.want.join(' | ').slice(0, 300)}`));
+  await shot(dm, 'fog-reveal-fell');
+  const nd0 = await dm.evaluate(() => document.querySelectorAll('#map .fog-nodata').length);
+  await dm.click('#ec-reveal-map');
+  await sleep(200);
+  const b = await dm.evaluate(() => ({ pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), fog: window.ZedDebug.fog,
+    stamp: !document.getElementById('fog-stamp').hidden, nd: document.querySelectorAll('#map .fog-nodata').length, label: document.querySelector('#tile-humans .tile-label').textContent,
+    btn: document.getElementById('btn-fog').getAttribute('aria-pressed') }));
+  await dm.click('#ec-reveal-map');
+  await sleep(200);
+  const c = await dm.evaluate(() => ({ pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), fog: window.ZedDebug.fog,
+    btn: document.getElementById('btn-fog').getAttribute('aria-pressed') }));
+  check('[fog] U6-6: "Show the true map" switches the map to the truth and back',
+    a.map && a.pressed === 'false' && b.pressed === 'true' && !b.fog.active && b.fog.on && !b.stamp && b.nd === 0 && nd0 > 0 && b.label === 'Humans left' && c.pressed === 'false' && c.fog.active,
+    `before ${nd0} no data; pressed ${JSON.stringify(b)}; again ${JSON.stringify(c)}`);
+  // While the true map shows, "Fog of war" reads not pressed, and one press of it returns to the official view
+  await dm.click('#ec-reveal-map');
+  await sleep(200);
+  await dm.click('#btn-fog');
+  await sleep(200);
+  const tp = await dm.evaluate(() => ({ pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), fog: window.ZedDebug.fog,
+    btn: document.getElementById('btn-fog').getAttribute('aria-pressed'), stamp: !document.getElementById('fog-stamp').hidden }));
+  check('[fog] U6-6: while the true map shows, "Fog of war" reads not pressed; one press of it shows the official figures again, fog still on',
+    b.btn === 'false' && c.btn === 'true' && tp.btn === 'true' && tp.pressed === 'false' && tp.fog.on && tp.fog.active && !tp.fog.trueMap && tp.stamp,
+    `true map ${b.btn}; back ${c.btn}; after a press ${JSON.stringify(tp)}`);
+  // Replay resets it
+  await dm.evaluate(() => document.getElementById('ec-reveal-map').click());
+  await dm.click('#ec-replay');
+  await sleep(300);
+  const rp = await dm.evaluate(() => window.ZedDebug.fog);
+  check('[fog] U6-6: Replay resets "Show the true map" and starts a run in fog', rp.active && !rp.trueMap && rp.everOn, JSON.stringify(rp));
+  reportLog(dm);
+  await dm.close();
+  // The contained end (Iceland), in reduced motion: the reveal, and no fade.
+  const ic = await openPage(ctx, 'fog-reveal-contained', { view: VIEW.desktop, fog: true, reduced: true, hash: '#' + ICELAND });
+  await ic.evaluate(() => window.ZedDebug.runToEnd());
+  await sleep(500);
+  const d = await revealState(ic);
+  check('[fog] U6-6: a contained end: the reveal equals obs.reveal(); under reduced motion the truth areas appear at once',
+    d.type === 'contained' && d.shown && JSON.stringify(d.got) === JSON.stringify(d.want) && d.areas && d.anim === 'none',
+    `${d.type}: ${d.got.join(' | ')}; animation ${d.anim}`);
+  reportLog(ic);
+  await ic.close();
+  // Fog on, then off before the end: the reveal still shows (without "Show the true map"); fog never on: none.
+  const of = await openPage(ctx, 'fog-reveal-onoff', { view: VIEW.desktop, fog: true, hash: '#' + ICELAND });
+  await of.evaluate(() => { window.ZedDebug.runTo(20); window.ZedDebug.setFog(false); window.ZedDebug.runToEnd(); });
+  await sleep(400);
+  const e = await revealState(of);
+  reportLog(of);
+  await of.close();
+  const nv = await openPage(ctx, 'fog-reveal-never', { view: VIEW.desktop, fog: false, hash: '#' + ICELAND });
+  await nv.evaluate(() => window.ZedDebug.runToEnd());
+  await sleep(400);
+  const f = await revealState(nv);
+  check('[fog] U6-6: fog on and then off before the end still reveals (without "Show the true map"); a run with fog never on reveals nothing',
+    e.shown && !e.map && JSON.stringify(e.got) === JSON.stringify(e.want) && !f.shown && f.got.length === 0, `on-off: ${e.shown}, map button ${e.map}; never: ${f.shown}`);
+  reportLog(nv);
+  await nv.close();
+}
+
+// U6-7: widths, the phone's 44 px toggle and bottom-sheet reveal, both themes (tokens resolved, canvas recoloured).
+async function fogLayoutChecks(ctx) {
+  const views = [['1440', VIEW.desktop], ['390', VIEW.phone], ['375', { width: 375, height: 760, deviceScaleFactor: 1, isMobile: true, hasTouch: true }],
+    ['320', { width: 320, height: 700, deviceScaleFactor: 1, isMobile: true, hasTouch: true }]];
+  const bad = [];
+  for (const [w, view] of views) {
+    const p = await openPage(ctx, `fog-${w}`, { view, fog: true });
+    await p.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(90); });
+    await p.evaluate(() => { const i = document.getElementById('country-search'); i.value = 'Brazil'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await sleep(500);
+    const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, bh: document.getElementById('btn-fog').getBoundingClientRect().height,
+      stamp: !document.getElementById('fog-stamp').hidden }));
+    if (m.sw > m.iw) bad.push(`${w}: scrollWidth ${m.sw}`);
+    if (+w < 700 && m.bh < 44) bad.push(`${w}: toggle ${m.bh} px`);
+    if (!m.stamp) bad.push(`${w}: no stamp`);
+    await p.evaluate(() => { const c = document.getElementById('cp-close'); if (!document.getElementById('country').hidden) c.click(); });
+    await p.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(500);
+    const e = await p.evaluate(() => {
+      const ec = document.getElementById('endcard'), rv = document.getElementById('ec-reveal');
+      return { pos: getComputedStyle(ec).position, inside: ec.contains(rv) && !rv.hidden, gaps: document.querySelectorAll('#ec-reveal-list > li.rv-gap').length,
+        sw: document.documentElement.scrollWidth, iw: innerWidth };
+    });
+    if (e.sw > e.iw) bad.push(`${w} end: scrollWidth ${e.sw}`);
+    if (+w < 700 && (e.pos !== 'fixed' || !e.inside || e.gaps > 3)) bad.push(`${w}: reveal ${JSON.stringify(e)}`);
+    if (+w >= 700 && !e.inside) bad.push(`${w}: no reveal`);
+    if (w === '390' || w === '1440') await shot(p, `fog-end-${w}`);
+    reportLog(p);
+    await p.close();
+  }
+  check('[fog] U6-7: fog on at 1,440, 390, 375 and 320 px: no horizontal scroll, the toggle ≥ 44 px on phones, the reveal in the phone\'s bottom sheet (top 3 gaps)',
+    bad.length === 0, bad.join('; ') || 'ok');
+  const t = await openPage(ctx, 'fog-theme', { view: VIEW.desktop, fog: true });
+  await t.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(90); });
+  await sleep(500);   // the map's fills ease in over 0.3 s
+  const tokens = () => t.evaluate(() => {
+    const cs = getComputedStyle(document.documentElement), g = (n) => cs.getPropertyValue('--' + n).trim();
+    const nd = document.querySelector('#map path.fog-nodata'), off = document.querySelector('#timeline-svg .line-off-humans');
+    return { nodata: g('nodata'), official: g('official'), stamp: g('fog-stamp'), fill: nd ? getComputedStyle(nd).fill : '', line: off ? getComputedStyle(off).stroke : '',
+      stampColor: getComputedStyle(document.getElementById('fog-stamp')).color, zombie: window.ZedDebug.tokens().zombie, bg: getComputedStyle(document.body).backgroundColor };
+  });
+  const light = await tokens();
+  await t.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  await sleep(400);
+  const dark = await tokens();
+  const hex = (h) => { const m = /^#([0-9a-f]{6})$/i.exec(h); return m ? `rgb(${parseInt(m[1].slice(0, 2), 16)}, ${parseInt(m[1].slice(2, 4), 16)}, ${parseInt(m[1].slice(4), 16)})` : h; };
+  const ok = (x) => x.nodata && x.official && x.stamp && x.fill === hex(x.nodata) && x.line === hex(x.official) && x.stampColor === hex(x.stamp);
+  check('[fog] U6-7: light and dark: --nodata, --official and --fog-stamp resolve and paint the no-data fill, the official line and the stamp; the canvas recolours',
+    ok(light) && ok(dark) && light.nodata !== dark.nodata && light.official !== dark.official && light.stamp !== dark.stamp && light.zombie !== dark.zombie && dark.bg === 'rgb(10, 16, 20)',
+    `light ${JSON.stringify(light)}; dark ${JSON.stringify(dark)}`);
+  await shot(t, 'fog-dark-90');
+  reportLog(t);
+  await t.close();
+}
+
+// U6-8: the guide's fog sub-section (captured by its selector only) and section 9's line; one frame per vsync with fog on
+// at speed 3, and toggling makes no long task.
+async function fogGuideAndPerfChecks(ctx) {
+  const p = await openPage(ctx, 'fog-guide', { view: VIEW.desktop, fog: true });
+  await p.evaluate(() => window.ZedDebug.pause());
+  await p.click('#btn-guide');
+  await sleep(300);
+  const g = await p.evaluate(() => {
+    const sec = document.getElementById('g-official'), ZO = window.ZOfficial, Z = window.ZSim, w = Z.createWorld(window.ZDATA);
+    if (!sec) return { missing: true };
+    const inh = [];
+    for (let i = 0; i < w.n; i++) if (w.inhabited[i]) inh.push(i);
+    const mdn = (a) => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+    const cs = inh.map((i) => ZO.caseShare(w, i, Z.DEFAULT_PARAMS));
+    const DV = { obsLagTypical: mdn(inh.map((i) => ZO.lagOf(w, i).cases)), obsCaseTypical: mdn(cs), obsCaseBest: Math.max(...cs), obsCaseWorst: Math.min(...cs),
+      obsDeathTypical: mdn(inh.map((i) => ZO.deathShare(w, i))) };
+    const num = (x) => { x = +(+x).toPrecision(10); return Math.abs(x) >= 1000 ? x.toLocaleString('en-US', { maximumFractionDigits: 6 }) : String(x); };
+    const fmt = (v, f) => (typeof v !== 'number' || !isFinite(v) ? 'MISSING' : f === 'pct' ? num(v * 100) + '%' : f === 'pctr' ? Math.round(v * 100) + '%' : f === 'days' ? String(Math.round(v)) : num(v));
+    const bad = [], srcs = new Set();
+    const spans = [...sec.querySelectorAll('.gv')];
+    for (const el of spans) {
+      const src = el.getAttribute('data-src'), f = el.getAttribute('data-fmt'), p2 = src.split('.');
+      srcs.add(p2[0] === 'OFFICIAL' ? p2[1] : src);
+      const v = p2[0] === 'OFFICIAL' ? ZO.CONSTANTS[p2[1]] : p2[0] === 'derived' ? DV[p2[1]] : undefined;
+      if (el.textContent !== fmt(v, f)) bad.push(`${src}: "${el.textContent}" ≠ "${fmt(v, f)}"`);
+    }
+    const text = sec.textContent.replace(/\s+/g, ' ');
+    const unreal = [...document.querySelectorAll('#g-unreal li')].map((li) => li.textContent);
+    const rulesNext = sec.previousElementSibling && sec.previousElementSibling.querySelector('h4') ? sec.previousElementSibling.querySelector('h4').textContent : '';
+    return { n: spans.length, bad, consts: ['CADENCE', 'LAG_MIN', 'LAG_MAX', 'LAG_DEATH', 'A_LO', 'A_HI', 'A_CAP', 'STEALTH_K', 'SURV_POW', 'D_LO', 'D_HI', 'RAMP0_C', 'RAMP0_D', 'RAMP_DAYS', 'NOISE'].filter((k) => !srcs.has(k)),
+      derived: Object.keys(DV).filter((k) => !srcs.has('derived.' + k)), title: (sec.querySelector('h4') || {}).textContent, after: rulesNext,
+      surv: /Raising surveillance raises the reported figures too/.test(text), ev: sec.querySelectorAll('.g-list:last-of-type li').length,
+      newLine: unreal.includes('Governments act on the true state, not on their own figures; fog of war changes only what you see.'),
+      oldLine: unreal.some((t) => /Official figures are not modelled/.test(t)) };
+  });
+  await p.keyboard.press('Escape');
+  check('[fog] U6-8: the guide\'s "Official figures (fog of war)" follows "Noticing, telling and covering up"; its numbers (.gv) equal ZOfficial\'s constants and helpers; the surveillance line; section 9\'s new line',
+    !g.missing && g.title === 'Official figures (fog of war)' && g.after === 'Noticing, telling and covering up' && g.bad.length === 0 && g.consts.length === 0 && g.derived.length === 0 &&
+    g.surv && g.ev >= 5 && g.newLine && !g.oldLine, g.missing ? 'no #g-official' : `${g.n} spans; ${g.bad.concat(g.consts.map((k) => 'missing ' + k), g.derived.map((k) => 'missing ' + k)).slice(0, 4).join('; ') || 'all equal'}; ${g.ev} evidence lines`);
+  reportLog(p);
+  await p.close();
+  const pf = await openPage(ctx, 'fog-perf', { view: VIEW.desktop, instrument: true, fog: true });
+  await pf.evaluate(() => { window.location.hash = window.ZSim.encode({ patientZero: '076', seed: 7, params: Object.assign({}, window.ZSim.DEFAULT_PARAMS, window.ZSim.PRESETS.lurker.params) }); });
+  await waitFor(pf, () => window.ZSim.strainOf(window.ZedDebug.sim.params) === 'lurker' && !document.body.classList.contains('is-demo'));
+  await pf.evaluate(() => { window.ZedDebug.setSpeed(3); window.ZedDebug.play(); });
+  await sleep(8000);
+  await pf.evaluate(() => { window.__frames = 0; window.__vsync = 0; window.__long = []; });
+  await sleep(2000);
+  const r = await pf.evaluate(() => ({ f: window.__frames, v: window.__vsync, day: window.ZedDebug.sim.day, fog: window.ZedDebug.fog.active, long: window.__long.slice() }));
+  const tg = await pf.evaluate(async () => {
+    window.__long = [];
+    const t = [];
+    for (let k = 0; k < 6; k++) {
+      const t0 = performance.now();
+      document.getElementById('btn-fog').click();
+      t.push(Math.round(performance.now() - t0));
+      await new Promise((res) => setTimeout(res, 250));
+    }
+    await new Promise((res) => setTimeout(res, 300));
+    return { t, long: window.__long.slice(), fog: window.ZedDebug.fog.active, day: window.ZedDebug.sim.day };
+  });
+  check('[fog] U6-8: fog on, Lurker at 3×: one frame() per vsync and no long task while playing; switching fog six times while playing makes no long task',
+    r.fog && r.v > 30 && r.f / r.v <= 1.05 && r.long.filter((x) => x > 50).length === 0 && tg.long.filter((x) => x > 50).length === 0 && tg.fog,
+    `${r.f} frame() calls / ${r.v} vsyncs by day ${r.day}, long [${r.long.join(', ')}]; toggles ${tg.t.join('/')} ms, long [${tg.long.join(', ')}]`);
+  // U-6's other two checks, with fog on: 10 futures while playing leave no long tasks; a hidden tab stops playback.
+  await pf.evaluate(() => { window.__long = []; });
+  await pf.click('#odds-run');
+  const ok = await waitFor(pf, () => /^In \d+ futures/.test(document.getElementById('odds-text').textContent), null, 30000);
+  const lt = await pf.evaluate(() => window.__long.slice());
+  const h = await pf.evaluate(async () => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    const d0 = window.ZedDebug.sim.day;
+    window.__frames = 0;
+    await new Promise((res) => setTimeout(res, 800));
+    return { calls: window.__frames, days: window.ZedDebug.sim.day - d0, fog: window.ZedDebug.fog.active };
+  });
+  check('[fog] U6-8: fog on: 10 futures while playing leave no long tasks from the batch, and a hidden tab stops playback',
+    ok && lt.filter((x) => x > 50).length <= 2 && h.calls === 0 && h.days === 0 && h.fog, `long tasks [${lt.join(', ')}]; hidden ${JSON.stringify(h)}`);
+  reportLog(pf);
+  await pf.close();
+}
+
+// U6-9: the leak scan. With the guide closed and fog on, on a Lurker before any announcement and on the demo (a Sprinter
+// with many collapses) at several days: every visible text, title, aria-label and aria-valuetext, and the tooltips of a
+// silent reached country and of an announced one, hold no true-only figure (one whose formatted string differs from
+// every official figure of that day). Strings under 3 characters are skipped and listed; days ("Day 12", "D12") are
+// dates, not figures, and are left out of the text first.
+async function leakScan(page, day) {
+  await page.evaluate((d) => window.ZedDebug.view(d), day);
+  await sleep(250);
+  const pick = await page.evaluate(() => {
+    const D = window.ZedDebug, s = D.sim, w = D.world, st = s.state, d = D.viewDay;
+    let silent = null, ann = null;
+    for (let i = 0; i < w.n; i++) {
+      if (!w.inhabited[i] || (w.point && w.point[i]) || i === w.indexOf('010')) continue;
+      const reached = st.firstDay[i] >= 0 && st.firstDay[i] <= d, a = st.announceDay[i] >= 0 && st.announceDay[i] <= d;
+      if (reached && !a && (!silent || +w.countries[i].pop > +w.countries[silent].pop)) silent = i;
+      if (a && (!ann || +w.countries[i].pop > +w.countries[ann].pop)) ann = i;
+    }
+    return { silent: silent == null ? null : w.countries[silent].key, ann: ann == null ? null : w.countries[ann].key };
+  });
+  const tips = [];
+  for (const k of [pick.silent, pick.ann]) {
+    if (!k) continue;
+    const pt = await page.evaluate((key) => window.ZedDebug.mapXY(key), k);
+    await page.mouse.move(pt.x, pt.y);
+    await waitFor(page, () => !document.getElementById('tooltip').hidden, null, 1500);
+    tips.push(await page.evaluate(() => document.getElementById('tooltip').innerText));
+  }
+  await page.mouse.move(5, 5);
+  const sel = pick.silent || pick.ann;
+  if (sel) {
+    await page.evaluate((k) => { const i = document.getElementById('country-search'); i.value = window.ZedDebug.world.countries[window.ZedDebug.world.indexOf(k)].name;
+      i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, sel);
+    await sleep(350);
+  }
+  const r = await page.evaluate((tipText, selKey) => {
+    const D = window.ZedDebug, Z = window.ZSim, s = D.sim, w = D.world, d = D.viewDay, H = s.history, h = s.hist, n = w.n;
+    const fmtTile = (x) => { x = Math.max(0, +x || 0); if (x < 999.5) return String(Math.round(x)); const U = ['', 'K', 'M', 'B', 'T']; let u = 0;
+      while (x >= 999.5 && u < 4) { x /= 1000; u++; } for (;;) { const t = x.toFixed(x >= 99.95 ? 0 : x >= 9.995 ? 1 : 2); if (+t < 1000 || u === 4) return t + U[u]; x /= 1000; u++; } };
+    const forms = (x) => [fmtTile(x), Z.fmtCount(Math.max(0, x)), Z.fmtPop(Math.max(0, x))];
+    // every official figure of the day, in the page's formats
+    const W = D.obs.world, v = D.obs.view(d), off = new Set();
+    for (const a of [W.cases, W.deaths, W.active, W.humans, W.reporting, W.noData, W.knownFallen, W.knownFallenRule]) for (const f of forms(a[d])) off.add(f);
+    for (let i = 0; i < n; i++) for (const a of [v.cases, v.deaths, v.active, v.humans]) for (const f of forms(a[i])) off.add(f);
+    let announced = 0;
+    for (let i = 0; i < n; i++) if (w.inhabited[i] && v.status[i] !== 0 && v.status[i] !== 6) announced++;
+    off.add(String(announced));
+    // the world's own numbers, the same in every run (countries, the map's countries, the world-falls threshold, small
+    // countries, airports, the run's length)
+    const rule = w.ruleCount > 0 ? w.ruleCount : w.inhabitedCount;
+    for (const x of [w.inhabitedCount, rule, Math.ceil(window.ZSim.CONSTANTS.WORLD_FELL_COUNTRIES * rule), w.inhabitedCount - rule, w.airports.length, 365, 730]) off.add(String(x));
+    // the true-only figures
+    const truth = [];
+    const add = (label, x, plain) => { for (const f of plain ? [String(Math.round(x))] : forms(x)) if (!off.has(f)) truth.push([label, f]); };
+    add('world humans', H.humans[d]); add('world zombies', H.zombies[d]); add('world dead', H.dead[d]);
+    add('reached', H.reached[d], true); add('detected', H.detected[d], true);
+    const si = selKey ? w.indexOf(selKey) : -1;
+    if (si >= 0 && h) {
+      const k = d * n + si;
+      add('selected humans', h.S[k] + h.E[k] + h.R[k]); add('selected zombies', h.Z[k]); add('selected dead', h.D[k]); add('selected bitten', h.E[k]);
+    }
+    // the page's text: visible text nodes, titles, aria-labels and aria-valuetexts (the guide closed), and the tooltips
+    const parts = [tipText];
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+      const el = t.parentElement;
+      if (!el || el.closest('script, style, [hidden]') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+      parts.push(t.textContent);
+    }
+    for (const el of document.querySelectorAll('[title], [aria-label], [aria-valuetext]')) {
+      if (el.closest('#guide')) continue;
+      for (const a of ['title', 'aria-label', 'aria-valuetext']) if (el.hasAttribute(a)) parts.push(el.getAttribute(a));
+    }
+    const text = parts.join(' \n ').replace(/\b(Day|day|D)\s?\d+/g, ' ');
+    const skipped = [], leaks = [];
+    for (const [label, f] of truth) {
+      if (f.length < 3) { skipped.push(`${label} ${f}`); continue; }
+      const re = new RegExp(`(^|[^0-9.,])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^0-9.,%KMBT])`);
+      if (re.test(text)) leaks.push(`${label} "${f}"`);
+    }
+    return { day: d, truth: truth.length, skipped, leaks, guide: D.guideOpen };
+  }, tips.join(' \n '), sel);
+  await page.evaluate(() => { const c = document.getElementById('cp-close'); if (!document.getElementById('country').hidden) c.click(); });
+  return Object.assign(r, { pick });
+}
+async function fogLeakChecks(ctx) {
+  const lu = await openPage(ctx, 'fog-leak-lurker', { view: VIEW.desktop, fog: true });
+  const code = await scenarioCode(lu, '076', 'lurker', 5);
+  await loadCode(lu, code);
+  const first = await firstReportDay(lu, code);
+  await lu.evaluate((t) => window.ZedDebug.runTo(Math.max(1, t - 1)), first);
+  const res = [];
+  for (const d of [Math.max(1, first - 1), Math.max(1, Math.floor((first - 1) / 2))]) res.push(Object.assign(await leakScan(lu, d), { page: 'Lurker' }));
+  await lu.evaluate(() => window.ZedDebug.runTo(70));
+  res.push(Object.assign(await leakScan(lu, 70), { page: 'Lurker' }));
+  reportLog(lu);
+  await lu.close();
+  const dm = await openPage(ctx, 'fog-leak-demo', { view: VIEW.desktop, fog: true });
+  await dm.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(100); });
+  for (const d of [40, 70, 100]) res.push(Object.assign(await leakScan(dm, d), { page: 'demo' }));
+  reportLog(dm);
+  await dm.close();
+  const leaks = res.flatMap((x) => x.leaks.map((l) => `${x.page} day ${x.day}: ${l}`));
+  const skipped = [...new Set(res.flatMap((x) => x.skipped))];
+  check('[fog] U6-9: leak scan (guide closed): no true-only figure in the visible text, titles, aria-labels, aria-valuetexts or tooltips, on a Lurker before any announcement and on the demo with many collapses',
+    leaks.length === 0 && res.every((x) => !x.guide && x.truth >= 3) && res.slice(0, 2).every((x) => !!x.pick.silent),
+    (leaks.slice(0, 4).join('; ') || `${res.length} scans, ${res.reduce((a, x) => a + x.truth, 0)} true-only figures`) + `; skipped under 3 characters: ${skipped.join(', ') || 'none'}`);
+}
+
+// U6-10: an observer that throws. Its wrapper throws from sample() on day 10; a fog-off run to day 60 is then the same as an
+// uninjected one in every pre-existing surface; playback goes on, nothing is uncaught, the fog controls are disabled with
+// their title, and a fog-on run falls back to the truth.
+async function injectFault(page) {
+  await page.evaluate(() => {
+    const real = window.ZOfficial;
+    window.ZOfficial = Object.assign({}, real, {
+      observe(sim) {
+        const o = real.observe(sim);
+        return new Proxy(o, { get(t, k) {
+          if (k === 'sample') return function () { if (t.sim.day >= 10) throw new Error('injected observer fault (U6-10)'); return t.sample(); };
+          const v = Reflect.get(t, k, t);
+          return typeof v === 'function' ? v.bind(t) : v;
+        } });
+      },
+    });
+  });
+}
+const pageSurfaces = (page) => page.evaluate(async () => ({
+  sha: await window.__simSha(window.ZedDebug.sim), code: document.getElementById('code-input').value,
+  map: [...document.querySelectorAll('#map path.country, #map circle.country.point, #map g.pt')].map((e) => e.getAttribute('class')).join(';'),
+  tiles: [...document.querySelectorAll('#tiles .tile-label, #tiles .tile-value, #tiles .tile-sub')].map((e) => e.textContent).join('|'),
+  feed: document.getElementById('feed').textContent, headline: document.getElementById('headline').textContent,
+}));
+async function fogFaultChecks(ctx) {
+  const go = async (label, fog, inject) => {
+    const p = await openPage(ctx, label, { view: VIEW.desktop, fog });
+    await installFogHelpers(p);
+    await p.evaluate(() => window.ZedDebug.pause());
+    if (inject) await injectFault(p);
+    const code = await scenarioCode(p, '076', 'sprinter', 3);
+    await loadCode(p, code);
+    const at = {};
+    for (const d of [30, 60]) { await p.evaluate((x) => window.ZedDebug.runTo(x), d); await sleep(150); at[d] = await pageSurfaces(p); }
+    return { p, at };
+  };
+  const A = await go('fog-fault-ref', false, false), B = await go('fog-fault-off', false, true);
+  const same = [30, 60].every((d) => ['sha', 'code', 'map', 'tiles', 'feed', 'headline'].every((k) => A.at[d][k] === B.at[d][k]));
+  const diff = [30, 60].flatMap((d) => ['sha', 'code', 'map', 'tiles', 'feed', 'headline'].filter((k) => A.at[d][k] !== B.at[d][k]).map((k) => `day ${d} ${k}`));
+  const ctl = await B.p.evaluate(() => ({ fog: window.ZedDebug.fog, btn: document.getElementById('btn-fog').disabled, box: document.getElementById('setup-fog').disabled,
+    title: document.getElementById('btn-fog').title, boxTitle: document.getElementById('setup-fog').title }));
+  // playback goes on after the fault
+  const d0 = await B.p.evaluate(() => { window.ZedDebug.setSpeed(3); window.ZedDebug.play(); return window.ZedDebug.sim.day; });
+  await sleep(1500);
+  const d1 = await B.p.evaluate(() => { window.ZedDebug.pause(); return window.ZedDebug.sim.day; });
+  for (const x of [A, B]) await x.p.evaluate(() => window.ZedDebug.runToEnd());
+  await sleep(400);
+  const endA = await A.p.evaluate(() => document.getElementById('endcard').textContent), endB = await B.p.evaluate(() => document.getElementById('endcard').textContent);
+  const errs = B.p._log.errors;
+  check('[fog] U6-10: an observer that throws on day 10 changes nothing a fog-off visitor sees (history, code, map, tiles, feed, headline at days 30 and 60, the end card)',
+    same && endA === endB && endA.length > 0, diff.join(', ') || `same; end card ${endA === endB ? 'same' : 'differs'}`);
+  check('[fog] U6-10: after the fault playback goes on, nothing is uncaught (one console.error), and the fog controls are disabled with their title',
+    ctl.fog.failed && !ctl.fog.active && ctl.btn && ctl.box && ctl.title === 'Fog of war is unavailable for this run' && ctl.boxTitle === ctl.title &&
+    d1 > d0 && errs.length === 1 && /official figures failed/.test(errs[0]) && !errs.some((e) => /^pageerror/.test(e)),
+    `${JSON.stringify(ctl)}; day ${d0} -> ${d1}; errors ${errs.join(' | ').slice(0, 200)}`);
+  reportLog(A.p);
+  await A.p.close(); await B.p.close();
+  const C = await go('fog-fault-on', true, true);
+  const f = await C.p.evaluate(() => ({ fog: window.ZedDebug.fog, stamp: !document.getElementById('fog-stamp').hidden, nd: document.querySelectorAll('#map .fog-nodata').length,
+    label: document.querySelector('#tile-humans .tile-label').textContent, pressed: document.getElementById('btn-fog').getAttribute('aria-pressed'),
+    live: document.getElementById('live').textContent }));
+  check('[fog] U6-10: with fog on, the run falls back to the truth at the fault (the map, tiles and panels as with fog off)',
+    !f.fog.active && f.fog.failed && !f.stamp && f.nd === 0 && f.label === 'Humans left' && f.pressed === 'false' && C.at[60].map === A.at[60].map && C.at[60].tiles === A.at[60].tiles,
+    `${JSON.stringify(f)}; map ${C.at[60].map === A.at[60].map ? 'as with fog off' : 'differs'}`);
+  await C.p.close();
+}
+
+async function fogMain(browser) {
+  const ctx = await browser.createBrowserContext();
+  try {
+    await attempt('[fog] U6-1 toggle', () => fogToggleChecks(ctx));
+    await attempt('[fog] U6-2 fog off and L5', () => fogOffChecks(ctx));
+    await attempt('[fog] U6-3/4/5 map, surfaces and dispatches', () => fogMapChecks(ctx));
+    await attempt('[fog] U6-6 reveal', () => fogRevealChecks(ctx));
+    await attempt('[fog] U6-7 layout and themes', () => fogLayoutChecks(ctx));
+    await attempt('[fog] U6-8 guide and frames', () => fogGuideAndPerfChecks(ctx));
+    await attempt('[fog] U6-9 leak scan', () => fogLeakChecks(ctx));
+    await attempt('[fog] U6-10 observer fault', () => fogFaultChecks(ctx));
+  } finally {
+    await ctx.close();
+  }
+}
+
 // ---------------------------------------------------------------- package 5: paired futures (SPEC §7.7)
 // The v6 page: build({root, outFile}) on a scratch copy of what the build reads (src/* and the scores file), outside the
 // repository, with tools/baseline-v6/sim.js as src/sim.js and the ZDATA built from the repository's data (its hash
@@ -1514,7 +2324,7 @@ async function buildV6Page() {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-smoke-v6-'));
   try {
     await mkdir(path.join(dir, 'src'), { recursive: true });
-    for (const f of ['index.html', 'styles.css', 'app.js']) await copyFile(path.join(ROOT, 'src', f), path.join(dir, 'src', f));
+    for (const f of ['index.html', 'styles.css', 'official.js', 'app.js']) await copyFile(path.join(ROOT, 'src', f), path.join(dir, 'src', f));
     await copyFile(path.join(ROOT, 'tools', 'baseline-v6', 'sim.js'), path.join(dir, 'src', 'sim.js'));
     try {
       await mkdir(path.dirname(path.join(dir, REALISM_FILE)), { recursive: true });
@@ -1654,6 +2464,7 @@ async function main() {
     args: ['--no-first-run', '--no-default-browser-check', '--hide-scrollbars'],
   });
   try {
+    if (opt.fogOnly) { await fogMain(browser); return; }
     // Desktop light: demo, fonts, overflow, screenshots, interactions, end card.
     const desk = await openPage(browser, 'desktop', { view: VIEW.desktop });
     await demoChecks(desk);
@@ -2146,8 +2957,14 @@ async function main() {
     });
     reportLog(sp);
     await sp.close();
+
+    // Package 6: fog of war (U6-1 … U6-10), last and in a browser context of its own.
+    await fogMain(browser);
   } finally {
     await browser.close();
+    const fails = results.filter((x) => !x.ok);
+    if (opt.fogOnly) console.log(`\n${results.length - fails.length}/${results.length} checks passed${fails.length ? '; FAILED: ' + fails.map((f) => f.name).join('; ') : ''}`);
+    if (opt.fogOnly) process.exit(fails.length ? 1 : 0);
   }
 
   const fails = results.filter((x) => !x.ok);

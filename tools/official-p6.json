@@ -1,0 +1,934 @@
+{
+ "harness": "zed-atlas-realism",
+ "version": 4,
+ "engine": {
+  "sim": "src/sim.js",
+  "zdata": "tools/zdata.mjs buildZData()",
+  "zsimVersion": "4",
+  "zdataVersion": 5,
+  "simSha256": "31d82f467c11d941d1aa8cdcf5ec7c3b3c5daf37a251526c12e45c3c092daee6",
+  "zdataSha256": "e125cde47956b35befbedef5c6ef5687c80eab0775096a0f3f543d4265ce4147",
+  "zdataHash": "tools/zdata.mjs zdataHash",
+  "countries": 204,
+  "airEdges": 23861,
+  "landEdges": 656,
+  "seaEdges": 82,
+  "zdataKB": 362.9,
+  "zdataAirKB": 0,
+  "constants": 90,
+  "features": {
+   "runOn": true,
+   "hiders": true,
+   "volumes": true,
+   "flows": true,
+   "cordons": true,
+   "behaviour": true,
+   "announce": true,
+   "sea": true,
+   "point": true,
+   "hooks": true,
+   "regions": true,
+   "regionsHook": true,
+   "intl": true
+  }
+ },
+ "references": {
+  "bts": {
+   "file": "data/reference/bts-border-crossings.json",
+   "ratio2024": 3.9409
+  },
+  "heldOut": null
+ },
+ "options": {
+  "seeds": 40,
+  "only": ["official"],
+  "heldout": false
+ },
+ "instrumentOrigins": [],
+ "warnings": [],
+ "runtimeMs": 14712,
+ "timings": {
+  "official": 14630
+ },
+ "rows": [
+  {
+   "id": "official.ascertainment",
+   "metric": "official",
+   "label": "World reported / true cases (Σcases / ΣV) on days 30 · 60 · 120 · at the outcome, median [IQR] of 30 runs per strain (§7 set, 6 seeds per patient zero); benchmark COVID-19: about 1.9% (Q3 2020) → about 9.5% (Q3 2021)",
+   "value": 0.1851,
+   "display": "Shambler 4.55% [1.46%–8.86%] · 10.1% [5.32%–30%] (n=29) · 20.9% [12.7%–41.8%] (n=29) · 18.5% [15.3%–18.8%]; Sprinter 0.78% [0.16%–5.76%] · 6.63% [5.08%–8.32%] · 14.1% [13.3%–15.4%] (n=15) · 13% [12.6%–14.8%]; Lurker 0% [0%–0.11%] · 4.2% [1.75%–12%] · 10.9% [7.29%–18.7%] · 10.9% [10.7%–10.9%]; Revenant 5.97% [3.38%–8.94%] · 8.28% [4.92%–27.1%] · 13.2% [10.1%–41.3%] · 14.3% [14%–15%]",
+   "target": "report only",
+   "status": null
+  },
+  {
+   "id": "official.caseGap",
+   "metric": "official",
+   "label": "True / reported cases at the outcome (ΣV / Σcases over countries with V ≥ 100) by healthIndex tercile, low · mid · high, median of runs; benchmark COVID-19 Q3 2021: high-income Americas 1.8, African region 176.7; Ebola 1.5–2.5",
+   "value": 8.6121,
+   "display": "Shambler 8.61 · 3.85 · 2.50; Sprinter 43.8 · 7.84 · 4.50; Lurker 19.4 · 6.20 · 4.45; Revenant 24.2 · 5.40 · 2.90",
+   "target": "report only",
+   "status": null
+  },
+  {
+   "id": "official.deathGap",
+   "metric": "official",
+   "label": "True / reported dead at the outcome (ΣDt / Σdeaths): all countries (standing countries: announced, never down, not fallen; diagnostic) · by govIndex tercile, low · mid · high, median of runs; benchmark COVID-19, all countries: 2.74 (WHO), 3.07 (IHME); India about 10",
+   "value": 3.0876,
+   "display": "Shambler 3.09 (standing 2.78) · 4.26 · 2.32 · 1.39; Sprinter 6.10 (standing 2.91) · 43.0 · 5.88 · 3.58; Lurker 3.09 (standing 2.26) · 6.32 · 2.07 · 1.54; Revenant 3.44 (standing 2.14) · 10.8 · 2.59 · 1.73",
+   "target": "report only",
+   "status": null
+  },
+  {
+   "id": "official.lag",
+   "metric": "official",
+   "label": "Days from a country's first true case to its first report by govIndex tercile, low · mid · high (median over the reached countries that reported by the outcome) · days the reported world-active peak trails the true one (median of runs); benchmark outbreak start to public communication: 32 days (1996–2014)",
+   "value": 25,
+   "display": "Shambler 25 · 14 · 9 d · peak +7 d; Sprinter 7 · 0 · 0 d · peak +14 d; Lurker 46 · 42 · 39 d · peak +34 d; Revenant 26 · 18 · 14 d · peak +5.5 d",
+   "target": "report only",
+   "status": null
+  },
+  {
+   "id": "official.noData",
+   "metric": "official",
+   "label": "Reached countries with no current figures on the day of the true world zombie peak: silent, down or frozen after a fall (of them silent), median of runs",
+   "value": 0.1105,
+   "display": "Shambler 11.1% (silent 4.23%); Sprinter 51% (silent 1.9%); Lurker 20% (silent 1.03%); Revenant 50.6% (silent 0.52%)",
+   "target": "report only",
+   "status": null
+  },
+  {
+   "id": "official.coverup",
+   "metric": "official",
+   "label": "Cover-ups per run, announceDay > detectDay (of them a planned delay ≥ 21 days), median · median true victims at the announcement against the first report; benchmark Beijing SARS 2003: 37 shown against 339",
+   "value": 82.5,
+   "display": "Shambler 82.5 (2.5) · 52 vs 4; Sprinter 62.5 (3.5) · 968 vs 61; Lurker 151 (5.5) · 127 vs 5; Revenant 116 (4) · 56 vs 4",
+   "target": "report only",
+   "status": null
+  },
+  {
+   "id": "official.invariants",
+   "metric": "official",
+   "label": "Invariant violations I1–I5 and I7 over every run (data plumbing, expected 0; the unit tests enforce it)",
+   "value": 0,
+   "display": "0 in 75,943,435 checks over 120 runs (I1 0 · I2 0 · I3 0 · I4 0 · I5 0 · I7 0)",
+   "target": "report only",
+   "status": null,
+   "violations": {
+    "I1": 0,
+    "I2": 0,
+    "I3": 0,
+    "I4": 0,
+    "I5": 0,
+    "I7": 0
+   },
+   "checked": {
+    "I1": 16931298,
+    "I2": 2280147,
+    "I3": 8312720,
+    "I4": 2039812,
+    "I5": 5092122,
+    "I7": 41287336
+   },
+   "examples": []
+  }
+ ],
+ "metrics": {
+  "official": {
+   "seedsPer": 6,
+   "patientZeros": ["076","356","566","276","392"],
+   "presets": {
+    "shambler": {
+     "runs": 30,
+     "outcomes": {
+      "survived": 23,
+      "contained": 7
+     },
+     "outcomeDay": {
+      "median": 730,
+      "q1": 730,
+      "q3": 730,
+      "n": 30
+     },
+     "reports": 201840,
+     "ascertainment": {
+      "d30": {
+       "median": 0.0455,
+       "q1": 0.0146,
+       "q3": 0.0886,
+       "n": 30
+      },
+      "d60": {
+       "median": 0.1005,
+       "q1": 0.0532,
+       "q3": 0.2998,
+       "n": 29
+      },
+      "d120": {
+       "median": 0.209,
+       "q1": 0.1272,
+       "q3": 0.4175,
+       "n": 29
+      },
+      "outcome": {
+       "median": 0.1851,
+       "q1": 0.1534,
+       "q3": 0.1882,
+       "n": 30
+      }
+     },
+     "caseGap": {
+      "low": {
+       "median": 8.6121,
+       "q1": 8.4885,
+       "q3": 8.7702,
+       "n": 23
+      },
+      "mid": {
+       "median": 3.8456,
+       "q1": 3.7023,
+       "q3": 4.6276,
+       "n": 23
+      },
+      "high": {
+       "median": 2.4978,
+       "q1": 2.3813,
+       "q3": 2.5508,
+       "n": 29
+      }
+     },
+     "deathGap": {
+      "world": {
+       "median": 3.0876,
+       "q1": 2.9685,
+       "q3": 3.553,
+       "n": 30
+      },
+      "standing": {
+       "median": 2.7797,
+       "q1": 2.6771,
+       "q3": 2.9842,
+       "n": 29
+      },
+      "low": {
+       "median": 4.2633,
+       "q1": 4.2141,
+       "q3": 4.3523,
+       "n": 23
+      },
+      "mid": {
+       "median": 2.3201,
+       "q1": 2.1939,
+       "q3": 3.0154,
+       "n": 28
+      },
+      "high": {
+       "median": 1.3885,
+       "q1": 1.3567,
+       "q3": 1.4445,
+       "n": 29
+      }
+     },
+     "lag": {
+      "low": {
+       "median": 25,
+       "q1": 5,
+       "q3": 43,
+       "n": 1391
+      },
+      "mid": {
+       "median": 14,
+       "q1": 0,
+       "q3": 31,
+       "n": 1265
+      },
+      "high": {
+       "median": 9,
+       "q1": 0,
+       "q3": 26,
+       "n": 1348
+      },
+      "all": {
+       "median": 16,
+       "q1": 0,
+       "q3": 35,
+       "n": 4004
+      },
+      "censored": 122,
+      "peakTrail": {
+       "median": 7,
+       "q1": 0,
+       "q3": 22,
+       "n": 29
+      },
+      "peakTrailZombies": {
+       "median": 7,
+       "q1": 0,
+       "q3": 33,
+       "n": 29
+      }
+     },
+     "noData": {
+      "share": {
+       "median": 0.1105,
+       "q1": 0.0939,
+       "q3": 0.1287,
+       "n": 30
+      },
+      "silent": {
+       "median": 0.0423,
+       "q1": 0.0107,
+       "q3": 0.0631,
+       "n": 30
+      },
+      "peakDay": {
+       "median": 436.5,
+       "q1": 294.8,
+       "q3": 718,
+       "n": 30
+      }
+     },
+     "coverup": {
+      "perRun": {
+       "median": 82.5,
+       "q1": 33.8,
+       "q3": 91,
+       "n": 30
+      },
+      "planned": {
+       "median": 2.5,
+       "q1": 0,
+       "q3": 5.8,
+       "n": 30
+      },
+      "countries": 1894,
+      "victims": {
+       "median": 52,
+       "q1": 21,
+       "q3": 129,
+       "n": 1894
+      },
+      "firstReport": {
+       "median": 4,
+       "q1": 1,
+       "q3": 7,
+       "n": 1894
+      },
+      "shown": {
+       "median": 0.0749,
+       "q1": 0.0423,
+       "q3": 0.118,
+       "n": 1865
+      }
+     }
+    },
+    "sprinter": {
+     "runs": 30,
+     "outcomes": {
+      "fell": 30
+     },
+     "outcomeDay": {
+      "median": 119.5,
+      "q1": 116,
+      "q3": 125,
+      "n": 30
+     },
+     "reports": 40656,
+     "ascertainment": {
+      "d30": {
+       "median": 0.0078,
+       "q1": 0.0016,
+       "q3": 0.0576,
+       "n": 30
+      },
+      "d60": {
+       "median": 0.0663,
+       "q1": 0.0508,
+       "q3": 0.0832,
+       "n": 30
+      },
+      "d120": {
+       "median": 0.1414,
+       "q1": 0.1332,
+       "q3": 0.1536,
+       "n": 15
+      },
+      "outcome": {
+       "median": 0.1301,
+       "q1": 0.126,
+       "q3": 0.1478,
+       "n": 30
+      }
+     },
+     "caseGap": {
+      "low": {
+       "median": 43.8372,
+       "q1": 36.4891,
+       "q3": 56.0489,
+       "n": 30
+      },
+      "mid": {
+       "median": 7.8426,
+       "q1": 7.1442,
+       "q3": 8.8026,
+       "n": 30
+      },
+      "high": {
+       "median": 4.4996,
+       "q1": 4.1601,
+       "q3": 4.8848,
+       "n": 30
+      }
+     },
+     "deathGap": {
+      "world": {
+       "median": 6.0982,
+       "q1": 4.8551,
+       "q3": 6.7019,
+       "n": 30
+      },
+      "standing": {
+       "median": 2.9107,
+       "q1": 2.5388,
+       "q3": 3.333,
+       "n": 30
+      },
+      "low": {
+       "median": 43.0368,
+       "q1": 26.8261,
+       "q3": 53.0974,
+       "n": 30
+      },
+      "mid": {
+       "median": 5.883,
+       "q1": 5.2599,
+       "q3": 7.0496,
+       "n": 30
+      },
+      "high": {
+       "median": 3.5807,
+       "q1": 3.0045,
+       "q3": 4.1994,
+       "n": 30
+      }
+     },
+     "lag": {
+      "low": {
+       "median": 7,
+       "q1": 0,
+       "q3": 13,
+       "n": 2003
+      },
+      "mid": {
+       "median": 0,
+       "q1": 0,
+       "q3": 5,
+       "n": 1694
+      },
+      "high": {
+       "median": 0,
+       "q1": 0,
+       "q3": 5,
+       "n": 1873
+      },
+      "all": {
+       "median": 0,
+       "q1": 0,
+       "q3": 9,
+       "n": 5570
+      },
+      "censored": 23,
+      "peakTrail": {
+       "median": 14,
+       "q1": 11,
+       "q3": 20.8,
+       "n": 30
+      },
+      "peakTrailZombies": {
+       "median": 15.5,
+       "q1": 11,
+       "q3": 21.8,
+       "n": 30
+      }
+     },
+     "noData": {
+      "share": {
+       "median": 0.5097,
+       "q1": 0.4741,
+       "q3": 0.5416,
+       "n": 30
+      },
+      "silent": {
+       "median": 0.019,
+       "q1": 0.0108,
+       "q3": 0.0278,
+       "n": 30
+      },
+      "peakDay": {
+       "median": 97,
+       "q1": 92.8,
+       "q3": 103.8,
+       "n": 30
+      }
+     },
+     "coverup": {
+      "perRun": {
+       "median": 62.5,
+       "q1": 60.3,
+       "q3": 67.5,
+       "n": 30
+      },
+      "planned": {
+       "median": 3.5,
+       "q1": 2,
+       "q3": 4.8,
+       "n": 30
+      },
+      "countries": 1921,
+      "victims": {
+       "median": 968,
+       "q1": 285,
+       "q3": 3099,
+       "n": 1921
+      },
+      "firstReport": {
+       "median": 61,
+       "q1": 20,
+       "q3": 183,
+       "n": 1921
+      },
+      "shown": {
+       "median": 0.0655,
+       "q1": 0.0387,
+       "q3": 0.1134,
+       "n": 1920
+      }
+     }
+    },
+    "lurker": {
+     "runs": 30,
+     "outcomes": {
+      "survived": 30
+     },
+     "outcomeDay": {
+      "median": 730,
+      "q1": 730,
+      "q3": 730,
+      "n": 30
+     },
+     "reports": 345589,
+     "ascertainment": {
+      "d30": {
+       "median": 0,
+       "q1": 0,
+       "q3": 0.0011,
+       "n": 30
+      },
+      "d60": {
+       "median": 0.042,
+       "q1": 0.0175,
+       "q3": 0.1199,
+       "n": 30
+      },
+      "d120": {
+       "median": 0.109,
+       "q1": 0.0729,
+       "q3": 0.1869,
+       "n": 30
+      },
+      "outcome": {
+       "median": 0.1086,
+       "q1": 0.1073,
+       "q3": 0.1093,
+       "n": 30
+      }
+     },
+     "caseGap": {
+      "low": {
+       "median": 19.3909,
+       "q1": 19.236,
+       "q3": 19.819,
+       "n": 30
+      },
+      "mid": {
+       "median": 6.2045,
+       "q1": 6.1566,
+       "q3": 6.227,
+       "n": 30
+      },
+      "high": {
+       "median": 4.4456,
+       "q1": 4.4193,
+       "q3": 4.4665,
+       "n": 30
+      }
+     },
+     "deathGap": {
+      "world": {
+       "median": 3.0911,
+       "q1": 3.0743,
+       "q3": 3.1723,
+       "n": 30
+      },
+      "standing": {
+       "median": 2.2584,
+       "q1": 2.2336,
+       "q3": 2.2855,
+       "n": 30
+      },
+      "low": {
+       "median": 6.3227,
+       "q1": 6.1828,
+       "q3": 6.4224,
+       "n": 30
+      },
+      "mid": {
+       "median": 2.0672,
+       "q1": 2.0448,
+       "q3": 2.0896,
+       "n": 30
+      },
+      "high": {
+       "median": 1.5439,
+       "q1": 1.5318,
+       "q3": 1.5598,
+       "n": 30
+      }
+     },
+     "lag": {
+      "low": {
+       "median": 46,
+       "q1": 33,
+       "q3": 61,
+       "n": 2100
+      },
+      "mid": {
+       "median": 42,
+       "q1": 28,
+       "q3": 62,
+       "n": 1893
+      },
+      "high": {
+       "median": 39,
+       "q1": 22,
+       "q3": 63,
+       "n": 1859
+      },
+      "all": {
+       "median": 43,
+       "q1": 28,
+       "q3": 62,
+       "n": 5852
+      },
+      "censored": 22,
+      "peakTrail": {
+       "median": 34,
+       "q1": 24.5,
+       "q3": 43.8,
+       "n": 30
+      },
+      "peakTrailZombies": {
+       "median": 29,
+       "q1": 13,
+       "q3": 39.8,
+       "n": 30
+      }
+     },
+     "noData": {
+      "share": {
+       "median": 0.2,
+       "q1": 0.1797,
+       "q3": 0.2103,
+       "n": 30
+      },
+      "silent": {
+       "median": 0.0103,
+       "q1": 0.0064,
+       "q3": 0.0205,
+       "n": 30
+      },
+      "peakDay": {
+       "median": 486,
+       "q1": 428.3,
+       "q3": 526,
+       "n": 30
+      }
+     },
+     "coverup": {
+      "perRun": {
+       "median": 151,
+       "q1": 146,
+       "q3": 157.8,
+       "n": 30
+      },
+      "planned": {
+       "median": 5.5,
+       "q1": 4,
+       "q3": 8.5,
+       "n": 30
+      },
+      "countries": 4555,
+      "victims": {
+       "median": 127,
+       "q1": 53,
+       "q3": 291,
+       "n": 4555
+      },
+      "firstReport": {
+       "median": 5,
+       "q1": 2,
+       "q3": 12,
+       "n": 4555
+      },
+      "shown": {
+       "median": 0.0473,
+       "q1": 0.029,
+       "q3": 0.0713,
+       "n": 4538
+      }
+     }
+    },
+    "revenant": {
+     "runs": 30,
+     "outcomes": {
+      "fell": 25,
+      "contained": 5
+     },
+     "outcomeDay": {
+      "median": 510,
+      "q1": 451.8,
+      "q3": 532,
+      "n": 30
+     },
+     "reports": 153559,
+     "ascertainment": {
+      "d30": {
+       "median": 0.0597,
+       "q1": 0.0338,
+       "q3": 0.0894,
+       "n": 30
+      },
+      "d60": {
+       "median": 0.0828,
+       "q1": 0.0492,
+       "q3": 0.2707,
+       "n": 30
+      },
+      "d120": {
+       "median": 0.1316,
+       "q1": 0.1009,
+       "q3": 0.4129,
+       "n": 30
+      },
+      "outcome": {
+       "median": 0.1434,
+       "q1": 0.14,
+       "q3": 0.1503,
+       "n": 30
+      }
+     },
+     "caseGap": {
+      "low": {
+       "median": 24.2331,
+       "q1": 23.4177,
+       "q3": 24.7946,
+       "n": 25
+      },
+      "mid": {
+       "median": 5.3982,
+       "q1": 5.2638,
+       "q3": 5.5261,
+       "n": 25
+      },
+      "high": {
+       "median": 2.8995,
+       "q1": 2.8226,
+       "q3": 2.9977,
+       "n": 30
+      }
+     },
+     "deathGap": {
+      "world": {
+       "median": 3.4406,
+       "q1": 3.2579,
+       "q3": 3.5661,
+       "n": 30
+      },
+      "standing": {
+       "median": 2.137,
+       "q1": 2.0381,
+       "q3": 2.1862,
+       "n": 30
+      },
+      "low": {
+       "median": 10.8145,
+       "q1": 10.604,
+       "q3": 11.2704,
+       "n": 25
+      },
+      "mid": {
+       "median": 2.594,
+       "q1": 2.5283,
+       "q3": 2.7714,
+       "n": 28
+      },
+      "high": {
+       "median": 1.7289,
+       "q1": 1.6784,
+       "q3": 1.8035,
+       "n": 30
+      }
+     },
+     "lag": {
+      "low": {
+       "median": 26,
+       "q1": 14,
+       "q3": 38,
+       "n": 1740
+      },
+      "mid": {
+       "median": 18,
+       "q1": 1,
+       "q3": 30,
+       "n": 1532
+      },
+      "high": {
+       "median": 14,
+       "q1": 0,
+       "q3": 26,
+       "n": 1615
+      },
+      "all": {
+       "median": 20,
+       "q1": 5,
+       "q3": 33,
+       "n": 4887
+      },
+      "censored": 40,
+      "peakTrail": {
+       "median": 5.5,
+       "q1": -13.5,
+       "q3": 16.8,
+       "n": 30
+      },
+      "peakTrailZombies": {
+       "median": 1.5,
+       "q1": -18.2,
+       "q3": 14,
+       "n": 30
+      }
+     },
+     "noData": {
+      "share": {
+       "median": 0.5064,
+       "q1": 0.4817,
+       "q3": 0.5178,
+       "n": 30
+      },
+      "silent": {
+       "median": 0.0052,
+       "q1": 0.0051,
+       "q3": 0.0152,
+       "n": 30
+      },
+      "peakDay": {
+       "median": 453.5,
+       "q1": 399,
+       "q3": 508.3,
+       "n": 30
+      }
+     },
+     "coverup": {
+      "perRun": {
+       "median": 116,
+       "q1": 102.3,
+       "q3": 119,
+       "n": 30
+      },
+      "planned": {
+       "median": 4,
+       "q1": 3,
+       "q3": 7,
+       "n": 30
+      },
+      "countries": 2893,
+      "victims": {
+       "median": 56,
+       "q1": 21,
+       "q3": 133,
+       "n": 2893
+      },
+      "firstReport": {
+       "median": 4,
+       "q1": 1,
+       "q3": 8,
+       "n": 2893
+      },
+      "shown": {
+       "median": 0.0731,
+       "q1": 0.0424,
+       "q3": 0.1115,
+       "n": 2848
+      }
+     }
+    }
+   },
+   "presetOrder": ["shambler","sprinter","lurker","revenant"],
+   "available": true,
+   "runs": 120,
+   "runsPerPreset": 30,
+   "observer": {
+    "file": "src/official.js",
+    "sha256": "7577d38db9101de8e1b43d8718a76b20d34c94d6ee7d1ea555ba8333942a0e74",
+    "version": "1",
+    "constants": {
+     "CADENCE": 7,
+     "LAG_MIN": 3,
+     "LAG_MAX": 14,
+     "LAG_DEATH": 7,
+     "A_LO": 0.03,
+     "A_HI": 0.75,
+     "A_POW": 1.5,
+     "STEALTH_K": 0.5,
+     "SURV_POW": 0.5,
+     "A_CAP": 0.95,
+     "D_LO": 0.05,
+     "D_HI": 0.95,
+     "D_POW": 1,
+     "RAMP0_C": 0.3,
+     "RAMP0_D": 0.7,
+     "RAMP_DAYS": 30,
+     "NOISE": 0.2,
+     "RING": 32,
+     "SALT": 267501985
+    }
+   },
+   "coverupDays": 21,
+   "terciles": {
+    "health": [0.4,0.6],
+    "gov": [0.38,0.56]
+   },
+   "invariants": {
+    "total": 0,
+    "violations": {
+     "I1": 0,
+     "I2": 0,
+     "I3": 0,
+     "I4": 0,
+     "I5": 0,
+     "I7": 0
+    },
+    "checks": {
+     "I1": 16931298,
+     "I2": 2280147,
+     "I3": 8312720,
+     "I4": 2039812,
+     "I5": 5092122,
+     "I7": 41287336
+    },
+    "examples": [],
+    "approxRuns": 0
+   },
+   "ms": 14628
+  }
+ }
+}

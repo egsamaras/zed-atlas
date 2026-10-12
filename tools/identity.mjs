@@ -1,7 +1,7 @@
 // tools/identity.mjs: the identity suite of package 5 (SPEC §7.3; owner S).
 //
 //   node tools/identity.mjs [--runs 600] [--meta-seed 1] [--a tools/baseline-v6/sim.js] [--b src/sim.js] [--no-fixed]
-//                           [--quiet] [--json]
+//                           [--quiet] [--json] [--observer src/official.js (package 6: needs an explicit --a; see the end)]
 //
 // Prints IDENTITY: identical or the first difference; the runs, calls, days stepped, events and flight records compared;
 // the coverage counts; the event types seen (and any `_emit` type of src/sim.js not seen); the restructured fields. Exit
@@ -23,7 +23,7 @@
 // Fields that S restructured (observable 7's exceptions) are listed in RESTRUCTURED with the reason and the observable
 // that still covers what they held; the reviewer of SPEC-HISTORY §13.6.2 step 3b checks the list.
 //
-// Exported: runIdentity({runs, metaSeed, a, b, fixed}) → {diff, stats}. P5-1 runs the CLI in a child (V8 note at the CLI).
+// Exported: runIdentity({runs, metaSeed, a, b, fixed, observer}) → {diff, stats}; observer mode: FOG_ADDED, checkObserver, the records. P5-1 runs the CLI in a child (V8 note at the CLI).
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -145,17 +145,17 @@ function both(cx, label, fa, fb, noResult) {
 }
 
 // ---------------------------------------------------------------- engines and worlds
-export async function loadEngines({ a = "tools/baseline-v6/sim.js", b = "src/sim.js" } = {}) {
+export async function loadEngines({ a = "tools/baseline-v6/sim.js", b = "src/sim.js", observer = null } = {}) {
   const A = require(resolve(ROOT, a)), B = require(resolve(ROOT, b));
   if (A === B) throw new Error("identity: A and B are the same module");
-  const zd = await buildZData({ root: ROOT, quiet: true });
-  const want = zdataHash(JSON.parse(readFileSync(resolve(ROOT, "tools/baseline-v6/zdata.json"), "utf8")));
+  const zd = await buildZData({ root: ROOT, quiet: true }), ref = observer ? "tools/baseline-v7/zdata.json" : "tools/baseline-v6/zdata.json";
+  const want = zdataHash(JSON.parse(readFileSync(resolve(ROOT, ref), "utf8")));
   const got = zdataHash(zd);
-  if (got !== want) throw new Error(`identity: buildZData's zdataHash ${got.slice(0, 8)}… differs from tools/baseline-v6/zdata.json's ${want.slice(0, 8)}…`);
+  if (got !== want) throw new Error(`identity: buildZData's zdataHash ${got.slice(0, 8)}… differs from ${ref}'s ${want.slice(0, 8)}…`);
   const text = JSON.stringify(zd);
   const zA = JSON.parse(text), zB = JSON.parse(text);
   const wA = A.createWorld(zA), wB = B.createWorld(zB);
-  return { A, B, wA, wB, text, hash: got };
+  return { A, B, wA, wB, text, hash: got, obs: observer ? loadObserver(observer) : null };
 }
 
 const STATIC = ["VERSION", "STATUS", "STATUS_LABEL", "FLAG", "VIA", "CONSTANTS", "PARAM_META", "DEFAULT_PARAMS", "PRESETS", "PRESET_ORDER", "DEMO"];
@@ -240,7 +240,7 @@ function compareWorld(E, label) {
     if (typeof wA[k] === "function") { if (typeof wB[k] !== "function") fail(cx.where, `world.${k}`, "function", fmt(wB[k])); continue; }
     cmp(wA[k], wB[k], `world.${k}`, cx);
   }
-  for (const k of Object.keys(wB)) if (!hasOwn(wA, k) && !k.startsWith("_")) fail(cx.where, `world.${k}`, "missing", "present (a public property added)");
+  for (const k of Object.keys(wB)) if (!hasOwn(wA, k) && (!k.startsWith("_") || (E.obs && !FOG_ADDED.world.includes(k)))) fail(cx.where, `world.${k}`, "missing", "present (a public property added)");
   const keys = wA.countries.map((c) => c.key).concat(["nope", "", "XXX", "76"]);
   cmp(keys.map((k) => wA.indexOf(k)), keys.map((k) => wB.indexOf(k)), "world.indexOf(every key)", cx);
   for (const d of [0, 100, 200]) {
@@ -328,7 +328,7 @@ class Pair {
   call(name, args, ret) {
     const a = this.a, b = this.b, d0 = a.day, e0 = a.events.length;
     const cx = this.cx(`${name}(${args.map((x) => (typeof x === "object" && x ? JSON.stringify(x) : fmt(x))).join(", ")})`);
-    const r = both(cx, "call", () => a[name](...args), () => b[name](...args));
+    const r = both(cx, "call", () => drive(this, a, name, args), () => drive(this, b, name, args));
     if (r.threw) this.stats.cov.threwCalls++;
     this.stats.calls++;
     this.lockstep(d0, e0);
@@ -368,7 +368,7 @@ class Pair {
       if (!hasOwn(b, k)) fail(cx.where, `sim.${k}`, "present", "missing");
       if (k === "events") cmpEvents(this, cx); else cmp(a[k], b[k], k, cx);
     }
-    for (const k of Object.keys(b)) if (!hasOwn(a, k) && !k.startsWith("_")) fail(cx.where, `sim.${k}`, "missing", "present (a public property added)");
+    for (const k of Object.keys(b)) if (!hasOwn(a, k) && (!k.startsWith("_") || (this.E.obs && !FOG_ADDED.sim.includes(k)))) fail(cx.where, `sim.${k}`, "missing", "present (a public property added)");
     const day = a.day, w = this.E.wA, n = w.n;
     const k1 = day >= 1 ? 1 + Math.floor(rnd() * day) : 0;
     for (const d of [0, k1, day - 3]) cmp(a.flightsSince(d), b.flightsSince(d), `flightsSince(${d})`, cx);
@@ -400,7 +400,7 @@ function makePair(E, label, params, seed, opts, rnd, stats) {
   // the instances are compared by observable 7 (deep), which lets B add `_`-prefixed properties
   const r = both(cx, "createSim", () => (a = E.A.createSim(E.wA, ...args())), () => (b = E.B.createSim(E.wB, ...args())), true);
   if (r.threw) throw new Error(`identity: createSim threw in both engines for ${label}: ${r.message}`);
-  const p = new Pair(E, a, b, label, rnd, stats);
+  const p = new Pair(E, a, b, label, rnd, stats); if (E.obs) attachObserver(E, b, stats);
   stats.runs++;
   p.deep();
   return p;
@@ -414,7 +414,7 @@ function runFixed(E, stats, log) {
   const P = (id, extra = {}) => ({ ...A.DEFAULT_PARAMS, ...A.PRESETS[id].params, ...extra });
   const rndFor = (tag) => mulberry32(hash32(0x5EED, [...tag].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)));
   const withDays = (p, max) => { const r = p.rnd; p.checkDays = [1 + Math.floor(r() * max), 1 + Math.floor(r() * max)].sort((x, y) => x - y); return p; };
-  const finish = (p) => p.deep();
+  const finish = (p) => { p.deep(); if (E.obs) endRun(E, p, stats); };
   // 1. the §7 set: 4 presets × 5 patient zeros, seed 1, 730 days, full history, one day per call
   for (const id of A.PRESET_ORDER) for (const pz of P7) {
     const label = `F §7 set (${id}/${pz}/seed 1)`;
@@ -577,7 +577,7 @@ function runScenario(E, scn, stats) {
         if (it.kind === "clone") {
           const cx = pair.cx("clone()");
           let ca, cb;
-          both(cx, "clone", () => (ca = pair.a.clone()), () => (cb = pair.b.clone()), true);
+          both(cx, "clone", () => (ca = pair.a.clone()), () => (cb = pair.b.clone()), true); if (E.obs) cloneObserver(E, pair.b, cb, stats);
           cov.clones++;
           clone = new Pair(E, ca, cb, `${scn.label} [clone of day ${pair.a.day}]`, mulberry32(scn.stepSeed ^ 0xC10E), stats,
             cloneSnaps(pair, ca, cb));
@@ -604,12 +604,12 @@ function runScenario(E, scn, stats) {
     }
   };
   ops(p, true);
-  p.deep();
+  p.deep(); if (E.obs) endRun(E, p, stats);
   // the clone, run on with the calls its original received after the clone was taken
   if (clone) {
     for (const [name, args] of clone.log) clone.call(name, args);
     while (!clone.a.outcome) clone.call("step", [1]);
-    clone.deep();
+    clone.deep(); if (E.obs) endRun(E, clone, stats, p);
   }
 }
 
@@ -654,14 +654,322 @@ function firstDiff(made, live) {
   catch (e) { if (e instanceof IdentityDiff) return e.message; throw e; }
 }
 
+// ---------------------------------------------------------------- observer mode (package 6: docs/package-6-plan.md sections 4.1, 4.2, 9)
+//
+//   node tools/identity.mjs --observer src/official.js --a tools/baseline-v7/sim.js [--runs 600] [--meta-seed 1] ...
+//
+// The fog-of-war observer (src/official.js, ZOfficial) must leave the engine's results bit-identical. --observer needs an
+// explicit --a (the default --a stays tools/baseline-v6/sim.js, so P5-1 is unchanged); the ZDATA hash is then checked
+// against tools/baseline-v7/zdata.json. B is the engine (--b, src/sim.js) with a ZOfficial observer attached to every B
+// simulation when it is created and to every B clone (obs.clone of the original's); a clone also gets a second, late
+// observer (ZOfficial.observe on the clone's day), which fills the days before it from the history rows, or jumps
+// without them (the gap path). On both sides the driver expands step(k) and runTo(d) into consecutive step(1) calls with
+// step's and runTo's own argument handling and return values (step: Math.floor, ≤ 0 → false, true when a day ran; runTo
+// returns the simulation), so A and B make the same calls and any difference can come only from the observer. B's
+// observers sample after each step(1) and after every seedOutbreak. Every other comparison is the identity suite's, and
+// in this mode no property may be added to ZSim, a world or a simulation, private ones included, but those listed in
+// FOG_ADDED (empty: a non-empty list needs a decision record; P6-1I pins it).
+// After each B run the observers' records are checked against the invariants of the plan's section 4.2 (checkObserver): the truth is
+// recorded by this tool at every sample from B's state (the history rows on filled days), independently of the
+// observer. I1–I5 and I7 for every observer, I7's contact-lost equality on every live sample, and I8 for clones (the
+// clone's observer, continued with the original's calls, equals the original's observer). The print-out adds the
+// observer's coverage counts, and a run with any invariant violation exits 1 like a difference.
+export const FOG_ADDED = Object.freeze({ zsim: Object.freeze([]), world: Object.freeze([]), sim: Object.freeze([]) });
+const OBS_COV = ["reports", "freezes", "resumeRebuild", "resumeClear", "resumeFall", "finalReports", "collapseFallSameDay",
+  "rebuildFallSameDay", "firstWhileDown", "firstOnCleared", "firstWhileFallen", "resampleAnnouncements", "unannouncedFalls", "coverups",
+  "gapFillDays", "jumpDays"];
+const ST_NAME = ["CLEAN", "HIDDEN", "DETECTED", "LOCKDOWN", "COLLAPSED", "FALLEN", "CLEARED", "UNINHABITED"];
+const KIND_NAME = ["none", "(a) first", "(d) resumption", "(c) final", "(b) regular"];
+
+function loadObserver(path) {
+  const Zo = require(resolve(ROOT, path));
+  if (!Zo || typeof Zo.observe !== "function" || !Zo.CONSTANTS) throw new Error(`identity: ${path} is not a ZOfficial module`);
+  return { Zo, path, map: new WeakMap() };
+}
+function obsStats() {
+  return { observers: 0, late: 0, samples: 0, resamples: 0, daysChecked: 0, violations: 0, first: [], exceptions: 0,
+    cov: Object.fromEntries(OBS_COV.map((k) => [k, 0])) };
+}
+function obsViolation(st, msg) { st.violations++; if (st.first.length < 10) st.first.push(msg); }
+
+// The truth record of one observer, written by this tool at every sample (independently of the observer): per day and
+// country V = max(V(t−1), pop0 − S − R), Dt = max(Dt(t−1), C + X), A = E1 + E2 + Z, the status and the public flag bits;
+// kind[t]: 1 live, 2 filled from the history rows, 3 jumped (no history).
+export function newRec(sim) {
+  const n = sim.world.n, T = sim.params.maxDays + 1;
+  return { n, T, V: new Float64Array(T * n), D: new Float64Array(T * n), A: new Float64Array(T * n), st: new Uint8Array(T * n),
+    fl: new Uint8Array(T * n), kind: new Uint8Array(T), first: -1, last: -1 };
+}
+function recRow(rec, t, S, R, CX, Aof, stA, h, fl, w) {
+  const n = rec.n, o = t * n, p = (t - 1) * n, prev = t > 0 && rec.kind[t - 1] !== 0;
+  for (let i = 0; i < n; i++) {
+    const v = w.pop0[i] - S[h + i] - R[h + i], pv = prev ? rec.V[p + i] : 0;
+    const d = CX(h + i), pd = prev ? rec.D[p + i] : 0;
+    rec.V[o + i] = v > pv ? v : pv; rec.D[o + i] = d > pd ? d : pd; rec.A[o + i] = Aof(h + i);
+    rec.st[o + i] = stA[h + i]; rec.fl[o + i] = fl ? fl[i] & 15 : 0;
+  }
+  if (rec.first < 0) rec.first = t;
+  rec.last = t;
+}
+export function recLive(rec, sim, t) {
+  const s = sim.state;
+  recRow(rec, t, s.S, s.R, (k) => s.C[k] + s.X[k], (k) => s.E1[k] + s.E2[k] + s.Z[k], s.status, 0, s.flags, sim.world);
+  rec.kind[t] = 1;
+}
+export function recFill(rec, sim, a, b) {
+  const H = sim.hist, n = rec.n;
+  for (let t = a; t <= b; t++) {
+    recRow(rec, t, H.S, H.R, (k) => H.D[k], (k) => H.E[k] + H.Z[k], H.status, t * n, null, sim.world);
+    rec.kind[t] = 2;
+  }
+}
+export function recJump(rec, a, b) {
+  const n = rec.n;
+  for (let t = a; t <= b; t++) {
+    if (t > 0 && rec.kind[t - 1] !== 0) for (const X of [rec.V, rec.D, rec.A, rec.st, rec.fl]) X.copyWithin(t * n, (t - 1) * n, t * n);
+    rec.kind[t] = 3;
+    if (rec.first < 0) rec.first = t;
+    rec.last = t;
+  }
+}
+export function cloneRec(rec) {
+  const c = { ...rec };
+  for (const k of ["V", "D", "A", "st", "fl", "kind"]) c[k] = rec[k].slice();
+  return c;
+}
+
+function obsExc(where, late, e) {
+  return new IdentityDiff(`${where}: observer exception (${late ? "late" : "attached"} observer): ${e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e}`);
+}
+function attachObserver(E, b, stats) {
+  let obs;
+  try { obs = E.obs.Zo.observe(b); } catch (e) { stats.obs.exceptions++; throw obsExc(`observe on day ${b.day}`, false, e); }
+  const rec = newRec(b);
+  recLive(rec, b, b.day);
+  E.obs.map.set(b, [{ obs, rec, late: false }]);
+  stats.obs.observers++;
+}
+function cloneObserver(E, b, cb, stats) {
+  const main = E.obs.map.get(b)[0];
+  let obs2, late;
+  try { obs2 = main.obs.clone(cb); } catch (e) { stats.obs.exceptions++; throw obsExc(`obs.clone on day ${cb.day}`, false, e); }
+  try { late = E.obs.Zo.observe(cb); } catch (e) { stats.obs.exceptions++; throw obsExc(`observe (late) on day ${cb.day}`, true, e); }
+  const recL = newRec(cb);
+  if (cb.day > 0) { if (cb.hist) recFill(recL, cb, 0, cb.day - 1); else recJump(recL, 0, cb.day - 1); }
+  recLive(recL, cb, cb.day);
+  E.obs.map.set(cb, [{ obs: obs2, rec: cloneRec(main.rec), late: false }, { obs: late, rec: recL, late: true }]);
+  stats.obs.observers += 2; stats.obs.late++;
+}
+// B's observers sample (resample: after a seedOutbreak, on the same day), the truth is recorded, and contact lost is
+// compared with the engine's govDown (I7).
+function sampleAll(p, list, resample) {
+  const sim = p.b, so = p.stats.obs, t = sim.day, n = sim.world.n, inh = sim.world.inhabited;
+  for (const en of list) {
+    const before = resample ? en.obs._nrep.slice() : null;
+    try { en.obs.sample(); } catch (e) { so.exceptions++; throw obsExc(`${p.label}, day ${t}`, en.late, e); }
+    recLive(en.rec, sim, t);
+    so.samples++;
+    if (resample) {
+      so.resamples++;
+      if (!en.late) for (let i = 0; i < n; i++) if (before[i] === 0 && en.obs._nrep[i] > 0) so.cov.resampleAnnouncements++;
+    }
+    const S = sim.state.status, gd = sim._govDown, dn = en.obs._down;
+    for (let i = 0; i < n; i++) {
+      if (!inh[i]) continue;
+      const e = S[i] === 4 || (S[i] === 5 && gd[i] === 1) ? 1 : 0;
+      if (dn[i] !== e) obsViolation(so, `${p.label}, day ${t}, ${sim.world.countries[i].key}: I7 contact lost ${dn[i]} but the engine's govDown is ${e}`);
+    }
+  }
+}
+// The calls of a pair. Without --observer, the call itself. With it, step(k) and runTo(d) become consecutive step(1)
+// calls on both sides, and B's observers sample after each step(1) and after each seedOutbreak.
+function drive(p, sim, name, args) {
+  const O = p.E.obs;
+  if (!O) return sim[name](...args);
+  const list = sim === p.b ? O.map.get(sim) : null;
+  if (name === "step") {
+    const days = args[0];
+    let d = days === undefined ? 1 : Math.floor(+days);
+    if (!(d > 0)) return false;
+    let ran = false;
+    while (d-- > 0 && !sim.outcome) { sim.step(1); ran = true; if (list) sampleAll(p, list, false); }
+    return ran;
+  }
+  if (name === "runTo") {
+    const day = args[0];
+    while (sim.day < day && !sim.outcome) { sim.step(1); if (list) sampleAll(p, list, false); }
+    return sim;
+  }
+  const r = sim[name](...args);
+  if (name === "seedOutbreak" && list) sampleAll(p, list, true);
+  return r;
+}
+// The end of a B run: every observer checked (I1–I5, I7); for a clone (orig: the pair it was cloned from), I8.
+function endRun(E, p, stats, orig) {
+  const so = stats.obs, list = E.obs.map.get(p.b);
+  for (const en of list) {
+    const r = checkObserver(E.obs.Zo, en.obs, en.rec, p.b, `${p.label}${en.late ? " [late observer]" : ""}: `);
+    so.daysChecked += r.days;
+    so.violations += r.violations;
+    for (const m of r.msgs) if (so.first.length < 10) so.first.push(m);
+    if (!en.late) { for (const k of OBS_COV) if (k in r.cov) so.cov[k] += r.cov[k]; }
+    so.cov.gapFillDays += en.obs._gapDays; so.cov.jumpDays += en.obs._jumpDays;
+  }
+  if (orig) {
+    const d = diffObservers(E.obs.map.get(orig.b)[0].obs, list[0].obs);
+    if (d) obsViolation(so, `${p.label}: I8 the clone's observer differs from the original's at the end: ${d}`);
+  }
+}
+// I8: two observers of identical runs hold identical records (every own field but the simulation and the caches).
+export function diffObservers(o1, o2) {
+  for (const k of Object.keys(o1)) {
+    if (k === "sim" || k === "world" || k === "_vObj" || k === "_vDay" || k === "_keys" || k === "_keyIndex") continue;
+    const x = o1[k], y = o2[k];
+    if (ArrayBuffer.isView(x)) {
+      if (!ArrayBuffer.isView(y) || x.constructor !== y.constructor || x.length !== y.length) return `${k}: ${fmt(x)} vs ${fmt(y)}`;
+      if (Buffer.compare(Buffer.from(x.buffer, x.byteOffset, x.byteLength), Buffer.from(y.buffer, y.byteOffset, y.byteLength)) !== 0) {
+        for (let j = 0; j < x.length; j++) if (!Object.is(x[j], y[j])) return `${k}[${j}]: ${fmt(x[j])} vs ${fmt(y[j])}`;
+        return `${k}: bytes differ`;
+      }
+    } else if (!Object.is(x, y)) return `${k}: ${fmt(x)} vs ${fmt(y)}`;
+  }
+  return null;
+}
+
+// The invariants of the plan's section 4.2 on one observer, against a truth record (newRec … recLive/recFill/recJump) and the
+// simulation's own stamps (announceDay, fallDay, detectDay, _govDown: fixed once set, and _govDown exact on FALLEN days).
+// Recomputed independently of the observer: the public status by the plan's ordered table (section 3.5), the publication each day should
+// carry (precedence (a) > (d) > (c) > (b), the weekday offset hash32(hash32(seed, SALT), i) mod CADENCE, the lags from
+// govIndex), its data days, the bounds against the truth, monotonicity and the world sums (index order, exact).
+// Returns {violations, msgs (the first 10), days (recorded days checked, jumped ones excluded), cov}.
+export function checkObserver(Zo, obs, rec, sim, label = "") {
+  const K = Zo.CONSTANTS, OS = Zo.OSTATUS;
+  const w = sim.world, st = sim.state, n = w.n, gd = sim._govDown, T = rec.T;
+  const out = { violations: 0, msgs: [], days: 0, cov: Object.fromEntries(OBS_COV.map((k) => [k, 0])) };
+  const bad = (msg) => { out.violations++; if (out.msgs.length < 10) out.msgs.push(label + msg); };
+  const first = rec.first, last = rec.last;
+  if (obs.lastDay !== last) bad(`the observer's last day ${obs.lastDay}, the record's ${last}`);
+  if (obs._viol) bad(`the observer counted ${obs._viol} announced countries found CLEAN or HIDDEN (I7)`);
+  const base = hash32(sim.seed >>> 0, K.SALT);
+  const cap = obs._cap, LP = obs._logPub, LA = obs._logAsOf, LAD = obs._logAsOfD, LC = obs._logCases, LD = obs._logDeaths, LX = obs._logActive;
+  const OST = obs._ost, nrep = obs._nrep;
+  const wC = new Float64Array(T), wD = new Float64Array(T), wA = new Float64Array(T), wRep = new Float64Array(T), wNod = new Float64Array(T);
+  const wKf = new Float64Array(T), wKfr = new Float64Array(T);
+  for (let d = first; d <= last; d++) if (rec.kind[d] !== 3) out.days++;
+  for (let i = 0; i < n; i++) {
+    const key = w.countries[i].key, m = nrep[i], q0 = i * cap;
+    if (!w.inhabited[i]) {
+      if (m !== 0) bad(`${key}: uninhabited with ${m} reports`);
+      for (let d = first; d <= last; d++) if ((OST[d * n + i] & 15) !== OS.UNINHABITED) { bad(`${key}: uninhabited, public status ${OST[d * n + i] & 15} on day ${d}`); break; }
+      continue;
+    }
+    const a = st.announceDay[i], fd = st.fallDay[i], gdi = gd[i], dt = st.detectDay[i], isPoint = w.point ? w.point[i] === 1 : false;
+    const lagC = Math.round(K.LAG_MIN + (K.LAG_MAX - K.LAG_MIN) * (1 - w.gov[i])), lagD = lagC + K.LAG_DEATH;
+    const off = hash32(base, i) % K.CADENCE;
+    for (let k = 1; k < m; k++) if (!(LP[q0 + k] > LP[q0 + k - 1])) bad(`${key}: report ${k} published on day ${LP[q0 + k]}, after one on day ${LP[q0 + k - 1]} (I5)`);
+    let ptr = 0, prevDown = 0, prevS = -1, frozenPrev = false, has = false;
+    let asOf = -1, asOfD = -1, cRaw = 0, de = 0, ac = 0;
+    for (let d = first; d <= last; d++) {
+      const kd = rec.kind[d], row = d * n + i, ob = OST[row], os = ob & 15, of = ob >> 4;
+      if (kd === 3) { // jumped: nothing is published and every value stands
+        if (ptr < m && LP[q0 + ptr] === d) bad(`${key}: a report on day ${d}, a jumped day`);
+        const pd = d > 0 && rec.kind[d - 1] !== 0 ? d - 1 : -1;
+        if (pd >= 0 ? ob !== OST[pd * n + i] : os !== OS.NONE) bad(`${key}: day ${d} (jumped) does not stand`);
+        continue;
+      }
+      const s = rec.st[row], dn = s === 4 || (s === 5 && gdi === 1) ? 1 : 0;
+      const ann = a >= 0 && a <= d, reporting = ann && !dn && !(s === 5 && fd < d);
+      let eo;
+      if (!ann) eo = OS.NONE;
+      else if (s === 4) eo = OS.NODATA;
+      else if (s === 5) eo = OS.FALLEN;
+      else if (s === 3) eo = OS.LOCKDOWN;
+      else if (s === 6) eo = OS.CLEARED;
+      else { eo = OS.OUTBREAK; if (s !== 2) bad(`${key}: announced on day ${a} but ${ST_NAME[s]} on day ${d} (I7)`); }
+      if (os !== eo) bad(`${key}: public status ${os} on day ${d}, the ordered table gives ${eo} (status ${ST_NAME[s]}, announced ${ann}) (I7)`);
+      const efl = kd === 1 ? rec.fl[row] : 0;
+      if (of !== efl) bad(`${key}: public flags ${of} on day ${d}, the engine's ${efl}`);
+      let ek = 0;
+      if (ann) {
+        if (!has) ek = 1;
+        else if (prevDown && !dn && reporting) ek = 2;
+        else if (s === 5 && fd === d && !dn) ek = 3;
+        else if (reporting && d % K.CADENCE === off) ek = 4;
+      }
+      const pub = ptr < m && LP[q0 + ptr] === d;
+      if ((ek !== 0) !== pub) bad(`${key}: day ${d}: ${pub ? "a report" : "no report"}, the rules give ${KIND_NAME[ek]} (status ${ST_NAME[s]}, announced ${ann}, down ${dn}, down the day before ${prevDown}, fall day ${fd}) (I1/I4/I5)`);
+      if (pub) {
+        const q = q0 + ptr;
+        let dd, ddD;
+        if (ek === 1 || ek === 2 || ek === 0) { dd = d; ddD = d; } else { dd = asOf > d - lagC ? asOf : d - lagC; ddD = asOfD > d - lagD ? asOfD : d - lagD; }
+        if (ek === 0) { dd = LA[q]; ddD = LAD[q]; }
+        if (LA[q] !== dd) bad(`${key}: report of day ${d} (${KIND_NAME[ek]}) has data day ${LA[q]}, the rules give ${dd} (I5)`);
+        if (LAD[q] !== ddD) bad(`${key}: report of day ${d} (${KIND_NAME[ek]}) has death data day ${LAD[q]}, the rules give ${ddD} (I5)`);
+        const c = LC[q], x = LD[q], y = LX[q];
+        if (!(Number.isFinite(c) && Number.isFinite(x) && Number.isFinite(y) && c >= 0 && x >= 0 && y >= 0)) bad(`${key}: report of day ${d} has a value that is not finite or < 0 (I7)`);
+        if (dd >= first && dd <= last) {
+          const Vd = rec.V[dd * n + i], Ad = rec.A[dd * n + i];
+          if (!(c <= Vd)) bad(`${key}: report of day ${d}: cases before the floor ${c} > V(${dd}) ${Vd} (I3)`);
+          if (!(y <= K.A_CAP * Ad)) bad(`${key}: report of day ${d}: active ${y} > A_CAP·A(${dd}) ${K.A_CAP * Ad} (I3)`);
+        }
+        if (ddD >= first && ddD <= last) { const Dd = rec.D[ddD * n + i]; if (!(x <= Dd)) bad(`${key}: report of day ${d}: dead ${x} > Dt(${ddD}) ${Dd} (I3)`); }
+        if (!(c >= cRaw) || !(x >= de)) bad(`${key}: report of day ${d}: a cumulative count fell (I2)`);
+        if (!(dd >= asOf) || !(ddD >= asOfD)) bad(`${key}: report of day ${d}: a data day went back (I2)`);
+        const cv = out.cov;
+        cv.reports++;
+        if (ek === 2) { if (s === 3) cv.resumeRebuild++; else if (s === 6) cv.resumeClear++; else if (s === 5) cv.resumeFall++; }
+        if (ek === 3) cv.finalReports++;
+        if (ek === 1) { if (dn) cv.firstWhileDown++; if (s === 6) cv.firstOnCleared++; if (s === 5) cv.firstWhileFallen++; if (dt >= 0 && a > dt) cv.coverups++; }
+        asOf = dd; asOfD = ddD; cRaw = c; de = x; ac = y; has = true; ptr++;
+      }
+      if (s === 5 && fd === d && prevS >= 0) {
+        if (gdi === 1 && prevS !== 4) out.cov.collapseFallSameDay++;
+        if (gdi === 0 && prevS === 4) out.cov.rebuildFallSameDay++;
+      }
+      if (fd === d && !ann) out.cov.unannouncedFalls++;
+      const frozen = ann && !reporting;
+      if (frozen && !frozenPrev) out.cov.freezes++;
+      frozenPrev = frozen;
+      if (ann) {
+        wC[d] += has ? (cRaw > 1 ? cRaw : 1) : 0; wD[d] += de; wA[d] += ac;
+        if (reporting) wRep[d]++; else wNod[d]++;
+        if (eo === OS.FALLEN) { wKf[d]++; if (!isPoint) wKfr[d]++; }
+      }
+      prevDown = dn; prevS = s;
+    }
+    if (ptr !== m) bad(`${key}: ${m - ptr} reports on days the record does not hold`);
+  }
+  // the world series: the sums over countries in index order (exact), humans W0 − Σcases, finite and ≥ 0; the
+  // cumulative ones never fall (I2, I7)
+  const series = [["cases", obs._wCases, wC], ["deaths", obs._wDeaths, wD], ["active", obs._wActive, wA], ["reporting", obs._wReporting, wRep],
+    ["noData", obs._wNoData, wNod], ["knownFallen", obs._wKnownFallen, wKf], ["knownFallenRule", obs._wKnownFallenRule, wKfr]];
+  let prev = -1;
+  for (let d = first; d <= last; d++) {
+    if (rec.kind[d] === 3) {
+      for (const [name, X] of [...series, ["humans", obs._wHumans]]) {
+        const want = prev >= 0 ? X[prev] : (name === "humans" ? w.W0 : 0);
+        if (!Object.is(X[d], want)) { bad(`world.${name}[${d}] (jumped) ${X[d]}, not ${want}`); break; }
+      }
+      continue;
+    }
+    for (const [name, X, Y] of series) if (!Object.is(X[d], Y[d])) { bad(`world.${name}[${d}] ${X[d]}, the sum over countries ${Y[d]} (I7)`); break; }
+    if (!Object.is(obs._wHumans[d], w.W0 - wC[d])) bad(`world.humans[${d}] ${obs._wHumans[d]}, not W0 − Σcases ${w.W0 - wC[d]} (I7)`);
+    for (const [name, X] of [...series, ["humans", obs._wHumans]]) if (!(Number.isFinite(X[d]) && X[d] >= 0)) { bad(`world.${name}[${d}] ${X[d]} (I7)`); break; }
+    if (prev >= 0 && (!(obs._wCases[d] >= obs._wCases[prev]) || !(obs._wDeaths[d] >= obs._wDeaths[prev]))) bad(`world cases or deaths fell on day ${d} (I2)`);
+    prev = d;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- driver
-export async function runIdentity({ runs = 40, metaSeed = 20261010, a, b, fixed = true, log = null } = {}) {
+export async function runIdentity({ runs = 40, metaSeed = 20261010, a, b, fixed = true, observer = null, log = null } = {}) {
   const t0 = performance.now();
   const stats = { runs: 0, scenarios: 0, calls: 0, days: 0, events: 0, flights: 0, deep: 0, headless: 0, staticCalls: 0, errorCalls: 0,
     types: new Set(), cov: Object.fromEntries(COV.map((k) => [k, 0])), ms: 0 };
+  if (observer) { stats.obs = obsStats(); stats.observer = observer; stats.fogAdded = FOG_ADDED; }
   let diff = null;
   try {
-    const E = await loadEngines({ a, b });
+    const E = await loadEngines({ a, b, observer });
     stats.zdataHash = E.hash;
     compareStatic(E, stats);
     compareWorld(E, "after createWorld");
@@ -698,6 +1006,14 @@ export function summary({ diff, stats }, { runs, metaSeed }) {
   const missing = all.filter((t) => !stats.types.has(t));
   if (missing.length) lines.push(`  event types NOT seen: ${missing.join(", ")}`);
   lines.push(`  restructured fields (observable 7 exceptions): ${Object.keys(RESTRUCTURED).length ? Object.keys(RESTRUCTURED).join(", ") : "none"}`);
+  if (stats.obs) {
+    const o = stats.obs;
+    lines.push(`  observer ${stats.observer} on every B simulation and clone (ZDATA checked against tools/baseline-v7/zdata.json; both sides one day per call): ` +
+      `observers ${o.observers} (late ${o.late}), samples ${o.samples} (re-samples ${o.resamples}), observer exceptions ${o.exceptions}`);
+    lines.push(`  OBSERVER INVARIANTS (I1–I5, I7, I8): ${o.violations ? `${o.violations} VIOLATIONS; first: ${o.first.join(" || ")}` : "0 violations"} over ${o.daysChecked} observer-days`);
+    lines.push(`  observer coverage: ${Object.entries(o.cov).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+    lines.push(`  FOG_ADDED: zsim [${FOG_ADDED.zsim.join(", ")}], world [${FOG_ADDED.world.join(", ")}], sim [${FOG_ADDED.sim.join(", ")}]`);
+  }
   return lines.join("\n");
 }
 
@@ -726,10 +1042,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   console.log(`identity: running under ${V8_FLAG} (process.execArgv ${JSON.stringify(process.execArgv)}; node ${process.version}, V8 ${process.versions.v8})`);
   const args = process.argv.slice(2);
   const opt = (name, def) => { const k = args.indexOf(name); return k >= 0 ? args[k + 1] : def; };
-  const runs = +opt("--runs", 600), metaSeed = +opt("--meta-seed", 1);
-  const res = await runIdentity({ runs, metaSeed, a: opt("--a"), b: opt("--b"), fixed: !args.includes("--no-fixed"),
+  const runs = +opt("--runs", 600), metaSeed = +opt("--meta-seed", 1), observer = opt("--observer", null);
+  // observer mode compares against an engine named on purpose: the default A (v6) stays P5-1's
+  if (observer && !opt("--a")) { console.error("identity: --observer needs an explicit --a (e.g. --a tools/baseline-v7/sim.js)"); process.exit(2); }
+  const res = await runIdentity({ runs, metaSeed, a: opt("--a"), b: opt("--b"), fixed: !args.includes("--no-fixed"), observer,
     log: args.includes("--quiet") ? null : (m) => console.error(`# ${m}`) });
   console.log(summary(res, { runs, metaSeed }));
   if (args.includes("--json")) console.log(JSON.stringify({ ...res, stats: { ...res.stats, types: [...res.stats.types].sort() } }));
-  process.exitCode = res.diff ? 1 : 0;
+  process.exitCode = res.diff || (res.stats.obs && (res.stats.obs.violations || res.stats.obs.exceptions)) ? 1 : 0;
 }
