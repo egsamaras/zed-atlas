@@ -507,6 +507,19 @@
     "data/reference/mpox-2022-first-cases.json"
    ],
    "note": "Two reads displayed held-out values. The README grep in the first entry above showed the SARS 2003 rows already published in the package-3 and package-4 results tables. The grep in the second showed README line 120's description of the mpox reference. No held-out row was computed beyond the test suite's standing 2-seed rows, and nothing was tuned. The final checker was told not to edit project files, so the orchestrator appends this entry with the existing writer."
+  },
+  {
+   "stage": "package-7: planning (three mappers, a planner, two critics and a finaliser, before the plan commit)",
+   "date": "2026-10-13",
+   "configs": [
+    "Runs on 2026-10-13, before the package-7 plan commit. No held-out score was computed and neither held-out reference file was opened by these agents.",
+    "README.md lines from its results sections (64-493) printed by greps, each line cut at 300 characters or less: 93, 97, 102, 106, 137, 138, 145, 155, 181, 200, 223, 231, 233, 235, 262, 297, 298, 340, 349, 387, 405, 430, 450 and 456. None of them names SARS or mpox. Lines 102, 137, 138, 223 and 450 carry a decimal value; 102, 137 and 138 are prose in the 'Realism checks' section, which discusses the held-out references. Whether they carry a held-out value was judged by an in-memory check (no SARS or mpox name, no interval), not by reading them.",
+    "SPEC-HISTORY.md lines 5, 2423, 3507, 5400, 5401, 5442, 5527, 5539, 5540 and 5666, and README.md lines 607 and 621 (outside the results sections), printed by greps. The lines among them that name SARS or mpox carry no decimal value, interval or rho.",
+    "tools/realism-v7.json: its simSha256 and zdataSha256 lines (a grep) and its engine fingerprint field (a mapper), nothing else.",
+    "dist/preview.html: two scratch puppeteer probes by the behaviour critic printed element rectangles and the fog and demo flags only."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator, who checked the agents' transcripts in memory (line numbers and booleans only) without reading the lines. Package 7 changes no engine or observer code (src/sim.js and src/official.js stay byte-identical to v8), so no held-out row can steer it."
   }
  ],
  "window": [
