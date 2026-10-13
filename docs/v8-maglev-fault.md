@@ -1,6 +1,6 @@
-# A V8 fault that rewrites an emitted `hideout` event (Node v24.14.0)
+# A V8 fault that rewrites an emitted `hideout` event (Node v24.14.0; still present in Node v26.11.1)
 
-**Status.** Worked around in the identity suite since 2026-10-11 (SPEC Appendix A24): P5-1 and `tools/identity.mjs` run under V8's `--no-maglev-escape-analysis`. Nothing has been filed upstream; a draft report for the user is at the end of this file.
+**Status.** Worked around in the identity suite since 2026-10-11 (SPEC Appendix A24): P5-1 and `tools/identity.mjs` run under V8's `--no-maglev-escape-analysis`. Nothing has been filed upstream; a draft report for the user is at the end of this file. On 2026-10-13 the fault was reproduced on the newest Node, v26.11.1 (V8 14.6), so the workaround stays (Evidence 10).
 
 ## Summary
 
@@ -19,6 +19,7 @@ The rewrite happens only in runs where V8's Maglev code for `Sim._stepOne` deopt
 - Node v24.14.0, V8 13.6.233.17-node.41, `darwin` `arm64`
 - Apple M4 (4 performance and 6 efficiency cores, 24 GB) in a fanless MacBook Air (`Mac16,13`), macOS 27.0.1
 - The repository at branch `package-5`, HEAD `8c09ec7`; `src/sim.js` sha256 `31d82f46…` (= `tools/baseline-v7/sim.js`); `tools/baseline-v6/sim.js` sha256 `351b491d…`
+- Evidence 10 (2026-10-13) adds Node v26.11.1, V8 14.6.202.34-node.37 (the official `darwin-arm64` tarball from nodejs.org, its sha256 checked against the release's `SHASUMS256.txt`, unpacked in a scratch folder, not installed), on the repository at `main` `e92ad96`.
 - `NODE_OPTIONS` refuses the flag (`node: --no-maglev-escape-analysis is not allowed in NODE_OPTIONS`), so it has to go on the command line.
 
 ## Where it happens
@@ -62,6 +63,10 @@ Later the same day, the review of the workaround added three observations, on th
 8. **Without parallel load.** `runIdentity` (P5-1's call: F + 20, meta-seed 20261010) in one process, one run at a time, at a 1-minute load of about 3, with V8's defaults: with the new tool (the attribution below), 1 of 8 runs failed with the Summary's message (`F §7 set (shambler/566/seed 1), day 380, events[1088].data.hidden: 1237053.53… vs 1448092.44…`), and the attribution named A's `events[1088]` (`hideout`, key 120, day 228) and found B's events unchanged. With HEAD `8c09ec7`'s tool, 0 of 8. Under the flag, 4 runs (2 with each tool), none. A later batch with the new tool, the same way (1-minute loads 2.8–3.7), had 0 of 8, so the count is 1 in 24 runs in one process with V8's defaults. The 110 clean sequential probe runs of item 1 therefore do not make load necessary, and 1 of 8 against 0 of 8 does not tell the two tools apart. This is also a positive control of the attribution on the real fault.
 9. **Not seen in P5-1 under parallel load that day.** HEAD `8c09ec7`'s P5-1 (in-process, V8's defaults), 9 processes at a time (the 1-minute load rose to about 22): 0 of 54 failed. At the earlier rate of 3 in 54 that has a chance of about 0.046 ((1 − 3/54)^54). The new P5-1 (a child under the flag) at the same load: 0 of 54. So this pair alone does not test the flag; items 7 and 8 show the fault was still there.
 
+On 2026-10-13, after v9, the user asked for the check on a newer Node:
+
+10. **Still present in V8 14.6.** The probe of "Reproducing it", extracted verbatim from this file, on A alone with V8's defaults, 12 processes at a time, from `main` `e92ad96` (A and the data unchanged): 420 runs on Node v26.11.1 (V8 14.6.202.34-node.37) and, as the control in the same session, 420 on Node v24.14.0, in alternating chunks of 60 (the control first in each). The 1-minute load was 40–85, far heavier than in the investigation. Every run printed its result. Hits: **5 of 420** on v24.14.0 and **3 of 420** on v26.11.1, a difference within chance. All 8 have the known signature: an earlier `hideout`'s `hidden` took the value of a later `hideout` (emitted beside a `fallen` event with the same `hidden`), and the probe's sentinel write showed up in that later event's data (`writeSeenIn` not empty): shared boxes. The v26 hits were Shambler from Nigeria (`566`, an event of day 268 rewritten on day 307), Sprinter from Brazil (`076`, day 67, on day 68) and Revenant from Brazil (day 264, on day 299, the same event as two of the control's hits). The control's: Shambler from Nigeria, Revenant from Brazil twice, Revenant from India and Lurker from Brazil. Not run on v26: the flag arm (left for later by the user; the flag exists there) and the traced deopt, so the offset is not confirmed on 14.6. Node v24.21.0, the newest v24, ships the same V8 13.6.233.17 and was not run.
+
 **Interpretation (not proved).** Maglev's escape analysis removes the allocation of the `{hidden, share}` literal. When the code deoptimizes at offset 48599, the deoptimizer materialises the object for the interpreter. Its two double fields get number boxes that are already in use by an earlier materialised `hideout`, instead of fresh ones. The interpreter then stores `hidden` and `share` into those mutable boxes in place, and the earlier event changes with them.
 
 ## Rates
@@ -93,6 +98,9 @@ Later the same day, the review of the workaround added three observations, on th
 | the same, both tools | A vs B | light | `--no-maglev-escape-analysis` | 4 | 0 |
 | P5-1, HEAD `8c09ec7`'s (in-process) | A vs B | 9 at a time (1-minute load up to about 22) | defaults | 54 | 0 |
 | P5-1, new (child process) | A vs B | 9 at a time | `--no-maglev-escape-analysis` | 54 | 0 |
+| *Newer Node (Evidence 10):* | | | | | |
+| probe, Node v24.14.0 (V8 13.6), the control | A alone | 12 at a time (1-minute load 40–85) | defaults | 420 | 5 |
+| probe, Node v26.11.1 (V8 14.6), alternating with the control | A alone | 12 at a time | defaults | 420 | 3 |
 
 Pooled at 12 processes at a time in the investigation: **9 of 420** runs with V8's defaults (5 of 240 plain and 4 of 180 traced), **0 of 420** with `--no-maglev-escape-analysis`. If the true rate were the defaults' 2.1%, 420 clean runs would happen by chance with probability (1 − 9/420)^420 ≈ 0.0001. `--no-maglev` and `--no-turbofan` were also clean. The narrower flag was taken because it turns off the least. The rate varies between sessions: the review's probe hit 1 of 240 at the same concurrency, and at that rate 420 clean runs would happen by chance with probability about 0.17. The one failure at light load in a single process (24 runs) shows that load is not required.
 
@@ -207,22 +215,22 @@ The probe checks itself. `node probe.mjs --engine <a copy of v6 whose _emit over
 ## Scope and open questions
 
 - B (`src/sim.js`) has the same literal in its own phase function. It was never seen affected (0 of 180 alone, 0 of 54 B against B), but nothing shows that it is immune. The page runs B in browsers, with other V8 versions. A rewritten `hideout` there would change only the figure in an old dispatch's data. This was not investigated.
-- Not checked: newer Node 24.x releases and Node 25, V8's `d8`, and Linux or x86-64.
-- **Dropping the flag.** After a Node upgrade, run the probe 420 times at 12 at a time without the flag, and in the same session 420 times on Node v24.14.0 as a control, since the rate varies between sessions. If the new Node has no hit while the control has some, and the upstream fix can be named, a new decision record can remove the flag from `tools/identity.mjs` and P5-1.
+- Checked on 2026-10-13: Node v26.11.1 (V8 14.6.202.34-node.37), still present (Evidence 10). Not checked: Node 25, Node v24.21.0 (the same V8 as v24.14.0), V8's `d8`, Linux or x86-64, and the flag on V8 14.6.
+- **Dropping the flag.** After a Node upgrade, run the probe 420 times at 12 at a time without the flag, and in the same session 420 times on Node v24.14.0 as a control, since the rate varies between sessions. If the new Node has no hit while the control has some, and the upstream fix can be named, a new decision record can remove the flag from `tools/identity.mjs` and P5-1. The first such check (Evidence 10) does not meet this: Node v26.11.1 had 3 hits against the control's 5.
 
 ## Draft upstream report (not filed)
 
 For the user to file at https://issues.chromium.org (component Blink>JavaScript>Compiler>Maglev), or at https://github.com/nodejs/node/issues for Node, if they choose. It needs the repository, or an extract of `tools/baseline-v6/sim.js` and its data, because no minimal reproduction exists yet.
 
-> **Title:** [maglev] Object literal rematerialised on eager deopt shares mutable HeapNumber field boxes with another object (escape analysis; V8 13.6.233.17-node.41)
+> **Title:** [maglev] Object literal rematerialised on eager deopt shares mutable HeapNumber field boxes with another object (escape analysis; V8 13.6 and 14.6)
 >
-> **Version:** V8 13.6.233.17-node.41 (Node v24.14.0), arm64 macOS (Apple M4). Not yet tried on newer versions.
+> **Version:** V8 13.6.233.17-node.41 (Node v24.14.0) and V8 14.6.202.34-node.37 (Node v26.11.1), arm64 macOS (Apple M4).
 >
 > **What happens:** A large function (`Sim.prototype._stepOne`, about 50 KB of bytecode) creates `{hidden: hid, share: hid / pop0[i]}` (`CreateObjectLiteral` at offset 48586, then `DefineNamedOwnProperty` of `hidden` at 48599) and passes it to a function that stores it in an array. When Maglev code for this function deopts eagerly at offset 48599 ("Insufficient type feedback for generic named access"), the object the deoptimizer materialises shares its two double-field `HeapNumber` boxes with an object created earlier at the same site. The interpreter then stores the new `hidden` and `share` values, and the earlier object's fields change too. `%DebugPrint` shows the two distinct objects' `hidden` fields at the same `HeapNumber` address (and likewise `share`). A write to one object's `hidden` is visible in the other.
 >
-> **Frequency:** mostly under CPU contention (12 processes at once on a 10-core machine): 9 of 420 runs, and 1 of 240 in a later session. Once at light load in a single process: 1 of 24 runs of the project's identity suite, which runs this engine beside another in one process, one run at a time (1-minute load about 3). In 180 traced runs, exactly the 4 runs with the rewrite had the deopt at offset 48599. 0 of 110 sequential runs on a quiet machine.
+> **Frequency:** mostly under CPU contention (12 processes at once on a 10-core machine): 9 of 420 runs, and 1 of 240 in a later session. Once at light load in a single process: 1 of 24 runs of the project's identity suite, which runs this engine beside another in one process, one run at a time (1-minute load about 3). In 180 traced runs, exactly the 4 runs with the rewrite had the deopt at offset 48599. 0 of 110 sequential runs on a quiet machine. On V8 14.6 (Node v26.11.1): 3 of 420 runs at 12 at a time, against 5 of 420 on V8 13.6 in the same session, with the same signature.
 >
-> **Flags:** `--no-maglev-escape-analysis`: 0 of 420 under the same load. `--no-maglev`: 0 of 240. `--no-turbofan`: 0 of 240.
+> **Flags:** `--no-maglev-escape-analysis`: 0 of 420 under the same load. `--no-maglev`: 0 of 240. `--no-turbofan`: 0 of 240. (Measured on V8 13.6; the flags exist on 14.6 but were not yet measured there.)
 >
 > **Expected:** materialised objects get fresh mutable boxes for double fields. Objects created earlier never change.
 >
