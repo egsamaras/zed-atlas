@@ -32,6 +32,19 @@ agree with every one, and none changes the simulation.
 | D5 | A28 U3 let package 6 re-point `tools/spec-cite-ledger.json` line numbers where a cited line moved but its text stayed the same. Package 7 cannot avoid line moves: the ledger cites 46 entries in `src/app.js`, 20 in `tools/smoke.mjs`, 15 in `test/build.test.mjs`, 2 in `src/styles.css` and 43 in `README.md` (41 of them at lines 87–589, below the new smoke bullet). | **U3 applies to package 7, README.md included**, with the method of §4.3, run after the last edit to P's files and the README; recorded in A29. | Step 4 |
 | D6 | The tablet "as of" line in fog. At 700–1,099 px `#cp-asof` has no grid area (`src/styles.css:1827`, `1882-1904`) and auto-places: today above the stats in a normal fog run, and below the panel body in the demo (measured at 1,024 px by the behaviour critic). The new route row would move it again. Not covered by the request. | **Pin it under the stats** (§3.6), which fixes today's misplacement; recorded in §1, SPEC §5.9 and A29. | Step 2 |
 
+### 0.1 The user's answers (2026-10-13, after the plan commit and before any code change)
+
+The user answered **"go ahead"** to all six recommendations.
+
+| # | Answer |
+|---|---|
+| D1 | **As recommended.** The panel route's last chip, the open country, is not a button; its `li` carries `aria-current="true"`. Every earlier step is a button. |
+| D2 | **As recommended.** Patient zero's own panel shows no route; the box stays hidden. |
+| D3 | **As recommended.** The end card stays the reveal in fog: its true route stays, with clickable chips. A country opened from it in fog shows the fog panel, with no route. |
+| D4 | **As recommended.** Spec-check item 15 also scans `SPEC-MAP.md`; the line goes in with step 1. |
+| D5 | **As recommended.** A28 U3 applies to package 7, `README.md` included: the citation ledger's line numbers are re-pointed by §4.3's method after the last edit, only where the cited text is unchanged. |
+| D6 | **As recommended.** On tablets, `#cp-asof` is pinned under the stats (§3.6), fixing today's misplacement. |
+
 **Not asked:** the page size. The standing limit is the build's 2 MB `MAX_BYTES` (SPEC §4, `SPEC.md:1190`). Each
 package sets its own acceptance bound in its plan: package 5 held the page at or under 1,100,000 bytes, package 6 at or
 under 1,200,000. Package 7's bound is **1,210,000 bytes**, from 1,194,695. The estimate is +5 to 7 KB: route code and
@@ -315,7 +328,7 @@ Nobody edits `src/sim.js`, `src/official.js`, `tools/baseline-v*/`, `data/**`, `
 exception: the two held-out references' `exposures`, appended only by the orchestrator with the existing writer
 (`tools/heldout-refs.mjs`), as in every recent package. `dist/index.html` is left alone until step 5.
 
-0. **The plan.** The orchestrator commits this plan, and D1–D6 go to the user.
+0. **The plan.** The orchestrator commits this plan, and D1–D6 go to the user (answered in §0.1).
 1. **S: the A25 move** (§2), and nothing else; D4's line goes in with it if D4 is answered by then, else in step 4.
    Once G1 passes and R-S has reviewed it, the orchestrator commits it on its own. **Nobody else writes a file until
    this commit lands**: P's edits would break G1 (item 8's ledger lines, item 11's ids, the spec-cite totals, the scope check).
