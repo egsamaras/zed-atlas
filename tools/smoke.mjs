@@ -23,7 +23,7 @@
 // Package 7 (SPEC §5.6, §7.6): the route from patient zero. U7-1 and U7-2 in every end-card check (the chain's heading
 // and its clickable steps, against the outcome's chain); U7-3 to U7-10 on pages of their own (a Sprinter from the United
 // Kingdom run to its end, the same run live, the heading's two cases, a phone); U7-11 on a tablet, in a browser context
-// of its own (it switches fog on); U7-12 and U7-13 last, with the fog checks: the route hidden in fog and its leak check.
+// of its own (it switches fog on); U7-12 and U7-13 last, with the fog checks: the route hidden in fog and its leak check. Package 8 (SPEC §7.6): U8-1 to U8-3 after the route checks.
 //
 //   node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH]
 //
@@ -615,11 +615,11 @@ async function endcardChecks(page, label) {
     }, e.ls);
     check(`[${label}] U4: the end card's last stand names the region and its country, as region text`, e.lsRow.text === want && e.lsRow.regional, `${e.lsRow.text} (want ${want})`);
   }
-  // The chart closes in on a finished run: the last day sits in the right part of the plot (read once it has settled).
-  const xMax = await settledTimelineMax(page);
-  const full = s.day > 330 ? 730 : 365;
-  check(`[${label}] timeline domain fits the finished run`, xMax >= Math.min(full, s.day + 5) && xMax <= full && (xMax === full || xMax <= Math.max(60, s.day * 1.8 + 10)),
-    `day ${s.day}, domain 0-${xMax}`);
+  // The chart closes in on a finished run and any ghost line that ran longer, as `domainWant` does (§5.6): within its envelope at the 0.45 label cap (read once settled).
+  const { xMax, ends } = await settledTimeline(page);
+  const full = s.day > 330 ? 730 : 365, E = Math.max(s.day, ...ends), need = Math.max(E + 5, E / (1 - 0.45)), step = need <= 180 ? 10 : 30;
+  check(`[${label}] timeline domain fits the finished run`, xMax >= Math.min(full, s.day + 5) && xMax <= Math.min(full, Math.max(60, Math.ceil(need / step) * step)),
+    `day ${s.day}, domain 0-${xMax}${ends.length ? `, ghosts ending on day ${ends.join(', ')}` : ', no ghost'}`);
   const L = await timelineLabels(page);
   check(`[${label}] timeline end labels: no overlaps, ticks shown, inside the chart`, L.bad.length === 0 && L.n >= 1, L.bad.join('; ') || `${L.n} labels`);
   // The holdout row: never patient zero, and a contained run names the last country to clear instead.
@@ -2846,9 +2846,9 @@ async function routePhoneChecks(browser) {
 }
 
 // U7-11: the tablet's two-column panel at 1,024 px. Its route box in column 1 between #cp-origin and #cp-chart, clear
-// of #cp-why (fog off, the demo at day 90, the deepest route); in fog, #cp-asof between the stats and the origin line,
-// on the demo and on a normal run (ROUTE_CODE at day 60). A browser context of its own: fog's switch (zed.fog, in
-// localStorage) never reaches another page.
+// of #cp-why (fog off, the demo at day 90, the deepest route); in fog, #cp-asof (its text U6-4's) between the stats and
+// the origin line, for a reporting country (selectReporting, package 8), on the demo and on a normal run (ROUTE_CODE at
+// day 60). A browser context of its own: fog's switch (zed.fog, in localStorage) never reaches another page.
 const routeTabletRects = (page) => page.evaluate(() => {
   const rect = (el) => {
     if (!el || el.closest('[hidden]') || !el.getClientRects().length) return null;
@@ -2857,7 +2857,7 @@ const routeTabletRects = (page) => page.evaluate(() => {
   };
   const $ = (id) => document.getElementById(id);
   return { name: $('cp-name').textContent, fog: window.ZedDebug.fog.active, box: rect($('cp-route-box')), origin: rect($('cp-origin')), chart: rect($('cp-chart')),
-    why: rect($('cp-why')), asof: rect($('cp-asof')), stats: rect(document.querySelector('#country > .cp-stats')) };
+    why: rect($('cp-why')), asof: rect($('cp-asof')), stats: rect(document.querySelector('#country > .cp-stats')), asofText: $('cp-asof').textContent };
 });
 const fmtRect = (x) => (x ? `x ${x.l}-${x.r} y ${x.t}-${x.b}` : 'not shown');
 async function routeTabletChecks(browser) {
@@ -2869,13 +2869,13 @@ async function routeTabletChecks(browser) {
     await p.evaluate(() => { const D = window.ZedDebug, i = window.__route.deepest(); D.select(D.world.countries[i].key); });
     await sleep(400);
     const off = await routeTabletRects(p);
-    await p.evaluate(() => window.ZedDebug.setFog(true));
+    await p.evaluate(() => window.ZedDebug.setFog(true)); const kd = await selectReporting(p);
     await sleep(400);
     const demo = await routeTabletRects(p);
     const q = await openPage(ctx, 'route-tablet-fog', { view: VIEW.tablet, fog: true, hash: '#' + ROUTE_CODE });
     const loaded = await routeLoad(q, ROUTE_CODE);
     await q.evaluate(() => window.ZedDebug.runTo(60));
-    await q.evaluate(() => { const D = window.ZedDebug, i = window.__route.deepest(); D.select(D.world.countries[i].key); });
+    const kr = await selectReporting(q);
     await sleep(400);
     const run = await routeTabletRects(q);
     // column 1: sharing the origin line's (or the stats') column, and wholly left of #cp-why's
@@ -2883,9 +2883,9 @@ async function routeTabletChecks(browser) {
     const okBox = !off.fog && !!off.box && !!off.origin && !!off.chart && !!off.why && cols(off.box, off.origin) && off.box.r <= off.why.l + 0.5 &&
       off.box.t >= off.origin.b - 0.5 && off.box.b <= off.chart.t + 0.5;
     const okAsof = (x) => x.fog && !x.box && !!x.asof && !!x.stats && !!x.origin && cols(x.asof, x.stats) && cols(x.asof, x.origin) &&
-      x.asof.t >= x.stats.b - 0.5 && x.asof.b <= x.origin.t + 0.5;
-    check('[route-tablet] U7-11: at 1,024 px the route box sits in column 1 between #cp-origin and #cp-chart, clear of #cp-why; in fog #cp-asof sits between the stats and the origin line, in a normal run and in the demo',
-      loaded && okBox && okAsof(demo) && okAsof(run) && noErrors(p, q),
+      x.asof.t >= x.stats.b - 0.5 && x.asof.b <= x.origin.t + 0.5 && ASOF_RE.test(x.asofText);
+    check('[route-tablet] U7-11: at 1,024 px the route box sits in column 1 between #cp-origin and #cp-chart, clear of #cp-why; in fog #cp-asof sits between the stats and the origin line, for a reporting country, in a normal run and in the demo',
+      loaded && !!kd && !!kr && okBox && okAsof(demo) && okAsof(run) && noErrors(p, q),
       `fog off, ${off.name}: origin ${fmtRect(off.origin)}, route ${fmtRect(off.box)}, chart ${fmtRect(off.chart)}, why ${fmtRect(off.why)}; ` +
         `fog, demo ${demo.name}: stats ${fmtRect(demo.stats)}, as of ${fmtRect(demo.asof)}, origin ${fmtRect(demo.origin)}${demo.box ? ', a route box' : ''}; ` +
         `fog, ${ROUTE_CODE} ${run.name}: stats ${fmtRect(run.stats)}, as of ${fmtRect(run.asof)}, origin ${fmtRect(run.origin)}${run.box ? ', a route box' : ''}` +
@@ -3718,6 +3718,7 @@ async function main() {
 
     // Package 7: the route from patient zero (U7-3 … U7-11), on pages of its own.
     await routeMain(browser);
+    await p8Main(browser);
 
     // Package 6: fog of war (U6-1 … U6-10), last and in a browser context of its own.
     await fogMain(browser);
@@ -3733,19 +3734,325 @@ async function main() {
   process.exit(fails.length ? 1 : 0);
 }
 
-// The timeline's domain once it has settled. A ghost projection runs in slices and can finish after runToEnd; it then
-// eases the domain to fit the ghost (checkDomain(true), 400 ms), so a read 300 ms after the end could land mid-ease
-// ("domain 0-364.55"). Settled: unchanged for 500 ms, read every 50 ms, for at most 3 s.
-async function settledTimelineMax(page) {
-  const read = () => page.evaluate(() => window.ZedDebug.timelineMax);
+// The timeline's domain and the ghost lines' last days, once they have settled (package 8). A ghost projection runs in
+// slices and can finish after runToEnd; it then eases the domain to fit the ghost (checkDomain(true), 400 ms), so a read
+// 300 ms after the end could land mid-ease ("domain 0-364.55"). Both are read in one evaluate; settled: the key
+// "{xMax}|{ends}" unchanged for 500 ms (compared by value, as each read returns a fresh array), read every 50 ms, for at
+// most 3 s.
+async function settledTimeline(page) {
+  const read = () => page.evaluate(() => ({ xMax: window.ZedDebug.timelineMax, ends: window.ZedDebug.ghostEnds }));
+  const key = (x) => `${x.xMax}|${x.ends.join(',')}`;
   const t0 = Date.now();
   let last = await read(), since = Date.now();
   while (Date.now() - since < 500 && Date.now() - t0 < 3000) {
     await sleep(50);
     const x = await read();
-    if (x !== last) { last = x; since = Date.now(); }
+    if (key(x) !== key(last)) { last = x; since = Date.now(); }
   }
   return last;
+}
+
+// ---- Package 8 (SPEC §7.6): U8-1, U8-2, U8-3
+// The fog panel's as-of line (U8-1), end-card chips on tablets (U8-2) and the end card a new run empties (U8-3). Fog on
+// in a browser context of their own (zed.fog never reaches another page); U8-2's fog-off sizes on a page of the main
+// browser, as U7-6's. Each U8 is one check; their pages add no reportLog checks, and their console and page errors fail
+// their U8 check instead. Every pick is asserted found.
+const ASOF_RE = /^(As of day \d+ \(report of day \d+\)|No data since day \d+ · last report day \d+)$/;   // U6-4's as-of line
+// Opens the panel of the most populous country announced by the view day (the engine's state), neither patient zero
+// nor a point (U7-11's fog half). Returns its key, or null.
+async function selectReporting(page) {
+  return page.evaluate(() => {
+    const D = window.ZedDebug, w = D.world, st = D.sim.state, d = D.viewDay, ev = D.sim.events.find((x) => x.type === 'outbreak');
+    const pz = ev ? w.indexOf(ev.key) : -1;
+    let best = -1;
+    for (let i = 0; i < w.n; i++) {
+      if (!w.inhabited[i] || i === pz || (w.point && w.point[i]) || !(st.announceDay[i] >= 0 && st.announceDay[i] <= d)) continue;
+      if (best < 0 || +w.countries[i].pop > +w.countries[best].pop) best = i;
+    }
+    if (best < 0) return null;
+    D.select(w.countries[best].key);
+    return w.countries[best].key;
+  });
+}
+
+// U8-1 (SPEC §5.9): in fog, at 1,024 × 800, 1,440 × 900 and 390 px (ROUTE_CODE at day 60). The picks, from the engine's
+// state as leakScan ranks them (inhabited, not a point nor Antarctica; patient zero apart): the most populous reached
+// country not yet announced, unreached country and announced country. Patient zero is viewed on the day before its
+// announcement (ZedDebug.view). At 1,440 the silent country's tooltip keeps its own "No reported cases".
+const p8Picks = (page) => page.evaluate(() => {
+  const D = window.ZedDebug, s = D.sim, w = D.world, st = s.state, d = D.viewDay, ev = s.events.find((x) => x.type === 'outbreak');
+  const pz = ev ? w.indexOf(ev.key) : -1;
+  let silent = -1, unreached = -1, ann = -1;
+  for (let i = 0; i < w.n; i++) {
+    if (!w.inhabited[i] || (w.point && w.point[i]) || i === w.indexOf('010') || i === pz) continue;
+    const reached = st.firstDay[i] >= 0 && st.firstDay[i] <= d, a = st.announceDay[i] >= 0 && st.announceDay[i] <= d;
+    const more = (k) => k < 0 || +w.countries[i].pop > +w.countries[k].pop;
+    if (reached && !a && more(silent)) silent = i;
+    if (!reached && more(unreached)) unreached = i;
+    if (a && more(ann)) ann = i;
+  }
+  const key = (i) => (i >= 0 ? w.countries[i].key : null);
+  return { day: d, silent: key(silent), unreached: key(unreached), ann: key(ann), pz: key(pz), pzAnn: pz >= 0 ? st.announceDay[pz] : -1 };
+});
+// Opens a country's panel and reads its name, as-of line (text, shown) and origin line.
+const p8Panel = (page, key) => page.evaluate((k) => {
+  window.ZedDebug.select(k);
+  const $ = (id) => document.getElementById(id), a = $('cp-asof');
+  return { name: $('cp-name').textContent, asof: a.textContent, shown: !a.closest('[hidden]') && a.getClientRects().length > 0, origin: $('cp-origin').textContent };
+}, key);
+async function p8AsofChecks(ctx) {
+  const rows = [], bad = [];
+  let errs = '', clean = true;
+  for (const [W, view] of [[1024, { width: 1024, height: 800, deviceScaleFactor: 1 }], [1440, { width: 1440, height: 900, deviceScaleFactor: 1 }], [390, VIEW.phone]]) {
+    const p = await openPage(ctx, `p8-asof-${W}`, { view, fog: true, hash: '#' + ROUTE_CODE });
+    const loaded = await routeLoad(p, ROUTE_CODE);
+    await p.evaluate(() => window.ZedDebug.runTo(60));
+    await sleep(300);
+    const k = await p8Picks(p), f = await p.evaluate(() => window.ZedDebug.fog.active);
+    if (!loaded || !f) bad.push(`${W}: ${loaded ? '' : 'the code did not load; '}fog ${f ? 'on' : 'off'}`);
+    const r = { W };
+    for (const x of ['silent', 'unreached', 'ann']) {
+      if (!k[x]) { bad.push(`${W}: no ${x} country on day ${k.day}`); continue; }
+      r[x] = await p8Panel(p, k[x]);
+    }
+    for (const x of ['silent', 'unreached']) {
+      if (r[x] && !(r[x].asof === '' && r[x].origin === 'No reported cases')) bad.push(`${W}: ${x} ${r[x].name}: as of "${r[x].asof}", origin "${r[x].origin}"`);
+    }
+    if (r.ann && !(r.ann.shown && ASOF_RE.test(r.ann.asof) && r.ann.origin.startsWith('First reported on day'))) {
+      bad.push(`${W}: announced ${r.ann.name}: as of "${r.ann.asof}"${r.ann.shown ? '' : ' (not shown)'}, origin "${r.ann.origin}"`);
+    }
+    if (W === 1440 && k.silent) {
+      await p.evaluate(() => window.scrollTo(0, 0));
+      const pt = await p.evaluate((key) => window.ZedDebug.mapXY(key), k.silent);
+      if (pt) {
+        await p.mouse.move(pt.x, pt.y);
+        await waitFor(p, () => !document.getElementById('tooltip').hidden, null, 1500);
+        r.tip = await p.evaluate(() => (document.getElementById('tooltip').hidden ? '' : document.getElementById('tooltip').innerText));
+        await p.mouse.move(5, 5);
+      }
+      if (!(r.tip && r.tip.includes('No reported cases'))) bad.push(`1440: ${r.silent ? r.silent.name : k.silent}'s tooltip: "${(r.tip || 'none').replace(/\s+/g, ' ').slice(0, 100)}"`);
+    }
+    // patient zero on the day before its announcement, then back to the live day
+    if (!k.pz || !(k.pzAnn >= 1 && k.pzAnn <= k.day)) bad.push(`${W}: patient zero ${k.pz} announced on day ${k.pzAnn}: no earlier day to view`);
+    else {
+      const vd = await p.evaluate((d) => window.ZedDebug.view(d), k.pzAnn - 1);
+      r.pz = Object.assign({ day: vd }, await p8Panel(p, k.pz));
+      await p.evaluate(() => window.ZedDebug.view(window.ZedDebug.sim.day));
+      if (!(vd === k.pzAnn - 1 && r.pz.asof === '' && r.pz.origin === 'Patient zero began here. No reported cases yet.')) {
+        bad.push(`${W}: patient zero ${r.pz.name} on day ${vd}: as of "${r.pz.asof}", origin "${r.pz.origin}"`);
+      }
+    }
+    rows.push(r);
+    if (!noErrors(p)) { clean = false; errs += errNote(p); }
+    await p.close();
+  }
+  const r0 = rows[0] || {}, nm = (x) => (x ? x.name : 'none');
+  check('[p8-fog] U8-1: in fog a country with no report shows an empty #cp-asof and "No reported cases" in #cp-origin, not repeated in #cp-asof, as do an unreached country and patient zero before its announcement ("Patient zero began here. No reported cases yet."); an announced country keeps its as-of line; at 1,024, 1,440 and 390 px; at 1,440 the silent country\'s tooltip still reads "No reported cases"',
+    rows.length === 3 && bad.length === 0 && clean,
+    (bad.slice(0, 4).join('; ') || `silent ${nm(r0.silent)}, unreached ${nm(r0.unreached)}, patient zero ${nm(r0.pz)} on day ${r0.pz ? r0.pz.day : '?'}: as-of lines empty; ` +
+      `${nm(r0.ann)}: "${r0.ann ? r0.ann.asof : ''}"; tooltip at 1,440: ${(rows[1] && rows[1].tip) ? 'No reported cases' : 'none'}`) + errs);
+}
+
+// U8-2 (SPEC §5.6): end-card chips on tablets (ROUTE_CODE at its end). A chip's state after a click: the panel, the
+// card, its focus, and the chip, the panel's head (#cp-name) and the panel against the window.
+const p8ChipState = (page, key) => page.evaluate((k) => {
+  const b = [...document.querySelectorAll('#ec-chain button.chain-link')].find((x) => x.getAttribute('data-key') === k);
+  const H = innerHeight, W = innerWidth, $ = (id) => document.getElementById(id);
+  const box = (el) => {
+    const r = el.getBoundingClientRect();
+    return { t: Math.round(r.top), b: Math.round(r.bottom), bottom: r.bottom, in: r.height > 0 && r.top >= -0.5 && r.bottom <= H + 0.5 && r.left >= -0.5 && r.right <= W + 0.5 };
+  };
+  return { name: $('cp-name').textContent, open: !$('country').hidden, card: !$('endcard').hidden, focus: !!b && document.activeElement === b,
+    chip: b ? box(b) : null, head: box($('cp-name')), panel: box($('country')), H, desktop: matchMedia('(min-width: 1100px)').matches };
+}, key);
+// One click on the nth chip (1-based), the panel closed first: 'click' (page.click from the window's top, as U7-6),
+// 'mouse' (page.mouse.click at the chip's centre, the chip 10 px above the window's bottom) or 'enter' (Enter on the
+// chip, focused there). Waits for the scroll to settle.
+async function p8ChipClick(page, n, key, how) {
+  await page.evaluate(() => { if (!document.getElementById('country').hidden) document.getElementById('cp-close').click(); window.scrollTo(0, 0); });
+  await sleep(200);
+  const sel = `#ec-chain > li:nth-child(${n}) button.chain-link`;
+  if (how === 'click') await page.click(sel);
+  else {
+    const at = await page.evaluate((s) => {
+      const b = document.querySelector(s);
+      window.scrollBy(0, b.getBoundingClientRect().bottom - (innerHeight - 10));
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      const r = b.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, sel);
+    await sleep(150);
+    if (how === 'mouse') await page.mouse.click(at.x, at.y);
+    else {
+      await page.evaluate((s) => { const b = document.querySelector(s); try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }, sel);
+      await page.keyboard.press('Enter');
+    }
+  }
+  await settleScroll(page);
+  return p8ChipState(page, key);
+}
+const p8Chain = (page) => page.evaluate(() => {
+  const D = window.ZedDebug, w = D.world;
+  return ((D.sim.outcome && D.sim.outcome.summary.chain) || []).map((c) => ({ key: c.key, name: w.countries[w.indexOf(c.key)].name }));
+});
+// Runs a size's clicks and returns what failed. want: { head, panelBottom, desktop } (head: #cp-name wholly in the window).
+async function p8ChipRows(page, ch, W, H, which, hows, want, tag) {
+  const fails = [], seen = [];
+  await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
+  await sleep(500);
+  const j = which === 'last' ? ch.length - 1 : Math.floor((ch.length - 1) / 2);
+  for (const how of hows) {
+    const c = await p8ChipClick(page, j + 1, ch[j].key, how);
+    const at = `${W}x${H}${tag} ${how}`;
+    seen.push(`${at}: chip ${c.chip ? `${c.chip.t}-${c.chip.b}` : 'none'}, #cp-name ${c.head.t}-${c.head.b}`);
+    if (!(c.open && c.name === ch[j].name)) fails.push(`${at}: the panel shows "${c.name}", not ${ch[j].name}`);
+    if (!c.card) fails.push(`${at}: the end card closed`);
+    if (!c.focus) fails.push(`${at}: the chip lost focus`);
+    if (!(c.chip && c.chip.in)) fails.push(`${at}: the chip is outside the window (${c.chip ? `${c.chip.t}-${c.chip.b}` : 'none'} of ${c.H})`);
+    if (want.head && !c.head.in) fails.push(`${at}: #cp-name is not wholly in the window (${c.head.t}-${c.head.b} of ${c.H})`);
+    if (want.panelBottom && !(c.panel.bottom <= c.H + 0.5)) fails.push(`${at}: the panel's bottom is below the window (${c.panel.b} of ${c.H})`);
+    if (want.desktop != null && c.desktop !== want.desktop) fails.push(`${at}: ${c.desktop ? 'desktop' : 'not desktop'}`);
+  }
+  return { fails, seen };
+}
+async function p8ChipChecks(browser, ctx) {
+  const fails = [], seen = [];
+  let errs = '', clean = true, chainNote = '';
+  // fog off (the main browser, as U7-6): two clicks a size; at 1,024 × 600 also under reduced motion and by Enter
+  const p = await openPage(browser, 'p8-chips', { view: { width: 1024, height: 768, deviceScaleFactor: 1 }, hash: '#' + ROUTE_CODE });
+  try {
+    const loaded = await routeLoad(p, ROUTE_CODE);
+    await p.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(300);
+    const ch = await p8Chain(p), fog = await p.evaluate(() => window.ZedDebug.fog.active);
+    chainNote = `chain of ${ch.length}`;
+    if (!loaded || fog || ch.length < 3) fails.push(`fog off: ${loaded ? '' : 'the code did not load; '}fog ${fog ? 'on' : 'off'}, a chain of ${ch.length} steps`);
+    else {
+      const both = ['click', 'mouse'];
+      const sizes = [[1024, 600, 'middle', both, {}], [900, 600, 'middle', both, {}], [700, 600, 'middle', both, {}], [844, 390, 'middle', both, {}],
+        [1024, 700, 'last', both, {}], [1024, 768, 'middle', both, { panelBottom: true }], [1100, 600, 'middle', both, { desktop: true }]];
+      for (const [W, H, which, hows, extra] of sizes) {
+        const r = await p8ChipRows(p, ch, W, H, which, hows, Object.assign({ head: true, desktop: W >= 1100 }, extra), '');
+        fails.push(...r.fails); seen.push(...r.seen);
+      }
+      await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      const rr = await p8ChipRows(p, ch, 1024, 600, 'middle', both, { head: true, desktop: false }, ' reduced');
+      fails.push(...rr.fails); seen.push(...rr.seen);
+      await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+      const re = await p8ChipRows(p, ch, 1024, 600, 'middle', ['enter'], { head: true, desktop: false }, '');
+      fails.push(...re.fails); seen.push(...re.seen);
+    }
+  } finally {
+    if (!noErrors(p)) { clean = false; errs += errNote(p); }
+    await p.close();
+  }
+  // fog on (U8-1's context), by mouse on the middle chip: #cp-name in the window too at 1,024 × 768 and 1,024 × 600, not
+  // at 844 × 390 (the panel's head lands below the window there: plan D2)
+  const q = await openPage(ctx, 'p8-chips-fog', { view: { width: 1024, height: 768, deviceScaleFactor: 1 }, fog: true, hash: '#' + ROUTE_CODE });
+  try {
+    const loaded = await routeLoad(q, ROUTE_CODE);
+    await q.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(300);
+    const ch = await p8Chain(q), fog = await q.evaluate(() => window.ZedDebug.fog.active);
+    if (!loaded || !fog || ch.length < 3) fails.push(`fog on: ${loaded ? '' : 'the code did not load; '}fog ${fog ? 'on' : 'off'}, a chain of ${ch.length} steps`);
+    else {
+      for (const [W, H, head] of [[1024, 768, true], [1024, 600, true], [844, 390, false]]) {
+        const r = await p8ChipRows(q, ch, W, H, 'middle', ['click', 'mouse'], { head, desktop: false }, ' fog');
+        fails.push(...r.fails); seen.push(...r.seen);
+      }
+    }
+  } finally {
+    if (!noErrors(q)) { clean = false; errs += errNote(q); }
+    await q.close();
+  }
+  check('[p8-tablet] U8-2: on tablets a click on an end-card chip keeps the chip in the window with focus, the card shown and its country\'s panel open, #cp-name in the window too (fog off at 1,024 × 600, 900 × 600, 700 × 600, 844 × 390, 1,024 × 700\'s last chip, 1,024 × 768 with the panel\'s bottom, 1,100 × 600 on desktop\'s branch; at 1,024 × 600 under reduced motion and by Enter; in fog at 1,024 × 768 and 1,024 × 600, the chip alone at 844 × 390)',
+    fails.length === 0 && clean, (fails.slice(0, 4).join('; ') || `${chainNote}; ${seen.join('; ')}`) + errs);
+}
+
+// U8-3 (SPEC §5.6): a new run empties the hidden end card (fog on, U8-1's context; a fresh 1,440 × 900 ROUTE_CODE page).
+const p8Card = (page) => page.evaluate(() => {
+  const $ = (id) => document.getElementById(id);
+  return { hidden: $('endcard').hidden, texts: ['ec-kicker', 'ec-title', 'ec-sub', 'ec-chain-title'].map((id) => $(id).textContent),
+    nodes: ['ec-stats', 'ec-chain', 'ec-reveal-list'].map((id) => $(id).childNodes.length), links: document.querySelectorAll('#endcard .chain-link').length,
+    reveal: $('ec-reveal').hidden, pressed: $('ec-reveal-map').getAttribute('aria-pressed'),
+    chain: $('ec-chain').innerHTML, stats: $('ec-stats').innerHTML, items: $('ec-reveal-list').children.length,
+    resp: $('resp-result').textContent, respHidden: $('resp-result').hidden };
+});
+const p8Empty = (x) => x.hidden && x.texts.every((t) => t === '') && x.nodes.every((k) => k === 0) && x.links === 0 && x.reveal && x.pressed === 'false';
+const p8EmptyNote = (x) => `card ${x.hidden ? 'hidden' : 'shown'}, texts [${x.texts.map((t) => JSON.stringify(t.slice(0, 30))).join(', ')}], nodes [${x.nodes}], ${x.links} links, ` +
+  `reveal ${x.reveal ? 'hidden' : 'shown'}, aria-pressed ${x.pressed}`;
+async function p8EndcardChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p8-endcard', { view: { width: 1440, height: 900, deviceScaleFactor: 1 }, fog: true, hash: '#' + ROUTE_CODE });
+  try {
+    const loaded = await routeLoad(p, ROUTE_CODE);
+    await p.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(300);
+    const a = await p8Card(p), fog = await p.evaluate(() => window.ZedDebug.fog.active);
+    if (!loaded || !fog || a.hidden || !a.chain || !a.stats || a.items === 0) bad.push(`first end: ${loaded ? '' : 'the code did not load; '}fog ${fog ? 'on' : 'off'}, card ${a.hidden ? 'hidden' : 'shown'}, ${a.items} reveal items`);
+    await p.click('#ec-reveal-map');
+    await sleep(200);
+    const pressed = await p.evaluate(() => document.getElementById('ec-reveal-map').getAttribute('aria-pressed'));
+    if (pressed !== 'true') bad.push(`"Show the true map": aria-pressed ${pressed}`);
+    await p.click('#ec-replay');
+    await sleep(300);
+    const r = await p8Card(p);
+    if (!p8Empty(r)) bad.push(`after Replay: ${p8EmptyNote(r)}`);
+    await p.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(300);
+    const b = await p8Card(p);
+    if (!(!b.hidden && b.chain === a.chain && b.stats === a.stats && b.items > 0 && b.texts.every((t, k) => t === a.texts[k]))) {
+      bad.push(`the replay's end: card ${b.hidden ? 'hidden' : 'shown'}, chain ${b.chain === a.chain ? 'equal' : 'differs'}, stats ${b.stats === a.stats ? 'equal' : 'differs'}, ` +
+        `texts ${b.texts.every((t, k) => t === a.texts[k]) ? 'equal' : 'differ'}, ${b.items} reveal items`);
+    }
+    await p.click('#ec-new');
+    await sleep(300);
+    const n = await p8Card(p);
+    if (!p8Empty(n)) bad.push(`after New seed: ${p8EmptyNote(n)}`);
+    // #resp-result (plan D5): a response change on day 20 of the new seed's run (Ground flights in patient zero's
+    // panel), its projection's sentence shown at the end; Replay empties it.
+    const pz = await p.evaluate(() => {
+      const D = window.ZedDebug, ev = D.sim.events.find((x) => x.type === 'outbreak');
+      D.pause(); D.runTo(20);
+      if (ev) D.select(ev.key);
+      return ev ? ev.key : null;
+    });
+    if (!pz) bad.push('the new run has no patient zero');
+    else {
+      await p.click('#cp-air');
+      const proj = await waitFor(p, () => window.ZedDebug.ghostEnds.length > 0, null, 15000);
+      await p.evaluate(() => window.ZedDebug.runToEnd());
+      await sleep(300);
+      const e = await p8Card(p);
+      if (!(proj && e.resp !== '' && !e.respHidden)) bad.push(`the response result at the new run's end: ${proj ? '' : 'no projection; '}"${e.resp.slice(0, 60)}"${e.respHidden ? ' (hidden)' : ''}`);
+      // the new seed's end card is whole again (no empty field)
+      if (!(!e.hidden && e.texts.every((t) => t !== '') && e.nodes.every((k) => k > 0) && !e.reveal)) bad.push(`the new seed's end: ${p8EmptyNote(e)}`);
+      note = `result "${e.resp.slice(0, 50)}…"`;
+      await p.click('#ec-replay');
+      await sleep(300);
+      const f = await p8Card(p);
+      if (!(f.resp === '' && f.respHidden)) bad.push(`after Replay #resp-result reads "${f.resp.slice(0, 60)}"${f.respHidden ? ' (hidden)' : ''}`);
+      if (!p8Empty(f)) bad.push(`after the second Replay: ${p8EmptyNote(f)}`);
+    }
+    note = `chain ${a.chain.length} chars, stats ${a.stats.length} chars, ${a.items} reveal items; emptied after Replay and New seed; ${note}`;
+  } finally {
+    await p.close();
+  }
+  check('[p8-endcard] U8-3: in fog, after Replay and after New seed the hidden end card is empty (kicker, title, subtitle, chain heading, stats, chain and reveal list; no .chain-link; the reveal hidden and not pressed); the replay\'s end card shows the first run\'s chain and stats again; Replay empties #resp-result',
+    bad.length === 0 && noErrors(p), (bad.slice(0, 4).join('; ') || note) + errNote(p));
+}
+
+// U8-1 … U8-3, after the route checks and before the fog checks.
+async function p8Main(browser) {
+  const ctx = await browser.createBrowserContext();
+  try {
+    await attempt('[p8-fog] U8-1 the as-of line', () => p8AsofChecks(ctx));
+    await attempt('[p8-tablet] U8-2 end-card chips on tablets', () => p8ChipChecks(browser, ctx));
+    await attempt('[p8-endcard] U8-3 the emptied end card', () => p8EndcardChecks(ctx));
+  } finally {
+    await ctx.close();
+  }
 }
 
 (opt.futures ? futuresMain() : main()).catch((e) => { console.error('smoke: fatal', e); process.exit(1); });

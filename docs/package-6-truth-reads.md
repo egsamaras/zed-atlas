@@ -59,7 +59,7 @@ player's own act, or a dispatch shown in fog anyway.
 | `renderBullets` | Country attributes (`healthIndex`, `milIndex`, `govIndex`, guns) | `#cp-bars` hidden (plan §6.3b) |
 | `renderBehaviour` | `explain` (fear, learning, cordons) | Hidden (no `explain` in fog) |
 | `renderLevers` | `state.flags` (closure bits), `sim.overrides` | Unchanged: public closures and the player's own orders |
-| `showEndcard`, `holdoutOf`, `lastToClear`, `standingHumans` | `outcome.summary`, `state`, events, `hist` | Unchanged (the end card is always the truth), plus `renderReveal()` from `obs.reveal()` when fog was on during the run. Its route steps are buttons (package 7) that open their countries' panels, which show no route in fog |
+| `showEndcard`, `holdoutOf`, `lastToClear`, `standingHumans` | `outcome.summary`, `state`, events, `hist` | Unchanged (the end card is always the truth), plus `renderReveal()` from `obs.reveal()` when fog was on during the run. Its route steps are buttons (package 7) that open their countries' panels, which show no route in fog. A new run empties the hidden end card (package 8), so it keeps none of the finished run's truth, nor does the hidden response result (`#resp-result`) |
 | `runOdds` | Futures replayed from day 0 with other seeds | Unchanged (plan §6.3: they reveal nothing hidden) |
 | `exposeDebug` (`window.ZedDebug`) | `sim`, `world`, canvas state | A test hook, not a display surface |
 | The guide | Engine constants, the world, ZDATA, the bundled scores | Unchanged; its fog sub-section reads `ZOfficial.CONSTANTS` and `ZOfficial`'s helpers |

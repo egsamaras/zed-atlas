@@ -973,7 +973,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 5052,
+   "line": 5059,
    "old": "11.5.8",
    "from": "SPEC §11.5.8",
    "new": "§2.10",
@@ -981,7 +981,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 5211,
+   "line": 5218,
    "old": "13.4.6",
    "from": "SPEC §13.4.6",
    "new": "§7.7",
@@ -989,7 +989,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 5219,
+   "line": 5226,
    "old": "12.9",
    "from": "§12.9",
    "new": "§7.7",
@@ -997,7 +997,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 5219,
+   "line": 5226,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.6",
@@ -1005,7 +1005,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6019,
+   "line": 6031,
    "old": "11.10.2",
    "from": "SPEC §11.10.2",
    "new": "§5.8",
@@ -1013,7 +1013,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6164,
+   "line": 6176,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.3",
@@ -1021,7 +1021,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6182,
+   "line": 6194,
    "old": "13.3.3",
    "from": "SPEC §13.3.3",
    "new": "§5.8",
@@ -1029,7 +1029,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6251,
+   "line": 6263,
    "old": "13.2.2",
    "from": "SPEC §13.2.2",
    "new": "§7.4",
@@ -1037,7 +1037,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6286,
+   "line": 6298,
    "old": "12.2.1",
    "from": "SPEC §12.2.1",
    "new": "§2.2.6",
@@ -1045,7 +1045,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6309,
+   "line": 6321,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.8",
@@ -1053,7 +1053,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6336,
+   "line": 6348,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "Appendix A3",
@@ -1061,7 +1061,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6347,
+   "line": 6359,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "Appendix A3",
@@ -1069,7 +1069,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6387,
+   "line": 6399,
    "old": "12.5.3",
    "from": "SPEC §12.5.3",
    "new": "Appendix A1",
@@ -1077,7 +1077,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6795,
+   "line": 6808,
    "old": "11.5.8",
    "from": "SPEC §11.5.8",
    "new": "§5.6",

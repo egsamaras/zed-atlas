@@ -552,6 +552,16 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the agents' reports. Package 8 changes the page only (src/sim.js and src/official.js unchanged)."
+  },
+  {
+   "stage": "package-8: build, reviews and acceptance (after the plan commit)",
+   "date": "2026-10-14",
+   "configs": [
+    "No held-out score was computed and neither held-out reference file was opened. The skeptic extracted the plan commit's tree with git archive, excluding the two held-out reference files.",
+    "Scratch builds by the builder and both reviewers embedded the bundled scores (window.ZREALISM); only the stale flag and row count were printed. The spec builder printed README lines 41, 47, 49, 50-55 and 548, and hunk-header fragments of lines 33 and 523; its re-point read lines 64-493 in memory only. The orchestrator ran npm test three times (the suites read the references in-process, as every run does) and the smoke four times on dist/preview.html (the guide's realism section loaded in headless Chrome, never viewed); only summary and FAIL lines were printed."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the agents' reports. Package 8 changes the page only (src/sim.js and src/official.js unchanged)."
   }
  ],
  "window": [

@@ -1298,7 +1298,7 @@ svg.minibar { display: block; width: 56px; height: 8px; }
 .chain-step:has(> .chain-link) { padding: 0; }
 .chain-link {
   display: inline-flex; align-items: center; gap: 4px; min-height: 0; padding: 2px 7px 2px 5px;
-  font: inherit; letter-spacing: inherit; font-stretch: inherit;
+  font: inherit; letter-spacing: inherit;
   color: inherit; background: none; border: 0;
   text-align: left; white-space: normal;
 }

@@ -3812,7 +3812,7 @@
     if (rg >= 0) revealRegionRow(rg);
     if (tableOn) renderTable();
     if (wasHidden) sheetOpened(panel, opts.trigger);
-    if (!isPhone() && !isDesktop()) {
+    if (!isPhone() && !isDesktop() && !opts.fromCard) {
       try { panel.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
     }
   }
@@ -3848,7 +3848,7 @@
     const R = inh ? hiddenOf(i, v) : 0;
     // Fog of war: the official view's figures, the report's date, and no bitten figure (the view has none).
     const fogOn = !!v.official;
-    if (fogOn) setText($('cp-asof'), inh ? fogAsOf(i, v, d) : '');
+    if (fogOn) setText($('cp-asof'), inh && v.ost[i] !== OST.NONE && v.pub[i] >= 0 ? fogAsOf(i, v, d) : '');
     if (inh) {
       setText($('cp-humans'), `${fmtCount(humansOf(i, v))} · ${fmtPct(leftFrac(i, v), 0)}`);
       setText($('cp-zombies'), fmtCount(v.Z[i]));
@@ -4941,14 +4941,21 @@
     });
     $('ec-close').addEventListener('click', () => closeEndcard(true));
     $('ec-title').setAttribute('tabindex', '-1');
-    // Route steps open their countries (package 7). On desktop the panel opens below the card: when its head (#cp-name)
-    // is not wholly in the window, the chain's heading goes to the top, keeping the chip in view and bringing the head up.
-    // Tablets scroll in selectCountry; phones swap sheets.
+    // Route steps open their countries (packages 7 and 8). The panel opens below the card. On desktop, when the bottom of
+    // its head (#cp-name) is below the window, the chain's heading goes to the top. On tablets the panel's own 'nearest'
+    // scroll runs unless it would lift the chip above the window; then the heading goes to the top. Phones swap sheets.
     $('ec-chain').addEventListener('click', (e) => {
       const b = e.target.closest ? e.target.closest('button[data-key]') : null;
       if (!b) return;
-      selectCountry(b.getAttribute('data-key'), { trigger: b });
-      if (isDesktop() && $('cp-name').getBoundingClientRect().bottom > window.innerHeight) {
+      selectCountry(b.getAttribute('data-key'), { trigger: b, fromCard: true });
+      let toTitle = isDesktop() && $('cp-name').getBoundingClientRect().bottom > window.innerHeight;
+      if (!isPhone() && !isDesktop()) {
+        // How far scrollIntoView({ block: 'nearest' }) would scroll the window down (the panel sits below the chip).
+        const p = $('country').getBoundingClientRect(), dy = Math.max(0, Math.min(p.bottom - window.innerHeight, p.top));
+        toTitle = b.getBoundingClientRect().top - dy < 0;
+        if (!toTitle) { try { $('country').scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch (err) { /* ignore */ } }
+      }
+      if (toTitle) {
         try { $('ec-chain-title').scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (err) { /* ignore */ }
       }
     });
@@ -5610,7 +5617,7 @@
     feed.open.clear();
     headline.seen.clear();
     respText = '';
-    setHidden($('resp-result'), true);
+    setHidden($('resp-result'), true); setText($('resp-result'), '');
     fogModeSync();
     demoMode = run.demo;
     bodyClass('is-demo', demoMode);
@@ -5621,6 +5628,11 @@
     bodyClass('is-ended', false);
     endShownFor = null;
     closeEndcard(false);
+    // The hidden end card keeps nothing of the finished run (package 8): showEndcard rewrites all of it at the next end.
+    ['ec-kicker', 'ec-title', 'ec-sub', 'ec-chain-title'].forEach((id) => setText($(id), ''));
+    ['ec-stats', 'ec-chain', 'ec-reveal-list'].forEach((id) => setHTML($(id), ''));
+    setHidden($('ec-reveal'), true);
+    setAttr($('ec-reveal-map'), 'aria-pressed', false);
     vcache.sim = null;
     evCursor = sim.events.length;
     fxDay = sim.day;
@@ -6703,6 +6715,7 @@
       get viewDay() { return viewDay(); },
       get world() { return world; },
       get timelineMax() { return tl.xMax; },
+      get ghostEnds() { return ghosts.map((g) => g.endDay); },
       // The last finished "Was it luck?" batch: each future's outcome and humans left, in seed order (or null).
       get oddsResults() { return oddsRes ? oddsRes.map((r) => (r ? Object.assign({}, r) : null)) : null; },
       setSpeed(n) { setSpeed(n, false); },
