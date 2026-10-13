@@ -532,6 +532,16 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the agents' own reports. Package 7 changes no engine or observer code (src/sim.js and src/official.js byte-identical to v8), so no held-out row can steer it."
+  },
+  {
+   "stage": "fix of two flaky timing checks (A30: P6-12 alone; the end card's domain read once settled), after v9",
+   "date": "2026-10-13",
+   "configs": [
+    "No held-out score was computed. Test runs: npm test 3 times, npm run test:perf once and P6-12 alone once (the orchestrator); their suites read the held-out references and realism files in-process, as every run does; only summary and '# P6-12' lines were printed. Smoke twice (the orchestrator) and about 232 trial pages plus one scratch build (the browser reviewer), loading the guide in headless Chrome; no guide capture was opened.",
+    "The diff reviewer's recursive grep for 'npm test|test:perf' read both held-out reference files by mistake and printed only file:line pairs (lines 62, 69, 193, 207, 326, 348, 387, 426 and 529 in each), no content and no value; it also read tools/realism-v*.json, whose output was filtered (nothing printed). Plain spec-check runs read SPEC-HISTORY.md and the realism files in memory (counts printed only)."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the reviewers' reports. The fix changes test scheduling and a smoke read only; src/sim.js, src/official.js and the page are unchanged, so no held-out row can steer it."
   }
  ],
  "origin": "CHN",

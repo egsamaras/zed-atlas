@@ -659,6 +659,8 @@ test("P6-11. the gap path: a late attach with history (approx, invariants, conta
 // ------------------------------------------------------------------ P6-12
 // Measured in a fresh node process: this file's Proxy and fixture tests make the observer's property accesses
 // polymorphic, which the page and the bench never see (they observe real simulations only).
+// npm test runs it on its own, after the rest of the suite, as it runs test 12 (package.json "test:perf", one file at
+// a time): beside the parallel files a Shambler's self-time read 6.2-15.5 ms, alone about 3 ms.
 test("P6-12. cost and memory: observer self-time per 730-day full-history run (Brazil, seed 1) best of 3 < 15 ms per preset; arrays ≤ 1.5 MB", () => {
   const code = `
     import { createRequire } from "node:module";

@@ -615,8 +615,8 @@ async function endcardChecks(page, label) {
     }, e.ls);
     check(`[${label}] U4: the end card's last stand names the region and its country, as region text`, e.lsRow.text === want && e.lsRow.regional, `${e.lsRow.text} (want ${want})`);
   }
-  // The chart closes in on a finished run: the last day sits in the right part of the plot.
-  const xMax = await page.evaluate(() => window.ZedDebug.timelineMax);
+  // The chart closes in on a finished run: the last day sits in the right part of the plot (read once it has settled).
+  const xMax = await settledTimelineMax(page);
   const full = s.day > 330 ? 730 : 365;
   check(`[${label}] timeline domain fits the finished run`, xMax >= Math.min(full, s.day + 5) && xMax <= full && (xMax === full || xMax <= Math.max(60, s.day * 1.8 + 10)),
     `day ${s.day}, domain 0-${xMax}`);
@@ -3731,6 +3731,21 @@ async function main() {
   const fails = results.filter((x) => !x.ok);
   console.log(`\n${results.length - fails.length}/${results.length} checks passed${fails.length ? '; FAILED: ' + fails.map((f) => f.name).join('; ') : ''}`);
   process.exit(fails.length ? 1 : 0);
+}
+
+// The timeline's domain once it has settled. A ghost projection runs in slices and can finish after runToEnd; it then
+// eases the domain to fit the ghost (checkDomain(true), 400 ms), so a read 300 ms after the end could land mid-ease
+// ("domain 0-364.55"). Settled: unchanged for 500 ms, read every 50 ms, for at most 3 s.
+async function settledTimelineMax(page) {
+  const read = () => page.evaluate(() => window.ZedDebug.timelineMax);
+  const t0 = Date.now();
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < 500 && Date.now() - t0 < 3000) {
+    await sleep(50);
+    const x = await read();
+    if (x !== last) { last = x; since = Date.now(); }
+  }
+  return last;
 }
 
 (opt.futures ? futuresMain() : main()).catch((e) => { console.error('smoke: fatal', e); process.exit(1); });
