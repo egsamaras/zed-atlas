@@ -389,7 +389,7 @@
   },
   {
    "file": "README.md",
-   "line": 87,
+   "line": 88,
    "old": "11.0",
    "from": "SPEC §11.0",
    "new": "SPEC-HISTORY §11.0",
@@ -397,7 +397,7 @@
   },
   {
    "file": "README.md",
-   "line": 89,
+   "line": 90,
    "old": "12.6.5",
    "from": "SPEC §12.6.5",
    "new": "§7.5",
@@ -405,7 +405,7 @@
   },
   {
    "file": "README.md",
-   "line": 95,
+   "line": 96,
    "old": "12.5.2",
    "from": "SPEC §12.5.2",
    "new": "§7.4",
@@ -413,7 +413,7 @@
   },
   {
    "file": "README.md",
-   "line": 97,
+   "line": 98,
    "old": "11.15",
    "from": "SPEC §11.15",
    "new": "SPEC-HISTORY §11.15",
@@ -421,7 +421,7 @@
   },
   {
    "file": "README.md",
-   "line": 101,
+   "line": 102,
    "old": "11.2.5",
    "from": "SPEC §11.2.5",
    "new": "§7.4",
@@ -429,7 +429,7 @@
   },
   {
    "file": "README.md",
-   "line": 108,
+   "line": 109,
    "old": "12.5.1",
    "from": "SPEC §12.5.1",
    "new": "§7.5",
@@ -437,7 +437,7 @@
   },
   {
    "file": "README.md",
-   "line": 110,
+   "line": 111,
    "old": "11.2.1",
    "from": "SPEC §11.2.1",
    "new": "§7.5",
@@ -445,7 +445,7 @@
   },
   {
    "file": "README.md",
-   "line": 116,
+   "line": 117,
    "old": "12.5.6",
    "from": "SPEC §12.5.6",
    "new": "§7.5",
@@ -453,7 +453,7 @@
   },
   {
    "file": "README.md",
-   "line": 155,
+   "line": 156,
    "old": "12.2.1",
    "from": "SPEC §12.2.1",
    "new": "§2.2.6",
@@ -461,7 +461,7 @@
   },
   {
    "file": "README.md",
-   "line": 173,
+   "line": 174,
    "old": "12.5",
    "from": "SPEC §12.5",
    "new": "§7.4",
@@ -469,7 +469,7 @@
   },
   {
    "file": "README.md",
-   "line": 184,
+   "line": 185,
    "old": "12.5.3",
    "from": "SPEC §12.5.3",
    "new": "Appendix A1",
@@ -477,7 +477,7 @@
   },
   {
    "file": "README.md",
-   "line": 237,
+   "line": 238,
    "old": "12",
    "from": "SPEC §12",
    "new": "SPEC-HISTORY §12",
@@ -485,18 +485,10 @@
   },
   {
    "file": "README.md",
-   "line": 243,
+   "line": 244,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "SPEC-HISTORY §12.17",
-   "kind": "manual, chosen"
-  },
-  {
-   "file": "README.md",
-   "line": 280,
-   "old": "12.6.7",
-   "from": "SPEC §12.6.7",
-   "new": "SPEC-HISTORY §12.6.7",
    "kind": "manual, chosen"
   },
   {
@@ -509,7 +501,15 @@
   },
   {
    "file": "README.md",
-   "line": 285,
+   "line": 282,
+   "old": "12.6.7",
+   "from": "SPEC §12.6.7",
+   "new": "SPEC-HISTORY §12.6.7",
+   "kind": "manual, chosen"
+  },
+  {
+   "file": "README.md",
+   "line": 286,
    "old": "12.6.4",
    "from": "SPEC §12.6.4",
    "new": "§2.12",
@@ -517,7 +517,7 @@
   },
   {
    "file": "README.md",
-   "line": 290,
+   "line": 291,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "SPEC-HISTORY §12.17",
@@ -525,7 +525,7 @@
   },
   {
    "file": "README.md",
-   "line": 302,
+   "line": 303,
    "old": "12.5.3",
    "from": "SPEC §12.5.3",
    "new": "Appendix A1",
@@ -533,7 +533,7 @@
   },
   {
    "file": "README.md",
-   "line": 306,
+   "line": 307,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "SPEC-HISTORY §12.17",
@@ -541,7 +541,7 @@
   },
   {
    "file": "README.md",
-   "line": 311,
+   "line": 312,
    "old": "12.5.2",
    "from": "SPEC §12.5.2",
    "new": "§7.4",
@@ -549,7 +549,7 @@
   },
   {
    "file": "README.md",
-   "line": 314,
+   "line": 315,
    "old": "12.18",
    "from": "SPEC §12.18",
    "new": "Appendix A14",
@@ -557,7 +557,7 @@
   },
   {
    "file": "README.md",
-   "line": 321,
+   "line": 322,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "SPEC-HISTORY §12.17",
@@ -565,7 +565,7 @@
   },
   {
    "file": "README.md",
-   "line": 323,
+   "line": 324,
    "old": "12.16",
    "from": "SPEC §12.16",
    "new": "SPEC-HISTORY §12.16",
@@ -573,7 +573,7 @@
   },
   {
    "file": "README.md",
-   "line": 329,
+   "line": 330,
    "old": "12.12",
    "from": "SPEC §12.12",
    "new": "Appendix B",
@@ -581,7 +581,7 @@
   },
   {
    "file": "README.md",
-   "line": 351,
+   "line": 352,
    "old": "11",
    "from": "SPEC §11",
    "new": "SPEC-HISTORY §11",
@@ -589,7 +589,7 @@
   },
   {
    "file": "README.md",
-   "line": 392,
+   "line": 393,
    "old": "11",
    "from": "SPEC §11",
    "new": "SPEC-HISTORY §11",
@@ -597,7 +597,7 @@
   },
   {
    "file": "README.md",
-   "line": 407,
+   "line": 408,
    "old": "10",
    "from": "SPEC §10",
    "new": "SPEC-HISTORY §10",
@@ -605,7 +605,7 @@
   },
   {
    "file": "README.md",
-   "line": 441,
+   "line": 442,
    "old": "10.3.6",
    "from": "SPEC §10.3.6",
    "new": "§2.7.5",
@@ -613,7 +613,7 @@
   },
   {
    "file": "README.md",
-   "line": 441,
+   "line": 442,
    "old": "10.12",
    "from": "SPEC §10.12",
    "new": "SPEC-HISTORY §10.12",
@@ -621,7 +621,7 @@
   },
   {
    "file": "README.md",
-   "line": 443,
+   "line": 444,
    "old": "11.12",
    "from": "SPEC §11.12",
    "new": "Appendix A9",
@@ -629,7 +629,7 @@
   },
   {
    "file": "README.md",
-   "line": 443,
+   "line": 444,
    "old": "10.8.4",
    "from": "SPEC §10.8.4",
    "new": "SPEC-HISTORY §10.8.4",
@@ -637,7 +637,7 @@
   },
   {
    "file": "README.md",
-   "line": 450,
+   "line": 451,
    "old": "10.8.4",
    "from": "SPEC §10.8.4",
    "new": "Appendix B",
@@ -645,7 +645,7 @@
   },
   {
    "file": "README.md",
-   "line": 452,
+   "line": 453,
    "old": "10.8.4",
    "from": "SPEC §10.8.4",
    "new": "Appendix B",
@@ -653,7 +653,7 @@
   },
   {
    "file": "README.md",
-   "line": 458,
+   "line": 459,
    "old": "9",
    "from": "§9",
    "new": "SPEC-HISTORY §9",
@@ -661,7 +661,7 @@
   },
   {
    "file": "README.md",
-   "line": 458,
+   "line": 459,
    "old": "2.8",
    "from": "SPEC §2.8",
    "new": "§2.2.2",
@@ -669,7 +669,7 @@
   },
   {
    "file": "README.md",
-   "line": 490,
+   "line": 491,
    "old": "2.8",
    "from": "SPEC §2.8",
    "new": "§2.8.2",
@@ -677,7 +677,7 @@
   },
   {
    "file": "README.md",
-   "line": 520,
+   "line": 521,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.6",
@@ -685,7 +685,7 @@
   },
   {
    "file": "README.md",
-   "line": 520,
+   "line": 521,
    "old": "11.10",
    "from": "SPEC §11.10",
    "new": "§5",
@@ -693,7 +693,7 @@
   },
   {
    "file": "README.md",
-   "line": 520,
+   "line": 521,
    "old": "10.9",
    "from": "SPEC §10.9",
    "new": "§5",
@@ -701,7 +701,7 @@
   },
   {
    "file": "README.md",
-   "line": 585,
+   "line": 586,
    "old": "12.5.3",
    "from": "SPEC §12.5.3",
    "new": "Appendix A1",
@@ -709,7 +709,7 @@
   },
   {
    "file": "README.md",
-   "line": 589,
+   "line": 590,
    "old": "12.9",
    "from": "SPEC §12.9",
    "new": "§7.7",
@@ -773,7 +773,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 330,
+   "line": 339,
    "old": "11.10.1",
    "from": "SPEC §11.10.1",
    "new": "§5.4",
@@ -781,7 +781,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 370,
+   "line": 379,
    "old": "12",
    "from": "SPEC §12",
    "new": "SPEC-HISTORY §12",
@@ -789,7 +789,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 374,
+   "line": 383,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.3",
@@ -797,7 +797,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 381,
+   "line": 390,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "Appendix A3",
@@ -805,7 +805,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 429,
+   "line": 438,
    "old": "10.9",
    "from": "SPEC §10.9",
    "new": "§5",
@@ -813,7 +813,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 778,
+   "line": 787,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.4",
@@ -821,7 +821,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 783,
+   "line": 792,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.4",
@@ -829,7 +829,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 785,
+   "line": 794,
    "old": "11.10.1",
    "from": "SPEC §11.10.1",
    "new": "§5.4",
@@ -837,7 +837,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 846,
+   "line": 855,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.4",
@@ -845,7 +845,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 1099,
+   "line": 1108,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "Appendix A4",
@@ -853,7 +853,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 1116,
+   "line": 1125,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.4",
@@ -861,7 +861,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 1355,
+   "line": 1364,
    "old": "12.7",
    "from": "§12.7",
    "new": "§5.4",
@@ -869,7 +869,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 1355,
+   "line": 1364,
    "old": "11.10.1",
    "from": "SPEC §11.10.1",
    "new": "§5.4",
@@ -877,7 +877,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 1566,
+   "line": 1575,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.3",
@@ -885,7 +885,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 1572,
+   "line": 1581,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.4",
@@ -893,7 +893,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 1621,
+   "line": 1630,
    "old": "11.10.1",
    "from": "SPEC §11.10.1",
    "new": "§5.6",
@@ -901,7 +901,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 2325,
+   "line": 2334,
    "old": "11.5.8",
    "from": "SPEC §11.5.8",
    "new": "§2.10",
@@ -909,7 +909,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 2409,
+   "line": 2418,
    "old": "11.5.8",
    "from": "SPEC §11.5.8",
    "new": "§5.6",
@@ -917,7 +917,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 3142,
+   "line": 3151,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.3",
@@ -925,7 +925,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 3484,
+   "line": 3493,
    "old": "11.5.8",
    "from": "SPEC §11.5.8",
    "new": "§5.6",
@@ -933,7 +933,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 3861,
+   "line": 3882,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.6",
@@ -941,7 +941,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 4339,
+   "line": 4376,
    "old": "10.9",
    "from": "SPEC §10.9",
    "new": "§5",
@@ -949,7 +949,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 4424,
+   "line": 4461,
    "old": "10.9",
    "from": "SPEC §10.9",
    "new": "§5",
@@ -957,7 +957,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 4654,
+   "line": 4691,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.6",
@@ -965,7 +965,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 4808,
+   "line": 4845,
    "old": "12.8",
    "from": "SPEC §12.8",
    "new": "§3.6",
@@ -973,7 +973,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 5004,
+   "line": 5052,
    "old": "11.5.8",
    "from": "SPEC §11.5.8",
    "new": "§2.10",
@@ -981,7 +981,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 5168,
+   "line": 5211,
    "old": "13.4.6",
    "from": "SPEC §13.4.6",
    "new": "§7.7",
@@ -989,7 +989,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 5176,
+   "line": 5219,
    "old": "12.9",
    "from": "§12.9",
    "new": "§7.7",
@@ -997,7 +997,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 5176,
+   "line": 5219,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.6",
@@ -1005,7 +1005,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 5976,
+   "line": 6019,
    "old": "11.10.2",
    "from": "SPEC §11.10.2",
    "new": "§5.8",
@@ -1013,7 +1013,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6121,
+   "line": 6164,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.3",
@@ -1021,7 +1021,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6139,
+   "line": 6182,
    "old": "13.3.3",
    "from": "SPEC §13.3.3",
    "new": "§5.8",
@@ -1029,7 +1029,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6208,
+   "line": 6251,
    "old": "13.2.2",
    "from": "SPEC §13.2.2",
    "new": "§7.4",
@@ -1037,7 +1037,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6243,
+   "line": 6286,
    "old": "12.2.1",
    "from": "SPEC §12.2.1",
    "new": "§2.2.6",
@@ -1045,7 +1045,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6266,
+   "line": 6309,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.8",
@@ -1053,7 +1053,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6293,
+   "line": 6336,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "Appendix A3",
@@ -1061,7 +1061,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6304,
+   "line": 6347,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "Appendix A3",
@@ -1069,7 +1069,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6344,
+   "line": 6387,
    "old": "12.5.3",
    "from": "SPEC §12.5.3",
    "new": "Appendix A1",
@@ -1077,7 +1077,7 @@
   },
   {
    "file": "src/app.js",
-   "line": 6750,
+   "line": 6795,
    "old": "11.5.8",
    "from": "SPEC §11.5.8",
    "new": "§5.6",
@@ -2581,7 +2581,7 @@
   },
   {
    "file": "src/styles.css",
-   "line": 1738,
+   "line": 1749,
    "old": "13.3.3",
    "from": "SPEC §13.3.3",
    "new": "§5.8",
@@ -2709,7 +2709,7 @@
   },
   {
    "file": "test/build.test.mjs",
-   "line": 281,
+   "line": 285,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.3",
@@ -2717,7 +2717,7 @@
   },
   {
    "file": "test/build.test.mjs",
-   "line": 395,
+   "line": 411,
    "old": "11.10.2",
    "from": "SPEC §11.10.2",
    "new": "§5.8",
@@ -2725,7 +2725,7 @@
   },
   {
    "file": "test/build.test.mjs",
-   "line": 434,
+   "line": 450,
    "old": "13.6.1",
    "from": "§13.6.1",
    "new": "SPEC-HISTORY §13.6.1",
@@ -2733,7 +2733,7 @@
   },
   {
    "file": "test/build.test.mjs",
-   "line": 434,
+   "line": 450,
    "old": "13.3.3",
    "from": "SPEC §13.3.3",
    "new": "§4.2",
@@ -2741,7 +2741,7 @@
   },
   {
    "file": "test/build.test.mjs",
-   "line": 475,
+   "line": 491,
    "old": "13.3.3",
    "from": "SPEC §13.3.3",
    "new": "§7.4",
@@ -4949,7 +4949,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 26,
+   "line": 30,
    "old": "13.4.6",
    "from": "SPEC §13.4.6",
    "new": "§7.7",
@@ -4957,7 +4957,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 31,
+   "line": 35,
    "old": "13.4.5",
    "from": "SPEC §13.4.5",
    "new": "Appendix A18",
@@ -4965,7 +4965,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 531,
+   "line": 535,
    "old": "12.7",
    "from": "SPEC §12.7",
    "new": "§5.6",
@@ -4973,7 +4973,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 639,
+   "line": 659,
    "old": "12.3.11",
    "from": "SPEC §12.3.11",
    "new": "§2.9",
@@ -4981,7 +4981,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 668,
+   "line": 688,
    "old": "11.11",
    "from": "SPEC §11.11",
    "new": "§7.6",
@@ -4989,7 +4989,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 843,
+   "line": 863,
    "old": "13.3.3",
    "from": "SPEC §13.3.3",
    "new": "§5.8",
@@ -4997,7 +4997,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 890,
+   "line": 910,
    "old": "13.6.1",
    "from": "§13.6.1",
    "new": "SPEC-HISTORY §13.6.1",
@@ -5005,7 +5005,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 890,
+   "line": 910,
    "old": "13.2.2",
    "from": "SPEC §13.2.2",
    "new": "§7.4",
@@ -5013,7 +5013,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 1047,
+   "line": 1067,
    "old": "12.10",
    "from": "SPEC §12.10",
    "new": "§7.6",
@@ -5021,7 +5021,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 1301,
+   "line": 1321,
    "old": "12.5.3",
    "from": "SPEC §12.5.3",
    "new": "Appendix A1",
@@ -5029,7 +5029,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 1394,
+   "line": 1414,
    "old": "12.17",
    "from": "SPEC §12.17",
    "new": "Appendix A3",
@@ -5037,7 +5037,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 1497,
+   "line": 1517,
    "old": "12.9",
    "from": "SPEC §12.9",
    "new": "§7.7",
@@ -5045,7 +5045,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 2316,
+   "line": 3074,
    "old": "13.4.6",
    "from": "SPEC §13.4.6",
    "new": "§7.7",
@@ -5053,7 +5053,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 2448,
+   "line": 3206,
    "old": "13.4.6",
    "from": "§13.4.6",
    "new": "§7.7",
@@ -5061,7 +5061,7 @@
   },
   {
    "file": "tools/smoke.mjs",
-   "line": 2448,
+   "line": 3206,
    "old": "13.4.5",
    "from": "SPEC §13.4.5",
    "new": "Appendix A18",

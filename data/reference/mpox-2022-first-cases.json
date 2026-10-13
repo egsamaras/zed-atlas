@@ -520,6 +520,18 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator, who checked the agents' transcripts in memory (line numbers and booleans only) without reading the lines. Package 7 changes no engine or observer code (src/sim.js and src/official.js stay byte-identical to v8), so no held-out row can steer it."
+  },
+  {
+   "stage": "package-7: build, reviews and acceptance (steps 1-5, after the plan commit)",
+   "date": "2026-10-13",
+   "configs": [
+    "Runs on 2026-10-13 from the move (e15df29) to the final acceptance. No held-out score was computed for package 7 and neither held-out reference file was opened by an agent or the orchestrator; the only writes to them are this entry and the planning entry before it.",
+    "Test runs: npm test 10 times (the acceptance builder 6, the orchestrator 4) and test/spec.test.mjs alone; their suites read the held-out references and realism files in-process, as every run does. The acceptance builder printed lines 85-110 of one log, which held the titles of D-7a and D-7b: facts about the held-out references (a row count, a first-onset date and a case total for SARS 2003, and the like for mpox 2022), no score.",
+    "Smoke runs: about 14 (integrator, reviewers, skeptics, acceptance builder, orchestrator), each loading a built page whose guide holds the realism section, in headless Chrome, and saving screenshots (guide captures among them) to the session scratchpad; none of the guide captures was opened. A reviewer's FAIL grep printed the U5-1 detail (the five row ids with near-limit pills: h1n1.rho, borders.indChn, personalities.revenant, demo.end, regions.holdout) and a U4-5 detail, no score.",
+    "README.md lines 64-493 were read in memory only (the README edit, the citation re-point and three reviewers' re-point checks), printing line numbers, counts, hashes and booleans; README lines 1-63 and 494-629 were printed (not results sections). SPEC-HISTORY.md and tools/realism-v6/v7.json were read in memory by plain spec-check runs (printed: item notes with counts only) and by the builds (embedding the scores)."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the agents' own reports. Package 7 changes no engine or observer code (src/sim.js and src/official.js byte-identical to v8), so no held-out row can steer it."
   }
  ],
  "window": [
