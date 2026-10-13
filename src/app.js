@@ -317,6 +317,15 @@
     sea: '<path d="M3 9.2h10l-1.6 2.6H4.6z"/><path d="M7.4 2.4v6.2H4.2z"/><path d="M1.5 14c1.1 0 1.1-.9 2.2-.9s1.1.9 2.2.9 1.1-.9 2.2-.9 1.1.9 2.2.9 1.1-.9 2.2-.9 1.1.9 2.2.9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
   };
   const glyph = (k) => `<svg class="glyph glyph-${k}" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">${GLYPH[k]}</svg>`;
+  // Route steps (package 7), on the end card and in the panel: the glyph of a VIA name (the first step is the origin),
+  // and a chip that is a button opening its country ('link'), or the open country itself ('current').
+  const stepGlyph = (via, k) => (via === 'origin' || k === 0 ? 'origin' : via === 'land' || via === 'link' || via === 'sea' ? via : 'air');
+  const STEP_HOW = { origin: 'Patient zero', air: 'by air', land: 'over land', sea: 'by ferry or boat', link: 'by fixed link' };
+  function chainStepHTML(key, day, g, mode) {
+    const chip = `${glyph(g)}<span><span class="sr-only">${STEP_HOW[g]}: </span>${esc(nameOfKey(key))} · D${day}</span>`;
+    return mode === 'link' ? `<li class="chain-step"><button type="button" class="chain-link" data-key="${key}">${chip}</button></li>`
+      : `<li class="chain-step" aria-current="true">${chip}</li>`;
+  }
 
   /* ================
    * 3. App state
@@ -3683,6 +3692,14 @@
       // walking up the chain), or its name at patient zero.
       focusEl($('cp-origin').querySelector('button[data-key]') || $('cp-name'));
     });
+    // A route step opens its country; focus goes to the new route's last button (its source), or the name.
+    $('cp-route').addEventListener('click', (e) => {
+      const b = e.target.closest ? e.target.closest('button[data-key]') : null;
+      if (!b) return;
+      selectCountry(b.getAttribute('data-key'));
+      const bs = $('cp-route').querySelectorAll('button[data-key]');
+      focusEl(bs[bs.length - 1] || $('cp-name'));
+    });
     $('cp-air').addEventListener('click', () => toggleOverride('air'));
     $('cp-border').addEventListener('click', () => toggleOverride('border'));
     $('cp-start').addEventListener('click', () => {
@@ -3808,6 +3825,9 @@
     endDisplaced = false;
     const trigger = sheetReturn.get(p);
     p.hidden = true;
+    // A closed panel keeps no route in the DOM (package 7).
+    setHTML($('cp-route'), '');
+    setHidden($('cp-route-box'), true);
     selIdx = -1;
     selRegion = -1;
     refreshRegionDots();
@@ -3844,6 +3864,7 @@
       if (R > 0) setText($('cp-hidden'), `${fmtCount(R)} · ${fmtPct(R / pop0[i], 1)}`);
     }
     setHTML($('cp-origin'), fogOn ? fogOriginHTML(i, d) : originHTML(i, d));
+    renderRoute(i, d, fogOn);
     drawCountryChart(i);
     if (fogOn) renderCpTimelineFog(i, d, v); else renderCpTimeline(i, d);
     let x = null;
@@ -4072,6 +4093,22 @@
     else if (dd.flight) why = 'zombies walked off a flight';
     else if (dd.forced) why = { lockdown: 'forced by martial law', collapse: 'forced by the collapse', fallen: 'forced by the fall' }[dd.forced] || '';
     return `First reported on day ${ann.day}${why ? ` · ${why}` : ''}`;
+  }
+  // The route from patient zero (package 7): the walk up `source`, guarded as the engine's chain is. Shown with fog off,
+  // for a country other than patient zero reached by day d, every step reached by then; else emptied, and focus left
+  // inside goes to the panel's name.
+  function routeOf(i) {
+    const src = sim.state.source, r = [];
+    for (let k = i, g = 0; k >= 0 && g++ < world.n; k = src[k]) r.push(k);
+    return r.reverse();
+  }
+  function renderRoute(i, d, fogOn) {
+    const box = $('cp-route-box'), s = sim.state, F = s.firstDay, by = (k) => F[k] >= 0 && F[k] <= d;
+    const r = !fogOn && world.inhabited[i] && by(i) ? routeOf(i) : [], show = r.length > 1 && r.every(by);
+    const had = box.contains(document.activeElement);
+    setHTML($('cp-route'), show ? r.map((k, n) => chainStepHTML(keyOf(k), F[k], stepGlyph(VIA[s.via[k]], n), n < r.length - 1 ? 'link' : 'current')).join('') : '');
+    setHidden(box, !show);
+    if (had && !show) focusEl($('cp-name'));
   }
   // Fog of war: public steps only (no Arrived or Detected, nothing before the announcement but closures).
   function renderCpTimelineFog(i, d, v) {
@@ -4904,6 +4941,17 @@
     });
     $('ec-close').addEventListener('click', () => closeEndcard(true));
     $('ec-title').setAttribute('tabindex', '-1');
+    // Route steps open their countries (package 7). On desktop the panel opens below the card: when its head (#cp-name)
+    // is not wholly in the window, the chain's heading goes to the top, keeping the chip in view and bringing the head up.
+    // Tablets scroll in selectCountry; phones swap sheets.
+    $('ec-chain').addEventListener('click', (e) => {
+      const b = e.target.closest ? e.target.closest('button[data-key]') : null;
+      if (!b) return;
+      selectCountry(b.getAttribute('data-key'), { trigger: b });
+      if (isDesktop() && $('cp-name').getBoundingClientRect().bottom > window.innerHeight) {
+        try { $('ec-chain-title').scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (err) { /* ignore */ }
+      }
+    });
     $('final-pill').addEventListener('click', () => {
       const ec = $('endcard');
       setHidden($('final-pill'), true);
@@ -5064,13 +5112,8 @@
     setHTML($('ec-stats'), rows.map(([k, v, reg]) => `<div${reg ? ' data-regional' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join(''));
     const chain = s.chain || [];
     const lastI = chain.length ? world.indexOf(chain[chain.length - 1].key) : -1;
-    setText($('ec-chain-title'), chain.length > 1 && lastI >= 0 ? `How it reached ${nameIn(lastI)}` : chain.length ? 'Where it began' : '');
-    setHTML($('ec-chain'), chain.map((c, k) => {
-      const via = typeof c.via === 'number' ? VIA[c.via] : (c.via || (k === 0 ? 'origin' : 'air'));
-      const g = via === 'origin' || k === 0 ? 'origin' : via === 'land' ? 'land' : via === 'link' ? 'link' : via === 'sea' ? 'sea' : 'air';
-      const how = g === 'origin' ? 'Patient zero' : g === 'air' ? 'by air' : g === 'land' ? 'over land' : g === 'sea' ? 'by ferry or boat' : 'by fixed link';
-      return `<li class="chain-step">${glyph(g)}<span><span class="sr-only">${how}: </span>${esc(nameOfKey(c.key))} · D${c.day}</span></li>`;
-    }).join(''));
+    setText($('ec-chain-title'), chain.length > 1 && lastI >= 0 ? `Last country reached: ${nameOf(lastI)}` : chain.length ? 'Where it began' : '');
+    setHTML($('ec-chain'), chain.map((c, k) => chainStepHTML(c.key, c.day, stepGlyph(typeof c.via === 'number' ? VIA[c.via] : c.via, k), 'link')).join(''));
     setText($('ec-new'), run && run.demo ? 'Start your own' : 'New seed');
     renderReveal();
     const ec = $('endcard');
@@ -6436,7 +6479,7 @@
       `<li><strong>Weekly and late.</strong> Each government publishes every ${O('CADENCE')} days, on a weekday of its own. Its case figures run late, by between ${O('LAG_MIN')} days for a perfectly effective government and ${O('LAG_MAX')} for one with no effectiveness at all (${gv('derived.obsLagTypical', 'days')} days for a typical one), and its deaths by a further ${O('LAG_DEATH')} days. A first report, and the first after contact returns, gives that day's figures.</li>` +
       `<li><strong>Under-counted.</strong> Only part of each new case is counted, set by the health system: from ${O('A_LO', 'pct')} to ${O('A_HI', 'pct')} of the truth, never more than ${O('A_CAP', 'pct')}. For a Shambler that is about ${gv('derived.obsCaseTypical', 'pctr')} in a typical country, ${gv('derived.obsCaseWorst', 'pctr')} in the weakest and ${gv('derived.obsCaseBest', 'pctr')} in the strongest. A stealthy strain hides more: the share is multiplied by 1 − ${O('STEALTH_K')} × stealth. Deaths are counted by state capacity, from ${O('D_LO', 'pct')} to ${O('D_HI', 'pct')}, about ${gv('derived.obsDeathTypical', 'pctr')} for a typical government. Counting starts low after a government's first report (at ${O('RAMP0_C', 'pct')} of its capacity for cases and ${O('RAMP0_D', 'pct')} for deaths) and improves over about ${O('RAMP_DAYS')} days. Missed cases are not added later, but every reported death also counts as a reported case, so a country's reported cases never fall below its reported dead; in most reports the dead set them. Each report's new figures are also off by a random factor, e raised to a power between −${O('NOISE')} and ${O('NOISE')}.</li>` +
       `<li><strong>Surveillance.</strong> Raising surveillance raises the reported figures too: the counted share grows with surveillance to the power ${O('SURV_POW')}, so ×4 surveillance doubles it.</li>` +
-      '<li><strong>The reveal.</strong> The end card says what the reports missed: official against true totals, the biggest gaps, the largest cover-up, and the countries that never reported.</li></ul>' +
+      '<li><strong>The reveal.</strong> The end card says what the reports missed: official against true totals, the biggest gaps, the largest cover-up, and the countries that never reported. In fog, the panels\' routes from patient zero stay hidden; after “Show the true map”, a country\'s panel shows its route.</li></ul>' +
       `<p>The curves sit between COVID-19, whose mild cases were mostly missed, and Ebola, a severe disease that was mostly seen. Evidence they are anchored on:</p><ul class="g-list">${ev}</ul>`, 'g-official');
   }
   function guideHTML() {
@@ -6691,6 +6734,8 @@
       },
       // Views a past day (as the scrubber does); the live day returns to live.
       view(day) { setViewDay(day); return viewDay(); },
+      // Opens a country's panel, as a click on it does (package 7).
+      select(key) { selectCountry(key); },
       // Arcs on the canvas by kind (0 bitten, 1 zombies aboard, 2 held) and the first-arrival notes.
       fxStats() {
         const kinds = [0, 0, 0], still = [0, 0, 0];

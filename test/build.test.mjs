@@ -271,6 +271,10 @@ test('real build: fragment, preview and contract', async (t) => {
       'cp-hidden', 'cp-hidden-row', 'cp-behaviour',
       // Package 4 (SPEC §5.6, SPEC-HISTORY §12.15): the Regions list and the setup's "Start in".
       'panel-regions', 'setup-region', 'setup-region-row', 'cp-regions-list', 'cp-regions-more', 'cp-regions-news',
+      // Package 7 (SPEC §5.3): the route from patient zero in the country panel.
+      'cp-route-box',
+      'cp-route-title',
+      'cp-route',
     ];
     for (const id of ids) {
       assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
@@ -290,6 +294,18 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.match(markup, /<div id="help" class="popover"[^>]*hidden>/);
     assert.match(markup, /<div id="cp-hidden-row" hidden><dt>In hiding<\/dt><dd id="cp-hidden"><\/dd><\/div>/);
     assert.match(markup, /<div id="cp-bars"><\/div><div id="cp-behaviour" hidden><\/div>/);
+  });
+
+  // U7-B (package 7, SPEC §5.3): the country panel's route box, exactly this markup, right after the origin line and
+  // right before the chart (only white space between them). The page fills #cp-route and shows the box.
+  await t.test('U7-B: the route box is exact and sits between #cp-origin and #cp-chart', () => {
+    const markup = markupOnly(html);
+    const box = '<div id="cp-route-box" class="cp-route" hidden><h3 id="cp-route-title" class="ec-chain-title">Route from patient zero</h3>' +
+      '<ol id="cp-route" aria-labelledby="cp-route-title"></ol></div>';
+    assert.equal(markup.split(box).length - 1, 1, 'the route box, exactly once');
+    const m = /<p id="cp-origin"[^>]*><\/p>(\s*)(<div id="cp-route-box"[\s\S]*?<\/div>)(\s*)<svg id="cp-chart"/.exec(markup);
+    assert.ok(m, 'a #cp-route-box between <p id="cp-origin"></p> and <svg id="cp-chart">, with only white space between them');
+    assert.equal(m[2], box);
   });
 
   await t.test('preview.html wraps the fragment in the host skeleton', () => {

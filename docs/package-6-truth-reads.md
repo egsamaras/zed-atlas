@@ -49,6 +49,7 @@ player's own act, or a dispatch shown in fog anyway.
 | `renderTable` | `viewData`, `state.firstDay` | Official columns; "Last report" from the view's publication day |
 | `renderPanel` | `viewData` (stats, hidden people, bitten) | Official stats, the as-of line, the bitten cell hidden (never printed) |
 | `originHTML` | `lineage`, `firstRegionOf`, `seaRouteOf` | `fogOriginHTML`: "First reported on day N" and its public cause |
+| `routeOf`, `renderRoute` (package 7) | `state.source`, `firstDay`, `via` | Not rendered: `#cp-route` is emptied and its box hidden, as on closing the panel; the route shows with "Show the true map" |
 | `drawCountryChart` | `countryArrays` (`hist`) | Reported humans share and reported zombies and cases, from `obs.reports` |
 | `renderCpTimeline`, `clearHistory` | `state.firstDay`, `detectDay`, days of closures, martial law, collapse and fall; `cleared`, `fizzled`, `reinfected` events | `renderCpTimelineFog`: Admitted, Imported case, Flights grounded, Borders sealed, Martial law, Contact lost, Restored, Fallen, Cleared, each only when public |
 | `sim.explain` in `renderPanel` | Rates, behaviour | Not called in fog |
@@ -58,7 +59,7 @@ player's own act, or a dispatch shown in fog anyway.
 | `renderBullets` | Country attributes (`healthIndex`, `milIndex`, `govIndex`, guns) | `#cp-bars` hidden (plan §6.3b) |
 | `renderBehaviour` | `explain` (fear, learning, cordons) | Hidden (no `explain` in fog) |
 | `renderLevers` | `state.flags` (closure bits), `sim.overrides` | Unchanged: public closures and the player's own orders |
-| `showEndcard`, `holdoutOf`, `lastToClear`, `standingHumans` | `outcome.summary`, `state`, events, `hist` | Unchanged (the end card is always the truth), plus `renderReveal()` from `obs.reveal()` when fog was on during the run |
+| `showEndcard`, `holdoutOf`, `lastToClear`, `standingHumans` | `outcome.summary`, `state`, events, `hist` | Unchanged (the end card is always the truth), plus `renderReveal()` from `obs.reveal()` when fog was on during the run. Its route steps are buttons (package 7) that open their countries' panels, which show no route in fog |
 | `runOdds` | Futures replayed from day 0 with other seeds | Unchanged (plan §6.3: they reveal nothing hidden) |
 | `exposeDebug` (`window.ZedDebug`) | `sim`, `world`, canvas state | A test hook, not a display surface |
 | The guide | Engine constants, the world, ZDATA, the bundled scores | Unchanged; its fog sub-section reads `ZOfficial.CONSTANTS` and `ZOfficial`'s helpers |

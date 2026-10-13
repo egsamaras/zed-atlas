@@ -19,7 +19,11 @@
 // Package 6 (SPEC §5.9): fog of war, U6-1 … U6-10, last and in a browser context of their own (so every check above runs
 // with fog off): the toggle, fog off unchanged and the same outbreak either way, the map, the surfaces, the dispatches,
 // the reveal, phones and themes, the guide's sub-section and frames, a leak scan, and an observer that throws.
-// --fog-only runs just these.
+// --fog-only runs just these, and package 7's two fog checks, U7-12 and U7-13.
+// Package 7 (SPEC §5.6, §7.6): the route from patient zero. U7-1 and U7-2 in every end-card check (the chain's heading
+// and its clickable steps, against the outcome's chain); U7-3 to U7-10 on pages of their own (a Sprinter from the United
+// Kingdom run to its end, the same run live, the heading's two cases, a phone); U7-11 on a tablet, in a browser context
+// of its own (it switches fog on); U7-12 and U7-13 last, with the fog checks: the route hidden in fog and its leak check.
 //
 //   node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH]
 //
@@ -629,6 +633,22 @@ async function endcardChecks(page, label) {
   const okRow = r.type === 'contained' ? last[0] === 'Last to clear' && /, on day \d+$/.test(last[1])
     : last[0] === 'Toughest holdout' && !last[1].replace(/^The /, '').startsWith(r.pzName + ',');
   check(`[${label}] end card's last row fits the outcome (${r.type})`, okRow, last.join(': '));
+  // U7-1 and U7-2 (package 7): the chain's heading names the last country reached, with its bare name as titles have it
+  // (or says where it began, for one country); every step is a link button to its country, read against the outcome's
+  // chain (its key, "{name} · D{day}", the glyph of how it arrived and the matching screen-reader prefix).
+  await attempt(`[${label}] U7-1/U7-2 the end card's chain`, async () => {
+    await installRouteHelpers(page);
+    const c = await page.evaluate(() => {
+      const D = window.ZedDebug, R = window.__route, w = D.world, ch = (D.sim.outcome && D.sim.outcome.summary.chain) || [];
+      const items = R.read(document.getElementById('ec-chain')), last = ch.length ? w.countries[w.indexOf(ch[ch.length - 1].key)].name : '';
+      return { n: ch.length, title: document.getElementById('ec-chain-title').textContent, head: ch.length > 1 ? `Last country reached: ${last}` : 'Where it began',
+        lis: document.querySelectorAll('#ec-chain > li').length, bad: R.stepsBad(items, R.chainWant(), false), steps: items.map((y) => y.text).join(' > ') };
+    });
+    check(`[${label}] U7-1: the end card's chain heading reads "Last country reached: {bare name}", or "Where it began" for one country, never "How it reached"`,
+      c.title === c.head && !/How it reached/.test(c.title), `"${c.title}"${c.title === c.head ? '' : ` (want "${c.head}")`}, ${c.n} steps`);
+    check(`[${label}] U7-2: one #ec-chain li per chain step, each with one button.chain-link[type=button][data-key]: its key, "{name} · D{day}", its glyph (origin first) and its screen-reader prefix`,
+      c.n >= 1 && c.lis === c.n && c.bad.length === 0, c.bad.slice(0, 4).join('; ') || c.steps);
+  });
 }
 
 // Running text names countries with their article ("the Gambia"); links keep the bare name.
@@ -648,7 +668,7 @@ async function articleChecks(page, label) {
     // Every sentence on the page: a name that takes the article never appears bare. Longer names go
     // first and are blanked once seen ("the Republic of the Congo" inside "the Democratic Republic…").
     const names = w.countries.filter((c) => c.the).map((c) => c.name).sort((a, b) => b.length - a.length);
-    const sel = '#headline, #ts-day, #feed .dispatch-text, #ec-sub, #ec-stats dd, #ec-chain-title, #cp-origin, #cp-note, #cp-why-text, #resp-result, #callout, #live, #timeline-svg .ghost-label';
+    const sel = '#headline, #ts-day, #feed .dispatch-text, #ec-sub, #ec-stats dd, #cp-origin, #cp-note, #cp-why-text, #resp-result, #callout, #live, #timeline-svg .ghost-label';
     for (const el of document.querySelectorAll(sel)) {
       if (el.closest('[data-regional]')) continue;
       let t = el.textContent.replace(/\s+/g, ' ');
@@ -2308,9 +2328,747 @@ async function fogMain(browser) {
     await attempt('[fog] U6-8 guide and frames', () => fogGuideAndPerfChecks(ctx));
     await attempt('[fog] U6-9 leak scan', () => fogLeakChecks(ctx));
     await attempt('[fog] U6-10 observer fault', () => fogFaultChecks(ctx));
+    // Package 7: the route in fog (U7-12, U7-13), after U6-1 has read the context's untouched storage.
+    await attempt('[fog] U7-12/U7-13 the route in fog', () => fogRouteChecks(ctx));
   } finally {
     await ctx.close();
   }
+}
+
+// ---------------------------------------------------------------- package 7: the route from patient zero (U7-1 … U7-13)
+// A country's route is the walk up the engine's `source` from it back to patient zero (as the outcome's chain is built),
+// read here from ZedDebug.sim.state, never from the page's code. Each step reads "{bare name} · D{first day}", with the
+// glyph of how the country was reached (origin for the first step, then land, link or sea, and air for any other way)
+// and that way as its screen-reader prefix. In a panel every step but the last is a link button and the last, the open
+// country, is the current step (aria-current="true", no button); on the end card every step is a link button.
+// The pages opened here add no reportLog checks (package 7's plan counts 17 new checks); the console and page errors of
+// each fail the checks run on it instead.
+const ROUTE_CODE = 'Z2-GBR-1-I02130A2045102';   // a Sprinter from the United Kingdom: air, land, sea, fixed link, point and split countries
+async function installRouteHelpers(page) {
+  await page.evaluate(() => {
+    const D = () => window.ZedDebug;
+    const HOW = { origin: 'Patient zero', air: 'by air', land: 'over land', sea: 'by ferry or boat', link: 'by fixed link' };
+    const norm = (t) => t.replace(/\s+/g, ' ').trim();
+    const glyphOf = (via, k) => {
+      const v = typeof via === 'number' ? window.ZSim.VIA[via] : via;
+      return k === 0 || v === 'origin' ? 'origin' : v === 'land' || v === 'link' || v === 'sea' ? v : 'air';
+    };
+    // country index -> the walk [patient zero, …, it], guarded by the world's size as the engine's chain is
+    const walk = (i) => {
+      const st = D().sim.state, n = D().world.n, out = [];
+      for (let k = i, g = 0; k >= 0 && g < n; k = st.source[k], g++) out.push(k);
+      return out.reverse();
+    };
+    const want = (i) => {
+      const st = D().sim.state, w = D().world;
+      return walk(i).map((k, j) => { const g = glyphOf(st.via[k], j); return { key: w.countries[k].key, text: norm(`${w.countries[k].name} · D${st.firstDay[k]}`), glyph: g, sr: `${HOW[g]}:` }; });
+    };
+    const chainWant = () => {
+      const w = D().world, ch = (D().sim.outcome && D().sim.outcome.summary.chain) || [];
+      return ch.map((c, j) => { const g = glyphOf(c.via, j); return { key: c.key, text: norm(`${w.countries[w.indexOf(c.key)].name} · D${c.day}`), glyph: g, sr: `${HOW[g]}:` }; });
+    };
+    // a list's steps as shown: visible text (without .sr-only), glyph, screen-reader prefix, buttons, key, aria-current
+    const read = (ol) => [...ol.children].map((li) => {
+      const c = li.cloneNode(true);
+      c.querySelectorAll('.sr-only').forEach((x) => x.remove());
+      const gs = li.querySelectorAll('svg.glyph'), kinds = gs.length === 1 ? [...gs[0].classList].filter((x) => x.startsWith('glyph-')) : [];
+      const sr = li.querySelectorAll('.sr-only'), bs = li.querySelectorAll('button'), b = bs[0] || null;
+      return { tag: li.tagName, step: li.classList.contains('chain-step'), text: norm(c.textContent),
+        glyph: kinds.length === 1 ? kinds[0].slice(6) : `${gs.length} glyphs`, sr: sr.length === 1 ? sr[0].textContent.trim() : `${sr.length} sr-only spans`,
+        buttons: bs.length, link: bs.length === 1 && b.matches('button.chain-link[type="button"][data-key]'), key: b ? b.getAttribute('data-key') : null,
+        current: li.getAttribute('aria-current') };
+    });
+    // what differs between the shown steps and the wanted ones (panel: links, then the current step; card: all links)
+    const stepsBad = (items, wanted, panel) => {
+      const bad = [];
+      if (items.length !== wanted.length) bad.push(`${items.length} steps for ${wanted.length}`);
+      wanted.forEach((x, j) => {
+        const y = items[j];
+        if (!y) return;
+        const cur = panel && j === wanted.length - 1;
+        if (y.tag !== 'LI' || (panel && !y.step)) bad.push(`step ${j} is not an li${panel ? '.chain-step' : ''}`);
+        if (y.text !== x.text) bad.push(`step ${j} reads "${y.text}", not "${x.text}"`);
+        if (y.glyph !== x.glyph) bad.push(`step ${j}: glyph ${y.glyph}, not ${x.glyph}`);
+        if (y.sr !== x.sr) bad.push(`step ${j}: screen-reader prefix "${y.sr}", not "${x.sr}"`);
+        if (cur) { if (y.buttons !== 0 || y.current !== 'true') bad.push(`the open country's step: ${y.buttons} buttons, aria-current ${y.current}`); }
+        else if (!y.link || y.key !== x.key || (panel && y.current !== null)) bad.push(`step ${j} is not one button.chain-link[type=button] for ${x.key} (${y.buttons} buttons, key ${y.key}, aria-current ${y.current})`);
+      });
+      const days = items.map((y) => { const m = / · D(\d+)$/.exec(y.text); return m ? +m[1] : NaN; });
+      for (let j = 1; j < days.length; j++) if (!(days[j] >= days[j - 1])) bad.push(`step ${j}: day ${days[j]} after day ${days[j - 1]}`);
+      return bad;
+    };
+    const box = () => {
+      const b = document.getElementById('cp-route-box'), ol = document.getElementById('cp-route');
+      return { exists: !!(b && ol), hidden: !!b && b.hidden, shown: !!b && !b.closest('[hidden]') && b.getClientRects().length > 0,
+        html: ol ? ol.innerHTML : null, items: ol ? read(ol) : [], name: document.getElementById('cp-name').textContent,
+        origin: document.getElementById('cp-origin').textContent, open: !document.getElementById('country').hidden };
+    };
+    // no route: the box hidden and the list empty
+    const none = (b) => b.exists && b.hidden && b.html === '';
+    const pz = () => { const e = D().sim.events.find((x) => x.type === 'outbreak'); return e ? D().world.indexOf(e.key) : -1; };
+    // the country reached by the view day with the longest route (on a tie, the later first day)
+    const deepest = () => {
+      const st = D().sim.state, w = D().world, d = D().viewDay, p = pz();
+      let best = -1, len = 0;
+      for (let i = 0; i < w.n; i++) {
+        if (!w.inhabited[i] || i === p || !(st.firstDay[i] >= 0 && st.firstDay[i] <= d)) continue;
+        const L = walk(i).length;
+        if (L > len || (L === len && st.firstDay[i] > st.firstDay[best])) { best = i; len = L; }
+      }
+      return best;
+    };
+    window.__route = { HOW, glyphOf, walk, want, chainWant, read, stepsBad, box, none, pz, deepest };
+  });
+}
+// Loads with a scenario code in the URL hash: the run paused at day 0, not the demo.
+async function routeLoad(page, code) {
+  const ok = await waitFor(page, (c) => decodeURIComponent(location.hash) === '#' + c && window.ZedDebug.sim.day === 0 &&
+    !document.body.classList.contains('is-demo'), code, 10000);
+  await page.evaluate(() => window.ZedDebug.pause());
+  await installRouteHelpers(page);
+  return ok;
+}
+const errNote = (page) => (page._log.errors.length ? `; errors: ${page._log.errors.slice(0, 2).join(' | ')}` : '');
+const noErrors = (...pages) => pages.every((p) => p._log.errors.length === 0);
+// Waits for the window and the rail to stop scrolling (a smooth scrollIntoView), up to 3 s.
+async function settleScroll(page) {
+  let last = '', still = 0;
+  for (let k = 0; k < 30 && still < 3; k++) {
+    await sleep(100);
+    const now = await page.evaluate(() => `${Math.round(window.scrollY)},${Math.round((document.getElementById('rail') || {}).scrollTop || 0)}`);
+    still = now === last ? still + 1 : 0;
+    last = now;
+  }
+}
+
+// U7-3: every country of the finished run opened with ZedDebug.select. A reached one shows the walk up `source` from
+// patient zero; patient zero (no route on its own panel), an unreached and an uninhabited one show none; the last
+// country reached shows the end card's chain. The run shows all five glyphs, a point country and a split country.
+async function routeAllChecks(page, loaded) {
+  const r = await page.evaluate(() => {
+    const D = window.ZedDebug, R = window.__route, s = D.sim, w = D.world, st = s.state, pz = R.pz();
+    const card = R.read(document.getElementById('ec-chain'));
+    const ch = (s.outcome && s.outcome.summary.chain) || [], lastKey = ch.length ? ch[ch.length - 1].key : null;
+    // keys (the current step has none), visible texts and glyphs
+    const sig = (items) => items.map((y, j) => `${j < items.length - 1 ? y.key : ''}|${y.text}|${y.glyph}`).join(' > ');
+    const bad = [], kinds = new Set();
+    let reached = 0, shown = 0, unreached = 0, uninhabited = 0, points = 0, splits = 0, last = null;
+    for (let i = 0; i < w.n; i++) {
+      const c = w.countries[i], hit = !!w.inhabited[i] && st.firstDay[i] >= 0;
+      D.select(c.key);
+      const b = R.box();
+      if (b.name !== c.name) { bad.push(`${c.name}: the panel shows "${b.name}"`); continue; }
+      if (!hit || i === pz) {
+        if (!w.inhabited[i]) uninhabited++; else if (!hit) unreached++;
+        if (!R.none(b)) bad.push(`${c.name} (${i === pz ? 'patient zero' : !w.inhabited[i] ? 'uninhabited' : 'unreached'}) shows a route`);
+        continue;
+      }
+      reached++;
+      const sb = R.stepsBad(b.items, R.want(i), true);
+      if (!b.shown) sb.unshift('the box is not shown');
+      if (R.walk(i)[0] !== pz) sb.unshift('the walk does not start at patient zero');
+      if (sb.length) { bad.push(`${c.name}: ${sb.slice(0, 2).join(', ')}`); continue; }
+      shown++;
+      b.items.forEach((y) => kinds.add(y.glyph));
+      if (w.point && w.point[i]) points++;
+      if (w.split && w.split[i] === 1) splits++;
+      if (c.key === lastKey) last = { name: c.name, same: sig(b.items) === sig(card), route: sig(b.items), card: sig(card) };
+    }
+    return { reached, shown, unreached, uninhabited, points, splits, kinds: [...kinds].sort(), last, bad, pz: pz >= 0 ? w.countries[pz].name : null,
+      day: s.day, type: s.outcome ? s.outcome.type : null };
+  });
+  const five = ['air', 'land', 'link', 'origin', 'sea'].every((k) => r.kinds.includes(k));
+  check('[route] U7-3: every reached country\'s panel shows its walk up "source" from patient zero (keys, days, glyphs, screen-reader prefixes; link buttons, then the open country as the current step; days never decrease), none for patient zero, an unreached or an uninhabited country; the last country reached equals #ec-chain; the run shows all five glyphs, a point and a split country',
+    loaded && !!r.type && r.bad.length === 0 && r.shown > 0 && r.shown === r.reached && !!r.pz && r.unreached >= 1 && r.uninhabited >= 1 && five &&
+      r.points >= 1 && r.splits >= 1 && !!r.last && r.last.same && noErrors(page),
+    `${r.type} on day ${r.day}: ${r.shown} of ${r.reached} reached countries show their route; none for patient zero (${r.pz}), ${r.unreached} unreached, ` +
+      `${r.uninhabited} uninhabited; glyphs ${r.kinds.join('/')}; ${r.points} point and ${r.splits} split countries; last reached ` +
+      `${r.last ? `${r.last.name}: ${r.last.same ? 'equals #ec-chain' : `"${r.last.route}" ≠ "${r.last.card}"`}` : 'not found'}` +
+      `${r.bad.length ? '; ' + r.bad.slice(0, 3).join('; ') : ''}${loaded ? '' : '; the code did not load'}` + errNote(page));
+}
+
+// U7-4: scrubbing. The deepest route's country (first day f) has no route on day f−1 and has it on day f; over sampled
+// days and countries a route shows exactly when its country is reached; ← from a focused chip past f leaves focus on
+// #cp-name.
+async function routeScrubChecks(page) {
+  const a = await page.evaluate(() => {
+    const D = window.ZedDebug, R = window.__route, s = D.sim, w = D.world, st = s.state, pz = R.pz(), end = s.day;
+    D.view(end);
+    const deep = R.deepest(), f = st.firstDay[deep], key = w.countries[deep].key;
+    D.select(key);
+    D.view(f - 1);
+    const before = R.box();
+    D.view(f);
+    const at = R.box(), atBad = R.stepsBad(at.items, R.want(deep), true);
+    // about 16 reached countries spread over their first days (patient zero has no route), and two never reached
+    const reached = [];
+    for (let i = 0; i < w.n; i++) if (w.inhabited[i] && st.firstDay[i] >= 0 && i !== pz) reached.push(i);
+    reached.sort((x, y) => st.firstDay[x] - st.firstDay[y]);
+    const every = Math.max(1, Math.ceil(reached.length / 16)), sample = reached.filter((_, k) => k % every === 0);
+    for (let i = 0, u = 0; i < w.n && u < 2; i++) if (w.inhabited[i] && st.firstDay[i] < 0) { sample.push(i); u++; }
+    const bad = [], days = [];
+    let on = 0, off = 0;
+    for (let k = 0; k <= 8; k++) {
+      const d = Math.round((k * end) / 8);
+      days.push(d);
+      D.view(d);
+      for (const i of sample) {
+        D.select(w.countries[i].key);
+        const b = R.box();
+        if (st.firstDay[i] >= 0 && st.firstDay[i] <= d) {
+          on++;
+          const sb = R.stepsBad(b.items, R.want(i), true);
+          if (!b.shown || sb.length) bad.push(`${w.countries[i].name} on day ${d}: ${b.shown ? sb[0] : 'no route'}`);
+        } else {
+          off++;
+          if (!R.none(b)) bad.push(`${w.countries[i].name} on day ${d}: a route before its first day (${st.firstDay[i]})`);
+        }
+      }
+    }
+    D.view(end);
+    return { key, name: w.countries[deep].name, f, steps: R.walk(deep).length, before: { none: R.none(before), origin: before.origin },
+      at: { shown: at.shown, bad: atBad }, bad, on, off, n: sample.length, days };
+  });
+  // a focused route chip on day f, then ← (the arrow keys scrub from a focused button)
+  await page.evaluate((k, f) => { window.ZedDebug.view(f); window.ZedDebug.select(k); }, a.key, a.f);
+  const focused = await page.evaluate(() => { const b = document.querySelector('#cp-route button.chain-link'); if (b) b.focus(); return !!b && document.activeElement === b; });
+  await page.keyboard.press('ArrowLeft');
+  await sleep(150);
+  const k = await page.evaluate(() => {
+    const R = window.__route, x = document.activeElement;
+    return { view: window.ZedDebug.viewDay, none: R.none(R.box()), focus: !x || x === document.body ? 'BODY' : x.id || x.className || x.tagName };
+  });
+  await page.evaluate(() => window.ZedDebug.view(window.ZedDebug.sim.day));
+  const wantOrigin = `Not reached by day ${a.f - 1}`;
+  check('[route] U7-4: scrubbing: the deepest route\'s country has no route the day before its first day ("Not reached by day f−1", an empty list) and has it on that day; over sampled days and countries a route shows exactly when its country is reached; ← past that day from a focused route chip leaves focus on #cp-name',
+    a.before.none && a.before.origin === wantOrigin && a.at.shown && a.at.bad.length === 0 && a.bad.length === 0 && a.on > 0 && a.off > 0 &&
+      focused && k.view === a.f - 1 && k.none && k.focus === 'cp-name' && noErrors(page),
+    `${a.name} (${a.steps} steps, first day ${a.f}): day ${a.f - 1} ${a.before.none ? 'no route' : 'a route'}, "${a.before.origin}"; day ${a.f} ` +
+      `${a.at.shown && !a.at.bad.length ? 'its route' : a.at.bad[0] || 'no route'}; ${a.on} shown and ${a.off} hidden over days ${a.days.join(', ')} × ${a.n} countries` +
+      `${a.bad.length ? ': ' + a.bad.slice(0, 3).join('; ') : ''}; ← from a ${focused ? '' : 'not '}focused chip: day ${k.view}, ${k.none ? 'no route' : 'a route'}, focus ${k.focus}` + errNote(page));
+}
+
+// U7-5: mouse clicks on panel chips. Step 0 opens patient zero (no route, focus on #cp-name); a middle step opens a
+// country whose route is the old one's prefix, with focus on its last route button.
+async function routeClickChecks(page) {
+  const a = await page.evaluate(() => {
+    const D = window.ZedDebug, R = window.__route, w = D.world;
+    D.view(D.sim.day);
+    const deep = R.deepest();
+    D.select(w.countries[deep].key);
+    return { key: w.countries[deep].key, walk: R.walk(deep).map((k) => ({ key: w.countries[k].key, name: w.countries[k].name })), items: R.box().items };
+  });
+  const L = a.walk.length, j = Math.floor((L - 1) / 2);   // a middle step: neither patient zero nor the open country
+  await page.click('#cp-route > li:nth-child(1) button.chain-link');
+  await sleep(200);
+  const z = await page.evaluate(() => { const R = window.__route, b = R.box(), x = document.activeElement; return { name: b.name, none: R.none(b), focus: x ? x.id : '' }; });
+  await page.evaluate((k) => window.ZedDebug.select(k), a.key);
+  await page.click(`#cp-route > li:nth-child(${j + 1}) button.chain-link`);
+  await sleep(200);
+  const m = await page.evaluate((prev, j) => {
+    const R = window.__route, b = R.box(), bs = [...document.querySelectorAll('#cp-route button.chain-link')], x = document.activeElement;
+    const prefix = b.items.length === j + 1 && b.items.every((y, k) => y.text === prev[k].text && y.glyph === prev[k].glyph && (k === j || y.key === prev[k].key));
+    return { name: b.name, shown: b.shown, prefix, last: bs.length > 0 && x === bs[bs.length - 1], key: x && x.getAttribute ? x.getAttribute('data-key') : null,
+      steps: b.items.map((y) => y.text).join(' > ') };
+  }, a.items, j);
+  check('[route] U7-5: a mouse click on a panel route chip opens its country: step 0 opens patient zero (no route, focus on #cp-name), a middle step a country whose route is the old one\'s prefix, with focus on its last route button',
+    L >= 3 && z.name === a.walk[0].name && z.none && z.focus === 'cp-name' && m.name === a.walk[j].name && m.shown && m.prefix && m.last &&
+      m.key === a.walk[j - 1].key && noErrors(page),
+    `from ${a.walk[L - 1].name} (${L} steps): step 0 -> ${z.name}, ${z.none ? 'no route' : 'a route'}, focus ${z.focus}; step ${j} -> ${m.name}: ` +
+      `${m.prefix ? 'a prefix' : 'not a prefix'} (${m.steps}), focus ${m.last ? 'on its last route button' : `elsewhere (${m.key})`}` + errNote(page));
+}
+
+// U7-6: end-card chips at 1,440 × 900, 1,280 × 800 and 1,024 × 768.
+const ecChipState = (page, key) => page.evaluate((k) => {
+  const b = [...document.querySelectorAll('#ec-chain button.chain-link')].find((x) => x.getAttribute('data-key') === k);
+  const r = b ? b.getBoundingClientRect() : null, p = document.getElementById('country').getBoundingClientRect(), H = innerHeight, W = innerWidth;
+  const h = document.getElementById('cp-name').getBoundingClientRect();
+  return { name: document.getElementById('cp-name').textContent, open: !document.getElementById('country').hidden, card: !document.getElementById('endcard').hidden,
+    focus: !!b && document.activeElement === b, chipIn: !!r && r.top >= -0.5 && r.bottom <= H + 0.5 && r.left >= -0.5 && r.right <= W + 0.5,
+    headIn: h.height > 0 && h.top >= -0.5 && h.bottom <= H + 0.5 && h.left >= -0.5 && h.right <= W + 0.5,
+    chipTop: r ? Math.round(r.top) : null, panelTop: Math.round(p.top), headBottom: Math.round(h.bottom), H };
+}, key);
+async function routeEndcardChecks(page) {
+  const out = [];
+  for (const [W, H] of [[1440, 900], [1280, 800], [1024, 768]]) {
+    await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
+    await sleep(500);
+    await page.evaluate(() => { if (!document.getElementById('country').hidden) document.getElementById('cp-close').click(); window.scrollTo(0, 0); });
+    await sleep(200);
+    const ch = await page.evaluate(() => {
+      const D = window.ZedDebug, w = D.world;
+      return ((D.sim.outcome && D.sim.outcome.summary.chain) || []).map((c) => ({ key: c.key, name: w.countries[w.indexOf(c.key)].name }));
+    });
+    const n = ch.length, m = Math.floor((n - 1) / 2), r = { W, n, fails: [], top: null };
+    out.push(r);
+    if (n < 3) { r.fails.push(`a chain of ${n} steps has no middle chip`); continue; }
+    // a mouse click on a middle chip, the panel closed: the card stays, the chip keeps focus, both in the window
+    await page.click(`#ec-chain > li:nth-child(${m + 1}) button.chain-link`);
+    await settleScroll(page);
+    const c = await ecChipState(page, ch[m].key);
+    r.top = `chip y ${c.chipTop}, panel y ${c.panelTop}, #cp-name bottom ${c.headBottom} of ${c.H}`;
+    if (!(c.open && c.name === ch[m].name)) r.fails.push(`click: the panel shows "${c.name}", not ${ch[m].name}`);
+    if (!c.card) r.fails.push('click: the end card closed');
+    if (!c.focus) r.fails.push('click: the chip lost focus');
+    if (!c.chipIn) r.fails.push(`click: the chip is outside the window (${r.top})`);
+    if (!(c.panelTop >= 0 && c.panelTop < c.H)) r.fails.push(`click: the panel's top is outside the window (${r.top})`);
+    if (!c.headIn) r.fails.push(`click: the panel's head (#cp-name) is not wholly inside the window (${r.top})`);
+    // Enter on a chip reached by Tab (the last chip, from the one before it), the panel closed
+    await page.evaluate(() => document.getElementById('cp-close').click());
+    await page.evaluate((k) => { const b = [...document.querySelectorAll('#ec-chain button.chain-link')].find((x) => x.getAttribute('data-key') === k); if (b) b.focus(); }, ch[n - 2].key);
+    await page.keyboard.press('Tab');
+    const tabbed = await page.evaluate((k) => { const x = document.activeElement; return !!x && x.matches('#ec-chain button.chain-link') && x.getAttribute('data-key') === k; }, ch[n - 1].key);
+    await page.keyboard.press('Enter');
+    await sleep(250);
+    const e = await page.evaluate(() => ({ open: !document.getElementById('country').hidden, name: document.getElementById('cp-name').textContent }));
+    if (!tabbed) r.fails.push('Tab from an end-card chip does not reach the next chip');
+    if (!(e.open && e.name === ch[n - 1].name)) r.fails.push(`Enter: the panel shows "${e.name}", not ${ch[n - 1].name}`);
+    // Space on a panel chip: the open country's source
+    const src = await page.evaluate(() => {
+      const bs = document.querySelectorAll('#cp-route button.chain-link'), b = bs[bs.length - 1];
+      if (b) b.focus();
+      return b && document.activeElement === b ? b.getAttribute('data-key') : null;
+    });
+    await page.keyboard.press('Space');
+    await sleep(250);
+    const sp = await page.evaluate(() => document.getElementById('cp-name').textContent);
+    if (src !== ch[n - 2].key || sp !== ch[n - 2].name) r.fails.push(`Space on the panel chip ${src}: the panel shows "${sp}", not ${ch[n - 2].name}`);
+    if (W !== 1440) continue;
+    // At 1,440: the last chip opens its country; Enter walks up the panel chips to patient zero; Esc closes the panel
+    // and focus returns to that end-card chip.
+    await page.evaluate(() => document.getElementById('cp-close').click());
+    await page.click(`#ec-chain > li:nth-child(${n}) button.chain-link`);
+    await settleScroll(page);
+    await page.evaluate(() => { const bs = document.querySelectorAll('#cp-route button.chain-link'); if (bs.length) bs[bs.length - 1].focus(); });
+    let walked = 0;
+    while (walked <= n && await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#cp-route'))) {
+      await page.keyboard.press('Enter');
+      await sleep(150);
+      walked++;
+    }
+    const top = await page.evaluate(() => ({ name: document.getElementById('cp-name').textContent, focus: document.activeElement ? document.activeElement.id : '' }));
+    await page.keyboard.press('Escape');
+    await sleep(250);
+    const x = await page.evaluate((k) => {
+      const a = document.activeElement;
+      return { closed: document.getElementById('country').hidden, card: !document.getElementById('endcard').hidden,
+        chip: !!a && a.matches('#ec-chain button.chain-link') && a.getAttribute('data-key') === k };
+    }, ch[n - 1].key);
+    if (!(walked === n - 1 && top.name === ch[0].name && top.focus === 'cp-name')) r.fails.push(`walk up: ${walked} steps to "${top.name}", focus ${top.focus}`);
+    if (!(x.closed && x.card && x.chip)) r.fails.push(`Esc: panel ${x.closed ? 'closed' : 'open'}, card ${x.card ? 'shown' : 'hidden'}, focus ${x.chip ? 'on the chip' : 'elsewhere'}`);
+  }
+  const fails = out.flatMap((r) => r.fails.map((f) => `${r.W}: ${f}`));
+  check('[route] U7-6: at 1,440, 1,280 and 1,024 px a mouse click on a middle end-card chip opens its country with the card still shown, the chip focused and inside the window with the panel\'s top and its head (#cp-name); Enter on a Tab-focused end-card chip and Space on a panel chip open theirs; at 1,440, after walking up by panel chips, Esc returns focus to the end-card chip',
+    out.length === 3 && fails.length === 0 && noErrors(page),
+    (fails.slice(0, 4).join('; ') || `chain of ${out[0].n}; ${out.map((r) => `${r.W}: ${r.top}`).join('; ')}`) + errNote(page));
+}
+
+// U7-7: live play on a fresh page of the same run.
+async function routeLiveChecks(browser) {
+  const p = await openPage(browser, 'route-live', { view: VIEW.desktop, hash: '#' + ROUTE_CODE });
+  const loaded = await routeLoad(p, ROUTE_CODE);
+  // The country: the first reached on day 2 or later (the most populous of that day), from a replay of the code in the
+  // page (the engine is deterministic; the live run's own first day is read back below).
+  const t = await p.evaluate((c) => {
+    const Z = window.ZSim, w = window.ZedDebug.world, dec = Z.decode(c), i0 = w.indexOf(dec.patientZero);
+    const s = Z.createSim(w, Object.assign({}, Z.DEFAULT_PARAMS, dec.params), dec.seed >>> 0, { history: true });
+    const reg = Number.isInteger(dec.region) ? dec.region : Z.defaultRegion(w, dec.patientZero);
+    s.seedOutbreak(dec.patientZero, 5, w.split && w.split[i0] === 1 ? { region: reg } : undefined);
+    while (s.day < 60 && !s.outcome) { if (!s.step(1)) break; }
+    const F = s.state.firstDay;
+    let best = -1;
+    for (let i = 0; i < w.n; i++) {
+      if (i === i0 || F[i] < 2) continue;
+      if (best < 0 || F[i] < F[best] || (F[i] === F[best] && +w.countries[i].pop > +w.countries[best].pop)) best = i;
+    }
+    return best < 0 ? null : { key: w.countries[best].key, name: w.countries[best].name, fy: F[best] };
+  }, ROUTE_CODE);
+  if (!t) {
+    check('[route-live] U7-7: live play: a country reached on day fy ≥ 2 has no route on day fy−1, shows it 350 ms after day fy without being selected again, and a focused route chip keeps focus over 3 or more panel updates', false, 'no country reached on day 2 or later in 60 days' + errNote(p));
+    await p.close();
+    return;
+  }
+  await p.evaluate((d) => window.ZedDebug.runTo(d), t.fy - 1);
+  await p.evaluate((k) => window.ZedDebug.select(k), t.key);
+  const before = await p.evaluate((k) => {
+    const D = window.ZedDebug, R = window.__route, i = D.world.indexOf(k);
+    return { day: D.sim.day, live: D.viewDay === D.sim.day, fd: D.sim.state.firstDay[i], none: R.none(R.box()) };
+  }, t.key);
+  await p.evaluate((d) => window.ZedDebug.runTo(d), t.fy);
+  await sleep(350);
+  const after = await p.evaluate((k) => {
+    const D = window.ZedDebug, R = window.__route, i = D.world.indexOf(k), b = R.box();
+    return { day: D.sim.day, fd: D.sim.state.firstDay[i], name: b.name, shown: b.shown, bad: R.stepsBad(b.items, R.want(i), true), steps: b.items.map((y) => y.text).join(' > ') };
+  }, t.key);
+  // A route chip focused while the run plays: the panel updates (counted as mutation batches outside the route list)
+  // and the same node keeps focus.
+  const f0 = await p.evaluate(() => {
+    const b = document.querySelector('#cp-route button.chain-link'), ol = document.getElementById('cp-route');
+    if (!b) return false;
+    b.focus();
+    window.__chip = b;
+    window.__ticks = 0;
+    window.__mo = new MutationObserver((recs) => { if (recs.some((x) => !ol.contains(x.target))) window.__ticks++; });
+    window.__mo.observe(document.getElementById('country'), { subtree: true, childList: true, characterData: true, attributes: true });
+    return document.activeElement === b;
+  });
+  const d0 = await p.evaluate(() => { window.ZedDebug.setSpeed(2); window.ZedDebug.play(); return window.ZedDebug.sim.day; });
+  const kept = [];
+  for (let k = 0; k < 6; k++) { await sleep(250); kept.push(await p.evaluate(() => !!window.__chip && document.activeElement === window.__chip && window.__chip.isConnected)); }
+  const d1 = await p.evaluate(() => { window.ZedDebug.pause(); if (window.__mo) window.__mo.disconnect(); return { day: window.ZedDebug.sim.day, ticks: window.__ticks || 0 }; });
+  check('[route-live] U7-7: live play: a country reached on day fy ≥ 2 has no route on day fy−1, shows it 350 ms after day fy without being selected again, and a focused route chip keeps focus over 3 or more panel updates',
+    loaded && before.live && before.day === t.fy - 1 && before.fd < 0 && before.none && after.day === t.fy && after.fd === t.fy && after.name === t.name &&
+      after.shown && after.bad.length === 0 && f0 && kept.every(Boolean) && d1.day - d0 >= 3 && d1.ticks >= 3 && noErrors(p),
+    `${t.name} (fy ${t.fy}): day ${before.day} first day ${before.fd}, ${before.none ? 'no route' : 'a route'}; day ${after.day} first day ${after.fd}, ` +
+      `${after.shown && !after.bad.length ? `its route (${after.steps})` : after.bad[0] || 'no route'}; chip focus ${f0 ? kept.map((x) => (x ? 'kept' : 'lost')).join('/') : 'not set'} ` +
+      `over days ${d0}-${d1.day}, ${d1.ticks} panel updates${loaded ? '' : '; the code did not load'}` + errNote(p));
+  await p.close();
+}
+
+// U7-8: the heading's two cases, each on a page of its own that asserts it still exercises its case: the last country
+// takes "the" (the heading keeps the bare name), and a chain of one country ("Where it began", one chip button).
+async function routeCaseChecks(browser) {
+  const out = [];
+  for (const code of ['Z2-GBR-2-I02130A2045102', 'Z2-ISL-1-75562253245102']) {
+    const p = await openPage(browser, `route-${code.slice(3, 8).toLowerCase()}`, { view: VIEW.desktop, hash: '#' + code });
+    const loaded = await routeLoad(p, code);
+    await p.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(300);
+    const r = await p.evaluate(() => {
+      const D = window.ZedDebug, w = D.world, ch = (D.sim.outcome && D.sim.outcome.summary.chain) || [];
+      const c = ch.length ? w.countries[w.indexOf(ch[ch.length - 1].key)] : null, lis = [...document.querySelectorAll('#ec-chain > li')];
+      return { n: ch.length, the: !!(c && c.the), name: c ? c.name : '', title: document.getElementById('ec-chain-title').textContent, key0: ch.length ? ch[0].key : null,
+        buttons: lis.map((li) => li.querySelectorAll('button').length + (li.querySelector('button.chain-link[type="button"][data-key]') ? 0 : 100)),
+        keys: lis.map((li) => { const b = li.querySelector('button'); return b ? b.getAttribute('data-key') : null; }), type: D.sim.outcome ? D.sim.outcome.type : null };
+    });
+    out.push(Object.assign(r, { code, loaded, errors: p._log.errors.slice(0, 2) }));
+    await p.close();
+  }
+  const [g, s] = out;
+  const okG = g.loaded && g.n >= 2 && g.the && g.title === `Last country reached: ${g.name}`;
+  const okS = s.loaded && s.n === 1 && s.title === 'Where it began' && s.buttons.length === 1 && s.buttons[0] === 1 && s.keys[0] === s.key0;
+  check('[route-cases] U7-8: the heading keeps the bare name when the last country takes "the" (Z2-GBR-2), and a one-country chain reads "Where it began" with one chip button (Z2-ISL-1); each page still exercises its case',
+    okG && okS && g.errors.length === 0 && s.errors.length === 0,
+    `GBR-2: ${g.type}, ${g.n} steps, last ${g.name}${g.the ? ' (takes "the")' : ' (does not take "the")'}, "${g.title}"; ` +
+      `ISL-1: ${s.type}, ${s.n} step${s.n === 1 ? '' : 's'}, "${s.title}", buttons [${s.buttons.join(',')}]` +
+      `${g.errors.concat(s.errors).length ? '; errors: ' + g.errors.concat(s.errors).join(' | ') : ''}`);
+}
+
+// U7-9 and U7-10: phones.
+const routePhoneState = (page) => page.evaluate(() => {
+  const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
+  const hs = (sel) => [...document.querySelectorAll(sel)].map((b) => Math.round(b.getBoundingClientRect().height * 10) / 10);
+  const list = (id) => {
+    const ol = document.getElementById(id);
+    if (!vis(ol)) return null;
+    const out = [...ol.children].filter((li) => { const r = li.getBoundingClientRect(); return r.left < -0.5 || r.right > innerWidth + 0.5; }).length;
+    return { sw: ol.scrollWidth, cw: ol.clientWidth, out };
+  };
+  const cp = document.getElementById('country');
+  return { w: innerWidth, sw: document.documentElement.scrollWidth, card: vis(document.getElementById('endcard')), sheet: vis(cp), pos: getComputedStyle(cp).position,
+    name: document.getElementById('cp-name').textContent, cardH: hs('#ec-chain .chain-link'), sheetH: hs('#cp-route .chain-link'), ec: list('ec-chain'), cr: list('cp-route') };
+});
+// no sideways overflow: the page, and the shown chain and route lists (their chips wrap inside the window)
+const routeFits = (m) => m.sw <= m.w && [m.ec, m.cr].every((l) => !l || (l.sw <= l.cw && l.out === 0));
+const tapPoint = (page, sel, k) => page.evaluate((s, k) => {
+  const b = document.querySelectorAll(s)[k];
+  if (!b) return null;
+  b.scrollIntoView({ block: 'center' });
+  const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, e = document.elementFromPoint(x, y), w = window.ZedDebug.world;
+  return { x, y, hit: !!e && b.contains(e), name: w.countries[w.indexOf(b.getAttribute('data-key'))].name };
+}, sel, k);
+async function routePhoneChecks(browser) {
+  const p = await openPage(browser, 'route-phone', { view: VIEW.phone });
+  await p.evaluate(() => window.ZedDebug.pause());
+  const code = await scenarioCode(p, '840', 'sprinter', 3);
+  const loaded = await loadCode(p, code);
+  await installRouteHelpers(p);
+  await p.evaluate(() => window.ZedDebug.runToEnd());
+  await sleep(500);
+  const ch = await p.evaluate(() => {
+    const D = window.ZedDebug, w = D.world;
+    return ((D.sim.outcome && D.sim.outcome.summary.chain) || []).map((c) => ({ key: c.key, name: w.countries[w.indexOf(c.key)].name }));
+  });
+  const last = ch[ch.length - 1], at = {}, fails = [];
+  // 390 px: the end card, then the chain's last country in the sheet (its route is the chain), then a tap on a route chip
+  at.card390 = await routePhoneState(p);
+  await p.evaluate((k) => window.ZedDebug.select(k), last.key);
+  await sleep(400);
+  at.sheet390 = await routePhoneState(p);
+  const pt = await tapPoint(p, '#cp-route button.chain-link', Math.floor((ch.length - 1) / 2));
+  if (pt) { await p.touchscreen.tap(pt.x, pt.y); await sleep(400); }
+  const tap = await routePhoneState(p);
+  // 375 and 320 px: the same route in the sheet, then the end card (closing the sheet brings it back)
+  for (const W of [375, 320]) {
+    await p.setViewport({ width: W, height: W === 375 ? 760 : 700, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    await sleep(400);
+    await p.evaluate((k) => window.ZedDebug.select(k), last.key);
+    await sleep(300);
+    at[`sheet${W}`] = await routePhoneState(p);
+    await p.evaluate(() => document.getElementById('cp-close').click());
+    await sleep(300);
+    at[`card${W}`] = await routePhoneState(p);
+  }
+  if (!loaded || ch.length !== 7) fails.push(`${code}: a chain of ${ch.length} steps, not 7${loaded ? '' : ' (the code did not load)'}`);
+  for (const [k, m] of Object.entries(at)) {
+    if (k.startsWith('card') && !m.card) fails.push(`${k}: no end card`);
+    if (k.startsWith('sheet') && (!m.sheet || m.card || m.name !== last.name)) fails.push(`${k}: the sheet does not show ${last.name}`);
+    if (!routeFits(m)) fails.push(`${k}: overflow (page ${m.sw}/${m.w}, chain ${JSON.stringify(m.ec)}, route ${JSON.stringify(m.cr)})`);
+  }
+  if (at.card390.cardH.length !== ch.length || at.card390.cardH.some((h) => h < 44)) fails.push(`end-card chips ${at.card390.cardH.join('/')} px`);
+  if (at.sheet390.sheetH.length !== ch.length - 1 || at.sheet390.sheetH.some((h) => h < 44)) fails.push(`route chips ${at.sheet390.sheetH.join('/')} px`);
+  if (!pt || !pt.hit || tap.name !== pt.name || !tap.sheet || tap.pos !== 'fixed') fails.push(`tap: ${pt ? `the sheet shows "${tap.name}" for ${pt.name}${pt.hit ? '' : ' (the chip is covered)'}` : 'no route chip'}`);
+  check('[route-phone] U7-9: a phone on a 7-step route: every .chain-link in the sheet and on the card is 44 px or taller, nothing overflows sideways at 390, 375 or 320 px, and a tap on a route chip opens its country in the sheet',
+    fails.length === 0 && noErrors(p),
+    (fails.slice(0, 4).join('; ') || `${ch.map((c) => c.name).join(' > ')}; chips ${Math.min(...at.card390.cardH, ...at.sheet390.sheetH)} px or taller; tap -> ${tap.name}`) + errNote(p));
+  // U7-10: back at 390 px with the end card shown, a tap on one of its chips swaps it for the sheet (focus on #cp-close);
+  // Esc brings the card back with focus on #ec-close.
+  await p.setViewport(VIEW.phone);
+  await sleep(400);
+  const c0 = await tapPoint(p, '#ec-chain button.chain-link', 1);
+  const shown = await p.evaluate(() => !document.getElementById('endcard').hidden);
+  if (c0) {
+    await p.touchscreen.tap(c0.x, c0.y);
+    await waitFor(p, () => !!document.activeElement && document.activeElement.id === 'cp-close', null, 2000);
+  }
+  const st = () => p.evaluate(() => ({ card: !document.getElementById('endcard').hidden, sheet: !document.getElementById('country').hidden,
+    pos: getComputedStyle(document.getElementById('country')).position, name: document.getElementById('cp-name').textContent,
+    focus: document.activeElement && document.activeElement !== document.body ? document.activeElement.id || document.activeElement.className : 'BODY' }));
+  const a1 = await st();
+  await p.keyboard.press('Escape');
+  await sleep(300);
+  const a2 = await st();
+  check('[route-phone] U7-10: on a phone a tap on an end-card chip hides the card and opens its country\'s sheet with focus on #cp-close; Esc brings the card back with focus on #ec-close',
+    shown && !!c0 && c0.hit && !a1.card && a1.sheet && a1.pos === 'fixed' && a1.name === c0.name && a1.focus === 'cp-close' && a2.card && !a2.sheet && a2.focus === 'ec-close' && noErrors(p),
+    `${c0 ? `tap ${c0.name}${c0.hit ? '' : ' (covered)'}` : 'no end-card chip'}: card ${a1.card ? 'shown' : 'hidden'}, sheet ${a1.sheet ? `"${a1.name}" (${a1.pos})` : 'closed'}, focus ${a1.focus}; ` +
+      `Esc: card ${a2.card ? 'shown' : 'hidden'}, sheet ${a2.sheet ? 'open' : 'closed'}, focus ${a2.focus}` + errNote(p));
+  await p.close();
+}
+
+// U7-11: the tablet's two-column panel at 1,024 px. Its route box in column 1 between #cp-origin and #cp-chart, clear
+// of #cp-why (fog off, the demo at day 90, the deepest route); in fog, #cp-asof between the stats and the origin line,
+// on the demo and on a normal run (ROUTE_CODE at day 60). A browser context of its own: fog's switch (zed.fog, in
+// localStorage) never reaches another page.
+const routeTabletRects = (page) => page.evaluate(() => {
+  const rect = (el) => {
+    if (!el || el.closest('[hidden]') || !el.getClientRects().length) return null;
+    const r = el.getBoundingClientRect(), q = (x) => Math.round(x * 10) / 10;
+    return { l: q(r.left), r: q(r.right), t: q(r.top), b: q(r.bottom) };
+  };
+  const $ = (id) => document.getElementById(id);
+  return { name: $('cp-name').textContent, fog: window.ZedDebug.fog.active, box: rect($('cp-route-box')), origin: rect($('cp-origin')), chart: rect($('cp-chart')),
+    why: rect($('cp-why')), asof: rect($('cp-asof')), stats: rect(document.querySelector('#country > .cp-stats')) };
+});
+const fmtRect = (x) => (x ? `x ${x.l}-${x.r} y ${x.t}-${x.b}` : 'not shown');
+async function routeTabletChecks(browser) {
+  const ctx = await browser.createBrowserContext();
+  try {
+    const p = await openPage(ctx, 'route-tablet', { view: VIEW.tablet, fog: false });
+    await installRouteHelpers(p);
+    await p.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(90); });
+    await p.evaluate(() => { const D = window.ZedDebug, i = window.__route.deepest(); D.select(D.world.countries[i].key); });
+    await sleep(400);
+    const off = await routeTabletRects(p);
+    await p.evaluate(() => window.ZedDebug.setFog(true));
+    await sleep(400);
+    const demo = await routeTabletRects(p);
+    const q = await openPage(ctx, 'route-tablet-fog', { view: VIEW.tablet, fog: true, hash: '#' + ROUTE_CODE });
+    const loaded = await routeLoad(q, ROUTE_CODE);
+    await q.evaluate(() => window.ZedDebug.runTo(60));
+    await q.evaluate(() => { const D = window.ZedDebug, i = window.__route.deepest(); D.select(D.world.countries[i].key); });
+    await sleep(400);
+    const run = await routeTabletRects(q);
+    // column 1: sharing the origin line's (or the stats') column, and wholly left of #cp-why's
+    const cols = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5;
+    const okBox = !off.fog && !!off.box && !!off.origin && !!off.chart && !!off.why && cols(off.box, off.origin) && off.box.r <= off.why.l + 0.5 &&
+      off.box.t >= off.origin.b - 0.5 && off.box.b <= off.chart.t + 0.5;
+    const okAsof = (x) => x.fog && !x.box && !!x.asof && !!x.stats && !!x.origin && cols(x.asof, x.stats) && cols(x.asof, x.origin) &&
+      x.asof.t >= x.stats.b - 0.5 && x.asof.b <= x.origin.t + 0.5;
+    check('[route-tablet] U7-11: at 1,024 px the route box sits in column 1 between #cp-origin and #cp-chart, clear of #cp-why; in fog #cp-asof sits between the stats and the origin line, in a normal run and in the demo',
+      loaded && okBox && okAsof(demo) && okAsof(run) && noErrors(p, q),
+      `fog off, ${off.name}: origin ${fmtRect(off.origin)}, route ${fmtRect(off.box)}, chart ${fmtRect(off.chart)}, why ${fmtRect(off.why)}; ` +
+        `fog, demo ${demo.name}: stats ${fmtRect(demo.stats)}, as of ${fmtRect(demo.asof)}, origin ${fmtRect(demo.origin)}${demo.box ? ', a route box' : ''}; ` +
+        `fog, ${ROUTE_CODE} ${run.name}: stats ${fmtRect(run.stats)}, as of ${fmtRect(run.asof)}, origin ${fmtRect(run.origin)}${run.box ? ', a route box' : ''}` +
+        `${loaded ? '' : '; the code did not load'}` + errNote(p) + errNote(q));
+    await p.close();
+    await q.close();
+  } finally {
+    await ctx.close();
+  }
+}
+
+// U7-3 … U7-11, after the checks above (all with fog off) and before the fog checks.
+async function routeMain(browser) {
+  const rp = await openPage(browser, 'route', { view: { width: 1440, height: 900, deviceScaleFactor: 1 }, hash: '#' + ROUTE_CODE });
+  const loaded = await routeLoad(rp, ROUTE_CODE);
+  await rp.evaluate(() => window.ZedDebug.runToEnd());
+  await sleep(300);
+  await attempt('[route] U7-3 every country\'s route', () => routeAllChecks(rp, loaded));
+  await attempt('[route] U7-4 scrubbing', () => routeScrubChecks(rp));
+  await attempt('[route] U7-5 panel chips', () => routeClickChecks(rp));
+  await attempt('[route] U7-6 end-card chips', () => routeEndcardChecks(rp));
+  await shot(rp, 'route-desktop');
+  await rp.close();
+  await attempt('[route-live] U7-7 live play', () => routeLiveChecks(browser));
+  await attempt('[route-cases] U7-8 the heading\'s cases', () => routeCaseChecks(browser));
+  await attempt('[route-phone] U7-9/U7-10 phones', () => routePhoneChecks(browser));
+  await attempt('[route-tablet] U7-11 tablet', () => routeTabletChecks(browser));
+}
+
+// U7-12 and U7-13 (in fogMain's context): the route in fog, on the demo at day 60. The picks: a silent reached country
+// and an announced one, neither patient zero and each with a route of 2 or more steps, the most populous such (ranked as
+// leakScan ranks).
+const routeLeakScan = (page, key, where) => page.evaluate((k, where) => {
+  const D = window.ZedDebug, w = D.world, st = D.sim.state, d = D.viewDay, i = w.indexOf(k), own = w.countries[i].name;
+  const earlier = window.__route.walk(i).slice(0, -1).map((x) => w.countries[x].name);
+  const root = document.getElementById('country'), parts = [];
+  let regional = 0;
+  // the panel's text outside [data-regional] (shown or not), and its titles, aria-labels and aria-valuetexts
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+    if (t.parentElement && t.parentElement.closest('[data-regional]')) { regional++; continue; }
+    parts.push(t.textContent);
+  }
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    if (el.closest('[data-regional]')) continue;
+    for (const a of ['title', 'aria-label', 'aria-valuetext']) if (el.hasAttribute(a)) parts.push(el.getAttribute(a));
+  }
+  let t = parts.join(' \n ').replace(/\s+/g, ' ');
+  const chip = (/·\s*D\d+/.exec(t) || [''])[0];
+  // every country name, longest first, blanked once seen (Niger is never found inside Nigeria); only the names of the
+  // route's earlier steps count (the open country's own name is shown by #cp-name and #cp-note)
+  const hits = [];
+  for (const n of w.countries.map((c) => c.name).sort((a, b) => b.length - a.length)) {
+    const at = t.indexOf(n);
+    if (at < 0) continue;
+    if (earlier.includes(n)) hits.push(`"${n}" in "…${t.slice(Math.max(0, at - 30), at + n.length + 10)}…"`);
+    t = t.split(n).join('#');
+  }
+  return { where, day: d, panel: document.getElementById('cp-name').textContent, shows: !root.hidden && document.getElementById('cp-name').textContent === own,
+    silent: st.firstDay[i] >= 0 && st.firstDay[i] <= d && !(st.announceDay[i] >= 0 && st.announceDay[i] <= d), earlier, steps: root.querySelectorAll('.chain-step').length,
+    chip, hits, regional };
+}, key, where);
+async function fogRouteChecks(ctx) {
+  const N12 = '[fog] U7-12: in fog a silent and an announced country (neither patient zero, each with a route of 2+ steps) show no route, live, scrubbed and at the end; "Show the true map" shows it (the walk) and pressing it again empties it; F from a focused chip in true-map mode empties it with focus on #cp-name; setFog(false) mid-run shows it; the end card\'s chips are buttons and open a panel with no route; a closed panel keeps no route';
+  const N13 = '[fog] U7-13: leak check on the silent country\'s panel in fog: no .chain-step, no "· D<n>" chip text and no earlier step\'s name in #country\'s text (outside [data-regional]), titles, aria-labels or aria-valuetexts';
+  const p = await openPage(ctx, 'fog-route', { view: VIEW.desktop, fog: true });
+  await installRouteHelpers(p);
+  await p.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(60); });
+  await sleep(300);
+  const pk = await p.evaluate(() => {
+    const D = window.ZedDebug, R = window.__route, w = D.world, st = D.sim.state, d = D.viewDay, pz = R.pz();
+    let silent = null, ann = null;
+    for (let i = 0; i < w.n; i++) {
+      if (!w.inhabited[i] || (w.point && w.point[i]) || i === w.indexOf('010') || i === pz || R.walk(i).length < 2) continue;
+      const reached = st.firstDay[i] >= 0 && st.firstDay[i] <= d, a = st.announceDay[i] >= 0 && st.announceDay[i] <= d;
+      if (reached && !a && (silent == null || +w.countries[i].pop > +w.countries[silent].pop)) silent = i;
+      if (a && (ann == null || +w.countries[i].pop > +w.countries[ann].pop)) ann = i;
+    }
+    const one = (i) => (i == null ? null : { key: w.countries[i].key, name: w.countries[i].name, fd: st.firstDay[i], steps: R.walk(i).length });
+    return { day: d, fog: D.fog.active, silent: one(silent), ann: one(ann) };
+  });
+  if (!pk.silent || !pk.ann) {
+    const why = `day ${pk.day}: silent ${pk.silent ? pk.silent.name : 'none found'}, announced ${pk.ann ? pk.ann.name : 'none found'}`;
+    check(N12, false, why + errNote(p));
+    check(N13, false, why);
+    await p.close();
+    return;
+  }
+  const sel = (k) => p.evaluate((x) => window.ZedDebug.select(x), k);
+  const box = () => p.evaluate(() => { const R = window.__route, b = R.box(); return { none: R.none(b), shown: b.shown, name: b.name, open: b.open }; });
+  const routeOf = (k) => p.evaluate((x) => {
+    const R = window.__route, i = window.ZedDebug.world.indexOf(x), b = R.box();
+    return { none: false, shown: b.shown, name: b.name, bad: R.stepsBad(b.items, R.want(i), true) };
+  }, k);
+  const parts = [], leaks = [];
+  const want = (label, ok) => parts.push([label, !!ok]);
+  // live and scrubbed (to the later of the two first days, or the day before)
+  await sel(pk.ann.key);
+  want(`live: no route for ${pk.ann.name}`, (await box()).none);
+  await sel(pk.silent.key);
+  want(`live: no route for ${pk.silent.name}`, (await box()).none);
+  leaks.push(await routeLeakScan(p, pk.silent.key, `live day ${pk.day}`));
+  const both = Math.max(pk.silent.fd, pk.ann.fd), sd = both < pk.day ? both : pk.day - 1;
+  await p.evaluate((d) => window.ZedDebug.view(d), sd);
+  await sel(pk.ann.key);
+  want(`day ${sd}: no route for ${pk.ann.name}`, (await box()).none);
+  await sel(pk.silent.key);
+  want(`day ${sd}: no route for ${pk.silent.name}`, (await box()).none);
+  leaks.push(await routeLeakScan(p, pk.silent.key, `scrubbed to day ${sd}`));
+  await p.evaluate(() => window.ZedDebug.view(window.ZedDebug.sim.day));
+  // fog switched off mid-run shows the route; on again hides it
+  await p.evaluate(() => window.ZedDebug.setFog(false));
+  await sleep(200);
+  const off = await routeOf(pk.silent.key);
+  want('setFog(false) mid-run shows the route', off.shown && off.bad.length === 0);
+  await p.evaluate(() => window.ZedDebug.setFog(true));
+  await sleep(200);
+  want('fog on again hides it', (await box()).none);
+  // the end, fog on
+  await p.evaluate(() => window.ZedDebug.runToEnd());
+  await sleep(800);
+  await sel(pk.silent.key);
+  want('the end, fog on: no route', (await box()).none);
+  leaks.push(await routeLeakScan(p, pk.silent.key, 'the end'));
+  // the end card's chips are buttons in fog; the last opens its country's panel, with no route; closing it leaves none
+  const ec = await p.evaluate(() => {
+    const D = window.ZedDebug, ch = (D.sim.outcome && D.sim.outcome.summary.chain) || [], lis = [...document.querySelectorAll('#ec-chain > li')];
+    return { n: ch.length, lis: lis.length, fog: D.fog.active, key: ch.length ? ch[ch.length - 1].key : null,
+      buttons: lis.length > 0 && lis.every((li) => li.querySelectorAll('button').length === 1 && !!li.querySelector('button.chain-link[type="button"][data-key]')) };
+  });
+  want(`the end card's ${ec.n} chips are buttons in fog`, ec.n >= 2 && ec.lis === ec.n && ec.buttons && ec.fog);
+  if (ec.n >= 2) {
+    await p.evaluate(() => document.getElementById('cp-close').click());
+    await p.click(`#ec-chain > li:nth-child(${ec.n}) button.chain-link`);
+    await sleep(300);
+    const eo = await p.evaluate((k) => { const R = window.__route, b = R.box(), w = window.ZedDebug.world; return { open: b.open, name: b.name, want: w.countries[w.indexOf(k)].name, none: R.none(b) }; }, ec.key);
+    want(`an end-card chip opens ${eo.want} with no route (panel "${eo.name}")`, eo.open && eo.name === eo.want && eo.none);
+    await p.evaluate(() => document.getElementById('cp-close').click());
+    want('its closed panel keeps no route', await p.evaluate(() => document.getElementById('cp-route').innerHTML === ''));
+  }
+  // "Show the true map" shows the route; pressing it again empties it
+  await sel(pk.silent.key);
+  await p.click('#ec-reveal-map');
+  await sleep(250);
+  const tm = await routeOf(pk.silent.key), tmFog = await p.evaluate(() => window.ZedDebug.fog);
+  want('"Show the true map" shows the route, equal to the walk', tmFog.trueMap && tm.shown && tm.bad.length === 0);
+  await p.click('#ec-reveal-map');
+  await sleep(250);
+  want('pressing it again empties it', (await box()).none);
+  // true-map mode, a route chip focused: F empties the route and focus lands on #cp-name
+  await p.click('#ec-reveal-map');
+  await sleep(250);
+  const fFocus = await p.evaluate(() => { const b = document.querySelector('#cp-route button.chain-link'); if (b) b.focus(); return !!b && document.activeElement === b; });
+  await p.keyboard.press('f');
+  await sleep(250);
+  const ff = await p.evaluate(() => {
+    const R = window.__route, x = document.activeElement;
+    return { none: R.none(R.box()), focus: !x || x === document.body ? 'BODY' : x.id || x.className, fog: window.ZedDebug.fog };
+  });
+  want(`F from a focused chip in true-map mode: no route, focus ${ff.focus}`, fFocus && ff.none && ff.focus === 'cp-name' && ff.fog.active && !ff.fog.trueMap);
+  leaks.push(await routeLeakScan(p, pk.silent.key, 'after F'));
+  // closing the panel while the true map shows its route empties the list
+  await p.click('#ec-reveal-map');
+  await sleep(250);
+  const before = await box();
+  await p.evaluate(() => document.getElementById('cp-close').click());
+  const closed = await p.evaluate(() => ({ html: document.getElementById('cp-route').innerHTML, hidden: document.getElementById('cp-route-box').hidden, open: !document.getElementById('country').hidden }));
+  want('a panel closed with its route shown keeps no route', before.shown && !closed.open && closed.html === '' && closed.hidden);
+  const failed = parts.filter((x) => !x[1]).map((x) => x[0]);
+  check(N12, pk.fog && failed.length === 0 && noErrors(p),
+    `demo day ${pk.day}: silent ${pk.silent.name} (${pk.silent.steps} steps), announced ${pk.ann.name} (${pk.ann.steps} steps); ` +
+      (failed.length ? 'failed: ' + failed.slice(0, 4).join('; ') : `${parts.length} steps passed`) + errNote(p));
+  // U7-13 on the scans made while the country was still silent (it may announce by the end)
+  const scans = leaks.filter((x) => x.silent);
+  const bad = scans.flatMap((x) => [
+    ...(x.shows ? [] : [`${x.where}: the panel shows "${x.panel}"`]), ...(x.steps ? [`${x.where}: ${x.steps} .chain-step`] : []),
+    ...(x.chip ? [`${x.where}: chip text "${x.chip}"`] : []), ...x.hits.map((h) => `${x.where}: ${h}`)]);
+  const later = leaks.filter((x) => !x.silent).map((x) => x.where);
+  check(N13, scans.length >= 2 && scans.every((x) => x.earlier.length >= 1) && bad.length === 0,
+    `${pk.silent.name}, earlier steps ${(scans[0] || leaks[0]).earlier.join(' > ')}: ${scans.length} scans (${scans.map((x) => x.where).join(', ')})` +
+      `${later.length ? `, not at ${later.join(', ')} (announced by then)` : ''}; ` +
+      (bad.length ? bad.slice(0, 4).join('; ') : `clean; exemptions: none (its own name blanked; ${scans.reduce((a, x) => a + x.regional, 0)} [data-regional] text nodes skipped)`));
+  await p.close();
 }
 
 // ---------------------------------------------------------------- package 5: paired futures (SPEC §7.7)
@@ -2957,6 +3715,9 @@ async function main() {
     });
     reportLog(sp);
     await sp.close();
+
+    // Package 7: the route from patient zero (U7-3 … U7-11), on pages of its own.
+    await routeMain(browser);
 
     // Package 6: fog of war (U6-1 … U6-10), last and in a browser context of its own.
     await fogMain(browser);
