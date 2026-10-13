@@ -231,6 +231,8 @@ export const OLD_LIMITS = Object.freeze(["set by one constant", "step, not a slo
 export const README_CHOICES = Object.freeze(["default start region", "instrument's start region", "Sprinter tail",
   "REG_AIR_MIX", "Test 12", "holdout's definition", "official figures"]);
 export const EXTRA_CHOICES = Object.freeze(["flip"]);
+// Appendices C and D, moved out of SPEC.md by package 7 (Appendix A25); SPEC.md keeps both headings as stubs.
+export const MAP_FILE = "SPEC-MAP.md";
 // Item 8: the only citations exempt from resolving (SPEC Appendix A22, the user's decision of 2026-10-11): the 20 old
 // section numbers that sit in strings the tools write into frozen data files (rebuilt byte for byte by D-7c, B10 and
 // R-6) or in the two region scripts whose sha256 data/raw/regions/regions-geo.json pins. Each entry is [file, line,
@@ -279,6 +281,10 @@ const table = (text) => text.split("\n").filter((l) => /^\s*\|/.test(l) && !/^\s
 
 export async function runItems({ only = null, root = ROOT } = {}) {
   const spec = readFileSync(join(root, "SPEC.md"), "utf8");
+  // MAP_FILE (Appendix A25): items 7 and 8 read Appendix C's rows there (their targets still resolve against SPEC.md's
+  // own headings), items 15 and 16 scan both files and item 13 reports its size; null when it is missing (item 7 fails).
+  const mapText = existsSync(join(root, MAP_FILE)) ? readFileSync(join(root, MAP_FILE), "utf8") : null;
+  const specAndMap = mapText === null ? spec : `${spec}\n${mapText}`;
   const specHeads = headings(spec);
   const sec = (k) => sectionText(spec, k);
   const results = [];
@@ -404,7 +410,8 @@ export async function runItems({ only = null, root = ROOT } = {}) {
     const { commit } = historyInfo(root);
     const old = headings(gitShow(commit, "SPEC.md", root).toString("utf8"));
     const histHeads = headings(readFileSync(join(root, HISTORY_FILE), "utf8"));
-    const rows = appendixC(spec), miss = [];
+    if (mapText === null) return [`${MAP_FILE} is missing: Appendix C's rows are there (Appendix A25)`];
+    const rows = appendixC(mapText), miss = [];
     const keys = new Set(rows.map((r) => r.key));
     for (const h of old) if (!keys.has(h.num || h.title)) miss.push(`no row for "${h.title}"`);
     for (const r of rows) {
@@ -438,7 +445,8 @@ export async function runItems({ only = null, root = ROOT } = {}) {
     for (const [key, e] of exempt) if (!used.has(key)) miss.push(`exemption ${e[0]}:${e[1]}:${e[2]} (old number ${e[3]}) matches no unresolved citation on an unchanged line (Appendix ${FROZEN_CITATIONS_RECORD})`);
     if (!exists(CITE_LEDGER_FILE)) miss.push(`${CITE_LEDGER_FILE} is missing (written by tools/spec-cite.mjs --write, step 3a)`);
     else {
-      const led = readJson(CITE_LEDGER_FILE), map = new Map(appendixC(spec).map((r) => [r.key, r]));
+      if (mapText === null) miss.push(`${MAP_FILE} is missing: the ledger's targets cannot be checked against Appendix C`);
+      const led = readJson(CITE_LEDGER_FILE), map = new Map(appendixC(mapText || "").map((r) => [r.key, r]));
       // a target key as a citation is written (2.7.3 → §2.7.3, A5 → Appendix A5, App. B → Appendix B)
       const fmt = (t) => (/^\d/.test(t) ? `§${t}` : t.startsWith("App. ") ? `Appendix ${t.slice(5)}` : `Appendix ${t}`);
       for (const e of led.entries || []) {
@@ -513,10 +521,12 @@ export async function runItems({ only = null, root = ROOT } = {}) {
   await item(13, "size", () => {
     // Appendix A25: the ceiling has no per-package cap; its trigger is that the first package whose draft would take
     // SPEC.md past the ceiling first moves Appendices C and D out to SPEC-MAP.md, before adding its own text.
+    // Package 7 made that move, so the trigger is spent: going past the ceiling again needs the user's decision.
     const b = Buffer.byteLength(spec, "utf8");
-    const trigger = "Appendix A25's trigger: before adding its own text, the package moves Appendices C and D out to SPEC-MAP.md (a rule is never dropped for size)";
+    const trigger = "Appendix A25's trigger is spent (package 7 moved Appendices C and D out to SPEC-MAP.md), so a further rise needs the user's decision (a rule is never dropped for size)";
+    const mb = mapText === null ? "missing" : `${Buffer.byteLength(mapText, "utf8")} bytes`;
     return { missing: b < SIZE_CEILING ? [] : [`SPEC.md is ${b} bytes, over the ${SIZE_CEILING}-byte ceiling: ${trigger}`],
-      note: `${b} bytes (target ${SIZE_TARGET}: ${b <= SIZE_TARGET ? "met" : "not met"}; ceiling ${SIZE_CEILING}, ${SIZE_CEILING - b} bytes below it, Appendix A25)` };
+      note: `${b} bytes (target ${SIZE_TARGET}: ${b <= SIZE_TARGET ? "met" : "not met"}; ceiling ${SIZE_CEILING}, ${SIZE_CEILING - b} bytes below it, Appendix A25); ${MAP_FILE} ${mb}` };
   });
 
   await item(14, "the rule ledger", () => {
@@ -557,7 +567,7 @@ export async function runItems({ only = null, root = ROOT } = {}) {
         if (!r.heldOut) continue;
         const d = typeof r.display === "string" ? r.display : "";
         const rho = (d.match(/-?\d+\.\d{3}/) || [])[0];
-        if ((d && spec.includes(d)) || (rho && (spec.includes(`${rho} [`) || spec.includes(`ρ ${rho}`)))) miss.push(`${file}: ${r.id}`);
+        if ((d && specAndMap.includes(d)) || (rho && (specAndMap.includes(`${rho} [`) || specAndMap.includes(`ρ ${rho}`)))) miss.push(`${file}: ${r.id}`);
       }
     };
     check(realismFile());
@@ -569,13 +579,13 @@ export async function runItems({ only = null, root = ROOT } = {}) {
     const miss = [];
     const pkg = readJson("package.json");
     for (const s of Object.keys(pkg.scripts || {})) {
-      const ok = s === "test" ? has(spec, "npm test") : has(spec, `npm run ${s}`);
+      const ok = s === "test" ? has(specAndMap, "npm test") : has(specAndMap, `npm run ${s}`);
       if (!ok) miss.push(`script ${s}`);
     }
     const files = ["build.mjs", ...readdirSync(join(root, "tools")).filter((f) => f.endsWith(".mjs")).map((f) => `tools/${f}`)];
     for (const f of files) {
       for (const m of rd(f).matchAll(/["'`](--[a-z][a-z0-9-]*)/g)) {
-        if (!new RegExp(`(?<![\\w-])${escapeRe(m[1])}(?![\\w-])`).test(spec)) miss.push(`${f} ${m[1]}`);
+        if (!new RegExp(`(?<![\\w-])${escapeRe(m[1])}(?![\\w-])`).test(specAndMap)) miss.push(`${f} ${m[1]}`);
       }
     }
     return [...new Set(miss)];

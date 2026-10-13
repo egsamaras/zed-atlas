@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tools/spec-cite.mjs: rewrites SPEC citations in the maintained files from the section map (SPEC §7.8.1, Appendix C).
+// tools/spec-cite.mjs: rewrites SPEC citations in the maintained files from the section map (SPEC §7.8.1, Appendix C in SPEC-MAP.md).
 //
 //   node tools/spec-cite.mjs                      # report only: every citation, what it would become, counts per file
 //   node tools/spec-cite.mjs --json               # the same as JSON
@@ -32,12 +32,12 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { appendixC, maintainedFiles } from "./spec-check.mjs";
+import { appendixC, maintainedFiles, MAP_FILE } from "./spec-check.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const CITE_LEDGER = "tools/spec-cite-ledger.json";
 
-/** The old → new map from Appendix C: old number → [new keys] (empty: history only). */
+/** The old → new map from Appendix C in SPEC-MAP.md: old number → [new keys] (empty: history only). */
 export function citeMap(spec) {
   const map = new Map();
   for (const r of appendixC(spec)) if (/^\d/.test(r.key)) map.set(r.key, r.targets);
@@ -99,8 +99,8 @@ function main(argv) {
     console.error(`${CITE_LEDGER} exists: the rewrite has run (a second run would read new numbers as old ones); --force only on restored files`);
     return 1;
   }
-  const spec = readFileSync(join(ROOT, "SPEC.md"), "utf8");
-  const map = citeMap(spec);
+  const mapText = readFileSync(join(ROOT, MAP_FILE), "utf8");   // Appendix C moved there (Appendix A25)
+  const map = citeMap(mapText);
   const ledger = [], perFile = {}, manual = [], errors = [], forms = [], used = new Set();
   const texts = new Map();
   for (const f of maintainedFiles(ROOT)) {
