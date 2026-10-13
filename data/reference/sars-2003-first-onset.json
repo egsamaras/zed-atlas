@@ -562,6 +562,16 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the agents' reports. Package 8 changes the page only (src/sim.js and src/official.js unchanged)."
+  },
+  {
+   "stage": "package-9: planning (three mappers, three designers, a judge, a planner, two critics and a finaliser, before the plan commit)",
+   "date": "2026-10-14",
+   "configs": [
+    "No held-out score was computed and neither held-out reference file was opened. tools/realism.mjs ran only under tools/heldout-guard.mjs, on scratch engines and on --baseline-v7, with in-sample --only lists (borders, denial, flights, demo, islands, tail, regions.holdout and the like); never --heldout.",
+    "Printed: part of README line 320 (inside 64-493; the opening of the 'Choices still open' bullet, no SARS or mpox name, no value) and lines 596 and 630; guide source lines of src/app.js (6050-6058, 6272, 6469; no value); SPEC.md 1785-1800 (section 7.5: held-out sources, schema, row and variant names and the SARS table's total case count, no score); tools/realism.mjs source naming the held-out files, origins and variant handling (no value); tools/heldout-guard.mjs lines 1-19 (path patterns); directory listings and git --stat lines naming the held-out and realism files. tools/realism-p5-after.json was read (its output showed a count of held-out rows present and 'heldOut: null'; no value) and tools/official-p6.json."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the agents' reports and a masked check of the realism-p5-after reads. Package 9 changes the engine; its held-out rows are measured once after the freeze (plan D7)."
   }
  ],
  "origin": "CHN",
