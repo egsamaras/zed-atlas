@@ -221,6 +221,8 @@ The probe checks itself. `node probe.mjs --engine <a copy of v6 whose _emit over
 
 ## Draft upstream report (not filed)
 
+**The user's choices (2026-10-13):** file it at issues.chromium.org (Blink>JavaScript>Compiler>Maglev), as the text only, with the reproduction (the engine file, its data and the probe) offered privately on request; the user files it from a ready-to-paste copy kept outside the repository. Until they report that it is filed, the status above stays "not filed".
+
 For the user to file at https://issues.chromium.org (component Blink>JavaScript>Compiler>Maglev), or at https://github.com/nodejs/node/issues for Node, if they choose. It needs the repository, or an extract of `tools/baseline-v6/sim.js` and its data, because no minimal reproduction exists yet.
 
 > **Title:** [maglev] Object literal rematerialised on eager deopt shares mutable HeapNumber field boxes with another object (escape analysis; V8 13.6 and 14.6)
