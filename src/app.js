@@ -5099,7 +5099,7 @@
       const i = world.indexOf(g.key);
       if (i < 0) continue;
       items.push(`<li class="rv-gap">${esc(g.ratio == null ? `${nameStart(i)}: only its first case reported, ${fmtCount(g.victims)} in truth`
-        : `${nameStart(i)}: ${fmtCount(g.cases)} reported, ${fmtCount(g.victims)} in truth (${fogRatio(g.ratio)}×)`)}</li>`);
+        : `${nameStart(i)}: ${fmtCount(g.cases)} reported, ${fmtCount(g.victims)} in truth (${g.cases > g.victims ? 'over-reported' : `${fogRatio(g.ratio)}×`})`)}</li>`);
     }
     let big = null;
     for (const c of R.coverups || []) if (!big || c.victims > big.victims) big = c;

@@ -43,6 +43,15 @@ invariants · 5 cost · 6 UI · 7 harness rows · 8 spec handling · 9 tests · 
 | U4 | **The 5 ms observer budget is judged on the median of the bench rounds**, as every other speed result in the project is. |
 | U5 | **No change** to the tercile statistic (§7's ratio of sums stays the only one) or to the documented late-attach reveal edge path (§3.9). |
 
+**Correction note to U1 (2026-10-13; the row above stays as decided).** U1's premise "reported deaths ≤ true dead ≤
+true victims" holds for the world, not for each country. A country's dead include zombies and travellers from abroad
+who die there, so its true dead can exceed its own victims (23% of country-days in 64 runs), and its published cases,
+now never below its reported dead, can exceed its own victims too (5.2% of reports in the 40-run set, by up to 63,361
+people). The world's reported cases never exceeded its true victims on any day. The user confirmed the resolution on
+2026-10-13: I3's bounds on the published cases and on humans left become `max(1, V_i(asOf_i), deaths_i)`, which is
+realistic because countries report deaths where they occur; U1 is a max recomputed at each read and never stored, so
+the counted cases stay a clean under-count of the truth. SPEC Appendix A28 records both.
+
 ## 1. Scope and guarantees
 
 **What gets built.** An optional **viewing mode**, off by default. In it the player sees only what governments officially

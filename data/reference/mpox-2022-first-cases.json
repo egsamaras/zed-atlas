@@ -440,6 +440,73 @@
     "data/reference/mpox-2022-first-cases.json"
    ],
    "note": "No held-out row was computed outside the test suite's standing 2-seed rows, and no held-out value was displayed. Logged for acceptance item 10, which counts tools/realism-v* from v5 on and dist/ as held-out files: entry 28 ended the final fixer's runs, and these runs came after it."
+  },
+  {
+   "stage": "package-6: the acceptance runner's runs (step 6, after U1 and the review fixes)",
+   "date": "2026-10-13",
+   "configs": [
+    "Runs from 2026-10-12 23:32 to 2026-10-13 00:30 local time. A grep for the ZDATA hash over src, tools, test, build.mjs, docs and README.md scanned tools/realism-v6.json, tools/realism-v7.json and tools/heldout-ladder.json, and printed only their zdataSha256 lines. No held-out value was printed",
+    "A grep of README.md for test counts (235, 264, 265) unintentionally printed two lines of the package-3 and package-4 results tables, lines 252 and 362, each cut at 220 characters. They showed the published held-out SARS 2003 rows (map set, full set, Hong Kong variant) and their rho values with intervals. The mpox rows were not on those lines. Nothing was tuned or changed after this read",
+    "README.md otherwise: the heading list, git diff -U0 hunk headers against HEAD and b8d8fec, lines 591-629 (Fog of war), the grep hits on lines 20, 54, 224, 309, 317 and 500, and line 319 checked only with grep -c counts",
+    "build() from build.mjs ran into a session-scratchpad folder (acc6/dist, since deleted). It printed only the size report and 'fresh (tools/realism-v7.json)'. A script then compared that page with dist/index.html, masking builtAt, and printed only byte counts and booleans",
+    "npm test ran three times: 235 tests and then test 12, each time with the standing 2-seed held-out rows computed in memory. Only summary lines, the perf JSON line, H-11's line and test-id pass counts were printed. tools/spec-check.mjs ran once (items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory) and printed its 17 item lines",
+    "tools/smoke.mjs ran three times with --no-shots on the scratch page. It printed only PASS and FAIL counts, FAIL lines (there were none), the last line, the U6-8, U6-9 and U6-10 lines, and the non-fog check labels, which were compared with the plan-time run",
+    "node tools/realism.mjs ran on its default metrics (no held-out metric, no reference opened) with --json into the scratchpad. A row comparison with tools/realism-p5-after.json and tools/official-p6.json skipped held-out rows (none were present) and printed only ids, counts and the official rows' displays",
+    "A script read both references at HEAD, at b8d8fec and in the working tree, and printed only key names, entry counts, and each appended entry's stage (90 characters) and date. Scratch scripts on src/sim.js and src/official.js (the 40-run dead-vs-cases check, also run on the pre-U1 observer copy) and five tools/bench.mjs --only official --session runs computed no held-out row"
+   ],
+   "files": [
+    "tools/realism-v6.json",
+    "tools/realism-v7.json",
+    "tools/heldout-ladder.json",
+    "dist/index.html",
+    "README.md",
+    "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json"
+   ],
+   "note": "One read displayed held-out values: the README grep in the second entry above showed the SARS 2003 rows already published in the package-3 and package-4 results tables. No held-out row was computed beyond the test suite's standing 2-seed rows, and nothing was tuned. The acceptance runner was told not to edit project files, so the orchestrator appends this entry with the existing writer."
+  },
+  {
+   "stage": "package-6: the finalizer's step (the user's confirmations of 2026-10-13)",
+   "date": "2026-10-13",
+   "configs": [
+    "Runs from about 04:20 to 04:36 local time on 2026-10-13. README.md was read by grep and sed only: lines 26, 28, 209, 223, 233, 537, 538, 589, 599, 611, 625, 627 and part of 629 (setup, layout, the package-5 summary paragraphs and the Fog of war section), and grep hits on lines 120, 321, 396, 450, 487, 489, 564 and 567, each cut to 120-600 characters. Lines 396 and 450 (results sections of packages 3 and 2) showed only the opening words of a known-limits bullet; no held-out value or rho was displayed",
+    "npm run build wrote dist/index.html and dist/preview.html and printed only its zdata notes, the size report and 'fresh (tools/realism-v7.json)'",
+    "tools/spec-check.mjs ran once (items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory) and printed its 17 item lines. npm test ran once (235 tests, then test 12) with the standing 2-seed held-out rows computed in memory; only summary lines were printed",
+    "node tools/smoke.mjs --no-shots ran once on dist/preview.html; it printed only PASS and FAIL counts, FAIL lines (none), the U6-6 lines cut at 160 characters and the last line. No screenshot was saved or viewed",
+    "D-6c and D-6d (test/realism.test.mjs, by name pattern) read both references in memory and printed only test titles and counts. The exposure writer printed only entry counts and stages. The bench JSON files of the acceptance runner were read for the observer's self-time only; no held-out row was computed"
+   ],
+   "files": [
+    "README.md",
+    "dist/index.html",
+    "tools/realism-v7.json",
+    "tools/realism-v6.json",
+    "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json"
+   ],
+   "note": "No read displayed a held-out value. No held-out row was computed beyond the test suite's standing 2-seed rows, and nothing was tuned. Logged by the finalizer with the existing writer, after the acceptance runner's entry."
+  },
+  {
+   "stage": "package-6: the final checker's step (independent check of the user's confirmations)",
+   "date": "2026-10-13",
+   "configs": [
+    "Runs from about 04:36 to 05:05 local time on 2026-10-13. A grep of README.md, SPEC.md and docs/package-6-plan.md for the bench figures printed README lines 209, 218, 252, 362, 483, 487, 564, 567 and 627, each cut at 400 characters. Lines 252 and 362 (the package-4 and package-3 results tables) showed the published held-out SARS 2003 rows (map set, full set, Hong Kong variant) and their rho values with intervals. The mpox rows were not on those lines. Nothing was tuned or changed after this read",
+    "A grep for 'to confirm' printed README line 120 (the description of the mpox 2022 reference, including the seed country's first confirmed case) and SPEC.md line 1799 (the held-out instruments' origins and start months). Every later README read went through a node filter that skipped any line mentioning held-out, SARS, mpox or rho; lines 607 and 621 were skipped that way",
+    "git diff of dist/index.html printed its two hunks cut at 300 characters (the ZDATA line, the start of the ZREALISM line up to its first row's label, and the reveal code). A script compared the ZDATA lines at HEAD and in the working tree and printed only the builtAt region",
+    "build() from build.mjs ran into a scratchpad folder (chk7/dist, since deleted) and printed only its zdata notes, the size report and 'fresh (tools/realism-v7.json)'. A script compared that page and its preview with dist/index.html and dist/preview.html, masking builtAt, and printed only byte counts and booleans",
+    "tools/spec-check.mjs ran once (items 3 and 15 read tools/realism-v7.json and tools/realism-v6.json in memory) and printed its 17 item lines. npm test ran three times (235 tests, then test 12) with the standing 2-seed held-out rows computed in memory; only summary lines and test 12's line were printed",
+    "node tools/smoke.mjs --no-shots ran twice on dist/preview.html; it printed only PASS and FAIL counts, FAIL lines (none), the last line and the U6-6 lines cut at 170 characters. No screenshot was saved. A scratch script drove the scratch-built preview page (the fog reveal of four Shambler runs, fog on and fog switched off, desktop and phone) and printed only the end card's gap lines",
+    "A script read both references at HEAD and in the working tree and printed only booleans, entry counts and the appended entries' stages; the two prepared entries were printed from the scratchpad. Scratch scripts on src/sim.js and src/official.js (the 40-run dead-vs-cases check, a per-country over-report recount on the same 40 runs, and a 1,616-run scan of the end card's gaps), the official.invariants row of tools/official-p6.json and the acceptance runner's bench JSON files computed or showed no held-out row"
+   ],
+   "files": [
+    "README.md",
+    "dist/index.html",
+    "dist/preview.html",
+    "tools/realism-v7.json",
+    "tools/realism-v6.json",
+    "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json"
+   ],
+   "note": "Two reads displayed held-out values. The README grep in the first entry above showed the SARS 2003 rows already published in the package-3 and package-4 results tables. The grep in the second showed README line 120's description of the mpox reference. No held-out row was computed beyond the test suite's standing 2-seed rows, and nothing was tuned. The final checker was told not to edit project files, so the orchestrator appends this entry with the existing writer."
   }
  ],
  "window": [

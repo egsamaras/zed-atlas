@@ -1887,7 +1887,7 @@ const revealState = (page) => page.evaluate(() => {
     const phone = matchMedia('(max-width: 699px)').matches;
     for (const g of R.gaps.slice(0, phone ? 3 : 5)) {
       want.push(g.ratio == null ? `${nm(g.key, true)}: only its first case reported, ${fc(g.victims)} in truth`
-        : `${nm(g.key, true)}: ${fc(g.cases)} reported, ${fc(g.victims)} in truth (${g.ratio >= 10 ? Math.round(g.ratio).toLocaleString('en-US') : g.ratio.toFixed(1)}×)`);
+        : `${nm(g.key, true)}: ${fc(g.cases)} reported, ${fc(g.victims)} in truth (${g.cases > g.victims ? 'over-reported' : `${g.ratio >= 10 ? Math.round(g.ratio).toLocaleString('en-US') : g.ratio.toFixed(1)}×`})`);
     }
     let big = null;
     for (const c of R.coverups) if (!big || c.victims > big.victims) big = c;
