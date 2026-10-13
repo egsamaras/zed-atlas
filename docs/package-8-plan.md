@@ -20,6 +20,10 @@ list of package 6's tests, which omits one build test.
 | D4 | **P4's bound.** §2.4's envelope is `domainWant`'s exact range at its 0.45 label cap (`:3016-3031`). Against today's bound (`tools/smoke.mjs:621`), with no ghost, it is looser on 139 of 730 run lengths by up to 20 days (day 100: 190 → 210), tighter on 100, and drops the full-year escape on 264; today's bound fails 338 no-ghost cases the app can produce (wide labels). **1:** the envelope everywhere. **2:** today's assertion unless a ghost outlives the run, the envelope only then. | **1**: it is the rule the app follows ("the way `domainWant` does"), it ends today's false failures on wide labels, and it no longer passes a full-year domain on a short run. | P |
 | D5 | **P3's reach** (raised by critic 1). After Replay or New seed the hidden `#resp-result` still holds the finished run's response result (measured: "The United Kingdom's flight ban: 47% of humans left by day 115, …"): `startRun` hides it but keeps its text (`src/app.js:5612-5613`). It is outside the end card that P3 names. | **Empty it too**, in place on `:5613`: `setHidden($('resp-result'), true); setText($('resp-result'), '');`. Line-neutral, and safe: `renderRespResult` writes only while `respText` is set (`:4620-4625`). If declined, P3's claims name the end card only (§2.5). | P |
 
+### 0.1 The user's answers (2026-10-13, after the plan commit and before any code change)
+
+The user answered **"go ahead"** to all five recommendations: **D1** every width, patient zero included; **D2** option A; **D3** A28 U3 applies to package 8 (`src/app.js` only), by package 7's method; **D4** option 1, `domainWant`'s envelope everywhere; **D5** `#resp-result` is emptied too.
+
 **Approved, not asked again:** P1–P4, the clean-ups; "empty it" covers the whole card (§2.3); U7-11's fog half moves to
 a reporting country (§5); merge, tag v10 and republishing follow the user's approval. **Page size:** limit 2 MB
 (`build.mjs:28`); bound **1,203,000 bytes**, from 1,198,763 (`SPEC.md:1190`); estimate about 1,199,900.
