@@ -542,6 +542,16 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the reviewers' reports. The fix changes test scheduling and a smoke read only; src/sim.js, src/official.js and the page are unchanged, so no held-out row can steer it."
+  },
+  {
+   "stage": "package-8: planning (two mappers, a planner, two critics and a finaliser, before the plan commit)",
+   "date": "2026-10-13",
+   "configs": [
+    "No held-out score was computed and neither held-out reference file was opened.",
+    "A critic's `git diff --stat d839574 ed7c2f8` listed the two held-out reference files' names with line counts only. Scratch builds and headless-Chrome probe pages embedded the bundled scores (window.ZREALISM); nothing from them was printed, and the guide's realism section was not viewed. README.md was printed only at lines 15-63 and outside 64-493; greps that matched inside 64-493 (lines 224 and 232) printed line numbers only."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the agents' reports. Package 8 changes the page only (src/sim.js and src/official.js unchanged)."
   }
  ],
  "origin": "CHN",
