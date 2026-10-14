@@ -620,7 +620,7 @@ const PRESETS = Object.freeze({
 const PRESET_ORDER = Object.freeze(["shambler","sprinter","lurker","revenant"]);
 const DEFAULT_PARAMS = Object.freeze(Object.assign({}, PRESETS.shambler.params,
   {surveillance: 1, military: 1, travelPolicy: 1, cordons: 0, startMonth: 3, maxDays: 730, substeps: 0, travel: true, responses: true,
-    runOn: false, denial: true, imports: true, sea: true, regions: true, intl: true}));
+    runOn: false, denial: true, imports: true, sea: true, regions: true, intl: true, ownFigures: true}));
 // Chosen by tools/pick-demo.mjs (scan of seeds 1-500, SPEC §3.1 criteria and preferences).
 const DEMO = Object.freeze({patientZero: "076", preset: "sprinter", seed: 436, startDay: 20, seedCount: 5});
 
@@ -716,6 +716,9 @@ function clampParams(p) {
   // movement (false: no air, land, link or sea movement; domestic movement continues).
   out.regions = out.regions !== false;
   out.intl = out.intl !== false;
+  // Hidden hook of package 9 (SPEC §2.6.1, §2.13): governments act on their own figures (false: martial law and Cleared
+  // read the truth, the v7 engine). Like the others, not in PARAM_META, scenario codes or setParams.
+  out.ownFigures = out.ownFigures !== false;
   return Object.freeze(out);
 }
 function nearestStep(m, v) {
@@ -1800,6 +1803,39 @@ function createSim(world, params, seed, opts) {
   s._patientZero = null;
   s._nb = 0; s._nd = 0;
   s._ring = [];
+  // Package 9 (SPEC §2.13): each government's own count of its outbreak (_knowStep), kept only when responses and the
+  // hidden ownFigures hook are both on ("kOn"). Neither flag can change mid-run (setParams takes PARAM_META's response
+  // levers only), so with either off none of these members exists. Top-level typed arrays, so clone() copies them: the
+  // active cases E1+E2+Z by day mod REPORT.RING; reports so far; the latest report's day, data day, ramp start and
+  // active figure; contact lost at this and at the previous sample; per country the report hash, weekday offset, case
+  // lag and case-share base (ZOfficial's, src/official.js); the report martial law was last scheduled on; the day of
+  // the latest sample (−1: none yet).
+  if (s.params.responses && s.params.ownFigures) {
+    s._knRing = new Float64Array(REPORT.RING * n);
+    s._knN = new Int32Array(n);
+    s._knPub = new Int16Array(n).fill(-1);
+    s._knAsOf = new Int16Array(n).fill(-1);
+    s._knT0 = new Int16Array(n).fill(-1);
+    s._knAct = new Float64Array(n);
+    s._knDown = new Uint8Array(n);
+    s._knDownPrev = new Uint8Array(n);
+    s._knSeed = new Uint32Array(n);
+    s._knOff = new Uint8Array(n);
+    s._knLag = new Int16Array(n);
+    s._knBase = new Float64Array(n);
+    s._knLockPub = new Int16Array(n).fill(-1);
+    s._knLockAsOf = new Int16Array(n).fill(-1);
+    s._knLockAct = new Float64Array(n);
+    s._knLast = -1;
+    const kb = hash32(s.seed >>> 0, REPORT.SALT), gov = world.gov, health = world.health;
+    for (let i = 0; i < n; i++) {
+      const h = hash32(kb, i);
+      s._knSeed[i] = h;
+      s._knOff[i] = h % REPORT.CADENCE;
+      s._knLag[i] = Math.round(REPORT.LAG_MIN + (REPORT.LAG_MAX - REPORT.LAG_MIN) * (1 - gov[i]));
+      s._knBase[i] = REPORT.A_LO + (REPORT.A_HI - REPORT.A_LO) * Math.pow(health[i], REPORT.A_POW);
+    }
+  }
   s._allocScratch();
   s._writeRow();
   return s;
@@ -2146,6 +2182,7 @@ Sim.prototype.seedOutbreak = function (key, count, opts) {
   const where = rg >= 0 ? `${regionNameOf(this.world, rg)}, ${this._name(i, BARE)}` : this._name(i);
   this._emit("outbreak", i, `Patient zero: ${k} people bitten in ${where}`, 90, {n: k, region: rg});
   this._writeRow();
+  this._knowStep(this.day); // package 9: the governments' counts re-sample the day (a no-op unless kOn)
   return this;
 };
 
@@ -2318,6 +2355,8 @@ Sim.prototype._stepOne = function () {
   stepSweep(this, P, day);
   // flights list (capped): seeding records first, then the largest other moves
   stepFlightList(this, day);
+  // the governments' own counts (package 9, SPEC §2.13): today's reports, read by tomorrow's policy (a no-op unless kOn)
+  this._knowStep(day);
 
   // 7. bookkeeping
   const w = this.world;
@@ -2401,6 +2440,7 @@ function stepPolicy(s, P, day) {
   const airAt = s._airAt, borderAt = s._borderAt, lockAt = s._lockAt, lowDays = s._lowDays;
   const airPend = s._airPend, borderPend = s._borderPend;
   const detectDay = st.detectDay, annDay = st.announceDay, annAt = s._annAt, orng = s._orng;
+  const kOn = s._knRing !== undefined, knAct = s._knAct; // package 9: the governments' own counts (createSim)
   for (let i = 0; i < n; i++) {
     if (!inhab[i]) continue;
     let s_ = status[i];
@@ -2447,15 +2487,21 @@ function stepPolicy(s, P, day) {
         if (trig) borderAt[i] = borderPend[i] >= 0 ? Math.min(borderPend[i], day + w.lag[i]) : day + w.lag[i];
       }
       borderPend[i] = -1;
-      // 5. martial law
+      // 5. martial law. kOn (package 9): ordered on the government's own count, its latest report's active cases per
+      // head of census population (made at the end of an earlier day), and that report is recorded; else on the true
+      // Z/P. The true zp still drives collapse and rebuild.
       const Pp = S[i] + E1[i] + E2[i] + Z[i];
       const zp = Pp > 0 ? Z[i] / Pp : 0;
-      if (s_ === DETECTED && zp > K.LOCK_Z && lockAt[i] < 0) lockAt[i] = day + w.lockLag[i];
+      if (s_ === DETECTED && (kOn ? knAct[i] / pop0[i] > K.LOCK_Z : zp > K.LOCK_Z) && lockAt[i] < 0) {
+        lockAt[i] = day + w.lockLag[i];
+        if (kOn) { s._knLockPub[i] = s._knPub[i]; s._knLockAsOf[i] = s._knAsOf[i]; s._knLockAct[i] = knAct[i]; }
+      }
       if (s_ === DETECTED && lockAt[i] >= 0 && day >= lockAt[i]) {
         if (annDay[i] < 0) s._announce(i, "lockdown"); // martial law cannot be hidden
         s_ = status[i] = LOCKDOWN;
         if (st.lockDay[i] < 0) st.lockDay[i] = day; // keep the first declaration (chip date, curfew ramp)
-        s._emit("lockdown", i, `Martial law declared in ${s._name(i)}`, 30, {});
+        s._emit("lockdown", i, `Martial law declared in ${s._name(i)}`, 30,
+          kOn ? {basis: {pub: s._knLockPub[i], asOf: s._knLockAsOf[i], active: s._knLockAct[i]}} : {});
         if (borderAt[i] < 0 || borderAt[i] > day) borderAt[i] = day;
       }
       // 6. collapse
@@ -3720,17 +3766,23 @@ function stepSweep(s, P, day) {
   }
   // CLEARED needs CLEAR_DAYS consecutive sweeps with M === 0 (a stray import during the wait just resets the
   // count), except when the whole world is empty: the run ends 'contained' today, so clear everything now.
+  // kOn (package 9, SPEC §2.13): a government that knows its outbreak (DETECTED or LOCKDOWN) also waits for its latest
+  // report to show 0 active with a data day inside the zero streak (zeroDays counts today; the count's report of today
+  // is made after this sweep, so the latest is at most yesterday's). COLLAPSED and HIDDEN countries, and an empty world,
+  // clear as before.
   let worldEmpty = true;
   for (let i = 0; i < n; i++) if (E1[i] + E2[i] + Z[i] + C[i] > 0) { worldEmpty = false; break; }
   const zeroDays = s._zeroDays;
+  const kOn = s._knRing !== undefined, knAct = s._knAct, knAsOf = s._knAsOf;
   for (let i = 0; i < n; i++) {
     if (!inhab[i]) continue;
     const s_ = status[i];
     if (mode[i] === 1 && s_ >= HIDDEN && s_ <= COLLAPSED && E1[i] + E2[i] + Z[i] + C[i] === 0) {
-      if (++zeroDays[i] >= K.CLEAR_DAYS || worldEmpty) {
+      if ((++zeroDays[i] >= K.CLEAR_DAYS && !(kOn && (s_ === DETECTED || s_ === LOCKDOWN) &&
+          !(knAct[i] === 0 && knAsOf[i] >= day - zeroDays[i] + 1))) || worldEmpty) {
         status[i] = CLEARED;
         zeroDays[i] = 0; s._clearDay[i] = day;
-        lockAt[i] = -1; lowDays[i] = 0; // a returning infection must earn martial law again (Z/P > LOCK_Z)
+        lockAt[i] = -1; lowDays[i] = 0; // a returning infection must earn martial law again (the government's count > LOCK_Z; Z/P with ownFigures off)
         s._zfKind[i] = 0;               // a cleared country reports zombie flights afresh
         s._lastR[i] = 0;                // package 4: a returning infection may report a last free region again
         if (s._annAt[i] >= 0) {
@@ -3809,6 +3861,72 @@ function stepFlightList(s, day) {
   s.flights = fl;
   s._ring[day % 7] = {day, list: fl};
 }
+
+// ---------------------------------------------------------------- the government's own count (package 9, SPEC §2.13)
+// From the day a government detects its outbreak (detectDay), it counts it the way it would publish it: the reported
+// active cases of the fog-of-war observer (src/official.js, sections 3.3-3.5 of the package-6 plan), restricted to the
+// active figure, with announceDay replaced by detectDay. Same publication rules, the same per-country hash, offsets,
+// lags, shares, ramps and jitters, and the same order of floating-point operations, so the two agree bit for bit
+// (test P9-2). Martial law and Cleared read it when kOn (stepPolicy rule 5, stepSweep); nothing draws on a random
+// stream. The 13 constants are copies of ZOfficial.CONSTANTS (frozen by A27, the copies by A32; test P9-3); RING is
+// the length of this engine's own ring of active cases, which must exceed the largest case lag (LAG_MAX).
+const REPORT = Object.freeze({CADENCE: 7, LAG_MIN: 3, LAG_MAX: 14, A_LO: 0.03, A_HI: 0.75, A_POW: 1.5, STEALTH_K: 0.5,
+  SURV_POW: 0.5, A_CAP: 0.95, RAMP0_C: 0.3, RAMP_DAYS: 30, NOISE: 0.2, SALT: 0x0FF1C1A1, RING: 16});
+const TWO32 = 4294967296;
+// Samples day t: after the day's step (before its row is written) and again after every seedOutbreak (a re-sample of
+// the same day: today's ring slot and contact lost are refreshed, the previous sample's contact lost is kept, and a
+// country already reported today is not reported again). Per inhabited country: contact lost (govDownOf); if its
+// government knows (0 ≤ detectDay ≤ t), at most one report a day, the first rule that applies winning: (a) the first
+// report; (d) a resumption, when contact lost ended since the previous sample; (c) the final report on the fall day;
+// (b) the weekly report on days t ≡ offset (mod CADENCE) while reporting (not down, not fallen before today). (a) and
+// (d) report day t and restart the ramp; (b) and (c) report the data day max(previous data day, t − lag). Report k
+// sets active = min(A_CAP·A, a_c·A·exp(NOISE·(2u − 1))), with A = E1+E2+Z on the data day and u = hash32(seed_i,
+// 3k + 2)/2^32. Returns false at once unless kOn.
+Sim.prototype._knowStep = function (t) {
+  const ring = this._knRing;
+  if (ring === undefined) return false;
+  const n = this.n, st = this.state, P = this.params, inhab = this.world.inhabited, gd = this._govDown;
+  const status = st.status, E1 = st.E1, E2 = st.E2, Z = st.Z, detectDay = st.detectDay, fallDay = st.fallDay;
+  const nrep = this._knN, pub = this._knPub, asOf = this._knAsOf, t0 = this._knT0, act = this._knAct;
+  const down = this._knDown, downPrev = this._knDownPrev, seed = this._knSeed, off = this._knOff, lag = this._knLag;
+  const base = this._knBase, RING = REPORT.RING, A_CAP = REPORT.A_CAP;
+  const o = (t % RING) * n;
+  for (let i = 0; i < n; i++) ring[o + i] = E1[i] + E2[i] + Z[i];
+  if (t !== this._knLast) downPrev.set(down);
+  const wd = t % REPORT.CADENCE;
+  let stF = -1, svF = 0;
+  for (let i = 0; i < n; i++) {
+    if (!inhab[i]) continue;
+    const s_ = status[i];
+    const dn = govDownOf(status, gd, i) ? 1 : 0;
+    down[i] = dn;
+    const a = detectDay[i];
+    if (!(a >= 0 && a <= t) || pub[i] === t) continue;
+    const fd = fallDay[i];
+    const reporting = !dn && !(s_ === FALLEN && fd < t);
+    let kind = 0;
+    if (nrep[i] === 0) kind = 1;                           // (a) the first report
+    else if (downPrev[i] && !dn && reporting) kind = 2;    // (d) a resumption
+    else if (s_ === FALLEN && fd === t && !dn) kind = 3;   // (c) the final report
+    else if (reporting && wd === off[i]) kind = 4;         // (b) the weekly report
+    if (kind === 0) continue;
+    if (stF < 0) { stF = 1 - REPORT.STEALTH_K * P.stealth; svF = Math.pow(P.surveillance, REPORT.SURV_POW); }
+    let dd;
+    if (kind <= 2) { dd = t; t0[i] = t; }
+    else { dd = t - lag[i]; if (dd < asOf[i]) dd = asOf[i]; }
+    const e = Math.exp(-(t - t0[i]) / REPORT.RAMP_DAYS);
+    let ac = base[i] * stF * svF * (1 - (1 - REPORT.RAMP0_C) * e);
+    if (!(ac < A_CAP)) ac = A_CAP;
+    const k = nrep[i];
+    const ja = Math.exp(REPORT.NOISE * (2 * (hash32(seed[i], 3 * k + 2) / TWO32) - 1));
+    const Ad = ring[(dd % RING) * n + i], cap = A_CAP * Ad;
+    let x = ac * Ad * ja;
+    if (!(x < cap)) x = cap;
+    act[i] = x; asOf[i] = dd; pub[i] = t; nrep[i] = k + 1;
+  }
+  this._knLast = t;
+  return true;
+};
 
 // Region stamps and events (package 4, SPEC §2.9), after the national status sweep, regions in index order:
 // rFirstDay (first day with outbreak mass, transit excluded) with rVia, the kind of arrival that brought it the most
@@ -4413,11 +4531,11 @@ function decode(code, world) {
 }
 
 const ZSim = {
-  VERSION: "4", STATUS, STATUS_LABEL, FLAG, VIA, CONSTANTS, PARAM_META, DEFAULT_PARAMS, PRESETS, PRESET_ORDER, DEMO,
+  VERSION: "5", STATUS, STATUS_LABEL, FLAG, VIA, CONSTANTS, PARAM_META, DEFAULT_PARAMS, PRESETS, PRESET_ORDER, DEMO,
   createWorld, createSim, runHeadless, strainOf, fmtCount, fmtPop, nameOf, regionNameOf, encode, decode, flightTurn,
   // the default patient-zero region of a country (key or index) as an index into its regions; 0 for a one-pool country
   defaultRegion: (world, key) => defaultRegionIndex(world, typeof key === "number" ? key : world.indexOf(key)),
   // exposed for tests and tools
-  _internal: {mulberry32, hash32, rnd, poisson, binom, monthBlend, haversineKm, MONTH_MID, fnv1a32, regionTurn, AIR_MINOR_PER_DAY}
+  _internal: {mulberry32, hash32, rnd, poisson, binom, monthBlend, haversineKm, MONTH_MID, fnv1a32, regionTurn, AIR_MINOR_PER_DAY, REPORT}
 };
 return ZSim;});

@@ -30,7 +30,7 @@ function hashSim(sim) {
 
 // ------------------------------------------------------------------ 1. API shape
 test("1. API shape: static members", () => {
-  assert.equal(ZSim.VERSION, "4");
+  assert.equal(ZSim.VERSION, "5");
   assert.deepEqual({ ...ZSim.STATUS }, { CLEAN: 0, HIDDEN: 1, DETECTED: 2, LOCKDOWN: 3, COLLAPSED: 4, FALLEN: 5, CLEARED: 6, UNINHABITED: 7 });
   assert.deepEqual([...ZSim.STATUS_LABEL], ["Untouched", "Undetected", "Outbreak", "Martial law", "Collapsed", "Fallen", "Cleared", "Uninhabited"]);
   assert.deepEqual({ ...ZSim.FLAG }, { AIR_CLOSED: 1, BORDER_CLOSED: 2, AIR_FORCED: 4, BORDER_FORCED: 8, DENYING: 16 });
@@ -984,6 +984,9 @@ test("ENG-3/4. clearing needs 14 empty days; martial law must be re-earned and k
   for (const id of ["shambler", "lurker"]) for (let seed = 1; seed <= 2; seed++) {
     const sim = run(P(id), seed, "076", { history: false });
     const st = sim.state, n = sim.n;
+    // package 9 (kOn): martial law is ordered on the government's own count (its latest report's active cases over pop0)
+    const kOn = sim._knRing !== undefined;
+    assert.equal(kOn, true, "the option is on by default");
     const zero = new Int32Array(n), hot = new Uint8Array(n), cleared = new Uint8Array(n), firstLock = new Int32Array(n).fill(-1);
     let k = sim.events.length;
     while (sim.step()) {
@@ -996,7 +999,11 @@ test("ENG-3/4. clearing needs 14 empty days; martial law must be re-earned and k
           assert.equal(sim._lockAt[i], -1);
         }
         if (e.type === "lockdown") {
-          assert.ok(!cleared[i] || hot[i], `${id}/${seed} ${e.text} on day ${e.day} without Z/P > LOCK_Z since clearing`);
+          assert.ok(!cleared[i] || hot[i], `${id}/${seed} ${e.text} on day ${e.day} without ${kOn ? "its count" : "Z/P"} > LOCK_Z since clearing`);
+          // the report it was ordered on: above LOCK_Z per head, published on an earlier day, its data day not after that
+          const b = e.data.basis;
+          assert.ok(b && b.active / world.pop0[i] > LOCK_Z && b.pub >= 0 && b.pub < e.day && b.asOf >= 0 && b.asOf <= b.pub,
+            `${id}/${seed} ${e.text} on day ${e.day}: basis ${JSON.stringify(b)}`);
           if (firstLock[i] < 0) firstLock[i] = e.day;
         }
         if (e.type === "rebuilt" && firstLock[i] < 0) firstLock[i] = e.day;
@@ -1004,7 +1011,7 @@ test("ENG-3/4. clearing needs 14 empty days; martial law must be re-earned and k
       for (let i = 0; i < n; i++) {
         const M = st.E1[i] + st.E2[i] + st.Z[i] + st.C[i], H = st.S[i] + st.E1[i] + st.E2[i] + st.Z[i];
         zero[i] = M === 0 ? zero[i] + 1 : 0;
-        if (H > 0 && st.Z[i] / H > LOCK_Z) hot[i] = 1;
+        if (kOn ? sim._knAct[i] / world.pop0[i] > LOCK_Z : H > 0 && st.Z[i] / H > LOCK_Z) hot[i] = 1;
       }
     }
     for (let i = 0; i < n; i++) if (firstLock[i] >= 0) assert.equal(st.lockDay[i], firstLock[i], `${id}/${seed} lockDay of ${world.countries[i].key}`);
@@ -1725,7 +1732,7 @@ const OFF = { denial: false, imports: false, sea: false };
 // which is itself identical to baseline-v4 with the package-3 hooks off.
 
 test("P3-1. API: package-3 constants, FLAG.DENYING, VIA sea, hidden hooks, codes for point countries, zdataHash", () => {
-  assert.equal(ZSim.VERSION, "4");
+  assert.equal(ZSim.VERSION, "5");
   const want = { ANN_MEAN: 20, LEAK_BASE: 0.02, COVERUP_DAYS: 21, IMPORT_P: 0.3, IMPORT_PRE: 0.3, SEA_FERRY_VOL: 2000, SEA_BOAT_VOL: 200,
     SEA_EXODUS: 10, CROWD_MIN: 0.5, CROWD_MAX: 1.8, ROT_REF_C: 15, ROT_STEP_C: 10, ROT_FLOOR_C: -10, LOCK_RESP_MULT: 1.5,
     WORLD_FELL_COUNTRIES: 0.5 };

@@ -2,6 +2,7 @@
 //
 //   node tools/identity.mjs [--runs 600] [--meta-seed 1] [--a tools/baseline-v6/sim.js] [--b src/sim.js] [--no-fixed]
 //                           [--quiet] [--json] [--observer src/official.js (package 6: needs an explicit --a; see the end)]
+//                           [--hook name=value ... (package 9: a hidden option merged into every createSim and runHeadless)]
 //
 // Prints IDENTITY: identical or the first difference; the runs, calls, days stepped, events and flight records compared;
 // the coverage counts; the event types seen (and any `_emit` type of src/sim.js not seen); the restructured fields. Exit
@@ -23,7 +24,15 @@
 // Fields that S restructured (observable 7's exceptions) are listed in RESTRUCTURED with the reason and the observable
 // that still covers what they held; the reviewer of SPEC-HISTORY §13.6.2 step 3b checks the list.
 //
-// Exported: runIdentity({runs, metaSeed, a, b, fixed, observer}) → {diff, stats}; observer mode: FOG_ADDED, checkObserver, the records. P5-1 runs the CLI in a child (V8 note at the CLI).
+// Package 9 (docs/package-9-plan.md, §4 and D5b-D5c). --hook name=value (repeatable; the value is parsed as JSON, so
+// `ownFigures=false` is the boolean false, never the string "false", which an engine's `!== false` would read as on) is
+// merged into the parameters of every createSim and runHeadless call on both sides. An engine that does not know the
+// name keeps it as an unknown parameter (clampParams), so both sides' params stay equal. The CLI's second line states the
+// hook and the effective params.ownFigures of a simulation on each side; P5-1 checks it (`--hook ownFigures=false`:
+// src/sim.js with the option off against v6). The static members that B may add or change are listed in P9_ADDED, a
+// frozen list that names each exempted member exactly; a longer list needs a decision record.
+//
+// Exported: runIdentity({runs, metaSeed, a, b, fixed, observer, hook}) → {diff, stats}; observer mode: FOG_ADDED, checkObserver, the records; P9_ADDED. P5-1 runs the CLI in a child (V8 note at the CLI).
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -145,7 +154,7 @@ function both(cx, label, fa, fb, noResult) {
 }
 
 // ---------------------------------------------------------------- engines and worlds
-export async function loadEngines({ a = "tools/baseline-v6/sim.js", b = "src/sim.js", observer = null } = {}) {
+export async function loadEngines({ a = "tools/baseline-v6/sim.js", b = "src/sim.js", observer = null, hook = {} } = {}) {
   const A = require(resolve(ROOT, a)), B = require(resolve(ROOT, b));
   if (A === B) throw new Error("identity: A and B are the same module");
   const zd = await buildZData({ root: ROOT, quiet: true }), ref = observer ? "tools/baseline-v7/zdata.json" : "tools/baseline-v6/zdata.json";
@@ -155,18 +164,34 @@ export async function loadEngines({ a = "tools/baseline-v6/sim.js", b = "src/sim
   const text = JSON.stringify(zd);
   const zA = JSON.parse(text), zB = JSON.parse(text);
   const wA = A.createWorld(zA), wB = B.createWorld(zB);
-  return { A, B, wA, wB, text, hash: got, obs: observer ? loadObserver(observer) : null };
+  return { A, B, wA, wB, text, hash: got, obs: observer ? loadObserver(observer) : null, hook: Object.freeze({ ...hook }) };
 }
 
 const STATIC = ["VERSION", "STATUS", "STATUS_LABEL", "FLAG", "VIA", "CONSTANTS", "PARAM_META", "DEFAULT_PARAMS", "PRESETS", "PRESET_ORDER", "DEMO"];
+
+// Package 9 (docs/package-9-plan.md D5c): the static members that package 9's src/sim.js adds or changes, exempted from
+// observable 1 by name and nothing else: VERSION ("4" → "5"), DEFAULT_PARAMS.ownFigures (the hidden hook's default, a
+// key A lacks; B places it last, so the other keys keep their order) and _internal.REPORT (the reporting constants copied
+// from ZOfficial). A bare member name (`VERSION`) skips that static member's comparison; a `<member>.<key>` entry drops
+// that key from B's member, and an `_internal.<key>` entry from B's _internal members, where A lacks it. Frozen: a longer
+// list needs a decision record (the plan names `DEMO` as the one foreseen addition, on the demo's re-pick).
+export const P9_ADDED = Object.freeze(["VERSION", "DEFAULT_PARAMS.ownFigures", "_internal.REPORT"]);
+// B's member `name` (an object) without the keys P9_ADDED exempts under that name and A's member lacks.
+function withoutAdded(name, a, b) {
+  const drop = P9_ADDED.filter((x) => x.startsWith(`${name}.`)).map((x) => x.slice(name.length + 1)).filter((k) => !hasOwn(a, k));
+  if (!drop.length || b === null || typeof b !== "object") return b;
+  const out = {};
+  for (const k of Object.keys(b)) if (!drop.includes(k)) out[k] = b[k];
+  return out;
+}
 
 // Observable 1: static members, and the functions' outputs on a fixed input list.
 function compareStatic(E, stats) {
   const { A, B, wA, wB } = E;
   const cx = { where: "static", worldA: wA, worldB: wB };
   cmp(Object.keys(A), Object.keys(B), "ZSim (members)", cx);
-  cmp(Object.keys(A._internal), Object.keys(B._internal), "ZSim._internal (members)", cx);
-  for (const k of STATIC) cmp(A[k], B[k], `ZSim.${k}`, cx);
+  cmp(Object.keys(A._internal), Object.keys(withoutAdded("_internal", A._internal, B._internal)), "ZSim._internal (members)", cx);
+  for (const k of STATIC) if (!P9_ADDED.includes(k)) cmp(A[k], withoutAdded(k, A[k], B[k]), `ZSim.${k}`, cx);
   const n = wA.n;
   const P = (id) => ({ ...A.DEFAULT_PARAMS, ...A.PRESETS[id].params });
   const calls = [];
@@ -259,7 +284,7 @@ function compareWorld(E, label) {
 function compareErrors(E, stats) {
   const { A, B, wA, wB, text } = E;
   const cx = { where: "errors", worldA: wA, worldB: wB };
-  const P = { ...A.DEFAULT_PARAMS, ...A.PRESETS.lurker.params };
+  const P = { ...A.DEFAULT_PARAMS, ...A.PRESETS.lurker.params, ...E.hook };
   const usa = wA.indexOf("840"), nUSA = wA.split && wA.split[usa] ? wA.rFirst[usa + 1] - wA.rFirst[usa] : 1;
   const sim = (Z, w) => Z.createSim(w, { ...P }, 1);
   const list = [
@@ -395,7 +420,7 @@ class Pair {
 
 function makePair(E, label, params, seed, opts, rnd, stats) {
   const cx = { where: `${label}, createSim`, worldA: E.wA, worldB: E.wB };
-  const args = () => [{ ...params }, seed, opts === undefined ? undefined : { ...opts }];
+  const args = () => [{ ...params, ...E.hook }, seed, opts === undefined ? undefined : { ...opts }];
   let a, b;
   // the instances are compared by observable 7 (deep), which lets B add `_`-prefixed properties
   const r = both(cx, "createSim", () => (a = E.A.createSim(E.wA, ...args())), () => (b = E.B.createSim(E.wB, ...args())), true);
@@ -411,7 +436,7 @@ const P7 = ["076", "356", "566", "276", "392"];
 
 function runFixed(E, stats, log) {
   const { A, wA } = E;
-  const P = (id, extra = {}) => ({ ...A.DEFAULT_PARAMS, ...A.PRESETS[id].params, ...extra });
+  const P = (id, extra = {}) => ({ ...A.DEFAULT_PARAMS, ...A.PRESETS[id].params, ...extra, ...E.hook });
   const rndFor = (tag) => mulberry32(hash32(0x5EED, [...tag].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)));
   const withDays = (p, max) => { const r = p.rnd; p.checkDays = [1 + Math.floor(r() * max), 1 + Math.floor(r() * max)].sort((x, y) => x - y); return p; };
   const finish = (p) => { p.deep(); if (E.obs) endRun(E, p, stats); };
@@ -975,18 +1000,23 @@ export function checkObserver(Zo, obs, rec, sim, label = "") {
 }
 
 // ---------------------------------------------------------------- driver
-export async function runIdentity({ runs = 40, metaSeed = 20261010, a, b, fixed = true, observer = null, log = null } = {}) {
+export async function runIdentity({ runs = 40, metaSeed = 20261010, a, b, fixed = true, observer = null, hook = {}, log = null, onHook = null } = {}) {
   const t0 = performance.now();
   const stats = { runs: 0, scenarios: 0, calls: 0, days: 0, events: 0, flights: 0, deep: 0, headless: 0, staticCalls: 0, errorCalls: 0,
     types: new Set(), cov: Object.fromEntries(COV.map((k) => [k, 0])), ms: 0 };
   if (observer) { stats.obs = obsStats(); stats.observer = observer; stats.fogAdded = FOG_ADDED; }
   let diff = null;
   try {
-    const E = await loadEngines({ a, b, observer });
+    const E = await loadEngines({ a, b, observer, hook });
     stats.zdataHash = E.hash;
     compareStatic(E, stats);
     compareWorld(E, "after createWorld");
     compareErrors(E, stats);
+    // package 9: the hook and the effective params.ownFigures on each side (simulations made after the error list's, so
+    // the worlds' caches are compared "after createWorld" as before); onHook receives the line the CLI prints second
+    stats.hook = E.hook;
+    stats.effective = { ownFigures: [[E.A, E.wA], [E.B, E.wB]].map(([Z, w]) => Z.createSim(w, { ...E.A.DEFAULT_PARAMS, ...E.hook }, 1, { history: false }).params.ownFigures) };
+    if (onHook) onHook(hookLine(stats));
     if (fixed) runFixed(E, stats, log);
     for (let k = 0; k < runs; k++) {
       const scn = genScenario(E.A, E.wA, metaSeed, k);
@@ -1001,6 +1031,13 @@ export async function runIdentity({ runs = 40, metaSeed = 20261010, a, b, fixed 
   }
   stats.ms = performance.now() - t0;
   return { diff, stats };
+}
+
+// The hook line: the hook (JSON, or "none") and each side's effective params.ownFigures ("undefined" when the engine has none).
+export function hookLine(stats) {
+  const h = stats.hook && Object.keys(stats.hook).length ? JSON.stringify(stats.hook) : "none";
+  const [ea, eb] = stats.effective ? stats.effective.ownFigures : [undefined, undefined];
+  return `identity: hook ${h}; effective params.ownFigures: A ${ea}, B ${eb}`;
 }
 
 export const EMITTED_TYPES = () => {
@@ -1056,10 +1093,20 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   const args = process.argv.slice(2);
   const opt = (name, def) => { const k = args.indexOf(name); return k >= 0 ? args[k + 1] : def; };
   const runs = +opt("--runs", 600), metaSeed = +opt("--meta-seed", 1), observer = opt("--observer", null);
+  // --hook name=value (repeatable): the value is JSON (false, true, numbers, strings in double quotes)
+  const hook = {};
+  for (let k = 0; k < args.length; k++) {
+    if (args[k] !== "--hook") continue;
+    const m = /^([A-Za-z_$][\w$]*)=(.+)$/.exec(args[k + 1] || "");
+    let v;
+    try { if (!m) throw new Error("not name=value"); v = JSON.parse(m[2]); }
+    catch (e) { console.error(`identity: --hook ${args[k + 1]}: ${e.message} (expected name=value, the value in JSON, e.g. ownFigures=false)`); process.exit(2); }
+    hook[m[1]] = v;
+  }
   // observer mode compares against an engine named on purpose: the default A (v6) stays P5-1's
   if (observer && !opt("--a")) { console.error("identity: --observer needs an explicit --a (e.g. --a tools/baseline-v7/sim.js)"); process.exit(2); }
-  const res = await runIdentity({ runs, metaSeed, a: opt("--a"), b: opt("--b"), fixed: !args.includes("--no-fixed"), observer,
-    log: args.includes("--quiet") ? null : (m) => console.error(`# ${m}`) });
+  const res = await runIdentity({ runs, metaSeed, a: opt("--a"), b: opt("--b"), fixed: !args.includes("--no-fixed"), observer, hook,
+    log: args.includes("--quiet") ? null : (m) => console.error(`# ${m}`), onHook: (line) => console.log(line) });
   console.log(summary(res, { runs, metaSeed }));
   if (args.includes("--json")) console.log(JSON.stringify({ ...res, stats: { ...res.stats, types: [...res.stats.types].sort() } }));
   process.exitCode = res.diff || (res.stats.obs && (res.stats.obs.violations || res.stats.obs.exceptions)) ? 1 : 0;

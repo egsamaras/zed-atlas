@@ -265,7 +265,7 @@ test("R-4. border attachments sum to 1, links, sea ports and airports resolve; t
   assert.ok(d.zombies < 0.5, `worst zombie share ${d.zombies} (${d.rows[d.rZombies].name})`);
   // with the package-4 engine, createWorld reports the same maxima from its own arrays
   const Z = require("../src/sim.js");
-  if (z.regions && Z.VERSION === "4") {
+  if (z.regions && (Z.VERSION === "4" || Z.VERSION === "5")) { // package 9 changed the version, not the world
     const w = Z.createWorld(z);
     if (w.rDebitMax) {
       const d4 = regionDebits(Z, w, z, doc);

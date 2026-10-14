@@ -56,8 +56,9 @@ const setRegion = (s, r, vals, mode) => {
 
 // ------------------------------------------------------------------ P4-0 identity
 test("P4-0. identity: without regions, or with regions: false, the engine is tools/baseline-v5/sim.js (every row, event, flight)", () => {
-  const cases = [["(a) baseline-v5 ZDATA", z5, {}], ["(b) fixture ZDATA, regions: false", fxZ, { regions: false }]];
-  if (HAS_REGIONS) cases.push(["(b) shipped ZDATA, regions: false", zdata, { regions: false }]);
+  // package 9: with its hidden option ownFigures off (v5 keeps the unknown parameter as is)
+  const cases = [["(a) baseline-v5 ZDATA", z5, { ownFigures: false }], ["(b) fixture ZDATA, regions: false", fxZ, { regions: false, ownFigures: false }]];
+  if (HAS_REGIONS) cases.push(["(b) shipped ZDATA, regions: false", zdata, { regions: false, ownFigures: false }]);
   const strip = (o) => { const c = { ...o }; delete c.region; return c; };
   const fl = (f) => [f.day, f.from, f.to, f.mode, f.count, f.zombies, f.contained, f.seeded, f.fromAirport, f.toAirport, f.km, f.route].join(",");
   let runs = 0;
@@ -87,8 +88,8 @@ test("P4-0. identity: without regions, or with regions: false, the engine is too
 });
 
 // ------------------------------------------------------------------ P4-1 API
-test("P4-1. API: VERSION 4, REG_* constants, VIA, hidden hooks, PARAM_META and presets unchanged, Z1/Z2/Z3 codes", () => {
-  assert.equal(ZSim.VERSION, "4");
+test("P4-1. API: VERSION 5 (4 until package 9), REG_* constants, VIA, hidden hooks, PARAM_META and presets unchanged, Z1/Z2/Z3 codes", () => {
+  assert.equal(ZSim.VERSION, "5");
   // design values of SPEC §2.3, except REG_WALK_KMD, calibrated 20 -> 23 (SPEC §2.12, inside its range 15-25), and
   // REG_LOCK, re-calibrated 0.5 -> 0.6 after the approved fixes of items 3 and 4 (inside its range 0.3-1; SPEC Appendix A5)
   const want = { REG_OPEN_E: 2.0, REG_WALK: 1.0, REG_LOCK: 0.6, REG_ROAD_KMH: 60, REG_WALK_KMD: 23, REG_DELAY_MAX: 120, REG_AIR_MIX: 0.25,
@@ -1009,7 +1010,8 @@ test("P4-11. explain: with regions: false every v5 field is v5's; a split countr
   for (const [z, tag] of cases) {
     const wN = ZSim.createWorld(z), wO = Old.createWorld(z);
     for (const id of ["sprinter", "lurker"]) {
-      const a = ZSim.createSim(wN, P(id, { regions: false }), 3), b = Old.createSim(wO, P(id), 3);
+      // package 9: with its hidden option ownFigures off, as P4-0 (v5 has no such option)
+      const a = ZSim.createSim(wN, P(id, { regions: false, ownFigures: false }), 3), b = Old.createSim(wO, P(id), 3);
       a.seedOutbreak("076", 5); b.seedOutbreak("076", 5);
       for (const day of [30, 60]) {
         a.runTo(day); b.runTo(day);
