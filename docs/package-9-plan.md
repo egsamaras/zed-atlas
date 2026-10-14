@@ -331,6 +331,18 @@ all of them please") are not read as answers to §0.
 
 After a summary of the decisions and the cost (martial law weeks later; outbreaks worse within their bands; `borders.korPrk` and `borders.indChn` at 3/16 against ≤ 2/16; `islands.nz` at its limit), the user answered **"go ahead with the recommendations"**: D1 (a), D2 (a), D3 (a) as amended, D4 as recommended (`LOCK_Z` 1e-5 on reported active cases over `pop0`, never tuned, the copied reporting constants frozen), D5a yes, D5b (a), D5c yes, D6 (a), D7 (a), D8 (a), D9 (a), D10 (a), D11 (a), D12 (a), D13 (a), D14 (a). The three stated losses (D6a's one-run allowance for `islands.nz`, D10a's for the two border races) are accepted in advance; anything beyond them stops the package.
 
+### 0.2 The user's decisions after stage A (2026-10-14, before the changes they allow)
+
+R-O's round-3 review of E's engine (G1 identical: P9-0, P9-1, P5-1, P6-1I, P4-0 and the 1,280-run identity acceptance with and without the observer) found three gaps in this plan. The user answered **"go ahead"** to each recommendation:
+
+| # | Decision |
+|---|---|
+| U1 | **D10a extends to `test/sim.test.mjs` R2.** D10a's "no test pins these rows' values" was wrong: R2 asserts both border races at ≤ 2/16 (`closed <= 2`, `hk <= 2`). Its two clauses allow 3 and cite A32, as D6a does for test 6's New Zealand clause; 4 or more still fails. |
+| U2 | **D14a extends to outcome-dependent test fixtures in `test/`:** P3-10 (Uruguay cleared after announcing by day 400; Shambler from Brazil, seed 2), P6-2 (every run beyond day 100; Sprinter from Brazil, seed 3) and P6-3 (a country cleared while denying; Shambler from Brazil, seed 3) are re-picked under each test's own stated criteria, recorded in A32. The user was told that a government covering up now rarely clears while denying (Brazil origins, seeds 1–30 of three strains: 0 in 90 runs, against 13 in 12 of 90 with the option off; still seen from India). |
+| U3 | **ROUTE_CODE's re-pick counts as a D14 re-pick.** It keeps its stated property, but its chain's middle step is now India, whose taller panel fails U8-2's fog-off 1,024×768 row; it is re-picked to a code on which every check that uses it passes. |
+
+Not asked (covered by D14a): U7-8's "the" page and U7-9/U7-10's US Sprinter seed lost their stated properties and are re-picked. Test-only strengthening from R-O (a lag-13 country in P9-5 (v)'s first block; a P9-5 (i) control that tells the recorded basis from the latest report) is E's work under this plan.
+
 ## 1. Scope and guarantees
 
 **What changes (if D1–D3 are answered (a)).**
