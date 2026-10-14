@@ -572,6 +572,18 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the agents' reports and a masked check of the realism-p5-after reads. Package 9 changes the engine; its held-out rows are measured once after the freeze (plan D7)."
+  },
+  {
+   "stage": "package-9: the held-out measurement, once, after the freeze (plan D7a; SPEC 7.5 item 7)",
+   "date": "2026-10-14",
+   "configs": [
+    "node tools/realism.mjs --heldout --seeds 40 --json tools/realism-v8.json, on the frozen engine (src/sim.js = tools/baseline-v8/sim.js, sha256 8e56f9cd...; ZDATA e125cde4), run once by the orchestrator at 11:44-11:46 local time, after G3 (P9-0, P9-1, P9-1b, P5-1 and the identity acceptance all identical with the option off).",
+    "Its stdout and stderr went to a scratch file that was never opened and was then deleted. A comparison script printed only 'identical' or 'different' per held-out row id against tools/realism-v7.json: heldout.mpoxFull, heldout.mpoxMap, heldout.mpoxNGA, heldout.sarsFull, heldout.sarsHK and heldout.sarsMap all identical (no label, target or note text changed). No held-out value was printed or read."
+   ],
+   "files": [
+    "tools/realism-v8.json"
+   ],
+   "note": "The held-out rows run with responses off, which package 9 does not change (G-resp), so they cannot validate it; they were re-measured because the engine's bytes changed and the bundled scores must be regenerated."
   }
  ],
  "origin": "CHN",
