@@ -24,7 +24,7 @@ import { runRealism, loadReferences, loadBts, btsRatio, compareResults, formatTa
   DATA_FILES, ORIGIN_UNITS, TIMING_TARGET, SPLIT_RULE, LADDER_STAGES, REGIONS_FILE, timingStats, holdoutStats, holdoutOne,
   theilSen, olsSlope, olsSplit, bootstrapStat, countryValue, splitInfo, originRegion, context, BASELINE_V7, NEAR_KIND, NEAR_THRESHOLD,
   NEAR_EXEMPT, nearOf, nearMargin, applyNear, declareChecks, shareBound, nearRows, TAIL_SEEDS, survivorMode, survivorStats,
-  SURVIVOR_MODES } from "../tools/realism.mjs";
+  SURVIVOR_MODES, BASELINE_V8 } from "../tools/realism.mjs";
 import { foldDates, SARS_TABLE, MPOX_ENDEMIC } from "../tools/heldout-refs.mjs";
 
 const root = resolve(fileURLToPath(import.meta.url), "../..");
@@ -252,7 +252,7 @@ const q7 = (sorted, p) => { const h = (sorted.length - 1) * p, lo = Math.floor(h
 test("D-6a held-out rows are not in the default metric list; the CLI takes --heldout, --ladder, --baseline-v4", () => {
   assert.ok(!METRICS.includes("heldout"));
   assert.deepEqual([...HELD_OUT_METRICS], ["heldout"]);
-  assert.deepEqual([...ALL_METRICS], [...METRICS, "heldout"]);
+  assert.deepEqual([...ALL_METRICS], [...METRICS, "heldout", "knowledge"]); // package 9: knowledge after heldout (H-12)
   assert.ok(!metricList({}).includes("heldout"));
   assert.deepEqual(metricList({ heldout: true }), [...METRICS, "heldout"]);
   assert.deepEqual(metricList({ only: ["heldout"] }), ["heldout"]);
@@ -1116,4 +1116,85 @@ test("H-11 official (report only): seven rows, invariants 0 on a 2-seed run, n/a
   for (const r of v3.rows) assert.ok(r.value === null && /^n\/a \(engine has no announcements\)$/.test(r.display), `${r.id}: ${r.display}`);
   assert.equal(v3.metrics.official.available, false);
   console.log(`# H-11 official, 2 seeds (20 runs): ${ms.toFixed(0)} ms; ${inv.display}`);
+});
+
+// ------------------------------------------------------------------ package 9 (H-12: the report-only `knowledge` metric, --baseline-v8)
+// docs/package-9-plan.md, sections 5.4 and 10: ALL_METRICS holds knowledge after heldout (D-6a's pin) and the default
+// list does not (METRICS' pins above and in H-11 are unchanged); a 2-seed --only knowledge run gives the three report-only
+// rows, from runs with the option on and off; on an engine without the ownFigures hook (tools/baseline-v7/) they are n/a.
+// --baseline-v8 names tools/baseline-v8/; once the freeze has written it (plan §5.3 step 5) and the held-out measurement
+// has written tools/realism-v8.json (step 6), they are the engine and ZDATA that file measured (as H-10 for v7).
+// Appended at the end of the file so that no line the citation ledger pins moves.
+const KNOWLEDGE_IDS = ["delay", "forced", "coverup"].map((k) => `knowledge.${k}`);
+test("H-12 knowledge (report only): three rows on a 2-seed --only knowledge run, option on and off; n/a on --baseline-v7; not in the default list", async () => {
+  // --only takes it; the default list does not hold it
+  assert.ok(!METRICS.includes("knowledge") && !metricList({}).includes("knowledge"));
+  assert.equal(ALL_METRICS[ALL_METRICS.length - 1], "knowledge");
+  assert.deepEqual(metricList({ only: ["knowledge"] }), ["knowledge"]);
+  assert.deepEqual(parseArgs(["--only", "knowledge"]).only, ["knowledge"]);
+  // a 2-seed run: 4 presets × the 5 patient zeros × cap(6) = 1 seed, each with the option on and off
+  const t0 = performance.now();
+  const res = await runRealism({ seeds: 2, only: ["knowledge"] });
+  const ms = performance.now() - t0;
+  assert.deepEqual(res.rows.map((r) => r.id), KNOWLEDGE_IDS);
+  for (const r of res.rows) {
+    assert.equal(r.status, null, `${r.id} has no status`);
+    assert.equal(r.target, "report only", r.id);
+    assert.ok(!r.heldOut && !("checks" in r) && !("near" in r), `${r.id}: no target, so no checks or near`);
+    assert.ok(typeof r.display === "string" && !/^n\/a/.test(r.display) && typeof r.value === "number", `${r.id}: ${r.display}`);
+  }
+  assert.deepEqual([passCount(res.rows).withTarget, passCount(res.rows).heldOut], [0, 0]);
+  assert.deepEqual(res.options.only, ["knowledge"]);
+  const m = res.metrics.knowledge;
+  assert.equal(m.available, true);
+  assert.deepEqual([m.runs, m.runsPerPreset, m.seedsPer], [40, 5, 1]);
+  assert.deepEqual(m.presetOrder, PRESETS);
+  for (const id of PRESETS) {
+    const p = m.presets[id];
+    for (const side of ["on", "off"]) {
+      const s = p[side], w = `${id} ${side}`;
+      assert.equal(s.runs, 5, w);
+      assert.equal(Object.values(s.outcomes).reduce((a, b) => a + b, 0), 5, w);
+      // every first order was declared or not; a declaration follows an order; shares over their own counts
+      assert.ok(s.delay.n > 0, `${w}: martial law was ordered`);
+      assert.equal(s.delay.n, s.declared.n + s.declared.undeclared, w);
+      assert.ok(s.delay.n <= s.orders && s.forced.declarations <= s.orders, w);
+      assert.ok(s.delay.min >= 0 && s.delay.median >= s.delay.min && s.delay.p90 >= s.delay.median, `${w}: ${JSON.stringify(s.delay)}`);
+      assert.ok(s.forced.forced <= s.forced.declarations && s.forced.share >= 0 && s.forced.share <= 1, w);
+      assert.ok(s.coverup.announced > 0 && s.coverup.coverups <= s.coverup.announced, w);
+    }
+    // the option took effect: every declaration with it on carries the report it was ordered on, none with it off;
+    // and with it on the count is the end of an earlier day, so martial law comes a day after detection at the earliest
+    assert.equal(p.on.basis, p.on.forced.declarations, `${id}: basis on every declaration with the option on`);
+    assert.equal(p.off.basis, 0, `${id}: no basis with the option off`);
+    assert.ok(p.on.delay.min >= 1, `${id}: an order on the day of detection with the option on (${p.on.delay.min})`);
+  }
+  // an engine without the ownFigures hook: every row n/a, nothing run
+  const v7 = await runRealism({ ...BASELINE_V7, seeds: 2, only: ["knowledge"] });
+  assert.deepEqual(v7.rows.map((r) => r.id), KNOWLEDGE_IDS);
+  for (const r of v7.rows) assert.ok(r.value === null && /^n\/a \(engine has no ownFigures hook\)$/.test(r.display), `${r.id}: ${r.display}`);
+  assert.equal(v7.metrics.knowledge.available, false);
+  console.log(`# H-12 knowledge, 2 seeds (40 runs): ${ms.toFixed(0)} ms; ${res.rows.map((r) => `${r.id}: ${r.display}`).join(" | ")}`);
+});
+
+test("H-12 --baseline-v8 names tools/baseline-v8/, the engine and ZDATA that tools/realism-v8.json measured (docs/package-9-plan.md §5.3 steps 5-6)", async (t) => {
+  const o = parseArgs(["--baseline-v8"]);
+  assert.deepEqual([o.engine, o.zdata], [resolve(root, "tools/baseline-v8/sim.js"), resolve(root, "tools/baseline-v8/zdata.json")]);
+  assert.deepEqual({ ...BASELINE_V8 }, { engine: "tools/baseline-v8/sim.js", zdata: "tools/baseline-v8/zdata.json" });
+  assert.ok(Object.isFrozen(BASELINE_V8));
+  const help = spawnSync(process.execPath, [resolve(root, "tools/realism.mjs"), "--help"], { encoding: "utf8" });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /--baseline-v8 +the engine as published after package 9 \(tools\/baseline-v8\/sim\.js \+ tools\/baseline-v8\/zdata\.json/);
+  assert.match(help.stdout, /--only: heldout \(HELD-OUT\) and knowledge/);
+  const missing = [BASELINE_V8.engine, BASELINE_V8.zdata, "tools/realism-v8.json"].filter((f) => !existsSync(resolve(root, f)));
+  if (missing.length) { t.skip(`no ${missing.join(", ")} yet (written at docs/package-9-plan.md §5.3 steps 5-6)`); return; }
+  // the frozen engine has the hook; only the engine block and the non-held-out rows are read; no held-out value is printed
+  assert.ok("ownFigures" in createRequire(import.meta.url)(resolve(root, BASELINE_V8.engine)).DEFAULT_PARAMS, "tools/baseline-v8/sim.js has the ownFigures hook");
+  const j = JSON.parse(readFileSync(resolve(root, "tools/realism-v8.json"), "utf8"));
+  assert.equal(sha(readFileSync(resolve(root, BASELINE_V8.engine))), j.engine.simSha256, "tools/baseline-v8/sim.js");
+  const { zdataHash } = await import("../tools/zdata.mjs");
+  assert.equal(zdataHash(JSON.parse(readFileSync(resolve(root, BASELINE_V8.zdata), "utf8"))), j.engine.zdataSha256, "tools/baseline-v8/zdata.json");
+  const rows = j.rows.filter((r) => !r.heldOut);
+  for (const r of rows.filter((x) => !x.hidden && x.status)) assert.ok(Array.isArray(r.checks) && "near" in r, `${r.id}: checks and near`);
+  tailShape(rows.find((r) => r.id === "tail.brazil"));
 });

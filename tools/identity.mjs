@@ -171,11 +171,11 @@ const STATIC = ["VERSION", "STATUS", "STATUS_LABEL", "FLAG", "VIA", "CONSTANTS",
 
 // Package 9 (docs/package-9-plan.md D5c): the static members that package 9's src/sim.js adds or changes, exempted from
 // observable 1 by name and nothing else: VERSION ("4" → "5"), DEFAULT_PARAMS.ownFigures (the hidden hook's default, a
-// key A lacks; B places it last, so the other keys keep their order) and _internal.REPORT (the reporting constants copied
-// from ZOfficial). A bare member name (`VERSION`) skips that static member's comparison; a `<member>.<key>` entry drops
-// that key from B's member, and an `_internal.<key>` entry from B's _internal members, where A lacks it. Frozen: a longer
-// list needs a decision record (the plan names `DEMO` as the one foreseen addition, on the demo's re-pick).
-export const P9_ADDED = Object.freeze(["VERSION", "DEFAULT_PARAMS.ownFigures", "_internal.REPORT"]);
+// key A lacks; B places it last, so the other keys keep their order), _internal.REPORT (the reporting constants copied
+// from ZOfficial) and DEMO (re-picked, seed 436 → 184, plan §5.3 step 4). A bare member name (`VERSION`) skips that static
+// member's comparison; a `<member>.<key>` entry drops that key from B's member, and an `_internal.<key>` entry from B's
+// _internal members, where A lacks it. Frozen at D5c's list: a longer list needs a decision record.
+export const P9_ADDED = Object.freeze(["VERSION", "DEFAULT_PARAMS.ownFigures", "_internal.REPORT", "DEMO"]);
 // B's member `name` (an object) without the keys P9_ADDED exempts under that name and A's member lacks.
 function withoutAdded(name, a, b) {
   const drop = P9_ADDED.filter((x) => x.startsWith(`${name}.`)).map((x) => x.slice(name.length + 1)).filter((k) => !hasOwn(a, k));

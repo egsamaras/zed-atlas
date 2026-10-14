@@ -2343,7 +2343,7 @@ async function fogMain(browser) {
 // country, is the current step (aria-current="true", no button); on the end card every step is a link button.
 // The pages opened here add no reportLog checks (package 7's plan counts 17 new checks); the console and page errors of
 // each fail the checks run on it instead.
-const ROUTE_CODE = 'Z2-GBR-1-I02130A2045102';   // a Sprinter from the United Kingdom: air, land, sea, fixed link, point and split countries
+const ROUTE_CODE = 'Z2-GBR-6-I02130A2045102';   // a Sprinter from the United Kingdom: air, land, sea, fixed link, point and split countries
 async function installRouteHelpers(page) {
   await page.evaluate(() => {
     const D = () => window.ZedDebug;
@@ -2729,7 +2729,7 @@ async function routeLiveChecks(browser) {
 // takes "the" (the heading keeps the bare name), and a chain of one country ("Where it began", one chip button).
 async function routeCaseChecks(browser) {
   const out = [];
-  for (const code of ['Z2-GBR-2-I02130A2045102', 'Z2-ISL-1-75562253245102']) {
+  for (const code of ['Z2-GBR-7-I02130A2045102', 'Z2-ISL-1-75562253245102']) {
     const p = await openPage(browser, `route-${code.slice(3, 8).toLowerCase()}`, { view: VIEW.desktop, hash: '#' + code });
     const loaded = await routeLoad(p, code);
     await p.evaluate(() => window.ZedDebug.runToEnd());
@@ -2747,9 +2747,9 @@ async function routeCaseChecks(browser) {
   const [g, s] = out;
   const okG = g.loaded && g.n >= 2 && g.the && g.title === `Last country reached: ${g.name}`;
   const okS = s.loaded && s.n === 1 && s.title === 'Where it began' && s.buttons.length === 1 && s.buttons[0] === 1 && s.keys[0] === s.key0;
-  check('[route-cases] U7-8: the heading keeps the bare name when the last country takes "the" (Z2-GBR-2), and a one-country chain reads "Where it began" with one chip button (Z2-ISL-1); each page still exercises its case',
+  check('[route-cases] U7-8: the heading keeps the bare name when the last country takes "the" (Z2-GBR-7), and a one-country chain reads "Where it began" with one chip button (Z2-ISL-1); each page still exercises its case',
     okG && okS && g.errors.length === 0 && s.errors.length === 0,
-    `GBR-2: ${g.type}, ${g.n} steps, last ${g.name}${g.the ? ' (takes "the")' : ' (does not take "the")'}, "${g.title}"; ` +
+    `GBR-7: ${g.type}, ${g.n} steps, last ${g.name}${g.the ? ' (takes "the")' : ' (does not take "the")'}, "${g.title}"; ` +
       `ISL-1: ${s.type}, ${s.n} step${s.n === 1 ? '' : 's'}, "${s.title}", buttons [${s.buttons.join(',')}]` +
       `${g.errors.concat(s.errors).length ? '; errors: ' + g.errors.concat(s.errors).join(' | ') : ''}`);
 }
@@ -2780,7 +2780,7 @@ const tapPoint = (page, sel, k) => page.evaluate((s, k) => {
 async function routePhoneChecks(browser) {
   const p = await openPage(browser, 'route-phone', { view: VIEW.phone });
   await p.evaluate(() => window.ZedDebug.pause());
-  const code = await scenarioCode(p, '840', 'sprinter', 3);
+  const code = await scenarioCode(p, '840', 'sprinter', 69);
   const loaded = await loadCode(p, code);
   await installRouteHelpers(p);
   await p.evaluate(() => window.ZedDebug.runToEnd());

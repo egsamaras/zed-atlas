@@ -403,6 +403,40 @@
  *    start, and the bare name as a modifier ("across the United States border").
  *  - govDown (SPEC §2.6.1) is captured at the moment of the fall: a country that rebuilt and later fell
  *    without collapsing again keeps its government.
+ *
+ * Package 9, "governments act on their own figures" (docs/package-9-plan.md; SPEC Appendix A32; ZSim.VERSION "5"; v7 is
+ * frozen in tools/baseline-v7, this engine in tools/baseline-v8; recorded last so that the lines cited above keep their
+ * numbers). Martial law reads each government's own count (_knowStep), and Cleared also waits for a zero report from
+ * inside the zero streak; ownFigures: false or responses: false give v7 exactly. No constant, preset or datum changed.
+ *  Calibration (SPEC §2.12; every tool under tools/heldout-guard.mjs; no held-out row computed): `--compare
+ *  tools/realism-p9-before.json` (v7), 40 seeds: rows with a target 34 -> 31 of 34 pass, 32 after the demo re-pick.
+ *  FAIL: borders.korPrk 0/16 -> 3/16 and borders.indChn 1/16 -> 3/16 (<= 2; one run over, allowed in advance by D10a
+ *  and U1), demo.end (seed 436 falls on day 110 -> 96). Identical (responses off): covid, h1n1, climate,
+ *  borders.usLand, micro, regions.data, regions.timingStepOff. Moved, v7 -> now: Shambler contained 23.3 -> 13.3%, HLnc
+ *  0.829 -> 0.803; Sprinter fall day 119.5 -> 102; Revenant fell 83.3 -> 96.7%, HLnc 0.482 -> 0.463; New Zealand 0 ->
+ *  2/10 (5 -> 21/60), Paraguay 7 -> 8/10, Iceland 18 -> 17/20; tail.brazil 2.97 -> 2.88%, modes low/middle/high/never
+ *  50/5/17/0 -> 52/4/16/0; tail.world 30.8 -> 29.7%, tail.bigFallen 3.63 -> 3.07%; regions.holdout 126 -> 125 days,
+ *  timingStepOn 23 -> 24; perf ms 137/51/204/125 -> 165/43/209/116, futures 1,992 -> 2,053. Every band passes on both
+ *  sets, so under D11a the smallest change is none: nothing was tuned. calibrate.mjs (§7 set; 230 runs): Shambler
+ *  contained 13% (17%), fell 0%, HLnc 0.803 (0.802); Sprinter fell 100% on day 102 (104); Lurker 174 (174) mapped
+ *  reached, contained 0% (1%); Revenant fell 97% (98%), HLnc 0.463 (0.467); levers: military 0.649 -> 0.995, travel
+ *  0.822 -> 0.850, surveillance 2 -> 6 of 30.
+ *  islands.nz, every measurement in order (2026-10-14; D6a): 2/10 in test 6 (E, R-O twice, E at G1), H-9 and H's
+ *  default list, then C's npm test, 40-seed list (21/60) and calibrate.mjs (R-O's mutant also 2/10; calibrate --quick,
+ *  seed 1 only, not reached). Never 3/10, so test 6 is unchanged. Later measurements are recorded in A32.
+ *  Predicted (plan §5.2, range | exact) -> result: Shambler contained 3-5/30 · 14-19% | 4/30 · 16.5% -> 4/30 · 16.5%;
+ *  Shambler fell 0 | 0 -> 0/30 · 0/230; HLnc 0.79-0.82 | 0.803 · 0.802 -> same; Sprinter 100% · day 100-108 | 30/30 ·
+ *  102 -> same; Lurker 172-175 · <= 1% | 174 · 0/30 -> same; Revenant 95-100% · 0.45-0.47 | 29/30 · 98.3% · 0.463 ·
+ *  0.467 -> same; New Zealand 0-3/10 · 15-27/60 | 2/10 · 21/60 -> same; Paraguay · Iceland · Nigeria 7-9/10 · 16-19/20 ·
+ *  0-1/20 | 8/10 · 17/20 · 0/20 -> same; border races — | 3/16 · 3/16 -> same; holdout — | 125 -> same; tail.brazil
+ *  2.8-3.1%, PASS | 2.88%, 52/4/16/0, 16 of 72 above 5% -> same; tail.world · bigFallen — | 29.7% · 3.07% -> same;
+ *  denial.lagGov — | PASS -> PASS (Shambler 6.6·3·1.4 -> 6.9·3.3·1.5, Lurker 8.4·5.3·2.8 -> 8.9·5.9·3.1; low > high,
+ *  both); bitten1000 — | 0.38% -> same; demo 436 day 94-106, 14-16 mapped | day 96, 15 -> same; surveillance rises | —
+ *  -> 2 -> 6 of 30. Unpredicted: timingStepOn, perf.*, PASS.
+ *  DEMO 436 -> 184 (SPEC §2.12 item 8; 436 fails the preferences): startDay 20, top of tools/pick-demo.mjs (464 of
+ *  seeds 1-500 meet §3.1, 373 the preferences; 184, 319, 359 and 437 tie at -24.3, the lowest seed wins): 12 mapped
+ *  countries on 4 continents, all detected; Brazil detects on day 3, announces on day 13 and orders martial law on day
+ *  27 on its report of day 23; 101 fallen (89 mapped) by day 120; the world falls on day 108.
  */
 (function(root,f){const api=f();if(typeof module==='object'&&module.exports)module.exports=api;else root.ZSim=api;})(typeof self!=='undefined'?self:this,function(){'use strict';
 
@@ -622,7 +656,7 @@ const DEFAULT_PARAMS = Object.freeze(Object.assign({}, PRESETS.shambler.params,
   {surveillance: 1, military: 1, travelPolicy: 1, cordons: 0, startMonth: 3, maxDays: 730, substeps: 0, travel: true, responses: true,
     runOn: false, denial: true, imports: true, sea: true, regions: true, intl: true, ownFigures: true}));
 // Chosen by tools/pick-demo.mjs (scan of seeds 1-500, SPEC §3.1 criteria and preferences).
-const DEMO = Object.freeze({patientZero: "076", preset: "sprinter", seed: 436, startDay: 20, seedCount: 5});
+const DEMO = Object.freeze({patientZero: "076", preset: "sprinter", seed: 184, startDay: 20, seedCount: 5});
 
 // ---------------------------------------------------------------- formatting (SPEC §3.5)
 function sep(intStr) { return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, ","); }

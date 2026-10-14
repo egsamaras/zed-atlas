@@ -778,7 +778,12 @@ test("R2. land borders: symmetric capacity, closed borders, and the DMZ", () => 
   // a giant neighbour no longer floods a small one: per person, Canadians cross more often than Americans
   assert.ok(world.landShare[edge(can, usa)] > world.landShare[edge(usa, can)]);
   // the DMZ: Shambler from South Korea reaches North Korea overland in at most 2 of 16 runs (16 of 16 before), and
-  // in most runs once the closed-border list is removed
+  // in most runs once the closed-border list is removed.
+  // Package 9 (SPEC Appendix A32; docs/package-9-plan.md D10a, extended to this test by the user's decision U1 of §0.2):
+  // governments order martial law on their own reported figures, so martial law, its land-border seal and the
+  // announcement it forces come later, and neighbours close later. Both border races below are accepted in advance as
+  // losses of one run: each clause allows 3 of 16 (v7: KOR -> PRK 0/16, IND -> CHN 1/16). The realism harness rows
+  // borders.korPrk and borders.indChn keep their <= 2/16 target and show FAIL at 3. 4 or more of 16 still fails.
   const overland = (w) => {
     let k = 0;
     for (let s = 1; s <= 16; s++) {
@@ -791,7 +796,8 @@ test("R2. land borders: symmetric capacity, closed borders, and the DMZ", () => 
   };
   const closed = overland(world), open = overland(ZSim.createWorld({ ...zdata, closedBorders: [] }));
   // The Himalaya, with flights off (with flights China is reached by air first whatever the border does): India ->
-  // China overland in at most 2 of 16 runs; China is still reached overland, through Myanmar.
+  // China overland in at most 2 of 16 runs (3 allowed since package 9, as above); China is still reached overland,
+  // through Myanmar.
   const chn = ix("CHN"), ind = ix("IND");
   const himalaya = (w) => {
     let k = 0, any = 0;
@@ -807,9 +813,9 @@ test("R2. land borders: symmetric capacity, closed borders, and the DMZ", () => 
   ZSim.createWorld(zdata); // restore the registry used by encode/decode
   console.log(`# DMZ: KOR -> PRK overland ${closed}/16 with the closed-border list, ${open}/16 without; ` +
     `flights off: IND -> CHN overland ${hk}/16 (China reached overland ${hany}/16)`);
-  assert.ok(closed <= 2, `KOR -> PRK overland ${closed}/16`);
+  assert.ok(closed <= 3, `KOR -> PRK overland ${closed}/16 (<= 2, and 3 allowed by D10a/U1, SPEC A32)`);
   assert.ok(open >= 10, `without the closed list ${open}/16`);
-  assert.ok(hk <= 2 && hany >= 12, `flights off: IND -> CHN overland ${hk}/16, China reached overland ${hany}/16`);
+  assert.ok(hk <= 3 && hany >= 12, `flights off: IND -> CHN overland ${hk}/16 (<= 2, and 3 allowed by D10a/U1, SPEC A32), China reached overland ${hany}/16`);
 });
 
 test("R3. in-flight turning: flight time 3 h + km/800 h; Sprinter passengers on a 1000 km trip land as zombies", () => {
@@ -2430,8 +2436,12 @@ test("P3-9b. the shipped data: counts and mapped-country rules (SPEC §2.10)",
   for (const iso of ["COM", "SYC"]) assert.equal(world.countries[ix(iso)].the, false, iso);
 });
 
+// P3-10's fixture is outcome-dependent: a run of Shambler from Brazil (regions off) in which Uruguay is Cleared after
+// announcing, by day 400. Re-picked in package 9 (the user's decision U2, docs/package-9-plan.md §0.2; SPEC Appendix A32)
+// under that criterion: seed 2 -> 29, the smallest qualifying seed. On the package-9 engine, seeds 1-28 all leave Uruguay
+// under martial law on day 400; seed 29 clears it on day 87 (detected day 74, announced day 78).
 test("P3-10. seedOutbreak mid-run: a Cleared country that announced stays announced; a country with S < 1 is left alone", () => {
-  const s = ZSim.createSim(world, P("shambler", { regions: false }), 2);
+  const s = ZSim.createSim(world, P("shambler", { regions: false }), 29);
   s.seedOutbreak("076", 5);
   const u = ix("URY");
   while (!s.outcome && s.day < 400 && !(s.state.status[u] === ST.CLEARED && s.state.announceDay[u] >= 0)) s.step();

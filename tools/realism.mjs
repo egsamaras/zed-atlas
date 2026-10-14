@@ -3,7 +3,7 @@
 // change to the engine or its data.
 //
 // Usage:
-//   node tools/realism.mjs [--engine <sim.js>] [--zdata <zdata.json>] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7]
+//   node tools/realism.mjs [--engine <sim.js>] [--zdata <zdata.json>] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7 | --baseline-v8]
 //                          [--seeds 40] [--only covid,h1n1,...] [--heldout] [--json out.json]
 //   node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
 //   node tools/realism.mjs --compare before.json after.json [--heldout]
@@ -14,6 +14,7 @@
 // "before" of package 3), `--baseline-v5` for the engine as published after package 3 (the "before" of package 4) and
 // `--baseline-v6` for the engine as published after package 4 (the "before" of package 5) and `--baseline-v7` for the
 // engine as published after package 5 (SPEC-HISTORY §13.6.2 step 4.4).
+// `--baseline-v8` is the engine as published after package 9 (docs/package-9-plan.md §5.3 step 5, which writes tools/baseline-v8/).
 // `--seeds N` sets the size of the arrival-order ensembles (40). A smaller N scales the other metrics' counts down in
 // proportion (at 40: borders 16 seeds, flights 24, detection, personalities, denial and sea 6 per patient zero, perf 5
 // repeats and the page's 20 or 10 futures, tail 6 (Sprinter, and Revenant report only; `tail.brazil` always uses
@@ -84,7 +85,7 @@ export const METRICS = Object.freeze(["covid", "h1n1", "climate", "borders", "fl
   "tail", "waves", "cordons", "behaviour", "denial", "sea", "islands", "micro", "observe", "regions", "official"]); // official: package 6, report only (section 20)
 // Held-out metrics are never in the default list (SPEC §7.5).
 export const HELD_OUT_METRICS = Object.freeze(["heldout"]);
-export const ALL_METRICS = Object.freeze([...METRICS, ...HELD_OUT_METRICS]);
+export const ALL_METRICS = Object.freeze([...METRICS, ...HELD_OUT_METRICS, "knowledge"]); // knowledge: package 9, report only, --only (section 21)
 export const BASELINE = Object.freeze({ engine: "tools/baseline-v2/sim.js", zdata: "tools/baseline-v2/zdata.json" });
 export const BASELINE_V3 = Object.freeze({ engine: "tools/baseline-v3/sim.js", zdata: "tools/baseline-v3/zdata.json" });
 export const BASELINE_V4 = Object.freeze({ engine: "tools/baseline-v4/sim.js", zdata: "tools/baseline-v4/zdata.json" });
@@ -94,6 +95,8 @@ export const BASELINE_V5 = Object.freeze({ engine: "tools/baseline-v5/sim.js", z
 export const BASELINE_V6 = Object.freeze({ engine: "tools/baseline-v6/sim.js", zdata: "tools/baseline-v6/zdata.json" });
 // The engine as published after package 5 (SPEC-HISTORY §13.6.2 step 4.4): the engine and ZDATA tools/realism-v7.json measured.
 export const BASELINE_V7 = Object.freeze({ engine: "tools/baseline-v7/sim.js", zdata: "tools/baseline-v7/zdata.json" });
+// The engine as published after package 9 (docs/package-9-plan.md §5.3 step 5, the freeze): the engine and ZDATA tools/realism-v8.json measures.
+export const BASELINE_V8 = Object.freeze({ engine: "tools/baseline-v8/sim.js", zdata: "tools/baseline-v8/zdata.json" });
 export const BTS_FILE = "bts-border-crossings.json";
 export const HELD_OUT_FILES = Object.freeze({ sars: "sars-2003-first-onset.json", mpox: "mpox-2022-first-cases.json" });
 // The files whose hashes the ladder freezes (SPEC §7.5): the data the new engine reads (data/regions.json from
@@ -2058,6 +2061,7 @@ export function rowsOf(want, metrics, { near = true, warnings = [] } = {}) {
 // declares its checks (declareChecks; SPEC §7.4).
 function rowsFor(key, m) {
   const R = []; if (key === "official") return officialRows(m); // package 6 (section 20 at the end of the file)
+  if (key === "knowledge") return knowledgeRows(m); // package 9 (section 21 at the end of the file)
   const row = (id, label, value, display, target = "", status = null, extra = {}) => {
     const r = { id: `${key}.${id}`, metric: key, label, value: value ?? null, display, target, status, ...extra };
     R.push(r);
@@ -2557,6 +2561,7 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
     observe: () => observe(ctx, refs, cap(20)),
     heldout: () => heldoutRows(ctx, held, seeds),
     regions: () => regionsMetric(ctx, longRunsOnce, cap(15)), official: () => officialMetric(ctx, cap(6)),
+    knowledge: () => knowledgeMetric(ctx, cap(6)), // package 9: report only, not in the default list (section 21)
   };
   for (const k of want) {
     const t = performance.now();
@@ -2770,6 +2775,7 @@ export function parseArgs(argv) {
     else if (a === "--baseline-v5") { o.engine = resolve(ROOT, BASELINE_V5.engine); o.zdata = resolve(ROOT, BASELINE_V5.zdata); }
     else if (a === "--baseline-v6") { o.engine = resolve(ROOT, BASELINE_V6.engine); o.zdata = resolve(ROOT, BASELINE_V6.zdata); }
     else if (a === "--baseline-v7") { o.engine = resolve(ROOT, BASELINE_V7.engine); o.zdata = resolve(ROOT, BASELINE_V7.zdata); }
+    else if (a === "--baseline-v8") { o.engine = resolve(ROOT, BASELINE_V8.engine); o.zdata = resolve(ROOT, BASELINE_V8.zdata); }
     else if (a === "--seeds") o.seeds = Math.max(1, parseInt(v(), 10) || 40);
     else if (a === "--only") o.only = v().split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--heldout") o.heldout = true;
@@ -2788,7 +2794,7 @@ if (isMainThread && process.argv[1] && resolve(process.argv[1]) === fileURLToPat
   let o;
   try { o = parseArgs(process.argv.slice(2)); } catch (err) { console.error(String(err.message)); process.exit(2); }
   if (o.help) {
-    console.log(`node tools/realism.mjs [--engine sim.js] [--zdata zdata.json] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7]
+    console.log(`node tools/realism.mjs [--engine sim.js] [--zdata zdata.json] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7 | --baseline-v8]
                        [--seeds 40] [--only ${ALL_METRICS.join(",")}] [--heldout] [--json out.json]
 node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
 node tools/realism.mjs --compare before.json after.json [--heldout]
@@ -2798,9 +2804,11 @@ node tools/realism.mjs --compare before.json after.json [--heldout]
   --baseline-v5  the engine as published after package 3 (${BASELINE_V5.engine} + ${BASELINE_V5.zdata})
   --baseline-v6  the engine as published after package 4 (${BASELINE_V6.engine} + ${BASELINE_V6.zdata})
   --baseline-v7  the engine as published after package 5 (${BASELINE_V7.engine} + ${BASELINE_V7.zdata})
+  --baseline-v8  the engine as published after package 9 (${BASELINE_V8.engine} + ${BASELINE_V8.zdata}; written at its freeze)
   --heldout      also compute the HELD-OUT rows (SARS 2003, mpox 2022): report only, never targets (SPEC §7.5)
   --ladder       COVID, H1N1 and held-out rows on three stages: v5, regions off, + regions
-  default metrics: ${METRICS.join(", ")}`);
+  default metrics: ${METRICS.join(", ")}
+  outside the default list, with --only: heldout (HELD-OUT) and knowledge (package 9: the governments' own figures, report only)`);
     process.exit(0);
   }
   if (o.compare) {
@@ -3231,5 +3239,142 @@ function officialRows(m) {
     na || `${iv.total} in ${officialKeys().reduce((t, k) => t + iv.checks[k], 0).toLocaleString("en-US")} checks over ${m.runs} runs ` +
       `(${officialKeys().map((k) => `${k} ${iv.violations[k]}`).join(" · ")})${iv.approxRuns ? `; ${iv.approxRuns} runs with gap fills` : ""}`,
     iv ? { violations: iv.violations, checked: iv.checks, examples: iv.examples } : {}); // `checked`, not `checks` (the near-limit field)
+  return R;
+}
+
+// ------------------------------------------------------------------ 21. the governments' own figures (package 9; report only)
+// The `knowledge` metric reports what package 9 changed: with the hidden `ownFigures` hook on (the default), a government
+// orders martial law when its own count of active cases per head of census population passes LOCK_Z, and the count is
+// made by the published figures' rules from its detection day (SPEC §2.13). Its runs and rows are pre-registered in
+// docs/package-9-plan.md section 5.4. Every row is report only: no target, no status, outside the pass count. It is not
+// in the default list (METRICS, whose members test/realism.test.mjs pins): ALL_METRICS holds it after heldout, so it
+// runs only with --only knowledge. Like section 20, the code sits at the end of the file and is written as function
+// declarations only.
+//
+// Runs: each preset × the §7 set's patient zeros × seeds 1…cap(6) (30 runs per preset at --seeds 40), each run once with
+// the option on and once off: createSim(world, P(id, {ownFigures}), seed, {history: false}), seedOutbreak(pz, 5), then
+// step(1) to the outcome. After every step the harness reads sim._lockAt (the private martial-law schedule, set on the
+// day of the order to that day + lockLag, reset to -1 when the country clears): a country's order day is the day its
+// _lockAt turns from -1 to a day. The rest is public: state.detectDay and state.announceDay, and the events.
+// Per preset, pooled over the preset's runs:
+//  - knowledge.delay: the median and 90th percentile (type 7) of the days from a country's detectDay (its first
+//    detection, never reset) to its first martial-law order, option on (off). Each delay is measured within its own run:
+//    calendar days are never compared between on and off runs, which diverge. An order counts even if its declaration
+//    never came (the outcome, a collapse or a fall came first); the JSON also gives the days to the first declaration
+//    (the `lockdown` event) and the number of first orders never declared.
+//  - knowledge.forced: the share of martial-law declarations (`lockdown` events) that forced the announcement (a
+//    `detected` event whose data.forced is "lockdown": the government was still denying), option on (off).
+//  - knowledge.coverup: with the option on, the share of the countries announced by the outcome that had detected
+//    earlier (announceDay > detectDay): the countries whose government's count differs from the fog view (plan §3.6).
+//    The JSON also gives the share with the option off.
+// The JSON's `basis` counts the `lockdown` events that carry data.basis (the report martial law was ordered on): every
+// declaration with the option on, none with it off. On an engine without announcements, without the ownFigures hook
+// (tools/baseline-v7/ and older) or without sim._lockAt, every row is n/a.
+
+// One run: the first order day of every country, the declarations, and the announced countries.
+export function knowledgeRun(ctx, preset, pz, seed, on) {
+  const { ZSim, world, P } = ctx;
+  const n = world.n, inh = world.inhabited;
+  const sim = ZSim.createSim(world, P(preset, { ownFigures: on }), seed, { history: false });
+  sim.seedOutbreak(pz, 5);
+  const order = new Int32Array(n).fill(-1), prev = new Int32Array(n).fill(-1);
+  let orders = 0;
+  while (!sim.outcome) {
+    if (!sim.step(1)) break;
+    const la = sim._lockAt, day = sim.day;
+    for (let i = 0; i < n; i++) {
+      const a = la[i];
+      if (a >= 0 && prev[i] < 0) { orders++; if (order[i] < 0) order[i] = day; }
+      prev[i] = a;
+    }
+  }
+  const E = sim.endedAt ? sim.endedAt.day : sim.outcome ? sim.outcome.day : sim.day;
+  const st = sim.state, det = st.detectDay, ann = st.announceDay;
+  const declDay = new Int32Array(n).fill(-1);
+  let declarations = 0, forced = 0, basis = 0;
+  for (const e of sim.events) {
+    if (e.key == null || e.day > E) continue;
+    if (e.type === "lockdown") {
+      declarations++;
+      if (e.data && e.data.basis) basis++;
+      const i = world.indexOf(e.key);
+      if (declDay[i] < 0) declDay[i] = e.day;
+    } else if (e.type === "detected" && e.data && e.data.forced === "lockdown") forced++;
+  }
+  const delays = [], declared = [];
+  let undeclared = 0, announced = 0, coverups = 0;
+  for (let i = 0; i < n; i++) {
+    if (!inh[i]) continue;
+    if (order[i] >= 0) { delays.push(order[i] - det[i]); if (declDay[i] < 0) undeclared++; }
+    if (declDay[i] >= 0) declared.push(declDay[i] - det[i]);
+    if (ann[i] >= 0 && ann[i] <= E) { announced++; if (det[i] >= 0 && ann[i] > det[i]) coverups++; }
+  }
+  return { preset, pz, seed, on, E, outcome: sim.outcome ? sim.outcome.type : null, orders, delays, declared, undeclared,
+    declarations, forced, basis, announced, coverups };
+}
+
+// The metric: every run, then the per-preset summaries. opts (tests only): presets, patientZeros.
+export function knowledgeMetric(ctx, seedsPer, opts = {}) {
+  const { ZSim, world, features: f } = ctx;
+  const presets = opts.presets || Object.keys(ZSim.PRESETS), pzs = opts.patientZeros || PZ5;
+  const out = { seedsPer, patientZeros: [...pzs], presets: null, presetOrder: [...presets], available: false };
+  if (!f.announce) return { ...out, na: "n/a (engine has no announcements)" };
+  if (!("ownFigures" in ZSim.DEFAULT_PARAMS)) return { ...out, na: "n/a (engine has no ownFigures hook)" };
+  const probe = ZSim.createSim(world, { ...ZSim.DEFAULT_PARAMS }, 1, { history: false });
+  if (!(probe._lockAt instanceof Int16Array || probe._lockAt instanceof Int32Array) || probe._lockAt.length !== world.n)
+    return { ...out, na: "n/a (engine has no sim._lockAt)" };
+  const t0 = performance.now();
+  const per = {};
+  for (const id of presets) {
+    const side = (on) => {
+      const rs = [];
+      for (const pz of pzs) for (let s = 1; s <= seedsPer; s++) rs.push(knowledgeRun(ctx, id, pz, s, on));
+      return knowledgeSummary(rs);
+    };
+    per[id] = { on: side(true), off: side(false) };
+  }
+  return { ...out, available: true, presets: per, runsPerPreset: pzs.length * seedsPer, runs: 2 * presets.length * pzs.length * seedsPer,
+    ms: Math.round(performance.now() - t0) };
+}
+function knowledgeSummary(rs) {
+  const sum = (k) => rs.reduce((t, r) => t + r[k], 0), all = (k) => rs.flatMap((r) => r[k]);
+  const stat = (a) => ({ median: a.length ? rnd(quantile(a, 0.5), 1) : null, p90: a.length ? rnd(quantile(a, 0.9), 1) : null, n: a.length,
+    min: a.length ? a.reduce((x, y) => (y < x ? y : x)) : null });
+  const share = (a, b) => (b > 0 ? rnd(a / b, 4) : null);
+  const outcomes = {};
+  for (const r of rs) outcomes[r.outcome] = (outcomes[r.outcome] || 0) + 1;
+  const decl = sum("declarations"), fo = sum("forced"), an = sum("announced"), co = sum("coverups");
+  return {
+    runs: rs.length, outcomes, outcomeDay: rnd(median(rs.map((r) => r.E)), 1), orders: sum("orders"),
+    delay: stat(all("delays")), declared: { ...stat(all("declared")), undeclared: sum("undeclared") },
+    forced: { forced: fo, declarations: decl, share: share(fo, decl) }, basis: sum("basis"),
+    coverup: { coverups: co, announced: an, share: share(co, an) },
+  };
+}
+
+// The three rows (report only: target "report only", status null).
+function knowledgeRows(m) {
+  const R = [];
+  const num = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const row = (id, label, value, display) =>
+    R.push({ id: `knowledge.${id}`, metric: "knowledge", label, value: num(value), display, target: "report only", status: null });
+  const runsTxt = `${m.runsPerPreset ?? (m.patientZeros || PZ5).length * m.seedsPer} runs per strain and side (§7 set, ${seedsN(m.seedsPer)} per patient zero)`;
+  const ids = m.presetOrder || [], Name = (id) => `${id[0].toUpperCase()}${id.slice(1)}`;
+  const P = (id) => m.presets[id];
+  const each = (f) => ids.map((id) => `${Name(id)} ${f(P(id))}`).join("; ");
+  const first = (f) => (m.available && ids.length ? f(P(ids[0])) : null);
+  const na = m.available ? null : m.na;
+  const dy = (x) => (typeof x === "number" ? fmt(x, 1) : "n/a");
+  const sh = (x) => (typeof x === "number" ? pctS(x) : "n/a");
+  const delay = (d) => `${dy(d.median)} · ${dy(d.p90)}, n=${d.n}`;
+  row("delay", `Days from detection to the martial-law order (each country's first; sim._lockAt), median · 90th percentile, ${runsTxt}: ` +
+    "ownFigures on (off)", first((p) => p.on.delay.median),
+  na || each((p) => `${delay(p.on.delay)} (${delay(p.off.delay)})`));
+  row("forced", "Martial-law declarations that forced the announcement (the government was denying): ownFigures on (off)",
+    first((p) => p.on.forced.share),
+    na || each((p) => `${sh(p.on.forced.share)} of ${p.on.forced.declarations} (${sh(p.off.forced.share)} of ${p.off.forced.declarations})`));
+  row("coverup", "Announced countries that had detected earlier (announceDay > detectDay): the government's count differs from the fog " +
+    "view, ownFigures on", first((p) => p.on.coverup.share),
+  na || each((p) => `${sh(p.on.coverup.share)} (${p.on.coverup.coverups} of ${p.on.coverup.announced})`));
   return R;
 }

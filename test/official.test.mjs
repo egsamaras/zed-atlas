@@ -1,10 +1,10 @@
 // SPEC §2.13 and §3.8 (package 6, fog of war): src/official.js, the official-figures observer ZOfficial (owner O).
 // Tests P6-0 … P6-13 and P6-2b of the package-6 plan (docs/package-6-plan.md, section 9). The world is built once with buildZData.
 //
-// P6-0 pins the engine for package 6: src/sim.js is byte-identical to tools/baseline-v7/sim.js and the ZDATA hash is
-// tools/baseline-v7/zdata.json's. After the package it stays as a regression check that fog of war did not touch the
-// engine; a later package that intends to change src/sim.js re-points or retires P6-0, with its own approval, as P5-1's
-// header says.
+// P6-0 pinned the engine for package 6 (src/sim.js byte-identical to tools/baseline-v7/sim.js); package 9 re-points it
+// (docs/package-9-plan.md D5c and §5.3 step 5): src/sim.js is byte-identical to tools/baseline-v8/sim.js, frozen at that
+// package's freeze, and the ZDATA hash is tools/baseline-v8/zdata.json's. It stays as a regression check; a later package
+// that intends to change src/sim.js re-points or retires P6-0, with its own approval, as P5-1's header says.
 //
 // The invariants of plan section 4.2 are checked by tools/identity.mjs's checkObserver, against a truth record that the test
 // writes at every sample from the simulation's state, independently of the observer (recLive, recFill, recJump), with I9:
@@ -117,11 +117,11 @@ function digest(rootObj, skipKey) {
 }
 
 // ------------------------------------------------------------------ P6-0
-test("P6-0. the engine is package 5's: src/sim.js is byte-identical to tools/baseline-v7/sim.js (31d82f46…), the ZDATA hash is tools/baseline-v7/zdata.json's (e125cde4…)", () => {
-  const a = sha("src/sim.js"), b = sha("tools/baseline-v7/sim.js");
-  assert.equal(a, b, "src/sim.js differs from tools/baseline-v7/sim.js");
-  assert.match(a, /^31d82f46/);
-  const want = zdataHash(JSON.parse(readFileSync(resolve(root, "tools/baseline-v7/zdata.json"), "utf8")));
+test("P6-0. the engine is package 9's: src/sim.js is byte-identical to tools/baseline-v8/sim.js (8e56f9cd…), the ZDATA hash is tools/baseline-v8/zdata.json's (e125cde4…)", () => {
+  const a = sha("src/sim.js"), b = sha("tools/baseline-v8/sim.js");
+  assert.equal(a, b, "src/sim.js differs from tools/baseline-v8/sim.js");
+  assert.match(a, /^8e56f9cd/);
+  const want = zdataHash(JSON.parse(readFileSync(resolve(root, "tools/baseline-v8/zdata.json"), "utf8")));
   assert.equal(zdataHash(zdata), want);
   assert.match(want, /^e125cde4/);
 });
@@ -186,12 +186,17 @@ test("P6-1. API shape: members, CONSTANTS (plan section 3.4, frozen), OSTATUS an
 });
 
 // ------------------------------------------------------------------ P6-2
+// P6-2's seed is outcome-dependent: every run must last beyond day 100 (the 20 purity days are drawn from days 1-100).
+// Re-picked in package 9 (the user's decision U2, docs/package-9-plan.md §0.2; SPEC Appendix A32) under that criterion:
+// seed 3 -> 27, the smallest seed with which all four runs end after day 100. On the package-9 engine, Sprinter from
+// Brazil (regions off) ends on or before day 100 with every seed from 1 to 26 (seed 3: day 90); with seed 27 the runs end
+// on days 730 (Shambler), 102 (Sprinter), 730 (Lurker) and 433 (Revenant).
 test("P6-2. purity (L4): sim and world are deep-identical before and after sample() on 20 random days per preset; a run with an observer equals one without at days 50, 200 and the end", () => {
   const configs = [["shambler", "076", {}, undefined], ["sprinter", "076", { regions: false }, undefined],
     ["lurker", "076", { runOn: true, maxDays: 730 }, undefined], ["revenant", "076", {}, { history: false }]];
   assert.equal(world.split[idx("076")], 1, "Brazil is a split country");
   for (const [id, pz, extra, opts] of configs) {
-    const a = ZSim.createSim(world, P(id, extra), 3, opts), b = ZSim.createSim(world, P(id, extra), 3, opts);
+    const a = ZSim.createSim(world, P(id, extra), 27, opts), b = ZSim.createSim(world, P(id, extra), 27, opts);
     a.seedOutbreak(pz, 5); b.seedOutbreak(pz, 5);
     const obs = ZOfficial.observe(a);
     const rnd = ZSim._internal.mulberry32(hash32(20261012, id.length));
@@ -261,9 +266,13 @@ test("P6-2b. access: the observer reads only plan section 3.2's members through 
 
 // ------------------------------------------------------------------ P6-3
 test("P6-3. I1, nothing before the announcement: cleared while denying, an undetected fall (hand-set clone), responses: false", () => {
-  // (1) a real run with a country cleared while denying: Shambler from Brazil, seed 3
-  const w1 = watched(P("shambler"), 3, "076", { history: false }).run();
-  checked(w1.obs, w1.rec, w1.sim, "shambler/076/3: ");
+  // (1) a real run with a country cleared while denying: Shambler from Brazil, seed 32. Re-picked in package 9 (the user's
+  // decision U2, docs/package-9-plan.md §0.2; SPEC Appendix A32) under that criterion: seed 3 -> 32, the smallest seed
+  // with such a run. A government covering up now rarely clears while denying: on the package-9 engine, Shambler from
+  // Brazil, searched from seed 1 upward, gives no such clearing with seeds 1-31; seed 32 gives Suriname (740), cleared
+  // while denying on day 401.
+  const w1 = watched(P("shambler"), 32, "076", { history: false }).run();
+  checked(w1.obs, w1.rec, w1.sim, "shambler/076/32: ");
   const cd = w1.sim.events.filter((e) => e.type === "cleared" && e.data.denied);
   assert.ok(cd.length >= 1, "a country is cleared while denying");
   for (const e of cd) {

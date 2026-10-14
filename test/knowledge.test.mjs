@@ -439,6 +439,26 @@ function registerTests(test) {
     const ev = c2.events.find((e) => e.type === "lockdown" && e.key === X);
     assert.ok(ev && ev.day === d + 1 + world.lockLag[i], "declared on its day");
     assert.deepEqual(ev.data, { basis: { pub, asOf, active: act } });
+    // (i) control: the basis is the report martial law was ordered on, not the latest report at the declaration. Ordered
+    // on day e, a weekly report day (e ≡ off mod 7): that day's report is made after the order, so at the declaration
+    // (e + lockLag, 1 ≤ lockLag ≤ 5) the latest report is e's, and the event still carries the earlier one
+    const c5 = s.clone(), e5 = nextMod(d + 1, c5._knOff[i]), lag5 = world.lockLag[i];
+    assert.ok(lag5 >= 1 && lag5 < 7, `lockLag ${lag5}`);
+    stepTo(c5, e5 - 1);
+    assert.ok(c5.state.status[i] === ST.DETECTED && c5._lockAt[i] < 0, `DETECTED without martial law on day ${e5 - 1}`);
+    const act5 = 2 * LOCK_Z * pop0, pub5 = c5._knPub[i], asOf5 = c5._knAsOf[i];
+    c5._knAct[i] = act5;
+    c5._stepOne();
+    assert.equal(c5._lockAt[i], e5 + lag5, "martial law scheduled on day e");
+    assert.equal(c5._knPub[i], e5, "day e's weekly report, made after the order");
+    stepTo(c5, e5 + lag5);
+    const ev5 = c5.events.find((e) => e.type === "lockdown" && e.key === X);
+    assert.ok(ev5 && ev5.day === e5 + lag5, "declared on its day");
+    const latest = { pub: c5._knPub[i], asOf: c5._knAsOf[i], active: c5._knAct[i] }, recorded = { pub: pub5, asOf: asOf5, active: act5 };
+    assert.equal(latest.pub, e5, "the latest report at the declaration is day e's");
+    assert.notDeepEqual(latest, recorded, "and it differs from the report the order was made on");
+    assert.deepEqual(ev5.data, { basis: recorded }, `the basis is the order's report, not the latest at the declaration (${JSON.stringify(latest)})`);
+    console.log(`# P9-5 (i) basis control: ${X} ordered on day ${e5} on the report of day ${pub5}, declared day ${e5 + lag5}; the latest report then: day ${latest.pub}`);
     // (i) and with the option off, the same truth orders it (the v7 rule)
     const off = ZSim.createSim(world, P("shambler", { regions: false, intl: false, ownFigures: false }), 1, { history: false });
     off.seedOutbreak(X, 200); off.seedOutbreak("076", 1000);
@@ -500,29 +520,33 @@ function registerTests(test) {
   test("P9-5 (iv), (v). clearing (D3a): a DETECTED government waits for a zero report whose data day is inside the zero streak (the report made after a day's sweep counts from the next day), also when the latest zero report reads a day before a blip just ahead of the streak; at the boundary, a zero report reading the streak's first day clears and one reading the day before (only the dead) waits; the stale and blip case after martial law: no report after clearing reads the blip, and a reinfected country orders nothing until its count crosses again", () => {
     // (v) DETECTED, before martial law: zeroed at the end of day d chosen so that a weekly report falls on d + 14 (data day
     // d + 14 − lag, inside the streak) and the one before on d + 7 (data day ≤ d, outside): the truth rule clears on
-    // d + 14; the count's rule on d + 15, the day after that report
-    {
-      const X = "380", i = idx(X);
+    // d + 14; the count's rule on d + 15, the day after that report. Run for Italy (lag 7) and for Syria (lag 13). With
+    // lag 13 the report of d + 14 reads day d + 1, the streak's first day, and on d + 15 the streak is 15 days long: the
+    // zero-streak rule (`_knAsOf ≥ t − zeroDays + 1`, from d + 1) clears, while a rule on "the last CLEAR_DAYS days"
+    // (`_knAsOf ≥ t − CLEAR_DAYS + 1`, from d + 2) would wait for the report of d + 21. With lag 7 the two agree.
+    for (const [X, lag] of [["380", 7], ["760", 13]]) {
+      const i = idx(X);
       const s = scenario("shambler", X);
       while (!(s.state.detectDay[i] >= 0 && s._knN[i] >= 1)) assert.ok(s._stepOne());
       const L = s._knLag[i], off = s._knOff[i];
-      assert.ok(L >= 7 && L <= 13, `lag ${L}`);
+      assert.equal(L, lag, `${X}: lag ${L}`);
       const d = nextMod(s.day, off - 14);
       stepTo(s, d);
-      assert.equal(s.state.status[i], ST.DETECTED, "still DETECTED, no martial law");
-      assert.ok(s._lockAt[i] < 0 && s._knAct[i] / world.pop0[i] <= LOCK_Z);
+      assert.equal(s.state.status[i], ST.DETECTED, `${X}: still DETECTED, no martial law`);
+      assert.ok(s._lockAt[i] < 0 && s._knAct[i] / world.pop0[i] <= LOCK_Z, `${X}: no martial law scheduled, the count at or below LOCK_Z`);
       zeroOut(s, i);
       stepTo(s, d + 13);
-      assert.equal(s.state.status[i], ST.DETECTED);
-      assert.ok(s._knAsOf[i] <= d && s._knAct[i] > 0, `the latest report reads day ${s._knAsOf[i]} ≤ ${d}`);
+      assert.equal(s.state.status[i], ST.DETECTED, `${X}: DETECTED on day d + 13`);
+      assert.ok(s._knAsOf[i] <= d && s._knAct[i] > 0, `${X}: the latest report reads day ${s._knAsOf[i]} ≤ ${d}`);
       stepTo(s, d + 14);
-      assert.equal(s._zeroDays[i], 14, "14 empty sweeps: the truth rule would clear today");
-      assert.equal(s.state.status[i], ST.DETECTED, "not cleared: no report from inside the streak yet");
-      assert.deepEqual([s._knPub[i], s._knAsOf[i], s._knAct[i]], [d + 14, d + 14 - L, 0], "today's report, made after the sweep");
+      assert.equal(s._zeroDays[i], 14, `${X}: 14 empty sweeps: the truth rule would clear today`);
+      assert.equal(s.state.status[i], ST.DETECTED, `${X}: not cleared: no report from inside the streak yet`);
+      assert.deepEqual([s._knPub[i], s._knAsOf[i], s._knAct[i]], [d + 14, d + 14 - L, 0], `${X}: today's report, made after the sweep`);
       stepTo(s, d + 15);
-      assert.equal(s.state.status[i], ST.CLEARED, "cleared the day after the zero report");
+      assert.equal(s.state.status[i], ST.CLEARED, `${X}: cleared the day after the zero report (it reads day d + ${14 - L}; the streak runs from d + 1)`);
       assert.equal(s._clearDay[i], d + 15);
       assert.ok(s.events.some((e) => e.type === "cleared" && e.key === X && e.day === d + 15));
+      console.log(`# P9-5 (v) first block: ${X} lag ${L}, zeroed at the end of day ${d}, the zero report of day ${d + 14} reads day ${d + 14 - L}; cleared day ${d + 15}`);
     }
     // (v) a zero report from before a blip (the data-day clause, D3a as amended): a country with lag 8-13 (Peru, lag 10;
     // Italy's 7 is too short), zeroed at the end of day b + 5 − L with b a weekly report day, a one-day blip on day b, zero
