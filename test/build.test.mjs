@@ -73,7 +73,7 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.equal(ctx.ZOfficial.VERSION, '1');
     assert.equal(typeof ctx.ZOfficial.observe, 'function');
     // Package 4 (SPEC §3): the engine with regions; ZDATA version 5 carries them.
-    assert.equal(ctx.ZSim.VERSION, '4');
+    assert.equal(ctx.ZSim.VERSION, '5');   // package 9's engine ('4' before)
     assert.equal(ctx.ZDATA.version, 5);
     assert.ok(ctx.ZDATA.regions && Array.isArray(ctx.ZDATA.regions.rows) && ctx.ZDATA.regions.rows.length > 0, 'ZDATA.regions');
   });
@@ -101,7 +101,7 @@ test('real build: fragment, preview and contract', async (t) => {
     if (Z === null) return;
     assert.equal(Z.version, 1);
     assert.equal(Z.source, REALISM_FILE);
-    assert.equal(REALISM_FILE, 'tools/realism-v7.json');
+    assert.equal(REALISM_FILE, 'tools/realism-v8.json');
     assert.deepEqual(Z.rows.map((r) => r.id), ZREALISM_ROWS.filter((id) => Z.rows.some((r) => r.id === id)));
     for (const r of Z.rows) {
       assert.deepEqual(Object.keys(r).filter((k) => !['id', 'label', 'value', 'display', 'target', 'status', 'heldOut', 'rhoDist', 'rhoPax', 'ci90', 'n', 'ge15', 'ge120', 'usa',
@@ -159,13 +159,13 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.equal(Z.zdataSha256, file.engine.zdataSha256);
   });
 
-  // U4-1 (SPEC §7.1): the scores come from tools/realism-v7.json (package 5), measured on this engine and ZDATA (fresh), with the
+  // U4-1 (SPEC §7.1): the scores come from tools/realism-v8.json (package 9), measured on this engine and ZDATA (fresh), with the
   // region rows; the United States' last-stand medians travel with the holdout detail row.
-  await t.test('U4-1: fresh package-5 scores (tools/realism-v7.json) with the region rows, ZDATA version 5, page under 2 MB', async () => {
+  await t.test('U4-1: fresh package-9 scores (tools/realism-v8.json) with the region rows, ZDATA version 5, page under 2 MB', async () => {
     const m = html.match(/<script>window\.ZREALISM=([\s\S]*?);<\/script>/);
     const Z = JSON.parse(m[1]);
     assert.ok(Z, 'scores bundled');
-    assert.equal(Z.stale, false, 'tools/realism-v7.json matches src/sim.js and the ZDATA');
+    assert.equal(Z.stale, false, 'tools/realism-v8.json matches src/sim.js and the ZDATA');
     assert.equal(res.realism && res.realism.stale, false);
     const ids = Z.rows.map((r) => r.id);
     for (const id of ['regions.timingOff', 'regions.timingOn', 'regions.timingStepOff', 'regions.timingStepOn', 'regions.holdout',

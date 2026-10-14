@@ -24,6 +24,8 @@
 // and its clickable steps, against the outcome's chain); U7-3 to U7-10 on pages of their own (a Sprinter from the United
 // Kingdom run to its end, the same run live, the heading's two cases, a phone); U7-11 on a tablet, in a browser context
 // of its own (it switches fog on); U7-12 and U7-13 last, with the fog checks: the route hidden in fog and its leak check. Package 8 (SPEC §7.6): U8-1 to U8-3 after the route checks.
+// Package 9 (SPEC §7.6): U9-1, the panel's line on the report martial law was ordered on, and U9-2, the guide's new and
+// changed lines, after U8-1 to U8-3; the fog leak scan (U6-9) also counts each order's reported figure as true-only.
 //
 //   node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH]
 //
@@ -2091,7 +2093,7 @@ async function fogGuideAndPerfChecks(ctx) {
     return { n: spans.length, bad, consts: ['CADENCE', 'LAG_MIN', 'LAG_MAX', 'LAG_DEATH', 'A_LO', 'A_HI', 'A_CAP', 'STEALTH_K', 'SURV_POW', 'D_LO', 'D_HI', 'RAMP0_C', 'RAMP0_D', 'RAMP_DAYS', 'NOISE'].filter((k) => !srcs.has(k)),
       derived: Object.keys(DV).filter((k) => !srcs.has('derived.' + k)), title: (sec.querySelector('h4') || {}).textContent, after: rulesNext,
       surv: /Raising surveillance raises the reported figures too/.test(text), ev: sec.querySelectorAll('.g-list:last-of-type li').length,
-      newLine: unreal.includes('Governments act on the true state, not on their own figures; fog of war changes only what you see.'),
+      newLine: unreal.includes('Governments order martial law on their own under-counted figures; every other choice follows announcements or events. Fog of war changes only what you see.'),
       oldLine: unreal.some((t) => /Official figures are not modelled/.test(t)) };
   });
   await p.keyboard.press('Escape');
@@ -2146,20 +2148,24 @@ async function fogGuideAndPerfChecks(ctx) {
 // with many collapses) at several days: every visible text, title, aria-label and aria-valuetext, and the tooltips of a
 // silent reached country and of an announced one, hold no true-only figure (one whose formatted string differs from
 // every official figure of that day). Strings under 3 characters are skipped and listed; days ("Day 12", "D12") are
-// dates, not figures, and are left out of the text first.
+// dates, not figures, and are left out of the text first. Package 9: each scan then opens the panel of the most populous
+// country ordered on its own count by then, and scans again for that count's reported figures (true-only, as above).
 async function leakScan(page, day) {
   await page.evaluate((d) => window.ZedDebug.view(d), day);
   await sleep(250);
   const pick = await page.evaluate(() => {
     const D = window.ZedDebug, s = D.sim, w = D.world, st = s.state, d = D.viewDay;
-    let silent = null, ann = null;
+    let silent = null, ann = null, ord = null;
+    const ordered = new Set(s.events.filter((e) => e.day <= d && e.type === 'lockdown' && e.data && e.data.basis).map((e) => e.key));
     for (let i = 0; i < w.n; i++) {
       if (!w.inhabited[i] || (w.point && w.point[i]) || i === w.indexOf('010')) continue;
       const reached = st.firstDay[i] >= 0 && st.firstDay[i] <= d, a = st.announceDay[i] >= 0 && st.announceDay[i] <= d;
       if (reached && !a && (!silent || +w.countries[i].pop > +w.countries[silent].pop)) silent = i;
       if (a && (!ann || +w.countries[i].pop > +w.countries[ann].pop)) ann = i;
+      if (ordered.has(w.countries[i].key) && (!ord || +w.countries[i].pop > +w.countries[ord].pop)) ord = i;
     }
-    return { silent: silent == null ? null : w.countries[silent].key, ann: ann == null ? null : w.countries[ann].key };
+    const key = (i) => (i == null ? null : w.countries[i].key);
+    return { silent: key(silent), ann: key(ann), ord: key(ord) };
   });
   const tips = [];
   for (const k of [pick.silent, pick.ann]) {
@@ -2176,7 +2182,7 @@ async function leakScan(page, day) {
       i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, sel);
     await sleep(350);
   }
-  const r = await page.evaluate((tipText, selKey) => {
+  const scan = (tipText, selKey, basisKey) => {
     const D = window.ZedDebug, Z = window.ZSim, s = D.sim, w = D.world, d = D.viewDay, H = s.history, h = s.hist, n = w.n;
     const fmtTile = (x) => { x = Math.max(0, +x || 0); if (x < 999.5) return String(Math.round(x)); const U = ['', 'K', 'M', 'B', 'T']; let u = 0;
       while (x >= 999.5 && u < 4) { x /= 1000; u++; } for (;;) { const t = x.toFixed(x >= 99.95 ? 0 : x >= 9.995 ? 1 : 2); if (+t < 1000 || u === 4) return t + U[u]; x /= 1000; u++; } };
@@ -2197,6 +2203,8 @@ async function leakScan(page, day) {
     const add = (label, x, plain) => { for (const f of plain ? [String(Math.round(x))] : forms(x)) if (!off.has(f)) truth.push([label, f]); };
     add('world humans', H.humans[d]); add('world zombies', H.zombies[d]); add('world dead', H.dead[d]);
     add('reached', H.reached[d], true); add('detected', H.detected[d], true);
+    // package 9: the reports the country's martial law was ordered on (its lockdown events' basis), a private count
+    if (basisKey) for (const e of s.events) if (e.day <= d && e.key === basisKey && e.type === 'lockdown' && e.data && e.data.basis) add(`basis ${basisKey}`, e.data.basis.active);
     const si = selKey ? w.indexOf(selKey) : -1;
     if (si >= 0 && h) {
       const k = d * n + si;
@@ -2215,14 +2223,25 @@ async function leakScan(page, day) {
       for (const a of ['title', 'aria-label', 'aria-valuetext']) if (el.hasAttribute(a)) parts.push(el.getAttribute(a));
     }
     const text = parts.join(' \n ').replace(/\b(Day|day|D)\s?\d+/g, ' ');
-    const skipped = [], leaks = [];
-    for (const [label, f] of truth) {
+    const skipped = [], leaks = [], T = basisKey ? truth.filter((x) => /^basis /.test(x[0])) : truth;   // the second pass: basis only
+    for (const [label, f] of T) {
       if (f.length < 3) { skipped.push(`${label} ${f}`); continue; }
       const re = new RegExp(`(^|[^0-9.,])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^0-9.,%KMBT])`);
       if (re.test(text)) leaks.push(`${label} "${f}"`);
     }
-    return { day: d, truth: truth.length, skipped, leaks, guide: D.guideOpen };
-  }, tips.join(' \n '), sel);
+    return { day: d, truth: T.length, skipped, leaks, guide: D.guideOpen, basis: truth.filter((x) => /^basis /.test(x[0])).length };
+  };
+  const r = await page.evaluate(scan, tips.join(' \n '), sel, null);
+  // package 9: then the panel of the most populous country ordered on its own count by then, scanned the same way for
+  // its orders' reported figures alone (#cp-basis shows them with fog off only)
+  if (pick.ord) {
+    await page.evaluate((k) => window.ZedDebug.select(k), pick.ord);
+    await sleep(350);
+    const b = await page.evaluate(scan, '', pick.ord, pick.ord);
+    r.leaks.push(...b.leaks.map((x) => `${x} (${pick.ord}'s panel)`));
+    r.skipped.push(...b.skipped.filter((x) => /^basis /.test(x)));
+    Object.assign(r, { basis: b.basis, guide: r.guide || b.guide });
+  }
   await page.evaluate(() => { const c = document.getElementById('cp-close'); if (!document.getElementById('country').hidden) c.click(); });
   return Object.assign(r, { pick });
 }
@@ -2246,8 +2265,10 @@ async function fogLeakChecks(ctx) {
   const leaks = res.flatMap((x) => x.leaks.map((l) => `${x.page} day ${x.day}: ${l}`));
   const skipped = [...new Set(res.flatMap((x) => x.skipped))];
   check('[fog] U6-9: leak scan (guide closed): no true-only figure in the visible text, titles, aria-labels, aria-valuetexts or tooltips, on a Lurker before any announcement and on the demo with many collapses',
-    leaks.length === 0 && res.every((x) => !x.guide && x.truth >= 3) && res.slice(0, 2).every((x) => !!x.pick.silent),
-    (leaks.slice(0, 4).join('; ') || `${res.length} scans, ${res.reduce((a, x) => a + x.truth, 0)} true-only figures`) + `; skipped under 3 characters: ${skipped.join(', ') || 'none'}`);
+    leaks.length === 0 && res.every((x) => !x.guide && x.truth >= 3) && res.slice(0, 2).every((x) => !!x.pick.silent) && res.some((x) => !!x.pick.ord),
+    (leaks.slice(0, 4).join('; ') || `${res.length} scans, ${res.reduce((a, x) => a + x.truth, 0)} true-only figures; ` +
+      `${res.filter((x) => x.pick.ord).length} with the panel of a country ordered on its own count, ${res.reduce((a, x) => a + (x.basis || 0), 0)} of its reported figures`) +
+      `; skipped under 3 characters: ${skipped.join(', ') || 'none'}`);
 }
 
 // U6-10: an observer that throws. Its wrapper throws from sample() on day 10; a fog-off run to day 60 is then the same as an
@@ -3345,7 +3366,7 @@ async function main() {
     // Realism package 2 on the demo's end card: survivors in hiding in the tile, the end card, a fallen country's
     // panel and the timeline (a dotted overlay inside the humans band), and the new dispatches.
     await attempt('[tablet] demo end: survivors in hiding', async () => {
-      // The fallen mapped country with the most people in hiding at the end (Brazil stands at the end of demo 436).
+      // The fallen mapped country with the most people in hiding at the end (Nigeria at the end of demo 184).
       const fk = await tab.evaluate(() => {
         const s = window.ZedDebug.sim, w = s.world, st = s.state;
         let best = null;
@@ -3628,11 +3649,12 @@ async function main() {
     check('[reduced-motion] demo paused on startDay, no autoplay', r.day === r.start && !r.playing, `day ${r.day}, playing ${r.playing}`);
     check('[reduced-motion] Play is focused', r.focus === 'btn-play', r.focus);
     await shot(rm, 'reduced-motion');
-    // Zombie flights (realism package 1) on the demo's paused first frame, which is deterministic (seed 436, package 4
-    // engine): the United Kingdom (day 12, the run's first zombie flight), South Korea (15), France (16), Mexico and Turkey
-    // (17), Japan (18), the United States and Kazakhstan (19), Tunisia, the United Arab Emirates and India (20) receive
-    // flights from São Paulo with zombies aboard. Each landing is one dispatch: the arrival hosts the zombie-flight notice
-    // and the detection it caused. The grouped line is checked on a later day of the same run.
+    // Zombie flights (realism package 1) on the demo's paused first frame, which is deterministic (seed 184, package 9
+    // engine): airport crews contain the run's first zombie flight (the United States, day 14); zombies walk off flights
+    // from São Paulo into the United States, Russia and Cyprus (16), South Africa, Iran, Latvia and the United Kingdom (17),
+    // and Norway, Peru and Ireland (18). Each landing is one dispatch: the arrival hosts the zombie-flight notice and the
+    // detection it caused; on day 16 Russia's and Cyprus's are high-priority, the United States' plain. The grouped line
+    // is checked on a later day of the same run.
     await attempt('[reduced-motion] zombie flights', async () => {
       const z = await rm.evaluate(() => {
         const items = [...document.querySelectorAll('#feed > li')];
@@ -3658,25 +3680,25 @@ async function main() {
         };
       });
       check('[reduced-motion] zombie-flight arcs drawn still, ending in their marks', z.st.still[1] >= 1 && z.st.arrivedAsZombies >= 1, JSON.stringify(z.st));
-      check('[reduced-motion] the first zombie-flight landing is one high-priority dispatch with its flight; a later one is one plain line',
-        z.hi.includes('The United Kingdom confirms its first cases as zombies walk off a flight from São Paulo (GRU)') &&
-        z.plain.includes('France confirms its first cases as zombies walk off a flight from São Paulo (GRU)'),
+      check('[reduced-motion] the first day of zombie-flight landings gives one dispatch per landing with its flight: a high-priority one and a plain one',
+        z.hi.includes('Russia confirms its first cases as zombies walk off a flight from São Paulo (GRU)') &&
+        z.plain.includes('The United States confirms its first cases as zombies walk off a flight from São Paulo (GRU)'),
         `high: ${z.hi.join(' | ')}; plain: ${z.plain.join(' | ')}`);
       check('[reduced-motion] one dispatch per landing: no country named twice on a day, no separate zombie-flight line',
         z.dup.length === 0 && z.zf.length === 0, `duplicates ${z.dup.join(', ') || 'none'}; separate ${z.zf.join(' | ') || 'none'}`);
       check('[reduced-motion] grouped dispatches keep "the" with its country name', z.orphan.length === 0, z.orphan.join(' | ') || 'none');
-      const pt = await countryPoint(rm, '410');
+      const pt = await countryPoint(rm, '826');
       await rm.mouse.move(pt.x, pt.y);
       await waitFor(rm, () => !document.getElementById('tooltip').hidden);
       const tt = await rm.evaluate(() => document.getElementById('tooltip').textContent);
       await rm.mouse.move(5, 5);
-      check('[reduced-motion] tooltip first case: "flight GRU→ICN · arrived as zombies"', /Day 15, flight GRU→ICN · arrived as zombies/.test(tt), tt.replace(/\s+/g, ' ').slice(0, 120));
+      check('[reduced-motion] tooltip first case: "flight GRU→LHR · arrived as zombies"', /Day 17, flight GRU→LHR · arrived as zombies/.test(tt), tt.replace(/\s+/g, ' ').slice(0, 120));
       await rm.focus('#country-search');
-      await rm.keyboard.type('South Korea');
+      await rm.keyboard.type('United Kingdom');
       await rm.keyboard.press('Enter');
       await waitFor(rm, () => !document.getElementById('country').hidden);
       const org = await rm.evaluate(() => document.getElementById('cp-origin').textContent);
-      check('[reduced-motion] panel origin: "flight GRU→ICN · arrived as zombies"', /^Infected via Brazil · flight GRU→ICN · arrived as zombies · Day 15$/.test(org), org);
+      check('[reduced-motion] panel origin: "flight GRU→LHR · arrived as zombies"', /^Infected via Brazil · flight GRU→LHR · arrived as zombies · Day 17$/.test(org), org);
       // Later zombie-flight landings on one day fold into a group ("Zombies fly into N more countries: …").
       const g = await rm.evaluate(() => {
         const D = window.ZedDebug, sim = D.sim;
@@ -3719,6 +3741,7 @@ async function main() {
     // Package 7: the route from patient zero (U7-3 … U7-11), on pages of its own.
     await routeMain(browser);
     await p8Main(browser);
+    await p9Main(browser);
 
     // Package 6: fog of war (U6-1 … U6-10), last and in a browser context of its own.
     await fogMain(browser);
@@ -4050,6 +4073,154 @@ async function p8Main(browser) {
     await attempt('[p8-fog] U8-1 the as-of line', () => p8AsofChecks(ctx));
     await attempt('[p8-tablet] U8-2 end-card chips on tablets', () => p8ChipChecks(browser, ctx));
     await attempt('[p8-endcard] U8-3 the emptied end card', () => p8EndcardChecks(ctx));
+  } finally {
+    await ctx.close();
+  }
+}
+
+// ---- Package 9 (SPEC §7.6): U9-1, U9-2
+// U9-1 (plan §8, D8a): #cp-basis names the report martial law was ordered on, the `basis` of the country's latest
+// `lockdown` event by the viewed day: with fog off "Martial law ordered on day {d}: its own count showed {n} active cases
+// as of day {asOf} (report of day {pub})." ({n} by ZSim.fmtCount; "under 1" below 0.5); in fog the words alone. P9_CODE
+// run to its end, fog on, in a browser context of its own; fog switched by ZedDebug.setFog. The picks, from the engine's
+// events (inhabited, not a point nor Antarctica, the most populous): a country ordered, one ordered twice and a reached
+// country never ordered (on the frozen engine: India on day 394, Japan on days 411 and 677, Russia). U9-2: the guide's new and changed lines (the ladder, Cleared, "What a
+// government knows", the fog sub-section, section 9), values from ZSim.CONSTANTS; the guide's realism section is never
+// read. Each U9 is one check; its pages add no reportLog checks, and their console and page errors fail it instead.
+const P9_FOG = 'Martial law was ordered on the government\'s own count.';
+const P9_CODE = 'Z2-GBR-1-75562253245102';   // a Shambler from the United Kingdom, seed 1: 730 days, 149 countries ordered, 8 twice
+const p9Line = (page, key, day) => page.evaluate((k, dd) => {
+  const D = window.ZedDebug;
+  D.view(dd == null ? D.sim.day : dd);
+  D.select(k);
+  const $ = (id) => document.getElementById(id), el = $('cp-basis'), c = $('country');
+  const r = el ? el.getBoundingClientRect() : null, cr = c.getBoundingClientRect();
+  return { name: $('cp-name').textContent, day: D.viewDay, fog: D.fog.active, text: el ? el.textContent : null,
+    shown: !!el && !el.closest('[hidden]') && el.getClientRects().length > 0, inPanel: !!r && r.left >= cr.left - 0.5 && r.right <= cr.right + 0.5,
+    sw: document.documentElement.scrollWidth, iw: innerWidth, panel: c.textContent };
+}, key, day);
+async function p9BasisChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p9-basis', { view: VIEW.desktop, fog: true, hash: '#' + P9_CODE });
+  try {
+    const loaded = await routeLoad(p, P9_CODE);
+    await p.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(300);
+    const k = await p.evaluate(() => {
+      const D = window.ZedDebug, s = D.sim, w = D.world, st = s.state, d = D.viewDay;
+      const ok = (i) => i >= 0 && w.inhabited[i] && !(w.point && w.point[i]) && w.countries[i].key !== '010';
+      const want = (e) => {
+        const b = e.data.basis, n = b.active < 0.5 ? 'under 1' : window.ZSim.fmtCount(b.active);
+        return `Martial law ordered on day ${e.day}: its own count showed ${n} active case${/^(1|under 1)$/.test(n) ? '' : 's'} as of day ${b.asOf} (report of day ${b.pub}).`;
+      };
+      const ords = new Map();
+      for (const e of s.events) {
+        if (e.day > d || e.type !== 'lockdown' || !e.data || !e.data.basis) continue;
+        const i = w.indexOf(e.key);
+        if (ok(i)) ords.set(i, (ords.get(i) || []).concat([{ day: e.day, want: want(e), b: e.data.basis }]));
+      }
+      const pop = (i) => +w.countries[i].pop, more = (i, j) => j < 0 || pop(i) > pop(j);
+      let a = -1, two = -1, none = -1;
+      for (const [i, o] of ords) { if (more(i, a)) a = i; if (o.length >= 2 && more(i, two)) two = i; }
+      for (let i = 0; i < w.n; i++) if (ok(i) && !ords.has(i) && st.firstDay[i] >= 0 && st.firstDay[i] <= d && more(i, none)) none = i;
+      const key = (i) => (i >= 0 ? w.countries[i].key : null);
+      // every basis is a report made before its order: pub <= the order's day, asOf <= pub
+      const order = [...ords.values()].flat().every((o) => o.b.pub >= 0 && o.b.pub <= o.day && o.b.asOf <= o.b.pub && o.b.active > 0);
+      return { d, n: ords.size, order, a: key(a), aOrd: a >= 0 ? ords.get(a) : [], two: key(two), twoOrd: two >= 0 ? ords.get(two) : [], none: key(none) };
+    });
+    const f0 = await p.evaluate(() => window.ZedDebug.fog.active);
+    if (!loaded || !f0) bad.push(`${loaded ? '' : 'the code did not load; '}fog ${f0 ? 'on' : 'off'}`);
+    if (!k.a || !k.two || !k.none) bad.push(`picks: ordered ${k.a}, twice ${k.two}, never ordered ${k.none} (${k.n} countries ordered by day ${k.d})`);
+    if (!k.order) bad.push('a basis is not a report made before its order');
+    const fogOk = (r, who) => {
+      if (!(r.fog && r.shown && r.text === P9_FOG && !/\d/.test(r.text) && !r.panel.includes('its own count showed'))) bad.push(`fog, ${who} ${r.name}: "${r.text}"${r.shown ? '' : ' (not shown)'}`);
+    };
+    const offOk = (r, want, who) => {
+      if (!(!r.fog && r.shown && r.inPanel && r.text === want)) bad.push(`fog off, ${who} ${r.name} day ${r.day}: "${r.text}"${r.shown ? '' : ' (not shown)'}${r.inPanel ? '' : ' (outside the panel)'}, want "${want}"`);
+    };
+    const hidOk = (r, who) => { if (r.shown || r.text !== '') bad.push(`${r.fog ? 'fog' : 'fog off'}, ${who} ${r.name} day ${r.day}: "${r.text}" shown`); };
+    if (k.a && k.two && k.none) {
+      const A = k.aOrd, last = A[A.length - 1];
+      // fog on: the words alone; a country never ordered shows nothing
+      fogOk(await p9Line(p, k.a), 'ordered');
+      hidOk(await p9Line(p, k.none), 'never ordered');
+      // fog off: the event's basis on the order's day and after; nothing the day before
+      await p.evaluate(() => window.ZedDebug.setFog(false));
+      offOk(await p9Line(p, k.a), last.want, 'ordered');
+      offOk(await p9Line(p, k.a, A[0].day), A[0].want, 'ordered');
+      if (A[0].day >= 1) hidOk(await p9Line(p, k.a, A[0].day - 1), 'ordered');
+      hidOk(await p9Line(p, k.none), 'never ordered');
+      const T = k.twoOrd;
+      offOk(await p9Line(p, k.two, T[1].day - 1), T[0].want, 'ordered twice');
+      offOk(await p9Line(p, k.two, T[1].day), T[1].want, 'ordered twice');
+      // a tablet and a phone width: shown inside the panel, no sideways overflow
+      for (const [W, H] of [[1024, 768], [390, 844]]) {
+        await p.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
+        await sleep(400);
+        const r = await p9Line(p, k.a);
+        offOk(r, last.want, `${W} px, ordered`);
+        if (r.sw > r.iw) bad.push(`${W} px: scrollWidth ${r.sw} > ${r.iw}`);
+      }
+      await p.setViewport(VIEW.desktop);
+      await sleep(300);
+      // back to fog: the words alone again
+      await p.evaluate(() => window.ZedDebug.setFog(true));
+      fogOk(await p9Line(p, k.a), 'ordered, fog back on');
+      note = `${k.n} countries ordered by day ${k.d}; ${k.a}: "${last.want}"; ordered twice: ${k.two} (days ${k.twoOrd.map((o) => o.day).join(', ')}); never ordered: ${k.none}`;
+    }
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  check('[p9-basis] U9-1: the panel names the report martial law was ordered on: with fog off its day, the count\'s active cases, data day and report day, equal to the lockdown event\'s basis (also on a tablet and a phone, and for a country ordered twice); in fog the words alone, with no figure; nothing before the order or for a country never ordered',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+async function p9GuideChecks(ctx) {
+  const p = await openPage(ctx, 'p9-guide', { view: VIEW.desktop, fog: false });
+  let g = null;
+  try {
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p.click('#btn-guide');
+    await sleep(300);
+    // read by selector: the rules (#g-rules, its fog sub-section #g-official) and section 9 (#g-unreal) only
+    g = await p.evaluate(() => {
+      const K = window.ZSim.CONSTANTS, n = (t) => t.replace(/\s+/g, ' ').trim(), inv = Math.round(1 / K.LOCK_Z).toLocaleString('en-US');
+      const lis = (sel) => [...document.querySelectorAll(sel)].map((li) => ({ t: n(li.textContent), gv: [...li.querySelectorAll('.gv')].map((x) => `${x.getAttribute('data-src')}:${x.getAttribute('data-fmt')}=${x.textContent}`) }));
+      const ladder = lis('#g-rules .g-ladder > li'), rules = lis('#g-rules .g-rule:not(#g-official) .g-list > li'), off = lis('#g-official .g-list > li'), unreal = lis('#g-unreal li');
+      const lock = ladder.find((x) => x.t.includes('Declared once')), clr = ladder.find((x) => x.t.includes('days with no infection'));
+      const hid = rules.findIndex((x) => x.t.startsWith('What cannot be hidden.')), knows = rules.findIndex((x) => x.t.startsWith('What a government knows.'));
+      const want = {
+        lock: `Declared once the government's own count of active cases passes one in ${inv} people, after 1–5 days.`,
+        clr: `After ${K.CLEAR_DAYS} days with no infection. A government that knows its outbreak also waits for a report covering those days that shows none.`,
+        knows: 'What a government knows. From the day it notices, a government counts its outbreak the way it would report it (weekly, days behind, only the share of cases its health system finds), and orders martial law on that count. A government covering up counts too; only the world sees nothing.',
+        off: 'The figures shown start at the announcement, so a government that covered up acted on more than the fog view shows.',
+        unreal: 'Governments order martial law on their own under-counted figures; every other choice follows announcements or events. Fog of war changes only what you see.',
+      };
+      const bad = [];
+      if (!lock || !lock.t.includes(want.lock) || !lock.gv.includes(`CONSTANTS.LOCK_Z:inv=${inv}`)) bad.push(`ladder: "${lock ? lock.t : 'none'}"`);
+      if (!clr || !clr.t.endsWith(want.clr) || !clr.gv.includes(`CONSTANTS.CLEAR_DAYS:n=${K.CLEAR_DAYS}`)) bad.push(`Cleared: "${clr ? clr.t : 'none'}"`);
+      if (!(hid >= 0 && knows === hid + 1 && rules[knows].t === want.knows)) bad.push(`"What a government knows": ${knows < 0 ? 'missing' : `item ${knows} after ${hid}: "${rules[knows].t}"`}`);
+      if (!off.some((x) => x.t.startsWith('Nothing before the announcement.') && x.t.includes(want.off)) || off.some((x) => /act on the true state/.test(x.t))) bad.push('the fog sub-section');
+      if (!unreal.some((x) => x.t === want.unreal) || unreal.some((x) => /act on the true state/.test(x.t))) bad.push(`section 9: ${unreal.map((x) => x.t).filter((t) => /Governments/.test(t)).join(' | ') || 'no line'}`);
+      if (ladder.some((x) => /zombies pass one in/.test(x.t))) bad.push('the old ladder line');
+      return { bad, inv, clear: K.CLEAR_DAYS };
+    });
+    await p.keyboard.press('Escape');
+  } finally {
+    if (!noErrors(p)) (g = g || { bad: [] }).bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  check('[p9-guide] U9-2: the guide\'s package-9 lines: martial law once the government\'s own count of active cases passes one in {1/LOCK_Z} people; Cleared also waits for a report showing none; "What a government knows" after "What cannot be hidden"; the fog sub-section\'s line on cover-ups; section 9\'s new line, the old one gone; values from ZSim.CONSTANTS',
+    !!g && g.bad.length === 0, g ? (g.bad.slice(0, 4).join('; ') || `one in ${g.inv} people; ${g.clear} days`) : 'no reading');
+}
+
+// U9-1 and U9-2, after U8-1 … U8-3 and before the fog checks.
+async function p9Main(browser) {
+  const ctx = await browser.createBrowserContext();
+  try {
+    await attempt('[p9-basis] U9-1 the report martial law was ordered on', () => p9BasisChecks(ctx));
+    await attempt('[p9-guide] U9-2 the guide\'s package-9 lines', () => p9GuideChecks(ctx));
   } finally {
     await ctx.close();
   }

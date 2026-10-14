@@ -3683,6 +3683,7 @@
 
     $('cp-close').addEventListener('click', () => closePanel());
     $('cp-name').setAttribute('tabindex', '-1');
+    $('cp-why-text').after(hel('p', { id: 'cp-basis', class: 'cp-note', style: 'margin:0 0 10px', hidden: true }));
     initRegionsPanel();
     $('cp-origin').addEventListener('click', (e) => {
       const b = e.target.closest ? e.target.closest('button[data-key]') : null;
@@ -3871,6 +3872,7 @@
     // (no rates, behaviour or attribute bars in fog: they explain the true state)
     if (inh && !fogOn) { try { x = sim.explain(keyOf(i)); } catch (e) { x = null; } }
     renderWhy(i, x);
+    renderBasis(i, d, fogOn);
     renderRegions(i, x);
     setHidden($('cp-bars'), fogOn);
     if (full || !$('cp-bars')._for || $('cp-bars')._for !== i) renderBullets(i);
@@ -4205,6 +4207,23 @@
     setHidden(cpc.today, D === 0);
   }
 
+  // Package 9 (D8a): the report martial law was ordered on, the `basis` of the latest `lockdown` event by day d: the
+  // government's own count, private. Its figures with fog off; in fog, words only.
+  function renderBasis(i, d, fogOn) {
+    const key = keyOf(i);
+    let e = null, t = '';
+    for (const x of sim.events) {
+      if (x.day > d) break;
+      if (x.key === key && x.type === 'lockdown' && x.data && x.data.basis) e = x;
+    }
+    if (e && fogOn) t = 'Martial law was ordered on the government\'s own count.';
+    else if (e) {
+      const b = e.data.basis, n = b.active < 0.5 ? 'under 1' : fmtCount(b.active), s = /^(1|under 1)$/.test(n) ? '' : 's';
+      t = `Martial law ordered on day ${e.day}: its own count showed ${n} active case${s} as of day ${b.asOf} (report of day ${b.pub}).`;
+    }
+    setText($('cp-basis'), t);
+    setHidden($('cp-basis'), !t);
+  }
   // Burn-outs and returns up to day d: first and latest clear (or unnoticed fizzle), first return after it.
   function clearHistory(i, d) {
     const key = keyOf(i), evs = sim.events, out = { first: -1, last: -1, back: -1 };
@@ -6486,8 +6505,8 @@
     const O = (k, fmt) => gv('OFFICIAL.' + k, fmt);
     const ev = GUIDE_EVIDENCE.map((e) => `<li>${esc(e.text)} <span class="g-small">(${esc(e.source)})</span></li>`).join('');
     return gRule('Official figures (fog of war)', '<ul class="g-list">' +
-      '<li><strong>What you see.</strong> With fog of war on (the “Fog of war” button under the map, the setup\'s checkbox, or F), the map, the tiles, the timeline, the panels and the dispatches show only what governments have reported. The outbreak is the same either way: governments act on the true state, and scenario codes don\'t change.</li>' +
-      '<li><strong>Nothing before the announcement.</strong> A country reports nothing until it announces its outbreak, so a cover-up stays invisible until it leaks or is admitted. A government that loses contact, or a country that falls, stops reporting: its figures freeze, and the map shows “No data” (or “Fallen”, once it has fallen).</li>' +
+      '<li><strong>What you see.</strong> With fog of war on (the “Fog of war” button under the map, the setup\'s checkbox, or F), the map, the tiles, the timeline, the panels and the dispatches show only what governments have reported. The outbreak is the same either way, and scenario codes don\'t change.</li>' +
+      '<li><strong>Nothing before the announcement.</strong> A country reports nothing until it announces its outbreak, so a cover-up stays invisible until it leaks or is admitted. The figures shown start at the announcement, so a government that covered up acted on more than the fog view shows. A government that loses contact, or a country that falls, stops reporting: its figures freeze, and the map shows “No data” (or “Fallen”, once it has fallen).</li>' +
       `<li><strong>Weekly and late.</strong> Each government publishes every ${O('CADENCE')} days, on a weekday of its own. Its case figures run late, by between ${O('LAG_MIN')} days for a perfectly effective government and ${O('LAG_MAX')} for one with no effectiveness at all (${gv('derived.obsLagTypical', 'days')} days for a typical one), and its deaths by a further ${O('LAG_DEATH')} days. A first report, and the first after contact returns, gives that day's figures.</li>` +
       `<li><strong>Under-counted.</strong> Only part of each new case is counted, set by the health system: from ${O('A_LO', 'pct')} to ${O('A_HI', 'pct')} of the truth, never more than ${O('A_CAP', 'pct')}. For a Shambler that is about ${gv('derived.obsCaseTypical', 'pctr')} in a typical country, ${gv('derived.obsCaseWorst', 'pctr')} in the weakest and ${gv('derived.obsCaseBest', 'pctr')} in the strongest. A stealthy strain hides more: the share is multiplied by 1 − ${O('STEALTH_K')} × stealth. Deaths are counted by state capacity, from ${O('D_LO', 'pct')} to ${O('D_HI', 'pct')}, about ${gv('derived.obsDeathTypical', 'pctr')} for a typical government. Counting starts low after a government's first report (at ${O('RAMP0_C', 'pct')} of its capacity for cases and ${O('RAMP0_D', 'pct')} for deaths) and improves over about ${O('RAMP_DAYS')} days. Missed cases are not added later, but every reported death also counts as a reported case, so a country's reported cases never fall below its reported dead; in most reports the dead set them. Each report's new figures are also off by a random factor, e raised to a power between −${O('NOISE')} and ${O('NOISE')}.</li>` +
       `<li><strong>Surveillance.</strong> Raising surveillance raises the reported figures too: the counted share grows with surveillance to the power ${O('SURV_POW')}, so ×4 surveillance doubles it.</li>` +
@@ -6545,6 +6564,7 @@
       `<li><strong>Denying.</strong> Meanwhile it fights quietly at home, but takes no public step because of its own outbreak: it does not ground flights or seal its borders for it, impose cordons or declare martial law. Nobody abroad reacts to its outbreak either: it raises no global alert, and no neighbour seals its border because of it. It still closes airports and borders, like any other country, when its neighbours, its air partners or the global alert call for it. The map gives it a dash-dot outline, which then stands in for the sealed-border dashes, and a ${gChip('denying', 'Denying')} chip; the tooltip shows its borders and flights.</li>` +
       `<li><strong>Leaks.</strong> Each day of denial, video of attacks can leak and force the announcement: a ${K_('LEAK_BASE', 'pct')} chance a day, more with zombies on the streets. A planned silence of ${K_('COVERUP_DAYS')} days or more makes the news as a cover-up.</li>` +
       '<li><strong>What cannot be hidden.</strong> Martial law, a collapse, a fall, or zombies walking off a plane force the announcement at once.</li>' +
+      '<li><strong>What a government knows.</strong> From the day it notices, a government counts its outbreak the way it would report it (weekly, days behind, only the share of cases its health system finds), and orders martial law on that count. A government covering up counts too; only the world sees nothing.</li>' +
       `<li><strong>Imported cases.</strong> A bitten traveller who lands can be caught by doctors: a ${K_('IMPORT_P', 'pct')} chance per traveller, scaled by the health system, the strain's stealth and surveillance, and ${K_('IMPORT_PRE', 'x')} before the global alert. An imported case is announced at once.</li>` +
       '<li><strong>Screening.</strong> Airport screening turns some bitten travellers back before they enter. Nobody diagnoses them, so screening alerts no one. An imported case is different: a traveller who got in and was confirmed by doctors, which the country announces at once.</li>' +
       `<li><strong>The global alert</strong> sounds ${K_('GLOBAL_ALERT_DELAY')} days after the first announcement anywhere, or after the first plane that lands zombies anywhere, even if airport crews contain them. Every country then gets ready, the more effective governments faster: 63% of the way in about ${gv('derived.prepBest', 'days')} days for the most effective, ${gv('derived.prepTypical', 'days')} for a typical one and ${gv('derived.prepWorst', 'days')} for the least effective.</li>` +
@@ -6554,10 +6574,10 @@
       `<li>${gChip('clean', S[0])} No infection yet.</li>` +
       `<li>${gChip('hidden', S[1])} Infected, and nobody has noticed.</li>` +
       `<li>${gChip('detected', S[2])} The government knows. While it keeps quiet the chip reads ${gChip('denying', 'Denying')}.</li>` +
-      `<li>${gChip('lockdown', S[3])} Declared once zombies pass one in ${K_('LOCK_Z', 'inv')} people, ${ff('lockLag')}. It seals the borders, and isolation and capture run ${K_('LOCK_RESP_MULT', 'x')}.</li>` +
+      `<li>${gChip('lockdown', S[3])} Declared once the government's own count of active cases passes one in ${K_('LOCK_Z', 'inv')} people, ${ff('lockLag')}. It seals the borders, and isolation and capture run ${K_('LOCK_RESP_MULT', 'x')}.</li>` +
       `<li>${gChip('collapsed', S[4])} When zombies reach ${ff('collapseAt')} (more for strong governments and armies). Only civilians fight on, and bitten people flee across land borders at ${K_('REFUGEE_MULT', 'x')} the usual rate. After ${K_('REBUILD_DAYS')} quiet days a government rebuilds.</li>` +
       `<li>${gChip('fallen', S[5])} Fewer than ${K_('FALL_FRAC', 'pct')} of its people are left on the streets, the bitten included (hiders don't count).</li>` +
-      `<li>${gChip('cleared', S[6])} After ${K_('CLEAR_DAYS')} days with no infection.</li></ul>`);
+      `<li>${gChip('cleared', S[6])} After ${K_('CLEAR_DAYS')} days with no infection. A government that knows its outbreak also waits for a report covering those days that shows none.</li></ul>`);
     r += gRule('Travel policy', '<ul class="g-list">' +
       `<li><strong>${esc(L(0))}:</strong> no government closes anything on news alone. Borders are sealed only under martial law, and airports shut when a government collapses.</li>` +
       `<li><strong>${esc(L(1))}:</strong> a country grounds its flights once it has announced cases, and seals its borders when a neighbour announces.</li>` +
@@ -6614,7 +6634,7 @@
       '<li>Every scenario uses today\'s air network.</li>' +
       '<li>Small countries are dots, and the 1:110m map is coarse.</li>' +
       '<li>Government effectiveness stands in for honesty.</li>' +
-      '<li>Governments act on the true state, not on their own figures; fog of war changes only what you see.</li>' +
+      '<li>Governments order martial law on their own under-counted figures; every other choice follows announcements or events. Fog of war changes only what you see.</li>' +
       '<li>Ferries without a published count carry a flat stand-in volume.</li>' +
       `<li>The demo is chosen so that the world falls ${demoFallText()}.</li></ul>`);
     return h;

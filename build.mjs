@@ -32,7 +32,7 @@ export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 
 export const INLINE_SCRIPTS = 5;
 
 // The realism scores the guide shows (SPEC §5.8): only scores, never reference dates.
-export const REALISM_FILE = 'tools/realism-v7.json';
+export const REALISM_FILE = 'tools/realism-v8.json';
 export const REALISM_MAX_BYTES = 16 * 1024;
 export const ZREALISM_ROWS = Object.freeze([
   'covid.rho', 'covid.full', 'covid.baseDist', 'covid.basePax',
