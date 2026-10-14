@@ -4219,7 +4219,7 @@
     if (e && fogOn) t = 'Martial law was ordered on the government\'s own count.';
     else if (e) {
       const b = e.data.basis, n = b.active < 0.5 ? 'under 1' : fmtCount(b.active), s = /^(1|under 1)$/.test(n) ? '' : 's';
-      t = `Martial law ordered on day ${e.day}: its own count showed ${n} active case${s} as of day ${b.asOf} (report of day ${b.pub}).`;
+      t = `Martial law declared on day ${e.day}, ordered on its own count of ${n} active case${s} as of day ${b.asOf} (report of day ${b.pub}).`;
     }
     setText($('cp-basis'), t);
     setHidden($('cp-basis'), !t);

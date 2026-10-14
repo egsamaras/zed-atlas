@@ -4080,7 +4080,7 @@ async function p8Main(browser) {
 
 // ---- Package 9 (SPEC §7.6): U9-1, U9-2
 // U9-1 (plan §8, D8a): #cp-basis names the report martial law was ordered on, the `basis` of the country's latest
-// `lockdown` event by the viewed day: with fog off "Martial law ordered on day {d}: its own count showed {n} active cases
+// `lockdown` event by the viewed day: with fog off "Martial law declared on day {d}, ordered on its own count of {n} active cases
 // as of day {asOf} (report of day {pub})." ({n} by ZSim.fmtCount; "under 1" below 0.5); in fog the words alone. P9_CODE
 // run to its end, fog on, in a browser context of its own; fog switched by ZedDebug.setFog. The picks, from the engine's
 // events (inhabited, not a point nor Antarctica, the most populous): a country ordered, one ordered twice and a reached
@@ -4112,7 +4112,7 @@ async function p9BasisChecks(ctx) {
       const ok = (i) => i >= 0 && w.inhabited[i] && !(w.point && w.point[i]) && w.countries[i].key !== '010';
       const want = (e) => {
         const b = e.data.basis, n = b.active < 0.5 ? 'under 1' : window.ZSim.fmtCount(b.active);
-        return `Martial law ordered on day ${e.day}: its own count showed ${n} active case${/^(1|under 1)$/.test(n) ? '' : 's'} as of day ${b.asOf} (report of day ${b.pub}).`;
+        return `Martial law declared on day ${e.day}, ordered on its own count of ${n} active case${/^(1|under 1)$/.test(n) ? '' : 's'} as of day ${b.asOf} (report of day ${b.pub}).`;
       };
       const ords = new Map();
       for (const e of s.events) {
@@ -4134,7 +4134,7 @@ async function p9BasisChecks(ctx) {
     if (!k.a || !k.two || !k.none) bad.push(`picks: ordered ${k.a}, twice ${k.two}, never ordered ${k.none} (${k.n} countries ordered by day ${k.d})`);
     if (!k.order) bad.push('a basis is not a report made before its order');
     const fogOk = (r, who) => {
-      if (!(r.fog && r.shown && r.text === P9_FOG && !/\d/.test(r.text) && !r.panel.includes('its own count showed'))) bad.push(`fog, ${who} ${r.name}: "${r.text}"${r.shown ? '' : ' (not shown)'}`);
+      if (!(r.fog && r.shown && r.text === P9_FOG && !/\d/.test(r.text) && !r.panel.includes('ordered on its own count of'))) bad.push(`fog, ${who} ${r.name}: "${r.text}"${r.shown ? '' : ' (not shown)'}`);
     };
     const offOk = (r, want, who) => {
       if (!(!r.fog && r.shown && r.inPanel && r.text === want)) bad.push(`fog off, ${who} ${r.name} day ${r.day}: "${r.text}"${r.shown ? '' : ' (not shown)'}${r.inPanel ? '' : ' (outside the panel)'}, want "${want}"`);

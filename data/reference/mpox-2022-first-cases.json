@@ -595,6 +595,16 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the agents' reports. src/sim.js has been frozen since G3 (8e56f9cd); no held-out row can steer it."
+  },
+  {
+   "stage": "package-9: final review, re-review, fixes and the acceptance re-run",
+   "date": "2026-10-14",
+   "configs": [
+    "No held-out score was computed and no held-out reference file was opened. Two final reviewers and a re-reviewer read README.md lines 64-493 only in memory (booleans and line numbers printed), never printed tools/realism-v7.json or tools/realism-v8.json, and ran tools/realism.mjs only under the guard (--only knowledge); their scratch builds embedded realism-v8.json (only the stale flag printed). The orchestrator edited README.md line 114 in memory, printing nothing from it.",
+    "Acceptance re-run: npm test seven times (five on the current tree, two on a scratch copy of the plan commit for the paired test-time budget; the suites read the references in-process, as every run does) and the smoke three times on dist/preview.html (the guide's realism section loaded in headless Chrome, never viewed). Only summary and FAIL lines were printed."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the reviewers' reports. src/sim.js unchanged since the freeze (8e56f9cd)."
   }
  ],
  "window": [
