@@ -1,4 +1,4 @@
-// SPEC §7.1 (package 9, "governments act on their own figures"; docs/package-9-plan.md §3, §4 and §10; owner E): the
+// SPEC §7.1 (package 9, "governments act on their own figures"; docs/package-9-plan.md sections 3, 4 and 10; owner E): the
 // government's own count (src/sim.js, Sim.prototype._knowStep) and the decisions that read it, P9-0 … P9-6.
 //  - P9-0 (L1, the option off) and P9-1 (L2, responses off) compare src/sim.js with tools/baseline-v7/sim.js. They run in
 //    a child process under V8's --no-maglev-escape-analysis (SPEC Appendix A24; NODE_OPTIONS refuses it), which states
