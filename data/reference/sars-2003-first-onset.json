@@ -584,6 +584,17 @@
     "tools/realism-v8.json"
    ],
    "note": "The held-out rows run with responses off, which package 9 does not change (G-resp), so they cannot validate it; they were re-measured because the engine's bytes changed and the bundled scores must be regenerated."
+  },
+  {
+   "stage": "package-9: build stages A-D and acceptance (after the plan commit; the held-out measurement itself has its own entry)",
+   "date": "2026-10-14",
+   "configs": [
+    "No held-out score was computed outside G4's single measurement, and no agent or the orchestrator opened a held-out reference file. Every harness and calibration tool ran under tools/heldout-guard.mjs; the before, after and official-p9 files have no held-out row (checked by ids only).",
+    "tools/realism-v8.json (which holds the held-out rows): embedded by scratch builds and the final npm run build (only the stale flag and row count printed); read in-process by test/build.test.mjs (P5-3, U4-1) and the orchestrator's README line script, which printed only a count of near-limit ids (6, none held-out), a boolean equality with the after file's list and a line number.",
+    "README.md lines 64-493 were read and edited only in memory (the near-limit line, builder I's edits, re-point scripts), printing counts, booleans and line numbers; a reviewer printed five true/false keyword answers about line 333. Smoke runs (about 15, by P, R-P and the orchestrator) loaded pages whose guide holds the realism section in headless Chrome; it was never viewed or captured on purpose, and only summary and FAIL lines were printed. npm test ran three times (and once on a scratch copy of the plan commit); its suites read the references in-process, as every run does."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the agents' reports. src/sim.js has been frozen since G3 (8e56f9cd); no held-out row can steer it."
   }
  ],
  "origin": "CHN",
