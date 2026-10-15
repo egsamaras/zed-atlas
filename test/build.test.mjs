@@ -284,6 +284,8 @@ test('real build: fragment, preview and contract', async (t) => {
       'cp-route-box',
       'cp-route-title',
       'cp-route',
+      // Package 10 (SPEC §5.3, §5.10): exercise mode's static nodes, filled by the page (U10-B).
+      'setup-ex', 'ex-desk', 'ex-fac', 'ex-sheet', 'ex-status', 'ex-resume', 'ex-halt',
     ];
     for (const id of ids) {
       assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
@@ -315,6 +317,36 @@ test('real build: fragment, preview and contract', async (t) => {
     const m = /<p id="cp-origin"[^>]*><\/p>(\s*)(<div id="cp-route-box"[\s\S]*?<\/div>)(\s*)<svg id="cp-chart"/.exec(markup);
     assert.ok(m, 'a #cp-route-box between <p id="cp-origin"></p> and <svg id="cp-chart">, with only white space between them');
     assert.equal(m[2], box);
+  });
+
+  // U10-B (package 10, SPEC §5.3 and §5.10): exercise mode's static nodes, exactly this markup and where they sit (the
+  // page fills them; their labels come from ZExercise's strings); and every selector of the stylesheet's exercise
+  // block, inside @media rules too (print included), scoped to #ex-*, #setup-ex, .ex-* or body.is-exercise, so the
+  // page outside an exercise, printed or not, is unchanged.
+  await t.test('U10-B: the exercise nodes are exact and in place, and the exercise CSS block is scoped', async () => {
+    const markup = markupOnly(html);
+    const nodes = ['<div id="ex-resume" hidden></div>', '<section id="ex-desk" hidden></section>', '<section id="ex-fac" hidden></section>',
+      '<div id="setup-ex" hidden></div>', '<div id="ex-sheet" hidden></div>', '<div id="ex-halt" hidden></div>', '<div id="ex-status" hidden></div>'];
+    for (const n of nodes) assert.equal(markup.split(n).length - 1, 1, n);
+    assert.match(markup, /<aside id="rail"[^>]*>\s*<section id="ex-desk" hidden><\/section>/, '#ex-desk first in #rail');
+    assert.match(markup, /<section id="odds"[\s\S]*?<\/section>\s*<section id="ex-fac" hidden><\/section>/, '#ex-fac in #extras after #odds');
+    assert.match(markup, /id="btn-start"[^>]*>[^<]*<\/button>\s*<div id="setup-ex" hidden><\/div>/, '#setup-ex right after #btn-start');
+    const css = await readFile(path.join(ROOT, 'src', 'styles.css'), 'utf8'), at = css.indexOf('Exercise mode (package 10');
+    assert.ok(at > 0, 'the exercise block');
+    const block = css.slice(css.lastIndexOf('/*', at)).replace(/\/\*[\s\S]*?\*\//g, '');
+    const lists = [], stack = [];
+    let pre = '';
+    for (const ch of block) {
+      if (ch === '{') { const x = pre.trim(); pre = ''; stack.push(x.startsWith('@') ? '@' : 'rule'); if (!x.startsWith('@')) lists.push(x); }
+      else if (ch === '}') { stack.pop(); pre = ''; }
+      else if (stack[stack.length - 1] !== 'rule') pre += ch;
+    }
+    assert.equal(stack.length, 0, 'balanced braces');
+    assert.ok(block.includes('@media print'), 'the print rules');
+    const sels = lists.flatMap((l) => { const out = []; let d = 0, cur = ''; for (const ch of l) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ',' && !d) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => x.trim()); });
+    assert.ok(sels.length > 150, `${sels.length} selectors`);
+    const loose = sels.filter((x) => !/#ex-[\w-]+|#setup-ex\b|\.ex-[\w-]+|\bbody\.is-exercise\b/.test(x));
+    assert.deepEqual(loose, [], 'every exercise selector is scoped');
   });
 
   await t.test('preview.html wraps the fragment in the host skeleton', () => {
@@ -593,4 +625,35 @@ test('U6-B: every GUIDE_EVIDENCE text appears in SPEC §2.13\'s evidence table',
   assert.ok(table.length > 0, 'SPEC §2.13 has an evidence table');
   const missing = facts.filter((f) => !table.includes(norm(f.text))).map((f) => f.text);
   assert.deepEqual(missing, [], 'GUIDE_EVIDENCE texts missing from SPEC §2.13\'s evidence table');
+});
+
+// Package 10 (plan §7.2's size rule): the page's own code and stylesheet are inlined without comments and indentation.
+// trimScript keeps every token and every line break between tokens (so the code runs the same); trimCss keeps every rule.
+test('package 10: trimScript keeps the code\'s tokens and line breaks; trimCss keeps the rules', async () => {
+  const { trimScript, trimCss } = await import('../build.mjs');
+  const src = [
+    '// a comment line',
+    'var a = 1 // a trailing comment',
+    "/* a block */ var s = '// not a comment' + \"/* nor this */\";",
+    'var r = /\\/\\/[a/]*/g.source, q = 6 / 2 / 1, w = typeof /x/;',
+    'var t = `p ${ `q ${ a /* inside */ } r` } // kept\n   indented`;',
+    'var u = [1,',
+    '    2]',
+    '/* a block',
+    '   over lines */',
+    'var v = a',
+    '(function () { return 3; })',
+    "var out = JSON.stringify([a, s, r, q, w, t, u]);",
+  ].join('\n');
+  const run = (code) => { const c = vm.createContext({}); try { vm.runInContext(code, c); } catch (e) { return 'threw ' + e.constructor.name; } return c.out; };
+  const trimmed = trimScript(src);
+  assert.equal(run(trimmed), run(src));
+  assert.equal(run(src), 'threw TypeError', 'the line break after `var v = a` still joins the call (ASI unchanged)');
+  const ok = trimScript(src.replace('var v = a\n(function () { return 3; })\n', ''));
+  assert.equal(run(ok), JSON.stringify([1, '// not a comment/* nor this */', '\\/\\/[a/]*', 3, 'object', 'p q 1 r // kept\n   indented', [1, 2]]));
+  assert.doesNotMatch(trimmed, /a comment line|a trailing comment|a block|over lines|inside \*/);
+  assert.ok(trimmed.includes('// kept\n   indented'), 'template text untouched');
+  assert.doesNotMatch(trimmed.replace('\n   indented`', '`'), /^[ \t]/m, 'no indentation outside template literals');
+  assert.throws(() => trimScript('var x = `open', 'x.js'), /x\.js: an unterminated template literal/);
+  assert.equal(trimCss('a { color: red; } /* x */\n\n  b  c {\n    d: "/* y */";\n  }\n'), 'a { color: red; }\nb  c {\nd: "/* y */";\n}');
 });

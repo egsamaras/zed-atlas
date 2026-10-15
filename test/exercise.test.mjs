@@ -528,6 +528,15 @@ test("P10-3. the record codec: round trip; re-wrapped, CRLF, padded and blank-li
     }
     assert.equal(X.canonical(S.rec), acts0, "nothing was staged or recorded");
     assert.equal(A.sum(S.sim, S.obs), sum0, "nothing was applied");
+    // an edit stays in its role: restaging another role's decision over it is refused and changes nothing (R-P, fix
+    // round 2: the desk's edit outlived a role switch); out of range is refused too
+    assert.ok(S.stage({ role: "health", kind: "none", reason: "Health A" }).ok);
+    assert.deepEqual(S.restage(0, { role: "border", kind: "none", reason: "Border B" }), { ok: false, reasonKey: "desk.notStaged" });
+    assert.deepEqual(S.restage(1, { role: "health", kind: "none" }), { ok: false, reasonKey: "desk.notStaged" });
+    assert.deepEqual(S.rec.session.staged, [{ role: "health", kind: "none", reason: "Health A" }]);
+    assert.deepEqual(S.restage(0, { role: "health", kind: "none", reason: "Health B" }), { ok: true, index: 0 });
+    assert.equal(S.rec.session.staged[0].reason, "Health B");
+    S.unstage(0);
     // an answer to a request naming no inhabited country (staging never lets one through) is refused, not applied
     assert.ok(S.stage({ role: "foreign", kind: "req.close", key: "682", value: "air" }).ok);
     assert.ok(S.commit().ok);
@@ -1005,16 +1014,55 @@ test("P10-6. briefs hold no truth: brief() gets only adapter.pub's object and ev
         const texts = [sec.heading, sec.note].concat((sec.rows || []).flatMap((r) => [r.label, r.value, r.note]), (sec.items || []).map((x) => x.text)).filter(Boolean);
         for (const tx of texts) for (const m of String(tx).matchAll(/\d[\d,]*/g)) assert.ok(nums.has(+m[0].replace(/,/g, "")), `${role}/${sec.id}: ${m[0]} is not in the public facts`);
       }
-      if (role === "health") assert.ok(b.sections.some((x) => x.id === "own" && x.notPublic));
+      // every figure is a row's value (the desk shows it at 20 px, plan §3.16), never inside a label or a sentence: the
+      // changes since the last boundary, and the ministry's own count with its as-of day as the note (R-P, fix round 1)
+      for (const sec of b.sections) for (const r of sec.rows || []) assert.ok(!/\d/.test(String(r.label).replace(/\bday \d+/g, "")), `${role}/${sec.id}: a figure in the label "${r.label}"`);
+      const chg = b.sections.flatMap((x) => x.rows || []).filter((r) => r.label === X.t("bf.change", { day: pub.since }));
+      assert.deepEqual(chg.map((r) => r.value), [pub.change.home, pub.change.world].map((c) => (c.cases > 0 ? "+" : "") + fmt.count(c.cases)), `${role}: the changes`);
+      // each change names its measure and sits right under the reported cases it counts (R-P, fix round 2)
+      assert.match(chg[0].label, /reported cases/i);
+      for (const [id, key] of [["home", "bf.cases"], ["world", "bf.worldCases"]]) {
+        const rows = b.sections.find((x) => x.id === id).rows, j = rows.findIndex((r) => r.label === X.t(key));
+        assert.ok(j >= 0 && rows[j + 1] && rows[j + 1].label === chg[0].label, `${role}/${id}: the change follows "${X.t(key)}"`);
+      }
+      if (role === "health") {
+        const own = b.sections.find((x) => x.id === "own");
+        assert.ok(own && own.notPublic && pub.own.act > 0);
+        assert.deepEqual(own.rows.map((r) => [r.value, r.note]), [[fmt.count(pub.own.act), X.t("bf.ownAsOf", { day: pub.own.asOf, pub: pub.own.pub })]]);
+      }
       if (role === "border") assert.ok(b.sections.some((x) => x.id === "partners"));
     }
   } finally { for (const k of Object.keys(saved)) sim[k] = saved[k]; }
   // the news list equals the page's fog rule (src/app.js:656-724), mirrored here independently from the engine's
-  // announceDay as the page reads it, with the exercise's rule that `outbreak` is never visible
-  for (const day2 of [98, 105]) {
-    const view = { reports: (k) => obs.reports(k), active: obs.world.active, last: obs.lastDay, nameStart: fmt.nameStart, address: fmt.address };
+  // announceDay as the page reads it, with the exercise's rule that `outbreak` is never visible; with the origin hidden
+  // (view.batch) also its rule that a country's first report releases no region dispatch
+  for (const day2 of [98, 105]) for (const batch of [false, true]) {
+    const view = { reports: (k) => obs.reports(k), active: obs.world.active, last: obs.lastDay, nameStart: fmt.nameStart, address: fmt.address, batch };
     const mine = X.visibleEvents(sim.events, view, day2).map((x) => [x.type, x.key, x.day, x.raw]);
-    assert.deepEqual(mine, pageFog(sim, obs, day2), "visibleEvents differs from the page's rule on day " + day2);
+    assert.deepEqual(mine, pageFog(sim, obs, day2, null, batch), `visibleEvents differs from the page's rule on day ${day2} (batch ${batch})`);
+  }
+  // D23: in patient zero's country (India) every region its reports show reached is either one its first report brought
+  // in (no dispatch, alike) or one with exactly one "first cases reported" dispatch; the seeded region is of the first kind
+  {
+    const view = { reports: (k) => obs.reports(k), active: obs.world.active, last: obs.lastDay, nameStart: fmt.nameStart, address: fmt.address, batch: true };
+    const IN = "356", i = idx(IN), r = obs.reports(IN), a = r.asOf[r.asOf.length - 1], c = r.asOf[0], r0 = world.rFirst[i], r1 = world.rFirst[i + 1];
+    const said = X.visibleEvents(sim.events, view, day).filter((x) => x.key === IN && x.type === "regionReached").map((x) => +x.e.data.region);
+    let first = 0, later = 0;
+    for (let g = r0; g < r1; g++) {
+      const fd = sim.rFirstDay[g], n = said.filter((x) => x === g).length;
+      if (!(fd >= 0 && fd <= a)) { assert.equal(n, 0, "an unreached region has no dispatch"); continue; }
+      if (fd <= c) { first++; assert.equal(n, 0, `${fmt.address(g)} came in with the first report and has a dispatch`); } else { later++; assert.equal(n, 1, `${fmt.address(g)} has ${n} dispatches`); }
+    }
+    assert.ok(first >= 2 && sim.rFirstDay[r0 + A.scenario(world, { pz: IN, seed: 3, params: paramsOf("lurker") }).region] === 0, `the first report's batch: ${first}, later ${later}`);
+  }
+  // texts included (plan §3.15): a detection a zombie flight caused takes in that day's flight into the same country, as
+  // the page folds them in fog ("… as zombies walk off a flight from São Paulo (GRU)"; Sprinter from Brazil, seed 1)
+  {
+    const r = plain(scen("sprinter", "076", 1)).to(30), texts = pageFogTexts(r.sim);
+    const news = A.pub(r.sim, r.obs, null, { cell: { kind: "international" }, since: -1, fmt }).news.map((x) => [x.type, x.key, x.day, x.text]);
+    assert.deepEqual(news, pageFog(r.sim, r.obs, r.sim.day, texts, true), "the brief's news texts differ from the page's");
+    const merged = news.filter((x) => / confirms its first cases as zombies walk off a flight from .+ \([A-Z]{3}\)$/.test(x[3])).length;
+    assert.ok(merged >= 3, "flight-caused detections name the flight: " + merged);
   }
   const pub = pubs[0];
   assert.equal(pub.own.act, Math.round(sim._knAct[hi]));
@@ -1028,8 +1076,9 @@ test("P10-6. briefs hold no truth: brief() gets only adapter.pub's object and ev
   assert.deepEqual([...reads].filter((k) => !["events", "day", "world", "_knAct", "_knAsOf", "_knPub"].includes(k)), []);
 });
 
-// The page's fogEvents (src/app.js:656-706) restated for a sim and observer, plus `outbreak` hidden: [type, key, day, text].
-function pageFog(sim, obs, upto) {
+// The page's fogEvents (src/app.js:656-706) restated for a sim and observer, plus `outbreak` hidden, and with batch (the
+// origin hidden) no region dispatch on a country's first publication day: [type, key, day, text].
+function pageFog(sim, obs, upto, textOf, batch) {
   const NEVER = new Set(["arrival", "fizzled", "coverup", "hideout", "milestone", "hiding", "crossover", "outbreak"]);
   const IFANN = new Set(["fallen", "cleared", "reinfected", "reemerged", "fear", "learned"]), REG = new Set(["regionReached", "regionFallen", "lastRegion"]);
   const announcedBy = (i, d) => i >= 0 && sim.state.announceDay[i] >= 0 && sim.state.announceDay[i] <= d;
@@ -1040,12 +1089,12 @@ function pageFog(sim, obs, upto) {
     const i = e.key ? world.indexOf(e.key) : -1;
     if (REG.has(e.type)) {
       const p = i >= 0 ? release(i, e.day) : -1;
-      if (p < 0) return;
+      if (p < 0 || (batch && p === obs.reports(e.key).pub[0])) return;
       all.push({ v: [e.type, e.key, p, e.type === "regionReached" ? `${fmt.address(+e.data.region)}: first cases reported` : e.text], day: p, ord: 1e9 + k });
       return;
     }
     if (IFANN.has(e.type) && !announcedBy(i, e.day)) return;
-    all.push({ v: [e.type, e.key || null, e.day, e.text], day: e.day, ord: k });
+    all.push({ v: [e.type, e.key || null, e.day, textOf ? textOf(e) : e.text], day: e.day, ord: k });
   });
   const M = [[1e3, "1 thousand"], [1e6, "1 million"], [1e8, "100 million"], [1e9, "1 billion"]];
   let m = 0;
@@ -1158,6 +1207,36 @@ test("P10-7. the engine contract: every adapter entry point, run on proxies of t
   assert.throws(() => { r.obs.world.cases[0] = 1; }, /wrote/);
 });
 
+// The page's texts of fog dispatches (src/app.js evText with fogActive): restated from the engine's events, independently
+// of visibleEvents. A detection a flight caused (not a leak) hosts the last zombie flight of its day into its country
+// whose zombies were not all held (zfIndex, arrivals unseen in fog), and names where it came from (flightFrom); other
+// detections lose their lag and denial (fogDetectedText). Returns e → text, for pageFog.
+function pageFogTexts(sim) {
+  const host = new Map();
+  let day = -1, by = null;
+  for (const e of sim.events) {
+    if (e.day !== day) { day = e.day; by = new Map(); }
+    if (!e.key) continue;
+    const held = !!(e.data && (+e.data.zombies || 0) - (+e.data.contained || 0) < 0.5);
+    const slot = e.type === "zombieFlight" && !held ? "zf" : e.type === "detected" && e.data && e.data.flight && !e.data.leak ? "det" : "";
+    if (!slot) continue;
+    if (!by.has(e.key)) by.set(e.key, {});
+    const g = by.get(e.key);
+    g[slot] = e;
+    if (g.zf && g.det) host.set(g.det, g.zf);
+  }
+  const from = (zf) => {
+    const d = zf.data || {}, a = d.fromAirport >= 0 ? world.airports[d.fromAirport] : null;
+    return a ? `${a.city || a.name}${a.iata ? ` (${a.iata})` : ""}` : d.from && idx(d.from) >= 0 ? fmt.name(d.from) : "abroad";
+  };
+  return (e) => {
+    if (host.has(e)) return `${fmt.nameStart(e.key)} confirms its first cases as zombies walk off a flight from ${from(host.get(e))}`;
+    if (e.type !== "detected" || !e.key) return e.text;
+    const d = e.data || {};
+    return d.leak || d.imported ? e.text : `${fmt.nameStart(e.key)} confirms its first cases${d.flight ? " as zombies walk off a plane" : ""}`;
+  };
+}
+
 // ------------------------------------------------------------------ P10-8
 const fmtNoFold = fmt;
 test("P10-8. the after-action report is byte-identical live and from the replayed record (fixed sections; and with one of each on-demand section); the baseline lists a changed cover-up; comparison, leave-one-out, standing policy, end sum and summary checks; HTML escapes; neutral prompts", () => {
@@ -1223,6 +1302,23 @@ test("P10-8. the after-action report is byte-identical live and from the replaye
   const rl = X.aar({ adapter: A, record: SL.rec, exercise: SL.result(), baseline: bl }), tx = X.aarText(rl, fmt);
   const airDay = bl.sim.state.airDay[idx(UAE)];
   assert.ok(tx.includes(airDay >= 0 ? `Standing policy closed your airports on day ${airDay}.` : "Standing policy never did this in this run."));
+  // "never", never "day never" (R-P round 2): the United Arab Emirates from day 42 for two weeks is reached on day 43 in
+  // the baseline, never in this run (its airports closed), and reports in neither; a closure after the infection arrived
+  // that the figures never showed has its own prompt
+  {
+    const pN = planOf({ scenario: scen("lurker", "356", 3), cell: { kind: "country", home: UAE }, start: { rule: "chosen", day: 42 }, weeks: 2 });
+    const SN = drive(pN, (S, k) => { if (k === 1) S.stage({ role: "border", kind: "air", value: "closed", reason: "Precaution" }); return 1; });
+    const rN = X.aar({ adapter: A, record: SN.rec, exercise: SN.result(), baseline: X.replay(A, world, SN.rec, { skip: X.SKIP_BASELINE }) }), h = rN.baseline.home;
+    assert.deepEqual([h.first[0] >= 0, h.first[1], h.report[0], h.report[1]], [true, -1, -1, -1], JSON.stringify(h));
+    const tN = X.aarText(rN, fmt);
+    assert.ok(tN.includes(`First true infection in ${fmt.name(UAE)}: day ${h.first[0]} in the baseline, never in this exercise.`), "the baseline's first infection");
+    assert.ok(tN.includes(`First official report from ${fmt.name(UAE)}: never in the baseline, never in this exercise.`), "the baseline's first report");
+    const fake = { ...rN, baseline: { ...rN.baseline, home: { ...h, first: [h.first[0], 40], report: [-1, -1] } } };
+    fake.prompts = X.prompts(fake);
+    const tF = X.aarText(fake, fmt);
+    assert.ok(tF.includes("Your airports closed on day 43; the infection had arrived on day 40, and your figures never showed it."), "the unseen closure's prompt");
+    for (const x of [tN, X.aarHTML(rN, fmt), tF, tl, ft, tx]) assert.ok(!/\bday (never|-1)\b/.test(x), "a day that never came is \"never\"");
+  }
   // comparison refusals: another plan, another version, no summary
   const other = clone(S2.rec); other.plan.weeks = 5;
   const ver = clone(S2.rec); ver.engine.sim = "4";
@@ -1256,6 +1352,59 @@ test("P10-8. the after-action report is byte-identical live and from the replaye
     const frl = X.aar({ adapter: A, record: back, exercise: rpE, baseline: br, loo: [{ seq: air, result: looR }] });
     assert.equal(X.aarText(fl, fmt), X.aarText(frl, fmt));
     assert.ok(frl.decisions.find((d) => d.seq === air).loo, "leave-one-out from the replay");
+  }
+  // An exercise that ends on its outcome inside a turn of 4 weeks (R-X): the baseline and each leave-one-out stop on or
+  // before the end day E and are labelled E. Sprinter from Brazil, seed 3, an International cell from day 40: the run's
+  // outcome falls on day 102, inside the turn of day 96; without the surveillance order the run would go on to day 106.
+  {
+    const plan4 = planOf({ scenario: scen("sprinter", "076", 3), cell: { kind: "international" }, start: { rule: "chosen", day: 40 }, weeks: 20 });
+    const S4 = drive(plan4, (S, k) => {
+      if (k === 1) { S.stage({ role: "travel", kind: "world.travelPolicy", value: 3, reason: "a" }); S.stage({ role: "emergencies", kind: "world.surveillance", value: 4, reason: "b" }); }
+      return 4;
+    });
+    const r4 = S4.rec, E = r4.session.end.day, last = r4.session.turns[r4.session.turns.length - 1];
+    assert.equal(r4.session.end.why, "outcome");
+    assert.ok(last.weeks === 4 && E > last.day && E < last.day + 4 * CAD, "the outcome falls inside a turn of 4 weeks");
+    const back = reread(r4), rp4 = X.replay(A, world, back);
+    assert.equal(rp4.divergence, null);
+    const seqs = r4.session.turns[0].acts.filter((a) => a.t === "decision" && a.effect === "engine").map((a) => a.seq);
+    const runs = (rec) => ({ base: X.replay(A, world, rec, { skip: X.SKIP_BASELINE }), loo: seqs.map((seq) => ({ seq, result: X.replay(A, world, rec, { skip: X.skipOne(seq) }) })) });
+    const L = runs(r4), Rr = runs(back);
+    for (const r of [L.base].concat(L.loo.map((x) => x.result))) assert.ok(A.now(r.sim).day <= E, `a counterfactual ran to day ${A.now(r.sim).day}, past the end day ${E}`);
+    assert.ok(L.loo.some((x) => !x.result.sim.outcome && A.now(x.result.sim).day === E), "a leave-one-out that would run past the end day stops on it");
+    const rep4 = X.aar({ adapter: A, record: r4, exercise: S4.result(), baseline: L.base, loo: L.loo });
+    const rep4R = X.aar({ adapter: A, record: back, exercise: rp4, baseline: Rr.base, loo: Rr.loo });
+    assert.equal(rep4.baseline.day, E);
+    assert.ok(rep4.decisions.filter((d) => d.loo).length === seqs.length && rep4.decisions.every((d) => !d.loo || d.loo.day === E));
+    const t4 = X.aarText(rep4, fmt);
+    assert.equal(t4, X.aarText(rep4R, fmt));
+    const days = [...t4.matchAll(/\bby day (\d+)/g)].map((m) => +m[1]);
+    assert.ok(days.length >= 3 && days.every((d) => d === E), `every "by day" is the end day ${E}: ${days.join(", ")}`);
+  }
+  // Compare names the browser as the likely cause only when the record's family differs from this page's (§3.13)
+  {
+    const altered = clone(S2.rec);
+    altered.session.summary.end.world.victims += 1;
+    const ok = X.verify(A, world, altered).ok;
+    assert.equal(ok, false);
+    const cmpText = (browser) => X.aarText(X.aar({ adapter: A, record: rec, exercise: S.result(), baseline: baseLive, compare: X.compare([rec, altered], { verified: [true, ok], browser }) }), fmt);
+    for (const b of ["node", undefined]) {
+      const tx = cmpText(b);
+      assert.ok(tx.includes("not verifiable in this browser") && !tx.includes("Saved in another browser"), "no browser note for " + b);
+    }
+    assert.ok(cmpText("blink").includes("not verifiable in this browser · Saved in another browser (node), the likely cause."));
+  }
+  // A home that never reported: the reveal and the decisions say "no report yet", never "as of day -1" (R-X)
+  {
+    const S5 = drive(planOf({ scenario: scen("lurker", "356", 3), cell: { kind: "country", home: "242" }, start: { rule: "chosen", day: 98 }, weeks: 1 }), (S, k) => {
+      if (k === 1) S.stage({ role: "border", kind: "air", value: "closed", reason: "Precaution" });
+      return 1;
+    });
+    const r5 = X.aar({ adapter: A, record: S5.rec, exercise: S5.result(), baseline: X.replay(A, world, S5.rec, { skip: X.SKIP_BASELINE }) });
+    assert.ok(r5.reveal.home.official.asOf < 0, "Fiji has not reported by the end");
+    const t5 = X.aarText(r5, fmt);
+    assert.ok(t5.includes("Cases: no report yet, ") && t5.includes("Seen: no report yet. True that day: "), "the no-report wording");
+    assert.ok(!/as of day (-1|—)/.test(t5) && !t5.includes("day -1"), "a sentinel day in the report");
   }
   // aarHTML escapes every record string
   for (const h of [X.aarHTML(fl, fmt), X.aarHTML(fl, fmt, { standalone: true })]) {

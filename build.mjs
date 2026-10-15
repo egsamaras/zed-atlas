@@ -259,14 +259,17 @@ export async function build({
   if (!quiet && exercise === null) console.warn('build: warning: src/exercise.js is missing: the page is built without exercise mode (window.ZExercise is undefined)');
 
   // ---- assemble (single pass, so inserted code is never re-scanned) -----------
+  // Package 10 (plan §7.2's size rule): the page's own code (src/exercise.js, src/app.js) and the stylesheet are inlined
+  // without their comments and their lines' indentation (trimScript, trimCss: the same tokens and line breaks); the
+  // engine (src/sim.js) and the observer (src/official.js) stay byte for byte as they are.
   const parts = {
-    STYLES: '<style>' + css + '</style>',
+    STYLES: '<style>' + trimCss(css) + '</style>',
     ZDATA: '<script>window.ZDATA=' + serializeData(data) + ';</script>',
     REALISM: '<script>window.ZREALISM=' + realismJson + ';</script>',
     SIM: '<script>' + escapeScript(sim) + '</script>',
     OFFICIAL: '<script>' + escapeScript(official) + '</script>',
-    EXERCISE: '<script>' + (exercise === null ? '/* no src/exercise.js at build time: no exercise mode */' : escapeScript(exercise)) + '</script>',
-    APP: '<script>' + escapeScript(app) + '</script>',
+    EXERCISE: '<script>' + (exercise === null ? '/* no src/exercise.js at build time: no exercise mode */' : escapeScript(trimScript(exercise, 'src/exercise.js'))) + '</script>',
+    APP: '<script>' + escapeScript(trimScript(app, 'src/app.js')) + '</script>',
   };
   const fragment = template
     .trimStart()
@@ -319,4 +322,69 @@ if (invokedDirectly) {
     console.error('build failed: ' + (err && err.message ? err.message : err));
     process.exit(1);
   });
+}
+
+// ---- package 10: trimming the page's own code and stylesheet (plan §7.2) -----------------------------------------------
+// trimScript(src) → the same JavaScript without its comments, its lines' indentation, blank lines and runs of spaces
+// between tokens. A small scanner: strings, template literals (with their ${…} expressions, nested) and regular
+// expression literals are copied unchanged; a slash starts a regular expression after an operator, an opening bracket
+// or a keyword. Every line break between two tokens is kept (one), so automatic semicolon insertion is unchanged; a
+// block comment becomes a line break or a space. Throws on an unterminated literal or comment.
+const RE_AFTER = new Set(['return', 'typeof', 'case', 'in', 'of', 'delete', 'void', 'throw', 'new', 'else', 'do', 'yield', 'await', 'instanceof']);
+export function trimScript(src, name) {
+  const s = String(src), n = s.length, stack = [{ tpl: false, depth: 0 }];
+  let out = '', i = 0, ws = false, last = '', word = '';
+  const fail = (what) => { throw new Error(`${name || 'script'}: ${what} at offset ${i}`); };
+  const nl = () => { ws = false; if (out && out[out.length - 1] !== '\n') out += '\n'; };
+  const emit = (t) => { if (ws && out && out[out.length - 1] !== '\n') out += ' '; ws = false; out += t; };
+  const regexOk = () => last === '' || '(,=:[!&|?{};+-*%<>~^'.includes(last) || (last === 'w' && RE_AFTER.has(word));
+  while (i < n) {
+    const top = stack[stack.length - 1], c = s[i], d = s[i + 1];
+    if (top.tpl) {
+      if (c === '\\') { out += s.slice(i, i + 2); i += 2; } else if (c === '`') { out += c; i++; stack.pop(); last = '"'; } else if (c === '$' && d === '{') { out += '${'; i += 2; stack.push({ tpl: false, depth: 0 }); last = '{'; } else { out += c; i++; }
+      continue;
+    }
+    if (c === '/' && d === '/') { while (i < n && s[i] !== '\n') i++; continue; }
+    if (c === '/' && d === '*') { const e = s.indexOf('*/', i + 2); if (e < 0) fail('an unterminated comment'); if (/[\n\r\u2028\u2029]/.test(s.slice(i, e))) nl(); else ws = true; i = e + 2; continue; }
+    if (/[\n\r\u2028\u2029]/.test(c)) { nl(); i++; continue; }
+    if (/\s/.test(c)) { ws = true; i++; continue; }
+    let j = i + 1;
+    if (c === "'" || c === '"') {
+      while (j < n && s[j] !== c) { if (s[j] === '\\') j++; else if (s[j] === '\n') fail('an unterminated string'); j++; }
+      emit(s.slice(i, j + 1)); i = j + 1; last = '"'; continue;
+    }
+    if (c === '`') { emit(c); i++; stack.push({ tpl: true }); continue; }
+    if (c === '/' && regexOk()) {
+      for (let cls = false; j < n && (s[j] !== '/' || cls); j++) { if (s[j] === '\\') j++; else if (s[j] === '[') cls = true; else if (s[j] === ']') cls = false; else if (s[j] === '\n') fail('an unterminated regular expression'); }
+      j++;
+      while (j < n && /[a-z]/.test(s[j])) j++;
+      emit(s.slice(i, j)); i = j; last = 'r'; continue;
+    }
+    if (/[A-Za-z_$\\]/.test(c) || c.charCodeAt(0) > 127) {
+      while (j < n && (/[\w$\\]/.test(s[j]) || (s.charCodeAt(j) > 127 && !/\s/.test(s[j])))) j++;
+      word = s.slice(i, j); emit(word); i = j; last = 'w'; continue;
+    }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(d))) {
+      while (j < n && /[\w.]/.test(s[j])) j += /[eE]/.test(s[j]) && /[+-]/.test(s[j + 1]) && !/^0[xX]/.test(s.slice(i, j)) ? 2 : 1;
+      emit(s.slice(i, j)); i = j; last = '0'; continue;
+    }
+    if (c === '{') top.depth++;
+    else if (c === '}' && top.depth === 0 && stack.length > 1) { emit(c); i++; stack.pop(); continue; } else if (c === '}') top.depth--;
+    emit(c); i++; last = c;
+  }
+  if (stack.length !== 1) fail('an unterminated template literal');
+  return out.replace(/\n$/, '');
+}
+// trimCss(css) → the stylesheet without its comments, its lines' indentation and blank lines (strings kept as they are).
+export function trimCss(css) {
+  const s = String(css), n = s.length;
+  let out = '';
+  for (let i = 0; i < n;) {
+    const c = s[i];
+    if (c === '/' && s[i + 1] === '*') { const e = s.indexOf('*/', i + 2); if (e < 0) throw new Error('src/styles.css: an unterminated comment'); i = e + 2; continue; }
+    let j = i + 1;
+    if (c === '"' || c === "'") { while (j < n && s[j] !== c) { if (s[j] === '\\') j++; j++; } j++; }
+    out += s.slice(i, j); i = j;
+  }
+  return out.split('\n').map((l) => l.trim()).filter((l) => l).join('\n');
 }

@@ -2133,3 +2133,191 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- 23. Exercise mode (package 10, SPEC §5.10) ----------
+   Appended last, so no earlier rule moves. Every selector is scoped to #ex-*, #setup-ex, .ex-* or body.is-exercise
+   (U10-B), so the page outside an exercise, printing included, is unchanged. Logical properties only (plan D19); the
+   existing tokens only. */
+#setup-ex { margin-block-start: 18px; padding-block-start: 12px; border-block-start: 1px solid var(--line-2); }
+.ex-entry-h, .ex-desk-head h2, #ex-fac-title, .ex-sec > h3, #ex-fac h3, .ex-card h3 {
+  font-size: 12px; line-height: 1.3; font-weight: 800; font-stretch: 87.5%; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.ex-entry-help { margin-block: 4px 0; color: var(--ink-2); font-size: 13px; }
+/* :is() lists keep their members' specificity: every member is an id with the same type selector */
+:is(#ex-desk, #ex-fac, #ex-sheet, #ex-halt, #ex-resume) button { white-space: normal; text-align: start; }
+:is(#ex-desk, #ex-fac, #ex-sheet, #ex-halt) textarea, #ex-sheet input:is([type="number"], [type="text"]) {
+  inline-size: 100%; min-block-size: var(--tap); padding: 6px 8px; font: inherit; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--edge); border-radius: 0; resize: vertical;
+}
+:is(#ex-desk, #ex-sheet, #ex-fac) select { max-inline-size: 100%; }
+.ex-note { margin-block: 6px 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+.ex-why { margin-block: 6px 0; font-size: 13px; font-weight: 600; color: var(--zombie-text); }
+.ex-chip {
+  display: inline-block; padding: 1px 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-2); border: 1px solid var(--line-2); vertical-align: 1px;
+}
+.ex-chip--private { color: var(--zombie-text); border: 1px dashed; }
+.ex-chip--done { color: var(--surface); background: var(--ink); border-color: var(--ink); }
+.ex-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 8px; }
+.ex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; font-size: 13px; }
+.ex-list { margin: 0; padding: 0; list-style: none; }
+.ex-list > li { padding-block: 6px; border-block-start: 1px solid var(--line); font-size: 13px; }
+.ex-list > li:first-child { border-block-start: 0; }
+.ex-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.ex-item > .ex-acts { margin-block-start: 0; margin-inline-start: auto; }
+.ex-empty { color: var(--ink-2); }
+.ex-dec { font-weight: 700; }
+.ex-txt, .ex-reason, .ex-out, .ex-chips-l, .ex-conf { flex-basis: 100%; font-size: 12.5px; color: var(--ink-2); }
+.ex-reason.is-none { font-style: italic; }
+.ex-out.is-no { color: var(--zombie-text); }
+.ex-item.is-withdrawn .ex-dec { text-decoration: line-through; }
+.ex-armed { outline: 2px dashed var(--zombie-text); outline-offset: 2px; }
+
+/* The desk: first in the rail; it scrolls inside the rail on desktops, and spans both rail columns on tablets. */
+#ex-desk { flex: none; }
+.ex-desk-head h2 { margin: 0 0 2px; }
+.ex-desk-head h2:focus-visible, #ex-fac-title:focus-visible, #ex-sheet-title:focus-visible { outline-offset: 3px; }
+.ex-desk-week { font-size: 20px; font-weight: 800; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
+.ex-desk-cell, .ex-desk-saved { font-size: 12.5px; color: var(--ink-2); }
+.ex-tabs { display: flex; gap: 0; margin-block: 10px 4px; overflow-x: auto; border-block-end: 1px solid var(--line-2); scrollbar-width: thin; }
+.ex-tabs button[role="tab"] { flex: none; max-inline-size: 70%; }
+.ex-tabs :focus-visible { outline-offset: -2px; }
+.ex-sec > h3 { margin-block: 14px 6px; color: var(--ink-2); }
+.ex-bf { margin-block-end: 10px; }
+.ex-bf h4 { margin-block: 6px 4px; font-size: 13px; font-weight: 700; }
+.ex-bf dl { margin: 0; }
+.ex-bf dl > div { display: flex; justify-content: space-between; gap: 10px; padding-block: 2px; border-block-start: 1px solid var(--line); }
+.ex-bf dt { font-size: 13px; color: var(--ink-2); }
+.ex-bf dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.ex-v { font-size: 20px; font-weight: 800; font-stretch: 87.5%; }
+.ex-v--long { font-size: 15px; font-weight: 700; }
+.ex-bf-note { display: block; font-size: 12px; color: var(--ink-2); }
+.ex-items { margin: 0; padding-inline-start: 18px; font-family: var(--font-news); font-size: 15px; line-height: 1.35; }
+.ex-d { font-family: var(--font-ui); font-size: 11px; font-weight: 700; color: var(--ink-2); }
+.ex-form { margin: 0; }
+.ex-fs { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.ex-field { display: grid; gap: 3px; margin-block: 8px; font-size: 13px; }
+.ex-field > span { font-weight: 700; }
+.ex-help { margin-block: 6px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+.ex-chips { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block: 8px; padding: 6px 8px 8px; border: 1px solid var(--line-2); }
+.ex-chips legend { padding-inline: 4px; font-size: 13px; font-weight: 700; }
+.ex-chk { display: inline-flex; align-items: center; gap: 6px; min-block-size: var(--tap); font-size: 13px; }
+.ex-radios { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ex-desk-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; padding-block-start: 10px; border-block-start: 1px solid var(--line-2); }
+.ex-desk-foot .ex-note { flex-basis: 100%; margin: 0; }
+.ex-log-week h4 { margin-block: 10px 4px; font-size: 13px; }
+.ex-seq { font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ex-team { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+
+/* The facilitator panel: in place of "Was it luck?", two-up with the board. */
+#ex-fac h3 { margin-block: 14px 4px; color: var(--ink-2); }
+#ex-fac-title { margin-block-end: 6px; }
+.ex-fac-turn { font-size: 16px; font-weight: 800; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
+.ex-clock, .ex-cd-v { font-variant-numeric: tabular-nums; }
+.ex-cd-v { min-inline-size: 3.2em; font-weight: 700; }
+.ex-inj-label { font-weight: 700; }
+#ex-check.is-bad { color: var(--zombie-text); font-weight: 700; }
+.ex-fac-sheets { margin-block-start: 14px; padding-block-start: 10px; border-block-start: 1px solid var(--line-2); }
+
+/* #ex-sheet: the guide's full-viewport frame. */
+#ex-sheet {
+  position: fixed; inset: 0; z-index: 72; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background: var(--bg);
+}
+body.ex-sheet-open { overflow: hidden; }
+.ex-sheet-in { inline-size: min(100% - var(--gutter) * 2, 880px); margin-inline: auto; padding-block-end: calc(env(safe-area-inset-bottom, 0px) + 56px); }
+.ex-sheet-head {
+  position: sticky; inset-block-start: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 12px;
+  padding-block: calc(env(safe-area-inset-top, 0px) + 12px) 10px; background: var(--bg); border-block-end: 3px double var(--ink);
+}
+.ex-sheet-head .ex-stamp { grid-column: 1 / -1; }
+#ex-sheet-title { font-family: var(--font-news); font-size: 32px; line-height: 1.1; font-weight: 700; }
+#ex-sheet-close { inline-size: var(--tap); padding: 0; font-size: 20px; text-align: center; justify-content: center; }
+.ex-stamp {
+  display: inline-block; margin: 0; padding: 3px 8px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--zombie-text); border: 1px dashed var(--zombie-text); background: var(--alarm-wash);
+}
+.ex-sheet-body { padding-block-start: 16px; }
+.ex-card { margin-block-end: 18px; padding: 12px 16px 14px; background: var(--surface); border: 1px solid var(--line-2); border-block-start: 3px solid var(--ink); }
+.ex-card h3 { margin-block-end: 8px; }
+.ex-card h4 { margin-block: 10px 4px; font-size: 13px; }
+.ex-card p { margin-block: 6px; }
+.ex-card-title { font-family: var(--font-news); font-size: 22px; font-weight: 700; }
+.ex-use { font-family: var(--font-news); font-size: 16px; line-height: 1.45; }
+.ex-pre { white-space: pre-wrap; }
+.ex-roles { margin: 6px 0; padding-inline-start: 18px; }
+.ex-rec { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.ex-masked { font-weight: 700; }
+.ex-details { margin-block: 10px; }
+/* the summary keeps its native disclosure marker (as .rg-news's), its line the tap target's height */
+.ex-details summary { cursor: pointer; font-weight: 700; line-height: var(--tap); }
+
+/* The resume banner (as the demo banner) and the halt cover (opaque; the page behind it is inert). */
+#ex-resume {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-start: 12px; padding-block: 6px; padding-inline: 16px 8px;
+  color: var(--surface); background: var(--ink);
+}
+:is(#ex-resume, #ex-halt, #ex-sheet)[hidden] { display: none; }
+#ex-resume p { flex: 1 1 260px; margin: 0; font-size: 14px; font-weight: 600; }
+#ex-resume .ex-resume-msg { flex-basis: 100%; font-weight: 400; }
+#ex-resume :focus-visible { outline-color: var(--surface); outline-offset: -4px; }
+#ex-halt { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 24px var(--gutter); overflow-y: auto; background: var(--bg); }
+.ex-halt-in { max-inline-size: 640px; }
+.ex-halt-text { font-family: var(--font-news); font-size: 22px; line-height: 1.35; }
+#ex-skip { inset-inline-start: 12px; border: 0; }
+
+@media (min-width: 1100px) {
+  #ex-desk { max-block-size: calc(100vh - 120px); overflow-y: auto; scrollbar-width: thin; }
+}
+/* Desktops and tablets: the role tabs wrap, so every tab stays in view in the 360 px rail; phones scroll them sideways. */
+@media (min-width: 700px) {
+  .ex-tabs { flex-wrap: wrap; overflow-x: visible; }
+  .ex-tabs button[role="tab"] { flex: 0 1 auto; max-inline-size: 100%; }
+}
+/* Tablets and projectors (1280 or 1366 px at 125–150%): the desk spans both rail columns; headings of 16 px or more. */
+@media (max-width: 1099px) {
+  #ex-desk { grid-column: 1 / -1; }
+  .ex-desk-head h2, .ex-sec > h3, .ex-bf h4, .ex-log-week h4, #ex-fac h3, #ex-fac > #ex-fac-title { font-size: 16px; }
+}
+@media (max-width: 699px) {
+  :is(#ex-desk, #ex-fac, #ex-sheet) :is(button, select), #ex-resume button { min-block-size: 44px; }
+  .ex-chk { min-block-size: 44px; }
+  .ex-v, .ex-desk-week { font-size: 18px; }
+  #ex-sheet-title { font-size: 26px; }
+  body.transport-docked.ex-typing #transport { display: none; }
+  /* no focus hides under the docked transport (WCAG 2.4.11), even where the focus scroll docks it */
+  html:has(body.is-exercise) { scroll-padding-block-end: calc(72px + env(safe-area-inset-bottom)); }
+  body.is-exercise { padding-block-end: calc(64px + env(safe-area-inset-bottom)); }
+}
+
+/* The planner, the report and the comparison (plan step 4). */
+.ex-pl-step { min-inline-size: 0; margin: 0 0 16px; padding: 8px 14px 12px; background: var(--surface); border: 1px solid var(--line-2); border-block-start: 3px solid var(--ink); }
+.ex-pl-step > legend { padding-inline: 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.ex-pl-inj { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 0 12px; align-items: end; }
+.ex-pl-inj > p, .ex-pl-inj > .ex-radios, .ex-pl-inj > .ex-field:has(textarea) { grid-column: 1 / -1; }
+.ex-pl-inj > button { justify-self: start; }
+#ex-pl input[type="number"] { max-inline-size: 12em; }
+.ex-aar h2 { margin-block: 8px; font-family: var(--font-news); font-size: 26px; line-height: 1.15; }
+.ex-aar h3 { margin-block: 20px 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.ex-aar p { margin-block: 4px; }
+.ex-aar section { max-inline-size: 100%; overflow-x: auto; }
+.ex-aar table { border-collapse: collapse; inline-size: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ex-aar th, .ex-aar td { padding: 3px 6px; text-align: start; vertical-align: top; border: 1px solid var(--line-2); }
+.ex-aar svg { display: block; inline-size: 100%; max-inline-size: 600px; block-size: auto; margin-block: 8px; overflow: visible; }
+.ex-aar path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ex-aar .ex-line-rep { stroke: var(--ink); }
+.ex-aar .ex-line-own { stroke: var(--ink-2); stroke-dasharray: 6 4; }
+.ex-aar .ex-line-act { stroke: var(--zombie-text); }
+.ex-aar-loo > li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.ex-aar-ctl { padding-block-end: 8px; border-block-end: 1px solid var(--line-2); }
+
+/* Print: only the open sheet (the report, the briefing or the run sheet), without its controls. The page never prints. */
+@media print {
+  body.ex-sheet-open > :not(#ex-sheet) { display: none !important; }
+  body.ex-sheet-open { overflow: visible; }
+  #ex-sheet { position: static; overflow: visible; background: none; }
+  #ex-sheet .ex-sheet-head { position: static; }
+  #ex-sheet :is(button, .ex-aar-ctl, textarea) { display: none !important; }
+  .ex-sheet-in { inline-size: auto; padding: 0; }
+  .ex-card, .ex-pl-step { break-inside: avoid; }
+}

@@ -25,7 +25,7 @@
 // Kingdom run to its end, the same run live, the heading's two cases, a phone); U7-11 on a tablet, in a browser context
 // of its own (it switches fog on); U7-12 and U7-13 last, with the fog checks: the route hidden in fog and its leak check. Package 8 (SPEC §7.6): U8-1 to U8-3 after the route checks.
 // Package 9 (SPEC §7.6): U9-1, the panel's line on the report martial law was ordered on, and U9-2, the guide's new and
-// changed lines, after U8-1 to U8-3; the fog leak scan (U6-9) also counts each order's reported figure as true-only.
+// changed lines, after U8-1 to U8-3; the fog leak scan (U6-9) also counts each order's reported figure as true-only. Package 10 (SPEC §5.10): the exercise checks (U10-x) after U9-1 and U9-2, each in a browser context of its own; --exercise-only runs just these.
 //
 //   node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH]
 //
@@ -67,9 +67,9 @@ function parseArgs(argv) {
     } else if (a === '--compare') {
       o.compare = true;
       if (argv[k + 1] != null && !argv[k + 1].startsWith('--')) o.compareWith = argv[++k];
-    } else if (a === '--fog-only') o.fogOnly = true;
+    } else if (a === '--fog-only') o.fogOnly = true; else if (a === '--exercise-only') o.exOnly = true;
     else if (a === '-h' || a === '--help') {
-      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful] [--fog-only]\n' +
+      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful] [--fog-only] [--exercise-only]\n' +
         '       node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH] [--headful]');
       process.exit(0);
     } else { console.error('unknown argument: ' + a); process.exit(2); }
@@ -3103,7 +3103,7 @@ async function buildV6Page() {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-smoke-v6-'));
   try {
     await mkdir(path.join(dir, 'src'), { recursive: true });
-    for (const f of ['index.html', 'styles.css', 'official.js', 'app.js']) await copyFile(path.join(ROOT, 'src', f), path.join(dir, 'src', f));
+    for (const f of ['index.html', 'styles.css', 'official.js', 'exercise.js', 'app.js']) await copyFile(path.join(ROOT, 'src', f), path.join(dir, 'src', f));
     await copyFile(path.join(ROOT, 'tools', 'baseline-v6', 'sim.js'), path.join(dir, 'src', 'sim.js'));
     try {
       await mkdir(path.dirname(path.join(dir, REALISM_FILE)), { recursive: true });
@@ -3243,7 +3243,7 @@ async function main() {
     args: ['--no-first-run', '--no-default-browser-check', '--hide-scrollbars'],
   });
   try {
-    if (opt.fogOnly) { await fogMain(browser); return; }
+    if (opt.fogOnly) { await fogMain(browser); return; } else if (opt.exOnly) { await p10Main(browser); return; }
     // Desktop light: demo, fonts, overflow, screenshots, interactions, end card.
     const desk = await openPage(browser, 'desktop', { view: VIEW.desktop });
     await demoChecks(desk);
@@ -3742,14 +3742,15 @@ async function main() {
     await routeMain(browser);
     await p8Main(browser);
     await p9Main(browser);
+    await p10Main(browser);
 
     // Package 6: fog of war (U6-1 … U6-10), last and in a browser context of its own.
     await fogMain(browser);
   } finally {
     await browser.close();
     const fails = results.filter((x) => !x.ok);
-    if (opt.fogOnly) console.log(`\n${results.length - fails.length}/${results.length} checks passed${fails.length ? '; FAILED: ' + fails.map((f) => f.name).join('; ') : ''}`);
-    if (opt.fogOnly) process.exit(fails.length ? 1 : 0);
+    if (opt.fogOnly || opt.exOnly) console.log(`\n${results.length - fails.length}/${results.length} checks passed${fails.length ? '; FAILED: ' + fails.map((f) => f.name).join('; ') : ''}`);
+    if (opt.fogOnly || opt.exOnly) process.exit(fails.length ? 1 : 0);
   }
 
   const fails = results.filter((x) => !x.ok);
@@ -4224,6 +4225,1714 @@ async function p9Main(browser) {
   } finally {
     await ctx.close();
   }
+}
+
+// ---- Package 10 (SPEC §5.10): exercise mode, U10-1 to U10-13 (plan §4.3): the entry and the planner, turns, decisions,
+// injects, the ministry's count and requests, the guards and the engine-write audit, the leak scan and the visibility
+// rule's parity, the reveal and the report, Copy and Save, persistence, layout and access, non-interference, strings. Each U10 is one check, in a browser context of its own (the saved exercise, zed.exercise, and
+// zed.fog never reach another page); its pages' console and page errors fail it, and they add no reportLog checks.
+// The plans: the planner's case (plan §1.3), a Lurker from India, seed 3, with the United Arab Emirates as the home and
+// week 1 on day 98, while its government covers up; and a Sprinter from Brazil, seed 1, whose government is officially
+// No data on day 72 (from the frozen engine). Most checks start an exercise through ZedDebug.exercise.start (newPlan, then
+// ZExercise.begin: the same path as "Start this plan"); U10-1 and U10-12 go through the planner's own controls.
+const P10_UAE = { preset: 'lurker', pz: '356', seed: 3, home: '784', day: 98 };
+const P10_NODATA = { preset: 'sprinter', pz: '076', seed: 1, home: '076', day: 72 };
+const P10_NEWS = { week: 1, kind: 'news', text: 'Hospitals report unusual admissions', truth: 'true' };
+async function p10Start(page, o, extra) {
+  const r = await page.evaluate((o, extra) => {
+    const Z = window.ZSim, P = Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS[o.preset].params), params = {};
+    for (const m of Z.PARAM_META) params[m.key] = P[m.key];
+    return window.ZedDebug.exercise.start(Object.assign({ title: 'Smoke exercise', scenario: { pz: o.pz, seed: o.seed, params },
+      cell: o.home ? { kind: 'country', home: o.home } : { kind: 'international' }, start: { rule: 'chosen', day: o.day }, weeks: 3, injects: [] }, extra || {}));
+  }, o, extra || null);
+  if (!r || !r.ok) throw new Error('the exercise did not start: ' + JSON.stringify(r));
+  await page.click('#ex-begin');
+  if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide')) throw new Error('week 1 did not begin');
+}
+const p10State = (page) => page.evaluate(() => Object.assign(window.ZedDebug.exercise.state, { simDay: window.ZedDebug.sim.day,
+  playing: document.body.classList.contains('is-playing'), tr: document.getElementById('transport-status').textContent }));
+// "No change this week" (with a reason) staged for the cell's first role, then Commit.
+async function p10CommitNone(page) {
+  await page.evaluate(() => { const X = window.ZedDebug.exercise; X.stage({ role: X.recordObj.plan.cell.kind === 'country' ? 'health' : 'emergencies', kind: 'none', reason: 'Watching the figures' }); });
+  await page.click('#ex-commit');
+  if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
+}
+async function p10Play(page, weeks) {
+  if (weeks) await page.select('#ex-weeks', String(weeks));
+  await page.click('#ex-play');
+  return waitFor(page, () => /^(decide|reveal)$/.test(window.ZedDebug.exercise.state.phase), null, 30000);
+}
+const p10Blur = (page) => page.evaluate(() => document.activeElement && document.activeElement.blur());
+// A page as openPage opens one, with a script run before the page's own (U10-10's blocked storage).
+async function p10Open(ctx, label, init) {
+  const page = await ctx.newPage();
+  const log = { errors: [], failed: [] };
+  page.on('console', (m) => { if (m.type() === 'error') log.errors.push(`console.error: ${m.text()}`); });
+  page.on('pageerror', (e) => log.errors.push(`pageerror: ${e.message}`));
+  await page.evaluateOnNewDocument(init);
+  await page.setViewport(VIEW.desktop);
+  await page.goto(opt.url, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+  page._label = label;
+  page._log = log;
+  return page;
+}
+
+// U10-2: turns. "Play 1 week" stops exactly 7 days on, paused; a 2-week turn stops 14 days on; Space pauses and resumes
+// inside the turn and never passes the boundary; "." is blocked; under reduced motion a turn is played at once.
+async function p10TurnChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p10-turns', { view: VIEW.desktop });
+  try {
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p10Start(p, P10_UAE, { weeks: 4 });
+    const b = (await p10State(p)).simDay;
+    await p10Blur(p);
+    await p.keyboard.press('.');
+    let s = await p10State(p);
+    if (s.simDay !== b || s.tr !== '. is off during the exercise.') bad.push(`"." in week 1: day ${s.simDay}, "${s.tr}"`);
+    await p10CommitNone(p);
+    const lab = await p.evaluate(() => [document.getElementById('ex-play').textContent, document.getElementById('btn-play').getAttribute('aria-label'),
+      document.getElementById('ex-weeks').options.length]);
+    if (lab[0] !== 'Play 1 week' || lab[1] !== 'Play 1 week' || lab[2] !== 4) bad.push(`ready: ${lab.join(' / ')}`);
+    await p10Play(p);
+    s = await p10State(p);
+    if (s.simDay !== b + 7 || s.phase !== 'decide' || s.playing || s.week !== 2 || s.tr !== 'Commit or reopen the decisions for week 2 first') bad.push(`1 week: ${JSON.stringify(s)}`);
+    await p10CommitNone(p);
+    await p.select('#ex-weeks', '2');
+    await p.click('#ex-play');
+    await sleep(500);
+    await p10Blur(p);
+    await p.keyboard.press('Space');
+    const m1 = await p10State(p);
+    await sleep(700);
+    const m2 = await p10State(p);
+    if (m1.phase !== 'play' || m1.playing || m2.simDay !== m1.simDay || !(m1.simDay > b + 7 && m1.simDay < b + 21) || !/^Week 2 · day \d+ · playing$/.test(m1.tr))
+      bad.push(`Space inside the turn: ${JSON.stringify(m1)}, then day ${m2.simDay}`);
+    await p.keyboard.press('Space');
+    await waitFor(p, () => window.ZedDebug.exercise.state.phase === 'decide', null, 30000);
+    s = await p10State(p);
+    if (s.simDay !== b + 21 || s.playing || s.week !== 4) bad.push(`2 weeks: ${JSON.stringify(s)}`);
+    await p10Blur(p);
+    await p.keyboard.press('Space');
+    await sleep(600);
+    const s2 = await p10State(p);
+    if (s2.simDay !== b + 21 || s2.phase !== 'decide' || s2.playing) bad.push(`Space at the boundary: ${JSON.stringify(s2)}`);
+    // the plan's last week caps the turn
+    const cap = await p.evaluate(() => document.getElementById('ex-weeks').options.length);
+    if (cap !== 1) bad.push(`weeks offered in the last week: ${cap}`);
+    note = `day ${b} → ${b + 7} → ${b + 21}; paused on day ${m1.simDay}`;
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  const r = await openPage(ctx, 'p10-turns-reduced', { view: VIEW.desktop, reduced: true });
+  try {
+    await r.evaluate(() => window.ZedDebug.pause());
+    await p10Start(r, P10_UAE);
+    await p10CommitNone(r);
+    const x = await r.evaluate(() => { const b = window.ZedDebug.sim.day; document.getElementById('ex-play').click(); return { b, day: window.ZedDebug.sim.day, ph: window.ZedDebug.exercise.state.phase }; });
+    if (x.day !== x.b + 7 || x.ph !== 'decide') bad.push(`reduced motion: ${JSON.stringify(x)}`);
+  } finally {
+    if (!noErrors(r)) bad.push('reduced: errors' + errNote(r));
+    await r.close();
+  }
+  check('[p10-turns] U10-2: "Play 1 week" stops 7 days on, paused; a 2-week turn 14 days on; Space pauses and resumes inside a turn and never passes the boundary; "." is blocked; under reduced motion the turn is instant',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-3: decisions. Each engine decision applies at the commit on the boundary, logged with its reason and chips, its
+// public dispatch visible, its flag in force from the next day; missing reasons take a second press; "Reopen week 1"
+// before Play restores the boundary's state exactly and logs the withdrawn decisions; after an inject follows the commit
+// Reopen is refused with its reason; the International cell's world levers; orders refused once the home is No data.
+async function p10DecisionChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p10-decide', { view: VIEW.desktop });
+  try {
+    await installFogHelpers(p);
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p10Start(p, P10_UAE, { weeks: 2, injects: [P10_NEWS] });
+    await p.select('#ex-f-kind', 'public');
+    await p.type('#ex-f-reason', 'Our own count shows cases');
+    await p.click('#ex-f-fields input[value="own"]');
+    await p.click('#ex-f-fields input[value="trust"]');
+    await p.click('#ex-f-stage');
+    await p.click('#ex-tab-border');
+    await p.select('#ex-f-kind', 'air');
+    await p.select('#ex-f-value', 'closed');
+    await p.type('#ex-f-reason', 'A neighbour closed');
+    await p.click('#ex-f-fields input[value="precaution"]');
+    await p.click('#ex-f-stage');
+    await p.select('#ex-f-kind', 'border');
+    await p.select('#ex-f-value', 'closed');
+    await p.click('#ex-f-stage');
+    await p.click('#ex-staged [data-ex="edit"]');   // an Edit left open over the commit and Reopen (fix round 2, below)
+    const sha0 = await p.evaluate(() => window.__simSha(window.ZedDebug.sim));
+    await p.click('#ex-commit');
+    const c1 = await p.evaluate(() => [window.ZedDebug.exercise.state.phase, document.getElementById('ex-commit').textContent]);
+    if (c1[0] !== 'decide' || c1[1] !== 'Commit without a reason for 1 decision') bad.push(`the first press: ${c1.join(', ')}`);
+    await p.click('#ex-commit');
+    const look = () => p.evaluate(() => {
+      const D = window.ZedDebug, s = D.sim, rec = D.exercise.recordObj, tn = rec.session.turns[0], i = D.world.indexOf('784'), b = s.day;
+      const feed = document.getElementById('feed').innerText;
+      return { ph: D.exercise.state.phase, b, acts: tn.acts.filter((a) => a.t === 'decision').map((a) => `${a.kind}:${a.value || ''}:${a.out.applied}`).join(','),
+        feed: ['The United Arab Emirates: flights grounded by order', 'The United Arab Emirates: borders sealed by order', 'The United Arab Emirates confirms its first cases'].map((x) => feed.includes(x)),
+        flagB: s.dayView(b).flags[i], pub: D.obs.view(b).pub[i], den: s.history.denying[b] };
+    });
+    const a = await look();
+    if (a.ph !== 'ready' || a.acts !== 'public::true,air:closed:true,border:closed:true' || a.feed.includes(false) || a.pub !== a.b || a.den !== 0 || (a.flagB & 3)) bad.push(`the commit: ${JSON.stringify(a)}`);
+    await p.click('#ex-tab-log');
+    const lg = await p.evaluate(() => document.getElementById('ex-log').innerText);
+    for (const w of ['Our own count shows cases', 'Ministry\'s own count · Public trust', 'A neighbour closed', 'Precaution', 'No reason recorded', 'Applied']) if (!lg.includes(w)) bad.push(`the log lacks "${w}"`);
+    // Reopen before Play and before any later act: the boundary exactly as before the commit
+    await p.click('#ex-reopen');
+    const ro = await p.evaluate(async () => ({ ph: window.ZedDebug.exercise.state.phase, staged: window.ZedDebug.exercise.state.staged, sha: await window.__simSha(window.ZedDebug.sim),
+      log: document.getElementById('ex-log') ? document.getElementById('ex-log').innerText : '' }));
+    if (ro.ph !== 'decide' || ro.staged !== 3 || ro.sha !== sha0) bad.push(`Reopen: ${ro.ph}, ${ro.staged} staged, history ${ro.sha === sha0 ? 'restored' : 'differs'}`);
+    if ((ro.log.match(/Withdrawn on reopening the week/g) || []).length !== 3) bad.push('the log does not list the 3 withdrawn decisions');
+    await p.click('#ex-commit');
+    await p.click('#ex-commit');
+    await p.click('#ex-issue-next');
+    const rb = await p.evaluate(() => [document.getElementById('ex-reopen').disabled, document.getElementById('ex-desk-note').textContent, window.ZedDebug.exercise.state.phase]);
+    if (!rb[0] || rb[1] !== 'An inject followed the commit: decisions stand' || rb[2] !== 'ready') bad.push(`Reopen after an inject: ${rb.join(', ')}`);
+    const wk = await p.evaluate(() => document.getElementById('ex-weeks').options.length);
+    await p10Play(p);
+    const f = await p.evaluate(() => { const s = window.ZedDebug.sim, i = window.ZedDebug.world.indexOf('784'), b = s.day - 7; return [s.dayView(b).flags[i] & 3, s.dayView(b + 1).flags[i] & 3, document.getElementById('ex-weeks').options.length]; });
+    if (f[0] !== 0 || f[1] !== 3 || wk !== 2 || f[2] !== 1) bad.push(`flags on the boundary and the next day: ${f[0]}, ${f[1]}; weeks offered ${wk} then ${f[2]}`);
+    // an edit never outlives the commit or its role (R-P, fix round 2): week 2's Stage stages; Health's Edit, then the
+    // Border tab, gives Border a blank form whose Stage adds its decision beside Health's
+    await p.click('#ex-tab-health');
+    await p.select('#ex-f-kind', 'none');
+    await p.type('#ex-f-reason', 'Health A');
+    await p.click('#ex-f-stage');
+    const e1 = await p.evaluate(() => [window.ZedDebug.exercise.state.staged, document.getElementById('ex-f-why').textContent]);
+    const ed = await p.$('#ex-staged [data-ex="edit"]');
+    if (ed) await ed.click();
+    await p.click('#ex-tab-border');
+    await p.select('#ex-f-kind', 'none');
+    const pre = await p.evaluate(() => document.getElementById('ex-f-reason').value);
+    await p.type('#ex-f-reason', 'Border B');
+    await p.click('#ex-f-stage');
+    const e2 = await p.evaluate(() => window.ZedDebug.exercise.recordObj.session.staged.map((x) => `${x.role}:${x.kind}:${x.reason}`).join(','));
+    if (e1.join() !== '1,' || pre !== '' || e2 !== 'health:none:Health A,border:none:Border B') bad.push(`week 2's edits: staged ${e1.join(', ')}; Border's form "${pre}"; ${e2}`);
+    note = `boundary ${a.b}: ${a.acts}`;
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  // The International cell: the world levers (PARAM_META steps), each with its public dispatch.
+  const q = await openPage(ctx, 'p10-decide-intl', { view: VIEW.desktop });
+  try {
+    await q.evaluate(() => window.ZedDebug.pause());
+    await p10Start(q, Object.assign({}, P10_UAE, { home: null }));
+    await q.select('#ex-f-kind', 'world.surveillance');
+    await q.select('#ex-f-value', '2');
+    await q.type('#ex-f-reason', 'Find the silent outbreaks');
+    await q.click('#ex-f-stage');
+    await q.select('#ex-f-kind', 'world.cordons');
+    await q.select('#ex-f-value', '2');
+    await q.type('#ex-f-reason', 'Contain the hot zones');
+    await q.click('#ex-f-stage');
+    await q.click('#ex-tab-travel');
+    await q.select('#ex-f-kind', 'world.travelPolicy');
+    await q.select('#ex-f-value', '2');
+    await q.type('#ex-f-reason', 'Slow the spread');
+    await q.click('#ex-f-stage');
+    await q.click('#ex-commit');
+    const w = await q.evaluate(() => { const s = window.ZedDebug.sim, feed = document.getElementById('feed').innerText;
+      return { ph: window.ZedDebug.exercise.state.phase, p: [s.params.surveillance, s.params.cordons, s.params.travelPolicy],
+        feed: ['Surveillance raised to ×2', 'Internal cordons: Nationwide', 'World adopts Aggressive travel policy'].map((x) => feed.includes(x)) }; });
+    if (w.ph !== 'ready' || w.p.join(',') !== '2,2,2' || w.feed.includes(false)) bad.push(`International cell: ${JSON.stringify(w)}`);
+  } finally {
+    if (!noErrors(q)) bad.push('international: errors' + errNote(q));
+    await q.close();
+  }
+  // A home officially No data: its orders are refused, on the desk and in the country panel.
+  const n = await openPage(ctx, 'p10-decide-nodata', { view: VIEW.desktop });
+  try {
+    await n.evaluate(() => window.ZedDebug.pause());
+    await p10Start(n, P10_NODATA);
+    await n.click('#ex-tab-border');
+    await n.select('#ex-f-kind', 'air');
+    await n.evaluate(() => window.ZedDebug.select('076'));
+    await waitFor(n, () => document.getElementById('cp-name').textContent === 'Brazil');
+    const lost = 'Your government has lost control: orders cannot be carried out.';
+    const x = await n.evaluate(() => ({ st: window.ZedDebug.obs.view(window.ZedDebug.sim.day).status[window.ZedDebug.world.indexOf('076')], stage: document.getElementById('ex-f-stage').disabled,
+      why: document.getElementById('ex-f-why').textContent, air: document.getElementById('cp-air').disabled, cp: document.getElementById('cp-note').textContent }));
+    if (x.st !== 3 || !x.stage || x.why !== lost || !x.air || x.cp !== lost) bad.push(`No data: ${JSON.stringify(x)}`);
+  } finally {
+    if (!noErrors(n)) bad.push('No data: errors' + errNote(n));
+    await n.close();
+  }
+  check('[p10-decide] U10-3: engine decisions apply at the commit (reasons and chips logged, dispatches shown, flags from the next day); missing reasons take a second press; Reopen restores the boundary and logs the withdrawn; an inject after the commit blocks Reopen; world levers; orders refused when the home is No data',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-6: the guards (plan §3.14). R, N, S, F, "." and #btn-setup during an exercise, the URL hash, #odds, no ghost line,
+// typing in a reason, keys behind #ex-sheet; and the engine-write audit: the live sim's setOverride, setParams,
+// seedOutbreak and step, wrapped for one scripted turn (the panel's orders clicked and pressed, a #response slider moved,
+// R, N and S pressed), log only the record's engine acts and the played days, in order and with their arguments.
+async function p10GuardChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p10-guards', { view: VIEW.desktop });
+  try {
+    await p.evaluate(() => window.ZedDebug.pause());
+    const fog0 = await p.evaluate(() => localStorage.getItem('zed.fog'));
+    await p10Start(p, P10_UAE);
+    const code = await scenarioCode(p, '076', 'lurker', 5);
+    await p.evaluate(() => { window.__run = window.ZedDebug.sim; window.__day = window.ZedDebug.sim.day; });
+    const k = await p.evaluate(() => ({ setup: document.getElementById('btn-setup').textContent, exp: document.getElementById('btn-setup').hasAttribute('aria-expanded') }));
+    if (k.setup !== 'Exercise' || k.exp) bad.push(`#btn-setup: "${k.setup}", aria-expanded ${k.exp}`);
+    for (const key of ['r', 'n', 's', 'f', '.']) {
+      await p10Blur(p);
+      await p.keyboard.press(key);
+      const t = await p.evaluate(() => document.getElementById('transport-status').textContent);
+      if (t !== `${key.toUpperCase()} is off during the exercise.`) bad.push(`${key}: "${t}"`);
+    }
+    await p.click('#btn-setup');
+    const g = await p.evaluate(() => ({ same: window.ZedDebug.sim === window.__run, day: window.ZedDebug.sim.day, setup: !document.getElementById('setup').hidden,
+      fog: window.ZedDebug.fog.active, stored: localStorage.getItem('zed.fog'), focus: document.activeElement && document.activeElement.id,
+      odds: !!document.getElementById('odds').closest('[hidden]'), ghosts: window.ZedDebug.ghostEnds.length, btnFog: document.getElementById('btn-fog').disabled,
+      fogTitle: document.getElementById('btn-fog').title }));
+    if (!g.same || g.day !== await p.evaluate(() => window.__day) || g.setup || !g.fog || g.stored !== fog0 || g.focus !== 'ex-fac-title' || !g.odds || g.ghosts || !g.btnFog || g.fogTitle !== 'Locked during the exercise')
+      bad.push(`after R, N, S, F, ".", #btn-setup: ${JSON.stringify(g)}`);
+    await p.evaluate((c) => { window.location.hash = c; }, code);
+    await sleep(800);
+    const h = await p.evaluate(() => ({ same: window.ZedDebug.sim === window.__run, hash: decodeURIComponent(location.hash) }));
+    if (!h.same || h.hash !== '#' + code) bad.push(`hashchange: same run ${h.same}, hash ${h.hash}`);
+    // typing in a reason fires no shortcut
+    await p.click('#ex-f-reason');
+    await p.keyboard.type('rns. fg/');
+    const ty = await p.evaluate(() => ({ v: document.getElementById('ex-f-reason').value, same: window.ZedDebug.sim === window.__run, setup: !document.getElementById('setup').hidden, guide: window.ZedDebug.guideOpen }));
+    if (ty.v !== 'rns. fg/' || !ty.same || ty.setup || ty.guide) bad.push(`typing a reason: ${JSON.stringify(ty)}`);
+    // #ex-sheet is modal: Space, the arrows, "/", G, R and N do nothing behind it
+    await p.click('#ex-new-inject');
+    const v0 = await p.evaluate(() => window.ZedDebug.viewDay);
+    for (const key of ['Space', 'ArrowLeft', '/', 'g', 'r', 'n']) await p.keyboard.press(key);
+    const sh = await p.evaluate(() => ({ open: !document.getElementById('ex-sheet').hidden, view: window.ZedDebug.viewDay, guide: window.ZedDebug.guideOpen,
+      same: window.ZedDebug.sim === window.__run, focus: document.activeElement && document.activeElement.id }));
+    if (!sh.open || sh.view !== v0 || sh.guide || !sh.same || sh.focus === 'country-search') bad.push(`keys behind #ex-sheet: ${JSON.stringify(sh)}`);
+    await p.keyboard.press('Escape');
+    // the engine-write audit
+    await p.evaluate(() => {
+      const s = window.ZedDebug.sim;
+      window.__calls = [];
+      window.__seq0 = window.ZedDebug.exercise.recordObj.session.turns.reduce((m, t) => Math.max(m, ...t.acts.map((a) => a.seq), 0), 0);
+      for (const m of ['setOverride', 'setParams', 'seedOutbreak', 'step']) { const f = s[m]; s[m] = function (...a) { window.__calls.push(m + JSON.stringify(a)); return f.apply(this, a); }; }
+    });
+    await p.evaluate(() => window.ZedDebug.select('784'));
+    await waitFor(p, () => document.getElementById('cp-name').textContent === 'United Arab Emirates');
+    const prop = await p.evaluate(() => [document.getElementById('cp-air').textContent, document.getElementById('cp-border').textContent]);
+    if (prop.join(' / ') !== 'Propose: ground flights / Propose: seal borders') bad.push(`the panel's orders: ${prop.join(' / ')}`);
+    await p.click('#cp-air');
+    const pre = await p.evaluate(() => [window.ZedDebug.exercise.state.role, document.getElementById('ex-f-kind').value, document.getElementById('ex-f-value').value]);
+    if (pre.join(',') !== 'border,air,closed') bad.push(`#cp-air proposes: ${pre.join(',')}`);
+    await p.click('#ex-f-stage');
+    await p.focus('#cp-border');
+    await p.keyboard.press('Enter');
+    await p.click('#ex-f-stage');
+    await p.focus('#cp-air');
+    await p.keyboard.press('Enter');
+    await p.evaluate(() => { const el = document.getElementById('p-surveillance'); if (el) { el.value = String(+el.max || 8); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } });
+    for (const key of ['r', 'n', 's']) { await p10Blur(p); await p.keyboard.press(key); }
+    await p.click('#ex-commit');
+    await p.click('#ex-commit');
+    await p10Play(p);
+    const au = await p.evaluate(() => {
+      const rec = window.ZedDebug.exercise.recordObj, want = [];
+      for (const t of rec.session.turns) for (const a of t.acts) {
+        if (a.seq <= window.__seq0 || a.effect !== 'engine') continue;
+        if (a.t === 'decision' && (a.kind === 'air' || a.kind === 'border')) want.push('setOverride' + JSON.stringify([a.key, { [a.kind]: a.value }]));
+        else if (a.t === 'decision' && a.kind.startsWith('world.')) want.push('setParams' + JSON.stringify([{ [a.kind.slice(6)]: a.value }]));
+        else want.push('unexpected ' + a.kind);
+      }
+      for (let d = 0; d < 7; d++) want.push('step[1]');
+      return { want, got: window.__calls, same: window.ZedDebug.sim === window.__run };
+    });
+    if (!au.same || au.got.join(' ') !== au.want.join(' ')) bad.push(`engine writes: ${au.got.join(' ')} (expected ${au.want.join(' ')})`);
+    note = `${au.got.length} engine calls, as the record says: ${au.want.slice(0, 2).join(', ')} and 7 days`;
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  check('[p10-guards] U10-6: R, N, S, F, "." and #btn-setup refused with their reason; zed.fog, the run and the URL hash untouched; #odds hidden, no ghost line; typing and #ex-sheet hold the keys; the engine-write audit matches the record',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-10: persistence (D15). A reload right after an inject is issued, before any commit, and a reload after the commit
+// both offer Resume and rebuild the same state (history and desk); a reload during play returns to the boundary; Discard
+// takes two presses; paste-to-resume works; a record from another browser whose sum was altered is refused with the
+// browser note; with localStorage throwing, the blocked note shows.
+async function p10PersistChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p10-persist', { view: VIEW.desktop });
+  const shaDesk = () => p.evaluate(async () => ({ sha: await window.__simSha(window.ZedDebug.sim), desk: document.getElementById('ex-desk').innerText,
+    ph: window.ZedDebug.exercise.state.phase, day: window.ZedDebug.sim.day }));
+  const reloadResume = async (what) => {
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+    await installFogHelpers(p);
+    await p.evaluate(() => window.ZedDebug.pause());
+    const ban = await p.evaluate(() => (document.getElementById('ex-resume').hidden ? null : document.getElementById('ex-resume').querySelector('p').textContent));
+    if (ban !== 'An exercise is saved on this device: Smoke exercise, week 1.') bad.push(`${what}: the banner reads ${JSON.stringify(ban)}`);
+    await p.click('#ex-resume-go');
+    await waitFor(p, () => window.ZedDebug.exercise.state.lock);
+  };
+  try {
+    await installFogHelpers(p);
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p10Start(p, P10_UAE, { injects: [P10_NEWS, { week: 1, kind: 'leak', key: '586' }] });
+    await p.click('#ex-issue-next');
+    const a0 = await shaDesk();
+    await reloadResume('after an inject');
+    const a1 = await shaDesk();
+    const has = await p.evaluate(() => window.ZedDebug.exercise.recordObj.session.turns[0].acts.some((a) => a.t === 'inject' && a.id === 'i1'));
+    if (!has || a1.ph !== 'decide' || a1.sha !== a0.sha || a1.desk !== a0.desk) bad.push(`after an inject: inject kept ${has}, ${a1.ph}, history ${a1.sha === a0.sha}, desk ${a1.desk === a0.desk}`);
+    await p10CommitNone(p);
+    const b0 = await shaDesk();
+    await reloadResume('after the commit');
+    const b1 = await shaDesk();
+    if (b1.ph !== 'ready' || b1.sha !== b0.sha || b1.desk !== b0.desk) bad.push(`after the commit: ${b1.ph}, history ${b1.sha === b0.sha}, desk ${b1.desk === b0.desk}`);
+    await p.click('#ex-play');
+    await sleep(400);
+    const mid = await p.evaluate(() => [window.ZedDebug.exercise.state.phase, window.ZedDebug.sim.day]);
+    await reloadResume('during play');
+    const c1 = await shaDesk();
+    if (mid[0] !== 'play' || c1.ph !== 'ready' || c1.day !== b0.day || c1.sha !== b0.sha) bad.push(`during play (${mid.join(' day ')}): back to ${c1.ph} on day ${c1.day}, history ${c1.sha === b0.sha}`);
+    // the record for the paste and for the altered copy: one played week
+    await p10Play(p);
+    const text = await p.evaluate(() => window.ZedDebug.exercise.record());
+    const forged = await p.evaluate(() => {
+      const rec = window.ZedDebug.exercise.recordObj;
+      rec.meta.browser = 'gecko';
+      rec.session.turns[0].sum = (rec.session.turns[0].sum[0] === 'a' ? 'b' : 'a') + rec.session.turns[0].sum.slice(1);
+      return window.ZExercise.encode(rec);
+    });
+    const d0 = await shaDesk();
+    // Discard: two presses
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+    await installFogHelpers(p);
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p.click('#ex-resume-discard');
+    const dis1 = await p.evaluate(() => [document.getElementById('ex-resume').hidden, document.getElementById('ex-resume-discard').textContent, localStorage.getItem('zed.exercise') != null]);
+    await p.click('#ex-resume-discard');
+    const dis2 = await p.evaluate(() => [document.getElementById('ex-resume').hidden, localStorage.getItem('zed.exercise')]);
+    if (dis1[0] || dis1[1] !== 'Press again to discard' || !dis1[2] || !dis2[0] || dis2[1] !== null) bad.push(`Discard: ${JSON.stringify(dis1)} then ${JSON.stringify(dis2)}`);
+    // paste-to-resume, through the setup drawer's "Open a plan or record"
+    const paste = async (t) => {
+      await p.click('#btn-setup');
+      await waitFor(p, () => !document.getElementById('setup').hidden);
+      await sleep(400);   // the drawer's entrance and its first focus settle
+      await p.click('#ex-open');
+      await p.evaluate((x) => { document.getElementById('ex-paste').value = x; }, t);
+      await p.click('#ex-paste-open');
+      return p.evaluate(() => ({ masked: (document.querySelector('#ex-sheet-body .ex-masked') || {}).textContent || '', box: !!document.getElementById('ex-paste') }));
+    };
+    const m = await paste(text);
+    await p.click('#ex-resume-rec');
+    await waitFor(p, () => window.ZedDebug.exercise.state.lock);
+    const e1 = await shaDesk();
+    if (m.masked !== 'Record pasted: Smoke exercise, week 2' || m.box || e1.ph !== 'decide' || e1.sha !== d0.sha || e1.day !== d0.day) bad.push(`paste-to-resume: "${m.masked}", ${e1.ph} day ${e1.day}, history ${e1.sha === d0.sha}`);
+    await p.click('#ex-leave');
+    await p.click('#ex-leave');
+    await waitFor(p, () => !window.ZedDebug.exercise.state.lock);
+    await p.evaluate(() => window.ZedDebug.pause());
+    await paste(forged);
+    await p.click('#ex-resume-rec');
+    await sleep(300);
+    const f = await p.evaluate(() => ({ lock: window.ZedDebug.exercise.state.lock, msg: document.getElementById('ex-paste-msg').textContent }));
+    if (f.lock || f.msg !== 'This record does not replay on this page (week 1 differs). It was saved in another browser (gecko); resume it there.') bad.push(`the altered record: ${JSON.stringify(f)}`);
+    note = `resumed on day ${a1.day}, ${b1.day} and ${c1.day}; pasted to day ${e1.day}`;
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  const q = await p10Open(ctx, 'p10-persist-blocked', () => {
+    const t = () => { throw new Error('storage blocked'); };
+    Storage.prototype.setItem = t; Storage.prototype.getItem = t; Storage.prototype.removeItem = t;
+  });
+  try {
+    await q.evaluate(() => window.ZedDebug.pause());
+    await p10Start(q, P10_UAE);
+    const s = await q.evaluate(() => [document.getElementById('ex-desk-saved').textContent, document.getElementById('ex-store-note').textContent, window.ZedDebug.exercise.state.store]);
+    const want = 'This browser blocks saving: copy the record at the end of each week.';
+    if (s[0] !== want || s[1] !== want || s[2] !== false) bad.push(`blocked storage: ${JSON.stringify(s)}`);
+  } finally {
+    if (!noErrors(q)) bad.push('blocked: errors' + errNote(q));
+    await q.close();
+  }
+  check('[p10-persist] U10-10: a reload after an inject and after the commit resumes the same state; a reload during play returns to the boundary; Discard takes two presses; paste-to-resume; an altered record from another browser refused with the browser note; blocked storage noted',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-12: non-interference. Opening the planner, rehearsing, finding a scenario and closing leaves a scenario's day-60
+// history and #code-input as on a page that never opened it, and the live run gains no own property; a page built
+// without src/exercise.js hides the entry and fog's toggle still works; after a 2-turn exercise and Leave, a New outbreak
+// from setup is the fresh page's, and every lock is released and every label restored.
+async function p10BuildNoExercise() {
+  const { build, REALISM_FILE } = await import(pathToFileURL(path.join(ROOT, 'build.mjs')).href);
+  const { buildZData } = await import(pathToFileURL(path.join(ROOT, 'tools', 'zdata.mjs')).href);
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-smoke-noex-'));
+  try {
+    await mkdir(path.join(dir, 'src'), { recursive: true });
+    for (const f of ['index.html', 'styles.css', 'sim.js', 'official.js', 'app.js']) await copyFile(path.join(ROOT, 'src', f), path.join(dir, 'src', f));
+    try {
+      await mkdir(path.dirname(path.join(dir, REALISM_FILE)), { recursive: true });
+      await copyFile(path.join(ROOT, REALISM_FILE), path.join(dir, REALISM_FILE));
+    } catch (e) { /* no scores file: the page carries none */ }
+    const zdata = await buildZData({ root: ROOT, quiet: true });
+    await build({ root: dir, outFile: path.join(dir, 'dist', 'index.html'), zdata, quiet: true });
+    return { dir, url: pathToFileURL(path.join(dir, 'dist', 'preview.html')).href };
+  } catch (e) {
+    await rm(dir, { recursive: true, force: true });
+    throw e;
+  }
+}
+async function p10NonInterference(browser) {
+  const bad = [];
+  let note = '';
+  const day60 = (page, code) => page.evaluate(async (c) => ({ sha: await window.__simSha(window.ZedDebug.sim), day: window.ZedDebug.sim.day, code: document.getElementById('code-input').value, hash: decodeURIComponent(location.hash) }), code);
+  const ctxA = await browser.createBrowserContext(), ctxB = await browser.createBrowserContext();
+  let A = null, code = '';
+  try {
+    const a = await openPage(ctxA, 'p10-fresh', { view: VIEW.desktop });
+    try {
+      await installFogHelpers(a);
+      code = await scenarioCode(a, '076', 'lurker', 5);
+      await loadCode(a, code);
+      await a.evaluate(() => window.ZedDebug.runTo(60));
+      A = await day60(a, code);
+      if (!noErrors(a)) bad.push('fresh page: errors' + errNote(a));
+    } finally { await a.close(); }
+    const b = await openPage(ctxB, 'p10-planner-closed', { view: VIEW.desktop });
+    try {
+      await installFogHelpers(b);
+      await b.evaluate(() => window.ZedDebug.pause());
+      const k0 = await b.evaluate(() => ({ keys: Object.keys(window.ZedDebug.sim).join(','), code: document.getElementById('code-input').value }));
+      await b.click('#btn-setup');
+      await waitFor(b, () => !document.getElementById('setup').hidden);
+      const entry = await b.evaluate(() => { const s = document.getElementById('setup-ex'); return !s.hidden && s.previousElementSibling && s.previousElementSibling.id === 'btn-start'; });
+      if (!entry) bad.push('the "Tabletop exercise" block is not after #btn-start');
+      await b.click('#ex-plan');
+      await b.click('input[name="ex-pl-src"][value="code"]');
+      await p10Set(b, '#ex-pl-code', await scenarioCode(b, '356', 'lurker', 3));
+      await b.select('#ex-pl-home', '784');
+      await b.click('#ex-pl-rehearse');
+      await waitFor(b, () => /The exercise runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+      const start = await b.evaluate(() => +(document.getElementById('ex-pl-facts').textContent.match(/runs from day (\d+)/) || [0, -1])[1]);
+      await b.click('#ex-pl-find');
+      await waitFor(b, () => document.getElementById('ex-pl-find').textContent !== 'Stop', null, 3000);
+      if (await b.evaluate(() => document.getElementById('ex-pl-find').textContent === 'Stop')) await b.click('#ex-pl-find');
+      const r = await b.evaluate(() => ({ sheet: window.ZedDebug.exercise.state.sheet, tried: document.getElementById('ex-pl-findst').textContent, found: document.querySelectorAll('#ex-pl-found li').length }));
+      r.start = start;
+      await b.keyboard.press('Escape');
+      const k1 = await b.evaluate(() => ({ keys: Object.keys(window.ZedDebug.sim).join(','), code: document.getElementById('code-input').value, open: !document.getElementById('ex-sheet').hidden, lock: window.ZedDebug.exercise.state.lock }));
+      if (r.sheet !== 'plan' || !(r.start > 0) || !(r.found > 0 || /^(Trying seed|No seed)/.test(r.tried)) || k1.open || k1.lock || k1.keys !== k0.keys || k1.code !== k0.code) bad.push(`the planner: ${JSON.stringify(r)}, ${JSON.stringify(k1)}`);
+      await loadCode(b, code);
+      await b.evaluate(() => window.ZedDebug.runTo(60));
+      const B = await day60(b, code);
+      if (B.sha !== A.sha || B.code !== A.code || B.day !== 60) bad.push(`after the planner: day-60 history ${B.sha === A.sha ? 'same' : 'differs'}, code ${B.code} vs ${A.code}`);
+      if (!noErrors(b)) bad.push('planner page: errors' + errNote(b));
+    } finally { await b.close(); }
+    // a 2-turn exercise, Leave, then a New outbreak from setup
+    const c = await openPage(ctxB, 'p10-after-leave', { view: VIEW.desktop });
+    try {
+      await installFogHelpers(c);
+      await c.evaluate(() => window.ZedDebug.pause());
+      const fog0 = await c.evaluate(() => localStorage.getItem('zed.fog'));
+      await p10Start(c, P10_UAE, { weeks: 2 });
+      await p10CommitNone(c);
+      await p10Play(c);
+      await p10CommitNone(c);
+      await p10Play(c);
+      const ended = await c.evaluate(() => window.ZedDebug.exercise.state.phase);
+      await c.keyboard.press('Escape');
+      await c.click('#ex-leave');
+      await c.click('#ex-leave');
+      await waitFor(c, () => !window.ZedDebug.exercise.state.lock);
+      await c.evaluate(() => window.ZedDebug.pause());
+      const L = await c.evaluate(() => {
+        window.ZedDebug.select('076');
+        const vis = (id) => { const el = document.getElementById(id); return !!el && !el.closest('[hidden]') && el.getClientRects().length > 0; };
+        return { lock: window.ZedDebug.exercise.state.lock, demo: document.body.classList.contains('is-demo'), odds: vis('odds'), resp: vis('response'), start: vis('cp-start'), strain: vis('cp-strain'),
+          setup: document.getElementById('btn-setup').textContent, exp: document.getElementById('btn-setup').getAttribute('aria-expanded'), stamp: document.getElementById('fog-stamp').textContent,
+          tile: document.getElementById('ts-day').textContent, step: vis('btn-step'), stored: localStorage.getItem('zed.fog'), saved: localStorage.getItem('zed.exercise') };
+      });
+      if (ended !== 'reveal' || L.lock || !L.demo || !L.odds || !L.resp || !L.start || !L.strain || L.setup !== 'New outbreak' || L.exp !== 'false' || L.stamp !== 'Official figures' ||
+        !/^Began in /.test(L.tile) || !L.step || L.stored !== fog0 || L.saved !== null) bad.push(`after Leave: ${ended}, ${JSON.stringify(L)}`);
+      await c.evaluate(() => document.getElementById('cp-close').click());
+      await c.click('#btn-setup');
+      await waitFor(c, () => !document.getElementById('setup').hidden);
+      await c.evaluate((x) => { const i = document.getElementById('code-input'); i.value = x; }, code);
+      await c.click('#code-load');
+      await c.click('#btn-start');
+      await waitFor(c, () => !document.body.classList.contains('is-demo') && document.getElementById('setup').hidden);
+      await c.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(60); });
+      const C = await day60(c, code);
+      if (C.sha !== A.sha || C.code !== A.code || C.hash !== '#' + code) bad.push(`New outbreak after Leave: day-60 history ${C.sha === A.sha ? 'same' : 'differs'}, hash ${C.hash}`);
+      const fe = await c.evaluate(() => { window.ZedDebug.setFog(true); const e = window.ZedDebug.fogEvents(window.ZedDebug.sim.day).some((x) => x.type === 'outbreak'); window.ZedDebug.setFog(false); return e; });
+      if (!fe) bad.push('`outbreak` is not visible in fog after Leave');
+      await p10Blur(c);
+      const d0 = await c.evaluate(() => window.ZedDebug.sim.day);
+      await c.keyboard.press('.');
+      const d1 = await c.evaluate(() => window.ZedDebug.sim.day);
+      await c.keyboard.press('f');
+      const fon = await c.evaluate(() => window.ZedDebug.fog.on);
+      await c.keyboard.press('f');
+      await c.keyboard.press('s');
+      const so = await c.evaluate(() => !document.getElementById('setup').hidden);
+      await c.keyboard.press('Escape');
+      await c.evaluate(() => { window.__r = window.ZedDebug.sim; });
+      await p10Blur(c);
+      await c.keyboard.press('n');
+      const nn = await c.evaluate(() => window.ZedDebug.sim !== window.__r);
+      await c.evaluate(() => { window.ZedDebug.pause(); window.__r = window.ZedDebug.sim; });
+      await p10Blur(c);
+      await c.keyboard.press('r');
+      const rr = await c.evaluate(() => window.ZedDebug.sim !== window.__r);
+      if (d1 !== d0 + 1 || !fon || !so || !nn || !rr) bad.push(`keys after Leave: "." ${d0}→${d1}, F ${fon}, S ${so}, N ${nn}, R ${rr}`);
+      note = `day-60 history ${A.sha.slice(0, 12)} on a fresh page, after the planner and after an exercise; code ${A.code}`;
+      if (!noErrors(c)) bad.push('after Leave: errors' + errNote(c));
+    } finally { await c.close(); }
+  } finally {
+    await ctxA.close();
+    await ctxB.close();
+  }
+  // a build without src/exercise.js: the entry hidden, fog's toggle unchanged (U6-1's clicks)
+  const nb = await p10BuildNoExercise();
+  const ctxC = await browser.createBrowserContext();
+  try {
+    const n = await openPage(ctxC, 'p10-no-module', { view: VIEW.desktop, url: nb.url });
+    try {
+      await n.evaluate(() => window.ZedDebug.pause());
+      const s0 = await n.evaluate(() => ({ mod: typeof window.ZExercise, entry: document.getElementById('setup-ex').hidden, avail: window.ZedDebug.exercise.state.avail }));
+      await n.click('#btn-fog');
+      const on = await n.evaluate(() => [window.ZedDebug.fog.active, document.getElementById('btn-fog').getAttribute('aria-pressed')]);
+      await n.click('#btn-fog');
+      const off = await n.evaluate(() => [window.ZedDebug.fog.active, document.getElementById('btn-fog').getAttribute('aria-pressed')]);
+      if (s0.mod !== 'undefined' || !s0.entry || s0.avail || on.join() !== 'true,true' || off.join() !== 'false,false') bad.push(`without the module: ${JSON.stringify(s0)}, fog ${on} then ${off}`);
+      if (!noErrors(n)) bad.push('without the module: errors' + errNote(n));
+    } finally { await n.close(); }
+  } finally {
+    await ctxC.close();
+    await rm(nb.dir, { recursive: true, force: true });
+  }
+  check('[p10-noninterference] U10-12: the planner opened, rehearsed and closed leaves the day-60 history, #code-input and the run as on a fresh page; a page without src/exercise.js hides the entry and keeps fog\'s toggle; after an exercise and Leave every lock is released and every label restored',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// Step 4 (plan §6): U10-1 (the entry and the planner), U10-4 (injects), U10-5 (the ministry's count, going public, shared
+// figures), U10-7 (the leak scan and the visibility rule's parity), U10-8 (the reveal and the report), U10-9 (Copy and
+// Save), U10-11 (layout and access) and U10-13 (strings).
+// The clipboard, replaced: it keeps what is written (window.__clip), or rejects every write.
+const p10Clip = (page, reject) => page.evaluate((rej) => {
+  window.__clip = null;
+  const c = { writeText: (t) => { if (rej) return Promise.reject(new Error('blocked')); window.__clip = t; return Promise.resolve(); } };
+  Object.defineProperty(navigator, 'clipboard', { value: c, configurable: true });
+}, !!reject);
+const p10T = (page, key, p) => page.evaluate((k, q) => window.ZExercise.t(k, q), key, p || null);
+// A field set as a person sets it: its value, then input and change.
+const p10Set = (page, sel, v) => page.evaluate((s, x) => { const el = document.querySelector(s); el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
+// "No change this week" and Play, until the reveal (each turn one week).
+async function p10ToEnd(page) {
+  for (let k = 0; k < 12 && (await p10State(page)).phase !== 'reveal'; k++) { await p10CommitNone(page); await p10Play(page); }
+  return (await p10State(page)).phase === 'reveal';
+}
+// The report on screen once its baseline is computed.
+async function p10Aar(page) {
+  await page.click('#ex-rv-aar');
+  return waitFor(page, () => { const a = window.ZedDebug.exercise.aar(); return !!a && a.base && !a.busy && window.ZedDebug.exercise.state.sheet === 'report'; }, null, 30000);
+}
+// The report built from a replay of a copied record, inside the page (U10-8): the same sections, and the on-demand ones
+// asked for (leave-one-out of a decision, the continuation).
+const p10ReplayAar = (page, text, o) => page.evaluate((t, o) => {
+  const X = window.ZExercise, w = window.ZedDebug.world, A = X.adapter(window.ZSim, window.ZOfficial), d = X.decode(t, { adapter: A, world: w });
+  if (!d.record) return { error: JSON.stringify(d.error) };
+  const rp = X.replay(A, w, d.record), base = X.replay(A, w, d.record, { skip: X.SKIP_BASELINE }), input = { adapter: A, world: w, record: d.record, exercise: rp, baseline: base };
+  if (o.loo != null) input.loo = [{ seq: o.loo, result: X.replay(A, w, d.record, { skip: X.skipOne(o.loo) }) }];
+  if (o.next) { const c = X.continuation(A, rp); while (!c.sim.outcome) A.step(c.sim, c.obs); input.next = c; }
+  return { text: X.aarText(X.aar(input), window.ZedDebug.exercise.fmt()), div: rp.divergence, verify: X.verify(A, w, d.record).ok, summary: !!d.record.session.summary,
+    endSum: !!(d.record.session.end && d.record.session.end.sum) };
+}, text, o || {});
+
+// U10-1: the entry and the planner. The "Tabletop exercise" block after #btn-start (the drawer still opens on
+// #pz-select); a Country cell planned in the form, its automatic start against a hand computation, the rehearsal's
+// facts; a plan whose run ends before its start refused; the warning with denial off; Copy plan; the briefing's cards
+// in order with the statement verbatim (on the planner too); a pasted plan's "Start this plan" straight to the briefing
+// with the paste box masked; the guide's third g-what paragraph, the statement verbatim, and its 9 sections.
+async function p10PlannerChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p10-planner', { view: VIEW.desktop });
+  try {
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p10Clip(p, false);
+    const USE = await p.evaluate(() => window.ZExercise.USE);
+    await p.click('#btn-guide');
+    await sleep(300);
+    const g = await p.evaluate(() => ({ use: (document.querySelector('#guide-body .g-use') || {}).textContent || '', secs: document.querySelectorAll('#guide-body .g-sec').length,
+      inWhat: !!document.querySelector('#g-what .g-use') }));
+    await p.keyboard.press('Escape');
+    if (!g.use.startsWith(USE + ' ') || g.secs !== 9 || !g.inWhat) bad.push(`the guide: ${g.secs} sections, g-use in g-what ${g.inWhat}, starts with the statement ${g.use.startsWith(USE)}`);
+    await p.click('#btn-setup');
+    await waitFor(p, () => !document.getElementById('setup').hidden);
+    await sleep(400);
+    const e = await p.evaluate(() => { const s = document.getElementById('setup-ex');
+      return { after: s.previousElementSibling ? s.previousElementSibling.id : '', focus: document.activeElement ? document.activeElement.id : '',
+        text: [...s.querySelectorAll('h3, p, button')].map((x) => x.textContent).join(' | '), shown: !s.hidden }; });
+    if (!e.shown || e.after !== 'btn-start' || e.focus !== 'pz-select' || e.text !== 'Tabletop exercise | For training and exercises, not forecasting. | Plan an exercise | Open a plan or record')
+      bad.push(`the entry: ${JSON.stringify(e)}`);
+    await p.click('#ex-plan');
+    await waitFor(p, () => window.ZedDebug.exercise.state.sheet === 'plan');
+    const code = await scenarioCode(p, '356', 'lurker', 3);
+    const s0 = await p.evaluate(() => ({ use: (document.querySelector('#ex-sheet-body > .ex-use') || {}).textContent, stamp: document.getElementById('ex-sheet-stamp').textContent,
+      steps: [...document.querySelectorAll('#ex-pl legend')].map((l) => l.textContent).join('|'), ph: window.ZedDebug.exercise.state.phase }));
+    if (s0.use !== USE || s0.stamp !== await p10T(p, 'planner.stamp') || s0.ph !== 'plan' ||
+      s0.steps !== '1. Scenario|2. Cell|3. Teams|4. Timing|5. Injects|6. Disclosure|7. Review') bad.push(`the planner: ${JSON.stringify(Object.assign(s0, { use: s0.use === USE }))}`);
+    await p.click('input[name="ex-pl-src"][value="code"]');
+    await p10Set(p, '#ex-pl-code', code);
+    await p.select('#ex-pl-home', '784');
+    await p10Set(p, '#ex-pl-weeks', '4');
+    await p10Set(p, '#ex-pl-title', 'Planner exercise');
+    await p.click('#ex-pl-rehearse');
+    await waitFor(p, () => /The exercise runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+    // the start rule by hand: max(the first report anywhere, the home's first true infection − 14)
+    const hand = await p.evaluate((c) => {
+      const Z = window.ZSim, w = window.ZedDebug.world, dec = Z.decode(c), i = w.indexOf(dec.patientZero), h = w.indexOf('784');
+      const s = Z.createSim(w, Object.assign({}, Z.DEFAULT_PARAMS, dec.params), dec.seed >>> 0, { history: true });
+      s.seedOutbreak(dec.patientZero, 5, w.split && w.split[i] === 1 ? { region: Number.isInteger(dec.region) ? dec.region : Z.defaultRegion(w, dec.patientZero) } : undefined);
+      const o = window.ZOfficial.observe(s);
+      while (s.day < 400 && !s.outcome) { if (!s.step(1)) break; o.sample(); }
+      let first = -1;
+      for (let d = 0; d <= s.day; d++) if (o.world.reporting[d] > 0) { first = d; break; }
+      const hf = s.state.firstDay[h];
+      return { first, hf, start: hf < 0 ? first : Math.max(first, hf - 14) };
+    }, code);
+    const f1 = await p.evaluate(() => ({ facts: [...document.querySelectorAll('#ex-pl-facts li')].map((x) => x.textContent), lead: document.getElementById('ex-pl-lead').value,
+      sum: document.querySelector('#ex-pl .ex-pl-step:last-of-type p').textContent }));
+    const want = [`The exercise runs from day ${hand.start} to day ${hand.start + 28}.`, `First official report anywhere: day ${hand.first}`,
+      `First true infection in the United Arab Emirates: day ${hand.hf}`];
+    if (want.some((x) => !f1.facts.includes(x)) || f1.lead !== '14' || !f1.sum.startsWith(`Planner exercise: Country cell: the government of the United Arab Emirates, 4 weeks from day ${hand.start}`))
+      bad.push(`the rehearsal: ${JSON.stringify(f1.facts.slice(0, 3))}, lead ${f1.lead}, "${f1.sum}" (by hand ${JSON.stringify(hand)})`);
+    // the warning with denial off (the rehearsal's hooks)
+    await p.evaluate(() => window.ZedDebug.exercise.hooks({ denial: false }));
+    await p.click('#ex-pl-rehearse');
+    await waitFor(p, () => /Denial is off/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+    const w6 = await p.evaluate(() => document.getElementById('ex-pl-facts').innerText);
+    if (!w6.includes('Denial is off in this scenario: going public and a cover-up admission are not available.') || !w6.includes('Not available: denial is off in this scenario.')) bad.push(`denial off: ${w6.slice(0, 200)}`);
+    await p.evaluate(() => window.ZedDebug.exercise.hooks(null));
+    // Copy plan, then Start: the briefing
+    await p.click('#ex-pl-copy');
+    await waitFor(p, () => !!window.__clip, null, 20000);
+    const plan = await p.evaluate(() => window.__clip);
+    if (!plan || !plan.startsWith('ZED-EXERCISE 1\n' + USE + '\n')) bad.push('Copy plan: ' + String(plan).slice(0, 40));
+    await p.click('#ex-pl-start');
+    await waitFor(p, () => window.ZedDebug.exercise.state.sheet === 'brief', null, 20000);
+    const cardsOf = () => p.evaluate(() => ({ ph: window.ZedDebug.exercise.state.phase, day: window.ZedDebug.sim.day,
+      heads: [...document.querySelectorAll('#ex-sheet-body .ex-card h3')].map((x) => x.textContent).join('|'),
+      use: (document.querySelector('#ex-sheet-body .ex-card:first-of-type .ex-use') || {}).textContent, begin: !!document.getElementById('ex-begin') }));
+    const b1 = await cardsOf();
+    if (b1.ph !== 'brief' || b1.day !== hand.start || b1.heads !== 'The exercise|Your cell and roles|How a turn works|Objectives and rules' || b1.use !== USE || !b1.begin)
+      bad.push(`the briefing: ${JSON.stringify(Object.assign(b1, { use: b1.use === USE }))}`);
+    // a pasted plan: masked, then "Start this plan" straight to the briefing
+    await p.keyboard.press('Escape');
+    await p.click('#ex-leave');
+    await p.click('#ex-leave');
+    await waitFor(p, () => !window.ZedDebug.exercise.state.lock);
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p.click('#btn-setup');
+    await waitFor(p, () => !document.getElementById('setup').hidden);
+    await sleep(400);
+    await p.click('#ex-open');
+    await p.evaluate((x) => { document.getElementById('ex-paste').value = x; }, plan);
+    await p.click('#ex-paste-open');
+    const m = await p.evaluate(() => ({ masked: (document.querySelector('#ex-sheet-body .ex-masked') || {}).textContent || '', box: !!document.getElementById('ex-paste'),
+      body: document.getElementById('ex-sheet-body').innerText.includes('ZED-EXERCISE') }));
+    await p.click('#ex-start-plan');
+    await waitFor(p, () => window.ZedDebug.exercise.state.sheet === 'brief', null, 20000);
+    const b2 = await cardsOf();
+    if (m.masked !== 'Plan pasted: Planner exercise, 0 injects' || m.box || m.body || b2.ph !== 'brief' || b2.day !== hand.start || b2.use !== USE) bad.push(`"Start this plan": ${JSON.stringify(m)}, ${b2.ph} day ${b2.day}`);
+    await p.keyboard.press('Escape');
+    // a plan whose run ends before its start is refused: a scenario that ends early, its start chosen after the end
+    const early = await p.evaluate(() => {
+      const Z = window.ZSim, w = window.ZedDebug.world;
+      for (const preset of ['sprinter', 'revenant', 'shambler']) for (let seed = 1; seed <= 6; seed++) {
+        const params = Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS[preset].params), s = Z.createSim(w, params, seed, { history: false });
+        s.seedOutbreak('076', 5, w.split && w.split[w.indexOf('076')] === 1 ? { region: Z.defaultRegion(w, '076') } : undefined);
+        while (!s.outcome && s.day < 600) if (!s.step(1)) break;
+        if (s.outcome && s.outcome.day < 600) return { code: Z.encode({ patientZero: '076', seed, params }), day: s.outcome.day };
+      }
+      return null;
+    });
+    await p.click('#ex-leave');
+    await p.click('#ex-leave');
+    await waitFor(p, () => !window.ZedDebug.exercise.state.lock);
+    await p.evaluate(() => window.ZedDebug.pause());
+    if (!early) bad.push('no scenario ends before day 600');
+    else {
+      await p.click('#btn-setup');
+      await waitFor(p, () => !document.getElementById('setup').hidden);
+      await sleep(400);
+      await p.click('#ex-plan');
+      await p.click('input[name="ex-pl-src"][value="code"]');
+      await p10Set(p, '#ex-pl-code', early.code);
+      await p.click('input[name="ex-pl-rule"][value="chosen"]');
+      await p10Set(p, '#ex-pl-day', String(early.day + 1));
+      await p.click('#ex-pl-start');
+      await waitFor(p, () => !document.getElementById('ex-pl-msg').hidden, null, 20000);
+      const r = await p.evaluate(() => ({ msg: document.getElementById('ex-pl-msg').textContent, lock: window.ZedDebug.exercise.state.lock, sheet: window.ZedDebug.exercise.state.sheet }));
+      if (r.lock || r.sheet !== 'plan' || r.msg !== `The run ends on day ${early.day}, before the exercise would start. Choose another start or scenario.`) bad.push(`a plan ending before its start: ${JSON.stringify(r)}`);
+      await p.keyboard.press('Escape');
+    }
+    note = `start day ${hand.start} (first report ${hand.first}, the home's first infection ${hand.hf}, lead 14)${early ? `; a run ending on day ${early.day} refused` : ''}`;
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  check('[p10-planner] U10-1: the "Tabletop exercise" block after #btn-start; the planner\'s steps, rehearsal facts and automatic start (by hand); a run ending before the start refused; the warning with denial off; Copy plan; the briefing\'s cards with the statement; a pasted plan starts at the briefing, masked; the guide\'s g-use paragraph and 9 sections',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-4: injects. Every kind's room text and effect, issued from opaque labels ("Inject 1 of 9 due"); the audience and a
+// silent inject; a live inject flagged; the cover-up's three branches (an admission, the neutral line, the public
+// refusal); an import never says "Patient zero", and after the reveal the true map (its callout too) says "Seeded by the
+// facilitator".
+const P10_INJ = [
+  { week: 1, kind: 'news', text: 'Hospitals report unusual admissions', audience: 'border', truth: 'true' },
+  { week: 1, kind: 'leak', key: '586' },
+  { week: 1, kind: 'silence', key: '682' },
+  { week: 1, kind: 'order', key: '512', value: 'air:closed' },
+  { week: 1, kind: 'posture', value: 'surveillance:2' },
+  { week: 1, kind: 'coverup', key: '784' },
+  { week: 1, kind: 'coverup', key: '242' },
+  { week: 1, kind: 'coverup', key: '356' },
+  { week: 1, kind: 'news', text: 'A quiet item', announced: false },
+  { week: 2, kind: 'import', key: '242', n: 1000 },
+];
+const p10Items = (page, role) => page.evaluate((r) => {
+  if (r) document.getElementById('ex-tab-' + r).click();
+  return [...document.querySelectorAll('#ex-brief .ex-bf-items li')].map((li) => li.textContent);
+}, role || null);
+const p10Pz = (page) => page.evaluate(() => {
+  const RX = /patient zero/i, out = [];
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+    const el = n.parentElement;
+    if (!el || el.closest('script, style, [hidden]') || !el.getClientRects().length) continue;
+    if (RX.test(n.textContent)) out.push(n.textContent.trim().slice(0, 60));
+  }
+  for (const el of document.querySelectorAll('[title], [aria-label]')) if (!el.closest('[hidden]')) for (const a of ['title', 'aria-label']) if (RX.test(el.getAttribute(a) || '')) out.push(`${a}: ${el.getAttribute(a).slice(0, 60)}`);
+  return out;
+});
+async function p10InjectChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p10-injects', { view: VIEW.desktop });
+  try {
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p10Start(p, P10_UAE, { weeks: 2, injects: P10_INJ });
+    const f0 = await p.evaluate(() => ({ label: document.getElementById('ex-inj-label').textContent, next: document.getElementById('ex-issue-next').disabled,
+      all: document.getElementById('ex-issue-all').disabled, text: document.getElementById('ex-fac').innerText }));
+    const secret = ['Pakistan', 'Saudi', 'Oman', 'Fiji', 'India', 'Hospitals report', 'A quiet item', 'Leaked', 'Cover-up', 'Silence', 'Imported', 'posture'];
+    const shown = secret.filter((x) => f0.text.includes(x));
+    if (f0.label !== 'Inject 1 of 9 due' || f0.next || f0.all || shown.length) bad.push(`the panel before issuing: "${f0.label}", disabled ${f0.next}/${f0.all}, shows ${shown.join(', ')}`);
+    await p.click('#ex-issue-all');
+    const a = await p.evaluate(() => {
+      const D = window.ZedDebug, s = D.sim, acts = D.exercise.recordObj.session.turns[0].acts, by = (id) => acts.find((x) => x.id === id) || {};
+      return { n: acts.length, adm: by('i6').out.branch, neu: by('i7').out.branch, ann: [by('i8').out.branch, by('i8').out.applied], order: by('i4').out.applied,
+        oman: (s.overrides.get('512') || {}).air, surv: s.params.surveillance, fac: document.getElementById('ex-fac-note').textContent,
+        feed: ['Video of attacks in the United Arab Emirates spreads online; the government admits its outbreak', 'Surveillance raised to ×2'].map((x) => document.getElementById('feed').innerText.includes(x)),
+        label: document.getElementById('ex-inj-label').textContent };
+    });
+    if (a.n !== 9 || a.adm !== 'admitted' || a.neu !== 'neutral' || a.ann.join() !== 'announced,false' || !a.order || a.oman !== 'closed' || a.surv !== 2 ||
+      a.fac !== 'India has already announced' || a.feed.includes(false) || a.label !== 'No injects due') bad.push(`issued: ${JSON.stringify(a)}`);
+    const health = await p10Items(p, 'health'), border = await p10Items(p, 'border');
+    const lk = await p.evaluate(() => { const o = window.ZedDebug.exercise.recordObj.session.turns[0].acts.find((x) => x.id === 'i2').out; return o; });
+    const fmt = (x) => p.evaluate((v) => window.ZedDebug.exercise.fmt().count(v), x);
+    const leak = lk.src === 'own' ? `A leaked ministry report from Pakistan puts active cases at ${await fmt(lk.fig)} as of day ${lk.asOf}`
+      : lk.fig > 0 ? `Aid workers in Pakistan estimate about ${await fmt(lk.fig)} people infected` : 'Aid workers in Pakistan see no sign of infection';
+    const hw = [leak, 'Reports of hidden attacks in Fiji; the government denies them'];
+    if (hw.some((x) => !health.includes(x)) || health.some((x) => /Hospitals report|A quiet item/.test(x)) || !health.some((x) => /^Saudi Arabia (has|last)/.test(x)))
+      bad.push(`the ministry's items: ${JSON.stringify(health)}`);
+    if (!border.includes('Hospitals report unusual admissions') || border.includes('A quiet item')) bad.push(`the border authority's items: ${JSON.stringify(border)}`);
+    // a live inject; its "Facilitator details" disclosure shows its marker, which turns when it opens (R-P, fix round 2)
+    await p.click('#ex-new-inject');
+    const mk = await p.evaluate(() => {
+      const d = document.querySelector('#ex-sheet details.ex-details'), m = () => { const c = getComputedStyle(d.querySelector('summary')); return c.display === 'list-item' ? c.listStyleType : ''; };
+      const shut = m();
+      d.open = true;
+      const open = m();
+      d.open = false;
+      return { shut, open };
+    });
+    if (!mk.shut || !mk.open || mk.shut === mk.open || mk.shut === 'none') bad.push(`the details marker, closed and open: ${JSON.stringify(mk)}`);
+    await p.type('#ex-i-text', 'Live news item');
+    await p.click('#ex-i-issue');
+    const lv = await p.evaluate(() => { const acts = window.ZedDebug.exercise.recordObj.session.turns[0].acts, x = acts[acts.length - 1]; return { live: x.live, kind: x.kind, text: x.text, sheet: window.ZedDebug.exercise.state.sheet }; });
+    const lvItems = await p10Items(p, 'health');
+    if (!lv.live || lv.kind !== 'news' || lv.text !== 'Live news item' || lv.sheet !== '' || !lvItems.includes('Live news item')) bad.push(`the live inject: ${JSON.stringify(lv)}`);
+    await p10CommitNone(p);
+    await p10Play(p);
+    await p.click('#ex-issue-next');
+    const im = await p.evaluate(() => {
+      const D = window.ZedDebug, acts = D.exercise.recordObj.session.turns[1].acts, x = acts.find((y) => y.id === 'i10') || { out: {} };
+      return { applied: x.out.applied, day: D.sim.day, ev: D.sim.events.some((e) => e.type === 'outbreak' && e.key === '242' && e.day === D.sim.day), headline: document.getElementById('headline').textContent };
+    });
+    const imItems = await p10Items(p, 'health');
+    const pz = await p10Pz(p);
+    if (!im.applied || !im.ev || !imItems.includes('Unconfirmed reports of infected travellers arriving in Fiji') || pz.length || /patient zero/i.test(im.headline)) bad.push(`the import: ${JSON.stringify(im)}, "Patient zero" in ${pz.slice(0, 2).join(' | ')}`);
+    if (!await p10ToEnd(p)) bad.push('the exercise did not end');
+    await p.click('#ex-rv-map');
+    const tm = await p.evaluate(() => ({ sheet: window.ZedDebug.exercise.state.sheet, map: window.ZedDebug.fog.trueMap }));
+    await p.click('#ex-again');
+    const tm2 = await p.evaluate(() => ({ sheet: window.ZedDebug.exercise.state.sheet, label: document.getElementById('ex-rv-map').textContent }));
+    await p.keyboard.press('Escape');
+    if (tm.sheet || !tm.map || tm2.sheet !== 'reveal' || tm2.label !== 'Hide the true map') bad.push(`"Show the true map": ${JSON.stringify(tm)}, reopened ${JSON.stringify(tm2)}`);
+    // the feed, the headline, the story markers and the map's callout on the true map: Fiji's arrivals are the
+    // facilitator's, never "Patient zero" (the headline is Fiji's import, so the callout points at Fiji; R-F, fix round 1)
+    const tf = await p.evaluate(() => {
+      const co = document.getElementById('callout'), ls = [document.getElementById('feed').innerText, document.getElementById('headline').textContent].join('\n').split('\n')
+        .concat([...document.querySelectorAll('.story-marker')].map((b) => b.getAttribute('aria-label') || ''), co.textContent);
+      return { pz: ls.filter((l) => /patient zero/i.test(l) && /Fiji/.test(l)), seeded: ls.filter((l) => /Seeded by the facilitator on day \d+: 1000 people bitten in Fiji/.test(l)).length,
+        callout: co.hidden ? null : co.textContent };
+    });
+    if (tf.pz.length || !tf.seeded || tf.callout !== `Seeded by the facilitator on day ${im.day}: Fiji`) bad.push(`the true map's dispatches: ${JSON.stringify(tf)}`);
+    await p.evaluate(() => window.ZedDebug.select('242'));
+    await waitFor(p, () => document.getElementById('cp-name').textContent === 'Fiji');
+    const og = await p.evaluate(() => document.getElementById('cp-origin').textContent);
+    if (og !== `Seeded by the facilitator on day ${im.day}`) bad.push(`Fiji's origin on the true map: "${og}"`);
+    // the country panel's route: one from Fiji's import is headed as the facilitator's seeding, one from India as patient
+    // zero's; Leave restores the heading (R-F, fix round 2)
+    const from = await p.evaluate(() => {
+      const w = window.ZedDebug.world, src = window.ZedDebug.sim.state.source, o = {};
+      for (let i = 0; i < src.length; i++) { let k = i; for (let g = 0; src[k] >= 0 && g < src.length; g++) k = src[k]; const r = w.countries[k].key; if (k !== i && !o[r]) o[r] = w.countries[i].key; }
+      return [o['242'], o['356']];
+    });
+    const heads = [];
+    for (const key of from) {
+      await p.evaluate((k) => window.ZedDebug.select(k), key);
+      await sleep(150);
+      heads.push(await p.evaluate(() => (document.getElementById('cp-route-box').hidden ? null : document.getElementById('cp-route-title').textContent)));
+    }
+    await p.click('#ex-leave');
+    await p.click('#ex-leave');
+    await waitFor(p, () => !window.ZedDebug.exercise.state.lock);
+    heads.push(await p.evaluate(() => document.getElementById('cp-route-title').textContent));
+    if (heads.join('|') !== "Route from the facilitator's seeding|Route from patient zero|Route from patient zero") bad.push(`the route headings from ${from.join(', ')}, then after Leave: ${JSON.stringify(heads)}`);
+    note = `9 scheduled and 1 live inject in week 1; Fiji seeded on day ${im.day}; "${og}"; ${tf.seeded} dispatches or markers say so; routes from ${from.join(' and ')}`;
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  check('[p10-injects] U10-4: every inject kind\'s room text and effect from opaque labels; audience, silent and live; the cover-up\'s admission, neutral line and public refusal; an import never says "Patient zero" and the true map, its feed and its markers say "Seeded by the facilitator"',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-5: the ministry's own count ("Not public") equals _knAct and _knAsOf; "Go public now" offered while the home
+// denies and refused once it has announced, publishing the home's first report that day; "Share your figures" answered
+// by rule at the next boundary (a country that announced shares its count; one that did not has no cases to report).
+async function p10MinistryChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p10-ministry', { view: VIEW.desktop });
+  try {
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p10Start(p, P10_UAE, { weeks: 3 });
+    const own = await p.evaluate(() => {
+      const D = window.ZedDebug, s = D.sim, i = D.world.indexOf('784'), f = D.exercise.fmt(), X = window.ZExercise;
+      // the count is the row's figure, at the desk's 20 px (plan §3.16), and its as-of day the note (R-P, fix round 1)
+      const want = s._knPub[i] >= 0 ? [f.count(Math.round(s._knAct[i])), X.t('bf.ownAsOf', { day: s._knAsOf[i], pub: s._knPub[i] })] : [X.t('bf.ownNone'), ''];
+      const sec = document.querySelector('#ex-brief .ex-bf-own'), v = sec ? sec.querySelector('dd .ex-v') : null, n = sec ? sec.querySelector('dd .ex-bf-note') : null;
+      return { want: want.join(' / '), got: v ? v.textContent + ' / ' + (n ? n.textContent : '') : null, px: v ? parseFloat(getComputedStyle(v).fontSize) : 0,
+        chip: sec ? (sec.querySelector('.ex-chip--private') || {}).textContent : null, pub: s._knPub[i] };
+    });
+    if (own.got !== own.want || own.px < 20 || own.chip !== 'Not public' || !(own.pub >= 0)) bad.push(`the ministry's count: ${JSON.stringify(own)}`);
+    await p.select('#ex-f-kind', 'public');
+    const g1 = await p.evaluate(() => [document.getElementById('ex-f-stage').disabled, document.getElementById('ex-f-why').hidden]);
+    await p.type('#ex-f-reason', 'We know');
+    await p.click('#ex-f-stage');
+    await p.click('#ex-tab-foreign');
+    await p.select('#ex-f-kind', 'req.share');
+    await p.select('#ex-f-key', '356');
+    await p.type('#ex-f-reason', 'Compare');
+    await p.click('#ex-f-stage');
+    await p.select('#ex-f-kind', 'req.share');
+    await p.select('#ex-f-key', '242');
+    await p.type('#ex-f-reason', 'Ask');
+    await p.click('#ex-f-stage');
+    await p.click('#ex-commit');
+    const pb = await p.evaluate(() => { const D = window.ZedDebug, b = D.sim.day, i = D.world.indexOf('784'); return { b, pub: D.obs.view(b).pub[i], ph: D.exercise.state.phase }; });
+    if (g1[0] || !g1[1] || pb.ph !== 'ready' || pb.pub !== pb.b) bad.push(`going public: offered ${!g1[0]}, published ${pb.pub} on day ${pb.b}`);
+    await p10Play(p);
+    const sh = await p.evaluate(() => {
+      const D = window.ZedDebug, s = D.sim, b = s.day, f = D.exercise.fmt(), X = window.ZExercise, acts = D.exercise.recordObj.session.turns[1].acts;
+      const want = (key) => { const i = D.world.indexOf(key), a = s.state.announceDay[i], N = f.nameStart(key);
+        if (!(a >= 0 && a <= b)) return X.t('answer.share.no', { Country: N });
+        const n = s._knPub[i] >= 0 ? Math.round(s._knAct[i]) : Math.round(D.obs.view(b).active[i]), d = s._knPub[i] >= 0 ? s._knAsOf[i] : D.obs.view(b).asOf[i];
+        return X.t('answer.share.yes', { Country: N, n: f.count(n), day: d }); };
+      return { first: acts.slice(0, 2).map((x) => x.t + ':' + x.key).join(','), want: [want('356'), want('242')] };
+    });
+    const items = await p10Items(p, 'foreign');
+    if (sh.first !== 'rule:356,rule:242' || sh.want.some((x) => !items.includes(x))) bad.push(`shared figures: ${sh.first}, ${JSON.stringify(sh.want)} in ${JSON.stringify(items)}`);
+    await p.click('#ex-tab-health');
+    await p.select('#ex-f-kind', 'public');
+    const g2 = await p.evaluate(() => [document.getElementById('ex-f-stage').disabled, document.getElementById('ex-f-why').textContent]);
+    if (!g2[0] || g2[1] !== 'Your government has already announced.') bad.push(`"Go public now" after announcing: ${g2.join(', ')}`);
+    note = `the ministry's count "${own.got}"; public on day ${pb.b}; ${sh.want.join(' / ')}`;
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  check('[p10-ministry] U10-5: the ministry\'s own count ("Not public") equals _knAct and _knAsOf; "Go public now" only while denying, publishing the first report that day; "Share your figures" answered by rule at the next boundary',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-7: the leak scan (leakScan, with the desk, the facilitator panel, a country panel and a tooltip open) on a Lurker
+// exercise while the home denies and after 3 turns; no "Patient zero", "Began in" or strain name before disclosure (the
+// name scan skips hidden elements); no unplayed inject's content on the facilitator panel; with the clipboard
+// rejecting, Copy the record shows no record before its second press; Truth now takes two presses and is stamped. The
+// parity part: at every boundary the visibility rule the briefs and the report read (ZExercise.visibleEvents, through
+// adapter.pub) lists the page's fogEvents(), texts included, and the desk's news list is the week's part of it.
+const p10Names = (page, strain) => page.evaluate((st) => {
+  const RX = new RegExp(`patient zero|began in|\\b${st}\\b`, 'i'), out = [];
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+    const el = n.parentElement;
+    if (!el || el.closest('script, style, [hidden]') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+    if (RX.test(n.textContent)) out.push(n.textContent.trim().slice(0, 60));
+  }
+  for (const el of document.querySelectorAll('[title], [aria-label]')) if (!el.closest('[hidden]')) for (const a of ['title', 'aria-label']) if (RX.test(el.getAttribute(a) || '')) out.push(`${a}: ${el.getAttribute(a).slice(0, 60)}`);
+  return out;
+}, strain);
+const p10Parity = (page) => page.evaluate(() => {
+  const D = window.ZedDebug, X = window.ZExercise, s = D.sim, b = s.day, rec = D.exercise.recordObj, A = X.adapter(window.ZSim, window.ZOfficial);
+  const pub = A.pub(s, D.obs, null, { cell: rec.plan.cell, since: -1, fmt: D.exercise.fmt() });
+  const mod = pub.news.map((x) => `${x.day}|${x.type}|${x.key || ''}|${x.text}`), page = D.fogEvents(b).map((e) => `${e.day}|${e.type}|${e.key || ''}|${e.text}`);
+  const turns = rec.session.turns, since = turns.length > 1 ? turns[turns.length - 2].day : b - 7;
+  const week = D.fogEvents(b).filter((e) => e.day > since).map((e) => `D${e.day} ${e.text}`);
+  const desk = [...document.querySelectorAll('#ex-brief .ex-bf-news li')].map((li) => li.textContent);
+  const same = mod.length === page.length && mod.every((x, k) => x === page[k]);
+  return { b, n: page.length, same, first: same ? null : [mod.find((x, k) => x !== page[k]), page.find((x, k) => x !== mod[k])],
+    desk: week.length ? desk.length === week.length && desk.every((x, k) => x === week[k]) : desk.length === 1 && desk[0] === X.t('bf.noNews') };
+});
+// D23, patient zero's country (key, named name) on the official map: every region its reports show reached either came
+// in with its first report (no dispatch of its own, and the same stamp as the rest of that batch) or has exactly one
+// "first cases reported" dispatch; the seeded region is in that first batch, its row and its dot's tooltip with no
+// day 0 (round 2: the regional dispatches and an early start named it). → {bad, stamp, tip, n}
+async function p10OriginRegions(page, key, name) {
+  await page.evaluate((k) => window.ZedDebug.select(k), key);
+  await waitFor(page, (nm) => document.getElementById('cp-name').textContent === nm, name);
+  await sleep(300);
+  const o = await page.evaluate((k) => {
+    const D = window.ZedDebug, w = D.world, s = D.sim, i = w.indexOf(k), c = D.obs.reports(k).asOf[0], pz = w.rFirst[i] + D.runRegion;
+    const ev = D.fogEvents().filter((e) => e.key === k && e.type === 'regionReached'), out = { bad: [], first: [], later: 0, pz, stamp: null };
+    for (const li of document.querySelectorAll('#cp-regions-list li[data-r]')) {
+      const r = +li.getAttribute('data-r'), ch = [...li.querySelectorAll('.chip')].find((x) => /^Reached/.test(x.textContent));
+      if (!ch) continue;
+      const st = ch.querySelector('.chip-day').textContent, n = ev.filter((e) => e.region === r).length, first = s.rFirstDay[r] <= c;
+      if (first) { out.first.push(st); if (n) out.bad.push(`region ${r} of the first report has ${n} dispatches`); } else { out.later++; if (n !== 1) out.bad.push(`region ${r} has ${n} dispatches`); }
+      if (r === pz) { out.stamp = st; if (!first) out.bad.push('the seeded region is not in the first report'); }
+    }
+    if (new Set(out.first).size !== 1 || !/^(by|before) D\d+$/.test(out.first[0])) out.bad.push(`the first report's stamps: ${out.first.join(', ')}`);
+    return out;
+  }, key);
+  const dot = await page.evaluate((r) => window.ZedDebug.regionDots().find((x) => x.r === r) || null, o.pz);
+  let tip = '';
+  if (dot) {
+    await page.mouse.move(dot.x, dot.y);
+    await waitFor(page, () => !document.getElementById('tooltip').hidden, null, 1500);
+    tip = (await page.evaluate(() => document.getElementById('tooltip').innerText)).replace(/\s+/g, ' ');
+    await page.mouse.move(5, 5);
+  }
+  await page.evaluate(() => { const c = document.getElementById('cp-close'); if (!document.getElementById('country').hidden) c.click(); });
+  if (o.stamp == null || !dot || /\bday 0\b/.test(tip) || !tip.includes(`reached ${o.stamp.replace(' D', ' day ')}`)) o.bad.push(`the seeded region: row "${o.stamp}", tooltip "${tip.slice(0, 100)}"${dot ? '' : ' (no dot)'}`);
+  return { bad: o.bad.map((x) => `${name}: ${x}`), stamp: o.stamp, tip, n: `${o.first.length} + ${o.later}` };
+}
+async function p10LeakChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p10-leak', { view: VIEW.desktop });
+  try {
+    await installFogHelpers(p);
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p10Start(p, P10_UAE, { weeks: 4, injects: P10_INJ.filter((x) => !(x.kind === 'coverup' && x.key === '784')).map((x) => Object.assign({}, x, { week: x.week + 1 })) });
+    const strain = await p.evaluate(() => window.ZSim.PRESETS.lurker.label);
+    const fac = await p.evaluate(() => document.getElementById('ex-fac').innerText);
+    const shown = ['Pakistan', 'Saudi', 'Oman', 'Fiji', 'Hospitals report', 'A quiet item'].filter((x) => fac.includes(x));
+    if (shown.length) bad.push(`the panel shows unplayed injects: ${shown.join(', ')}`);
+    const scans = [];
+    for (let k = 1; k <= 4; k++) {
+      const par = await p10Parity(p);
+      if (!par.same || !par.desk) bad.push(`parity on day ${par.b}: rule ${par.same} (${JSON.stringify(par.first)}), desk ${par.desk}`);
+      if (k === 1 || k === 4) {
+        const den = await p.evaluate(() => { const s = window.ZedDebug.sim, i = window.ZedDebug.world.indexOf('784'); return !(s.state.announceDay[i] >= 0 && s.state.announceDay[i] <= s.day); });
+        const r = await leakScan(p, await p.evaluate(() => window.ZedDebug.sim.day));
+        const nm = await p10Names(p, strain);
+        scans.push(`day ${r.day}: ${r.truth} true-only figures${k === 1 ? `, the home ${den ? 'silent' : 'announced'}` : ''}`);
+        if (r.leaks.length || nm.length || r.guide || (k === 1 && !den)) bad.push(`day ${r.day}: leaks ${r.leaks.slice(0, 3).join(', ')}; names ${nm.slice(0, 3).join(' | ')}${k === 1 && !den ? '; the home had announced' : ''}`);
+      }
+      if (k === 4) {
+        // patient zero's region (Delhi and the Northwest, reached on day 0): its Regions row and its dot's tooltip carry
+        // no "D0" or "reached day 0"; every stamp before week 1 reads "before day 98" alike; no region stands out by its
+        // dispatches
+        const og = await p10OriginRegions(p, '356', 'India');
+        bad.push(...og.bad);
+        if (og.stamp !== 'before D98') bad.push(`patient zero's region: "${og.stamp}"`);
+        scans.push(`India's regions ${og.n} (first report + later), the seeded one "${og.stamp}"`);
+      }
+      if (k < 4) {
+        await p.click('#ex-issue-all');
+        await p10CommitNone(p);
+        await p10Play(p);
+      }
+    }
+    // Copy with the clipboard rejecting: nothing on screen before the second press
+    await p10Clip(p, true);
+    await p.click('#ex-copy');
+    await sleep(200);
+    const c1 = await p.evaluate(() => ({ label: document.getElementById('ex-copy').textContent, sheet: window.ZedDebug.exercise.state.sheet, text: document.body.innerText.includes('ZED-EXERCISE') }));
+    await p.click('#ex-copy');
+    await sleep(200);
+    const c2 = await p.evaluate(() => ({ sheet: window.ZedDebug.exercise.state.sheet, stamp: document.getElementById('ex-sheet-stamp').textContent, rec: (document.getElementById('ex-rt') || {}).value || '' }));
+    if (c1.sheet || c1.text || c1.label !== 'Show the record on this screen' || c2.sheet !== 'recordtext' || c2.stamp !== 'Facilitator only' || !c2.rec.startsWith('ZED-EXERCISE 1')) bad.push(`Copy: ${JSON.stringify(c1)} then ${JSON.stringify(Object.assign(c2, { rec: c2.rec.slice(0, 14) }))}`);
+    await p.keyboard.press('Escape');
+    await p.click('#ex-truth');
+    const t1 = await p.evaluate(() => [window.ZedDebug.exercise.state.sheet, document.getElementById('ex-truth').textContent]);
+    await p.click('#ex-truth');
+    const t2 = await p.evaluate(() => [window.ZedDebug.exercise.state.sheet, document.getElementById('ex-sheet-stamp').textContent, document.getElementById('fog-stamp').textContent]);
+    if (t1[0] || t1[1] !== 'Show the truth on this screen' || t2.join('|') !== 'truth|Facilitator view: shows the true state|Facilitator view') bad.push(`Truth now: ${t1.join(', ')} then ${t2.join(', ')}`);
+    await p.keyboard.press('Escape');
+    note = scans.join('; ');
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  // an early start (chosen day 0 or 3; Lurker from India, seed 3, an International cell, played to day 49 or 52, after
+  // India's first report on day 42): the regions that report brought in read alike, the seeded one included
+  for (const day of [0, 3]) {
+    const e = await openPage(ctx, `p10-leak-early-${day}`, { view: VIEW.desktop, reduced: true });
+    try {
+      await e.evaluate(() => window.ZedDebug.pause());
+      await p10Start(e, { preset: 'lurker', pz: '356', seed: 3, day }, { weeks: 8 });
+      for (const w of [4, 3]) { await p10CommitNone(e); await p10Play(e, w); }
+      const og = await p10OriginRegions(e, '356', 'India');
+      bad.push(...og.bad.map((x) => `start ${day}: ${x}`));
+      note += `; start ${day}: India's regions ${og.n}, the seeded one "${og.stamp}"`;
+    } finally {
+      if (!noErrors(e)) bad.push(`start ${day}: errors` + errNote(e));
+      await e.close();
+    }
+  }
+  // the parity part, texts included, where detections come off zombie flights (a Sprinter from Brazil, seed 1, an
+  // International cell from day 20): "… as zombies walk off a flight from São Paulo (GRU)"
+  const q = await openPage(ctx, 'p10-leak-flight', { view: VIEW.desktop });
+  try {
+    await q.evaluate(() => window.ZedDebug.pause());
+    await p10Start(q, { preset: 'sprinter', pz: '076', seed: 1, day: 20 });
+    let flights = 0;
+    for (let k = 1; k <= 3; k++) {
+      const par = await p10Parity(q);
+      flights = await q.evaluate(() => window.ZedDebug.fogEvents().filter((e) => / walk off a flight from /.test(e.text)).length);
+      if (!par.same || !par.desk) bad.push(`the flight case's parity on day ${par.b}: rule ${par.same} (${JSON.stringify(par.first)}), desk ${par.desk}`);
+      if (k < 3) { await p10CommitNone(q); await p10Play(q); }
+    }
+    if (!flights) bad.push('the flight case shows no detection off a flight');
+    note += `; ${flights} detections off flights, the briefs' texts equal at 3 boundaries`;
+  } finally {
+    if (!noErrors(q)) bad.push('flight case: errors' + errNote(q));
+    await q.close();
+  }
+  check('[p10-leak] U10-7: the leak scan finds no true-only figure, origin or strain name while the home denies and after 3 turns; no unplayed inject on the panel; Copy needs a second press; Truth now takes two and is stamped; the briefs\' visibility rule equals the page\'s fogEvents at every boundary',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-8: the reveal and the report. The reveal's figures are obs.reveal()'s on the end day; the report's text equals
+// ZExercise.aarText built from a replay of the copied record in the page (its fixed sections, then with a leave-one-out
+// and the continuation); the end sum and the summary verify; the baseline shown; a second cell's record compared and
+// "verified here", one with an altered summary "not verifiable", one without a summary or from another plan refused;
+// hostile record text inert.
+async function p10ReportChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const plan = { weeks: 2, injects: [{ week: 1, kind: 'leak', key: '586' }, { week: 2, kind: 'coverup', key: '356' }] };
+  const other = await openPage(ctx, 'p10-report-b', { view: VIEW.desktop });
+  let rec2 = '', open2 = '', plan3 = '';
+  try {
+    await other.evaluate(() => window.ZedDebug.pause());
+    await p10Start(other, P10_UAE, plan);
+    await other.click('#ex-issue-all');
+    open2 = await other.evaluate(() => window.ZedDebug.exercise.record());
+    if (!await p10ToEnd(other)) bad.push('the second cell did not end');
+    rec2 = await other.evaluate(() => window.ZedDebug.exercise.record());
+    await other.keyboard.press('Escape');
+    await other.click('#ex-leave');
+    await other.click('#ex-leave');
+    await p10Start(other, P10_UAE, { weeks: 3 });
+    plan3 = await other.evaluate(() => window.ZedDebug.exercise.record());
+  } finally {
+    if (!noErrors(other)) bad.push('the second cell: errors' + errNote(other));
+    await other.close();
+  }
+  const p = await openPage(ctx, 'p10-report', { view: VIEW.desktop });
+  try {
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p10Start(p, P10_UAE, plan);
+    await p.click('#ex-issue-all');
+    await p.evaluate(() => { const X = window.ZedDebug.exercise; X.stage({ role: 'border', kind: 'air', value: 'closed', reason: 'Close the airports' }); X.stage({ role: 'health', kind: 'public' }); });
+    await p.click('#ex-commit');
+    await p.click('#ex-commit');
+    await p10Play(p);
+    await p.click('#ex-issue-all');
+    await p10CommitNone(p);
+    await p10Play(p);
+    const rv = await p.evaluate(() => {
+      const D = window.ZedDebug, r = D.obs.reveal(), f = D.exercise.fmt(), X = window.ZExercise, c = (x) => f.count(Math.round(x));
+      return { ph: D.exercise.state.phase, sheet: D.exercise.state.sheet, want: [X.t('rv.cases', { rep: c(r.world.cases[0]), tru: c(r.world.cases[1]) }), X.t('rv.dead', { rep: c(r.world.deaths[0]), tru: c(r.world.deaths[1]) })],
+        got: [...document.querySelectorAll('#ex-sheet-body li')].map((x) => x.textContent), day: r.day, end: D.sim.day };
+    });
+    if (rv.ph !== 'reveal' || rv.sheet !== 'reveal' || rv.day !== rv.end || rv.want.some((x) => !rv.got.includes(x))) bad.push(`the reveal: ${JSON.stringify({ ph: rv.ph, want: rv.want, got: rv.got.slice(0, 3) })}`);
+    if (!await p10Aar(p)) bad.push('the report did not open');
+    const text = await p.evaluate(() => window.ZedDebug.exercise.record());
+    const live0 = await p.evaluate(() => window.ZedDebug.exercise.aar());
+    const r0 = await p10ReplayAar(p, text);
+    if (r0.error || r0.div || r0.text !== live0.text || !r0.verify || !r0.summary || !r0.endSum || !/\nThe baseline\n/.test(live0.text) || !live0.text.includes('With the same injects and none of your decisions'))
+      bad.push(`the report against its replay: ${JSON.stringify({ err: r0.error, div: r0.div, same: r0.text === live0.text, verify: r0.verify, summary: r0.summary, endSum: r0.endSum })}`);
+    // leave-one-out and the continuation, on demand
+    const seq = await p.evaluate(() => +document.querySelector('[data-loo]').getAttribute('data-loo'));
+    await p.click(`[data-loo="${seq}"]`);
+    await waitFor(p, () => { const a = window.ZedDebug.exercise.aar(); return a.loo.length === 1 && !a.busy; }, null, 30000);
+    await sleep(100);
+    const lf = await p.evaluate(() => { const a = document.activeElement; return { tag: a ? a.tagName : '', sec: !!(a && a.closest('.ex-aar-decisions')), text: a ? a.textContent : '' }; });
+    if (lf.tag !== 'P' || !lf.sec || !/^In this run, without this order/.test(lf.text)) bad.push(`the focus after leave-one-out: ${JSON.stringify(lf).slice(0, 160)}`);
+    await p.click('#ex-aar-next');
+    await waitFor(p, () => { const a = window.ZedDebug.exercise.aar(); return a.next && !a.busy; }, null, 60000);
+    const live1 = await p.evaluate(() => window.ZedDebug.exercise.aar());
+    const r1 = await p10ReplayAar(p, text, { loo: seq, next: true });
+    if (r1.text !== live1.text || !/In this run, without this order, the United Arab Emirates would have had [\d.,KMB]+ victims by day \d+ instead of [\d.,KMB]+\. Decisions interact; this is one run, not a forecast\./.test(live1.text) ||
+      !live1.text.includes('The simulation\'s own story, not a forecast.')) bad.push(`leave-one-out and the continuation: same as the replay's ${r1.text === live1.text}`);
+    // comparison: a second cell's record verified, an altered summary not verifiable, refusals, hostile text
+    const forged = await p.evaluate((t) => {
+      const X = window.ZExercise, d = X.decode(t).record, h = X.decode(t).record;
+      d.session.summary.end.world.victims += 1;
+      h.plan.title = 'Cell <img src=x onerror="window.__pwned=1"></script><script>window.__pwned=2</script>';
+      return [X.encode(d), X.encode(h)];
+    }, rec2);
+    await p.click('#ex-aar-cmp');
+    const add = async (t) => { await p.evaluate((x) => { document.getElementById('ex-paste').value = x; }, t); await p.click('#ex-cmp-add'); return p.evaluate(() => document.getElementById('ex-paste-msg').hidden ? '' : document.getElementById('ex-paste-msg').textContent); };
+    const msgs = [await add(open2), await add(plan3), await add(rec2), await add(forged[0]), await add(forged[1])];
+    const imgs = await p.evaluate(() => document.querySelectorAll('#ex-sheet-body img, #ex-sheet-body script').length);
+    await p.click('#ex-cmp-go');
+    await waitFor(p, () => { const a = window.ZedDebug.exercise.aar(); return a && a.cmp && !a.busy && window.ZedDebug.exercise.state.sheet === 'report'; }, null, 60000);
+    const cm = await p.evaluate(() => ({ text: window.ZedDebug.exercise.aar().text, imgs: document.querySelectorAll('#ex-sheet-body img, #ex-sheet-body script').length, pw: window.__pwned }));
+    const sec = cm.text.slice(cm.text.indexOf('Comparison with other teams'));
+    const cells = sec.split('\nCell ').slice(1).map((x) => x.split('\n').slice(0, 3).join(' / '));
+    if (msgs.join('|') !== 'This team\'s exercise has not ended yet.|This record is from another plan.|||' || imgs || cm.imgs || cm.pw !== undefined || cells.length !== 3 ||
+      !/verified here/.test(cells[0]) || !/not verifiable in this browser/.test(cells[1]) || /another browser/.test(cells[1]) || !cells[2].includes('<img src=x onerror="window.__pwned=1">'))
+      bad.push(`comparison: ${JSON.stringify({ msgs, imgs, cmImgs: cm.imgs, pw: cm.pw, cells })}`);
+    // every sheet opens at its top: at a projector's 1024 × 480, the report scrolled down and closed, then the reveal
+    await p.setViewport({ width: 1024, height: 480, deviceScaleFactor: 1 });
+    await p.evaluate(() => { document.getElementById('ex-sheet').scrollTop = 1200; });
+    const st0 = await p.evaluate(() => document.getElementById('ex-sheet').scrollTop);
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => window.ZedDebug.exercise.sheet('reveal'));
+    const st1 = await p.evaluate(() => { const el = document.getElementById('ex-sheet'); return { top: el.scrollTop, room: el.scrollHeight - el.clientHeight }; });
+    await p.keyboard.press('Escape');
+    await p.setViewport(VIEW.desktop);
+    if (!(st0 > 0) || st1.top !== 0 || st1.room < 100) bad.push(`the reveal opened at ${st1.top} (of ${st1.room}) after the report at ${st0}`);
+    note = `the report (${live0.text.length} characters) equals its replay's, with leave-one-out of #${seq} and the continuation; 3 cells compared`;
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  check('[p10-report] U10-8: the reveal is obs.reveal()\'s; the report equals the replayed record\'s (fixed sections, then with leave-one-out and the continuation); the end sum and summary verify; the baseline shown; comparison verified, not verifiable and refused; hostile record text inert',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-9: Copy and Save. With the clipboard rejecting, Copy selects its text box (the record before the reveal only in
+// the stamped sheet after a second press; after it, the report and the record at once); on a top-level page Save writes
+// the report and the record (the files' bytes checked through CDP); in a sandboxed frame without allow-downloads, as in
+// the artifact viewer, Save is hidden and the note says to use Copy. The download folder and the frame's wrapper live in
+// a temporary directory outside the repository.
+async function p10SaveChecks(ctx, browser) {
+  const bad = [];
+  let note = '';
+  const { readdir, writeFile } = await import('node:fs/promises');
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-smoke-save-'));
+  try {
+    const p = await openPage(ctx, 'p10-save', { view: VIEW.desktop });
+    try {
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p10Start(p, P10_UAE, { weeks: 1 });
+      await p10Clip(p, true);
+      await p.click('#ex-copy');
+      await sleep(200);
+      const pre = await p.evaluate(() => [window.ZedDebug.exercise.state.sheet, !!document.getElementById('ex-rt')]);
+      await p.click('#ex-copy');
+      await sleep(200);
+      const sel = await p.evaluate(() => { const ta = document.getElementById('ex-rt'); return { sheet: window.ZedDebug.exercise.state.sheet, focus: document.activeElement === ta, all: !!ta && ta.selectionEnd - ta.selectionStart === ta.value.length && ta.value.length > 0 }; });
+      if (pre[0] || pre[1] || sel.sheet !== 'recordtext' || !sel.focus || !sel.all) bad.push(`Copy before the reveal: ${JSON.stringify(pre)} then ${JSON.stringify(sel)}`);
+      await p.keyboard.press('Escape');
+      if (!await p10ToEnd(p) || !await p10Aar(p)) bad.push('the report did not open');
+      for (const id of ['ex-aar-copy', 'ex-aar-rec']) {
+        await p.click('#' + id);
+        await sleep(200);
+        const c = await p.evaluate(() => { const ta = document.getElementById('ex-aar-rt'); return { shown: !ta.hidden, focus: document.activeElement === ta, all: ta.selectionEnd - ta.selectionStart === ta.value.length, head: ta.value.slice(0, 20) }; });
+        const want = id === 'ex-aar-copy' ? 'After-action report:' : 'ZED-EXERCISE 1\nZed A';
+        if (!c.shown || !c.focus || !c.all || c.head !== want) bad.push(`${id} after the reveal: ${JSON.stringify(c)}`);
+      }
+      const cdp = await p.target().createCDPSession();
+      await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir, browserContextId: ctx.id });
+      const ph = await p.evaluate(() => window.ZExercise.planHash(window.ZedDebug.exercise.recordObj));
+      await p.click('#ex-aar-save');
+      await p.click('#ex-aar-saverec');
+      const files = [`zed-atlas-report-${ph}.html`, `zed-atlas-record-${ph}.txt`];
+      let got = [];
+      for (let k = 0; k < 50; k++) { got = await readdir(dir); if (files.every((f) => got.includes(f))) break; await sleep(200); }
+      const html = await readFile(path.join(dir, files[0]), 'utf8').catch(() => '');
+      const recTxt = await readFile(path.join(dir, files[1]), 'utf8').catch(() => '');
+      const w = await p.evaluate((t) => {
+        const X = window.ZExercise, rep = window.ZedDebug.exercise, now = rep.record(), d = X.decode(t);
+        const check = (s) => (s.match(/\nCHECK [0-9a-f]{8}\n/) || [''])[0];
+        return { ok: !!d.record, same: check(t) === check(now) && check(t) !== '' };
+      }, recTxt);
+      const title = await p.evaluate(() => window.ZedDebug.exercise.aar().text.split('\n')[0]);
+      if (!html.startsWith('<!doctype html>') || /<script|\b(src|href)=/i.test(html) || !html.includes('<title>' + title + '</title>') || !html.includes('class="ex-aar"') || !w.ok || !w.same)
+        bad.push(`Save: ${got.join(', ')}; report ${html.length} bytes, record decodes ${w.ok}, same check ${w.same}`);
+      note = `${files.join(' and ')} saved (${html.length} and ${recTxt.length} bytes)`;
+      await cdp.detach();
+    } finally {
+      if (!noErrors(p)) bad.push('errors' + errNote(p));
+      await p.close();
+    }
+    // the framed page: a local wrapper, sandboxed without allow-downloads
+    const wrap = path.join(dir, 'frame.html');
+    await writeFile(wrap, `<!doctype html><meta charset="utf-8"><iframe id="f" sandbox="allow-scripts allow-same-origin" src="${opt.url}" style="width:1400px;height:900px;border:0"></iframe>`);
+    const q = await ctx.newPage();
+    const qlog = { errors: [], failed: [] };
+    q.on('pageerror', (e) => qlog.errors.push(`pageerror: ${e.message}`));
+    q._label = 'p10-save-frame';
+    q._log = qlog;
+    try {
+      await q.setViewport({ width: 1440, height: 960 });
+      await q.goto(pathToFileURL(wrap).href, { waitUntil: 'load', timeout: 60000 });
+      const fh = await q.$('#f');
+      const fr = await fh.contentFrame();
+      await fr.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+      await fr.evaluate(() => window.ZedDebug.pause());
+      const st = await fr.evaluate((o) => {
+        const Z = window.ZSim, P = Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS[o.preset].params), params = {};
+        for (const m of Z.PARAM_META) params[m.key] = P[m.key];
+        const X = window.ZedDebug.exercise, r = X.start({ title: 'Framed', scenario: { pz: o.pz, seed: o.seed, params }, cell: { kind: 'country', home: o.home }, start: { rule: 'chosen', day: o.day }, weeks: 1, injects: [] });
+        X.begin(); X.stage({ role: 'health', kind: 'none', reason: 'r' }); X.commit(); X.play(1);
+        return r;
+      }, P10_UAE);
+      await fr.waitForFunction(() => window.ZedDebug.exercise.state.phase === 'reveal', { timeout: 30000 });
+      await fr.click('#ex-rv-aar');
+      await fr.waitForFunction(() => window.ZedDebug.exercise.state.sheet === 'report', { timeout: 10000 });
+      const fm = await fr.evaluate(() => ({ top: window.self === window.top, save: !!document.getElementById('ex-aar-save') || !!document.getElementById('ex-aar-saverec'),
+        note: [...document.querySelectorAll('#ex-sheet-body .ex-note')].map((x) => x.textContent) }));
+      if (!st.ok || fm.top || fm.save || !fm.note.includes('Saving files is blocked in this viewer. Use Copy, then paste into a document.')) bad.push(`framed: ${JSON.stringify(fm)}`);
+    } finally {
+      if (qlog.errors.length) bad.push('framed: errors' + errNote(q));
+      await q.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  check('[p10-save] U10-9: Copy falls back to selecting its text box (before the reveal only after the second press, stamped); Save writes the report and the record on a top-level page; in a sandboxed frame Save is hidden and the note says to use Copy',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-11: layout and access. 1440, 1280, 1024, 390 and 320 px in both themes: no horizontal page scroll, with the desk
+// and with the briefing open; 44 px targets on phones. A keyboard-only turn (the "Go to the desk" link, the tabs, a
+// decision, Commit, #ex-play, never tabbing backwards); a two-press control stays armed past 10 s until Esc; at 1024 px a
+// boundary scrolls the desk into view; #ex-status speaks; the phone's docked transport steps aside while a reason has
+// focus; printing shows only the open sheet. Fix round 1: the brief's figures at 20 px, Enter in a form's field never
+// stages or issues, and the halt cover works by keyboard alone.
+// Fix round 2 (R-P): at 320 px the teams have names near LIMITS.name (60).
+const P10_LONG = { kind: 'country', home: '784', teams: [{ name: 'Ministry of Health and Prevention Emergency Operations Unit' },
+  { name: 'General Civil Aviation Authority and Federal Border Command' }, { name: 'Ministry of Foreign Affairs and International Cooperation' }] };
+async function p10LayoutChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const sizes = [[1440, 1000], [1280, 800], [1024, 800], [390, 844], [320, 640]];
+  for (const [wd, ht] of sizes) for (const dark of [false, true]) {
+    const phone = wd < 700, view = phone ? { width: wd, height: ht, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { width: wd, height: ht, deviceScaleFactor: 1 };
+    const p = await openPage(ctx, `p10-layout-${wd}${dark ? '-dark' : ''}`, { view, dark });
+    try {
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p10Start(p, P10_UAE, wd === 320 ? { cell: P10_LONG } : null);
+      const m = await p.evaluate((ph) => {
+        const sw = () => document.documentElement.scrollWidth, iw = window.innerWidth, small = [];
+        if (ph) for (const el of document.querySelectorAll('#ex-desk button, #ex-desk select, #ex-desk .ex-chk, #ex-fac button, #ex-fac select')) {
+          const r = el.getBoundingClientRect();
+          if (r.width && r.height && !el.closest('[hidden]') && r.height < 43.5) small.push(`${el.id || el.textContent.trim().slice(0, 16)} ${Math.round(r.height)}`);
+        }
+        // the brief's figures (the ministry's own count and the changes included): each a row's value at 20 px (18 on
+        // phones), never inside a label (plan §3.16; R-P, fix round 1)
+        const figs = [...document.querySelectorAll('#ex-brief dl > div')].filter((r) => r.getClientRects().length).flatMap((r) => {
+          const v = r.querySelector('.ex-v'), dt = r.querySelector('dt').textContent, px = v ? parseFloat(getComputedStyle(v).fontSize) : 0;
+          return (/\d/.test(dt.replace(/\bday \d+/g, '')) ? [dt] : []).concat(v && /\d/.test(v.textContent) && px < (ph ? 18 : 20) ? [`${v.textContent} ${px}px`] : []);
+        });
+        return { desk: sw() <= iw, iw, sw: sw(), small, figs };
+      }, phone);
+      // the role tabs: all in view where they wrap (700 px and up); End selects Log, and ArrowRight from the first the
+      // second, each focused and in view everywhere, its focus ring too where the strip scrolls (fix round 2)
+      const tabs = () => p.evaluate(() => {
+        const strip = document.querySelector('#ex-desk .ex-tabs'), sr = strip.getBoundingClientRect(), sel = strip.querySelector('[aria-selected="true"]'), cs = getComputedStyle(sel);
+        const ring = getComputedStyle(strip).overflowX === 'visible' || document.activeElement !== sel ? 0 : Math.max(0, parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset) || 0);
+        const shown = [...strip.querySelectorAll('[role="tab"]')].map((b) => { const r = b.getBoundingClientRect(), o = b === sel ? ring : 0; return r.left - o >= sr.left - 1 && r.right + o <= sr.right + 1 && r.top - o >= sr.top - 1 && r.bottom + o <= sr.bottom + 1; });
+        return { shown, id: sel.id, focus: document.activeElement === sel, selShown: shown[[...strip.querySelectorAll('[role="tab"]')].indexOf(sel)] };
+      });
+      const tabsAll = (await tabs()).shown;
+      await p.focus('#ex-tab-health');
+      await p.keyboard.press('End');
+      const tabsEnd = await tabs();
+      await p.keyboard.press('Home');
+      await p.keyboard.press('ArrowRight');
+      const tabsNext = await tabs();
+      await p.keyboard.press('Home');
+      if ((!phone && tabsAll.some((x) => !x)) || tabsEnd.id !== 'ex-tab-log' || !tabsEnd.focus || !tabsEnd.selShown || tabsNext.id !== 'ex-tab-border' || !tabsNext.focus || !tabsNext.selShown)
+        bad.push(`${wd}${dark ? ' dark' : ''}: the role tabs ${JSON.stringify({ tabsAll, tabsEnd, tabsNext })}`);
+      // phones: no keyboard stop from the role tabs to Leave, nor the wrap back to Leave from the page's top, is under
+      // the docked transport (WCAG 2.4.11; fix round 2)
+      if (phone && !dark) {
+        const stop = () => p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => {
+          const a = document.activeElement, tr = document.getElementById('transport'), r = a.getBoundingClientRect(), t = tr.getBoundingClientRect();
+          const on = document.body.classList.contains('transport-docked') && getComputedStyle(tr).display !== 'none';
+          ok({ id: a.id || a.getAttribute('data-ex') || a.textContent.trim().slice(0, 16), hid: on && r.bottom > t.top + 0.5 && r.top < t.bottom - 0.5 });
+        }))));
+        const under = [];
+        let u = { id: '' };
+        for (let n = 0; n < 80 && u.id !== 'ex-leave'; n++) { await p.keyboard.press('Tab'); u = await stop(); if (u.hid) under.push(u.id); }
+        await p.keyboard.press('Tab');
+        await p.keyboard.press('Tab');
+        await stop();
+        await p.keyboard.down('Shift');
+        await p.keyboard.press('Tab');
+        await p.keyboard.up('Shift');
+        const w = await stop();
+        if (u.id !== 'ex-leave' || w.hid || under.length) bad.push(`${wd}: focused under the docked transport: ${under.join(', ')}${w.hid ? ', ' + w.id + ' (the wrap)' : ''}${u.id !== 'ex-leave' ? ' (Leave not reached)' : ''}`);
+        // Reopen rebuilds the desk on the role in use: its tab is brought into the strip
+        await p.evaluate(() => document.getElementById('ex-tab-foreign').click());
+        await p10CommitNone(p);
+        await p.evaluate(() => document.getElementById('ex-reopen').click());
+        await waitFor(p, () => window.ZedDebug.exercise.state.phase === 'decide');
+        const ro = await tabs();
+        if (ro.id !== 'ex-tab-foreign' || !ro.selShown) bad.push(`${wd}: the tabs after Reopen ${JSON.stringify(ro)}`);
+      }
+      await p.evaluate(() => window.ZedDebug.exercise.sheet('brief'));
+      await sleep(150);
+      const s = await p.evaluate(() => ({ sheet: document.documentElement.scrollWidth <= window.innerWidth, open: window.ZedDebug.exercise.state.sheet }));
+      if (!m.desk || !s.sheet || s.open !== 'brief' || m.small.length || m.figs.length) bad.push(`${wd}${dark ? ' dark' : ''}: scrollWidth ${m.sw} at ${m.iw}, briefing ${s.sheet}, small ${m.small.slice(0, 3).join(', ')}, figures ${m.figs.slice(0, 3).join(', ')}`);
+      // the projector's layout (850–1090 px): every heading on the desk, its Log's weeks included, and on the panel is
+      // 16 px or more (plan §3.16; fix round 2)
+      if (wd === 1024 && !dark) {
+        await p.keyboard.press('Escape');
+        await p10CommitNone(p);
+        await p.click('#ex-tab-log');
+        const hs = await p.evaluate(() => [...document.querySelectorAll('#ex-desk :is(h2, h3, h4), #ex-fac :is(h2, h3, h4)')].filter((h) => h.getClientRects().length)
+          .map((h) => [h.textContent.trim().slice(0, 16), parseFloat(getComputedStyle(h).fontSize)]));
+        const small = hs.filter((h) => h[1] < 16);
+        if (small.length || !hs.some((h) => /^Week 1/.test(h[0]))) bad.push(`1024: headings under 16 px: ${JSON.stringify(small)}`);
+      }
+    } finally {
+      if (!noErrors(p)) bad.push(`${wd}: errors` + errNote(p));
+      await p.close();
+    }
+  }
+  // a keyboard-only turn, a two-press control armed past 10 s, #ex-status, printing; the facilitator's acts by keyboard
+  // (week 2: two injects due and a request waiting)
+  const k = await openPage(ctx, 'p10-keyboard', { view: VIEW.desktop });
+  try {
+    await k.evaluate(() => window.ZedDebug.pause());
+    await p10Start(k, P10_UAE, { injects: [{ week: 2, kind: 'news', text: 'A first item' }, { week: 2, kind: 'news', text: 'A second item' }] });
+    await k.evaluate(() => window.ZedDebug.exercise.stage({ role: 'foreign', kind: 'req.close', key: '682', value: 'border', reason: 'A neighbour' }));
+    await k.evaluate(() => window.scrollTo(0, 0));
+    await k.focus('#btn-guide');   // the masthead's first tool: from here on only Tab, forwards
+    const tabTo = async (pred, max) => { for (let n = 0; n < max; n++) { await k.keyboard.press('Tab'); if (await k.evaluate(pred)) return n + 1; } return -1; };
+    const t1 = await tabTo(() => document.activeElement && document.activeElement.id === 'ex-skip', 20);
+    await k.keyboard.press('Enter');
+    const f1 = await k.evaluate(() => document.activeElement && document.activeElement.id);
+    const t2 = await tabTo(() => document.activeElement && document.activeElement.getAttribute('role') === 'tab', 4);
+    await k.keyboard.press('ArrowRight');
+    const f2 = await k.evaluate(() => [document.activeElement.id, document.activeElement.getAttribute('aria-selected')].join(':'));
+    const t3 = await tabTo(() => document.activeElement && document.activeElement.id === 'ex-f-stage', 30);
+    await k.keyboard.press('Enter');
+    const st = await k.evaluate(() => window.ZedDebug.exercise.state.staged);
+    const t4 = await tabTo(() => document.activeElement && document.activeElement.id === 'ex-commit', 30);
+    await k.keyboard.press('Enter');
+    await k.keyboard.press('Enter');
+    await sleep(200);
+    const c = await k.evaluate(() => ({ ph: window.ZedDebug.exercise.state.phase, focus: document.activeElement && document.activeElement.id, said: document.getElementById('ex-status').textContent }));
+    await k.keyboard.press('Enter');
+    const pf = await k.evaluate(() => document.activeElement && document.activeElement.id);
+    const played = await waitFor(k, () => window.ZedDebug.exercise.state.phase === 'decide' && window.ZedDebug.exercise.state.week === 2, null, 30000);
+    const bf = await k.evaluate(() => document.activeElement && document.activeElement.id);
+    if (t1 < 0 || f1 !== 'ex-desk-title' || t2 < 0 || f2 !== 'ex-tab-border:true' || t3 < 0 || st !== 2 || t4 < 0 || c.ph !== 'ready' || c.focus !== 'ex-play' ||
+      c.said !== 'Decisions committed for week 1.' || !played || pf !== 'btn-play' || bf !== 'ex-desk-title') bad.push(`the keyboard turn: ${JSON.stringify({ t1, f1, t2, f2, t3, st, t4, c, played, pf, bf })}`);
+    // the focus after each act: an Issue in the run sheet moves on to the next; the last due inject issued from the
+    // panel leaves it on the inject label; an answered request (the last) on the Requests heading; never on the body
+    const at = () => k.evaluate(() => { const a = document.activeElement; return a ? a.id || a.getAttribute('data-issue') || a.getAttribute('data-ex') || a.tagName : ''; });
+    await k.focus('#ex-fac-title');
+    const t5 = await tabTo(() => document.activeElement && document.activeElement.id === 'ex-runsheet', 40);
+    await k.keyboard.press('Enter');
+    await k.keyboard.press('Enter');
+    const t6 = await tabTo(() => document.activeElement && document.activeElement.hasAttribute('data-issue'), 40);
+    await k.keyboard.press('Enter');
+    const g1 = { at: await at(), sheet: (await p10State(k)).sheet };
+    await k.keyboard.press('Escape');
+    await k.focus('#ex-fac-title');
+    const t7 = await tabTo(() => document.activeElement && document.activeElement.id === 'ex-issue-next', 10);
+    await k.keyboard.press('Enter');
+    const g2 = await at();
+    const t8 = await tabTo(() => document.activeElement && document.activeElement.getAttribute('data-ex') === 'agree', 10);
+    await k.keyboard.press('Enter');
+    const g3 = await at();
+    const acts = await k.evaluate(() => window.ZedDebug.exercise.recordObj.session.turns[1].acts.map((a) => a.t).join(','));
+    if (t5 < 0 || t6 < 0 || g1.at !== 'i2' || g1.sheet !== 'runsheet' || t7 < 0 || g2 !== 'ex-inj-label' || t8 < 0 || g3 !== 'ex-req-h' || acts !== 'inject,inject,answer')
+      bad.push(`the facilitator's keys: ${JSON.stringify({ t5, t6, g1, t7, g2, t8, g3, acts })}`);
+    await k.focus('#ex-end');
+    await k.keyboard.press('Enter');
+    const a0 = await k.evaluate(() => document.getElementById('ex-end').textContent);
+    await sleep(10500);
+    const a1 = await k.evaluate(() => [document.getElementById('ex-end').textContent, window.ZedDebug.exercise.state.phase]);
+    await k.keyboard.press('Escape');
+    const a2 = await k.evaluate(() => document.getElementById('ex-end').textContent);
+    if (a0 !== 'Press again to end the exercise' || a1[0] !== a0 || a1[1] !== 'decide' || a2 !== 'End now') bad.push(`a two-press control: "${a0}", after 10.5 s "${a1.join(', ')}", after Esc "${a2}"`);
+    // printing: only the open sheet
+    await k.click('#ex-runsheet');
+    await k.click('#ex-runsheet');
+    await k.emulateMediaType('print');
+    const pr = await k.evaluate(() => {
+      const shown = [...document.body.children].filter((el) => el.id !== 'ex-sheet' && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0).map((el) => el.id || el.tagName);
+      const sheet = document.getElementById('ex-sheet'), btns = [...sheet.querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).length;
+      return { shown, sheet: sheet.getClientRects().length > 0 && getComputedStyle(sheet).position === 'static', btns };
+    });
+    await k.emulateMediaType(null);
+    if (pr.shown.length || !pr.sheet || pr.btns) bad.push(`print: ${JSON.stringify(pr)}`);
+    await k.keyboard.press('Escape');
+    note = `Tab ${t1}, ${t2}, ${t3}, ${t4} presses forward only; the facilitator's focus ${g1.at}, ${g2}, ${g3}`;
+  } finally {
+    if (!noErrors(k)) bad.push('keyboard: errors' + errNote(k));
+    await k.close();
+  }
+  // 1024 px: "Issue all" keeps the focus (on the inject label); a boundary scrolls the desk into view
+  const t = await openPage(ctx, 'p10-tablet', { view: VIEW.tablet });
+  try {
+    await t.evaluate(() => window.ZedDebug.pause());
+    await p10Start(t, P10_UAE, { injects: [P10_NEWS] });
+    await t.focus('#ex-issue-all');
+    await t.keyboard.press('Enter');
+    const ia = await t.evaluate(() => document.activeElement && document.activeElement.id);
+    if (ia !== 'ex-inj-label') bad.push(`1024 px: "Issue all" left the focus on "${ia}"`);
+    await p10CommitNone(t);
+    await p10Play(t);
+    await sleep(900);
+    const d = await t.evaluate(() => { const r = document.getElementById('ex-desk').getBoundingClientRect(); return { top: Math.round(r.top), h: window.innerHeight }; });
+    if (!(d.top >= -2 && d.top < d.h / 2)) bad.push(`1024 px: the desk's top at ${d.top} of ${d.h} after the boundary`);
+    // week 2: Enter in a field (Chrome's implicit submission) stages or issues nothing, while Stage is enabled; only the
+    // Stage and Issue buttons act, as the keyboard turn above does with Enter on Stage (R-P, fix round 1)
+    await t.click('#ex-tab-health');
+    await t.select('#ex-f-kind', 'none');
+    const on = await t.evaluate(() => !document.getElementById('ex-f-stage').disabled);
+    for (const sel of ['#ex-f-kind', '#ex-f-conf', '#ex-desk .ex-chips input']) { await t.focus(sel); await t.keyboard.press('Enter'); }
+    await t.click('#ex-new-inject');
+    await t.type('#ex-i-text', 'An item');
+    await t.focus('#ex-i-kind');
+    await t.keyboard.press('Enter');
+    await sleep(100);
+    const en = Object.assign(await p10State(t), { acts: await t.evaluate(() => window.ZedDebug.exercise.recordObj.session.turns[1].acts.length) });
+    await t.keyboard.press('Escape');
+    if (!on || en.staged || en.acts || en.sheet !== 'inject' || (await p10State(t)).sheet) bad.push(`1024 px: Enter in a field staged ${en.staged} and issued ${en.acts} (Stage enabled ${on}), the sheet "${en.sheet}"`);
+  } finally {
+    if (!noErrors(t)) bad.push('tablet: errors' + errNote(t));
+    await t.close();
+  }
+  // 1366 × 768: "Propose: seal borders" in a country panel below the desk brings the desk's reason field into view and
+  // says so in #ex-status (round 2)
+  const q = await openPage(ctx, 'p10-propose', { view: { width: 1366, height: 768, deviceScaleFactor: 1 } });
+  try {
+    await q.evaluate(() => window.ZedDebug.pause());
+    await p10Start(q, P10_UAE);
+    await q.evaluate(() => window.ZedDebug.select('682'));
+    await waitFor(q, () => document.getElementById('cp-name').textContent === 'Saudi Arabia');
+    await q.focus('#cp-border');
+    const y0 = await q.evaluate(() => Math.round(window.scrollY));
+    await q.keyboard.press('Enter');
+    await sleep(1200);
+    const pr = await q.evaluate(() => {
+      const a = document.activeElement, r = a.getBoundingClientRect();
+      return { id: a.id, top: Math.round(r.top), bottom: Math.round(r.bottom), h: window.innerHeight, role: window.ZedDebug.exercise.state.role,
+        kind: document.getElementById('ex-f-kind').value, said: document.getElementById('ex-status').textContent };
+    });
+    if (pr.id !== 'ex-f-reason' || pr.top < 0 || pr.bottom > pr.h || pr.role !== 'foreign' || pr.kind !== 'req.close' || pr.said !== 'Proposal prefilled for Foreign affairs.')
+      bad.push(`1366 px, a proposal from the panel (scrolled to ${y0}): ${JSON.stringify(pr)}`);
+  } finally {
+    if (!noErrors(q)) bad.push('1366 px: errors' + errNote(q));
+    await q.close();
+  }
+  // a phone: the docked transport steps aside while a reason has focus
+  const f = await openPage(ctx, 'p10-phone-dock', { view: VIEW.phone });
+  try {
+    await f.evaluate(() => window.ZedDebug.pause());
+    await p10Start(f, P10_UAE);
+    await f.evaluate(() => { document.getElementById('ex-f-reason').scrollIntoView({ block: 'center' }); });
+    await sleep(400);
+    await f.focus('#ex-f-reason');
+    await sleep(200);
+    const dk = await f.evaluate(() => ({ typing: document.body.classList.contains('ex-typing'), docked: document.body.classList.contains('transport-docked'), tr: getComputedStyle(document.getElementById('transport')).display }));
+    await f.evaluate(() => document.activeElement.blur());
+    await sleep(100);
+    const dk2 = await f.evaluate(() => ({ typing: document.body.classList.contains('ex-typing'), tr: getComputedStyle(document.getElementById('transport')).display }));
+    if (!dk.typing || !dk.docked || dk.tr !== 'none' || dk2.typing || dk2.tr === 'none') bad.push(`the phone's dock: ${JSON.stringify(dk)} then ${JSON.stringify(dk2)}`);
+  } finally {
+    if (!noErrors(f)) bad.push('phone: errors' + errNote(f));
+    await f.close();
+  }
+  // the halt cover by keyboard alone (plan §3.17): the observer fails during a turn; Enter on "Copy the record" copies
+  // it, Tab reaches Leave and Space on it leaves (R-F, fix round 1); its two console errors are the expected ones
+  const h = await p10Open(ctx, 'p10-halt', () => {
+    let real;
+    window.__failAfter = 1e9;
+    Object.defineProperty(window, 'ZOfficial', { configurable: true, get() { return real; }, set(v) {
+      real = Object.assign({}, v, { observe(sim) {
+        return new Proxy(v.observe(sim), { get(t, k) {
+          if (k === 'sample') return function () { if (t.sim.day > window.__failAfter) throw new Error('injected observer fault (U10-11)'); return t.sample(); };
+          const x = Reflect.get(t, k, t);
+          return typeof x === 'function' ? x.bind(t) : x;
+        } });
+      } });
+    } });
+  });
+  try {
+    await h.evaluate(() => window.ZedDebug.pause());
+    await p10Start(h, P10_UAE);
+    await p10Clip(h, false);
+    await h.evaluate(() => { window.__failAfter = window.ZedDebug.sim.day; });
+    await p10CommitNone(h);
+    await h.click('#ex-play');
+    const halted = await waitFor(h, () => window.ZedDebug.exercise.state.halted, null, 30000);
+    const at = () => h.evaluate(() => document.activeElement && document.activeElement.id);
+    const h0 = await at();
+    await h.keyboard.press('Enter');
+    const said = await waitFor(h, () => document.getElementById('ex-status').textContent === 'Copied.', null, 3000);
+    const clip = await h.evaluate(() => (window.__clip || '').length);
+    await h.keyboard.press('Tab');
+    const h1 = await at();
+    await h.keyboard.press('Space');
+    await sleep(300);
+    const h2 = await h.evaluate(() => ({ lock: window.ZedDebug.exercise.state.lock, cover: !document.getElementById('ex-halt').hidden, focus: document.activeElement && document.activeElement.id }));
+    const errs = h._log.errors;
+    if (!halted || h0 !== 'ex-halt-copy' || !said || clip < 100 || h1 !== 'ex-halt-leave' || h2.lock || h2.cover || h2.focus !== 'btn-play' || errs.length !== 2 ||
+      !/official figures failed/.test(errs[0]) || !/the exercise cannot continue/.test(errs[1])) bad.push(`the halt cover by keyboard: ${JSON.stringify({ halted, h0, said, clip, h1, h2, errs: errs.length })}`);
+  } finally {
+    await h.close();
+  }
+  check('[p10-layout] U10-11: no horizontal scroll at 1440, 1280, 1024, 390 and 320 px in both themes, 44 px phone targets; a keyboard-only turn, the facilitator\'s injects and answers keeping the focus; a two-press control armed past 10 s until Esc; a boundary scrolls the desk in at 1024 px; a proposal brings its reason into view at 1366 px; #ex-status; the phone dock steps aside; printing shows only the open sheet',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U10-13: strings. In the pseudo locale every exercise text on the desk, the facilitator panel and the sheets (the
+// briefing, a new inject, the run sheet, the reveal and the report) is bracketed, except formatter output and engine
+// texts (marked data-ex-fmt, or the countries' names, numbers, the plan's own words and the engine's labels); and the
+// U4-7 wording scan passes with the desk and the report open.
+const p10Unbracketed = (page, roots, extra) => page.evaluate((roots, extra) => {
+  const D = window.ZedDebug, w = D.world, f = D.exercise.fmt(), Z = window.ZSim, rec = D.exercise.recordObj;
+  const ok = new Set(extra.concat([window.ZExercise.USE]));
+  for (const c of w.countries) { ok.add(c.name); ok.add(f.name(c.key)); ok.add(f.nameStart(c.key)); }
+  for (const id of Object.keys(Z.PRESETS)) ok.add(Z.PRESETS[id].label);
+  for (const m of Z.PARAM_META) { ok.add(m.label); if (m.labels) for (const k of Object.keys(m.labels)) ok.add(m.labels[k]); }
+  if (rec) { ok.add(rec.plan.title); for (const t of rec.plan.cell.teams) ok.add(t.name); }
+  const words = [...ok].filter(Boolean).sort((a, b) => b.length - a.length);
+  const out = [];
+  for (const sel of roots) {
+    const root = document.querySelector(sel);
+    if (!root) continue;
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const el = n.parentElement;
+      if (!el || el.closest('[hidden], [data-ex-fmt], option, script, style') || !el.getClientRects().length) continue;
+      let s = n.textContent;
+      for (let k = 0; k < 6 && /[⟦⟧]/.test(s); k++) s = s.replace(/⟦[^⟦⟧]*⟧/g, ' ');
+      for (const x of words) if (s.includes(x)) s = s.split(x).join(' ');
+      if (!/^[\s\d.,:;·×%+\-−–—#()…/'"KMBTD|~]*$/.test(s)) out.push(`${sel} ${el.tagName.toLowerCase()}: "${s.trim().slice(0, 50)}"`);
+    }
+  }
+  return out;
+}, roots, extra || []);
+async function p10StringChecks(ctx) {
+  const bad = [];
+  let note = '';
+  const p = await openPage(ctx, 'p10-strings', { view: VIEW.desktop });
+  try {
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p10Start(p, P10_UAE, { weeks: 1, injects: [{ week: 1, kind: 'leak', key: '586' }] });
+    await p.evaluate(() => window.ZedDebug.exercise.locale('pseudo'));
+    const desk = ['#ex-desk', '#ex-fac'], sheet = ['#ex-sheet-title', '#ex-sheet-stamp', '#ex-sheet-body'], found = [];
+    for (const role of ['health', 'border', 'foreign', 'log']) {
+      await p.click(`#ex-tab-${role}`);
+      found.push(...(await p10Unbracketed(p, desk)).map((x) => `${role}: ${x}`));
+    }
+    const sheets = [];
+    for (const [open, mode] of [[() => p.evaluate(() => window.ZedDebug.exercise.sheet('brief')), 'brief'], [() => p.click('#ex-new-inject'), 'inject'], [async () => { await p.click('#ex-runsheet'); await p.click('#ex-runsheet'); }, 'runsheet'],
+      [async () => { await p.click('#ex-truth'); await p.click('#ex-truth'); }, 'truth']]) {
+      await open();
+      await sleep(100);
+      sheets.push(await p.evaluate(() => window.ZedDebug.exercise.state.sheet));
+      found.push(...(await p10Unbracketed(p, sheet)).map((x) => `${mode}: ${x}`));
+      await p.keyboard.press('Escape');
+    }
+    await p.click('#ex-issue-all');
+    await p.evaluate(() => { const X = window.ZedDebug.exercise; X.stage({ role: 'border', kind: 'air', value: 'closed', reason: 'r' }); X.commit(); X.play(1); });
+    await waitFor(p, () => window.ZedDebug.exercise.state.phase === 'reveal', null, 30000);
+    found.push(...(await p10Unbracketed(p, sheet)).map((x) => `reveal: ${x}`));
+    if (!await p10Aar(p)) bad.push('the report did not open');
+    found.push(...(await p10Unbracketed(p, sheet)).map((x) => `report: ${x}`));
+    if (found.length) bad.push(`unbracketed: ${found.slice(0, 4).join(' | ')} (${found.length})`);
+    if (sheets.join() !== 'brief,inject,runsheet,truth') bad.push(`sheets ${sheets.join()}`);
+    // the U4-7 wording scan, in English, with the desk and the report open
+    await p.evaluate(() => window.ZedDebug.exercise.locale('en'));
+    await p.click('#ex-sheet-close');
+    await p.click('#ex-again');
+    await sleep(200);
+    const w = await wordingScan(p);
+    await p.keyboard.press('Escape');
+    const w2 = await wordingScan(p);
+    if (w.length || w2.length) bad.push(`U4-7: ${w.concat(w2).slice(0, 3).join('; ')}`);
+    note = 'desk (4 tabs), panel, briefing, new inject, run sheet, Truth now, reveal and report bracketed';
+  } finally {
+    if (!noErrors(p)) bad.push('errors' + errNote(p));
+    await p.close();
+  }
+  check('[p10-strings] U10-13: in the pseudo locale every exercise text on the desk, the panel and the sheets is bracketed (formatter output and engine texts exempt); the U4-7 wording scan passes with the desk and the report open',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// The package-10 checks, after U9-1 and U9-2 and before the fog checks (or alone with --exercise-only).
+async function p10Main(browser) {
+  const each = async (name, fn) => {
+    const ctx = await browser.createBrowserContext();
+    try { await attempt(name, () => fn(ctx)); } finally { await ctx.close(); }
+  };
+  await each('[p10-planner] U10-1 entry and planner', p10PlannerChecks);
+  await each('[p10-turns] U10-2 turns', p10TurnChecks);
+  await each('[p10-decide] U10-3 decisions', p10DecisionChecks);
+  await each('[p10-injects] U10-4 injects', p10InjectChecks);
+  await each('[p10-ministry] U10-5 the ministry\'s count and requests', p10MinistryChecks);
+  await each('[p10-guards] U10-6 guards', p10GuardChecks);
+  await each('[p10-leak] U10-7 leak scan', p10LeakChecks);
+  await each('[p10-report] U10-8 reveal and report', p10ReportChecks);
+  await each('[p10-save] U10-9 Copy and Save', p10SaveChecks);
+  await each('[p10-persist] U10-10 persistence', p10PersistChecks);
+  await each('[p10-layout] U10-11 layout and access', p10LayoutChecks);
+  await attempt('[p10-noninterference] U10-12 non-interference', () => p10NonInterference(browser));
+  await each('[p10-strings] U10-13 strings', p10StringChecks);
 }
 
 (opt.futures ? futuresMain() : main()).catch((e) => { console.error('smoke: fatal', e); process.exit(1); });

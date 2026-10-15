@@ -346,7 +346,7 @@ const EN = {
   "bf.active": "Reported active cases",
   "bf.asOf": "As of day {day} (report of day {pub})",
   "bf.none": "No reported cases",
-  "bf.change": "Change since day {day}: {delta}",
+  "bf.change": "Change in reported cases since day {day}",
   "bf.world": "The world",
   "bf.reporting": "Countries reporting",
   "bf.worldCases": "Reported cases worldwide",
@@ -357,7 +357,7 @@ const EN = {
   "bf.items": "For you this week",
   "bf.noItems": "Nothing addressed to you this week.",
   "bf.own": "Your ministry's own count",
-  "bf.ownValue": "{n} active cases as of day {day} (counted on day {pub})",
+  "bf.ownAsOf": "As of day {day} (counted on day {pub})",
   "bf.ownNone": "Your ministry has confirmed no cases",
   "bf.ownOff": "Your ministry's own count is not available in this scenario.",
   "bf.partners": "Partners and neighbours",
@@ -469,16 +469,25 @@ const EN = {
   "status.selected": "Selected: press Ctrl+C or ⌘C",
   "status.saveBlocked": "Saving files is blocked in this viewer. Use Copy, then paste into a document.",
   "status.ended": "The exercise has ended.",
+  "status.trueMap": "The true map is on screen.",
+  "status.officialMap": "The official figures are on screen again.",
+  "status.proposed": "Proposal prefilled for {role}.",
   "cp.proposeAir": "Propose: ground flights",
   "cp.proposeBorder": "Propose: seal borders",
   "origin.seeded": "Seeded by the facilitator on day {day}",
   "origin.none": "No reported cases",
+  "route.seeded": "Route from the facilitator's seeding",
+  "tip.before": "before day {day}",
+  "tip.beforeShort": "before D{day}",
+  "tip.by": "by day {day}",
+  "tip.byShort": "by D{day}",
   "rv.world": "The world: reported against true",
   "rv.cases": "Cases: {rep} reported, {tru} true",
   "rv.dead": "Dead: {rep} reported, {tru} true",
   "rv.fallen": "Countries fallen: {rep} known, {tru} true",
   "rv.home": "{Country}: reported against true",
   "rv.homeCases": "Cases: {rep} reported (as of day {day}), {tru} true victims",
+  "rv.homeCasesNone": "Cases: no report yet, {tru} true victims",
   "rv.homeActive": "Active cases: {rep} reported, {tru} true",
   "rv.homeStatus": "Status: {rep} officially, {tru} in truth",
   "rv.gaps": "The largest gaps",
@@ -491,6 +500,7 @@ const EN = {
   "rv.strain": "The strain: {strain}",
   "rv.origin": "It began in {country}.",
   "rv.trueMap": "Show the true map",
+  "rv.hideMap": "Hide the true map",
   "rv.openAar": "Open the after-action report",
   "resume.text": "An exercise is saved on this device: {title}, week {week}.",
   "resume.resume": "Resume",
@@ -562,6 +572,7 @@ const EN = {
   "aar.dec.noReason": "No reason recorded.",
   "aar.dec.chips": "Reasons: {list}",
   "aar.dec.seen": "Seen: {rep} reported active cases as of day {asOf}. True that day: {act} active cases.",
+  "aar.dec.seenNone": "Seen: no report yet. True that day: {act} active cases.",
   "aar.dec.seenWorld": "Seen: {rep} reported cases worldwide. True that day: {victims} victims.",
   "aar.dec.lag.one": "Information lag: 1 day.",
   "aar.dec.lag.other": "Information lag: {n} days.",
@@ -576,8 +587,8 @@ const EN = {
   "aar.dec.looWorld": "In this run, without this order, the world would have had {v} victims by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
   "aar.dec.none": "No decisions were committed.",
   "aar.base.intro": "With the same injects and none of your decisions, in the same run:",
-  "aar.base.first": "First true infection in {country}: day {a} in the baseline, day {b} in this exercise.",
-  "aar.base.report": "First official report from {country}: day {a} in the baseline, day {b} in this exercise.",
+  "aar.base.first": "First true infection in {country}: {a} in the baseline, {b} in this exercise.",
+  "aar.base.report": "First official report from {country}: {a} in the baseline, {b} in this exercise.",
   "aar.base.victims": "Victims in {country} by day {day}: {a} in the baseline, {b} in this exercise.",
   "aar.base.status": "Status of {country} at the end: {a} in the baseline, {b} in this exercise.",
   "aar.base.world": "Victims worldwide by day {day}: {a} in the baseline, {b} in this exercise.",
@@ -622,11 +633,13 @@ const EN = {
   "aar.next.home": "{Country} had {n} victims.",
   "aar.next.world": "The world had {n} victims.",
   "aar.never": "never",
+  "aar.day": "day {day}",
   "aar.dash": "—",
   "what.air": "airports",
   "what.border": "borders",
   "vocab.active": "In this mode the active cases are the infected at large and the bitten under watch.",
   "prompt.closure": "Your {what} closed on day {day}; the infection had arrived on day {a}, and your figures first showed it on day {r}. What did the closure cost, and what did it buy?",
+  "prompt.closureUnseen": "Your {what} closed on day {day}; the infection had arrived on day {a}, and your figures never showed it. What did the closure cost, and what did it buy?",
   "prompt.closureBefore": "Your {what} closed on day {day}, before the infection reached your country. What did the closure cost, and what did it buy?",
   "prompt.silence": "Your government stayed silent for {n} days. What did that cost, and who knew?",
   "prompt.public": "Your government went public on day {day}, {n} days after your ministry confirmed its first cases. What did the timing cost, and what did it buy?",
@@ -1358,16 +1371,28 @@ const ZOMBIE_FOG = deepFreeze({
   never: ['arrival', 'fizzled', 'coverup', 'hideout', 'milestone', 'hiding', 'crossover', 'outbreak'],
   ifAnnounced: ['fallen', 'cleared', 'reinfected', 'reemerged', 'fear', 'learned'],
   regional: ['regionReached', 'regionFallen', 'lastRegion'],
-  milestones: [[1e3, '1 thousand'], [1e6, '1 million'], [1e8, '100 million'], [1e9, '1 billion']]
+  milestones: [[1e3, '1 thousand'], [1e6, '1 million'], [1e8, '100 million'], [1e9, '1 billion']],
+  // the page's zfIndex in fog (src/app.js "One landing, one line"): a detection a flight caused folds in that day's flight
+  // into the same country (zombies not all held), and names where it came from
+  flightNotice: 'zombieFlight'
 });
 const ZOMBIE_TEXT = Object.freeze({
   milestone: (label) => `Reported zombie count passes ${label}`,
   firstCases: (address) => `${address}: first cases reported`,
   flight: (name) => `${name} confirms its first cases as zombies walk off a plane`,
+  flightFrom: (name, from) => `${name} confirms its first cases as zombies walk off a flight from ${from}`,
+  abroad: 'abroad',
   confirms: (name) => `${name} confirms its first cases`
 });
+// Where a zombie flight came from, as the page's flightFrom words it: the departure airport's city (or name) with its IATA
+// code, else the country it left, else "abroad".
+function flightFromOf(world, zf, fmt) {
+  const d = zf.data || {}, a = d.fromAirport >= 0 ? world.airports[d.fromAirport] : null;
+  return a ? (a.city || a.name) + (a.iata ? ' (' + a.iata + ')' : '') : world.keyToIndex.has(d.from) ? fmt.name(d.from) : ZOMBIE_TEXT.abroad;
+}
 // visibleEvents(events, view, day) → [{e, day, type, key, pri, text, raw}], the dispatches the room saw by `day`, in the
-// page's order.
+// page's order. view.batch (an exercise hiding the origin, D23): the region dispatches a country's first report releases
+// are dropped, so no region stands out for having none (the engine sends none for a country's first region).
 function visibleEvents(events, view, day) {
   const R = view.rules || ZOMBIE_FOG, X = view.texts || ZOMBIE_TEXT;
   const never = new Set(R.never), ifAnn = new Set(R.ifAnnounced), regional = new Set(R.regional);
@@ -1379,20 +1404,34 @@ function visibleEvents(events, view, day) {
   const announcedBy = (key, d) => { const r = key ? reportsOf(key) : null; return !!(r && r.pub && r.pub.length > 0 && r.pub[0] <= d); };
   const release = (key, d) => { const r = reportsOf(key); if (!r || !r.pub) return -1; for (let k = 0; k < r.pub.length; k++) if (r.asOf[k] >= d) return r.pub[k]; return -1; };
   const nameStart = view.nameStart || ((k) => String(k)), address = view.address || ((r) => String(r));
+  // A detection caused by a flight (not a leak) hosts the last flight of its day into its country whose zombies were not
+  // all held, as the page's zfIndex folds them in fog (events come in day order; arrivals are never seen in fog). The
+  // host's text names where the flight came from.
+  const host = new Map(), by = new Map(), from = view.flightFrom || (() => X.abroad);
+  if (R.flightNotice) for (const e of events) {
+    const d = e.data, slot = e.type === R.flightNotice && !(d && (+d.zombies || 0) - (+d.contained || 0) < 0.5) ? 'zf'
+      : e.type === 'detected' && d && d.flight && !d.leak ? 'det' : '';
+    if (!slot || !e.key) continue;
+    const id = e.day + ' ' + e.key, g = by.get(id) || {};
+    by.set(id, g);
+    g[slot] = e;
+    if (g.zf && g.det) host.set(g.det, g.zf);
+  }
   const all = [];
   for (let k = 0; k < events.length; k++) {
     const e = events[k];
     if (never.has(e.type)) continue;
     if (regional.has(e.type)) {
       const p = e.key ? release(e.key, e.day) : -1;
-      if (p < 0) continue;
+      if (p < 0 || (view.batch && p === release(e.key, 0))) continue;
       const raw = e.type === 'regionReached' ? X.firstCases(address(+e.data.region)) : e.text;
       all.push({e, day: p, ord: 1e9 + k, raw, text: raw});
       continue;
     }
     if (ifAnn.has(e.type) && !announcedBy(e.key, e.day)) continue;
     let text = e.text;
-    if (e.type === 'detected' && e.key) {
+    if (host.has(e)) text = X.flightFrom(nameStart(e.key), from(host.get(e)));
+    else if (e.type === 'detected' && e.key) {
       const d = e.data || {};
       text = d.leak || d.imported ? e.text : (d.flight ? X.flight(nameStart(e.key)) : X.confirms(nameStart(e.key)));
     }
@@ -1703,7 +1742,8 @@ function adapter(ZSim, ZOfficial) {
     },
 
     // The public facts of a day (plan §3.5): observer views and reports, visibleEvents without `outbreak`, day, world, and
-    // a Country cell's own count (the home's _kn* only). ctx: {cell, since (default day − 7), fmt}.
+    // a Country cell's own count (the home's _kn* only). ctx: {cell, since (default day − 7), fmt, hideOrigin (default
+    // true: visibleEvents' batch rule)}.
     pub(sim, obs, day, ctx) {
       ctx = ctx || {};
       const cell = ctx.cell || {}, world = sim.world, fmt = fmtOf(ctx.fmt);
@@ -1731,7 +1771,8 @@ function adapter(ZSim, ZOfficial) {
         else res.own = {act: Math.round(sim._knAct[hi]), asOf: sim._knAsOf[hi], pub: sim._knPub[hi]};
         res.gate = d === obs.lastDay ? A.gate(sim, obs, cell, true) : null;
       }
-      const view = {reports: (key) => obs.reports(key), active: W.active, last: obs.lastDay, nameStart: fmt.nameStart, address: fmt.address};
+      const view = {reports: (key) => obs.reports(key), active: W.active, last: obs.lastDay, nameStart: fmt.nameStart, address: fmt.address,
+        flightFrom: (zf) => flightFromOf(world, zf, fmt), batch: ctx.hideOrigin !== false};
       res.news = visibleEvents(sim.events, view, d).filter((x) => x.day > since)
         .map((x) => ({day: x.day, type: x.type, key: x.key, pri: x.pri, text: x.text}));
       if (hi >= 0 && since >= 0) res.homePrev = row(obs.view(since), hi);
@@ -1913,7 +1954,10 @@ function replayer(A, world, rec, opts) {
       // a turn without a sum is the last one (recordOk): unplayed, or ended there by the facilitator (End now), whose
       // end checks below still apply
       if (tn.sum === undefined) break;
-      yield* stepTo(tn.day + A.cadence * tn.weeks);
+      // a counterfactual stops on the exercise's end day too, so its figures are of that day (an exercise that ended on
+      // its outcome inside a turn of several weeks; one that reaches its own outcome earlier keeps that day's figures)
+      const to = tn.day + A.cadence * tn.weeks;
+      yield* stepTo(cf && ses.end ? Math.min(to, ses.end.day) : to);
     }
     if (ses.end && opts.toTurn == null) {
       if (!cf) {
@@ -2117,8 +2161,9 @@ function session(A, world, rec, run, prior) {
     if (!roomOk(rec)) { ses.staged.pop(); return {ok: false, reasonKey: 'refuse.full'}; }
     return {ok: true, index: ses.staged.length - 1};
   };
+  // An edit stays in its own role: another role's decision never replaces it.
   S.restage = (index, dec) => {
-    if (!(index >= 0 && index < ses.staged.length)) return {ok: false, reasonKey: 'desk.notStaged'};
+    if (!(index >= 0 && index < ses.staged.length) || ses.staged[index].role !== dec.role) return {ok: false, reasonKey: 'desk.notStaged'};
     const x = stagedOf(dec), why = stageCheck(x);
     if (why) return {ok: false, reasonKey: why};
     const old = ses.staged[index];
@@ -2411,20 +2456,21 @@ function brief(pub, ctx) {
   ctx = ctx || {};
   const f = fmtOf(ctx.fmt), L = f.locale, role = ctx.role, sections = [];
   const c = (x) => f.count(x), N = (k) => f.nameStart(k);
-  const signed = (x) => (x > 0 ? '+' : '') + f.count(x);
+  // the change in reported cases since the last boundary, under them: its figure is the row's value (plan §3.16)
+  const chg = (x) => ({label: t('bf.change', {day: pub.since}, L), value: (x.cases > 0 ? '+' : '') + c(x.cases)});
   if (pub.home) {
     const h = pub.home, rows = [{label: t('bf.status', null, L), value: f.ostatus(h.status)}];
     if (h.pub >= 0) {
       rows.push({label: t('bf.cases', null, L), value: c(h.cases)});
+      if (pub.change && pub.change.home) rows.push(chg(pub.change.home));
       rows.push({label: t('bf.dead', null, L), value: c(h.deaths)});
       rows.push({label: t('bf.active', null, L), value: c(h.active), note: t('bf.asOf', {day: h.asOf, pub: h.pub}, L)});
-      if (pub.change && pub.change.home) rows.push({label: t('bf.change', {day: pub.since, delta: signed(pub.change.home.cases)}, L), value: ''});
     } else rows.push({label: t('bf.active', null, L), value: t('bf.none', null, L)});
     sections.push({id: 'home', heading: t('bf.home', {Country: N(h.key)}, L), rows});
   }
-  const w = pub.world, wr = [{label: t('bf.reporting', null, L), value: c(w.reporting)}, {label: t('bf.worldCases', null, L), value: c(w.cases)},
-    {label: t('bf.worldDead', null, L), value: c(w.deaths)}];
-  if (pub.change && pub.change.world) wr.push({label: t('bf.change', {day: pub.since, delta: signed(pub.change.world.cases)}, L), value: ''});
+  const w = pub.world, wr = [{label: t('bf.reporting', null, L), value: c(w.reporting)}, {label: t('bf.worldCases', null, L), value: c(w.cases)}];
+  if (pub.change && pub.change.world) wr.push(chg(pub.change.world));
+  wr.push({label: t('bf.worldDead', null, L), value: c(w.deaths)});
   sections.push({id: 'world', heading: t('bf.world', null, L), rows: wr});
   if (pub.cell === 'international' && pub.top.length)
     sections.push({id: 'top', heading: t('bf.top', null, L), rows: pub.top.map((r) => ({label: f.bare(r.key), value: c(r.active), note: t('bf.asOf', {day: r.asOf, pub: r.pub}, L)}))});
@@ -2433,8 +2479,9 @@ function brief(pub, ctx) {
   sections.push({id: 'items', heading: t('bf.items', null, L), items: mine.length ? mine.map((x) => ({text: x.text, tag: x.tag})) : [{text: t('bf.noItems', null, L)}]});
   if (role === 'health' && pub.own) {
     const o = pub.own;
-    const value = o.off ? t('bf.ownOff', null, L) : o.none ? t('bf.ownNone', null, L) : t('bf.ownValue', {n: c(o.act), day: o.asOf, pub: o.pub}, L);
-    sections.push({id: 'own', heading: t('bf.own', null, L), notPublic: true, note: t('desk.notPublic', null, L), rows: [{label: t('bf.own', null, L), value}]});
+    const row = {label: t('bf.own', null, L), value: o.off ? t('bf.ownOff', null, L) : o.none ? t('bf.ownNone', null, L) : c(o.act)};
+    if (!o.off && !o.none) row.note = t('bf.ownAsOf', {day: o.asOf, pub: o.pub}, L);
+    sections.push({id: 'own', heading: t('bf.own', null, L), notPublic: true, note: t('desk.notPublic', null, L), rows: [row]});
   }
   if (role === 'border' && pub.home) {
     const kindKey = {air: 'partner.air', land: 'partner.land', sea: 'partner.sea'};
@@ -2527,12 +2574,12 @@ function aar(input) {
     d.lag = asOf >= 0 ? tn.day - asOf : null;
     d.standing = baseTruth && (a.kind === 'air' || a.kind === 'border') ? (a.kind === 'air' ? baseTruth.airDay : baseTruth.borderDay) : null;
     const lr = looBy.get(a.seq);
-    d.loo = lr && lr.endFacts && ex.endFacts ? {v: endVictims(lr), day: A.now(lr.sim).day, w: endVictims(ex)} : null;
+    d.loo = lr && lr.endFacts && ex.endFacts ? {v: endVictims(lr), day: E, w: endVictims(ex)} : null;
     return d;
   });
   // the baseline
   if (base && base.endFacts && ex.endFacts) {
-    const b = {day: A.now(base.sim).day, world: {base: base.endFacts.world.victims, run: ex.endFacts.world.victims}, home: null,
+    const b = {day: E, world: {base: base.endFacts.world.victims, run: ex.endFacts.world.victims}, home: null,
       changed: base.changed.map((c) => { const a = injs.find((x) => x.a.seq === c.seq); return {seq: c.seq, k: a ? a.tn.k : c.turn, kind: c.kind, key: c.key, was: c.was, now: c.now}; })};
     if (home) {
       const xb = tr(base, home), xr = tr(ex, home), ob = A.official(base.sim, base.obs, home), or = A.official(ex.sim, ex.obs, home, E);
@@ -2602,7 +2649,8 @@ function prompts(report) {
       if (k >= 2) break;
       if ((d.kind === 'air' || d.kind === 'border') && d.value === 'closed' && d.out && d.out.applied) {
         k++;
-        if (first >= 0 && first <= d.day) out.push({key: 'prompt.closure', params: {what: d.kind, day: d.day + 1, a: first, r: rep}});
+        if (first >= 0 && first <= d.day) out.push(rep >= 0 ? {key: 'prompt.closure', params: {what: d.kind, day: d.day + 1, a: first, r: rep}}
+          : {key: 'prompt.closureUnseen', params: {what: d.kind, day: d.day + 1, a: first}});
         else out.push({key: 'prompt.closureBefore', params: {what: d.kind, day: d.day + 1}});
       }
     }
@@ -2624,8 +2672,9 @@ function prompts(report) {
   if (report.reveal && report.reveal.silent.count) out.push({key: 'prompt.world', params: {n: report.reveal.silent.count}});
   return out.slice(0, 8);
 }
-// compare(records[, {verified: [bool | null]}]) → {planHash, cells: [{index, title, ok, reasonKey, notLike, verified,
-// browser, decisions, summary}]} | {error: {key}}.
+// compare(records[, {verified: [bool | null], browser}]) → {planHash, cells: [{index, title, ok, reasonKey, notLike, verified,
+// browser, otherBrowser, decisions, summary}]} | {error: {key}}. otherBrowser: the record names a browser family and it
+// differs from opts.browser, this page's (plan §3.13); unknown on either side, it is false.
 function compare(records, opts) {
   opts = opts || {};
   if (!Array.isArray(records) || !records.length || !records[0] || !records[0].session || !records[0].session.summary) return {error: {key: 'aar.cmp.notEnded'}};
@@ -2634,7 +2683,7 @@ function compare(records, opts) {
   const refLive = liveOf(ref), e0 = ref.engine;
   const cells = records.slice(0, 7).map((r, i) => {
     const c = {index: i, title: r.plan.title, ok: true, reasonKey: null, notLike: false, verified: opts.verified ? (opts.verified[i] == null ? null : !!opts.verified[i]) : null,
-      browser: r.meta && r.meta.browser ? r.meta.browser : null, decisions: [], summary: null};
+      browser: r.meta && r.meta.browser ? r.meta.browser : null, otherBrowser: !!(r.meta && r.meta.browser && opts.browser && r.meta.browser !== opts.browser), decisions: [], summary: null};
     const e = r.engine;
     if (e.mode !== e0.mode || e.sim !== e0.sim || e.official !== e0.official || e.exercise !== e0.exercise) { c.ok = false; c.reasonKey = 'refuse.engine'; }
     else if (planHash(r) !== ph) { c.ok = false; c.reasonKey = 'aar.cmp.otherPlan'; }
@@ -2678,7 +2727,8 @@ function aarChart(series, w, h) {
 function aarBlocks(report, fmt) {
   const f = fmtOf(fmt), L = f.locale, h = report.header, home = h.cell.home;
   const T = (k, p) => t(k, p, L), n = (k) => f.name(k), N = (k) => f.nameStart(k), c = (x) => f.count(x);
-  const dayOr = (d) => (d >= 0 ? String(d) : T('aar.never'));
+  // "day 43" or "never" (never "day never")
+  const dayOr = (d) => (d >= 0 ? T('aar.day', {day: d}) : T('aar.never'));
   const roleName = (r) => { const tm = h.cell.teams.find((x) => x.role === r); return tm ? tm.name : T(ROLE_LABEL[r]); };
   const decLabel = (d) => {
     const cat = DEC_BY[d.kind], lab = T(cat.labelKey);
@@ -2703,7 +2753,7 @@ function aarBlocks(report, fmt) {
     T('rv.dead', {rep: c(rv.world.deaths[0]), tru: c(rv.world.deaths[1])}), T('rv.fallen', {rep: rv.world.fallen[0], tru: rv.world.fallen[1]})];
   if (rv.home) {
     const o = rv.home.official, x = rv.home.truth;
-    rl.push(T('rv.home', {Country: N(rv.home.key)}), T('rv.homeCases', {rep: c(o.cases), day: o.asOf, tru: c(x.victims)}),
+    rl.push(T('rv.home', {Country: N(rv.home.key)}), o.asOf >= 0 ? T('rv.homeCases', {rep: c(o.cases), day: o.asOf, tru: c(x.victims)}) : T('rv.homeCasesNone', {tru: c(x.victims)}),
       T('rv.dead', {rep: c(o.deaths), tru: c(x.dead)}), T('rv.homeActive', {rep: c(o.active), tru: c(x.act)}),
       T('rv.homeStatus', {rep: f.ostatus(o.status), tru: f.status(x.status)}));
   }
@@ -2747,7 +2797,8 @@ function aarBlocks(report, fmt) {
     dl.push(d.reason ? T('aar.dec.reason', {text: d.reason}) : T('aar.dec.noReason'));
     if (d.chips && d.chips.length) dl.push(T('aar.dec.chips', {list: d.chips.map((x) => T(REASON_CHIPS.find((r) => r.id === x).labelKey)).join(', ')}));
     if (d.conf) dl.push(T('log.conf', {conf: T(CONFIDENCE.find((r) => r.id === d.conf).labelKey)}));
-    if (d.seen) dl.push(home ? T('aar.dec.seen', {rep: c(d.seen.rep), asOf: d.seen.asOf >= 0 ? d.seen.asOf : dash, act: c(d.seen.act)}) : T('aar.dec.seenWorld', {rep: c(d.seen.rep), victims: c(d.seen.victims)}));
+    if (d.seen) dl.push(!home ? T('aar.dec.seenWorld', {rep: c(d.seen.rep), victims: c(d.seen.victims)})
+      : d.seen.asOf >= 0 ? T('aar.dec.seen', {rep: c(d.seen.rep), asOf: d.seen.asOf, act: c(d.seen.act)}) : T('aar.dec.seenNone', {act: c(d.seen.act)}));
     if (d.lag != null) dl.push(T('aar.dec.lag', {n: d.lag}));
     if (d.effect === 'engine') dl.push(d.out.applied ? T('aar.dec.applied', {day: d.day + 1}) : T('aar.dec.notApplied', {why: T(OUT_WHY[d.out.why] || 'why.ended')}));
     else dl.push(T(d.effect === 'request' ? 'aar.dec.request' : 'aar.dec.recorded'));
@@ -2805,7 +2856,7 @@ function aarBlocks(report, fmt) {
       cl.push(x.index === 0 ? T('aar.cmp.this') + ': ' + x.title : T('aar.cmp.cell', {i: x.index + 1, title: x.title}));
       if (!x.ok) { cl.push(T(x.reasonKey)); continue; }
       if (x.notLike) cl.push(T('aar.cmp.notLike'));
-      if (x.verified != null) cl.push(T(x.verified ? 'aar.cmp.verified' : 'aar.cmp.notVerifiable') + (x.verified === false && x.browser ? ' · ' + T('aar.cmp.otherBrowser', {family: x.browser}) : ''));
+      if (x.verified != null) cl.push(T(x.verified ? 'aar.cmp.verified' : 'aar.cmp.notVerifiable') + (x.verified === false && x.otherBrowser ? ' · ' + T('aar.cmp.otherBrowser', {family: x.browser}) : ''));
       const e = x.summary.end;
       cl.push(T('aar.cmp.endVictims', {n: c(e.home ? e.home.victims : e.world.victims)}));
       if (e.home) { cl.push(T('aar.cmp.closures', {air: dayOr(e.home.airDay), border: dayOr(e.home.borderDay)})); cl.push(T('aar.cmp.public', {day: dayOr(e.home.publicDay)})); }
@@ -2818,7 +2869,6 @@ function aarBlocks(report, fmt) {
     const q = Object.assign({}, p.params);
     if (q.what) q.what = T(q.what === 'air' ? 'what.air' : 'what.border');
     if (q.key) q.country = n(q.key);
-    if (q.r !== undefined) q.r = dayOr(q.r);
     if (q.rep !== undefined) q.rep = c(q.rep);
     if (q.tru !== undefined) q.tru = c(q.tru);
     return T(p.key, q);

@@ -322,7 +322,8 @@
   const stepGlyph = (via, k) => (via === 'origin' || k === 0 ? 'origin' : via === 'land' || via === 'link' || via === 'sea' ? via : 'air');
   const STEP_HOW = { origin: 'Patient zero', air: 'by air', land: 'over land', sea: 'by ferry or boat', link: 'by fixed link' };
   function chainStepHTML(key, day, g, mode) {
-    const chip = `${glyph(g)}<span><span class="sr-only">${STEP_HOW[g]}: </span>${esc(nameOfKey(key))} · D${day}</span>`;
+    const how = g === 'origin' && exSeeded(world.indexOf(key)) ? esc(xt('origin.seeded', { day })) : STEP_HOW[g];
+    const chip = `${glyph(g)}<span><span class="sr-only">${how}: </span>${esc(nameOfKey(key))} · D${day}</span>`;
     return mode === 'link' ? `<li class="chain-step"><button type="button" class="chain-link" data-key="${key}">${chip}</button></li>`
       : `<li class="chain-step" aria-current="true">${chip}</li>`;
   }
@@ -529,8 +530,9 @@
   const FOG_UNAVAILABLE = 'Fog of war is unavailable for this run';
   const FOG_EMPTY = 'No government has reported a case yet.';
   const FOG_RESP = 'The effect of this change shows when the truth comes out.';
-  // Fog is shown: chosen, an observer follows the live run, and "Show the true map" was not pressed.
-  const fogActive = () => !!(fog.on && fog.obs && sim && fog.sim === sim && !fog.failed && !fog.trueMap);
+  // Fog is shown: chosen (or locked on by an exercise, package 10), an observer follows the live run, and "Show the true
+  // map" was not pressed.
+  const fogActive = () => !!((fog.on || ex.lock) && fog.obs && sim && fog.sim === sim && !fog.failed && !fog.trueMap);
 
   // Every page call into the observer goes through here (observe, sample, view, reports, reveal and the world series).
   // On any exception the observer is detached for the rest of the run, the view falls back to the truth, the fog
@@ -550,6 +552,8 @@
     fog.failMsg = 'Fog of war is unavailable for this run: you see the true state.';
     // A run still starting (startRun's first days) says so once it is on screen.
     if (sim && fog.sim === sim) {
+      // An exercise never falls back to the truth: the halt cover instead (package 10).
+      if (ex.lock) { fog.failMsg = ''; exHalt(err); return; }
       fogSyncControls();
       if (wasOn) fogRefresh();
       announce(fog.failMsg);
@@ -666,15 +670,18 @@
   let fogCopies = new WeakMap(), fogMiles = new Map();
   let fev = { sim: null, obs: null, n: -1, last: -2, list: [] };
   function fogEvents() {
-    const o = fog.obs, last = fogLast();
-    if (fev.sim === sim && fev.obs === o && fev.n === sim.events.length && fev.last === last) return fev.list;
+    const o = fog.obs, last = fogLast(), hide = exHideOrigin();
+    if (fev.sim === sim && fev.obs === o && fev.n === sim.events.length && fev.last === last && fev.hide === hide) return fev.list;
     const all = [];
     sim.events.forEach((e, k) => {
-      if (FOG_NEVER.has(e.type)) return;
+      // During an exercise the engine's `outbreak` dispatch (its seeding, a facilitator's imported cases) is never seen.
+      if (FOG_NEVER.has(e.type) || (ex.lock && e.type === 'outbreak')) return;
       const i = e.key ? world.indexOf(e.key) : -1;
       if (isRegionEv(e)) {
         const p = i >= 0 ? fogRelease(i, e.day) : -1;
-        if (p < 0) return;
+        // An exercise hiding the origin (D23): the regions a country's first report brings in are one batch, with no
+        // dispatch of their own (the engine sends none for a country's first region, so that one would stand out).
+        if (p < 0 || (hide && p === fogRelease(i, 0))) return;
         let c = fogCopies.get(e);
         if (!c || c.day !== p) {
           // "{Region}, {Country}: first cases reported": never the source, which only the truth knows.
@@ -701,7 +708,7 @@
       }
     }
     all.sort((a, b) => (a.day - b.day) || (a.ord - b.ord));
-    fev = { sim, obs: o, n: sim.events.length, last, list: all.map((x) => x.ev) };
+    fev = { sim, obs: o, n: sim.events.length, last, hide, list: all.map((x) => x.ev) };
     return fev.list;
   }
   // The dispatches every surface reads: the engine's, or in fog the visible ones.
@@ -1213,7 +1220,7 @@
   }
   // Patient zero's region (global index), or −1 for a one-pool country or a run without regions.
   function pzRegion() {
-    if (!run || !regOn() || !isSplit(run.pzIdx)) return -1;
+    if (!run || exHideOrigin() || !regOn() || !isSplit(run.pzIdx)) return -1;
     return rFirstOf(run.pzIdx) + (run.region || 0);
   }
 
@@ -1353,6 +1360,7 @@
 
   // The crosshair marks where the outbreak began: patient zero's region in a split country, else the country.
   function positionPz() {
+    if (exHideOrigin()) { setHidden(map.gPz, true); return; }
     const pr = run ? pzRegion() : -1;
     const xy = pr >= 0 ? regionXY(pr) : run ? map.cxy[run.pzIdx] : null;
     if (!xy) { setHidden(map.gPz, true); return; }
@@ -1605,10 +1613,10 @@
     let html = `<div class="tt-name">${esc(rAddress(r))}</div>`;
     if (ph < 0) html += `<span class="chip chip--clean">${esc(OST_LABEL[OST.NONE])}</span><div class="tt-line">${esc(fmtPop(p0) + ' people')}</div>`;
     else {
-      const a = v.asOf[i], stamp = (x) => x >= 0 && x <= a;
-      const parts = [fmtPop(p0) + ' people', stamp(sim.rFirstDay[r]) ? `reached day ${sim.rFirstDay[r]}` : 'untouched'];
-      if (stamp(sim.rOverDay[r])) parts.push(`overrun day ${sim.rOverDay[r]}`);
-      if (stamp(sim.rFallDay[r])) parts.push(`fell day ${sim.rFallDay[r]}`);
+      const a = v.asOf[i], stamp = (x) => x >= 0 && x <= a, E = exEarly(i), at = (w, x) => (E && x <= E[0] ? `${w} ${xt(E[1], { day: E[3] })}` : `${w} day ${x}`);
+      const parts = [fmtPop(p0) + ' people', stamp(sim.rFirstDay[r]) ? at('reached', sim.rFirstDay[r]) : 'untouched'];
+      if (stamp(sim.rOverDay[r])) parts.push(at('overrun', sim.rOverDay[r]));
+      if (stamp(sim.rFallDay[r])) parts.push(at('fell', sim.rFallDay[r]));
       parts.push(`as of day ${a}`);
       html += `<span class="chip chip--rg chip--rg-${ph}">${esc(RG_PHASE[ph])}</span><div class="tt-line">${esc(parts.join(' · '))}</div>`;
     }
@@ -1854,7 +1862,7 @@
     if (L.first < 0 || L.first > d) return 'None yet';
     const day = `Day ${L.first}`;
     switch (L.via) {
-      case 1: return `${day}, patient zero`;
+      case 1: return exSeeded(i) ? xt('origin.seeded', { day: L.first }) : `${day}, patient zero`;
       case 2: return (L.fa >= 0 && L.ta >= 0 ? `${day}, flight ${aptCode(L.fa)}→${aptCode(L.ta)}` : `${day}, by air from ${nameIn(L.src)}`) +
         (L.zf ? ' · ' + ARRIVED_AS[L.zf] : '');
       case 3: return `${day}, across the border from ${nameIn(L.src)}`;
@@ -2372,7 +2380,7 @@
     if (!W || !v) return false;
     const back = Math.max(0, d - 7), none = !(W.cases[d] > 0);
     setText($('tv-day'), String(d));
-    setText($('ts-day'), `Began in ${nameIn(run.pzIdx)} · ${strainName(run.params0)}`);
+    setText($('ts-day'), exTileSub() || `Began in ${nameIn(run.pzIdx)} · ${strainName(run.params0)}`);
     const hum = W.humans[d];
     setText($('tv-humans'), fmtTile(hum));
     setHTML($('ts-humans'), none ? esc(FOG_EMPTY) : `${esc(fmtPct(hum / W0))} of start · <span class="delta">${esc(fmtDelta(hum - W.humans[back]))} this week</span>`);
@@ -2396,7 +2404,7 @@
     if (fogActive() && renderTilesFog()) return;
     const d = viewDay(), H = sim.history, W0 = world.W0;
     setText($('tv-day'), String(d));
-    setText($('ts-day'), `Began in ${nameIn(run.pzIdx)} · ${strainName(run.params0)}`);
+    setText($('ts-day'), exTileSub() || `Began in ${nameIn(run.pzIdx)} · ${strainName(run.params0)}`);
 
     const hum = H.humans[d];
     setText($('tv-humans'), fmtTile(hum));
@@ -3102,9 +3110,12 @@
     return i >= 0 ? nameIn(i) : 'abroad';
   }
 
+  // An exercise's imported cases, on the true map after the reveal: never "Patient zero" (D23), in a line or a callout.
+  const exSeedEv = (e) => e.type === 'outbreak' && sim && e !== sim.events.find((x) => x.type === 'outbreak') && exImport(e.key, e.day);
   // The outcome event reads the same as the end card's title everywhere it appears.
   function evText(e) {
     if (e.type === 'outcome' && sim && sim.outcome) return endTitle(sim.outcome);
+    if (exSeedEv(e)) return xt('origin.seeded', { day: e.day }) + e.text.slice(e.text.indexOf(':'));
     const h = e.key ? zfHost(e) : null;
     if (h) {
       const i = world.indexOf(e.key), from = flightFrom(h.zf);
@@ -3147,7 +3158,7 @@
     headline.ev = e;
     headline.at = performance.now();
     const hl = $('headline');
-    setText(hl, e ? evText(e) : 'Patient zero confirmed');
+    setText(hl, e ? evText(e) : ex.lock ? xt('headline.none') : 'Patient zero confirmed');
     // A region dispatch in the headline is region text (SPEC §5.3, data-regional).
     if (isRegionEv(e)) hl.setAttribute('data-regional', ''); else hl.removeAttribute('data-regional');
     positionCallout();
@@ -3188,7 +3199,7 @@
 
   // (i) => text; nameStart/nameIn add "the" where the name needs it.
   const CALLOUT = {
-    outbreak: (i) => `Patient zero: ${nameIn(i)}`,
+    outbreak: (i, e) => (exSeedEv(e) ? xt('origin.seeded', { day: e.day }) + ': ' : 'Patient zero: ') + nameIn(i),
     arrival: (i, e) => (zfHost(e) ? `Zombies fly into ${nameIn(i)}` : `${nameStart(i)}: first cases`),
     detected: (i, e) => {
       const d = e.data || {};
@@ -3701,10 +3712,11 @@
       const bs = $('cp-route').querySelectorAll('button[data-key]');
       focusEl(bs[bs.length - 1] || $('cp-name'));
     });
-    $('cp-air').addEventListener('click', () => toggleOverride('air'));
-    $('cp-border').addEventListener('click', () => toggleOverride('border'));
+    // During an exercise the orders are proposals staged on the desk (package 10).
+    $('cp-air').addEventListener('click', () => (ex.lock ? exPropose('air') : toggleOverride('air')));
+    $('cp-border').addEventListener('click', () => (ex.lock ? exPropose('border') : toggleOverride('border')));
     $('cp-start').addEventListener('click', () => {
-      if (selIdx < 0 || !world.inhabited[selIdx]) return;
+      if (selIdx < 0 || !world.inhabited[selIdx] || ex.lock) return;
       const key = keyOf(selIdx);
       setup.pz = key;
       setup.region = defRegion(selIdx);
@@ -3718,7 +3730,7 @@
     $('country').addEventListener('keydown', trapSheetTab);
     $('endcard').addEventListener('keydown', trapSheetTab);
     $('cp-strain').addEventListener('click', () => {
-      if (selIdx < 0) return;
+      if (selIdx < 0 || ex.lock) return;
       setup.pz = keyOf(selIdx);
       setup.region = defRegion(selIdx);
       const q = quickStrain();
@@ -3744,7 +3756,8 @@
     // in a run of your own it sits with the other orders at the bottom.
     if (demoMode && btn.parentNode !== lead) lead.insertBefore(btn, lead.firstChild);
     else if (!demoMode && btn.parentNode === lead) $('country').querySelector('.actions').appendChild(btn);
-    setHidden(lead, !demoMode);
+    setHidden(lead, !demoMode || ex.lock);
+    setHidden(btn, ex.lock);
   }
 
   // A control that can take focus right now (connected, enabled, rendered).
@@ -4004,14 +4017,14 @@
     if (!v) return;
     if (cpr.i !== i || cpr.sim !== sim || !cpr.rows.length) buildRegionRows(i);
     const none = v.ost[i] === OST.NONE || v.asOf[i] < 0, a = v.asOf[i], n = [0, 0, 0, 0];
-    const phone = isPhone(), cap = phone && !cpr.all ? RG_PHONE_ROWS : Infinity;
+    const phone = isPhone(), cap = phone && !cpr.all ? RG_PHONE_ROWS : Infinity, E = exEarly(i);
     setHidden(cpr.walk.parentNode, true);
     cpr.rows.forEach((row, k) => {
       const r = row.r, ph = none ? 0 : rPhase(r, a), isPz = r === pzRegion();
       n[ph]++;
       setHidden(row.open, true);
       const chips = [];
-      const add = (label, day, cls) => { if (!none && day >= 0 && day <= a) chips.push(`<span class="chip ${cls}">${label} <span class="chip-day">D${day}</span></span>`); };
+      const add = (label, day, cls) => { if (!none && day >= 0 && day <= a) chips.push(`<span class="chip ${cls}">${label} <span class="chip-day">${E && day <= E[0] ? esc(xt(E[2], { day: E[3] })) : 'D' + day}</span></span>`); };
       add('Reached', sim.rFirstDay[r], 'chip--rg-1');
       add('Overrun', sim.rOverDay[r], 'chip--rg-2');
       add('Fell', sim.rFallDay[r], 'chip--rg-3');
@@ -4062,6 +4075,7 @@
     if (L.first > d) return `Not reached by day ${d}`;
     // A split country names the region its first cases appeared in (package 4).
     const fr = firstRegionOf(i), inR = fr >= 0 ? ` · first cases in ${esc(rNameIn(fr))}` : '';
+    if (L.via === 1 && exSeeded(i)) return esc(xt('origin.seeded', { day: L.first }));
     if (L.via === 1) return `Patient zero${fr >= 0 ? ` in ${esc(rNameIn(fr))}` : ''} · Day ${L.first}`;
     const src = L.src >= 0
       ? `${esc(articleOf(L.src))}<button type="button" class="link" data-key="${keyOf(L.src)}">${esc(nameOf(L.src))}</button>`
@@ -4084,8 +4098,8 @@
   // Fog of war: "First reported on day N", with the public cause; nothing before the announcement.
   function fogOriginHTML(i, d) {
     if (!world.inhabited[i]) return 'Uninhabited. There is nobody here to infect.';
-    if (run && i === run.pzIdx && !announcedBy(i, d)) return 'Patient zero began here. No reported cases yet.';
-    if (!announcedBy(i, d)) return 'No reported cases';
+    if (run && i === run.pzIdx && !announcedBy(i, d) && !exHideOrigin()) return 'Patient zero began here. No reported cases yet.';
+    if (!announcedBy(i, d)) return ex.lock ? esc(xt('origin.none')) : 'No reported cases';
     const ann = annInfo(i), dd = ann && ann.ev && ann.ev.data ? ann.ev.data : {};
     let why = '';
     if (dd.imported) {
@@ -4109,6 +4123,8 @@
     const r = !fogOn && world.inhabited[i] && by(i) ? routeOf(i) : [], show = r.length > 1 && r.every(by);
     const had = box.contains(document.activeElement);
     setHTML($('cp-route'), show ? r.map((k, n) => chainStepHTML(keyOf(k), F[k], stepGlyph(VIA[s.via[k]], n), n < r.length - 1 ? 'link' : 'current')).join('') : '');
+    // an exercise's import is never patient zero (D23): a route from one says so
+    if (ex.orig) setText($('cp-route-title'), show && exSeeded(r[0]) ? xt('route.seeded') : ex.orig.route);
     setHidden(box, !show);
     if (had && !show) focusEl($('cp-name'));
   }
@@ -4421,6 +4437,7 @@
   }
 
   function renderLevers(i) {
+    if (ex.lock) { exLevers(i); return; }
     const inh = !!world.inhabited[i];
     const ov = (sim.overrides && sim.overrides.get(keyOf(i))) || {};
     const dis = !inh || demoMode || !!sim.outcome || scrubbing();
@@ -4455,7 +4472,7 @@
   }
 
   function toggleOverride(kind) {
-    if (selIdx < 0 || !sim || sim.outcome || demoMode || !world.inhabited[selIdx]) return;
+    if (selIdx < 0 || !sim || sim.outcome || demoMode || !world.inhabited[selIdx] || ex.lock) return;
     // Possessive: plural names take a bare apostrophe ("the United States' flight ban").
     const key = keyOf(selIdx), base = nameIn(selIdx);
     const nm = /s$/.test(base) && /^the /.test(base) ? base + "'" : base + "'s";
@@ -4572,7 +4589,7 @@
     setText($('resp-note'), over ? 'This run has ended. Replay it or start a new outbreak to try other responses.' : RESP_NOTE);
   }
   function onResponseChange(meta, v) {
-    if (!sim || sim.outcome) return;
+    if (!sim || sim.outcome || ex.lock) return;
     setup.resp[meta.key] = v;
     updateCode();
     const old = sim.params[meta.key];
@@ -4645,7 +4662,8 @@
   // kept: optional phrase for the ghost's old setting ("with nationwide cordons kept"); without it the ghost is
   // "Without {what}".
   function intervene(what, apply, kept) {
-    if (!sim) return;
+    // An exercise's actions refresh through exRefresh: no ghost line or projection (they are true futures).
+    if (!sim || ex.lock) return;
     if (scrubbing()) setViewDay(sim.day);
     let g = null;
     if (sim.day > 0 && !sim.outcome) { try { g = lightClone(sim); } catch (e) { g = null; } }
@@ -4782,7 +4800,8 @@
       startRun({ pz: setup.pz, region: setup.region, params: setupParams(), seed: setup.seed, autoplay: true });
     }));
     $('setup-close').addEventListener('click', () => closeSetup(true));
-    $('btn-setup').addEventListener('click', () => ($('setup').hidden ? openSetup($('btn-setup')) : closeSetup(true)));
+    // During an exercise #btn-setup reads "Exercise" and takes focus to the facilitator panel (package 10).
+    $('btn-setup').addEventListener('click', () => (ex.lock ? focusEl($('ex-fac-title')) : $('setup').hidden ? openSetup($('btn-setup')) : closeSetup(true)));
     syncSetupForm();
   }
 
@@ -4927,7 +4946,7 @@
 
   function openSetup(trigger) {
     const el = $('setup');
-    if (!el.hidden) return;
+    if (!el.hidden || ex.lock) return;
     syncSetupForm();
     el.hidden = false;
     $('btn-setup').setAttribute('aria-expanded', 'true');
@@ -4988,6 +5007,8 @@
     window.addEventListener('scroll', () => { if (!$('final-pill').hidden) showFinalPill(); }, { passive: true });
   }
   function onOutcome() {
+    // An exercise ends on its outcome day with the reveal, never the end card (package 10).
+    if (ex.lock) { pause(); exArrive(); return; }
     pause();
     bodyClass('is-ended', true);
     updateTransport();
@@ -5283,7 +5304,7 @@
     setOddsFigure(null);
   }
   function runOdds() {
-    if (!sim || !run) return;
+    if (!sim || !run || ex.lock) return;
     const token = ++oddsTok;
     const total = oddsTotal();
     oddsRes = null;
@@ -5374,12 +5395,15 @@
         acc += dt * SPEED_DPS[speed] / 1000;
         let n = 0;
         while (acc >= 1 && n < 8) {
+          // An exercise's turn stops on its boundary day (package 10).
+          if (ex.lock && (sim.day >= ex.until || ex.halted)) { acc = 0; break; }
           acc -= 1;
           n++;
           if (!stepLive(sim) || sim.outcome) { acc = 0; break; }
         }
         if (acc > 1) acc = 1;
         if (n) onAdvance();
+        if (ex.lock && playing && sim.day >= ex.until) exArrive();
       }
       moving = fxRender(t);
     } finally {
@@ -5389,6 +5413,7 @@
 
   function play() {
     if (!sim || sim.outcome) return;
+    if (ex.lock && (exPh() !== 'play' || ex.halted || sim.day >= ex.until)) return;
     if (scrubbing()) setViewDay(sim.day);
     if (playing) return;
     playing = true;
@@ -5401,9 +5426,9 @@
     if (playing) { playing = false; bodyClass('is-playing', false); }
     updateTransport();
   }
-  function togglePlay() { if (playing) pause(); else play(); }
+  function togglePlay() { if (ex.lock) { exToggle(); return; } if (playing) pause(); else play(); }
   function stepOnce() {
-    if (!sim || sim.outcome) return;
+    if (!sim || sim.outcome || ex.lock) return;
     pause();
     if (scrubbing()) setViewDay(sim.day);
     if (stepLive(sim)) onAdvance();
@@ -5436,6 +5461,7 @@
     else if (playing) status = `Playing · ${SPEED_DPS[speed]} days/s`;
     else status = `Paused · day ${sim.day}`;
     setText($('transport-status'), status);
+    if (ex.lock) exTransport();
   }
 
   function initTransport() {
@@ -5494,7 +5520,7 @@
   const tipT = throttle(renderTip, 250);
 
   function renderView() {
-    if (!sim) return;
+    if (!sim || ex.halted) return;
     setHidden($('fog-empty'), !(fogActive() && fogNone(viewDay())));
     updateMapClasses();
     updateOverlays();
@@ -5612,6 +5638,8 @@
    * 23. Runs: start, replay, demo, hash
    * ================ */
   function startRun(cfg) {
+    // During an exercise only its own adoption of a prepared run ({sim, obs}: Begin, Resume, Reopen) starts one.
+    if (ex.lock && !cfg.adopt) return false;
     cancelOdds();
     pause();
     if (tl.tween) { tl.tween.stop(); tl.tween = null; }
@@ -5619,11 +5647,17 @@
     let s;
     const fogWas = Object.assign({}, fog);
     try {
-      s = ZSim.createSim(world, cfg.params, cfg.seed >>> 0, { history: true });
-      s.seedOutbreak(cfg.pz, cfg.seedCount || 5, seedOpts(cfg.pz, cfg.region));
-      // Fog of war: a fresh observer follows every live run from before its first stepped day (guarded).
-      fogAttach(s);
-      while (s.day < (cfg.preDays || 0) && !s.outcome) { if (!stepLive(s)) break; }
+      if (cfg.adopt) {
+        s = cfg.adopt.sim;
+        fogCodes(zOfficial());
+        Object.assign(fog, { obs: cfg.adopt.obs, sim: s, failed: false, everOn: true, trueMap: false, failMsg: '' });
+      } else {
+        s = ZSim.createSim(world, cfg.params, cfg.seed >>> 0, { history: true });
+        s.seedOutbreak(cfg.pz, cfg.seedCount || 5, seedOpts(cfg.pz, cfg.region));
+        // Fog of war: a fresh observer follows every live run from before its first stepped day (guarded).
+        fogAttach(s);
+        while (s.day < (cfg.preDays || 0) && !s.outcome) { if (!stepLive(s)) break; }
+      }
     } catch (e) {
       Object.assign(fog, fogWas);
       if (window.console) console.error('Zed Atlas: could not start the run', e);
@@ -5631,7 +5665,7 @@
     }
     sim = s;
     run = { pz: cfg.pz, pzIdx: world.indexOf(cfg.pz), region: startRegion(world.indexOf(cfg.pz), cfg.region),
-      params0: Object.assign({}, sim.params), seed: sim.seed, seedCount: cfg.seedCount || 5, demo: !!cfg.demo };
+      params0: Object.assign({}, sim.params, cfg.adopt ? cfg.params : null), seed: sim.seed, seedCount: cfg.seedCount || 5, demo: !!cfg.demo };
     selRegion = -1;
     feed.open.clear();
     headline.seen.clear();
@@ -5668,7 +5702,7 @@
     resetOdds();
     syncResponseSliders();
     syncResponseState();
-    RESPONSE_META.forEach((m) => { setup.resp[m.key] = sim.params[m.key]; });
+    if (!cfg.adopt) RESPONSE_META.forEach((m) => { setup.resp[m.key] = sim.params[m.key]; });
     rebuildFeed();
     headlineForView();
     positionPz();
@@ -5677,7 +5711,8 @@
     panelT(true);
     drawTimelineAll();
     updateMapAria();
-    if (!run.demo) {
+    // An exercise's run never writes the URL hash or the setup form (package 10).
+    if (!run.demo && !cfg.adopt) {
       const code = encodeCode(run.pz, run.seed, run.params0, run.region);
       if (code) { try { history.replaceState(null, '', '#' + code); } catch (e) { /* sandboxed */ } }
       setup.seed = run.seed;
@@ -5686,7 +5721,8 @@
     const willPlay = !!(cfg.autoplay && !reduced());
     // The live region forgets the old run and says what just started.
     const pzWhere = pzRegion() >= 0 ? rAddress(pzRegion()) : nameIn(run.pzIdx);
-    resetLive(`${run.demo ? 'Demo outbreak' : 'New outbreak'}: ${strainName(run.params0)} strain, patient zero in ${pzWhere}. ` +
+    if (cfg.adopt) resetLive(cfg.live || '');
+    else resetLive(`${run.demo ? 'Demo outbreak' : 'New outbreak'}: ${strainName(run.params0)} strain, patient zero in ${pzWhere}. ` +
       (willPlay || (run.demo && !reduced()) ? 'Playing.' : `Paused at day ${sim.day}.`) + (fogActive() ? ' Fog of war is on: you see only official figures.' : ''));
     // An observer that failed while the run was starting says so once.
     if (fog.failMsg) { announce(fog.failMsg); fog.failMsg = ''; }
@@ -5703,11 +5739,11 @@
     return isSplit(i) ? { region: startRegion(i, region) } : undefined;
   }
   function replay() {
-    if (!run) return;
+    if (!run || ex.lock) return;
     startRun({ pz: run.pz, region: run.region, params: run.params0, seed: run.seed, seedCount: run.seedCount, demo: run.demo, autoplay: true });
   }
   function newSeed() {
-    if (!run) return;
+    if (!run || ex.lock) return;
     startRun({ pz: run.pz, region: run.region, params: run.params0, seed: randSeed(), seedCount: run.seedCount, demo: false, autoplay: true });
   }
   // A run of the visitor's own becomes the setup form's starting point: its patient zero, strain
@@ -5724,7 +5760,7 @@
     if (selIdx >= 0) renderStart(selIdx);
   }
   function leaveDemo() {
-    if (!demoMode) return;
+    if (!demoMode || ex.lock) return;
     demoMode = false;
     if (run) { run.demo = false; adoptRunSetup(); }
     bodyClass('is-demo', false);
@@ -5796,6 +5832,9 @@
   function toggleHelp() { if ($('help').hidden) openHelp(); else closeHelp(true); }
 
   function handleEscape() {
+    // Exercise mode (package 10): its sheet closes first; an armed two-press control disarms.
+    if (exSheetOpen()) { exCloseSheet(true); return true; }
+    if (exDisarm()) return true;
     if (guideOpen()) { closeGuide(true); return true; }
     if (!$('help').hidden) { closeHelp(true); return true; }
     if (!$('setup').hidden) { closeSetup(true); return true; }
@@ -5810,6 +5849,9 @@
     const tag = t.tagName;
     if (e.key === 'Escape') { if (handleEscape()) e.preventDefault(); return; }
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || t.isContentEditable) return;
+    // Exercise mode (package 10): its sheet is modal like the guide (only Esc acts), and during an exercise the run's own
+    // shortcuts (R, N, S, F, ".") do nothing and say why; Space plays or pauses only inside a turn.
+    if (exSheetOpen() || (ex.lock && exKey(e, tag, t))) return;
     // The guide is modal: only Esc and G (which closes it) act while it is open.
     if (guideOpen()) { if (e.key === 'g' || e.key === 'G') { e.preventDefault(); closeGuide(true); } return; }
     // Inside the setup drawer or the help popover, only Esc and "?" act: R, N, Space and the arrows
@@ -5916,12 +5958,14 @@
     if (!btn || !box) return;
     setHidden(btn, !avail);
     setHidden($('setup-fog-row'), !avail);
-    const dis = avail && fog.failed && !!sim && fog.sim === sim;
+    const failDis = avail && fog.failed && !!sim && fog.sim === sim, dis = failDis || ex.lock;
     setDisabled(btn, dis);
     setDisabled(box, dis);
-    btn.title = dis ? FOG_UNAVAILABLE : 'Show only official figures (F)';
-    if (dis) box.title = FOG_UNAVAILABLE; else box.removeAttribute('title');
-    const on = fog.on && !dis;
+    // An exercise locks fog on (package 10): the controls say so, and the viewer's own choice (zed.fog) is kept.
+    const why = ex.lock ? xt('tr.locked') : FOG_UNAVAILABLE;
+    btn.title = dis ? why : 'Show only official figures (F)';
+    if (dis) box.title = why; else box.removeAttribute('title');
+    const on = (fog.on || ex.lock) && !failDis;
     // While "Show the true map" is on, the button reads not pressed: the official view is not on screen
     setAttr(btn, 'aria-pressed', on && !fog.trueMap);
     if (box.checked !== on) box.checked = on;
@@ -5979,7 +6023,8 @@
   const FOG_ON_TEXT = 'Fog of war on: you see only what governments report, as of their last report.';
   const FOG_OFF_TEXT = 'Fog of war off: you see the true state.';
   function setFog(on) {
-    if (!zOfficial()) return;
+    // Locked during an exercise: zed.fog is never written (package 10).
+    if (!zOfficial() || ex.lock) return;
     on = !!on;
     if (fog.failed && sim && fog.sim === sim) { fogSyncControls(); return; }   // unavailable for this run
     const changed = fog.on !== on || fog.trueMap;
@@ -6007,7 +6052,7 @@
 
   let layoutRaf = 0;
   function scheduleLayout() {
-    if (layoutRaf) return;
+    if (layoutRaf || ex.halted) return;
     layoutRaf = requestAnimationFrame(() => {
       layoutRaf = 0;
       if (!tableOn) layoutMap(false);
@@ -6035,6 +6080,7 @@
       else kick();
     });
     window.addEventListener('hashchange', () => {
+      if (ex.lock) return;   // never during an exercise (package 10)
       let h = '';
       try { h = decodeURIComponent(String(window.location.hash || '').replace(/^#/, '')); } catch (e) { h = ''; }
       const dec = decodeCode(h);
@@ -6524,7 +6570,8 @@
       (NR > 0 ? gReg(`The ${gv('world.splitCount', 'int')} largest countries are split into ${gv('world.nR', 'int')} regions, each a crowd of people of its own; every other country is one crowd. There are no cities.`)
         : 'Each country is one crowd of people, with no cities inside it.') +
       ' Every day, in every country, people are bitten, turn, fight back, hide or die, and some of them travel.</p>' +
-      '<p>The randomness is seeded: the same seed and settings replay exactly, and a scenario code stores both. The virus, the strains and the news are invented. The countries, their people, airports, borders, climate and sea routes are real data.</p>');
+      '<p>The randomness is seeded: the same seed and settings replay exactly, and a scenario code stores both. The virus, the strains and the news are invented. The countries, their people, airports, borders, climate and sea routes are real data.</p>' +
+      (ZX ? `<p class="g-use">${esc(ZX.USE)} To run one, open <strong>New outbreak</strong> and choose <strong>Plan an exercise</strong>.</p>` : ''));
 
     h += gSec('g-day', 'One day in the simulation', '<ol class="g-steps">' +
       '<li>The calendar moves on, and temperatures follow each country\'s monthly normals.</li>' +
@@ -6811,11 +6858,1775 @@
       setFog(on) { setFog(on); return fogActive(); },
       fogEvents(upto) { const u = upto == null ? viewDay() : upto; return fogActive() ? fogEvents().filter((e) => e.day <= u).map((e) => ({ type: e.type, key: e.key, day: e.day, text: evText(e), region: e.data && e.data.region >= 0 ? +e.data.region : -1, fogDay: e.fogDay == null ? null : e.fogDay })) : null; },
       tokens() { return Object.assign({}, tok); },
+      // Package 10: exercise mode's test hook (the same functions its controls call).
+      exercise: exApi,
     };
   }
 
   /* ================
-   * 27. Init (SPEC §6)
+   * 27. Exercise mode (package 10, SPEC §5.10)
+   * ================ */
+  // A tabletop exercise played on the official figures in weekly turns (docs/package-10-plan.md §3). ZExercise
+  // (src/exercise.js) keeps the record, numbers and applies every act through its adapter and builds the briefs; this
+  // section renders them and steps the live run through stepLive. ex.on: an exercise sheet or the exercise is up; ex.lock:
+  // the exercise's run is on screen (fog forced, every other path that writes the engine refused). Both stay false outside
+  // an exercise, and every line this section adds to the functions above is guarded by them.
+  const ZX = (() => {
+    const X = window.ZExercise;
+    return X && typeof X === 'object' && typeof X.adapter === 'function' && typeof X.session === 'function' ? X : null;
+  })();
+  const EX_KEY = 'zed.exercise';
+  const ex = {
+    on: false, lock: false, halted: false, phase: 'none', A: null, S: null, rec: null, until: -1, store: true, locale: 'en',
+    role: '', form: null, edit: -1, armed: null, sheet: '', opener: null, pasted: null, notice: '', facNote: '', weeks: 1,
+    t0: 0, tick: 0, cd: { total: 600000, left: 600000, run: false, at: 0, said: '' }, check: null, checkTok: 0, saveT: 0,
+    facts: null, briefHTML: '', inerted: [], orig: null, fmt: null, countries: '', resume: null, rtText: '', footMsg: '',
+  };
+  const xt = (key, p) => (ZX ? ZX.t(key, p || null, ex.locale) : key);
+  const exPh = () => (ex.S ? ex.S.phase() : ex.phase);
+  const exPlan = () => ex.rec.plan;
+  const exCell = () => ex.rec.plan.cell;
+  const exHome = () => (exCell().kind === 'country' ? exCell().home : null);
+  const exRoles = () => ZX.ROLES[exCell().kind];
+  const exAt = () => { const p = exPh(); return p === 'decide' || p === 'ready'; };
+  const exRevealed = () => { const p = exPh(); return p === 'reveal' || p === 'review'; };
+  // Patient zero (and its region) stays concealed during an exercise unless the plan discloses it (D23).
+  const exBtn = (e) => (e.target.closest ? e.target.closest('button') : null);
+  // A card of a sheet (a heading and its body), and a list of a card.
+  const exCard = (h, body) => `<section class="ex-card"><h3>${esc(h)}</h3>${body}</section>`, exList = (body) => `<ul class="ex-list">${body}</ul>`;
+  // A button (its label a STRINGS key; more: further attributes), a primary one, and a field with its label's text.
+  const exB = (id, key, more) => `<button type="button" id="${id}"${more || ''}>${esc(xt(key))}</button>`, exP = (id, key, more) => exB(id, key, ' class="primary"' + (more || ''));
+  const exFld = (label, inner, more) => `<label class="ex-field"${more || ''}><span>${esc(label)}</span>${inner}</label>`;
+  // The fallback of Copy: the text shown in its read-only box, selected (plan D16).
+  function exShowText(ta, text) { ta.value = text; setHidden(ta, false); try { ta.focus(); ta.select(); } catch (e) { /* ignore */ } exSay(xt('status.selected')); }
+  const exHideOrigin = () => !!(ex.lock && ex.rec && !exRevealed() && !ex.rec.plan.disclose.origin);
+  // With the origin hidden, country i's region stamps (the fog's tooltip and Regions list) carry no order where it could
+  // name patient zero's region (D23): up to its first report's data day c they read "by day c" alike (the regions that
+  // report brings in), or, when week 1 starts later, before the start "before day S". [last collapsed day, keys, day], or
+  // null.
+  const exEarly = (i) => {
+    if (!exHideOrigin()) return null;
+    const S = ex.rec.plan.start.day, r = fogReports(i), c = r && r.asOf && r.asOf.length ? r.asOf[0] : -1;
+    return c >= S ? [c, 'tip.by', 'tip.byShort', c] : [S - 1, 'tip.before', 'tip.beforeShort', S];
+  };
+  function exRoleLabel(role) { const k = 'role.' + role; return xt(k); }
+  function exTeam(role) { const t = ex.rec && exCell().teams.find((x) => x.role === role); return t ? t.name : exRoleLabel(role); }
+  function exPhaseLabel(p) { const k = 'phase.' + p; return xt(k); }
+  const exDec = (kind) => ZX.DECISIONS.find((d) => d.kind === kind) || null;
+  const exInj = (kind) => ZX.INJECTS.find((d) => d.kind === kind) || null;
+  // Country names and numbers come from the page's formatters (plan §3.18).
+  function exFmt() {
+    if (ex.fmt && ex.fmt.locale === ex.locale) return ex.fmt;
+    const ix = (k) => world.indexOf(k);
+    ex.fmt = {
+      locale: ex.locale, name: (k) => nameIn(ix(k)), nameStart: (k) => nameStart(ix(k)), bare: (k) => nameOf(ix(k)),
+      count: (x) => (x < 0 ? MINUS + fmtCount(-x) : fmtCount(x)), address: (r) => rAddress(r), strain: (p) => strainName(p),
+      strainBlurb: (p) => { const P = ZSim.PRESETS[ZSim.strainOf(p)]; return P && P.blurb ? P.blurb : ''; },
+      ostatus: (c) => OST_LABEL[c] || '', status: (c) => STATUS_LABEL[c] || '',
+      param: (k, v) => (META_BY_KEY[k] ? fmtParam(META_BY_KEY[k], v) : String(v)),
+    };
+    return ex.fmt;
+  }
+  // Every inhabited country, by name, as <option>s (the home left out where an order or a request cannot name it).
+  function exCountryOpts(sel, skip, blank) {
+    if (!ex.countries) {
+      ex.countries = world.countries.map((c, i) => [c.key, i]).filter(([, i]) => world.inhabited[i])
+        .sort((a, b) => nameOf(a[1]).localeCompare(nameOf(b[1])));
+    }
+    return (blank ? '<option value=""></option>' : '') + ex.countries.filter(([k]) => k !== skip)
+      .map(([k, i]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(nameOf(i))}</option>`).join('');
+  }
+
+  // #ex-status (role=status): cleared, then written a beat later, as codeStatus does; #live keeps the dispatches.
+  function exSay(text) {
+    const el = $('ex-status');
+    if (!el) return;
+    clearTimeout(el._t);
+    el.textContent = '';
+    if (text) el._t = setTimeout(() => { el.textContent = text; }, 80);
+  }
+  // A refused key or control: said in #ex-status and shown in #transport-status until the next change.
+  function exBlocked(text) { ex.notice = text; exSay(text); setText($('transport-status'), text); }
+
+  // A same-day re-sample (an import, an admission, going public) leaves the observer's last day where it was: the page's
+  // caches keyed on it are dropped (the official view, the reports, the visible dispatches, the view data).
+  function fogInvalidate() {
+    ovc.obs = null;
+    fogRep = { obs: null, last: -2, by: new Map() };
+    fev = { sim: null, obs: null, n: -1, last: -2, list: [] };
+    vcache.sim = null;
+    rvcache.sim = null;
+  }
+  // The page's read-only logs follow every day the exercise's run takes (its replays included).
+  function exNote(s) { noteArrivals(s); noteSea(s); }
+
+  // ---- two-press controls (plan §3.17): the first press says what the next does; armed until blur or Esc, no time limit
+  function exTwo(btn, label, act) {
+    if (ex.armed && ex.armed.btn === btn) { exDisarm(); act(); return; }
+    exDisarm();
+    ex.armed = { btn, text: btn.textContent };
+    btn.textContent = label;
+    btn.classList.add('ex-armed');
+    btn.addEventListener('blur', exDisarm, { once: true });
+    exSay(label);
+  }
+  function exDisarm() {
+    const a = ex.armed;
+    if (!a) return false;
+    ex.armed = null;
+    a.btn.classList.remove('ex-armed');
+    a.btn.removeEventListener('blur', exDisarm);
+    if (a.btn.isConnected) a.btn.textContent = a.text;
+    return true;
+  }
+  const exArmedOn = (el) => !!(ex.armed && ex.armed.btn === el);
+  function exLabel(el, text) { if (el && !exArmedOn(el)) setText(el, text); }
+
+  // ---- persistence (D15): one key, the record's text, written at once after every applied act
+  function exBrowser() {
+    const u = String((navigator && navigator.userAgent) || '');
+    return /Firefox\//.test(u) ? 'gecko' : /Chrome\/|Chromium\/|Edg\//.test(u) ? 'blink' : /AppleWebKit\//.test(u) ? 'webkit' : 'blink';
+  }
+  const exClock = () => (ex.t0 ? performance.now() - ex.t0 : 0);
+  function exMeta() { return { saved: new Date().toISOString(), clock: Math.round(exClock() / 1000), browser: exBrowser() }; }
+  function exText() {
+    if (!ex.S) return ex.rtText || '';
+    ex.rec.meta = exMeta();
+    try { return ZX.encode(ex.rec, ex.A.cadence); } catch (e) { return ex.rtText || ''; }
+  }
+  function exSave() {
+    clearTimeout(ex.saveT);
+    ex.saveT = 0;
+    if (!ex.S) return false;
+    let text;
+    ex.rec.meta = exMeta();
+    try { text = ZX.encode(ex.rec, ex.A.cadence); } catch (e) {
+      try { if (window.console) console.warn('Zed Atlas: the exercise record could not be written.', e); } catch (e2) { /* ignore */ }
+      return false;
+    }
+    ex.rtText = text;
+    try { window.localStorage.setItem(EX_KEY, text); ex.store = true; } catch (e) { ex.store = false; }
+    return true;
+  }
+  // Staged edits and notes only: written a beat later.
+  function exSaveSoon() { clearTimeout(ex.saveT); ex.saveT = setTimeout(exSave, 400); }
+  function exDrop() { try { window.localStorage.removeItem(EX_KEY); } catch (e) { /* blocked */ } }
+
+  // ---- entry, static nodes and the resume banner
+  function initExercise() {
+    if (!ZX || !zOfficial()) return;
+    try { ex.A = ZX.adapter(ZSim, zOfficial()); } catch (e) { ex.A = null; return; }
+    const box = $('setup-ex');
+    if (!box || !$('ex-sheet') || !$('ex-desk') || !$('ex-fac')) return;
+    box.className = 'ex-entry';
+    box.innerHTML = `<h3 class="ex-entry-h">${esc(xt('entry.heading'))}</h3><p class="ex-entry-help">${esc(xt('entry.help'))}</p>` +
+      `<div class="actions">${exB('ex-plan', 'entry.plan')}${exB('ex-open', 'entry.open')}</div>`;
+    setHidden(box, false);
+    $('ex-plan').addEventListener('click', () => { closeSetup(false); ex.pl = null; exOpenSheet('plan', $('btn-setup')); });
+    $('ex-open').addEventListener('click', () => { closeSetup(false); ex.pasted = null; exOpenSheet('record', $('btn-setup')); });
+    ex.orig = { setup: $('btn-setup').textContent, stamp: $('fog-stamp').textContent, air: $('cp-air').textContent, border: $('cp-border').textContent, route: $('cp-route-title').textContent };
+    const st = $('ex-status');
+    st.className = 'sr-only';
+    st.setAttribute('role', 'status');
+    const sh = $('ex-sheet');
+    sh.className = 'ex-sheet';
+    sh.setAttribute('role', 'dialog');
+    sh.setAttribute('aria-modal', 'true');
+    sh.setAttribute('aria-labelledby', 'ex-sheet-title');
+    sh.innerHTML = '<div class="ex-sheet-in"><header class="ex-sheet-head"><p id="ex-sheet-stamp" class="ex-stamp" hidden></p>' +
+      `<h2 id="ex-sheet-title" tabindex="-1"></h2><button type="button" id="ex-sheet-close" aria-label="${esc(xt('sheet.close'))}">×</button></header>` +
+      '<div id="ex-sheet-body" class="ex-sheet-body"></div></div>';
+    exTrap(sh);
+    sh.addEventListener('click', exSheetClick);
+    // Enter in a field (implicit submission) never stages or issues: only the buttons act.
+    sh.addEventListener('submit', (e) => e.preventDefault());
+    sh.addEventListener('change', exSheetChange);
+    sh.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#ex-pl')) exPlRead(e.target); });
+    const halt = $('ex-halt');
+    halt.className = 'ex-halt';
+    halt.setAttribute('role', 'alertdialog');
+    halt.setAttribute('aria-modal', 'true');
+    halt.setAttribute('aria-labelledby', 'ex-halt-text');
+    halt.addEventListener('click', exHaltClick);
+    exTrap(halt);
+    $('ex-resume').className = 'ex-resume';
+    $('ex-resume').addEventListener('click', exResumeClick);
+    const d = $('ex-desk');
+    d.className = 'panel ex-desk';
+    d.setAttribute('aria-labelledby', 'ex-desk-title');
+    d.addEventListener('click', exDeskClick);
+    d.addEventListener('change', exDeskChange);
+    d.addEventListener('submit', (e) => e.preventDefault());
+    d.addEventListener('keydown', exTabKey);
+    const f = $('ex-fac');
+    f.className = 'panel ex-fac';
+    f.setAttribute('aria-labelledby', 'ex-fac-title');
+    f.addEventListener('click', exFacClick);
+    f.addEventListener('change', (e) => { if (e.target.id === 'ex-weeks') { ex.weeks = +e.target.value || 1; exRenderDesk(); updateTransport(); } });
+    const sk = hel('button', { type: 'button', id: 'ex-skip', class: 'skip-link ex-skip', hidden: true }, xt('desk.skip'));
+    $('masthead').after(sk);
+    sk.addEventListener('click', () => { exScroll('desk', true); focusEl($('ex-desk-title')); });
+    // Phones: the docked transport steps aside while a reason or a note is typed.
+    const typing = (e) => {
+      const t = e.target;
+      bodyClass('ex-typing', e.type === 'focusin' && !!(t && t.closest && t.closest('#ex-desk, #ex-sheet, #ex-fac')) && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT'));
+    };
+    document.addEventListener('focusin', typing);
+    document.addEventListener('focusout', typing);
+    exResumeOffer();
+  }
+  // Tab stays inside a modal (the guide's rule).
+  function exTrap(el) {
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+      const f = Array.from(el.querySelectorAll('button, [href], input, select, textarea, summary, [tabindex]')).filter((x) => x.tabIndex >= 0 && focusable(x));
+      if (!f.length) return;
+      const a = document.activeElement, first = f[0], last = f[f.length - 1];
+      if (e.shiftKey ? (a === first || !el.contains(a) || a === $('ex-sheet-title')) : a === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    });
+  }
+  function exResumeOffer() {
+    const el = $('ex-resume');
+    if (!el || !ex.A) return;
+    let text = null;
+    try { text = window.localStorage.getItem(EX_KEY); } catch (e) { text = null; }
+    const d = text && !ex.lock ? ZX.decode(text, { adapter: ex.A, world }) : null;
+    ex.resume = d && d.record ? d.record : null;
+    if (!ex.resume) { setHidden(el, true); return; }
+    const t = ex.resume.session.turns, k = t.length ? t[t.length - 1].k : 1;
+    el.innerHTML = `<p>${esc(xt('resume.text', { title: ex.resume.plan.title, week: k }))}</p><p id="ex-resume-msg" class="ex-resume-msg" hidden></p>` +
+      `${exB('ex-resume-go', 'resume.resume')}${exB('ex-resume-discard', 'resume.discard')}`;
+    setHidden(el, false);
+  }
+  function exResumeClick(e) {
+    const b = exBtn(e);
+    if (!b || !ex.resume) return;
+    if (b.id === 'ex-resume-go') {
+      const why = exResume(ex.resume);
+      if (why) { setText($('ex-resume-msg'), why); setHidden($('ex-resume-msg'), false); exSay(why); }
+    } else if (b.id === 'ex-resume-discard') {
+      exTwo(b, xt('resume.discardConfirm'), () => { exDrop(); ex.resume = null; setHidden($('ex-resume'), true); focusEl($('btn-play')); });
+    }
+  }
+
+  // ---- entering and leaving
+  function exEnter(S) {
+    if (ex.lock) exUnlock();
+    exCloseSheet(false);
+    ex.S = S;
+    ex.rec = S.rec;
+    ex.on = ex.lock = true;
+    ex.halted = false;
+    ex.phase = S.phase();
+    ex.role = ''; ex.form = null; ex.edit = -1; ex.notice = ''; ex.facNote = ''; ex.check = null; ex.until = -1; ex.weeks = 1;
+    ex.t0 = performance.now() - (ex.rec.meta && ex.rec.meta.clock > 0 ? ex.rec.meta.clock * 1000 : 0);
+    closeSetup(false);
+    closeHelp(false);
+    if (guideOpen()) closeGuide(false);
+    // The URL hash is cleared once, and never written during the exercise.
+    try { if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { /* sandboxed */ }
+    setHidden($('ex-resume'), true);
+    exLockUI(true);
+    clearInterval(ex.tick);
+    ex.tick = setInterval(exTickClock, 1000);
+  }
+  // Puts a session's run on screen through startRun's adoption path (its resets, no new run).
+  function exAdopt(r, liveText) {
+    const s = exPlan().scenario;
+    fogInvalidate();
+    const ok = startRun({ adopt: r, pz: s.pz, region: s.region, params: Object.assign({}, s.params), seed: s.seed, seedCount: s.seedCount, live: liveText || '' });
+    exDeskBuild();
+    exFacBuild();
+    exRender();
+    return ok;
+  }
+  function exLockUI(on) {
+    bodyClass('is-exercise', on);
+    for (const id of ['odds', 'response', 'btn-step']) setHidden($(id), on);
+    for (const id of ['ex-desk', 'ex-fac', 'ex-status', 'ex-skip']) setHidden($(id), !on);
+    const bs = $('btn-setup'), o = ex.orig;
+    if (on) { setText(bs, xt('tr.exercise')); bs.removeAttribute('aria-expanded'); }
+    else {
+      setText(bs, o.setup);
+      bs.setAttribute('aria-expanded', 'false');
+      setText($('fog-stamp'), o.stamp);
+      setText($('cp-air'), o.air);
+      setText($('cp-border'), o.border);
+      setText($('cp-route-title'), o.route);
+      $('btn-play')._state = '';
+      for (const id of ['ex-desk', 'ex-fac']) $(id).textContent = '';
+    }
+    fogSyncControls();
+  }
+  // Leave: the exercise is cleared from the device, every lock released, and the demo starts.
+  function exLeave() {
+    exUnlock();
+    exDrop();
+    ex.resume = null;
+    startDemo();
+    scheduleLayout();
+    // the control pressed (on the panel, the report or the halt cover) is gone: the focus goes to Play
+    if (focusLost()) focusEl($('btn-play'));
+  }
+  function exUnlock() {
+    ex.checkTok++;
+    clearInterval(ex.tick);
+    clearTimeout(ex.saveT);
+    ex.tick = 0;
+    ex.saveT = 0;
+    pause();
+    exDisarm();
+    exCloseSheet(false);
+    for (const el of ex.inerted) { el.inert = false; el.removeAttribute('aria-hidden'); }
+    ex.inerted = [];
+    setHidden($('ex-halt'), true);
+    $('ex-halt').textContent = '';
+    Object.assign(ex, { on: false, lock: false, halted: false, phase: 'none', S: null, rec: null, until: -1, role: '', form: null, edit: -1,
+      notice: '', facNote: '', check: null, facts: null, briefHTML: '', pasted: null, rtText: '', aar: null });
+    ex.cd = { total: 600000, left: 600000, run: false, at: 0, said: '' };
+    exLockUI(false);
+    fogInvalidate();
+  }
+
+  // ---- starting: a plan → the run built to its start day, the briefing (D6)
+  function exPlanFrom(input) {
+    const r = ZX.newPlan(input, { adapter: ex.A, world });
+    return r.error ? { error: r.error.key || 'refuse.schema' } : r;
+  }
+  function exBegin(plan) {
+    let b;
+    try { b = ZX.begin(ex.A, world, plan, { meta: exMeta(), onStep: exNote }); } catch (e) { return 'refuse.scenario'; }
+    if (b.error) return b.error.reasonKey || 'refuse.scenario';
+    exEnter(b.session);
+    exAdopt({ sim: b.session.sim, obs: b.session.obs }, xt('live.start', { title: plan.title, day: plan.start.day }));
+    exSave();
+    exOpenSheet('brief', $('ex-fac-title'));
+    return null;
+  }
+  // Resume (a saved or pasted record): replayed to its boundary; a record that does not replay here is not used.
+  function exResume(rec) {
+    let r;
+    try { r = ZX.resume(ex.A, world, rec, { onStep: exNote }); } catch (e) { return xt('refuse.schema'); }
+    if (r.divergence) {
+      const fam = r.browser, mine = exBrowser();
+      return xt('resume.diverged', { week: r.divergence.turn }) + (fam && fam !== mine ? ' ' + xt('resume.otherBrowser', { family: fam }) : '');
+    }
+    if (!r.session) return xt('refuse.schema');
+    exEnter(r.session);
+    exAdopt({ sim: r.session.sim, obs: r.session.obs }, '');
+    exSave();
+    const ph = exPh();
+    if (ph === 'brief' || ph === 'plan') { if (ph === 'plan') ex.S.setPhase('brief'); exOpenSheet('brief', $('ex-fac-title')); }
+    else if (exRevealed()) { exAarStart(); exOpenSheet(ph === 'review' ? 'report' : 'reveal', $('ex-fac-title')); }
+    else { exSay(xt('status.week', { week: ex.S.week() })); focusEl($('ex-desk-title')); }
+    return null;
+  }
+
+  // ---- every act goes through here: applied by the session (adapter.apply), saved at once, then the surfaces refresh
+  function exAct(fn) {
+    if (!ex.S || ex.halted) return null;
+    let r;
+    const ph = exPh();
+    try { r = fn(ex.S); } catch (e) { exHalt(e); return null; }
+    // a commit or a new week ends the desk's edit or proposal
+    if (exPh() !== ph) { ex.form = null; ex.edit = -1; }
+    ex.notice = '';
+    exSave();
+    exRefresh();
+    return r;
+  }
+  // intervene's refresh without its ghost: new dispatches, the story bar, the view; then the desk and the panel.
+  function exRefresh() {
+    if (!sim || !ex.lock) return;
+    if (scrubbing()) setViewDay(sim.day);
+    fogInvalidate();
+    handleFresh(takeEvents());
+    if (!tl.tween) { drawAreas(); drawStory(true); drawRules(); }
+    renderView();
+    panelT(true);
+    exRender();
+  }
+  function exRender() {
+    if (!ex.lock || !ex.S) return;
+    exRenderDesk();
+    exRenderFac();
+    exMastStamp();
+    updateTransport();
+    if (selIdx >= 0 && sim) renderLevers(selIdx);
+  }
+  function exMastStamp() {
+    if (!ex.lock || !ex.S) return;
+    const fac = ex.sheet === 'truth' || ex.sheet === 'runsheet' || ex.sheet === 'recordtext' || ex.sheet === 'plan';
+    setText($('fog-stamp'), fac ? xt('stamp.masthead') : xt('stamp.exercise', { week: ex.S.week() }));
+  }
+  // The Day tile's sub-line during the exercise ("Began in … · {strain}" names the origin and the strain).
+  const exTileSub = () => (ex.lock && ex.S && !exRevealed() ? xt('tile.week', { week: ex.S.week() }) : '');
+  function exScroll(where, force) {
+    if (isDesktop() && !force) return;
+    const el = where === 'desk' ? $('ex-desk') : $('map-col');
+    try { el.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
+  }
+
+  // ---- turns (D5, plan §3.5)
+  const exWeeks = () => Math.max(1, Math.min(ex.weeks || 1, ZX.LIMITS.maxTurnWeeks, ex.S ? ex.S.weeksLeft() : 1));
+  function exBeginWeek() {
+    if (!ex.S || exPh() !== 'brief') return;
+    const r = exAct((S) => S.begin());
+    if (!r) return;
+    exCloseSheet(false);
+    exWeekSay();
+    focusEl($('ex-desk-title'));
+    exScroll('desk');
+  }
+  // "Week 3 begins. 4 countries reported this week. 1 new inject."
+  function exWeekSay() {
+    const S = ex.S, tn = S.turn(), turns = ex.rec.session.turns, since = turns.length > 1 ? turns[turns.length - 2].day : (tn ? tn.day - ex.A.cadence : 0);
+    const v = officialView(sim.day), due = S.due().length;
+    let n = 0;
+    if (v) for (let i = 0; i < N; i++) if (v.pub[i] > since && v.pub[i] <= sim.day) n++;
+    exSay([xt('status.week', { week: S.week() }), xt('status.reported', { n }), due ? xt('status.injects', { n: due }) : ''].filter(Boolean).join(' '));
+  }
+  function exToggle() {
+    const ph = exPh();
+    if (ph === 'ready') exPlay();
+    else if (ph === 'play') { if (playing) pause(); else play(); }
+    else if (ph === 'decide') exBlocked(xt('tr.commitFirst', { week: ex.S.week() }));
+  }
+  function exPlay() {
+    if (!ex.S || ex.halted || exPh() !== 'ready') return;
+    const r = exAct((S) => S.play(exWeeks()));
+    if (!r) return;
+    ex.until = r.until;
+    exScroll('map');
+    if (reduced()) { exRunTo(ex.until); return; }
+    play();
+    // #ex-play is disabled now: the focus it had goes to #btn-play (Pause), so a keyboard turn keeps its place.
+    if (focusLost()) focusEl($('btn-play'));
+  }
+  // At a boundary the focus goes to the desk's title, brought into view, as at the start of week 1; unless a dialog is
+  // open or the facilitator is typing (a note, a reason), whose text keeps the focus.
+  function exFocusDesk() {
+    const a = document.activeElement, h = $('ex-desk-title');
+    if (!h || exSheetOpen() || guideOpen() || (a && a.closest && a.closest('#help'))) return;
+    if (!focusLost() && a.matches && a.matches('textarea, input:not([type="checkbox"]):not([type="radio"])')) return;
+    focusEl(h);
+    if (isDesktop()) { try { h.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+  }
+  // Reduced motion: the turn advances at once, by the same stepLive loop as ZedDebug.runTo.
+  function exRunTo(day) {
+    pause();
+    if (scrubbing()) setViewDay(sim.day);
+    while (sim.day < day && !sim.outcome && !ex.halted) { if (!stepLive(sim)) break; }
+    if (ex.halted) return;
+    fxDay = Math.max(fxDay, sim.day - 1);
+    onAdvance();
+    if (exPh() === 'play') exArrive();
+  }
+  // The boundary (frame() stops on it), or the outcome: a new turn, or the end.
+  function exArrive() {
+    if (!ex.S || ex.halted || exPh() !== 'play') return;
+    pause();
+    let why = null;
+    try { why = ex.S.endDue(); } catch (e) { exHalt(e); return; }
+    if (why) { exEnd(why); return; }
+    if (sim.day < ex.until) return;
+    const r = exAct((S) => S.arrive());
+    if (!r) return;
+    ex.until = -1;
+    ex.facNote = '';
+    exWeekSay();
+    exFocusDesk();
+    exScroll('desk');
+    exCheck();
+  }
+  function exEnd(why) {
+    pause();
+    if (!exAct((S) => { const e = S.end(why); S.reveal(); return e; })) return;
+    exSay(xt('status.ended'));
+    exAarStart();
+    exOpenSheet('reveal', $('ex-fac-title'));
+  }
+  // The running check (plan §3.5): the record replayed to this boundary in slices, its sums against the live run's.
+  function exCheck() {
+    if (!ex.S) return;
+    const tok = ++ex.checkTok, k = ex.S.week();
+    let want, snap, r;
+    try { want = ex.A.sum(sim, fog.obs); snap = JSON.parse(JSON.stringify(ex.rec)); r = ZX.replayer(ex.A, world, snap, {}); } catch (e) { return; }
+    const tick = () => {
+      if (tok !== ex.checkTok || !ex.S) return;
+      const t0 = performance.now();
+      let done = false;
+      try { while (!(done = r.step(4)) && performance.now() - t0 < sliceBudget()); } catch (e) { done = true; }
+      if (!done) { yieldTask(tick); return; }
+      const res = r.result();
+      let ok = !res.divergence && !!res.sim;
+      try { ok = ok && ex.A.sum(res.sim, res.obs) === want; } catch (e) { ok = false; }
+      ex.check = { ok, week: res.divergence ? res.divergence.turn : k };
+      if (!ok) exSay(xt('fac.checkFailed', { week: ex.check.week }));
+      exRenderFac();
+    };
+    yieldTask(tick);
+  }
+
+  // ---- the halt cover (plan §3.4): an observer failure never falls back to the truth
+  function exHalt(err) {
+    if (ex.halted || !ex.lock) return;
+    ex.halted = true;
+    ex.checkTok++;
+    try { if (window.console && err) console.error('Zed Atlas: the exercise cannot continue.', err); } catch (e) { /* ignore */ }
+    pause();
+    exDisarm();
+    exCloseSheet(false);
+    for (const el of Array.from(document.body.children)) {
+      if (el.id === 'ex-halt' || el.id === 'ex-status' || el.id === 'live' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.inert) continue;
+      el.inert = true;
+      el.setAttribute('aria-hidden', 'true');
+      ex.inerted.push(el);
+    }
+    const h = $('ex-halt');
+    h.innerHTML = `<div class="ex-halt-in"><p id="ex-halt-text" class="ex-halt-text">${esc(xt('halt.text'))}</p>` +
+      `<div class="actions">${exP('ex-halt-copy', 'halt.copy')}${exB('ex-halt-leave', 'halt.leave')}</div>` +
+      `<div id="ex-halt-box" hidden><p class="ex-stamp">${esc(xt('stamp.facilitator'))}</p><p class="ex-note">${esc(xt('recordtext.help'))}</p>` +
+      `<textarea id="ex-halt-rec" class="ex-rec" readonly rows="8" aria-label="${esc(xt('sheet.recordtext'))}"></textarea></div></div>`;
+    setHidden(h, false);
+    focusEl($('ex-halt-copy'));
+  }
+  function exHaltClick(e) {
+    const b = exBtn(e);
+    if (!b) return;
+    if (b.id === 'ex-halt-leave') exLeave();
+    else if (b.id === 'ex-halt-copy') {
+      exCopy(b, () => { setHidden($('ex-halt-box'), false); exShowText($('ex-halt-rec'), exText()); });
+    }
+  }
+
+  // ---- Copy (D16): the clipboard; before the reveal its fallback shows the record only after a second press, stamped
+  function exCopy(btn, reveal) { exClip(exText(), () => (exRevealed() ? reveal() : exTwo(btn, xt('recordtext.confirm'), reveal))); }
+  function exClip(text, fallback) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => exSay(xt('status.copied')), fallback);
+      else fallback();
+    } catch (e) { fallback(); }
+  }
+
+  // ---- keys (plan §3.14): R, N, S, F and "." do nothing and say why; Space plays or pauses within a turn only
+  function exKey(e, tag, t) {
+    const k = e.key;
+    // Halted, only the cover's controls act (Tab, Enter, Space); every other key does nothing.
+    if (ex.halted) { if (k !== 'Tab' && !(t.closest && t.closest('#ex-halt'))) e.preventDefault(); return true; }
+    if (/^[rRnNsS.]$/.test(k) || ((k === 'f' || k === 'F') && !e.shiftKey)) {
+      e.preventDefault();
+      exBlocked(xt('tr.keyOff', { key: k.toUpperCase() }));
+      return true;
+    }
+    if (k === ' ' || k === 'Spacebar') {
+      const role = t.getAttribute ? t.getAttribute('role') : null;
+      if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY' || role === 'tab' || role === 'radio') return true;
+      e.preventDefault();
+      if (exPh() === 'play') togglePlay();
+      else exBlocked(exPh() === 'decide' ? xt('tr.commitFirst', { week: ex.S.week() }) : xt('tr.keyOff', { key: 'Space' }));
+      return true;
+    }
+    return false;
+  }
+  // The transport during the exercise: Play runs the turn, Pause and Resume act inside it, otherwise it says why not.
+  function exTransport() {
+    const b = $('btn-play'), ph = exPh(), S = ex.S;
+    if (!b || !S) return;
+    const k = S.week(), d = sim ? sim.day : 0;
+    let label = xt('desk.play', { n: exWeeks() }), dis = true, status = '';
+    if (ex.halted) status = xt('phase.halted');
+    else if (ph === 'ready') { dis = false; status = xt('tr.waiting', { week: k, day: d }); }
+    else if (ph === 'play') { dis = false; label = playing ? xt('tr.pause') : xt('tr.resume'); status = xt('tr.playing', { week: k, day: d }); }
+    else if (ph === 'decide') status = xt('tr.commitFirst', { week: k });
+    else if (exRevealed()) status = xt('status.ended');
+    setAttr(b, 'aria-label', label);
+    b.title = label;
+    setAttr(b, 'aria-disabled', dis);
+    if (scrubbing()) status = `Viewing day ${viewDay()} of ${sim.day}`;
+    else if (ex.notice) status = ex.notice;
+    setText($('transport-status'), status);
+    setText($('ex-desk-week'), xt('desk.week', { week: k, weeks: exPlan().weeks, day: d }));
+  }
+
+  // ---- the country panel's orders become proposals (plan §3.6)
+  function exLevers(i) {
+    const air = $('cp-air'), bor = $('cp-border'), key = keyOf(i), home = exHome();
+    setText(air, xt('cp.proposeAir'));
+    setText(bor, xt('cp.proposeBorder'));
+    air.removeAttribute('aria-pressed');
+    bor.removeAttribute('aria-pressed');
+    let why = '';
+    if (!world.inhabited[i]) why = xt('refuse.country');
+    else if (exPh() !== 'decide' || scrubbing()) why = xt('desk.notNow');
+    else if (key === home) { try { const g = ex.A.gate(sim, fog.obs, exCell()); if (!g.orders.ok) why = xt(g.orders.reasonKey); } catch (e) { why = ''; } }
+    setDisabled(air, !!why || !airDeg[i]);
+    setDisabled(bor, !!why || !sealDeg[i]);
+    air.title = why;
+    bor.title = why;
+    const note = $('cp-note');
+    setText(note, why);
+    setHidden(note, !why);
+  }
+  function exPropose(field) {
+    if (selIdx < 0 || !ex.lock || exPh() !== 'decide') return;
+    const key = keyOf(selIdx), home = exHome();
+    let role, pre;
+    if (key === home) { role = 'border'; pre = { kind: field, value: 'closed' }; }
+    else { role = exCell().kind === 'country' ? 'foreign' : 'relations'; pre = { kind: 'req.close', key, value: field }; }
+    ex.form = Object.assign({ role }, pre);
+    ex.edit = -1;
+    if (isPhone()) closePanel(false);
+    exSelectRole(role, false);
+    // The desk may be out of view (on desktops the country panel sits below it): its reason field is brought in.
+    const rf = $('ex-f-reason');
+    focusEl(rf);
+    try { rf.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
+    exSay(xt('status.proposed', { role: exTeam(role) }));
+  }
+
+  // ---- the desk (plan §3.4): role tabs, this week's brief, the decisions, the staged list, Commit and Play
+  function exDeskBuild() {
+    const d = $('ex-desk');
+    if (!ex.S) return;
+    const roles = exRoles();
+    if (roles.indexOf(ex.role) < 0 && ex.role !== 'log') ex.role = roles[0];
+    const tabs = roles.map((r) => [r, exTeam(r)]).concat([['log', xt('role.log')]]);
+    d.innerHTML = `<header class="ex-desk-head"><h2 id="ex-desk-title" tabindex="-1">${esc(exPlan().title)}</h2><p id="ex-desk-week" class="ex-desk-week"></p>` +
+      `<p class="ex-desk-cell">${esc(exCell().kind === 'country' ? xt('cell.country.named', { country: nameIn(world.indexOf(exHome())) }) : xt('cell.international'))}</p>` +
+      '<p id="ex-desk-saved" class="ex-desk-saved"></p></header>' +
+      `<div class="ex-tabs" role="tablist" aria-labelledby="ex-desk-title">${tabs.map(([r, label]) => `<button type="button" role="tab" id="ex-tab-${r}" data-role="${r}" ` +
+        `aria-controls="ex-pane" aria-selected="${r === ex.role}" tabindex="${r === ex.role ? 0 : -1}">${esc(label)}</button>`).join('')}</div>` +
+      `<div id="ex-pane" class="ex-pane" role="tabpanel" aria-labelledby="ex-tab-${ex.role}"></div>` +
+      '<div class="ex-desk-foot"><p id="ex-desk-note" class="ex-note" hidden></p><button type="button" id="ex-commit" class="primary"></button>' +
+      '<button type="button" id="ex-reopen"></button><button type="button" id="ex-play" class="primary"></button><button type="button" id="ex-again" class="primary" hidden></button></div>';
+    // a rebuilt strip (Reopen keeps the role) brings the selected tab in, sideways only
+    const s = d.querySelector('.ex-tabs');
+    s.scrollLeft = $('ex-tab-' + ex.role).offsetLeft - s.offsetLeft;
+    exPaneBuild();
+  }
+  function exPaneBuild() {
+    const p = $('ex-pane'), role = ex.role;
+    if (!p) return;
+    p.setAttribute('aria-labelledby', 'ex-tab-' + role);
+    if (role === 'log') { p.innerHTML = '<div id="ex-log"></div>'; exRenderDesk(); return; }
+    p.innerHTML = `<section class="ex-sec"><h3>${esc(xt('desk.thisWeek'))}</h3><div id="ex-brief" class="ex-brief"></div></section>` +
+      `<section class="ex-sec"><h3>${esc(xt('desk.decide'))}</h3>${exFormHTML(role)}</section>` +
+      `<section class="ex-sec"><h3>${esc(xt('desk.staged'))}</h3><ol id="ex-staged" class="ex-list"></ol></section>`;
+    ex.briefHTML = '';
+    exRenderDesk();
+  }
+  function exSelectRole(role, focus) {
+    ex.role = role;
+    // an edit or a proposal stays on its own role's tab
+    if ((ex.form || {}).role !== role) { ex.form = null; ex.edit = -1; }
+    document.querySelectorAll('#ex-desk [role="tab"]').forEach((b) => {
+      const on = b.getAttribute('data-role') === role;
+      setAttr(b, 'aria-selected', on);
+      b.tabIndex = on ? 0 : -1;
+      // focus() leaves a tab partly out of the phone's sideways strip: it is brought fully in
+      if (on && focus) { b.focus(); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    });
+    exPaneBuild();
+  }
+  function exTabKey(e) {
+    const t = e.target;
+    if (!t || t.getAttribute('role') !== 'tab' || !t.closest('#ex-desk')) return;
+    const tabs = Array.from(document.querySelectorAll('#ex-desk [role="tab"]')), k = tabs.indexOf(t);
+    let j = -1;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (k + tabs.length - 1) % tabs.length;
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (k + 1) % tabs.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = tabs.length - 1;
+    if (j < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    exSelectRole(tabs[j].getAttribute('data-role'), true);
+  }
+  // The desk's live parts: the header, the brief (recomputed at boundaries and after acts, kept during play), the form's
+  // state, the staged or committed list and the foot.
+  function exRenderDesk() {
+    if (!ex.S || !$('ex-pane')) return;
+    const ph = exPh(), S = ex.S;
+    setText($('ex-desk-week'), xt('desk.week', { week: S.week(), weeks: exPlan().weeks, day: sim ? sim.day : 0 }));
+    setText($('ex-desk-saved'), ex.store ? xt('desk.saved') : xt('desk.storageBlocked'));
+    if (ex.role === 'log') { setHTML($('ex-log'), exLogHTML()); exRenderFoot(); return; }
+    if (ph !== 'play' || !ex.briefHTML) ex.briefHTML = exBriefHTML(ex.role);
+    setHTML($('ex-brief'), ex.briefHTML);
+    setHTML($('ex-staged'), exStagedHTML(ex.role));
+    exFormSync();
+    exRenderFoot();
+  }
+  function exBriefHTML(role) {
+    let pub;
+    const S = ex.S, turns = ex.rec.session.turns, tn = S.turn(), prev = turns.length > 1 ? turns[turns.length - 2] : null, f = exFmt();
+    try { pub = ex.A.pub(S.sim, S.obs, null, { cell: exCell(), since: prev ? prev.day : undefined, fmt: f, hideOrigin: exHideOrigin() }); } catch (e) { exHalt(e); return ''; }
+    const items = tn ? tn.acts.map((a) => ZX.actText(a, { plan: exPlan(), fmt: f })).filter(Boolean) : [];
+    const b = ZX.brief(pub, { role, items, fmt: f });
+    return b.sections.map((s) => {
+      let h = `<section class="ex-bf ex-bf-${esc(s.id)}"><h4>${esc(s.heading)}${s.notPublic ? ` <span class="ex-chip ex-chip--private">${esc(s.note || xt('desk.notPublic'))}</span>` : ''}</h4>`;
+      if (s.rows) h += '<dl>' + s.rows.map((r) => `<div><dt>${esc(r.label)}</dt><dd><span class="ex-v${String(r.value).length > 14 ? ' ex-v--long' : ''}" data-ex-fmt>${esc(r.value)}</span>` +
+        `${r.note ? `<span class="ex-bf-note">${esc(r.note)}</span>` : ''}</dd></div>`).join('') + '</dl>';
+      if (s.items) h += '<ul class="ex-items">' + s.items.map((x) => `<li${x.tag && REGION_EVENTS.has(x.tag) ? ' data-regional' : ''}>` +
+        `${x.day != null ? `<span class="ex-d" data-ex-fmt>D${x.day}</span> ` : ''}<span${s.id === 'news' && x.tag ? ' data-ex-fmt' : ''}>${esc(x.text)}</span></li>`).join('') + '</ul>';
+      return h + '</section>';
+    }).join('');
+  }
+  const exLever = (role, kind) => ex.A.levers(exCell().kind, role).find((l) => l.kind === kind) || null;
+  function exFormHTML(role) {
+    const levers = ex.A.levers(exCell().kind, role), pre = ex.form && ex.form.role === role ? ex.form : null;
+    const kind = pre && levers.some((l) => l.kind === pre.kind) ? pre.kind : levers[0].kind;
+    return '<form id="ex-form" class="ex-form" novalidate><fieldset id="ex-f-set" class="ex-fs">' +
+      exFld(xt('desk.decide'), `<select id="ex-f-kind">${levers.map((l) => `<option value="${esc(l.kind)}"${l.kind === kind ? ' selected' : ''}>${esc(xt(l.labelKey))}</option>`).join('')}</select>`) +
+      `<div id="ex-f-fields">${exFieldsHTML(role, kind, pre)}</div></fieldset>` +
+      `<p id="ex-f-why" class="ex-why" hidden></p><button type="button" id="ex-f-stage">${esc(xt('desk.stage'))}</button></form>`;
+  }
+  function exEffKey(kind) {
+    const d = exDec(kind), e = d ? d.effect : 'recorded';
+    return e === 'engine' ? 'desk.yourOrder' : e === 'request' ? 'desk.request' : 'desk.recordedOnly';
+  }
+  function exFieldsHTML(role, kind, pre) {
+    const l = exLever(role, kind), p = pre || {}, chips = new Set(p.chips || []), L = ZX.LIMITS;
+    if (!l) return '';
+    let h = `<p class="ex-help"><span class="ex-chip">${esc(xt(exEffKey(kind)))}</span> ${esc(xt(l.helpKey))}</p>`;
+    if (l.target === 'other') h += exFld(xt('desk.target'), `<select id="ex-f-key">${exCountryOpts(p.key, exHome())}</select>`);
+    if (l.values) {
+      const cur = p.value !== undefined ? p.value : l.param ? sim.params[l.param] : (kind === 'air' || kind === 'border') ? 'closed' : l.values[0].value;
+      h += exFld(xt('desk.value'), '<select id="ex-f-value">' + l.values.map((v) =>
+        `<option value="${esc(String(v.value))}"${String(v.value) === String(cur) ? ' selected' : ''}>${esc(v.labelKey ? xt(v.labelKey) : v.label)}</option>`).join('') + '</select>');
+    }
+    // The home's closures in force without an order are its government's own (public flags in the official view).
+    if (kind === 'air' || kind === 'border') {
+      const v = officialView(sim.day), i = world.indexOf(exHome()), ov = sim.overrides.get(exHome()) || {};
+      if (v && i >= 0 && (v.flags[i] & (kind === 'air' ? FLAG.AIR_CLOSED : FLAG.BORDER_CLOSED)) && ov[kind] !== 'closed') h += `<p class="ex-note"><span class="ex-chip">${esc(xt('val.closed'))}</span> ${esc(xt('desk.standing'))}</p>`;
+    }
+    if (l.text) h += exFld(xt('desk.text'), `<textarea id="ex-f-text" rows="2" maxlength="${L.text}">${esc(p.text || '')}</textarea>`);
+    h += exFld(xt('desk.reason'), `<textarea id="ex-f-reason" rows="2" maxlength="${L.long}">${esc(p.reason || '')}</textarea>`);
+    h += `<fieldset class="ex-chips"><legend>${esc(xt('desk.chips'))}</legend>${ZX.REASON_CHIPS.map((c) =>
+      `<label class="ex-chk"><input type="checkbox" value="${esc(c.id)}"${chips.has(c.id) ? ' checked' : ''}><span>${esc(xt(c.labelKey))}</span></label>`).join('')}</fieldset>`;
+    h += exFld(xt('desk.conf'), `<select id="ex-f-conf"><option value=""></option>${ZX.CONFIDENCE.map((c) =>
+      `<option value="${esc(c.id)}"${p.conf === c.id ? ' selected' : ''}>${esc(xt(c.labelKey))}</option>`).join('')}</select>`);
+    return h;
+  }
+  function exFormRead(role) {
+    const kind = $('ex-f-kind').value, l = exLever(role, kind), dec = { role, kind };
+    if ($('ex-f-key')) dec.key = $('ex-f-key').value;
+    if ($('ex-f-value')) { const v = $('ex-f-value').value; dec.value = l && l.param ? +v : v; }
+    if ($('ex-f-text')) dec.text = $('ex-f-text').value;
+    const r = $('ex-f-reason').value;
+    if (r.trim()) dec.reason = r;
+    dec.chips = Array.from(document.querySelectorAll('#ex-f-fields .ex-chips input:checked')).map((x) => x.value);
+    if ($('ex-f-conf').value) dec.conf = $('ex-f-conf').value;
+    return dec;
+  }
+  // The form is live only before the commit; an order the gate refuses says why (going public, a lost government).
+  function exFormSync(msg) {
+    const set = $('ex-f-set'), btn = $('ex-f-stage'), why = $('ex-f-why');
+    if (!set) return;
+    const ph = exPh(), kind = $('ex-f-kind').value;
+    let w = msg || '';
+    if (!w && ph !== 'decide') w = xt('desk.notNow');
+    let gateBad = false;
+    if (!w && exCell().kind === 'country' && (kind === 'public' || kind === 'air' || kind === 'border')) {
+      try {
+        const g = ex.A.gate(sim, fog.obs, exCell()), x = kind === 'public' ? g.public : g.orders;
+        if (!x.ok) { w = xt(x.reasonKey); gateBad = true; }
+      } catch (e) { w = ''; }
+    }
+    set.disabled = ph !== 'decide';
+    setDisabled(btn, ph !== 'decide' || gateBad);
+    setText(why, w);
+    setHidden(why, !w);
+  }
+  function exStage() {
+    if (!ex.S || exPh() !== 'decide' || !$('ex-f-kind')) return;
+    const role = ex.role, dec = exFormRead(role);
+    const r = ex.edit >= 0 ? ex.S.restage(ex.edit, dec) : ex.S.stage(dec);
+    if (!r.ok) { const w = xt(r.reasonKey, { n: ZX.LIMITS.long }); exFormSync(w); exSay(w); return; }
+    ex.edit = -1;
+    ex.form = null;
+    exSaveSoon();
+    $('ex-f-fields').innerHTML = exFieldsHTML(role, dec.kind, null);
+    exRenderDesk();
+    exSay(xt('status.staged', { role: exTeam(role) }));
+  }
+  function exDecLabel(a, bare) {
+    const d = exDec(a.kind);
+    let s = d ? xt(d.labelKey) : a.kind;
+    if (a.value !== undefined && d) {
+      if (d.values) { const v = d.values.find((x) => x.value === a.value); s += ': ' + (v ? xt(v.labelKey) : String(a.value)); }
+      else if (d.param && META_BY_KEY[d.param]) s += ': ' + fmtParam(META_BY_KEY[d.param], a.value);
+    }
+    if (!bare && a.key && (!d || d.target !== 'home')) s += ' · ' + nameOf(world.indexOf(a.key));
+    return s;
+  }
+  function exDecLine(x) {
+    return `<span class="ex-dec">${esc(exDecLabel(x))}</span> <span class="ex-chip">${esc(xt(exEffKey(x.kind)))}</span>` +
+      (x.text ? `<span class="ex-txt">${esc(x.text)}</span>` : '') +
+      `<span class="ex-reason${x.reason ? '' : ' is-none'}">${esc(x.reason || xt('log.noReason'))}</span>`;
+  }
+  function exOutLine(a) {
+    const o = a.out || {};
+    if (o.applied === false) return `<span class="ex-out is-no">${esc(xt('desk.notApplied', { why: exWhy(o.why) }))}</span>`;
+    return '';
+  }
+  function exWhy(w) { const k = 'why.' + w; return w ? xt(k) : ''; }
+  function exStagedHTML(role) {
+    if (exPh() === 'decide') {
+      const items = ex.rec.session.staged.map((x, i) => [x, i]).filter(([x]) => x.role === role);
+      if (!items.length) return `<li class="ex-empty">${esc(xt('desk.noStaged'))}</li>`;
+      return items.map(([x, i]) => `<li class="ex-item">${exDecLine(x)}<span class="ex-acts"><button type="button" data-ex="edit" data-i="${i}">${esc(xt('desk.edit'))}</button>` +
+        `<button type="button" data-ex="remove" data-i="${i}">${esc(xt('desk.remove'))}</button></span></li>`).join('');
+    }
+    const tn = ex.S.turn(), acts = tn ? tn.acts.filter((a) => a.t === 'decision' && a.role === role) : [];
+    if (!acts.length) return `<li class="ex-empty">${esc(xt('desk.noStaged'))}</li>`;
+    return acts.map((a) => `<li class="ex-item">${exDecLine(a)}<span class="ex-chip ex-chip--done">${esc(xt('desk.committed'))}</span>${exOutLine(a)}</li>`).join('');
+  }
+  function exRenderFoot() {
+    const ph = exPh(), S = ex.S, k = S.week(), commit = $('ex-commit'), reo = $('ex-reopen'), pl = $('ex-play'), note = $('ex-desk-note');
+    if (!commit) return;
+    setHidden(commit, ph !== 'decide');
+    setHidden(reo, ph !== 'ready');
+    setHidden(pl, !(ph === 'decide' || ph === 'ready' || ph === 'play'));
+    // The briefing and the reveal, closed with Esc, open again from here.
+    const again = $('ex-again'), sheetAgain = exAgainMode();
+    setHidden(again, !sheetAgain);
+    if (sheetAgain) setText(again, xt(EX_TITLE[sheetAgain]));
+    exLabel(commit, xt('desk.commit', { week: k }));
+    setText(pl, xt('desk.play', { n: exWeeks() }));
+    setDisabled(pl, ph !== 'ready' || ex.halted);
+    let why = '';
+    if (ph === 'ready') {
+      const c = S.canReopen();
+      setText(reo, xt('desk.reopen', { week: k }));
+      setDisabled(reo, !c.ok);
+      if (!c.ok) why = xt(c.reasonKey);
+    }
+    if (ex.footMsg) why = ex.footMsg;
+    setText(note, why);
+    setHidden(note, !why);
+  }
+  const exAgainMode = () => { const ph = exPh(); return ph === 'brief' ? 'brief' : ph === 'reveal' ? 'reveal' : ph === 'review' ? 'report' : ''; };
+  function exLogHTML() {
+    const groups = ZX.logEntries(ex.rec).filter((g) => g.entries.length), req = ex.S.requests();
+    if (!groups.length) return `<h3>${esc(xt('log.heading'))}</h3><p class="ex-empty">${esc(xt('log.empty'))}</p>`;
+    const f = exFmt();
+    return `<h3>${esc(xt('log.heading'))}</h3>` + groups.map((g) => `<section class="ex-log-week"><h4>${esc(xt('log.week', { week: g.k, day: g.day }))}</h4><ol class="ex-list">` +
+      g.entries.map((e) => {
+        let st = '';
+        if (e.withdrawn) st = xt('log.withdrawn');
+        else if (e.effect === 'engine') st = e.out && e.out.applied === false ? xt('desk.notApplied', { why: exWhy(e.out.why) }) : xt('log.applied');
+        else if (e.effect === 'request') {
+          const r = req.get(e.seq);
+          if (r && r.state === 'answered' && r.answer) { const a = ZX.actText(r.answer, { plan: exPlan(), fmt: f }); st = a ? a.text : xt('log.recorded'); }
+          else st = r && r.state === 'lapsed' ? xt('answer.lapsed', { country: nameIn(world.indexOf(e.key)) }) + ' · ' + xt('log.lapsed') : xt('log.pending');
+        } else st = xt('log.recorded');
+        const chips = (e.chips || []).map((c) => { const x = ZX.REASON_CHIPS.find((y) => y.id === c); return x ? xt(x.labelKey) : c; });
+        const conf = e.conf ? ZX.CONFIDENCE.find((c) => c.id === e.conf) : null;
+        return `<li class="ex-item${e.withdrawn ? ' is-withdrawn' : ''}"><span class="ex-seq" data-ex-fmt>#${e.seq}</span> <span class="ex-team">${esc(exTeam(e.role))}</span>` +
+          ` ${exDecLine(e)}${chips.length ? `<span class="ex-chips-l">${esc(chips.join(' · '))}</span>` : ''}` +
+          `${conf ? `<span class="ex-conf">${esc(xt('log.conf', { conf: xt(conf.labelKey) }))}</span>` : ''}<span class="ex-out">${esc(st)}</span></li>`;
+      }).join('') + '</ol></section>').join('');
+  }
+  function exDeskClick(e) {
+    const b = exBtn(e);
+    if (!b || !ex.S) return;
+    if (b.getAttribute('role') === 'tab') { exSelectRole(b.getAttribute('data-role'), false); return; }
+    const what = b.getAttribute('data-ex'), i = +b.getAttribute('data-i');
+    if (what === 'edit') {
+      const x = ex.rec.session.staged[i];
+      if (!x || exPh() !== 'decide') return;
+      ex.form = Object.assign({}, x);
+      ex.edit = i;
+      $('ex-pane').querySelector('.ex-form').outerHTML = exFormHTML(ex.role);
+      exFormSync();
+      focusEl($('ex-f-kind'));
+    } else if (what === 'remove') {
+      if (exPh() !== 'decide') return;
+      ex.S.unstage(i);
+      if (ex.edit === i) ex.edit = -1; else if (ex.edit > i) ex.edit--;
+      exSaveSoon();
+      exRenderDesk();
+      focusEl($('ex-f-kind'));
+    } else if (b.id === 'ex-commit') exCommit(b);
+    else if (b.id === 'ex-reopen') exReopen();
+    else if (b.id === 'ex-f-stage') exStage();
+    else if (b.id === 'ex-play') exPlay();
+    else if (b.id === 'ex-again') exOpenSheet(exAgainMode(), b);
+  }
+  function exDeskChange(e) {
+    if (e.target.id === 'ex-f-kind') {
+      const pre = ex.edit >= 0 ? ex.form : null;
+      $('ex-f-fields').innerHTML = exFieldsHTML(ex.role, e.target.value, pre && pre.kind === e.target.value ? pre : null);
+      exFormSync();
+    }
+  }
+  function exCommit(btn) {
+    if (!ex.S || exPh() !== 'decide') return;
+    ex.footMsg = '';
+    if (!ex.rec.session.staged.length) { ex.footMsg = xt('desk.commitEmpty'); exRenderFoot(); exSay(ex.footMsg); ex.footMsg = ''; return; }
+    const go = () => {
+      const r = exAct((S) => S.commit());
+      if (!r) return;
+      if (!r.ok) { exSay(xt(r.reasonKey)); return; }
+      exSay(xt('status.committed', { week: ex.S.week() }));
+      focusEl($('ex-play'));
+    };
+    const miss = ex.S.missingReasons();
+    if (miss) exTwo(btn, xt('desk.commitMissing', { n: miss }), go); else go();
+  }
+  function exReopen() {
+    if (!ex.S || exPh() !== 'ready') return;
+    let r;
+    try { r = ex.S.reopen({ onStep: exNote }); } catch (e) { exHalt(e); return; }
+    if (!r.ok) { exSay(r.reasonKey ? xt(r.reasonKey) : xt('fac.checkFailed', { week: ex.S.week() })); exRender(); return; }
+    exAdopt(r.run, '');
+    exSave();
+    exSay(xt('status.reopened', { week: ex.S.week() }));
+    focusEl($('ex-commit'));
+  }
+
+  // ---- the facilitator panel (plan §3.4): projector-safe; no truth, no unplayed inject's content
+  function exFacBuild() {
+    const f = $('ex-fac');
+    if (!ex.S) return;
+    const B = exB;
+    f.innerHTML = `<h2 id="ex-fac-title" tabindex="-1">${esc(xt('fac.heading'))}</h2><p id="ex-fac-turn" class="ex-fac-turn"></p>` +
+      `<div class="ex-row"><label for="ex-weeks">${esc(xt('fac.weeksTurn'))}</label><select id="ex-weeks"></select></div>` +
+      '<p id="ex-clock" class="ex-clock" data-ex-fmt></p>' +
+      `<div class="ex-row ex-cd"><span>${esc(xt('fac.countdown'))}</span><span id="ex-cd-v" class="ex-cd-v" data-ex-fmt></span>${B('ex-cd-go', 'fac.cdStart')}${B('ex-cd-reset', 'fac.cdReset')}</div>` +
+      `<h3>${esc(xt('aar.s.injects'))}</h3><p id="ex-inj-label" class="ex-inj-label" tabindex="-1"></p>` +
+      `<div class="ex-acts">${B('ex-issue-next', 'fac.issueNext')}${B('ex-issue-all', 'fac.issueAll')}${B('ex-new-inject', 'fac.newInject')}</div>` +
+      '<p id="ex-fac-note" class="ex-note" hidden></p>' +
+      `<h3 id="ex-req-h" tabindex="-1">${esc(xt('fac.requests'))}</h3><ul id="ex-req" class="ex-list"></ul>` +
+      `<h3 id="ex-notes-h">${esc(xt('fac.notes'))}</h3><textarea id="ex-note-text" rows="2" maxlength="${ZX.LIMITS.long}" aria-labelledby="ex-notes-h"></textarea>` +
+      `<div class="ex-acts">${B('ex-note-save', 'fac.noteSave')}</div>` +
+      `<h3>${esc(xt('fac.record'))}</h3><div class="ex-acts">${B('ex-copy', 'fac.copyRecord')}${B('ex-open-rec', 'fac.openRecord')}</div>` +
+      '<p id="ex-store-note" class="ex-note"></p><p id="ex-check" class="ex-note" hidden></p>' +
+      `<div class="ex-acts ex-fac-sheets" role="group" aria-label="${esc(xt('role.facilitator'))}">${B('ex-truth', 'fac.truth')}${B('ex-runsheet', 'fac.runsheet')}${B('ex-end', 'fac.endNow')}${B('ex-leave', 'fac.leave')}</div>` +
+      '<p id="ex-end-why" class="ex-note" hidden></p>';
+    exTickClock();
+  }
+  function exRenderFac() {
+    if (!ex.S || !$('ex-fac-turn')) return;
+    const S = ex.S, ph = exPh(), tn = S.turn(), at = exAt() && !ex.halted;
+    setText($('ex-fac-turn'), xt('fac.turn', { week: S.week(), day: tn ? tn.day : exPlan().start.day, phase: exPhaseLabel(ph) }));
+    const sel = $('ex-weeks'), n = Math.max(1, Math.min(ZX.LIMITS.maxTurnWeeks, S.weeksLeft()));
+    if (sel.options.length !== n) sel.innerHTML = Array.from({ length: n }, (x, j) => `<option value="${j + 1}">${j + 1}</option>`).join('');
+    ex.weeks = Math.min(ex.weeks || 1, n);
+    sel.value = String(ex.weeks);
+    setDisabled(sel, !at);
+    const due = at ? S.due() : [];
+    setText($('ex-inj-label'), due.length ? xt('inj.label', { i: 1, n: due.length }) : xt('fac.injNone'));
+    setDisabled($('ex-issue-next'), !due.length);
+    setDisabled($('ex-issue-all'), !due.length);
+    setDisabled($('ex-new-inject'), !at);
+    setText($('ex-fac-note'), ex.facNote);
+    setHidden($('ex-fac-note'), !ex.facNote);
+    const reqs = Array.from(S.requests().values()).filter((r) => r.state === 'pending' && r.act.kind !== 'req.share');
+    setHTML($('ex-req'), reqs.length ? reqs.map((r) => `<li class="ex-item"><span>${esc(xt('req.waiting', { role: exTeam(r.act.role), country: nameIn(world.indexOf(r.act.key)), what: exDecLabel(r.act, true) }))}</span>` +
+      `<span class="ex-acts">${[['agree', 'fac.agree'], ['decline', 'fac.decline'], ['noreply', 'fac.noreply']].map(([x, key]) => `<button type="button" data-ex="${x}" data-seq="${r.act.seq}"${at ? '' : ' disabled'}>${esc(xt(key))}</button>`).join('')}</span></li>`).join('')
+      : `<li class="ex-empty">${esc(xt('fac.reqNone'))}</li>`);
+    setText($('ex-store-note'), ex.store ? xt('fac.saved') : xt('desk.storageBlocked'));
+    const ck = $('ex-check');
+    if (ex.check) setText(ck, ex.check.ok ? xt('fac.checkOk', { week: ex.check.week }) : xt('fac.checkFailed', { week: ex.check.week }));
+    ck.classList.toggle('is-bad', !!(ex.check && !ex.check.ok));
+    setHidden(ck, !ex.check);
+    setDisabled($('ex-end'), !at);
+    setText($('ex-end-why'), ph === 'play' ? xt('fac.endBlocked') : '');
+    setHidden($('ex-end-why'), ph !== 'play');
+    setDisabled($('ex-truth'), ex.halted);
+    setDisabled($('ex-runsheet'), ex.halted);
+  }
+  function exFacClick(e) {
+    const b = exBtn(e);
+    if (!b || !ex.S) return;
+    const id = b.id, what = b.getAttribute('data-ex');
+    // An act redraws the request list or disables the button pressed: the focus then goes to the next request (or the
+    // Requests heading), or to the inject label, never to the page's body (plan §3.17).
+    if (what === 'agree' || what === 'decline' || what === 'noreply') {
+      const li = b.closest('li'), k = li ? Array.prototype.indexOf.call(li.parentNode.children, li) : 0;
+      const r = exAct((S) => S.answer(+b.getAttribute('data-seq'), what));
+      if (r && r.error) exSay(xt(r.error.reasonKey)); else if (r) exSay(xt('status.answered'));
+      const rows = $('ex-req').children, nx = rows[Math.min(k, rows.length - 1)];
+      if (focusLost()) focusEl((nx && nx.querySelector('button')) || $('ex-req-h'));
+      return;
+    }
+    if (id === 'ex-issue-next' || id === 'ex-issue-all') {
+      const ids = ex.S.due().map((d) => d.id), notes = [];
+      for (const x of id === 'ex-issue-next' ? ids.slice(0, 1) : ids) { const a = exAct((S) => S.issue(x)); if (!a) break; exFacNoteOf(a); notes.push(ex.facNote); }
+      ex.facNote = notes.filter(Boolean).join(' · ');
+      if (ids.length) exSay(xt('status.issued'));
+      exRenderFac();
+      if (focusLost()) focusEl($('ex-inj-label'));
+    } else if (id === 'ex-new-inject') exOpenSheet('inject', b);
+    else if (id === 'ex-note-save') {
+      const ta = $('ex-note-text');
+      if (!ta.value.trim()) return;
+      let r;
+      try { r = ex.S.note(ta.value); } catch (err) { r = { error: { reasonKey: 'refuse.text' } }; }
+      if (r && r.error) { exSay(xt(r.error.reasonKey, { n: ZX.LIMITS.long })); return; }
+      ta.value = '';
+      exSaveSoon();
+    } else if (id === 'ex-copy') exCopy(b, () => exOpenSheet('recordtext', b));
+    else if (id === 'ex-open-rec') { ex.pasted = null; exOpenSheet('record', b); }
+    else if (id === 'ex-truth') exTwo(b, xt('fac.truthConfirm'), () => exOpenSheet('truth', b));
+    else if (id === 'ex-runsheet') exTwo(b, xt('fac.runsheetConfirm'), () => exOpenSheet('runsheet', b));
+    else if (id === 'ex-end') {
+      if (exPh() === 'play') { exBlocked(xt('fac.endBlocked')); return; }
+      if (exAt()) exTwo(b, xt('fac.endConfirm'), () => exEnd('facilitator'));
+    } else if (id === 'ex-leave') exTwo(b, xt('fac.leaveConfirm'), exLeave);
+    else if (id === 'ex-cd-go') { const c = ex.cd; if (c.run) { exTickClock(); c.run = false; } else { c.run = true; c.at = performance.now(); } exTickClock(); }
+    else if (id === 'ex-cd-reset') { ex.cd = { total: ex.cd.total, left: ex.cd.total, run: false, at: 0, said: '' }; exTickClock(); }
+  }
+  // A public refusal or a branch with no room line, for the facilitator (projector-safe: ZExercise.facNote).
+  function exFacNoteOf(act) { ex.facNote = ZX.facNote(act, { fmt: exFmt() }) || ''; }
+  // The session clock and the optional countdown (display only; performance.now() deltas, never in the replay).
+  function exTickClock() {
+    if (!ex.lock || !$('ex-clock')) return;
+    const hms = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+    setText($('ex-clock'), xt('fac.clock', { time: hms(exClock()) }));
+    const c = ex.cd, now = performance.now();
+    if (c.run) { c.left = Math.max(0, c.left - (now - c.at)); c.at = now; if (c.left <= 0) c.run = false; }
+    const s = Math.ceil(c.left / 1000);
+    setText($('ex-cd-v'), `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+    exLabel($('ex-cd-go'), xt(c.run ? 'fac.cdPause' : 'fac.cdStart'));
+    const th = s <= 0 ? 'fac.cdUp' : s <= 60 ? 'fac.cdOne' : s <= 300 ? 'fac.cdFive' : '';
+    if (th && th !== c.said && c.left < c.total) { c.said = th; exSay(xt(th)); }
+  }
+
+  // ---- #ex-sheet (plan §3.4): one modal frame, many modes
+  const exSheetOpen = () => { const el = $('ex-sheet'); return !!el && !el.hidden; };
+  const EX_TITLE = { plan: 'planner.title', record: 'record.title', brief: 'brief.title', inject: 'sheet.inject', truth: 'sheet.truth',
+    runsheet: 'sheet.runsheet', recordtext: 'sheet.recordtext', reveal: 'sheet.reveal', report: 'sheet.report', compare: 'sheet.compare' };
+  const EX_STAMP = { plan: 'planner.stamp', truth: 'stamp.truth', runsheet: 'stamp.facilitator', recordtext: 'stamp.facilitator', inject: 'stamp.facilitator' };
+  function exOpenSheet(mode, opener) {
+    const el = $('ex-sheet');
+    if (!el || !ex.A) return;
+    exDisarm();
+    if (el.hidden) { const a = document.activeElement; ex.opener = opener || (a && a !== document.body ? a : null); }
+    const fresh = el.hidden || ex.sheet !== mode;
+    ex.sheet = mode;
+    if (!ex.lock) { ex.on = true; ex.phase = mode === 'plan' ? 'plan' : 'none'; }
+    if (playing) pause();
+    exSheetRender();
+    el.hidden = false;
+    // Every sheet opens at its top: a hidden frame keeps the last sheet's offset (only a same-mode redraw keeps it).
+    if (fresh) el.scrollTop = 0;
+    bodyClass('ex-sheet-open', true);
+    exMastStamp();
+    // The record's fallback box takes the focus, selected, so Ctrl+C or ⌘C copies it; every other sheet its title.
+    const rt = mode === 'recordtext' && $('ex-rt');
+    focusEl(rt || $('ex-sheet-title'));
+    if (rt) try { rt.select(); } catch (e) { /* ignore */ }
+  }
+  function exCloseSheet(restore) {
+    const el = $('ex-sheet');
+    if (!el || el.hidden) return;
+    el.hidden = true;
+    ex.sheet = '';
+    if (!ex.lock) { ex.on = false; ex.phase = 'none'; }
+    // Nothing a facilitator view showed stays in the page.
+    $('ex-sheet-body').textContent = '';
+    bodyClass('ex-sheet-open', false);
+    exMastStamp();
+    if (restore !== false) focusEl(focusable(ex.opener) ? ex.opener : ex.lock ? $('ex-fac-title') : $('btn-setup'));
+    ex.opener = null;
+  }
+  function exSheetRender(keep) {
+    const m = ex.sheet, stamp = EX_STAMP[m], a = keep ? document.activeElement : null, top = $('ex-sheet').scrollTop;
+    const sel = a && a.id ? '#' + a.id : a && a.hasAttribute('data-loo') ? `[data-loo="${a.getAttribute('data-loo')}"]` : '';
+    setText($('ex-sheet-title'), xt(EX_TITLE[m] || 'sheet.close'));
+    const st = $('ex-sheet-stamp');
+    setText(st, stamp ? xt(stamp) : '');
+    setHidden(st, !stamp);
+    $('ex-sheet').classList.toggle('ex-sheet--fac', !!stamp);
+    let h = '';
+    try {
+      h = m === 'brief' ? exCardsHTML() : m === 'record' ? exRecordHTML() : m === 'inject' ? exInjectHTML() : m === 'truth' ? exTruthHTML()
+        : m === 'runsheet' ? exRunsheetHTML() : m === 'recordtext' ? exRecordTextHTML() : m === 'reveal' ? exRevealHTML() : m === 'plan' ? exPlannerHTML()
+        : m === 'report' ? exReportHTML() : m === 'compare' ? exCompareHTML() : '';
+    } catch (e) { exHalt(e); return; }
+    $('ex-sheet-body').innerHTML = h;
+    if (keep) { $('ex-sheet').scrollTop = top; if (sel && $('ex-sheet-body').querySelector(sel)) focusEl($('ex-sheet-body').querySelector(sel)); else if (a && !a.isConnected) focusEl($('ex-sheet-title')); }
+    if (m === 'recordtext') { const ta = $('ex-rt'); if (ta) { ta.value = exText(); try { ta.select(); } catch (e) { /* ignore */ } exSay(xt('status.selected')); } }
+  }
+  function exSheetClick(e) {
+    const b = exBtn(e);
+    if (!b) return;
+    const id = b.id;
+    if (id === 'ex-sheet-close') { exCloseSheet(true); return; }
+    if (id === 'ex-begin') exBeginWeek();
+    else if (id === 'ex-paste-open') exPasteOpen();
+    else if (id === 'ex-start-plan' || id === 'ex-resume-rec') {
+      // Replacing an exercise that is running takes a second press.
+      const go = () => { const why = id === 'ex-start-plan' ? exBegin(ex.pasted.plan) : exResume(ex.pasted); if (why) exPasteMsg(id === 'ex-start-plan' ? xt(why) : why); };
+      if (ex.lock) exTwo(b, xt('fac.armed'), go); else go();
+    } else if (id === 'ex-edit-plan') { exPlInit(ex.pasted.plan); exOpenSheet('plan', ex.opener); }
+    else if (ex.sheet === 'plan') exPlClick(b);
+    else if (id === 'ex-rv-aar') exOpenAar();
+    else if (ex.sheet === 'report') exReportClick(b);
+    else if (id === 'ex-cmp-add') exCmpAdd();
+    else if (id === 'ex-cmp-go' && !ex.aar.busy) exCmpGo();
+    else if (id === 'ex-cmp-back') exOpenSheet('report');
+    else if (id === 'ex-i-issue') exIssueLive();
+    else if (b.hasAttribute('data-issue')) {
+      const x = b.getAttribute('data-issue'), a = exAct((S) => S.issue(x));
+      // the sheet is redrawn where it was; the focus goes to the next Issue, or to the sheet's title
+      if (a) { exFacNoteOf(a); exSay(xt('status.issued')); exSheetRender(true); exRenderFac(); focusEl($('ex-sheet-body').querySelector('[data-issue]') || $('ex-sheet-title')); }
+    } else if (id === 'ex-rv-map') {
+      // The map is behind the sheet: the sheet closes so the room sees it ("The truth revealed" on the desk reopens it,
+      // where the button then reads "Hide the true map").
+      if (!exRevealed() || !fog.obs) return;
+      fog.trueMap = !fog.trueMap;
+      fogRefresh();
+      exSay(xt(fog.trueMap ? 'status.trueMap' : 'status.officialMap'));
+      exCloseSheet(true);
+    }
+  }
+  function exSheetChange(e) {
+    const t = e.target;
+    if (t.closest && t.closest('#ex-pl')) { exPlChange(t); return; }
+    if (t.id === 'ex-i-kind') { $('ex-i-fields').innerHTML = exInjFieldsHTML(t.value); return; }
+    exInjChange(t, (nm) => $('ex-i-' + nm));
+  }
+  function exPasteMsg(text) { const m = $('ex-paste-msg'); if (m) { setText(m, text); setHidden(m, false); } exSay(text); }
+
+  // brief: the four cards (plan §3.4)
+  function exCardsHTML() {
+    const p = exPlan(), c = p.cell, f = exFmt(), P = (s, cls) => `<p${cls ? ` class="${cls}"` : ''}>${esc(s)}</p>`;
+    let who = c.kind === 'country' ? P(xt('card.country', { country: f.name(c.home) })) : P(xt('card.intl'));
+    who += '<ul class="ex-roles">' + c.teams.map((t) => `<li><strong>${esc(t.name)}</strong> · ${esc(exRoleLabel(t.role))}</li>`).join('') + '</ul>';
+    const s = p.scenario;
+    if (p.disclose.strain) who += P(xt('card.strain', { strain: strainName(s.params), blurb: f.strainBlurb(s.params) }));
+    if (p.disclose.origin) who += P(xt('card.origin', { country: f.name(s.pz) }));
+    if (!p.disclose.strain && !p.disclose.origin) who += P(xt('card.unknown'));
+    return exCard(xt('card.exercise'), `<p class="ex-card-title">${esc(p.title)}</p>${P(ZX.USE, 'ex-use')}<h4>${esc(xt('card.see'))}</h4>${P(xt('card.seeText'))}`) +
+      exCard(xt('card.cell'), who) + exCard(xt('card.turn'), P(xt('card.turnText'))) +
+      exCard(xt('card.rules'), `<h4>${esc(xt('card.objectives'))}</h4>${P(p.objectives || xt('card.noObjectives'), 'ex-pre')}` +
+        P(xt('footer.countries')) + P(xt('card.blank')) + P(xt('card.browser'))) +
+      `<div class="actions">${exP('ex-begin', 'card.begin')}</div>`;
+  }
+  // record: paste a plan or a record; once decoded the box is cleared and masked (it may hold unplayed injects)
+  function exRecordHTML() {
+    const r = ex.pasted;
+    if (r) {
+      const plan = r.session.phase === 'plan' && !r.session.turns.length, t = r.session.turns, k = t.length ? t[t.length - 1].k : 1;
+      return `<p class="ex-masked">${esc(plan ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: k }))}</p>` +
+        '<p id="ex-paste-msg" class="ex-why" hidden></p><div class="actions">' + (plan
+        ? `${exP('ex-start-plan', 'record.startPlan')}${exB('ex-edit-plan', 'record.edit')} <span class="ex-stamp">${esc(xt('stamp.facilitator'))}</span>`
+        : `${exP('ex-resume-rec', 'record.resume')}`) + '</div>';
+    }
+    return `${exFld(xt('record.paste'), '', ' for="ex-paste"')}<textarea id="ex-paste" class="ex-rec" rows="8" spellcheck="false" autocomplete="off"></textarea>` +
+      `<p id="ex-paste-msg" class="ex-why" hidden></p><div class="actions">${exP('ex-paste-open', 'record.open')}</div>`;
+  }
+  function exPasteOpen() {
+    const ta = $('ex-paste');
+    if (!ta) return;
+    const text = ta.value;
+    if (!text.trim()) { exPasteMsg(xt('record.empty')); return; }
+    const d = ZX.decode(text, { adapter: ex.A, world });
+    if (d.error) { exPasteMsg(xt(d.error.key || 'refuse.schema')); return; }
+    ta.value = '';
+    ex.pasted = d.record;
+    exSheetRender();
+    const r = d.record;
+    exSay(r.session.phase === 'plan' && !r.session.turns.length ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: r.session.turns.length ? r.session.turns[r.session.turns.length - 1].k : 1 }));
+    focusEl($('ex-start-plan') || $('ex-resume-rec'));
+  }
+  // recordtext: the record's fallback copy box (before the reveal, only after a second press, stamped)
+  function exRecordTextHTML() {
+    return `<p class="ex-note">${esc(xt('recordtext.help'))}</p><textarea id="ex-rt" class="ex-rec" rows="12" readonly spellcheck="false" aria-label="${esc(xt('sheet.recordtext'))}"></textarea>`;
+  }
+  // plan: the planner (plan §3.4, §3.11), stamped, in seven steps: its rehearsal and "Find a scenario" run the plain run
+  // headless, so it shows the true course of the outbreak and is the facilitator's alone. ex.pl holds the form.
+  function exPlInit(plan) {
+    const s = plan ? plan.scenario : null, c = plan ? plan.cell : null, st = plan ? plan.start : {};
+    ex.pl = { src: s ? 'code' : 'setup', code: s ? s.code : '', scen: s, kind: c ? c.kind : 'country', home: c && c.home ? c.home : setup.pz, names: {},
+      title: plan ? plan.title : '', obj: plan ? plan.objectives : '', rule: st.rule || 'auto', lead: st.lead || ZX.LIMITS.leadDefault, day: st.day || 0,
+      weeks: plan ? plan.weeks : 8, injects: plan ? plan.injects.map((x) => Object.assign({}, x)) : [], disclose: Object.assign({ strain: false, origin: false }, plan && plan.disclose),
+      facts: null, found: null, finding: false, fk: 0, msg: '', hooks: ex.hooks || null };
+    if (c) for (const t of c.teams) ex.pl.names[t.role] = t.name;
+  }
+  // The scenario: the setup's (New outbreak), a pasted code, or a pasted plan's or a found seed's.
+  function exPlScen() {
+    const P = ex.pl, code = P.code.trim();
+    if (P.src === 'setup') return { pz: setup.pz, region: setup.region, seed: setup.seed, seedCount: 5, params: setupParams() };
+    if (P.scen && P.scen.code === code) return P.scen;
+    const d = decodeCode(code), params = {};
+    if (!d) return null;
+    for (const m of ZSim.PARAM_META) params[m.key] = d.params[m.key] != null ? d.params[m.key] : ZSim.DEFAULT_PARAMS[m.key];
+    return { pz: d.pz, region: d.region, seed: d.seed, seedCount: 5, params };
+  }
+  function exPlInput(day) {
+    const P = ex.pl, names = {};
+    for (const r of ZX.ROLES[P.kind]) if (P.names[r] && P.names[r].trim()) names[r] = P.names[r];
+    return { title: P.title, objectives: P.obj, scenario: exPlScen(), cell: { kind: P.kind, home: P.kind === 'country' ? P.home : undefined, names },
+      start: { rule: P.rule, lead: P.lead, day: P.rule === 'chosen' ? P.day : day }, weeks: P.weeks, disclose: P.disclose, injects: P.injects };
+  }
+  // The form's own refusals, each with its reason (newPlan then checks the rest).
+  function exPlCheck() {
+    const P = ex.pl, L = ZX.LIMITS, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+    if (!exPlScen()) return xt('planner.codeBad');
+    if (P.title.length > L.title) return xt('refuse.title');
+    if (P.obj.length > L.long) return xt('refuse.text', { n: L.long });
+    if (Object.values(P.names).some((x) => x.length > L.name)) return xt('refuse.text', { n: L.name });
+    if (!int(P.weeks, 1, L.weeks)) return xt('refuse.weeks');
+    if (P.kind === 'country' && !ex.A.countryOk(world, P.home)) return xt('refuse.home');
+    if (P.rule === 'auto' && P.kind === 'country' && !int(P.lead, L.leadMin, L.leadMax)) return xt('refuse.lead');
+    if (P.rule === 'chosen' && !int(P.day, 0, ZSim.DEFAULT_PARAMS.maxDays - 1)) return xt('refuse.startRange', { min: 0, max: ZSim.DEFAULT_PARAMS.maxDays - 1 });
+    if (P.injects.length > L.entries) return xt('refuse.injectLimit');
+    return '';
+  }
+  // Rehearse: the plain run's facts (and the start under the rule) → the plan, or null with the reason in ex.pl.msg.
+  function exPlRehearse() {
+    const P = ex.pl;
+    P.facts = null;
+    P.msg = exPlCheck();
+    if (P.msg) return null;
+    let r = exPlanFrom(exPlInput(0));
+    if (r.error) { P.msg = xt(r.error); return null; }
+    try { P.facts = ZX.rehearse(ex.A, world, r.plan, P.hooks ? { hooks: P.hooks } : undefined); } catch (e) { P.msg = xt('refuse.scenario'); return null; }
+    const F = P.facts;
+    if (F.refused.length) { P.msg = ZX.say(F.refused[0], exFmt()); return null; }
+    if (P.rule === 'auto') r = exPlanFrom(exPlInput(F.start));
+    if (r.error) { P.msg = xt(r.error); return null; }
+    return r.plan;
+  }
+  function exPlannerHTML() {
+    if (!ex.pl) exPlInit(null);
+    const P = ex.pl, L = ZX.LIMITS;
+    const fs = (k, body) => `<fieldset class="ex-pl-step"><legend>${esc(xt(k))}</legend>${body}</fieldset>`;
+    const rad = (nm, v, on, k) => `<label class="ex-chk"><input type="radio" name="${nm}" value="${v}"${on ? ' checked' : ''}><span>${esc(xt(k))}</span></label>`;
+    const fld = exFld;
+    const num = (id, v, a, b) => `<input type="number" id="${id}" min="${a}" max="${b}" step="1" value="${esc(String(v))}">`;
+    const chk = (id, on, k) => `<label class="ex-chk"><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span>${esc(xt(k))}</span></label>`;
+    const B = exB;
+    return `<p class="ex-use">${esc(ZX.USE)}</p><form id="ex-pl" class="ex-form ex-pl" novalidate>` +
+      fs('planner.step.scenario', rad('ex-pl-src', 'setup', P.src === 'setup', 'planner.useSetup') + rad('ex-pl-src', 'code', P.src !== 'setup', 'planner.code') +
+        `<input type="text" id="ex-pl-code" aria-label="${esc(xt('planner.code'))}" value="${esc(P.code)}" spellcheck="false" autocomplete="off">` +
+        `<p id="ex-pl-scen" class="ex-note">${esc(exPlScenText())}</p>`) +
+      fs('planner.step.cell', `<div role="radiogroup" aria-label="${esc(xt('planner.cellKind'))}">${rad('ex-pl-kind', 'country', P.kind === 'country', 'cell.country')}` +
+        `<p class="ex-help">${esc(xt('cell.country.help'))}</p>${rad('ex-pl-kind', 'international', P.kind !== 'country', 'cell.international')}<p class="ex-help">${esc(xt('cell.international.help'))}</p></div>` +
+        (P.kind === 'country' ? fld(xt('planner.home'), `<select id="ex-pl-home">${exCountryOpts(P.home)}</select>`) + `<p class="ex-help">${esc(xt('planner.homeHelp'))}</p>` : '')) +
+      fs('planner.step.teams', fld(xt('planner.exTitle'), `<input type="text" id="ex-pl-title" maxlength="${L.title}" placeholder="${esc(xt('planner.exTitleDefault'))}" value="${esc(P.title)}">`) +
+        ZX.ROLES[P.kind].map((r) => fld(xt('planner.teamName', { role: exRoleLabel(r) }), `<input type="text" data-role="${r}" maxlength="${L.name}" value="${esc(P.names[r] != null ? P.names[r] : exRoleLabel(r))}">`)).join('') +
+        fld(xt('planner.objectives'), `<textarea id="ex-pl-obj" rows="3" maxlength="${L.long}">${esc(P.obj)}</textarea>`)) +
+      fs('planner.step.timing', `<div role="radiogroup" aria-label="${esc(xt('planner.startRule'))}">` + rad('ex-pl-rule', 'auto', P.rule === 'auto', P.kind === 'country' ? 'planner.startAuto' : 'planner.startAutoIntl') +
+        (P.kind === 'country' ? fld(xt('planner.lead'), num('ex-pl-lead', P.lead, L.leadMin, L.leadMax)) : '') + rad('ex-pl-rule', 'chosen', P.rule === 'chosen', 'planner.startChosen') +
+        fld(xt('planner.startDay'), num('ex-pl-day', P.day, 0, ZSim.DEFAULT_PARAMS.maxDays - 1)) + '</div>' + fld(xt('planner.weeks'), num('ex-pl-weeks', P.weeks, 1, L.weeks)) +
+        `<div class="ex-acts">${B('ex-pl-rehearse', 'planner.rehearse')}${B('ex-pl-find', P.finding ? 'planner.findStop' : 'planner.find')}</div><div id="ex-pl-facts">${exPlFactsHTML()}</div>`) +
+      fs('planner.step.injects', `<ol id="ex-pl-injs" class="ex-list">${P.injects.map(exPlInjHTML).join('')}</ol><div class="ex-acts">${B('ex-pl-add', 'planner.injAdd')}</div>`) +
+      fs('planner.step.disclose', chk('ex-pl-ds', P.disclose.strain, 'planner.discloseStrain') + chk('ex-pl-do', P.disclose.origin, 'planner.discloseOrigin')) +
+      fs('planner.step.review', `<p id="ex-pl-sum">${esc(exPlSumText())}</p>` +
+        `<p id="ex-pl-msg" class="ex-why"${P.msg ? '' : ' hidden'}>${esc(P.msg)}</p><div class="actions">${B('ex-pl-copy', 'planner.copyPlan')}${exP('ex-pl-start', 'planner.start')}</div>` +
+        `<textarea id="ex-pl-rt" class="ex-rec" rows="6" readonly hidden aria-label="${esc(xt('sheet.recordtext'))}"></textarea>`) + '</form>';
+  }
+  function exPlScenText() {
+    const s = exPlScen();
+    return s ? xt('planner.scenario', { strain: strainName(s.params), country: nameIn(world.indexOf(s.pz)), seed: seedStr(s.seed) }) : xt('planner.codeBad');
+  }
+  function exPlSumText() {
+    const P = ex.pl, h = P.kind === 'country' && world.indexOf(P.home) >= 0 ? P.home : null, day = P.rule === 'chosen' ? P.day : P.facts && P.facts.start >= 0 ? P.facts.start : '…';
+    const cell = h ? xt('cell.country.named', { country: nameIn(world.indexOf(h)) }) : xt('cell.international');
+    return xt('planner.summary', { title: P.title || xt('planner.exTitleDefault'), cell, weeks: P.weeks, day }) + ' ' + xt('planner.injCount', { n: P.injects.length });
+  }
+  function exPlFactsHTML() {
+    const P = ex.pl, F = P.facts, un = F ? [...new Set(F.unsupported.map((u) => u.reasonKey))] : [];
+    return (F ? exFactsHTML(F) + un.map((k) => `<p class="ex-why">${esc(xt(k))}</p>`).join('') : '') +
+      `<p id="ex-pl-findst" class="ex-note" role="status">${P.found && !P.finding && !P.found.length ? esc(xt('planner.findNone', { n: ZX.LIMITS.findSeeds })) : ''}</p>` +
+      `<ul id="ex-pl-found" class="ex-list">${exPlFoundHTML()}</ul>`;
+  }
+  function exPlFoundHTML() {
+    const P = ex.pl;
+    return (P.found || []).map((x) => `<li class="ex-item"><span>${esc(P.kind === 'country' ? xt('planner.findResult', { seed: seedStr(x.seed), day: x.facts.home.first })
+      : xt('planner.findResultIntl', { seed: seedStr(x.seed) }))}</span><button type="button" data-seed="${x.seed}">${esc(xt('planner.findPick', { seed: seedStr(x.seed) }))}</button></li>`).join('');
+  }
+  // A scheduled inject's row: its week and kind, the kind's fields, audience, announced or silent, truth flag, and
+  // whether it applies in the rehearsal.
+  function exPlInjHTML(x) {
+    const P = ex.pl, kinds = ZX.INJECTS.filter((d) => !d.cell || d.cell === P.kind), fact = P.facts && P.facts.injects.find((y) => y.id === x.id);
+    if (!kinds.some((d) => d.kind === x.kind)) x.kind = 'news';
+    const opts = (list, cur) => list.map(([v, label]) => `<option value="${esc(String(v))}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label)}</option>`).join('');
+    return `<li class="ex-pl-inj" data-id="${esc(x.id)}">` + exFld(xt('planner.injWeek'), '<select data-f="week">' + opts(Array.from({ length: P.weeks }, (_, k) => [k + 1, k + 1]), x.week) + '</select>') +
+      exFld(xt('planner.injKind'), '<select data-f="kind">' + opts(kinds.map((d) => [d.kind, xt(d.labelKey)]), x.kind) + '</select>') + exInjFieldsHTML(x.kind, x) + exInjMetaHTML(x, true) +
+      (fact ? `<p class="ex-note">${esc(fact.ok ? xt('planner.injOk') : ZX.say({ key: fact.reasonKey, params: fact.params }, exFmt()))}</p>` : '') +
+      `<button type="button" data-ex="inj-remove">${esc(xt('planner.injRemove'))}</button></li>`;
+  }
+  // The form → ex.pl (every input and change); a change that alters the run drops the rehearsal's facts.
+  function exPlRead(t) {
+    const P = ex.pl, b = $('ex-pl');
+    if (!P || !b) return;
+    const v = (id) => $(id) ? $(id).value : '', r = (nm) => (b.querySelector(`input[name="${nm}"]:checked`) || {}).value, int = (id) => ($(id) ? Math.round(+$(id).value) : NaN);
+    P.src = r('ex-pl-src') || 'setup';
+    P.code = v('ex-pl-code');
+    P.kind = r('ex-pl-kind') || 'country';
+    if ($('ex-pl-home')) P.home = v('ex-pl-home');
+    P.title = v('ex-pl-title');
+    P.obj = v('ex-pl-obj');
+    b.querySelectorAll('input[data-role]').forEach((x) => { P.names[x.getAttribute('data-role')] = x.value; });
+    P.rule = r('ex-pl-rule') || 'auto';
+    if ($('ex-pl-lead')) P.lead = int('ex-pl-lead');
+    P.day = int('ex-pl-day');
+    P.weeks = int('ex-pl-weeks');
+    P.disclose = { strain: $('ex-pl-ds').checked, origin: $('ex-pl-do').checked };
+    P.injects = Array.from(b.querySelectorAll('.ex-pl-inj')).map((li) => {
+      const q = (nm) => li.querySelector(`[data-f="${nm}"]`);
+      return exInjRead(q, li, { id: li.getAttribute('data-id'), week: Math.min(Math.max(1, +q('week').value || 1), Math.max(1, P.weeks || 1)) });
+    });
+    if (t && !/^(ex-pl-title|ex-pl-obj|ex-pl-ds|ex-pl-do)$/.test(t.id) && !t.hasAttribute('data-role')) { P.facts = null; P.found = null; }
+  }
+  // Redraws the planner (or only its inject list), keeping the focus and the scroll.
+  function exPlRender(listOnly) {
+    if (ex.sheet !== 'plan') return;
+    const a = document.activeElement, li = a && a.closest ? a.closest('.ex-pl-inj') : null, sh = $('ex-sheet'), top = sh.scrollTop;
+    const sel = !a ? '' : a.id ? '#' + a.id : li && a.hasAttribute('data-f') ? `[data-id="${li.getAttribute('data-id')}"] [data-f="${a.getAttribute('data-f')}"]`
+      : a.name ? `input[name="${a.name}"][value="${a.value}"]` : a.hasAttribute('data-role') ? `[data-role="${a.getAttribute('data-role')}"]` : '';
+    if (listOnly) $('ex-pl-injs').innerHTML = ex.pl.injects.map(exPlInjHTML).join('');
+    else $('ex-sheet-body').innerHTML = exPlannerHTML();
+    sh.scrollTop = top;
+    let el = null;
+    try { el = sel ? $('ex-sheet-body').querySelector(sel) : null; } catch (e) { el = null; }
+    if (el && el !== a) focusEl(el);
+  }
+  // A change: the scenario, the cell or the start rule redraws the form; the weeks or an inject's kind the inject list;
+  // anything else only the lines that depend on it (so a click that ends an edit is never lost to a redraw).
+  function exPlChange(t) {
+    const li = t.closest('.ex-pl-inj'), f = t.getAttribute('data-f'), had = !!ex.pl.facts;
+    if (li && f && exInjChange(t, (nm) => li.querySelector(`[data-f="${nm}"]`))) { exPlRead(t); return; }
+    exPlRead(t);
+    if (t.type === 'radio' && !f) { exPlRender(); return; }
+    if (t.id === 'ex-pl-weeks' || f === 'kind') exPlRender(true);
+    setText($('ex-pl-scen'), exPlScenText());
+    setText($('ex-pl-sum'), exPlSumText());
+    if (had && !ex.pl.facts) {
+      $('ex-pl-facts').innerHTML = exPlFactsHTML();
+      document.querySelectorAll('.ex-pl-inj > .ex-note').forEach((n) => n.remove());
+    }
+  }
+  function exPlClick(b) {
+    const P = ex.pl, id = b.id;
+    if (id === 'ex-pl-rehearse') {
+      exPlRead();
+      exSay(xt('planner.rehearsing'));
+      setTimeout(() => { if (ex.pl !== P) return; exPlRehearse(); exPlRender(); exSay(P.msg || (P.facts ? ZX.say({ key: 'fact.window', params: { day: P.facts.start, end: P.facts.end } }, exFmt()) : '')); }, 30);
+    } else if (id === 'ex-pl-find') exPlFind();
+    else if (id === 'ex-pl-add') {
+      exPlRead();
+      let k = P.injects.length + 1;
+      while (P.injects.some((x) => x.id === 'i' + k)) k++;
+      P.injects.push({ id: 'i' + k, week: 1, kind: 'news', audience: 'all', announced: true, truth: 'unknown' });
+      P.facts = null;
+      exPlRender();
+      focusEl($('ex-sheet-body').querySelector(`[data-id="i${k}"] [data-f="kind"]`));
+    } else if (b.getAttribute('data-ex') === 'inj-remove') {
+      b.closest('.ex-pl-inj').remove();
+      exPlRead(b);
+      exPlRender();
+      focusEl($('ex-pl-add'));
+    } else if (b.hasAttribute('data-seed')) {
+      const x = (P.found || []).find((y) => String(y.seed) === b.getAttribute('data-seed'));
+      if (!x) return;
+      Object.assign(P, { src: 'code', scen: x.scenario, code: x.scenario.code, facts: x.facts, found: null });
+      exPlRender();
+      focusEl($('ex-pl-code'));
+    } else if (id === 'ex-pl-copy' || id === 'ex-pl-start') {
+      exPlRead();
+      const go = () => {
+        const plan = exPlRehearse();
+        exPlRender();
+        if (!plan) { exSay(P.msg); return; }
+        if (id === 'ex-pl-start') { const why = exBegin(plan); if (why) { P.msg = xt(why); exPlRender(); exSay(P.msg); } return; }
+        let text = '';
+        try { text = ZX.encode(ZX.newRecord(plan, ex.A, world, exMeta()), ex.A.cadence); } catch (e) { P.msg = xt('refuse.limits'); exPlRender(); return; }
+        exClip(text, () => exShowText($('ex-pl-rt'), text));
+      };
+      if (ex.lock && id === 'ex-pl-start') exTwo(b, xt('fac.armed'), go); else go();
+    }
+  }
+  // "Find a scenario" (plan §3.11): seeds s, s+1, … of the same strain and origin, one rehearsal per task, with Stop.
+  function exPlFind() {
+    const P = ex.pl, n = ZX.LIMITS.findSeeds;
+    if (P.finding) { P.fk++; P.finding = false; exPlRender(); return; }
+    exPlRead();
+    P.msg = exPlCheck();
+    const r = P.msg ? null : exPlanFrom(exPlInput(0));
+    if (r && r.error) P.msg = xt(r.error);
+    if (P.msg) { exPlRender(); exSay(P.msg); return; }
+    const it = ZX.findScenario(ex.A, world, r.plan, P.hooks ? { hooks: P.hooks } : undefined), tok = ++P.fk;
+    let k = 0;
+    Object.assign(P, { finding: true, found: [], facts: null });
+    exPlRender();
+    const tick = () => {
+      if (tok !== P.fk || ex.pl !== P || ex.sheet !== 'plan') return;
+      let x;
+      try { x = it.next(); } catch (e) { x = { done: true }; }
+      if (x.done) { P.finding = false; exPlRender(); exSay(P.found.length ? xt('planner.findPick', { seed: seedStr(P.found[0].seed) }) : xt('planner.findNone', { n })); return; }
+      k++;
+      if (x.value.ok) P.found.push(x.value);
+      setText($('ex-pl-findst'), xt('planner.finding', { seed: seedStr(x.value.seed), k, n }));
+      if (x.value.ok) $('ex-pl-found').innerHTML = exPlFoundHTML();
+      yieldTask(tick);
+    };
+    yieldTask(tick);
+  }
+
+  // inject: a live inject (D10); its truth flag folded under "Facilitator details", unknown by default
+  function exInjectHTML() {
+    const kinds = ZX.INJECTS.filter((d) => !d.cell || d.cell === exCell().kind);
+    return '<form id="ex-i-form" class="ex-form" novalidate>' + exFld(xt('planner.injKind'), '<select id="ex-i-kind">' +
+      kinds.map((d) => `<option value="${esc(d.kind)}">${esc(xt(d.labelKey))}</option>`).join('') + '</select>') +
+      `<div id="ex-i-fields">${exInjFieldsHTML(kinds[0].kind)}</div>${exInjMetaHTML({}, false)}` +
+      `<p id="ex-i-why" class="ex-why" hidden></p><div class="actions">${exP('ex-i-issue', 'sheet.issue')}</div></form>`;
+  }
+  // An inject's audience, announced or silent, and truth flag: the live form's (ids, the flag folded) or a planner row's.
+  function exInjMetaHTML(x, row) {
+    const A = (nm) => (row ? `data-f="${nm}"` : `id="ex-i-${nm}"`), P = ex.pl, roles = row ? ZX.ROLES[P.kind] : exRoles();
+    const truth = exFld(xt('planner.injTruth'), `<select ${A('truth')}>` +
+      ['unknown', 'true', 'false'].map((v) => { const k = 'truth.' + v; return `<option value="${v}"${v === (x.truth || 'unknown') ? ' selected' : ''}>${esc(xt(k))}</option>`; }).join('') + '</select>');
+    return exFld(xt('planner.injAudience'), `<select ${A('aud')}><option value="all">${esc(xt('audience.all'))}</option>` +
+      roles.map((r) => `<option value="${r}"${x.audience === r ? ' selected' : ''}>${esc(row ? P.names[r] || exRoleLabel(r) : exTeam(r))}</option>`).join('') + '</select>') + '<div class="ex-radios">' +
+      [['1', 'planner.injAnnounced'], ['0', 'planner.injSilent']].map(([v, k]) => `<label class="ex-chk"><input type="radio" name="${row ? 'ex-pl-ann-' + x.id : 'ex-i-ann'}" data-f="ann" value="${v}"` +
+        `${(x.announced === false) === (v === '0') ? ' checked' : ''}><span>${esc(xt(k))}</span></label>`).join('') + '</div>' +
+      (row ? truth : `<details class="ex-details"><summary>${esc(xt('fac.details'))}</summary>${truth}</details>`);
+  }
+  function exStepOpts(key, cur) {
+    const m = META_BY_KEY[key];
+    if (cur === undefined) cur = sim ? sim.params[key] : null;
+    return m ? m.steps.map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(fmtParam(m, v))}</option>`).join('') : '';
+  }
+  // The fields of an inject kind: the live form's (ids ex-i-*) or, given a planner row x, that row's (data-f, its values).
+  function exInjFieldsHTML(kind, x) {
+    const d = exInj(kind), row = !!x, home = row ? (ex.pl.kind === 'country' ? ex.pl.home : null) : exHome(), A = (nm) => (row ? `data-f="${nm}"` : `id="ex-i-${nm}"`);
+    const F = (key, inner) => exFld(xt(key), inner), sel = (nm, inner) => `<select ${A(nm)}>${inner}</select>`;
+    x = x || {};
+    if (!d) return '';
+    let h = `<p class="ex-help">${esc(xt(d.helpKey))}</p>`;
+    if (kind === 'news') {
+      h += F('planner.injLibrary', sel('lib', `<option value=""></option>${ZX.NEWS_LIBRARY.map((y) => `<option value="${esc(y.id)}">${esc(xt(y.textKey, { country: '…' }))}</option>`).join('')}`));
+      h += exFld(xt('planner.injTarget'), sel('libkey', exCountryOpts(x.key || home || '', null)), ` ${A('libkey-row')}${x.key ? '' : ' hidden'}`);
+      return h + F('planner.injText', `<textarea ${A('text')} rows="3" maxlength="${ZX.LIMITS.text}">${esc(x.text || '')}</textarea>`);
+    }
+    if (kind !== 'posture') h += F('planner.injTarget', sel('key', exCountryOpts(x.key || '', kind === 'order' ? home : null)));
+    const [p, q] = String(x.value || '').split(':');
+    if (kind === 'order') {
+      h += F('planner.injField', sel('field', [['air', 'field.air'], ['border', 'field.border']].map(([v, k]) => `<option value="${v}"${v === p ? ' selected' : ''}>${esc(xt(k))}</option>`).join('')));
+      h += F('planner.injValue', sel('val', ['closed', 'open', 'auto'].map((v) => { const k = 'val.' + v; return `<option value="${v}"${v === q ? ' selected' : ''}>${esc(xt(k))}</option>`; }).join('')));
+    } else if (kind === 'posture') {
+      const lv = p || ex.A.responseKeys[0];
+      h += F('planner.injLever', sel('lever', ex.A.responseKeys.map((k) => `<option value="${esc(k)}"${k === lv ? ' selected' : ''}>${esc(META_BY_KEY[k] ? META_BY_KEY[k].label : k)}</option>`).join('')) +
+        `<select ${A('step')} aria-label="${esc(xt('desk.value'))}">${exStepOpts(lv, q !== undefined && q !== '' ? +q : undefined)}</select>`);
+    } else if (kind === 'import') {
+      h += F('planner.injPeople', `<input ${A('n')} type="number" min="1" max="${ZX.LIMITS.importMax}" step="1" value="${x.n || 20}">`);
+      h += F('planner.injSource', sel('src', exCountryOpts(x.src || '', null, true)));
+    }
+    // An order or a world posture may carry the room's line (the engine's dispatch shows either way).
+    if (kind === 'order' || kind === 'posture') h += F('planner.injText', `<textarea ${A('text')} rows="2" maxlength="${ZX.LIMITS.text}">${esc(x.text || '')}</textarea>`);
+    return h;
+  }
+  // The news library fills the text (and its truth flag); a lever's settings follow the lever.
+  function exInjChange(t, q) {
+    const nm = t.id ? t.id.slice(5) : t.getAttribute('data-f');
+    if (nm === 'lib' || nm === 'libkey') {
+      const L = ZX.NEWS_LIBRARY.find((y) => y.id === q('lib').value), k = q('libkey').value;
+      if (nm === 'lib') setHidden(q('libkey-row'), !(L && L.country));
+      if (L) { q('text').value = xt(L.textKey, { country: k ? nameIn(world.indexOf(k)) : '' }); if (nm === 'lib') q('truth').value = L.truth; }
+      return true;
+    }
+    if (nm === 'lever') { q('step').innerHTML = exStepOpts(t.value); return true; }
+    return false;
+  }
+  // An inject from a form: q(name) finds its fields, `scope` its announced radios.
+  function exInjRead(q, scope, x) {
+    const v = (nm) => (q(nm) ? q(nm).value : undefined), kind = (x.kind = v('kind'));
+    Object.assign(x, { audience: v('aud') || 'all', announced: (scope.querySelector('input[data-f="ann"]:checked') || {}).value !== '0', truth: v('truth') || 'unknown' });
+    if (q('text')) x.text = v('text');
+    if (kind === 'news') { if (q('libkey-row') && !q('libkey-row').hidden && v('libkey')) x.key = v('libkey'); }
+    else if (kind !== 'posture') x.key = v('key');
+    if (kind === 'order') x.value = v('field') + ':' + v('val');
+    else if (kind === 'posture') x.value = v('lever') + ':' + v('step');
+    else if (kind === 'import') { x.n = Math.round(+v('n')); if (v('src')) x.src = v('src'); }
+    return x;
+  }
+  function exIssueLive() {
+    if (!ex.S || !exAt()) return;
+    const spec = exInjRead((nm) => $('ex-i-' + nm), $('ex-i-form'), {});
+    let a = null;
+    try { a = ex.S.issueLive(spec); } catch (e) { exHalt(e); return; }
+    if (a && a.error) { const w = xt(a.error.reasonKey); setText($('ex-i-why'), w); setHidden($('ex-i-why'), false); exSay(w); return; }
+    ex.notice = '';
+    exSave();
+    exFacNoteOf(a);
+    exCloseSheet(true);
+    exRefresh();
+    exSay(xt('status.issued'));
+  }
+
+  // truth: Truth now (two presses, stamped): the home, its neighbours and partners, who denies, the scheduled injects
+  function exTruthHTML() {
+    const A = ex.A, S = ex.S, home = exHome(), f = exFmt();
+    const line = (key) => {
+      const t = A.truth(S.sim, S.obs, key), D = (d) => (d >= 0 ? null : xt('tn.never'));
+      return `<li><strong>${esc(nameOf(world.indexOf(key)))}</strong> <span data-ex-fmt>${esc([xt('tn.status', { status: STATUS_LABEL[t.status] || '' }), xt('tn.active', { n: fmtCount(t.act) }),
+        xt('tn.victims', { n: fmtCount(t.victims) }), xt('tn.dead', { n: fmtCount(t.dead) }), D(t.firstDay) || xt('tn.first', { day: t.firstDay }),
+        D(t.detectDay) || xt('tn.detect', { day: t.detectDay }), t.denying ? xt('tn.plannedDay', { day: t.plannedDay }) : xt('tn.notDenying')].join(' · '))}</span></li>`;
+    };
+    let h = '';
+    if (home) {
+      h += exCard(xt('tn.home'), exList(line(home))) + exCard(xt('tn.neighbours'), exList(A.partners(world, home).slice(0, 12).map((p) => line(p.key)).join('')));
+    }
+    const den = A.denying(S.sim);
+    h += exCard(xt('tn.denying'), `<p>${esc(den.length ? den.map((k) => nameOf(world.indexOf(k))).join(', ') : xt('tn.none'))}</p>`);
+    const issued = exIssued(), left = exPlan().injects.filter((x) => !issued.has(x.id));
+    h += exCard(xt('tn.injects'), exList(left.length ? left.map((x) => {
+      const c = A.check(S.sim, S.obs, x, { cell: exCell() });
+      return `<li>${esc(exInjLine(x))}: ${esc(c.ok ? xt('tn.ok') : ZX.say({ key: c.reasonKey, params: { key: x.key } }, f))}</li>`;
+    }).join('') : `<li>${esc(xt('tn.none'))}</li>`));
+    return h;
+  }
+  // A scheduled inject's line for the facilitator's views: week, kind, target and text.
+  function exInjLine(x) {
+    const d = exInj(x.kind), parts = [xt('inj.scheduled', { week: x.week }), d ? xt(d.labelKey) : x.kind];
+    if (x.key) parts.push(nameOf(world.indexOf(x.key)));
+    if (x.kind === 'order' && x.value) {
+      const [fl, v] = String(x.value).split(':'), a = 'field.' + fl, b = 'val.' + v, Cn = x.key ? nameStart(world.indexOf(x.key)) : '';
+      parts.push(v === 'closed' ? xt(fl === 'air' ? 'inj.order.closedAir' : 'inj.order.closedBorder', { Country: Cn }) : xt(a) + ': ' + xt(b));
+    }
+    if (x.kind === 'posture' && x.value) { const [k, v] = String(x.value).split(':'); parts.push(META_BY_KEY[k] ? `${META_BY_KEY[k].label} ${fmtParam(META_BY_KEY[k], +v)}` : x.value); }
+    if (x.kind === 'import') parts.push(fmtCount(x.n) + (x.src ? ' · ' + nameOf(world.indexOf(x.src)) : ''));
+    if (x.text) parts.push(x.text);
+    return parts.join(' · ');
+  }
+  // The ids of the scheduled injects issued so far.
+  function exIssued() { const o = new Set(); for (const tn of ex.rec.session.turns) for (const a of tn.acts) if (a.t === 'inject' && a.id) o.add(a.id); return o; }
+  // runsheet: the plan, the rehearsal facts and every scheduled inject, this week's first, each with Issue
+  function exRunsheetHTML() {
+    const p = exPlan(), S = ex.S, at = exAt(), due = S.due(), dueIds = new Set(due.map((d) => d.id)), issued = exIssued();
+    if (!ex.facts) { try { ex.facts = ZX.rehearse(ex.A, world, p); } catch (e) { ex.facts = null; } }
+    const cellText = p.cell.kind === 'country' ? xt('cell.country.named', { country: nameIn(world.indexOf(p.cell.home)) }) : xt('cell.international');
+    const item = (x, btn) => `<li class="ex-item"><span>${esc(exInjLine(x))}</span><span class="ex-note">${esc([x.audience === 'all' ? xt('audience.all') : exTeam(x.audience),
+      xt(x.announced ? 'planner.injAnnounced' : 'planner.injSilent'), xt('runsheet.truthNote', { flag: exTruthLabel(x.truth) })].join(' · '))}</span>` +
+      (btn ? `<button type="button" data-issue="${esc(x.id)}">${esc(xt('sheet.issue'))}</button>` : '') + '</li>';
+    const now = p.injects.filter((x) => dueIds.has(x.id)), later = p.injects.filter((x) => !dueIds.has(x.id) && !issued.has(x.id));
+    return `<p>${esc(xt('planner.summary', { title: p.title, cell: cellText, weeks: p.weeks, day: p.start.day }))}</p>` +
+      exCard(xt('runsheet.facts'), exFactsHTML(ex.facts)) +
+      exCard(xt('runsheet.due'), exList(now.length ? now.map((x) => item(x, at)).join('') : `<li>${esc(xt('fac.injNone'))}</li>`)) +
+      exCard(xt('runsheet.later'), exList(later.length ? later.map((x) => item(x, false)).join('') : `<li>${esc(xt('tn.none'))}</li>`)) +
+      `<p class="ex-note">${esc(xt('card.blank'))} ${esc(xt('card.browser'))}</p>`;
+  }
+  function exTruthLabel(v) { const k = 'truth.' + (v || 'unknown'); return xt(k); }
+  // The rehearsal's facts (plan §3.11), as the run sheet and the planner show them.
+  function exFactsHTML(F) {
+    if (!F) return '';
+    const f = exFmt(), L = [];
+    if (F.start >= 0) L.push(xt('fact.window', { day: F.start, end: F.end }));
+    L.push(F.firstReport >= 0 ? xt('fact.firstReport', { day: F.firstReport }) : xt('fact.noReport', { day: F.lastDay }));
+    const h = F.home;
+    if (h) {
+      if (h.first >= 0) L.push(xt('fact.homeFirst', { country: f.name(h.key), day: h.first }));
+      else L.push(xt('fact.homeNever', { Country: f.nameStart(h.key), day: F.lastDay }));
+      if (h.detect >= 0) L.push(xt('fact.homeDetect', { day: h.detect }));
+      if (h.announce >= 0) L.push(xt('fact.homeAnnounce', { day: h.announce }));
+      if (h.fall >= 0) L.push(xt('fact.homeFall', { day: h.fall }));
+    }
+    L.push(F.outcome ? xt('fact.outcome', { day: F.outcome.day }) : xt('fact.noOutcome', { day: F.lastDay }));
+    for (const w of F.refused.concat(F.warnings)) L.push(ZX.say(w, f));
+    return `<ul class="ex-list">${L.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  }
+  // reveal: the truth beside what the room saw, on the end day (obs.reveal)
+  function exRevealHTML() {
+    const r = fogCall((o) => o.reveal(), null), p = exPlan(), f = exFmt(), c = (x) => fmtCount(Math.round(x));
+    if (!r) return '';
+    const li = (s) => `<li>${esc(s)}</li>`, sec = (h, body) => exCard(h, exList(body));
+    let h = sec(xt('rv.world'), li(xt('rv.cases', { rep: c(r.world.cases[0]), tru: c(r.world.cases[1]) })) + li(xt('rv.dead', { rep: c(r.world.deaths[0]), tru: c(r.world.deaths[1]) })) +
+      li(xt('rv.fallen', { rep: c(r.world.fallen[0]), tru: c(r.world.fallen[1]) })));
+    const home = exHome();
+    if (home) {
+      const o = ex.A.official(ex.S.sim, ex.S.obs, home, r.day), t = ex.A.truth(ex.S.sim, ex.S.obs, home);
+      h += sec(xt('rv.home', { Country: f.nameStart(home) }), li(xt('rv.homeActive', { rep: c(o.active), tru: c(t.act) })) +
+        li(o.asOf >= 0 ? xt('rv.homeCases', { rep: c(o.cases), day: o.asOf, tru: c(t.victims) }) : xt('rv.homeCasesNone', { tru: c(t.victims) })) + li(xt('rv.homeStatus', { rep: OST_LABEL[o.status] || '', tru: STATUS_LABEL[t.status] || '' })));
+    }
+    if (r.gaps.length) h += sec(xt('rv.gaps'), r.gaps.map((g) => li(xt('rv.gap', { Country: f.nameStart(g.key), rep: c(g.cases), tru: c(g.victims) }))).join(''));
+    if (r.coverups.length) h += sec(xt('rv.coverups'), r.coverups.slice(0, 5).map((g) => li(xt('rv.coverup', { Country: f.nameStart(g.key), n: g.days }))).join(''));
+    h += sec(xt('rv.silent', { n: r.silent.count, v: c(r.silent.victims) }), li(xt('rv.frozen', { n: r.frozen.count })) +
+      li(xt('rv.strain', { strain: strainName(p.scenario.params) })) + li(xt('rv.origin', { country: f.name(p.scenario.pz) })));
+    return h + `<div class="actions">${exB('ex-rv-map', fog.trueMap ? 'rv.hideMap' : 'rv.trueMap')}${exP('ex-rv-aar', 'rv.openAar')}</div>`;
+  }
+
+  // ---- the after-action report (plan §3.12): ZExercise.aar on the record, the exercise run and its replays. The baseline
+  // (none of the decisions, the injects kept) starts at the reveal; leave-one-out, the continuation and the comparison run
+  // on demand, one at a time; every replay is stepped in slices (runSliced's pattern, no worker).
+  let exAarN = 0;
+  function exAarStart() {
+    ex.aar = { tok: ++exAarN, base: null, loo: new Map(), next: null, cmp: null, recs: [], busy: '', msg: '' };
+    exRun(ZX.replayer(ex.A, world, ex.rec, { skip: ZX.SKIP_BASELINE }), 'base', (r) => { ex.aar.base = r.result(); });
+  }
+  // r.step(days) → done; then done(r), and the open report (or comparison) is drawn again. Leaving stops it.
+  function exRun(r, what, done) {
+    const A = ex.aar, tok = A.tok;
+    A.busy = what;
+    const tick = () => {
+      if (!ex.aar || ex.aar.tok !== tok) return;
+      const t0 = performance.now();
+      let fin = false;
+      try { while (!(fin = r.step(4)) && performance.now() - t0 < sliceBudget()); } catch (e) { fin = true; }
+      if (!fin) { yieldTask(tick); return; }
+      A.busy = '';
+      done(r);
+      if (ex.sheet === 'report' || ex.sheet === 'compare') exSheetRender(true);
+      if (ex.sheet === 'report' && focusLost()) exAarFocus(what);
+    };
+    yieldTask(tick);
+  }
+  // After an on-demand run the button that started it is disabled or gone: its result takes the focus, brought into view
+  // (a leave-one-out's line under its decision; the continuation's section heading).
+  function exAarFocus(what) {
+    const body = $('ex-sheet-body'), home = exHome(), f = exFmt(), d = what === 'loo' && exAarReport().decisions.find((x) => x.seq === ex.aar.looSeq);
+    const q = d && d.loo ? { country: home ? f.name(home) : '', v: f.count(d.loo.v), day: d.loo.day, w: f.count(d.loo.w) } : null;
+    const want = q && (home ? xt('aar.dec.loo', q) : xt('aar.dec.looWorld', q));
+    const el = what === 'next' ? body.querySelector('.ex-aar-next h3') : [...body.querySelectorAll('.ex-aar-decisions p')].find((p) => p.textContent === want);
+    if (!el) return;
+    el.tabIndex = -1;
+    focusEl(el);
+    try { el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
+  }
+  function exAarReport() {
+    const A = ex.aar;
+    return ZX.aar({ adapter: ex.A, world, record: ex.rec, exercise: ex.S.result(), baseline: A.base, loo: [...A.loo].map(([seq, result]) => ({ seq, result })),
+      next: A.next, compare: A.cmp, checkFailed: ex.check && !ex.check.ok ? ex.check.week : null });
+  }
+  function exOpenAar(opener) {
+    if (!ex.S || !exRevealed()) return;
+    if (exPh() === 'reveal') { ex.S.setPhase('review'); exSave(); exRender(); }
+    if (!ex.aar) exAarStart();
+    exOpenSheet('report', opener);
+  }
+  // report: Copy, Save (top-level pages only) and the print hint; the on-demand sections; the report; Leave
+  function exReportHTML() {
+    if (!ex.aar) exAarStart();
+    const A = ex.aar, rep = exAarReport(), f = exFmt(), top = window.self === window.top, home = exHome(), ef = ex.S.endFacts, dis = A.busy ? ' disabled' : '';
+    const B = exB, w = f.count(ef ? (home ? ef.home.victims : ef.world.victims) : 0);
+    const loo = rep.decisions.filter((d) => d.effect === 'engine' && !A.loo.has(d.seq));
+    return `<div class="ex-aar-ctl"><div class="actions">${B('ex-aar-copy', 'out.copyReport')}${B('ex-aar-rec', 'out.copyRecord')}` +
+      (top ? B('ex-aar-save', 'out.saveReport') + B('ex-aar-saverec', 'out.saveRecord') + '</div>' : `</div><p class="ex-note">${esc(xt('status.saveBlocked'))}</p>`) +
+      `<p class="ex-note">${esc(xt('out.printHint'))}</p><textarea id="ex-aar-rt" class="ex-rec" rows="6" readonly hidden aria-label="${esc(xt('sheet.report'))}"></textarea>` +
+      `<div class="actions">${A.next ? '' : B('ex-aar-next', 'aar.next.button', dis)}${B('ex-aar-cmp', 'sheet.compare', dis)}</div>` +
+      (loo.length ? `<ul class="ex-list ex-aar-loo">${loo.map((d) => `<li><span>${esc(xt('aar.dec.head', { week: d.k, role: exTeam(d.role), label: exDecLabel(d) }))}</span> ` +
+        `<button type="button" data-loo="${d.seq}"${dis}>${esc(home ? xt('aar.dec.loo', { country: f.name(home), v: '…', day: '…', w }) : xt('aar.dec.looWorld', { v: '…', day: '…', w }))}</button></li>`).join('')}</ul>` : '') +
+      '</div>' + ZX.aarHTML(rep, f) + `<div class="actions">${B('ex-aar-leave', 'fac.leave')}</div>`;
+  }
+  // compare: up to 6 other cells' records of the same plan, each verified here by a replay (plan §3.13, D24)
+  function exCompareHTML() {
+    const A = ex.aar, t = (r) => r.session.turns;
+    return `<ol class="ex-list">${A.recs.map((r) => `<li class="ex-masked">${esc(xt('record.pastedRecord', { title: r.plan.title, week: t(r).length ? t(r)[t(r).length - 1].k : 1 }))}</li>`).join('')}</ol>` +
+      (A.recs.length < 6 ? `${exFld(xt('record.paste'), '', ' for="ex-paste"')}<textarea id="ex-paste" class="ex-rec" rows="6" spellcheck="false" autocomplete="off"></textarea>` +
+        `<div class="actions">${exB('ex-cmp-add', 'record.open')}</div>` : '') +
+      `<p id="ex-paste-msg" class="ex-why"${A.msg ? '' : ' hidden'}>${esc(A.msg)}</p><div class="actions">${exP('ex-cmp-go', 'sheet.compare', A.recs.length && !A.busy ? '' : ' disabled')}${exB('ex-cmp-back', 'sheet.report')}</div>`;
+  }
+  function exCmpAdd() {
+    const A = ex.aar, ta = $('ex-paste'), d = ta && ta.value.trim() ? ZX.decode(ta.value, { adapter: ex.A, world }) : { error: { key: 'record.empty' } };
+    A.msg = d.error ? xt(d.error.key || 'refuse.schema') : ZX.planHash(d.record) !== ZX.planHash(ex.rec) ? xt('aar.cmp.otherPlan') : !d.record.session.summary ? xt('aar.cmp.notEnded') : '';
+    if (!A.msg) A.recs.push(d.record);
+    exSheetRender(true);
+    exSay(A.msg || xt('record.pastedRecord', { title: d.record.plan.title, week: d.record.session.turns.length }));
+    focusEl($('ex-paste') || $('ex-cmp-go'));
+  }
+  function exCmpGo() {
+    const A = ex.aar, recs = A.recs.slice(), ok = [];
+    const next = () => {
+      if (ok.length < recs.length) { exRun(ZX.replayer(ex.A, world, recs[ok.length], {}), 'cmp', (r) => { ok.push(!r.result().divergence); next(); }); return; }
+      A.cmp = ZX.compare([ex.rec].concat(recs), { verified: [!(ex.check && !ex.check.ok)].concat(ok), browser: exBrowser() });
+      exOpenSheet('report');
+      exSay(xt('aar.s.compare'));
+    };
+    next();
+  }
+  function exReportClick(b) {
+    const A = ex.aar, id = b.id, f = exFmt(), ph = ZX.planHash(ex.rec);
+    const show = (text) => () => exShowText($('ex-aar-rt'), text);
+    if (id === 'ex-aar-copy') { const t = ZX.aarText(exAarReport(), f); exClip(t, show(t)); }
+    else if (id === 'ex-aar-rec') { const t = exText(); exClip(t, show(t)); }
+    else if (id === 'ex-aar-save') exSaveFile(`zed-atlas-report-${ph}.html`, ZX.aarHTML(exAarReport(), f, { standalone: true }), 'text/html;charset=utf-8');
+    else if (id === 'ex-aar-saverec') exSaveFile(`zed-atlas-record-${ph}.txt`, exText(), 'text/plain;charset=utf-8');
+    else if (A.busy) return;
+    else if (b.hasAttribute('data-loo')) { const seq = +b.getAttribute('data-loo'); A.looSeq = seq; exRun(ZX.replayer(ex.A, world, ex.rec, { skip: ZX.skipOne(seq) }), 'loo', (r) => A.loo.set(seq, r.result())); exSheetRender(true); }
+    else if (id === 'ex-aar-next') {
+      const c = ZX.continuation(ex.A, ex.S.result()), X = ex.A;
+      exRun({ step(k) { for (; k > 0 && !X.now(c.sim).outcome; k--) X.step(c.sim, c.obs); return !!X.now(c.sim).outcome; } }, 'next', () => { A.next = c; });
+      exSheetRender(true);
+    } else if (id === 'ex-aar-cmp') { A.msg = ''; exOpenSheet('compare'); }
+    else if (id === 'ex-aar-leave') exTwo(b, xt('fac.leaveConfirm'), exLeave);
+  }
+  // Save (D16): only on a click, only in a page that is not framed (the artifact viewer blocks downloads).
+  function exSaveFile(name, text, type) {
+    if (window.self !== window.top) { exSay(xt('status.saveBlocked')); return; }
+    try {
+      const u = URL.createObjectURL(new Blob([text], { type })), a = hel('a', { href: u, download: name, hidden: true }, null, document.body);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 4000);
+    } catch (e) { exSay(xt('status.saveBlocked')); }
+  }
+  // After the reveal "Show the true map" names a country an import seeded "Seeded by the facilitator on day b" (D23); its
+  // `outbreak` dispatch is one on an applied import's day (never the run's first, patient zero's).
+  function exImport(key, day) {
+    return !!(ex.lock && ex.rec && exRevealed()) && ex.rec.session.turns.some((tn) => (day == null || tn.day === day) &&
+      tn.acts.some((a) => a.t === 'inject' && a.kind === 'import' && a.key === key && a.out && a.out.applied));
+  }
+  function exSeeded(i) { return !!run && i !== run.pzIdx && exImport(keyOf(i)); }
+
+  // ---- ZedDebug.exercise (automated tests): the same functions the controls call
+  const exApi = {
+    get state() {
+      const S = ex.S;
+      return { avail: !!(ZX && ex.A), on: ex.on, lock: ex.lock, halted: ex.halted, phase: exPh(), sheet: ex.sheet, week: S ? S.week() : 0,
+        day: sim ? sim.day : -1, until: ex.until, staged: S ? ex.rec.session.staged.length : 0, store: ex.store, check: ex.check ? Object.assign({}, ex.check) : null,
+        role: ex.role, notice: ex.notice };
+    },
+    plan(input) { if (!ex.A) return { error: 'unavailable' }; return exPlanFrom(input); },
+    start(input) {
+      if (!ex.A) return { error: 'unavailable' };
+      const p = exPlanFrom(input);
+      if (p.error) return p;
+      const why = exBegin(p.plan);
+      return why ? { error: why } : { ok: true };
+    },
+    rehearse(input) { const p = exPlanFrom(input); if (p.error) return p; try { return { facts: ZX.rehearse(ex.A, world, p.plan) }; } catch (e) { return { error: String(e.message || e) }; } },
+    find(input, max) {
+      const p = exPlanFrom(input);
+      if (p.error) return p;
+      const out = [];
+      for (const r of ZX.findScenario(ex.A, world, p.plan)) { out.push({ seed: r.seed, ok: r.ok }); if (out.length >= (max || 40)) break; }
+      return { seeds: out };
+    },
+    record() { return ex.S ? exText() : null; },
+    get recordObj() { return ex.rec ? JSON.parse(JSON.stringify(ex.rec)) : null; },
+    begin() { exBeginWeek(); return exPh(); },
+    stage(dec) { if (!ex.S) return null; const r = ex.S.stage(dec); if (r.ok) { exSaveSoon(); exRenderDesk(); } return r; },
+    commit() { if (!ex.S || exPh() !== 'decide') return null; const r = exAct((S) => S.commit()); return r; },
+    play(weeks) { if (weeks) ex.weeks = weeks; exPlay(); return exApi.state; },
+    issue(id) { const a = exAct((S) => S.issue(id)); if (a) exFacNoteOf(a); return a; },
+    issueLive(spec) { if (!ex.S) return null; const a = exAct((S) => S.issueLive(spec)); if (a && !a.error) exFacNoteOf(a); return a; },
+    answer(seq, reply) { return exAct((S) => S.answer(seq, reply)); },
+    reopen() { exReopen(); return exPh(); },
+    end() { if (exAt()) exEnd('facilitator'); return exPh(); },
+    leave() { exLeave(); return exApi.state; },
+    sheet(mode) { exOpenSheet(mode); return ex.sheet; },
+    // the planner's rehearsal with responses, denial or governments' own figures off (U10-1's warnings)
+    hooks(h) { ex.hooks = h || null; if (ex.pl) ex.pl.hooks = ex.hooks; return ex.hooks; },
+    fmt() { return exFmt(); },
+    // the report as the page builds it (U10-8), and its on-demand state
+    aar() {
+      if (!ex.S || !ex.aar || !exRevealed()) return null;
+      const r = exAarReport(), A = ex.aar;
+      return { text: ZX.aarText(r, exFmt()), html: ZX.aarHTML(r, exFmt()), busy: A.busy, base: !!A.base, loo: [...A.loo.keys()], next: !!A.next, cmp: !!A.cmp, recs: A.recs.length };
+    },
+    // pseudo-locale and other locales for the strings check (U10-13)
+    locale(l) { ex.locale = l || 'en'; ex.fmt = null; if (ex.lock) { exDeskBuild(); exFacBuild(); exRender(); } return ex.locale; },
+  };
+
+  /* ================
+   * 28. Init (SPEC §6)
    * ================ */
   function init() {
     world = ZSim.createWorld(ZDATA);
@@ -6862,6 +8673,7 @@
     initGuide();
     initMapTools();
     initFog();
+    initExercise();
     document.addEventListener('keydown', onKey);
     setSpeed(speed, false);
     layoutMap(true);

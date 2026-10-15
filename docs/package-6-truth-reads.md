@@ -64,3 +64,29 @@ player's own act, or a dispatch shown in fog anyway.
 | `runOdds` | Futures replayed from day 0 with other seeds | Unchanged (plan §6.3: they reveal nothing hidden) |
 | `exposeDebug` (`window.ZedDebug`) | `sim`, `world`, canvas state | A test hook, not a display surface |
 | The guide | Engine constants, the world, ZDATA, the bundled scores | Unchanged; its fog sub-section reads `ZOfficial.CONSTANTS` and `ZOfficial`'s helpers |
+
+## Package 10: exercise mode's truth reads (plan §5.4)
+
+Exercise mode (SPEC §5.10) forces the official view for the room: `fogActive()` is true while `ex.lock` holds, so every
+read above keeps its fog treatment during an exercise, and `outbreak` dispatches are never visible (a guarded test beside
+`FOG_NEVER`). The exercise adds these reads of the truth, all through `ZExercise`'s adapter (`src/exercise.js`) or its
+replays. "Facilitator only" means a stamped `#ex-sheet` view opened by two presses (Truth now, the run sheet) or the
+planner; "declared shown" means a figure the room is allowed to see (plan §3.14).
+
+| Surface or helper | Truth it reads | Who sees it, and when |
+|---|---|---|
+| `adapter.truth` (Truth now, `exTruthHTML`) | `state` (status, first, detection and announcement days), `dayView`, the DENYING flag, `_annAt` (the planned announcement day) | Facilitator only, two presses, stamped; the masthead reads "Facilitator view" |
+| `ZExercise.rehearse`, `findScenario` (the planner, the run sheet's facts) | Plain headless runs: `state.firstDay`, `detectDay`, `announceDay`, `fallDay`, the outcome, each scheduled inject's gate | Facilitator only (the planner is stamped and opens before the session; the run sheet takes two presses) |
+| The ministry's own count (`adapter.pub`, the Health ministry's "Not public" brief row) | `_knAct`, `_knAsOf`, `_knPub` of the home | Declared shown: in a Country cell the room is the government that holds this count |
+| A leaked report's figure (`adapter.apply`, kind `leak`) | `_knAct`, `_knAsOf` of the target, or `dayView` E + Z to 2 significant figures (the field estimate) | Declared shown once issued (`out.fig`) |
+| A shared count (`adapter.apply`, the rule answer to "Share your figures") | `state.announceDay`, `_knAct`, `_knAsOf` of the target | Declared shown at the next boundary, only for a country that announced |
+| The gates (`adapter.gate`, `supports`, `check`) | `_denying` (going public, a cover-up), whether a country has anyone left to infect (an import) | Public outcomes only on the projector: a refusal says only public reasons ("X has already announced"); whether an inject would apply is in the facilitator views alone |
+| `adapter.sum`, the running check (`exCheck`), the end sum | `history` (humans, bitten, zombies, dead, announced, denying), `obs.world`, `events.length` | Hashes only (8 hex in the record); never a readable figure |
+| `session.summary` (written at the reveal), Compare (`ZExercise.compare`) | Per turn the home's reported, own and true active cases and victims; at the end victims, status, closure and public days | After the reveal only, when the truth is no longer secret; Compare reads other cells' summaries and replays them only to verify |
+| The reveal (`exRevealHTML`) and the report (`ZExercise.aar`) | `obs.reveal()` on the end day, `adapter.truth`, `adapter.official` | After the end only (phases `reveal` and `review`) |
+| The baseline, leave-one-out and the continuation (counterfactual replays and a clone, in slices) | Whole runs without the room's decisions or without one order, each stopped on the exercise's end day (so "by day E" compares figures of one day); the continuation past the end | After the reveal only; worded "in this run", never as odds or a forecast |
+| `ZExercise.visibleEvents` (the briefs) | `sim.events`, through the page's visibility rule mirrored (`FOG_NEVER`, `FOG_IF_ANNOUNCED`, region release, the announcement's public text, and a detection a flight caused folded with that day's flight and its departure airport, as the page's `zfIndex` does in fog) | Public by construction; U10-7 checks it equals the page's `fogEvents()`, texts included, at every boundary, on a case with flight-caused detections too. With the origin hidden (`view.batch`, the page's `exHideOrigin()`), the region dispatches a country's first report releases are dropped for every country alike: the engine sends none for a country's first region, so in patient zero's country the seeded region would be the one reached region with no "first cases reported" (D23) |
+| `renderRegionTipFog`, `renderRegionsFog` during an exercise that hides the origin (`exEarly`) | `rFirstDay`, `rOverDay`, `rFallDay` up to `asOf_i`, as outside an exercise | Per country, the stamps up to its first report's data day c read "by day c" alike (the regions that report brought in), or, when week 1 starts later, those before it "before day S": only patient zero's region is reached on day 0, and an early start would leave its date apart (D23). U10-7 checks, with week 1 on days 98, 0 and 3, that the seeded region's row and tooltip carry no day 0 and that each reached region of its country came in with the first report (same stamp, no dispatch) or has exactly one dispatch |
+| "Show the true map" after the reveal (`originHTML`, `firstCaseText`, the route's first step) | `lineage`; an applied import's day from the record | After the reveal only; a country an import seeded reads "Seeded by the facilitator on day b", never "Patient zero", in its panel, its route and (`evText`, an `outbreak` dispatch on an applied import's day other than the run's first) the feed, the headline and the story markers; U10-4 checks them |
+| `runOdds` ("Was it luck?") | Futures replayed from day 0 | Hidden during an exercise (`#odds` hidden; `runOdds` returns at once) |
+| `ZedDebug.exercise` | The record, the report | A test hook, not a display surface (like `ZedDebug.sim`, which still exposes the truth: SPEC B.1) |
