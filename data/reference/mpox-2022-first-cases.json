@@ -605,6 +605,16 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the reviewers' reports. src/sim.js unchanged since the freeze (8e56f9cd)."
+  },
+  {
+   "stage": "package-10: planning (three mappers, three designers, a judge, a planner, two critics and a finaliser, before the plan commit)",
+   "date": "2026-10-15",
+   "configs": [
+    "No held-out score was computed and neither held-out reference file was opened; tools/realism.mjs was not run with --heldout. Listings and git --stat lines named held-out and realism files (names and counts only); the guide's realism section was never viewed.",
+    "Printed: SPEC.md lines of section 7.5 and an 'exposure' grep (cut at 260 characters, no score), src/index.html lines 113-143 (cut before any held-out dataset name), README lines outside 64-493 only, header comment lines of src/sim.js, plan text of packages 8 and 9. The citation ledger was read in memory (counts only). Details are in docs/package-10-plan.md section 9.4."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the agents' reports. Package 10 changes the page only; src/sim.js and src/official.js are unchanged."
   }
  ],
  "window": [
