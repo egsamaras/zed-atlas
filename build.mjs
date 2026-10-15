@@ -27,9 +27,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const TITLE = '<title>Zed Atlas</title>';
-export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'APP']);
-// Inline <script> elements in the output: ZDATA, REALISM, SIM, OFFICIAL, APP.
-export const INLINE_SCRIPTS = 5;
+export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'EXERCISE', 'APP']);
+// Inline <script> elements in the output: ZDATA, REALISM, SIM, OFFICIAL, EXERCISE (package 10: src/exercise.js), APP.
+export const INLINE_SCRIPTS = 6;
 
 // The realism scores the guide shows (SPEC §5.8): only scores, never reference dates.
 export const REALISM_FILE = 'tools/realism-v8.json';
@@ -209,11 +209,15 @@ export async function build({
 
   const data = zdata ?? (await loadZData(root, quiet));
   const read = (rel) => readFile(path.join(root, rel), 'utf8');
-  const [template, css, simBytes, official, app] = await Promise.all([
+  // Package 10: the exercise module (src/exercise.js, window.ZExercise) is the one optional source. Without it the
+  // EXERCISE script is left empty, so the page keeps its 6 inline scripts and hides the exercise entry.
+  const readOptional = (rel) => read(rel).catch((e) => { if (e && e.code === 'ENOENT') return null; throw e; });
+  const [template, css, simBytes, official, exercise, app] = await Promise.all([
     read('src/index.html'),
     read('src/styles.css'),
     readFile(path.join(root, 'src', 'sim.js')),
     read('src/official.js'),
+    readOptional('src/exercise.js'),
     read('src/app.js'),
   ]);
   const sim = simBytes.toString('utf8');
@@ -240,6 +244,9 @@ export async function build({
   if (!(template.indexOf('<!--@SIM-->') < template.indexOf('<!--@OFFICIAL-->') && template.indexOf('<!--@OFFICIAL-->') < template.indexOf('<!--@APP-->'))) {
     throw new Error('src/index.html: <!--@OFFICIAL--> must come after <!--@SIM--> and before <!--@APP-->');
   }
+  if (!(template.indexOf('<!--@OFFICIAL-->') < template.indexOf('<!--@EXERCISE-->') && template.indexOf('<!--@EXERCISE-->') < template.indexOf('<!--@APP-->'))) {
+    throw new Error('src/index.html: <!--@EXERCISE--> must come after <!--@OFFICIAL--> and before <!--@APP-->');
+  }
   if (/<\/style/i.test(css)) throw new Error('src/styles.css must not contain "</style"');
 
   // ---- realism scores for the guide (SPEC §5.8) ---------------------------
@@ -249,6 +256,7 @@ export async function build({
     throw new Error(`window.ZREALISM is ${(Buffer.byteLength(realismJson, 'utf8') / 1024).toFixed(1)} KB, over the 16 KB limit`);
   }
   if (!quiet) for (const w of realism.warnings) console.warn('build: warning: ' + w);
+  if (!quiet && exercise === null) console.warn('build: warning: src/exercise.js is missing: the page is built without exercise mode (window.ZExercise is undefined)');
 
   // ---- assemble (single pass, so inserted code is never re-scanned) -----------
   const parts = {
@@ -257,16 +265,17 @@ export async function build({
     REALISM: '<script>window.ZREALISM=' + realismJson + ';</script>',
     SIM: '<script>' + escapeScript(sim) + '</script>',
     OFFICIAL: '<script>' + escapeScript(official) + '</script>',
+    EXERCISE: '<script>' + (exercise === null ? '/* no src/exercise.js at build time: no exercise mode */' : escapeScript(exercise)) + '</script>',
     APP: '<script>' + escapeScript(app) + '</script>',
   };
   const fragment = template
     .trimStart()
-    .replace(/<!--@(STYLES|ZDATA|REALISM|SIM|OFFICIAL|APP)-->/g, (_, name) => parts[name]);
+    .replace(/<!--@(STYLES|ZDATA|REALISM|SIM|OFFICIAL|EXERCISE|APP)-->/g, (_, name) => parts[name]);
 
   if (/<!--@[A-Za-z0-9_]*-->/.test(fragment.replace(/<script>[\s\S]*?<\/script>/g, ''))) {
     throw new Error('placeholder left in output');
   }
-  // Exactly one `</script` per real script element: 2 CDN + ZDATA + REALISM + SIM + OFFICIAL + APP.
+  // Exactly one `</script` per real script element: 2 CDN + ZDATA + REALISM + SIM + OFFICIAL + EXERCISE + APP.
   const closes = (fragment.match(/<\/script/gi) || []).length;
   if (closes !== CDN_SCRIPTS.length + INLINE_SCRIPTS) {
     throw new Error(`expected ${CDN_SCRIPTS.length + INLINE_SCRIPTS} </script> tags in output, found ${closes}`);
@@ -288,6 +297,7 @@ export async function build({
     css: Buffer.byteLength(parts.STYLES),
     sim: Buffer.byteLength(parts.SIM),
     official: Buffer.byteLength(parts.OFFICIAL),
+    exercise: Buffer.byteLength(parts.EXERCISE),
     app: Buffer.byteLength(parts.APP),
   };
   const previewBytes = Buffer.byteLength(preview, 'utf8');
@@ -299,7 +309,8 @@ export async function build({
     if (realism.value) console.log(`realism scores: ${realism.value.rows.length} rows, ${realism.value.stale ? 'STALE' : 'fresh'} (${REALISM_FILE})`);
   }
   return { outFile, previewFile, bytes, previewBytes, sizes,
-    realism: realism.value ? { stale: realism.value.stale, rows: realism.value.rows.length } : null };
+    realism: realism.value ? { stale: realism.value.stale, rows: realism.value.rows.length } : null,
+    exercise: exercise !== null };
 }
 
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
