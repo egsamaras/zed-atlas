@@ -992,7 +992,7 @@ ZSim._internal = {mulberry32, hash32, rnd, poisson, binom, monthBlend, haversine
 - by day 120: ≥ 6 `fallen` events;
 - the run ends `fell`.
 
-Among those, prefer a seed whose first frame (startDay about 20) shows air arrivals on ≥ 2 continents outside South America (the Americas split at South America) and whose run ends `fell` between days 100 and 130. `pick-demo` ranks the candidates (startDay near 20, more continents and arcs, about 12 countries tinted, fall day near 115). The current choice is **seed 184, startDay 20** (package 9's re-pick, A32), kept while it meets the criteria and preferences (§2.12). Its first frame: 12 mapped countries on 4 continents, all detected, 9 arcs; Brazil detects on day 3, admits its outbreak on day 13 and declares martial law on day 27, ordered on its own report of day 23; the world falls on day 108 (full story: `src/sim.js` header).
+Among those, prefer a seed whose first frame (startDay about 20) shows air arrivals on ≥ 2 continents outside South America (the Americas split at South America) and whose run ends `fell` between days 100 and 130. `pick-demo` ranks the candidates (startDay near 20, more continents and arcs, about 12 countries tinted, fall day near 115). The current choice is **seed 184, startDay 20** (package 9's re-pick, A32), kept while it meets the criteria and preferences (§2.12). Its first frame: 12 mapped countries reached on 4 continents, all detected, 3 air arrivals in the last 3 days and 9 arcs; zombie flights from São Paulo reach the United States, Russia and Cyprus (day 16), South Africa, Iran, Latvia and the United Kingdom (17), and Norway, Peru and Ireland (18), and Mexico is reached overland from the United States (17); domestic flights carry the infection to three more Brazilian regions by day 20; Brazil detects on day 3, admits its outbreak on day 13 after 10 days of denial and declares martial law on day 27, ordered on its own report of day 23. By day 120, 101 countries have fallen, 89 of them mapped; the world falls on day 108, and the last stand is Qinghai, China.
 
 ### 3.2 World
 
@@ -1873,14 +1873,14 @@ A run counts 286 or 287 checks (284 or 285 before package 9, 281 or 282 before p
 3. Every non-hidden row id of `REALISM_FILE` (rows with a target, report rows and the six `heldout.*` ids; ids only) appears in §7.4 or §7.5, and every target string appears in §7.4.
 4. Every file in `data/` and `data/reference/`, every `tools/*.mjs`, `tools/regions/*`, `tools/climate/*`, `test/*.mjs`, `src/*` and `build.mjs` appears in §0.2's file table.
 5. Every source and licence appears in §4.3: the sources and licences named in the README's "Data sources and licences" table and in the `source`, `sources`, `licence` and `about` fields of the non-held-out data files (matched against a fixed list of source names and licence ids kept in the tool, plus every `sources[].name` verbatim); the two held-out references are checked through the README's table only, and their files are not opened.
-6. Every decision record listed in the tool (A1–A19, A25–A32) has a heading in Appendix A.
+6. Every decision record listed in the tool (A1–A19, A25–A33) has a heading in Appendix A.
 7. Every heading of the pre-consolidation spec (from `git show <commit>:SPEC.md`) has a row in Appendix C (read from `SPEC-MAP.md`), and every target in Appendix C exists as a heading in this file or in `SPEC-HISTORY.md`.
 8. Every SPEC citation in a maintained file (§7.8.1) resolves to a heading of this file, or of `SPEC-HISTORY.md` when it is prefixed so; every entry of `tools/spec-cite-ledger.json` points to a mapped target (one of the targets of Appendix C, read from `SPEC-MAP.md`, for the longest old number it maps, or the same number prefixed `SPEC-HISTORY`), and the file still carries that citation at that place. A citation is `§` and a number (each `§` of a list or a range); so that none escapes, the end of a range written without its own `§` (`§a.b-c.d`), SPEC cited without `§` (`SPEC a.b`, `SPEC section a.b`) and an appendix (`Appendix A3`, `Appendix B`, `Appendix B.1`, resolved against this file's appendix headings) are read as citations too. Exempt: exactly the 20 citations of Appendix A22; an exemption that matches none fails the item.
 9. Every event type that `src/sim.js` emits (every `_emit("…"` literal) appears in §2.9.
 10. Every `ZSim` member and every public `Sim.prototype` method appears in §3, and every `ZOfficial` member and public observer method in §3.8.
 11. Every test id (the leading token of each test title, such as `P4-0`, `R1`, `ENG-3/4`, `D-6c`, `H-5`, `P5-1`) and every smoke check id (`U-5`, `U4-8`, `U5-1`, …) appears in §7.
 12. Every item of the old known-limits list and of the README's "Choices still open" appears in Appendix B (a fixed keyword list kept in the tool).
-13. This file is under 450,000 bytes (Appendix A25; the 335 KB target and `SPEC-MAP.md`'s size are reported; a failure says A25's trigger is spent).
+13. This file's size is reported, with the 335 KB target and `SPEC-MAP.md`'s size; there is no ceiling, and the item never fails on size (Appendix A33).
 14. Every normative unit of the pre-consolidation spec has a disposition in `tools/spec-ledger.json`; every `current` and `superseded` target exists as a heading of this file or a decision record of Appendix A; the ledger carries the reviewer's sign-off.
 15. This file and `SPEC-MAP.md` hold no held-out value: no `display` string of a held-out row of `REALISM_FILE` or of `tools/realism-v6.json` appears in either (a failure prints only the row id, never the value).
 16. Every `package.json` script, and every command-line flag of `build.mjs` and of each `tools/*.mjs` (each `--flag` string literal), appears in this file or `SPEC-MAP.md`.
@@ -2153,6 +2153,7 @@ Written by the integrator on 2026-10-11, after the consolidation (SPEC-HISTORY �
 - **Decision.** Item 13's ceiling (`SIZE_CEILING`) rises from 400,000 to 450,000 bytes; the 335 KB target stays reported; there is no per-package cap. **Trigger:** the first package whose draft would take this file past 450,000 bytes first moves Appendices C and D out to `SPEC-MAP.md` (items 7, 8, 13 and 16 then read both), before adding its own text. No rule is dropped for size; package 6's spec builder stops above 30,000 bytes added (the user lifted this stop for package 6, A28 U2).
 - **Why.** The file stood at 399,995 bytes under A19's ceiling, the user's own. Moving C and D alone frees about 22 KB, less than package 6 needs; condensing §7 risks dropping rules.
 - **Applied** by package 7 on 2026-10-13 (moved to `SPEC-MAP.md`, unchanged; this file keeps the two headings). Item 15 reads both files too (A29). The trigger is spent: passing the ceiling again needs the user.
+- **Superseded** by A33 (2026-10-15): there is no ceiling.
 - **History:** the package-6 plan (`docs/package-6-plan.md`), sections 0 and 8.
 
 ### A26. Package 6: official figures come from a separate observer
@@ -2225,9 +2226,16 @@ Written by the integrator on 2026-10-11, after the consolidation (SPEC-HISTORY �
 - **Re-picks** (smallest qualifying seed; `DEMO` by `pick-demo`'s ranking): `DEMO` 436 → 184 (436 fell on day 96); P3-10 2 → 29 (Uruguay cleared after announcing); P6-2 3 → 27 (runs past day 100); P6-3 3 → 32 (cleared while denying); `ROUTE_CODE` `Z2-GBR-1-…` → `-6-` (U8-2 failed on 1–5); U7-8's page `Z2-GBR-2-…` → `-7-` (last country takes "the"); U7-9's US Sprinter seed 3 → 69 (7 steps).
 - **Calibration:** nothing tuned; every band passes on both sets (§2.12); 32 of 34 targets pass; every result equals the plan's exact prediction (§5.2; table and `--compare` record in the `src/sim.js` header). `islands.nz`, every measurement in order, each 2/10: test 6 (E; R-O twice; E at G1), H-9, H's list, C's `npm test`, 40-seed list (21/60) and `calibrate.mjs`; at the freeze test 6, H-9 and `calibrate.mjs`; `tools/realism-p9-after.json` (21/60); G4's `tools/realism-v8.json` (not displayed); every later test 6 and H-9 run on the frozen engine (deterministic).
 - **Held-out** (D7a): measured once (`0216525`): the six rows identical to v7's (responses off); logged, never displayed.
-- **Cost** (§7): the count ≤ 1.01% of `_stepOne` (medians 0.43–0.76%); 35,700 bytes per simulation; `test/knowledge.test.mjs` 16.7 s; parallel phase 88–92 s (was 74 s); test 12 `runHeadless` ≤ 208.5 ms.
+- **Cost** (§7): the count ≤ 1.01% of `_stepOne` (medians 0.43–0.76%); 35,700 bytes per simulation; `test/knowledge.test.mjs` 16.7 s; `npm test`'s parallel phase 88.4–91.8 s against the plan commit's 74.0 s (budget +20 s; under load in paired runs +17.6 and +18.6 s); test 12 `runHeadless` 168.5, 42.9, 208.5 and 115.5 ms (< 300).
 - **Ledger** (D13a): R-L's counts reproduced (615 entries, 313 moved); by hand `test/build.test.mjs:162` → 162 (`v7.json (package 5)` → `v8.json (package 9)`), `test/identity.test.mjs:15` → 17 ("with the option ownFigures off" added).
-- **Deviations:** U1–U4 (U4: P4-11 with the option off); the panel's day {d} is the declaration (D8a: "ordered"); P9-5 strengthened; three header rows added after R-C; `src/sim.js:709`–`:715` moved (§11.1 said unmoved); the guide's US last-stand clause fixed after G5.
+- **Deviations:** U1–U4 (U4: P4-11 with the option off); the panel's day {d} is the declaration (D8a said "ordered"); a government that covered up now rarely clears while denying (U2: from Brazil, seeds 1–30 of Shambler, Lurker and Revenant, none in 90 runs against 13 in 12 with the option off; still seen from India); P9-5 strengthened; three header rows added after R-C; `src/sim.js:709`–`:715` moved (§11.1 said unmoved); the guide's US last-stand clause fixed after G5.
+
+### A33. The spec has no size ceiling
+
+- **Decided** by the user on 2026-10-15: "We should disregard this limitation. The idea is to make it very good." **After a failure:** no.
+- **Decision.** Item 13 reports this file's size, the 335 KB target and `SPEC-MAP.md`'s size, and never fails on size; `SIZE_CEILING` is `null`. Package plans set no byte budget for spec text (package 9's D12 was the last). Completeness, accuracy and clarity come first; no rule or record is trimmed to save bytes. A25's 450,000-byte ceiling and its trigger are retired; `SPEC-MAP.md` stays as package 7 made it.
+- **Why.** The ceiling forced package 9 to trim record text (its demo story, a deviation and cost figures), which this decision restores. Size is still reported, so growth stays visible.
+- **History:** this decision; A19 and A25.
 
 ---
 ## Appendix B. Known limits and open choices

@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 
-export const SIZE_CEILING = 450000;   // bytes (SPEC §7.8 item 13; Appendix A25 raised it from 400,000 in package 6)
+export const SIZE_CEILING = null;     // none since Appendix A33 (the user lifted it; A25 had set 450,000 bytes)
 export const SIZE_TARGET = 335000;    // bytes, reported
 export const HISTORY_FILE = "SPEC-HISTORY.md";
 export const LEDGER_FILE = "tools/spec-ledger.json";
@@ -221,7 +221,7 @@ export const DECISION_RECORDS = Object.freeze([
   ["A10", "holdout definition"], ["A11", "domestic flights"], ["A12", "Web Worker"], ["A13", "futures"],
   ["A14", "test 12"], ["A15", "survivor check"], ["A16", "near-limit"], ["A17", "NEAR_EXEMPT"], ["A18", "identity"],
   ["A19", "consolidation"], ["A25", "ceiling"], ["A26", "observer"], ["A27", "official-figures constants"],
-  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"],
+  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"], ["A33", "no size ceiling"],
 ]);
 // Item 12: the 13 items of the old known-limits list (SPEC-HISTORY §12.12), the README's "Choices still open" and the declined
 // amendment C1, each by a keyword that Appendix B must contain.
@@ -519,14 +519,12 @@ export async function runItems({ only = null, root = ROOT } = {}) {
   });
 
   await item(13, "size", () => {
-    // Appendix A25: the ceiling has no per-package cap; its trigger is that the first package whose draft would take
-    // SPEC.md past the ceiling first moves Appendices C and D out to SPEC-MAP.md, before adding its own text.
-    // Package 7 made that move, so the trigger is spent: going past the ceiling again needs the user's decision.
+    // Appendix A33: the spec has no size ceiling (the user lifted it; completeness and clarity come first), so this
+    // item only reports the sizes. A25 had set 450,000 bytes and moved Appendices C and D out to SPEC-MAP.md.
     const b = Buffer.byteLength(spec, "utf8");
-    const trigger = "Appendix A25's trigger is spent (package 7 moved Appendices C and D out to SPEC-MAP.md), so a further rise needs the user's decision (a rule is never dropped for size)";
     const mb = mapText === null ? "missing" : `${Buffer.byteLength(mapText, "utf8")} bytes`;
-    return { missing: b < SIZE_CEILING ? [] : [`SPEC.md is ${b} bytes, over the ${SIZE_CEILING}-byte ceiling: ${trigger}`],
-      note: `${b} bytes (target ${SIZE_TARGET}: ${b <= SIZE_TARGET ? "met" : "not met"}; ceiling ${SIZE_CEILING}, ${SIZE_CEILING - b} bytes below it, Appendix A25); ${MAP_FILE} ${mb}` };
+    return { missing: [],
+      note: `${b} bytes (target ${SIZE_TARGET}: ${b <= SIZE_TARGET ? "met" : "not met"}; no ceiling, Appendix A33); ${MAP_FILE} ${mb}` };
   });
 
   await item(14, "the rule ledger", () => {
