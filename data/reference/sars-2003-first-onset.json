@@ -638,6 +638,19 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the agents' reports. The plan fixes every value that can reach a held-out row (section 2.2) from named within-setting sources before any engine code; the literature check of those values follows at the table commit, with its own entry."
+  },
+  {
+   "stage": "package-11: the literature check and the provenance table (R-E and R-E2, before the table commit and before any engine code)",
+   "date": "2026-10-16",
+   "configs": [
+    "R-E checked every row of the plan's section 2.2 (four presets x nine keys), ISO_DELAY and the section 2.5 citations against their sources (abstracts, PMC and publisher full texts); 19 reads of 2003 SARS or 2022 mpox sources were logged by R-E and 1 by R-E2 (the admissibility check of the SARS-like R0 source: Lipsitch 2003's 2.2-3.6 comes from Hong Kong's cumulative count, 425 cases by 28 March 2003; the read also saw the paper's other case-count scenarios and a sentence counting countries with probable cases, whose figures are not repeated here, none used for any value).",
+    "No barred source (section 2.6) was read; two web searches listed SARS-corpus aggregator pages, which were not opened. No arrival date or country list was read for either outbreak. Downloaded full texts were kept in the session scratchpad only and deleted after the check.",
+    "Results: 2 transcription fixes (SARS-like onset-to-death 35.9 -> 40.75 days, Donnelly 2003's admission-to-death plus its first mean onset-to-admission, 4.85 days, a figure both PMC renderings misprint as 48.5; mpox-like onset-to-death 30 -> 68 days, Riser 2023), 2 citation fixes (Ward 2022's 0.53 is in the Results and Discussion, a credible interval; Lipsitch 2003's setting is Hong Kong, not Singapore), 2 unverified rows kept (H1N1-like onset-to-death 12 days, Louie 2009; SARS-like IFR 0.17, Leung 2004). The full read log is the table's own record (data/pathogens.json) and Appendix A35."
+   ],
+   "files": [
+    "data/pathogens.json"
+   ],
+   "note": "Logged by the orchestrator from R-E's and R-E2's exposure logs (20 entries). Every value is fixed from here; nothing is measured."
   }
  ],
  "origin": "CHN",
