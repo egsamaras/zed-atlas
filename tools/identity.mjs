@@ -32,7 +32,13 @@
 // src/sim.js with the option off against v6). The static members that B may add or change are listed in P9_ADDED, a
 // frozen list that names each exempted member exactly; a longer list needs a decision record.
 //
-// Exported: runIdentity({runs, metaSeed, a, b, fixed, observer, hook}) → {diff, stats}; observer mode: FOG_ADDED, checkObserver, the records; P9_ADDED. P5-1 runs the CLI in a child (V8 note at the CLI).
+// Package 11 (docs/package-11-plan.md §4, J1). src/sim.js gains pathogen mode, chosen only by params.model === "pathogen";
+// zombie params never carry `model`, so no hook is needed. The one static member it adds, ZSim.PATHOGEN, is exempted from
+// the ZSim member comparison by P11_ADDED (frozen, exactly ["PATHOGEN"]). The CLI's third line reports that no params
+// carry `model` (A's DEFAULT_PARAMS, its presets and the hook), and every createSim and runHeadless call is checked: a
+// params object with a `model` key is a difference.
+//
+// Exported: runIdentity({runs, metaSeed, a, b, fixed, observer, hook}) → {diff, stats}; observer mode: FOG_ADDED, checkObserver, the records; P9_ADDED; P11_ADDED. P5-1 runs the CLI in a child (V8 note at the CLI).
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -176,6 +182,11 @@ const STATIC = ["VERSION", "STATUS", "STATUS_LABEL", "FLAG", "VIA", "CONSTANTS",
 // member's comparison; a `<member>.<key>` entry drops that key from B's member, and an `_internal.<key>` entry from B's
 // _internal members, where A lacks it. Frozen at D5c's list: a longer list needs a decision record.
 export const P9_ADDED = Object.freeze(["VERSION", "DEFAULT_PARAMS.ownFigures", "_internal.REPORT", "DEMO"]);
+// Package 11 (docs/package-11-plan.md §4): the static member that package 11's src/sim.js adds, exempted from the ZSim
+// member comparison by name (where A lacks it) and nothing else. Frozen: a longer list needs a decision record.
+export const P11_ADDED = Object.freeze(["PATHOGEN"]);
+// A params object with a `model` key would run B in another mode (package 11): never in this suite.
+function noModel(where, p) { if (p && hasOwn(p, "model")) fail(where, "params.model", "absent", fmt(p.model)); return p; }
 // B's member `name` (an object) without the keys P9_ADDED exempts under that name and A's member lacks.
 function withoutAdded(name, a, b) {
   const drop = P9_ADDED.filter((x) => x.startsWith(`${name}.`)).map((x) => x.slice(name.length + 1)).filter((k) => !hasOwn(a, k));
@@ -189,7 +200,7 @@ function withoutAdded(name, a, b) {
 function compareStatic(E, stats) {
   const { A, B, wA, wB } = E;
   const cx = { where: "static", worldA: wA, worldB: wB };
-  cmp(Object.keys(A), Object.keys(B), "ZSim (members)", cx);
+  cmp(Object.keys(A), Object.keys(B).filter((k) => !P11_ADDED.includes(k) || hasOwn(A, k)), "ZSim (members)", cx);
   cmp(Object.keys(A._internal), Object.keys(withoutAdded("_internal", A._internal, B._internal)), "ZSim._internal (members)", cx);
   for (const k of STATIC) if (!P9_ADDED.includes(k)) cmp(A[k], withoutAdded(k, A[k], B[k]), `ZSim.${k}`, cx);
   const n = wA.n;
@@ -420,7 +431,7 @@ class Pair {
 
 function makePair(E, label, params, seed, opts, rnd, stats) {
   const cx = { where: `${label}, createSim`, worldA: E.wA, worldB: E.wB };
-  const args = () => [{ ...params, ...E.hook }, seed, opts === undefined ? undefined : { ...opts }];
+  const args = () => [noModel(cx.where, { ...params, ...E.hook }), seed, opts === undefined ? undefined : { ...opts }];
   let a, b;
   // the instances are compared by observable 7 (deep), which lets B add `_`-prefixed properties
   const r = both(cx, "createSim", () => (a = E.A.createSim(E.wA, ...args())), () => (b = E.B.createSim(E.wB, ...args())), true);
@@ -460,13 +471,13 @@ function runFixed(E, stats, log) {
   // 3. runHeadless (observable 5): every preset × Brazil, India and Nigeria × seeds 1-2 (and test 12's Brazil seed 1 among them)
   for (const id of A.PRESET_ORDER) for (const pz of ["076", "356", "566"]) for (const seed of [1, 2]) {
     const cx = { where: `F runHeadless (${id}/${pz}/seed ${seed})`, worldA: E.wA, worldB: E.wB };
-    both(cx, "runHeadless", () => A.runHeadless(E.wA, P(id), seed, pz), () => E.B.runHeadless(E.wB, P(id), seed, pz));
+    both(cx, "runHeadless", () => A.runHeadless(E.wA, noModel(cx.where, P(id)), seed, pz), () => E.B.runHeadless(E.wB, P(id), seed, pz));
     stats.headless++;
   }
   // runHeadless with its options (maxDays, seedCount, region)
   for (const [pz, o] of [["840", { region: 0, seedCount: 2, maxDays: 200 }]]) {
     const cx = { where: `F runHeadless (lurker/${pz}/${JSON.stringify(o)})`, worldA: E.wA, worldB: E.wB };
-    both(cx, "runHeadless", () => A.runHeadless(E.wA, P("lurker"), 3, pz, { ...o }), () => E.B.runHeadless(E.wB, P("lurker"), 3, pz, { ...o }));
+    both(cx, "runHeadless", () => A.runHeadless(E.wA, noModel(cx.where, P("lurker")), 3, pz, { ...o }), () => E.B.runHeadless(E.wB, P("lurker"), 3, pz, { ...o }));
     stats.headless++;
   }
   log && log("F: test 12 and runHeadless done");
@@ -1017,6 +1028,10 @@ export async function runIdentity({ runs = 40, metaSeed = 20261010, a, b, fixed 
     stats.hook = E.hook;
     stats.effective = { ownFigures: [[E.A, E.wA], [E.B, E.wB]].map(([Z, w]) => Z.createSim(w, { ...E.A.DEFAULT_PARAMS, ...E.hook }, 1, { history: false }).params.ownFigures) };
     if (onHook) onHook(hookLine(stats));
+    // package 11: no params carry `model` (A's DEFAULT_PARAMS, its presets, the hook); every call is checked (noModel)
+    stats.model = [E.A.DEFAULT_PARAMS, ...E.A.PRESET_ORDER.map((id) => E.A.PRESETS[id].params), E.hook].filter((p) => hasOwn(p, "model")).length;
+    if (stats.model) fail("static", "params.model", "absent", `present in ${stats.model} of A's DEFAULT_PARAMS, presets and the hook`);
+    if (onHook) onHook(modelLine());
     if (fixed) runFixed(E, stats, log);
     for (let k = 0; k < runs; k++) {
       const scn = genScenario(E.A, E.wA, metaSeed, k);
@@ -1033,6 +1048,10 @@ export async function runIdentity({ runs = 40, metaSeed = 20261010, a, b, fixed 
   return { diff, stats };
 }
 
+// The model line (package 11): zombie params only.
+export function modelLine() {
+  return "identity: params.model: none (A's DEFAULT_PARAMS, its presets and the hook carry no model key; every createSim and runHeadless call is checked); ZSim members exempted: P11_ADDED [" + P11_ADDED.join(", ") + "]";
+}
 // The hook line: the hook (JSON, or "none") and each side's effective params.ownFigures ("undefined" when the engine has none).
 export function hookLine(stats) {
   const h = stats.hook && Object.keys(stats.hook).length ? JSON.stringify(stats.hook) : "none";

@@ -1728,7 +1728,7 @@ function createSim(world, params, seed, opts) {
   const s = new Sim();
   s.world = world;
   s.seed = (+seed) >>> 0;
-  s.params = clampParams(params);
+  s.params = params && params.model === "pathogen" ? PATHOGEN.clamp(params) : clampParams(params);
   s.day = 0;
   s.n = n;
   // Package 4 (SPEC §2.1): N = n + nR nodes. With regions off (params.regions false) the region nodes stay empty and
@@ -1736,10 +1736,13 @@ function createSim(world, params, seed, opts) {
   const nR = world.nR || 0, N = n + nR;
   s.N = N;
   s._regOn = nR > 0 && s.params.regions;
+  if (s.params.model === "pathogen") s._pg = 1;
   for (const k of NODE_KEYS) s[k] = new Float64Array(N);
+  if (s._pg) pgAlloc(s, world, opts);
   s._nMode = new Uint8Array(N).fill(1);
   for (let i = 0; i < n; i++) s._nS[i] = world.pop0[i];
   if (s._regOn) for (let r = 0; r < nR; r++) s._nS[n + r] = world.rPop0[r];
+  if (s._pg) pgAtRisk(s);
   const st = stateSkeleton();
   for (const k of STATE_F64) st[k] = null;   // views, set by _views()
   for (const k of STATE_U8) st[k] = k === "mode" ? null : new Uint8Array(n);
@@ -1781,8 +1784,8 @@ function createSim(world, params, seed, opts) {
   // who turns in flight, who is contained on landing) uses stream n + i, so travel never reshuffles local epidemics.
   s._arng = new Uint32Array(n);
   for (let i = 0; i < n; i++) s._arng[i] = hash32(s.seed, n + i);
-  s._tp = turnProbs(world, s.params.incubDays);  // per-air-edge in-flight turning probabilities (shared, read-only)
-  s._air = airData(world, s.params.incubDays);   // package 5: the same, interleaved with each edge's volume (shared)
+  s._tp = s._pg ? pgTurn(world) : turnProbs(world, s.params.incubDays);  // per-air-edge in-flight turning probabilities (shared, read-only)
+  s._air = s._pg ? pgAir(world) : airData(world, s.params.incubDays);   // package 5: the same, interleaved with each edge's volume (shared)
   s._zfDay = new Int16Array(n).fill(-1);      // latest zombie-flight notice per country
   s._zfKind = new Uint8Array(n);              // strongest notice since the last clearing: 1 all contained, 2 zombies got through
   s._airAt = new Int16Array(n).fill(-1);
@@ -2054,7 +2057,7 @@ Sim.prototype._announce = function (i, cause, info) {
       data.toAirport = e >= 0 ? w.airToApt[e] : -1;
       data.zombies = info.zombies;
       data.contained = info.contained;
-    } else text = `Video of attacks in ${this._name(i)} spreads online; the government admits its outbreak`;
+    } else text = this._pg ? `Reports from hospitals in ${this._name(i)} spread online; the government admits its outbreak` : `Video of attacks in ${this._name(i)} spreads online; the government admits its outbreak`;
   } else if (cause === "delay" || cause === "lockdown" || cause === "collapse" || cause === "fallen") {
     if (denied >= 1) {
       text = `${this._name(i, CAP)} confirms its first cases after ${plural(denied, "day")} of denial`;
@@ -2078,7 +2081,7 @@ Sim.prototype._startAnnouncement = function (i, src, info) {
   this._annAt[i] = this.day + d;
   this.state.flags[i] |= DENYING;
   if (d >= K.COVERUP_DAYS)
-    this._emit("coverup", i, `Officials in ${this._name(i)} deny reports of attacks`, this.world.pop0[i] >= 5e7 ? 40 : 20,
+    this._emit("coverup", i, this._pg ? `Officials in ${this._name(i)} deny reports of an unusual illness` : `Officials in ${this._name(i)} deny reports of attacks`, this.world.pop0[i] >= 5e7 ? 40 : 20,
       {delay: d, detectDay: this.state.detectDay[i]});
 };
 // Denying now: the government knows (DETECTED), has not announced and has a planned day.
@@ -2214,7 +2217,7 @@ Sim.prototype.seedOutbreak = function (key, count, opts) {
   if (this._patientZero === null) this._patientZero = key;
   this._regionHit[this.world.region[i]] = 1;
   const where = rg >= 0 ? `${regionNameOf(this.world, rg)}, ${this._name(i, BARE)}` : this._name(i);
-  this._emit("outbreak", i, `Patient zero: ${k} people bitten in ${where}`, 90, {n: k, region: rg});
+  this._emit("outbreak", i, this._pg ? `First infections: ${k} people infected in ${where}` : `Patient zero: ${k} people bitten in ${where}`, 90, {n: k, region: rg});
   this._writeRow();
   this._knowStep(this.day); // package 9: the governments' counts re-sample the day (a no-op unless kOn)
   return this;
@@ -2232,6 +2235,7 @@ Sim.prototype._sumCountry = function (i) {
     if (mode[k] !== 1) allD = 0;
   }
   S[i] = sS; E1[i] = s1; E2[i] = s2; Z[i] = sZ + this._trN[i]; C[i] = sC; X[i] = sX; R[i] = sR; mode[i] = allD;
+  if (this._pg) pgSumCountry(this, i, r0, r1);
 };
 
 Sim.prototype.step = function (days) {
@@ -2382,7 +2386,7 @@ Sim.prototype._stepOne = function () {
   // 3. policy (SPEC §2.6.1) and 3b. internal cordons (SPEC §2.7.6)
   stepPolicy(this, P, day);
   // 4. local dynamics (SPEC §2.7.1, §2.7.3)
-  stepLocal(this, P, day);
+  if (this._pg) stepLocalP(this, P, day); else stepLocal(this, P, day);
   // 5. travel (SPEC §2.8.2; package 4 §2.8.1–§2.8.6)
   stepTravel(this, P, day);
   // 6. status sweep: arrivals, zombie flights, cleared, fallen
@@ -2398,13 +2402,13 @@ Sim.prototype._stepOne = function () {
   const zom = sums.zombies;
   while (this._milestones < MILESTONES.length && zom >= MILESTONES[this._milestones][0]) {
     const [thr, label] = MILESTONES[this._milestones++];
-    this._emit("milestone", -1, `World zombie count passes ${label}`, 60, {threshold: thr});
+    this._emit("milestone", -1, this._pg ? `People ill worldwide pass ${label}` : `World zombie count passes ${label}`, 60, {threshold: thr});
   }
-  if (!this._hidingSent && sums.hidden >= 1e8) {
+  if (!this._pg && !this._hidingSent && sums.hidden >= 1e8) {
     this._hidingSent = 1;
     this._emit("hiding", -1, "100 million people are hiding from the dead", 60, {threshold: 1e8});
   }
-  if (!this._crossover && zom + sums.dead > sums.humans) {
+  if (!this._pg && !this._crossover && zom + sums.dead > sums.humans) {
     this._crossover = true;
     this._emit("crossover", -1, "The dead now outnumber the living", 100, {});
   }
@@ -2484,11 +2488,11 @@ function stepPolicy(s, P, day) {
       // detection, so a country detected today draws no leak today.
       if (P.denial && s_ === DETECTED && annDay[i] < 0 && annAt[i] >= 0) {
         if (day >= annAt[i]) s._announce(i, "delay");
-        else if (rnd(orng, i) < 1 - Math.exp(-K.LEAK_BASE * (1 + Math.log10(1 + Z[i])))) s._announce(i, "leak");
+        else if (rnd(orng, i) < 1 - Math.exp(-K.LEAK_BASE * (1 + Math.log10(1 + (s._pg ? s._pgH[i] : Z[i]))))) s._announce(i, "leak");
       }
       // 1. detection; the announcement follows at once or after a delay (_startAnnouncement)
       if (s_ === HIDDEN) {
-        const haz = K.THETA0 * (0.15 + health[i]) * (1 + 3 * rA[i]) * (1 - 0.8 * P.stealth) * P.surveillance * (Z[i] + 0.1 * (E1[i] + E2[i]));
+        const haz = s._pg ? K.THETA0 * (0.15 + health[i]) * (1 + 3 * rA[i]) * P.surveillance * s._pgH[i] : K.THETA0 * (0.15 + health[i]) * (1 + 3 * rA[i]) * (1 - 0.8 * P.stealth) * P.surveillance * (Z[i] + 0.1 * (E1[i] + E2[i]));
         const u = rnd(rs, i);
         if (u < 1 - Math.exp(-haz)) {
           s_ = status[i] = DETECTED;
@@ -2526,20 +2530,22 @@ function stepPolicy(s, P, day) {
       // Z/P. The true zp still drives collapse and rebuild.
       const Pp = S[i] + E1[i] + E2[i] + Z[i];
       const zp = Pp > 0 ? Z[i] / Pp : 0;
-      if (s_ === DETECTED && (kOn ? knAct[i] / pop0[i] > K.LOCK_Z : zp > K.LOCK_Z) && lockAt[i] < 0) {
-        lockAt[i] = day + w.lockLag[i];
+      if (s_ === DETECTED && (s._pg ? pgWantsOrder(s, P, i, kOn, knAct, pop0) : (kOn ? knAct[i] / pop0[i] > K.LOCK_Z : zp > K.LOCK_Z)) && lockAt[i] < 0) {
+        lockAt[i] = day + (s._pg && s._ovLock[i] === 1 ? 0 : w.lockLag[i]);
         if (kOn) { s._knLockPub[i] = s._knPub[i]; s._knLockAsOf[i] = s._knAsOf[i]; s._knLockAct[i] = knAct[i]; }
       }
       if (s_ === DETECTED && lockAt[i] >= 0 && day >= lockAt[i]) {
         if (annDay[i] < 0) s._announce(i, "lockdown"); // martial law cannot be hidden
         s_ = status[i] = LOCKDOWN;
         if (st.lockDay[i] < 0) st.lockDay[i] = day; // keep the first declaration (chip date, curfew ramp)
-        s._emit("lockdown", i, `Martial law declared in ${s._name(i)}`, 30,
+        if (s._pg) s._pgLS[i] = day;
+        s._emit("lockdown", i, s._pg ? `${s._name(i, CAP)} orders people to stay at home` : `Martial law declared in ${s._name(i)}`, 30,
           kOn ? {basis: {pub: s._knLockPub[i], asOf: s._knLockAsOf[i], active: s._knLockAct[i]}} : {});
         if (borderAt[i] < 0 || borderAt[i] > day) borderAt[i] = day;
       }
+      if (s._pg && s_ === LOCKDOWN) s_ = pgLift(s, P, i, day, kOn, knAct, pop0);
       // 6. collapse
-      if ((s_ === DETECTED || s_ === LOCKDOWN) && zp > 0.03 + 0.12 * g + 0.05 * mil[i]) {
+      if (!s._pg && (s_ === DETECTED || s_ === LOCKDOWN) && zp > 0.03 + 0.12 * g + 0.05 * mil[i]) {
         if (annDay[i] < 0) s._announce(i, "collapse"); // nor can a collapse
         s_ = status[i] = COLLAPSED;
         st.collapseDay[i] = day;
@@ -2920,7 +2926,7 @@ function stepTravel(s, P, day) {
       aF[j] = a;
       // fear at the destination: people avoid going where the dead are (SPEC §2.8.2)
       inF[j] = a * (1 - rA[j] * screenLvl * health[j] * stealthF) * (1 - K.FEAR_AIR * Fl[j]);
-      if (respOn && !down) {
+      if (respOn && !down && !s._pg) {
         const rsp = Math.max(K.PREP_WEIGHT * rA[j], rampAt(detectDay[j], day));
         const pc = (K.TARMAC_BASE + K.TARMAC_HEALTH * health[j]) * (0.5 + 0.5 * Math.max(rA[j], rsp));
         pcA[j] = pc < 0 ? 0 : (pc > K.TARMAC_MAX ? K.TARMAC_MAX : pc);
@@ -2970,7 +2976,7 @@ function stepDomestic(s, P, day) {
   const rFD = s.rFirstDay, rvSum = s._rvSum;
   const drng = s._drng;
   const muBase = Math.LN2 / P.halfLife;
-  const rt = regionTurn(w, P.incubDays), g1A = rt.g1, g2A = rt.g2, dp1 = rt.p1, dp2 = rt.p2, dq12 = rt.q12;
+  const rt = s._pg ? pgRegionTurn(w) : regionTurn(w, P.incubDays), g1A = rt.g1, g2A = rt.g2, dp1 = rt.p1, dp2 = rt.p2, dq12 = rt.q12;
   const riFrom = w.riFrom, riTo = w.riTo, riG = w.riG, riA = w.riA, riZ = w.riZ, riD = w.riD;
   const trZ = s._trZ, trN = s._trN, LT = K.REG_DELAY_MAX + 1, slot = day % LT;
   const wB = s._wBuf, kB = s._kBuf, kB2 = s._kBuf2;
@@ -3812,11 +3818,12 @@ function stepSweep(s, P, day) {
     if (!inhab[i]) continue;
     const s_ = status[i];
     if (mode[i] === 1 && s_ >= HIDDEN && s_ <= COLLAPSED && E1[i] + E2[i] + Z[i] + C[i] === 0) {
-      if ((++zeroDays[i] >= K.CLEAR_DAYS && !(kOn && (s_ === DETECTED || s_ === LOCKDOWN) &&
+      if ((++zeroDays[i] >= (s._pg ? PGK.PG_CLEAR_DAYS : K.CLEAR_DAYS) && !(kOn && (s_ === DETECTED || s_ === LOCKDOWN) &&
           !(knAct[i] === 0 && knAsOf[i] >= day - zeroDays[i] + 1))) || worldEmpty) {
         status[i] = CLEARED;
         zeroDays[i] = 0; s._clearDay[i] = day;
         lockAt[i] = -1; lowDays[i] = 0; // a returning infection must earn martial law again (the government's count > LOCK_Z; Z/P with ownFigures off)
+        if (s._pg) s._pgLow[i] = 0;
         s._zfKind[i] = 0;               // a cleared country reports zombie flights afresh
         s._lastR[i] = 0;                // package 4: a returning infection may report a last free region again
         if (s._annAt[i] >= 0) {
@@ -3826,13 +3833,13 @@ function stepSweep(s, P, day) {
           s._emit("cleared", i, `${s._name(i, CAP)} ends an outbreak it never admitted`, 35, {denied: true});
           s._fearSent[i] = 0;
         } else if (detectDay[i] >= 0) {
-          s._emit("cleared", i, `${s._name(i, CAP)} declares itself zombie-free`, 35, {});
+          s._emit("cleared", i, s._pg ? `${s._name(i, CAP)} declares its outbreak over` : `${s._name(i, CAP)} declares itself zombie-free`, 35, {});
           s._fearSent[i] = 0;           // fear may be reported again if the dead return
         } else s._emit("fizzled", i, `An unnoticed outbreak in ${s._name(i)} burns out`, 15, {});
       }
     } else zeroDays[i] = 0;
     // FALLEN (SPEC §2.7.3): fewer than FALL_FRAC of the people are left in the open (hiders don't count)
-    if (status[i] !== FALLEN && S[i] + E1[i] + E2[i] < K.FALL_FRAC * pop0[i]) {
+    if (!s._pg && status[i] !== FALLEN && S[i] + E1[i] + E2[i] < K.FALL_FRAC * pop0[i]) {
       if (s._denying(i)) s._announce(i, "fallen"); // a fall cannot be denied (SPEC §2.6.2)
       gd[i] = status[i] === COLLAPSED ? 1 : 0;
       status[i] = FALLEN;
@@ -3855,7 +3862,7 @@ function stepSweep(s, P, day) {
   for (let i = 0; i < n; i++) {
     if (!inhab[i] || fearSent[i] !== 0 || !(Fl[i] >= 0.5) || pop0[i] < 5e6) continue;
     fearSent[i] = 1;
-    s._emit("fear", i, `Streets empty in ${s._name(i)} as fear of the dead spreads`, 15, {level: Fl[i]});
+    s._emit("fear", i, s._pg ? `Streets empty in ${s._name(i)} as fear of the disease spreads` : `Streets empty in ${s._name(i)} as fear of the dead spreads`, 15, {level: Fl[i]});
   }
   // Learning (SPEC §2.9): once per run, only in a country that still stands.
   for (let i = 0; i < n; i++) {
@@ -4012,8 +4019,8 @@ Sim.prototype._regionSweep = function (day) {
         }
       }
       const open = S[k] + E1[k] + E2[k];
-      if (rOD[r] < 0 && open < K.REG_OVERRUN * p) rOD[r] = day;
-      if (rFaD[r] < 0 && open < K.FALL_FRAC * p) {
+      if (!this._pg && rOD[r] < 0 && open < K.REG_OVERRUN * p) rOD[r] = day;
+      if (!this._pg && rFaD[r] < 0 && open < K.FALL_FRAC * p) {
         rFaD[r] = day;
         if (bare === null) bare = this._name(i, BARE);
         this._emit("regionFallen", i, `${regionNameOf(w, r, CAP)}, ${bare}, home to ${fmtPop(p)}, falls`, p >= 2e7 ? 40 : 20, {region: r, pop: p});
@@ -4022,7 +4029,7 @@ Sim.prototype._regionSweep = function (day) {
     // the last free region: in a country with ≥ 3 regions, exactly one region of ≥ 100,000 people not overrun and at
     // least one overrun (the current state), while the country is infected; once until it is next CLEARED
     const s = st.status[i];
-    if (r1 - r0 >= 3 && this._lastR[i] === 0 && s >= HIDDEN && s <= FALLEN) {
+    if (!this._pg && r1 - r0 >= 3 && this._lastR[i] === 0 && s >= HIDDEN && s <= FALLEN) {
       let free = 0, freeR = -1, over = 0;
       for (let r = r0; r < r1; r++) {
         const k = n + r, p = w.rPop0[r], open = S[k] + E1[k] + E2[k];
@@ -4052,6 +4059,7 @@ Sim.prototype._writeRow = function () {
   for (let i = 0; i < n; i++) {
     const e = E1[i] + E2[i], M = e + Z[i] + C[i];
     hum += S[i] + e + R[i]; bit += e; zom += Z[i]; dead += C[i] + X[i]; mass += M;
+    if (this._pg) hum += this._nQ[i];
     hid += R[i]; open += S[i] + e;
     const rule = !pt || pt[i] === 0;
     if (firstDay[i] >= 0) { reached++; if (rule) reachedRule++; }
@@ -4089,6 +4097,7 @@ Sim.prototype._writeRow = function () {
     }
   }
   h.regionsReached[d] = rReached; h.regionsOverrun[d] = rOver; h.regionsFallen[d] = rFell; h.walkers[d] = walkers;
+  if (this._pg) pgWriteRow(this, d);
   return {humans: hum, bitten: bit, zombies: zom, dead, mass, reached, fallen, cleared, hidden: hid, humansOpen: open,
     fallenRule, reachedRule, walkers};
 };
@@ -4136,10 +4145,11 @@ Sim.prototype._finish = function (type, sums) {
     hidden: sums.hidden, humansOpen: sums.humansOpen,  // realism package 2: world ΣR and Σ(S+E1+E2); humansLeft includes R
     lastStand: this._lastStand()                       // package 4: the region holding out best, or null
   };
+  if (this._pg) summary.pathogen = pgSummary(this, sums);
   this.outcome = {type, day, summary};
   if (this.params.runOn && this.endedAt) this.outcome.endedAt = {type: this.endedAt.type, day: this.endedAt.day};
   // Same words as the app's end-card title, so the headline, the dispatch and the end card agree.
-  const text = type === "fell" ? `The world fell. Day ${day}.`
+  const text = this._pg ? pgOutcomeText(this, type, day) : type === "fell" ? `The world fell. Day ${day}.`
     : type === "survived" ? `The long night. Day ${day}.`
     : (summary.humansLeftFrac > 0.99 ? `Contained. Day ${day}.` : `The dead are gone. Day ${day}.`);
   this._emit("outcome", -1, text, 100, {type});
@@ -4217,6 +4227,7 @@ Sim.prototype.flightsSince = function (day) {
 };
 
 Sim.prototype.setParams = function (partial) {
+  if (this._pg) return pgSetParams(this, partial);
   partial = partial || {};
   const keys = Object.keys(partial);
   for (const k of keys) {
@@ -4261,6 +4272,7 @@ Sim.prototype._cancelPendingClosures = function () {
 };
 
 Sim.prototype.setOverride = function (key, o) {
+  if (this._pg) return pgSetOverride(this, key, o);
   const i = this._idx(key, "setOverride");
   o = o || {};
   const cur = this.overrides.get(key) || {air: "auto", border: "auto"};
@@ -4288,6 +4300,7 @@ Sim.prototype.setOverride = function (key, o) {
 };
 
 Sim.prototype.explain = function (key) {
+  if (this._pg) return explainP(this, key);
   const w = this.world, P = this.params, st = this.state, day = this.day;
   const i = w.keyToIndex.get(key);
   if (i == null) throw new Error(`ZSim.explain: unknown country key ${key}`);
@@ -4415,9 +4428,11 @@ Sim.prototype.massError = function () {
   for (let i = 0; i < n; i++) {
     if (reg && w.split[i] === 1) continue;
     sum += S[i] + E1[i] + E2[i] + Z[i] + C[i] + X[i] + R[i];
+    if (this._pg) sum += this._nQ[i];
   }
   if (reg) {
     for (let k = n; k < this.N; k++) sum += S[k] + E1[k] + E2[k] + Z[k] + C[k] + X[k] + R[k];
+    if (this._pg) for (let k = n; k < this.N; k++) sum += this._nQ[k];
     for (let i = 0; i < n; i++) sum += this._trN[i];
   }
   return Math.abs(sum - w.W0) / w.W0;
@@ -4438,6 +4453,7 @@ Sim.prototype.regionError = function () {
       err += Math.abs(s - A[i]);
     }
   });
+  if (this._pg) err += pgRegionError(this);
   return err / w.W0;
 };
 
@@ -4471,6 +4487,541 @@ Sim.prototype.clone = function () {
   c._allocScratch();
   return c;
 };
+
+// ---------------------------------------------------------------- pathogen mode (package 11, SPEC §2.14)
+// Package 11 (docs/package-11-plan.md §3; PATHOGEN.VERSION "1"): an illustrative infectious-disease model on the same
+// world, governments and official figures, chosen by params.model === "pathogen" (J1). It lives in this block and the
+// anchored edits of plan §3.14 (a guard `!s._pg &&`, a ternary keeping the zombie expression verbatim, or a whole-phase
+// dispatch), all inert in zombie mode: a zombie simulation has no own `_pg` (its default lives on the prototype), no
+// pathogen member and no pathogen world cache (test P11-0). The presets hold data/pathogens.json's values (P11-D1).
+// Compartments (§3.3): S at risk; E1 latent; E2 infectious before symptoms at weight ε (subclinical people recover from
+// E2); Z ill = Zc (infectious) + H (_pgH, hospitalised, not infectious, never moves); X deaths, from H only; R outside the
+// transmission network ((1 − atRisk) of each node, constant); _nQ recovered; C 0. Hidden test hook: fear: false.
+Object.defineProperty(Sim.prototype, "_pg", {value: 0, writable: true});
+
+const PG_DISEASE_KEYS = Object.freeze(["R0", "incubation", "generation", "presym", "subclinical", "ifr", "ihr", "onsetDeath", "atRisk"]);
+const PG_ORDER_LABELS = Object.freeze(["Never", "Late", "On the count", "Early"]);
+const PG_LOCK_CODE = {auto: 0, on: 1, off: 2}, PG_LOCK_NAME = ["auto", "on", "off"];
+const PG_META = Object.freeze([
+  meta("R0", "Basic reproduction number", "disease", false, "people",
+    [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.43, 2.5, 2.7, 2.9, 3.0, 3.3, 3.6, 4.0, 4.5, 5.0, 6.0], 2,
+    "How many people one infected person infects on average, when everyone around can catch it and nobody acts."),
+  meta("incubation", "Incubation period", "disease", false, "days", [1, 1.4, 2, 2.5, 3, 4, 5, 5.2, 6, 6.4, 7, 8, 9, 9.1, 10, 12, 14, 21], 1,
+    "The average time from infection to the first symptoms."),
+  meta("generation", "Generation interval", "disease", false, "days",
+    [1.5, 1.91, 2, 2.5, 3, 4, 5, 6, 7, 7.5, 8, 8.4, 9, 10, 11, 12, 12.5, 14, 16, 18, 21, 25, 30], 2,
+    "The average time from one person's infection to the infections they cause."),
+  meta("presym", "Spread before symptoms", "disease", false, "share", [0, 0.055, 0.1, 0.2, 0.3, 0.4, 0.44, 0.5, 0.53, 0.6, 0.7, 0.8], 3,
+    "The share of all spread that happens before symptoms start."),
+  meta("subclinical", "Infections without symptoms", "disease", false, "share", [0, 0.1, 0.2, 0.3, 0.331, 0.4, 0.5, 0.6, 0.7, 0.8], 3,
+    "The share of infected people who never have symptoms; they can still pass it on early in their infection."),
+  meta("ifr", "Deaths per infection", "disease", false, "share",
+    [0, 3.16e-5, 1e-4, 3e-4, 0.001, 0.0013, 0.003, 0.0066, 0.01, 0.03, 0.1, 0.17, 0.3, 0.5], 7,
+    "The share of all infected people, with or without symptoms, who die of it."),
+  meta("ihr", "Severe or hospitalised per infection", "disease", true, "share", [0.001, 0.003, 0.0064, 0.01, 0.026, 0.029, 0.05, 0.1, 0.2, 0.5, 1], 4,
+    "The share of all infected people who become severely ill and need hospital care."),
+  meta("onsetDeath", "Symptom onset to death", "disease", true, "days", [5, 7, 10, 12, 14, 17.8, 21, 25, 30, 35.9, 40.75, 45, 60, 68], 2,
+    "The average time from the first symptoms to death, among those who die."),
+  meta("atRisk", "Share of people at risk", "disease", true, "share", [0.001, 0.003, 0.005, 0.01, 0.013, 0.02, 0.05, 0.1, 0.2, 0.5, 1], 3,
+    "The share of people who can catch it at all; everyone else stays outside the chains of spread."),
+  meta("surveillance", "Surveillance", "response", false, "×", META_BY_KEY.surveillance.steps, 2,
+    "How quickly health authorities notice severe cases and confirm imported ones."),
+  meta("military", "Public-health capacity", "response", false, "×", META_BY_KEY.military.steps, 1,
+    "How many cases contact tracers can follow before they are overwhelmed."),
+  meta("travelPolicy", "Travel policy", "response", false, "level", META_BY_KEY.travelPolicy.steps, 0,
+    "When governments ground flights and seal borders.", POLICY_LABELS),
+  meta("cordons", "Internal cordons", "response", false, "level", META_BY_KEY.cordons.steps, 0,
+    "Seal infected districts once an outbreak is confirmed: fewer infected people leave and people mix less, but tracers reach fewer of the infected.",
+    CORDON_LABELS),
+  meta("orders", "Stay-at-home orders", "response", false, "level", [0, 1, 2, 3], 0,
+    "When governments order people to stay at home: never, late, once their own count passes the threshold, or early.", PG_ORDER_LABELS),
+  meta("startMonth", "Start month", "scenario", false, "month", META_BY_KEY.startMonth.steps, 0, "The month the scenario starts (no seasons).", MONTHS)
+]);
+const PG_META_BY_KEY = Object.create(null);
+PG_META.forEach((m) => { PG_META_BY_KEY[m.key] = m; });
+
+function pgPreset(id, label, route, blurb, caveat, sources, v) {
+  const params = {};
+  PG_DISEASE_KEYS.forEach((k, j) => { params[k] = v[j]; });
+  return Object.freeze({id, label, blurb, route, caveat, sources: Object.freeze(sources), params: Object.freeze(params)});
+}
+const PG_MOD = "Modelled on published estimates for ";
+const PG_PRESETS = Object.freeze({
+  covid: pgPreset("covid", "COVID-19-like (2020)", "respiratory", PG_MOD + "COVID-19 in early 2020, before vaccines and variants.", null,
+    ["Li Q et al., NEJM 2020: R0, incubation, generation interval", "He X et al., Nat Med 2020 and correction: spread before symptoms",
+      "Buitrago-Garcia D et al., PLoS Med 2020: infections without symptoms", "Verity R et al., Lancet Infect Dis 2020: deaths, onset to death",
+      "Salje H et al., Science 2020: hospitalised per infection"],
+    [2.2, 5.2, 7.5, 0.44, 0.2, 0.0066, 0.029, 17.8, 1]),
+  h1n1: pgPreset("h1n1", "2009 H1N1-like", "respiratory", PG_MOD + "the 2009 H1N1 influenza pandemic: fast and mostly mild.", null,
+    ["Fraser C et al., Science 2009: R0, generation interval", "Lessler J et al., NEJM 2009: incubation",
+      "Fraser C et al., PNAS 2004: spread before symptoms", "Carrat F et al., Am J Epidemiol 2008: infections without symptoms",
+      "Wong JY et al., Epidemiology 2013: deaths", "Wu JT et al., Clin Infect Dis 2010: hospitalised", "Louie JK et al., JAMA 2009: onset to death"],
+    [1.5, 1.4, 1.91, 0.4, 0.331, 0.0000316, 0.0064, 12, 1]),
+  sars: pgPreset("sars", "SARS-like", "respiratory", PG_MOD + "SARS in 2003: severe, and spread mostly after symptoms start.", null,
+    ["Lipsitch M et al., Science 2003: R0, generation interval", "Donnelly CA et al., Lancet 2003: incubation, admission, onset to death",
+      "Fraser C et al., PNAS 2004: spread before symptoms", "Leung GM et al., Epidemiol Infect 2006: infections without symptoms",
+      "Leung GM et al., Ann Intern Med 2004: deaths"],
+    [2.9, 6.4, 8.4, 0.055, 0, 0.17, 1, 40.75, 1]),
+  mpox: pgPreset("mpox", "Mpox-like (2022)", "contact", PG_MOD + "mpox (clade IIb) in 2022: spread by close contact within an at-risk group.",
+    "It spreads evenly within an at-risk group of 1.3% of every country's people. That simplification, not any real outbreak, sets the size of its course.",
+    ["Guzzetta G et al., Emerg Infect Dis 2022: R0, incubation, generation interval", "Ward T et al., BMJ 2022: spread before symptoms",
+      "Riser AP et al., MMWR 2023: deaths, onset to death", "Patel A et al., BMJ 2022: hospitalised",
+      "Mercer CH et al., Lancet 2013 (Natsal-3): share at risk"],
+    [2.43, 9.1, 12.5, 0.53, 0, 0.0013, 0.1, 68, 0.013])
+});
+const PG_PRESET_ORDER = Object.freeze(["covid", "h1n1", "sars", "mpox"]);
+
+// Plan §2.4's constants, fixed before any responses-on run. ORDER_SCALE is J7's anchor at the COVID-like preset: at France
+// (gov 0.75, health 0.85), resp 1, a full order, tracing saturated and fear below π, (1 − π)(θ + (1 − θ)(1 − qZ)) = 0.67/2.90
+// (Salje 2020), qZ = σ/(σ + 1/D), σ = health·(0.3 + 0.7·gov)/ISO_DELAY; ORDER_SCALE = π/(0.4·gov) = 2.2501.
+const PGK = (function () {
+  const ANCHOR = Object.freeze({R_BEFORE: 2.9, R_AFTER: 0.67, GOV: 0.75, HEALTH: 0.85}), ISO_DELAY = 2.7;
+  const c = PG_PRESETS.covid.params, th = c.presym, D = (c.generation - c.incubation) / (1 - th);
+  const sigma = ANCHOR.HEALTH * (0.3 + 0.7 * ANCHOR.GOV) * 1 / ISO_DELAY, qZ = sigma / (sigma + 1 / D);
+  const pi = 1 - (ANCHOR.R_AFTER / ANCHOR.R_BEFORE) / (th + (1 - th) * (1 - qZ));
+  return Object.freeze({ORDER_SCALE: pi / (0.4 * ANCHOR.GOV), ORDER_CAP: 0.9, ISO_DELAY,
+    ORDER_LEVELS: Object.freeze([Infinity, 10, 1, 0.1]), // × LOCK_Z: Never, Late, On the count, Early (J8)
+    PSI_CFR: Object.freeze([0.001, 0.005, 0.01, 0.02]),  // CDC 2007 Pandemic Severity Index bounds on the CFR
+    PSI_ORDERS: Object.freeze([0, 1, 1, 2, 2]),           // the level pre-selected for categories 1-5 (a design choice)
+    ROUTE_PRESELECT: Object.freeze({contact: 0}), LIFT_FRAC: 0.25, LIFT_DAYS: 21, PG_CLEAR_DAYS: 28, CONTAINED_FRAC: 0.01, ANCHOR});
+})();
+
+function pgPsi(cfr) {
+  let c = 1;
+  for (const b of PGK.PSI_CFR) if (cfr >= b) c++;
+  return c;
+}
+// derive() (§3.4): P = L = I/2; D = (G − I)/(1 − θ); ε with εP/(εP + (1 − a)D) = θ; β = R0/(εP + (1 − a)D).
+function pgDerive(p) {
+  const I = +p.incubation, G = +p.generation, th = +p.presym, a = +p.subclinical;
+  const L = I / 2, Pp = I / 2, D = (G - I) / (1 - th);
+  const eps = th * (1 - a) * D / ((1 - th) * Pp), beta = +p.R0 / (eps * Pp + (1 - a) * D);
+  const hs = +p.ihr / (1 - a), fc = +p.ifr / +p.ihr, Dh = +p.onsetDeath - D, cfr = +p.ifr / (1 - a), ss = Math.round(+p.substeps);
+  const nSub = ss > 0 ? ss : Math.min(48, Math.max(8, Math.ceil(4 * Math.max(1 / L, 1 / Pp, 1 / D, 1 / Dh, beta * Math.max(1, eps)))));
+  return Object.freeze({L, P: Pp, D, eps, beta, hs, fc, Dh, cfr, psi: pgPsi(cfr), nSub});
+}
+const pgNum = (v) => (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && Number.isFinite(+v);
+// {ok: true} or the first refusal {ok: false, code, key}: missing, range, gen (G ≤ I, or D < 4/48 d, which derive()'s cap
+// of 48 sub-steps cannot resolve; no step combination has D below 0.1 d), ifr (IFR > IHR), ihr (IHR > 1 − a),
+// death (OD − D < 1).
+function pgCheck(p) {
+  p = p || {};
+  for (const k of PG_DISEASE_KEYS) if (!pgNum(p[k])) return {ok: false, code: "missing", key: k};
+  for (const k of PG_DISEASE_KEYS) {
+    const m = PG_META_BY_KEY[k], v = +p[k];
+    if (v < m.steps[0] || v > m.steps[m.steps.length - 1]) return {ok: false, code: "range", key: k};
+  }
+  const I = +p.incubation, G = +p.generation, a = +p.subclinical, ifr = +p.ifr, ihr = +p.ihr;
+  if (!(G > I) || (G - I) / (1 - +p.presym) < 4 / 48) return {ok: false, code: "gen", key: "generation"};
+  if (ifr > ihr) return {ok: false, code: "ifr", key: "ifr"};
+  if (ihr > 1 - a) return {ok: false, code: "ihr", key: "ihr"};
+  if (+p.onsetDeath - (G - I) / (1 - +p.presym) < 1) return {ok: false, code: "death", key: "onsetDeath"};
+  return {ok: true};
+}
+// clamp (§3.2): disease keys present and finite, clamped to range; orders (default 2) rounded; the carriers that shared
+// code reads set over the caller's; model; clampParams; check. Frozen and shallow: a caller's object or function is dropped.
+function pgClamp(p) {
+  p = p || {};
+  const o = {};
+  for (const k of PG_DISEASE_KEYS) {
+    if (!pgNum(p[k])) throw new Error(`ZSim.PATHOGEN: missing ${k}`);
+    const st = PG_META_BY_KEY[k].steps, v = +p[k];
+    o[k] = v < st[0] ? st[0] : (v > st[st.length - 1] ? st[st.length - 1] : v);
+  }
+  const ord = Math.round(+p.orders);
+  o.orders = !Number.isFinite(ord) ? 2 : (ord < 0 ? 0 : (ord > 3 ? 3 : ord));
+  for (const k of Object.keys(p)) {
+    const v = p[k];
+    if (!(k in o) && k !== "model" && k !== "fear" && (v === null || (typeof v !== "object" && typeof v !== "function"))) o[k] = v;
+  }
+  Object.assign(o, {beta0: 0.55, incubDays: 6, toughness: 1, halfLife: 365, coldTol: 1, mobility: 0, lethality: 0, reanim: 0,
+    stealth: o.subclinical, fear: p.fear !== false, model: "pathogen"});
+  const out = clampParams(o), c = pgCheck(out);
+  if (!c.ok) throw new Error(`ZSim.PATHOGEN: ${c.code} ${c.key}`);
+  return out;
+}
+function pgPresetOf(p) {
+  if (p) for (const id of PG_PRESET_ORDER) if (PG_DISEASE_KEYS.every((k) => p[k] != null && +p[k] === PG_PRESETS[id].params[k])) return id;
+  return "custom";
+}
+// The orders level pre-selected (J8): Never for a close-contact preset, else by the CFR's Pandemic Severity Index.
+function pgOrdersFor(p) {
+  const id = pgPresetOf(p);
+  if (id !== "custom" && PG_PRESETS[id].route === "contact")
+    return {level: PGK.ROUTE_PRESELECT.contact, reason: "This disease spreads by close, mostly sexual, contact; stay-at-home orders are not a measure for it."};
+  const cfr = +p.ifr / (1 - +p.subclinical), c = pgPsi(cfr);
+  return {level: PGK.PSI_ORDERS[c - 1], reason: `Case fatality ${trimZeros((cfr * 100).toPrecision(3))}%: Pandemic Severity Index category ${c}, ` +
+    `for which CDC's 2007 pandemic influenza guidance ${c === 1 ? "calls community distancing generally not recommended" : (c <= 3 ? "says to consider community distancing" : "recommends community distancing")}.`};
+}
+
+// P1 and P2 codes (§3.12), as Z2 and Z3: P1-{ISO3}-{seed36}-{15 digits}, P2-…-{r36}{cc} for another region; decode
+// returns {patientZero, seed, params (with model "pathogen"), region}, or null (also for steps that fail check).
+function pgEncode(scn, world) {
+  const w = world || lastWorld;
+  if (!w) throw new Error("ZSim.PATHOGEN.encode: call ZSim.createWorld first");
+  scn = scn || {};
+  const iso = w.keyToIso.get(scn.patientZero), i = w.keyToIndex.get(scn.patientZero);
+  if (!iso || !w.inhabited[i]) throw new Error(`ZSim.PATHOGEN.encode: no inhabited patient zero ${scn.patientZero}`);
+  const p = pgClamp(Object.assign({}, scn.params, {model: "pathogen"}));
+  const seed = scn.seed === undefined || scn.seed === null ? 1 : (+scn.seed) >>> 0;
+  const base = `${iso}-${seed.toString(36).toUpperCase()}-${PG_META.map((m) => nearestStep(m, p[m.key]).toString(36)).join("").toUpperCase()}`;
+  const rg = scn.region;
+  if (rg === undefined || rg === null || rg === defaultRegionIndex(w, i)) return `P1-${base}`;
+  const k = w.split && w.split[i] === 1 ? w.rFirst[i + 1] - w.rFirst[i] : 0;
+  if (!Number.isInteger(rg) || rg < 0 || rg >= k || rg > 35) throw new Error(`ZSim.PATHOGEN.encode: ${scn.patientZero} has no region ${rg}`);
+  return `P2-${base}-${rg.toString(36).toUpperCase()}${regionCheck(w.rId[w.rFirst[i] + rg])}`;
+}
+function pgDecode(code, world) {
+  const w = world || lastWorld;
+  if (!w || typeof code !== "string") return null;
+  const mm = /^P([12])-([A-Z]{3})-([0-9A-Z]{1,7})-([0-9A-Z]{15})(?:-([0-9A-Z])([0-9A-Z]{2}))?$/.exec(code.trim().toUpperCase());
+  if (!mm || (mm[1] === "2") !== (mm[5] !== undefined)) return null;
+  const key = w.isoToKey.get(mm[2]), i = key == null ? -1 : w.keyToIndex.get(key), seed = parseInt(mm[3], 36);
+  if (i < 0 || !w.inhabited[i] || !(seed <= 0xFFFFFFFF)) return null;
+  const params = {};
+  for (let k = 0; k < PG_META.length; k++) {
+    const m = PG_META[k], d = parseInt(mm[4][k], 36);
+    if (!(d < m.steps.length)) return null;
+    params[m.key] = m.steps[d];
+  }
+  params.model = "pathogen";
+  if (!pgCheck(params).ok) return null;
+  let region = defaultRegionIndex(w, i);
+  if (mm[5] !== undefined) {
+    region = parseInt(mm[5], 36);
+    if (!(region < (w.split && w.split[i] === 1 ? w.rFirst[i + 1] - w.rFirst[i] : 0)) || regionCheck(w.rId[w.rFirst[i] + region]) !== mm[6]) return null;
+  }
+  return {patientZero: key, seed: seed >>> 0, params, region};
+}
+
+// The members of a pathogen simulation (createSim): Q and H per node; per country the latest order's start (_pgLS), days
+// below the lifting line (_pgLow) and the home override (_ovLock: 0 auto, 1 on, 2 off); derive()'s result (_pgC); the
+// kernel's constants (_pgDK: nSub, dt, pE, pD, pH, ε, a, hs, fc, 2/I) and scratch (_pgPP: a pool's M0, zO, β_i, qZ, κ,
+// Zcap, then the day's infections, deaths, onsets, admissions; _pgR: a country's rates); the day's admissions; per day the
+// world's recovered, H, ever infected and admissions; with history, Q and H per country-day.
+function pgAlloc(s, world, opts) {
+  const n = s.n, N = s.N, T = s.params.maxDays + 1, P = s.params, hist = opts.history !== false;
+  s._nQ = new Float64Array(N); s._pgH = new Float64Array(N);
+  s._pgLS = new Int16Array(n).fill(-1); s._pgLow = new Int16Array(n); s._ovLock = new Uint8Array(n);
+  const C = s._pgC = pgDerive(P), dt = 1 / C.nSub, rho = 2 / P.incubation;
+  s._pgDK = Float64Array.of(C.nSub, dt, dt * rho, dt / C.D, dt / C.Dh, C.eps, P.subclinical, C.hs, C.fc, rho);
+  s._pgPP = new Float64Array(10); s._pgR = new Float64Array(12); s._pgAdm = 0;
+  s._pgHQ = new Float64Array(T); s._pgHH = new Float64Array(T); s._pgHV = new Float64Array(T); s._pgHA = new Float64Array(T);
+  s._pgHistQ = hist ? new Float32Array(T * n) : null; s._pgHistH = hist ? new Float32Array(T * n) : null;
+}
+// (1 − atRisk) of every pool's people leave the transmission network for R (J18); a split country's node holds the sums.
+function pgAtRisk(s) {
+  const a = s.params.atRisk;
+  if (!(a < 1)) return;
+  const w = s.world, n = s.n, S = s._nS, R = s._nR;
+  const out = (k) => { const x = S[k] * (1 - a); S[k] -= x; R[k] = x; };
+  for (let i = 0; i < n; i++) {
+    if (!w.inhabited[i]) continue;
+    if (!(s._regOn && w.split[i] === 1)) { out(i); continue; }
+    let sS = 0, sR = 0;
+    for (let r = w.rFirst[i]; r < w.rFirst[i + 1]; r++) { out(n + r); sS += S[n + r]; sR += R[n + r]; }
+    S[i] = sS; R[i] = sR;
+  }
+}
+// Transit tables (§3.8), on the world under their own keys: nobody turns in flight or on the road (E1 lands as E1).
+function pgTurn(world) {
+  const m = world.airTo.length;
+  return world._pgTurn || (world._pgTurn = {p1: new Float64Array(m), p2: new Float64Array(m), q12: new Float64Array(m)});
+}
+function pgAir(world) {
+  if (world._pgAir) return world._pgAir;
+  const n = world.n, m = world.airTo.length, af = world.airFrom, pd = world.airPerDay;
+  const sum = new Float64Array(n), min = new Float64Array(n), pack = new Float64Array(4 * m);
+  for (let i = 0; i < n; i++) {
+    let t = 0, mn = Infinity;
+    for (let e = af[i]; e < af[i + 1]; e++) { t += pd[e]; if (pd[e] < mn) mn = pd[e]; }
+    sum[i] = t; min[i] = mn;
+  }
+  for (let e = 0; e < m; e++) pack[4 * e] = pd[e];
+  return (world._pgAir = {pack, sum, min});
+}
+function pgRegionTurn(world) {
+  const m = world.riTo ? world.riTo.length : 0;
+  return world._pgRT || (world._pgRT = {g1: new Float64Array(m).fill(1), g2: new Float64Array(m).fill(1), p1: new Float64Array(m),
+    p2: new Float64Array(m), q12: new Float64Array(m)});
+}
+function pgSumCountry(s, i, r0, r1) {
+  const n = s.n, Q = s._nQ, H = s._pgH;
+  let q = 0, h = 0;
+  for (let r = r0; r < r1; r++) { q += Q[n + r]; h += H[n + r]; }
+  Q[i] = q; H[i] = h;
+}
+function pgRegionError(s) {
+  const w = s.world, n = s.n, Q = s._nQ, H = s._pgH;
+  let err = 0;
+  for (let i = 0; i < n; i++) {
+    if (w.split[i] !== 1) continue;
+    let q = 0, h = 0;
+    for (let r = w.rFirst[i]; r < w.rFirst[i + 1]; r++) { q += Q[n + r]; h += H[n + r]; }
+    err += Math.abs(q - Q[i]) + Math.abs(h - H[i]);
+  }
+  return err;
+}
+
+// The rates of country i (§3.6) into R, the one rate function of the kernel and explainP (r: the day's readiness):
+// guidance and orders π = min(ORDER_CAP, ORDER_SCALE·(0.15·g·resp + 0.25·g·ramp(_pgLS))) under an order (J7); fear
+// without a collapse factor; the larger cut acts; isolation qZ = σ/(σ + 1/D), σ = health·(0.3 + 0.7g)·resp/ISO_DELAY (J6);
+// tracing κ (the zombie structure) saturating on Zcap.
+const PR_RESP = 0, PR_GUID = 1, PR_ORD = 2, PR_PI = 3, PR_PHIF = 4, PR_BC = 5, PR_CORDF = 6, PR_BETA = 7, PR_QZ = 8, PR_KAPPA = 9, PR_ZCAP = 10;
+function pgRates(s, P, i, day, r, R) {
+  const w = s.world, st = s.state, g = w.gov[i], Hx = w.health[i], C = s._pgC;
+  const lock = st.status[i] === LOCKDOWN, cord = s.behaviour.cordon[i];
+  const resp = P.responses ? Math.max(K.PREP_WEIGHT * r, rampAt(st.detectDay[i], day)) : 0;
+  const guid = 0.15 * g * resp, ord = lock ? 0.25 * g * rampAt(s._pgLS[i], day) : 0;
+  let pi = PGK.ORDER_SCALE * (guid + ord);
+  if (pi > PGK.ORDER_CAP) pi = PGK.ORDER_CAP;
+  const phiF = K.FEAR_MAX * s.behaviour.F[i], Bc = (pi > phiF ? pi : phiF) + K.FEAR_OVERLAP * (pi < phiF ? pi : phiF);
+  const cordF = 1 - K.CORDON_BETA * cord, sigma = Hx * (0.3 + 0.7 * g) * resp / PGK.ISO_DELAY;
+  R[PR_RESP] = resp; R[PR_GUID] = PGK.ORDER_SCALE * guid; R[PR_ORD] = PGK.ORDER_SCALE * ord; R[PR_PI] = pi; R[PR_PHIF] = phiF;
+  R[PR_BC] = Bc; R[PR_CORDF] = cordF; R[PR_BETA] = C.beta * (1 - Bc) * cordF; R[PR_QZ] = sigma > 0 ? sigma / (sigma + 1 / C.D) : 0;
+  R[PR_KAPPA] = K.KAPPA_MAX * Hx * (0.3 + 0.7 * g) * resp * (lock ? K.LOCK_RESP_MULT : 1) * (1 - 0.7 * P.subclinical) * (1 - K.CORDON_KAPPA * cord);
+  R[PR_ZCAP] = K.CAP_COEF * w.pop0[i] * (0.2 + g) * (0.2 + Hx) * P.military;
+}
+
+// 4. local dynamics (§3.5), in place of stepLocal: countries in index order; with nobody infected, discrete pools and
+// awareness decays; else the rates, then the pool (stream _rng[i]) or each region with mass (_rrng[r], zO the country's
+// other community cases at the start of the day), then awareness from symptomatic onsets per head (J12).
+function stepLocalP(s, P, day) {
+  const w = s.world, n = s.n, E1 = s._nE1, E2 = s._nE2, Z = s._nZ, H = s._pgH, mode = s._nMode;
+  const split = w.split, rFirst = w.rFirst, Aw = s.behaviour.A, pp = s._pgPP, R = s._pgR;
+  pp[6] = 0; pp[7] = 0; pp[9] = 0;
+  for (let i = 0; i < n; i++) {
+    if (!w.inhabited[i]) continue;
+    const sp = s._regOn && split[i] === 1;
+    if (E1[i] + E2[i] + Z[i] === 0) {
+      if (sp) { for (let r = rFirst[i]; r < rFirst[i + 1]; r++) mode[n + r] = 1; s._sumCountry(i); }
+      else mode[i] = 1;
+      Aw[i] += (0 - Aw[i]) / (0 >= Aw[i] ? K.FEAR_RISE : K.FEAR_MEMORY);
+      continue;
+    }
+    pgRates(s, P, i, day, s._r[i], R);
+    pp[2] = R[PR_BETA]; pp[3] = R[PR_QZ]; pp[4] = R[PR_KAPPA]; pp[5] = R[PR_ZCAP]; pp[8] = 0;
+    if (!sp) { pp[0] = E1[i] + E2[i] + Z[i]; pp[1] = 0; poolP(s, i, s._rng, i); }
+    else {
+      const zc0 = Z[i] - H[i];
+      for (let rg = rFirst[i]; rg < rFirst[i + 1]; rg++) {
+        const k = n + rg, Mk = E1[k] + E2[k] + Z[k], zO = zc0 - (Z[k] - H[k]);
+        if (Mk === 0) { mode[k] = 1; continue; }
+        pp[0] = Mk; pp[1] = zO > 0 ? zO : 0;
+        poolP(s, k, s._rrng, rg);
+      }
+      s._sumCountry(i);
+    }
+    const a = P.fear !== false ? pp[8] / w.pop0[i] : 0;
+    Aw[i] += (a - Aw[i]) / (a >= Aw[i] ? K.FEAR_RISE : K.FEAR_MEMORY);
+  }
+  s._nb = pp[6]; s._nd = pp[7]; s._pgAdm = pp[9];
+}
+// One pool for one day: mixing pool N = S + E1 + E2 + Zc + Q; κ_eff = κ/(1 + (Zc + zO)/Zcap), qE = κ_eff/(κ_eff + 2/I);
+// λ = β_i·(ε(1 − qE)·E2 + (1 − qZ)·Zc)/N; geometric exits per sub-step. Discrete draws, in order on the pool's stream:
+// infections min(⌊S⌋, Poisson), Binom(E1, pE), Binom(E2, pE) then Binom(·, a), Binom(Zc, pD) then Binom(·, hs) to H,
+// Binom(H, pH) then Binom(·, fc) deaths. The zombie pool's switch: continuous when the mass passes DISC_EXIT at the start
+// of the day, discrete below DISC_ENTER (E1, E2, Zc, H rounded, one draw each, the residue to S, or Q).
+function poolP(s, k, rsA, rsI) {
+  const pp = s._pgPP, dk = s._pgDK, zO = pp[1], bI = pp[2], qZ1 = 1 - pp[3], kap = pp[4], Zcap = pp[5];
+  const nSub = dk[0], dt = dk[1], pE = dk[2], pD = dk[3], pH = dk[4], eps = dk[5], a = dk[6], hs = dk[7], fc = dk[8], rho = dk[9];
+  const S = s._nS, E1 = s._nE1, E2 = s._nE2, Z = s._nZ, X = s._nX, Q = s._nQ, Hn = s._pgH, mode = s._nMode;
+  if (mode[k] === 1 && pp[0] > K.DISC_EXIT) mode[k] = 0;
+  let s_ = S[k], e1 = E1[k], e2 = E2[k], h = Hn[k], zc = Z[k] - h, q = Q[k], x = X[k];
+  let nb = pp[6], nd = pp[7], on = pp[8], adm = pp[9];
+  for (let j = 0; j < nSub; j++) {
+    const N = s_ + e1 + e2 + zc + q, ke = kap / (1 + (zc + zO) / Zcap), qE = ke / (ke + rho);
+    const lam = N > 0 ? bI * (eps * (1 - qE) * e2 + qZ1 * zc) / N : 0;
+    let fS, f1, f2, f2Q, fz, fzH, fh, fhX;
+    if (mode[k] === 0) {
+      fS = lam > 0 ? s_ * (1 - Math.exp(-lam * dt)) : 0;
+      f1 = e1 * pE; f2 = e2 * pE; f2Q = f2 * a; fz = zc * pD; fzH = fz * hs; fh = h * pH; fhX = fh * fc;
+    } else {
+      fS = lam > 0 ? poisson(rsA, rsI, s_ * (1 - Math.exp(-lam * dt))) : 0;
+      const fl = Math.floor(s_);
+      if (fS > fl) fS = fl;
+      f1 = binom(rsA, rsI, e1, pE); f2 = binom(rsA, rsI, e2, pE); f2Q = binom(rsA, rsI, f2, a);
+      fz = binom(rsA, rsI, zc, pD); fzH = binom(rsA, rsI, fz, hs); fh = binom(rsA, rsI, h, pH); fhX = binom(rsA, rsI, fh, fc);
+    }
+    const f2Z = f2 - f2Q;
+    s_ -= fS;
+    e1 = e1 - f1 + fS;
+    e2 = e2 - f2 + f1;
+    zc = zc - fz + f2Z;
+    h = h - fh + fzH;
+    q = q + f2Q + (fz - fzH) + (fh - fhX);
+    x += fhX;
+    nb += fS; nd += fhX; on += f2Z; adm += fzH;
+  }
+  if (mode[k] === 0 && e1 + e2 + zc + h < K.DISC_ENTER) {
+    mode[k] = 1;
+    let res = 0, v, fl;
+    fl = Math.floor(e1); v = rnd(rsA, rsI) < e1 - fl ? fl + 1 : fl; res += e1 - v; e1 = v;
+    fl = Math.floor(e2); v = rnd(rsA, rsI) < e2 - fl ? fl + 1 : fl; res += e2 - v; e2 = v;
+    fl = Math.floor(zc); v = rnd(rsA, rsI) < zc - fl ? fl + 1 : fl; res += zc - v; zc = v;
+    fl = Math.floor(h); v = rnd(rsA, rsI) < h - fl ? fl + 1 : fl; res += h - v; h = v;
+    if (s_ + res >= 0) s_ += res; else q += res;
+  }
+  S[k] = s_; E1[k] = e1; E2[k] = e2; Z[k] = zc + h; Hn[k] = h; Q[k] = q; X[k] = x;
+  pp[6] = nb; pp[7] = nd; pp[8] = on; pp[9] = adm;
+}
+
+// Governments (§3.7). The count per head: the government's own (_knAct/pop0), or Z/pop0 with ownFigures off (J9).
+const pgCount = (s, i, kOn, knAct, pop0) => (kOn ? knAct[i] : s._nZ[i]) / pop0[i];
+// An order is wanted above ORDER_LEVELS[orders] × LOCK_Z (J8); Never wants none; the home override decides when set.
+function pgWantsOrder(s, P, i, kOn, knAct, pop0) {
+  const ov = s._ovLock[i];
+  return ov === 1 || (ov === 0 && P.orders > 0 && pgCount(s, i, kOn, knAct, pop0) > PGK.ORDER_LEVELS[P.orders] * K.LOCK_Z);
+}
+// Lifting (J9, EF-17) under an order: override off lifts now (byOrder), on never by the count; orders Never lifts now;
+// else after LIFT_DAYS passes in a row below LIFT_FRAC × the threshold. Lifting: DETECTED, lockAt −1, a `lifted` event.
+function pgLift(s, P, i, day, kOn, knAct, pop0) {
+  const ov = s._ovLock[i], low = s._pgLow;
+  let lift = ov === 2 || (ov === 0 && P.orders === 0);
+  if (ov === 1) low[i] = 0;
+  else if (!lift) {
+    if (pgCount(s, i, kOn, knAct, pop0) < PGK.LIFT_FRAC * (PGK.ORDER_LEVELS[P.orders] * K.LOCK_Z)) lift = ++low[i] >= PGK.LIFT_DAYS;
+    else low[i] = 0;
+  }
+  if (!lift) return LOCKDOWN;
+  s.state.status[i] = DETECTED; s._lockAt[i] = -1; low[i] = 0;
+  s._emit("lifted", i, `${s._name(i, CAP)} lifts its stay-at-home order`, 30, ov === 2 ? {byOrder: true} : {});
+  return DETECTED;
+}
+// setParams (pathogen): PATHOGEN.PARAM_META's response keys, through clamp; a lower travel policy cancels pending closures,
+// and orders set to Never cancel the orders not yet declared (not under the override on).
+function pgSetParams(s, partial) {
+  partial = partial || {};
+  const keys = Object.keys(partial);
+  for (const k of keys) {
+    const m = PG_META_BY_KEY[k];
+    if (!m || m.group !== "response") throw new Error(`ZSim.setParams: ${k} cannot be changed mid-run (response parameters only)`);
+    if (!Number.isFinite(+partial[k])) throw new Error(`ZSim.setParams: ${k} must be a number`);
+  }
+  if (s.outcome) return s.params;
+  const old = s.params, next = s.params = pgClamp(Object.assign({}, old, partial));
+  if (next.travelPolicy < old.travelPolicy) s._cancelPendingClosures();
+  if (next.orders === 0 && old.orders !== 0)
+    for (let i = 0; i < s.n; i++) if (s.state.status[i] === DETECTED && s._lockAt[i] >= 0 && s._ovLock[i] !== 1) s._lockAt[i] = -1;
+  for (const k of keys) {
+    const v = next[k], m = PG_META_BY_KEY[k];
+    if (v === old[k]) continue;
+    const label = m.labels ? m.labels[v] : fmtFactor(v, m.decimals);
+    const text = k === "travelPolicy" ? `World adopts ${label} travel policy` : k === "cordons" ? (v === 0 ? "Internal cordons lifted" : `Internal cordons: ${label}`)
+      : k === "orders" ? `Stay-at-home orders: ${label}` : `${m.label} ${v > old[k] ? "raised" : "lowered"} to ${label}`;
+    s._emit("intervention", -1, text, 45, {param: k, value: v, label});
+  }
+  return s.params;
+}
+// setOverride (pathogen): air and border as in zombie mode, plus lock (EF-17): on orders at the next pass with no lockLag
+// (a pending order is rescheduled), off cancels a pending order and lifts a current one at the next pass.
+const PG_OV_WORDS = {air: {closed: "flights grounded by order", open: "flights kept open by order", auto: "flights back under normal policy"},
+  border: {closed: "borders sealed by order", open: "borders kept open by order", auto: "borders back under normal policy"},
+  lock: {on: "stay-at-home ordered by decision", off: "stay-at-home barred by decision", auto: "stay-at-home back under normal policy"}};
+function pgSetOverride(s, key, o) {
+  const i = s._idx(key, "setOverride");
+  o = o || {};
+  const cur = s.overrides.get(key) || {air: "auto", border: "auto", lock: "auto"}, next = Object.assign({}, cur);
+  for (const f of ["air", "border", "lock"]) {
+    if (o[f] === undefined) continue;
+    if (!(o[f] in (f === "lock" ? PG_LOCK_CODE : OV_CODE)))
+      throw new Error(`ZSim.setOverride: ${f} must be ${f === "lock" ? "'auto', 'on' or 'off'" : "'auto', 'closed' or 'open'"}`);
+    next[f] = o[f];
+  }
+  if (s.outcome) return Object.assign({}, cur);
+  s._ovAir[i] = OV_CODE[next.air]; s._ovBorder[i] = OV_CODE[next.border]; s._ovLock[i] = PG_LOCK_CODE[next.lock];
+  if (o.lock !== undefined && s.state.status[i] === DETECTED && s._lockAt[i] >= 0 && (next.lock === "off" || (next.lock === "on" && s._lockAt[i] > s.day)))
+    s._lockAt[i] = -1;
+  if (next.air === "auto" && next.border === "auto" && next.lock === "auto") s.overrides.delete(key);
+  else s.overrides.set(key, next);
+  const parts = ["air", "border", "lock"].filter((f) => o[f] !== undefined);
+  if (parts.length) {
+    s._emit("intervention", i, `${s._name(i, CAP)}: ${parts.map((f) => PG_OV_WORDS[f][next[f]]).join(", ")}`, 45,
+      {key, air: o.air !== undefined ? next.air : undefined, border: o.border !== undefined ? next.border : undefined, lock: o.lock !== undefined ? next.lock : undefined});
+  }
+  return Object.assign({}, next);
+}
+
+// explain (pathogen, §3.10): the rates the latest step used (pgRates), Rt = β_i(ε(1 − qE)P + (1 − a)(1 − qZ)D)·S/N; a
+// split country's Rt weights its regions' by their infectious pressure ε(1 − qE)E2 + (1 − qZ)Zc.
+function explainP(s, key) {
+  const w = s.world, P = s.params, st = s.state, day = s.day, C = s._pgC, i = w.keyToIndex.get(key);
+  if (i == null) throw new Error(`ZSim.explain: unknown country key ${key}`);
+  const c0 = w.countries[i], lvl = P.orders, inh = w.inhabited[i];
+  const attrs = {healthIndex: +c0.healthIndex || 0, milIndex: +c0.milIndex || 0, govIndex: +c0.govIndex || 0,
+    gunsPer100: +c0.gunsPer100 || 0, urbanPct: +c0.urbanPct || 0, density: (+c0.pop || 0) / Math.max(+c0.areaKm2 || 1, 1)};
+  const R = s._pgR, r = inh ? s._readiness(i, day) : 0;
+  if (inh) pgRates(s, P, i, day, r, R); else R.fill(0);
+  const S = st.S[i], e2 = st.E2[i], hh = s._pgH[i], zc = st.Z[i] - hh, q = s._nQ[i], N = S + st.E1[i] + e2 + zc + q;
+  const kap = R[PR_KAPPA], cap = R[PR_ZCAP], ke = inh ? kap / (1 + zc / cap) : 0, qE = inh ? ke / (ke + 2 / P.incubation) : 0, qZ = R[PR_QZ];
+  const gen = R[PR_BETA] * (C.eps * (1 - qE) * C.P + (1 - P.subclinical) * (1 - qZ) * C.D), sN = N > 0 ? S / N : 0;
+  let Rt = gen * sN, regions = null;
+  if (s._regOn && w.split[i] === 1) {
+    regions = [];
+    let wS = 0, wR = 0;
+    for (let rg = w.rFirst[i]; rg < w.rFirst[i + 1]; rg++) {
+      const k = s.n + rg, Sr = s._nS[k], hr = s._pgH[k], zr = s._nZ[k] - hr, Nr = Sr + s._nE1[k] + s._nE2[k] + zr + s._nQ[k];
+      const snr = Nr > 0 ? Sr / Nr : 0, wr = C.eps * (1 - qE) * s._nE2[k] + (1 - qZ) * zr;
+      wS += wr; wR += wr * gen * snr;
+      regions.push({region: rg, name: w.rName[rg], pop0: w.rPop0[rg], susceptible: Sr, ill: s._nZ[k], hospital: hr, recovered: s._nQ[k],
+        susceptibleShare: snr, Rt: gen * snr, firstDay: s.rFirstDay[rg]});
+    }
+    if (wS > 0) Rt = wR / wS;
+  }
+  const bh = s.behaviour, Fi = bh.F[i], fat = bh.fatigue[i], trust = K.TRUST_BASE + (1 - K.TRUST_BASE) * w.gov[i], denying = inh && s._denying(i);
+  return {key, day, status: st.status[i], mode: "pathogen", attrs, resp: R[PR_RESP], readiness: r,
+    beta: {base: C.beta, guidance: R[PR_GUID], orders: R[PR_ORD], pi: R[PR_PI], fear: R[PR_PHIF], cut: R[PR_BC], cordon: inh ? R[PR_CORDF] : 1, total: R[PR_BETA]},
+    isolation: qZ, tracing: qE, tracingRate: {kappa: kap, effective: ke, capacity: cap}, susceptibleShare: sN, Rt,
+    infected: {latent: st.E1[i], presymptomatic: e2, ill: zc, hospital: hh, recovered: q, mixing: N}, hospital: hh,
+    detection: inh ? K.THETA0 * (0.15 + w.health[i]) * (1 + 3 * r) * P.surveillance * hh : 0, // the hazard on the current H (J10)
+    fear: {awareness: bh.A[i], level: inh ? Fi / (fat * trust) : 0, fatigue: fat, trust: inh ? trust : 0, F: Fi, travel: 1 - K.FEAR_AIR * Fi},
+    cordon: bh.cordon[i],
+    announce: {detectDay: st.detectDay[i], announceDay: st.announceDay[i], denying, plannedDay: inh ? s._annAt[i] : -1,
+      leak: denying ? 1 - Math.exp(-K.LEAK_BASE * (1 + Math.log10(1 + hh))) : 0},
+    orders: {level: lvl, label: PG_ORDER_LABELS[lvl], threshold: PGK.ORDER_LEVELS[lvl] * K.LOCK_Z,
+      count: inh ? (s._knRing !== undefined ? s._knAct[i] : st.Z[i]) / w.pop0[i] : 0, lowDays: s._pgLow[i], startDay: s._pgLS[i],
+      override: PG_LOCK_NAME[s._ovLock[i]]},
+    regions};
+}
+
+// Bookkeeping (§3.10): per day the world's recovered, H, ever infected (Σ pop0 − S − R) and admissions; with history, Q and
+// H per country; the outcome's summary and words (§3.11).
+function pgWriteRow(s, d) {
+  const n = s.n, pop0 = s.world.pop0, S = s._nS, R = s._nR, Q = s._nQ, H = s._pgH, HQ = s._pgHistQ, HH = s._pgHistH, o = d * n;
+  let q = 0, h = 0, v = 0;
+  for (let i = 0; i < n; i++) {
+    q += Q[i]; h += H[i]; v += pop0[i] - S[i] - R[i];
+    if (HQ) { HQ[o + i] = Q[i]; HH[o + i] = H[i]; }
+  }
+  s._pgHQ[d] = q; s._pgHH[d] = h; s._pgHV[d] = v; s._pgHA[d] = d > 0 ? s._pgAdm : 0;
+}
+function pgSummary(s, sums) {
+  const HH = s._pgHH;
+  let peakH = 0, peakHDay = 0;
+  for (let t = 0; t <= s.day; t++) if (HH[t] > peakH) { peakH = HH[t]; peakHDay = t; }
+  return {everInfected: s._pgHV[s.day], deaths: sums.dead, peakIll: s._zPeak, peakIllDay: s._zPeakDay, peakHospital: peakH, peakHospitalDay: peakHDay};
+}
+function pgOutcomeText(s, type, day) {
+  return type !== "contained" ? `Still spreading. Day ${day}.`
+    : s._pgHV[day] <= PGK.CONTAINED_FRAC * s.world.W0 ? `Contained. Day ${day}.` : `The epidemic is over. Day ${day}.`;
+}
+// Q and H per country on `day` (views; null without history or in zombie mode); the world series to today (copies).
+Sim.prototype.pathogenView = function (day) {
+  if (!this._pg || !this._pgHistQ) return null;
+  const a = Math.max(0, Math.min(this.day, day | 0)) * this.n, b = a + this.n;
+  return {Q: this._pgHistQ.subarray(a, b), H: this._pgHistH.subarray(a, b)};
+};
+Sim.prototype.pathogenSeries = function () {
+  if (!this._pg) return null;
+  const len = this.day + 1;
+  return {recovered: this._pgHQ.slice(0, len), hospital: this._pgHH.slice(0, len), everInfected: this._pgHV.slice(0, len), admissions: this._pgHA.slice(0, len)};
+};
+
+const PATHOGEN = Object.freeze({VERSION: "1", PARAM_META: PG_META, PRESETS: PG_PRESETS, PRESET_ORDER: PG_PRESET_ORDER,
+  DEFAULT_PARAMS: pgClamp(Object.assign({}, PG_PRESETS.covid.params, {surveillance: 1, military: 1, travelPolicy: 1, cordons: 0, orders: 2, startMonth: 3})),
+  CONSTANTS: PGK, STATUS_LABEL: Object.freeze(["Untouched", "Undetected", "Outbreak", "Stay at home", "Collapsed", "Fallen", "Cleared", "Uninhabited"]),
+  derive: pgDerive, check: pgCheck, clamp: pgClamp, psi: pgPsi, ordersFor: pgOrdersFor, presetOf: pgPresetOf, encode: pgEncode, decode: pgDecode});
+// ---------------------------------------------------------------- end of pathogen mode (package 11)
 
 // ---------------------------------------------------------------- batch (SPEC §3.4)
 function runHeadless(world, params, seed, patientZeroKey, opts) {
@@ -4570,6 +5121,8 @@ const ZSim = {
   // the default patient-zero region of a country (key or index) as an index into its regions; 0 for a one-pool country
   defaultRegion: (world, key) => defaultRegionIndex(world, typeof key === "number" ? key : world.indexOf(key)),
   // exposed for tests and tools
-  _internal: {mulberry32, hash32, rnd, poisson, binom, monthBlend, haversineKm, MONTH_MID, fnv1a32, regionTurn, AIR_MINOR_PER_DAY, REPORT}
+  _internal: {mulberry32, hash32, rnd, poisson, binom, monthBlend, haversineKm, MONTH_MID, fnv1a32, regionTurn, AIR_MINOR_PER_DAY, REPORT},
+  // package 11 (SPEC §2.14): pathogen mode
+  PATHOGEN
 };
 return ZSim;});
