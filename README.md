@@ -1,6 +1,6 @@
 # Zed Atlas
 
-A browser simulator of a fictional zombie virus spreading around the world. You choose patient zero and a strain, then watch flights, land borders and sea crossings carry it through 202 linked country models: the 175 countries the world map draws as shapes, and 27 small countries it is too coarse to draw (Singapore, Hong Kong, Bahrain, Malta and others), shown as dots. You can pull world-response levers mid-run and see the old future as a ghost line. The page writes its own front page: a generated headline, dispatches and numbered story markers. It is entertainment, and the virus is imaginary.
+A browser simulator of a fictional zombie virus spreading around the world. You choose patient zero and a strain, then watch flights, land borders and sea crossings carry it through 202 linked country models: the 175 countries the world map draws as shapes, and 27 small countries it is too coarse to draw (Singapore, Hong Kong, Bahrain, Malta and others), shown as dots. You can pull world-response levers mid-run and see the old future as a ghost line. The page writes its own front page: a generated headline, dispatches and numbered story markers. The virus is imaginary. Zed Atlas is for training, tabletop exercises and public communication: practising decisions made on late, incomplete and sometimes withheld official figures, and showing why acting on imperfect information matters. It is not a forecasting tool. Its virus is fictional and its settings are illustrative; it does not predict any real outbreak and must not be used to plan, predict or justify real decisions or live responses.
 
 The page opens on a demo outbreak (Sprinter strain, patient zero Brazil) that is already 20 days in. Click any country and use the start button in its panel ("Start a Sprinter outbreak here") to begin your own outbreak there with the strain on screen, or use **New outbreak** for the full controls (patient zero, strain, start month, seed and scenario codes). `SPEC.md` is the authoritative design document.
 
@@ -17,7 +17,7 @@ open dist/preview.html
 ## Test it
 
 ```sh
-npm test             # node --test: engine, region, data, border-data, realism-harness, identity, survivor-tail, spec, build, (package 6) fog-of-war observer and (package 9) own-figures tests in parallel (247 tests; 235 before package 9, 236 before P6-12 moved out, 235 before package 7, 216 before package 6), then the two timing tests (§7 test 12 and P6-12) on their own, one file at a time (see "Results of package 5" for the time; see "Results of realism package 4" for §7 test 8's surveillance check, judged on the §7 set since the user's decision)
+npm test             # node --test: engine, region, data, border-data, realism-harness, identity, survivor-tail, spec, build, (package 6) fog-of-war observer, (package 9) own-figures and (package 10) exercise tests in parallel (261 tests; 247 before package 10, 235 before package 9, 236 before P6-12 moved out, 235 before package 7, 216 before package 6), then the two timing tests (§7 test 12 and P6-12) on their own, one file at a time (see "Results of package 5" for the time; see "Results of realism package 4" for §7 test 8's surveillance check, judged on the §7 set since the user's decision)
 npm run test:perf    # the two timing tests alone (test 12 and P6-12)
 npm run smoke        # headless Chrome check of dist/preview.html (build first)
 node tools/smoke.mjs --shots shots   # same, with explicit options
@@ -52,14 +52,14 @@ The smoke test drives the built page in Google Chrome (`/Applications/Google Chr
 - package 7 (SPEC §7.6, U7-1 to U7-13), the route from patient zero: in every end-card check, the chain's heading ("Last country reached:" with the country's bare name, or "Where it began" for one country) and its steps, each a button, against the outcome's chain; on a Sprinter run from the United Kingdom, every reached country's "Route from patient zero" against the engine's arrival chain (none for patient zero, an unreached or an uninhabited country), cut at the viewed day while scrubbing, shown live on the country's first day, and never dropping focus to the page; panel and end-card chips that open their countries by mouse, Enter and Space, with the chip and the panel's head in the window at 1,440, 1,280 and 1,024 px; the heading's two cases (a country that takes "the", a one-country chain); 44 px chips and no sideways scroll on phones, where a chip opens the sheet and Esc brings the card back; on a tablet, the route in the panel's first column and, in fog, the "as of" line under the stats; and, last with the fog checks, the route hidden in fog (live, scrubbed, at the end and in a panel opened from the end card) until "Show the true map", with a leak check on a silent country's panel; and package 8 (U8-1 to U8-3): no as-of line without a report, end-card chips on short tablets, an emptied end card on a new run; and package 9 (U9-1 and U9-2), before the fog checks: the country panel's line on the report martial law was ordered on (with fog off its day, the count's active cases, data day and report day, equal to the engine's record, on desktop, a tablet and a phone and for a country ordered twice; in fog the words alone, and the fog leak scan treats each order's figure as true-only), and the guide's new and changed lines against the engine's values;
 - the notice shown when a CDN library is blocked.
 
-A run prints 286 or 287 checks (284 or 285 before package 9's two checks, 281 or 282 before package 8's checks, 264 or 265 before package 7's route checks, 196 or 197 before package 6's fog-of-war checks): the desktop check of the end card's last stand appears only when that run ends with a last stand (package 9's three runs once its page was finished: 287 of 287 each; package 7's two gate runs, G2 in its plan: 282 of 282 twice; the three runs at the end of package 6: 264 of 264, 265 of 265 and 265 of 265).
+A run prints 299 or 300 checks (286 or 287 before package 10's thirteen exercise checks, 284 or 285 before package 9's two checks, 281 or 282 before package 8's checks, 264 or 265 before package 7's route checks, 196 or 197 before package 6's fog-of-war checks): the desktop check of the end card's last stand appears only when that run ends with a last stand (package 9's three runs once its page was finished: 287 of 287 each; package 7's two gate runs, G2 in its plan: 282 of 282 twice; the three runs at the end of package 6: 264 of 264, 265 of 265 and 265 of 265).
 
 It prints one PASS or FAIL line per check, saves screenshots to `shots/`, and exits non-zero on any failure. Options:
 - `--shots DIR` saves screenshots to DIR; `--no-shots` saves none.
 - `--url URL` tests a different page.
 - `--chrome PATH` uses a different Chrome executable.
 - `--headful` shows the browser window.
-- `--fog-only` runs only the fog-of-war checks: package 6's (U6-1 to U6-10) and package 7's two route checks in fog (U7-12 and U7-13).
+- `--fog-only` runs only the fog-of-war checks: package 6's (U6-1 to U6-10) and package 7's two route checks in fog (U7-12 and U7-13); `--exercise-only` runs only package 10's exercise checks (U10-1 to U10-13).
 - `--futures N [--compare [PAGE]]` runs the paired futures timing instead of the checks (package 5): N pairs of fresh pages, the candidate page (`--url`, default `dist/preview.html`) and a page built from `tools/baseline-v6/sim.js` (or PAGE), each following U4-8's steps, the order alternating within a pair; it prints both batches' times and the paired ratios, and with `--compare` fails if any future's result differs between the two pages of a pair.
 
 ## Realism checks
@@ -496,9 +496,9 @@ The reference files in `data/reference/` are validation data only and are never 
 
 `dist/index.html` is the file to publish as a claude.ai Artifact. Publish it as it is: the host supplies the doctype, `<head>` and `<body>`, and runs the page in a sandboxed frame. The build keeps the page within that frame's rules:
 - scripts load only from cdnjs.cloudflare.com and cdn.jsdelivr.net, and stylesheets only from Google Fonts;
-- there are no fetch or XHR calls, dialogs, pop-ups or downloads;
+- there are no fetch or XHR calls, dialogs or pop-ups; in exercise mode Save offers downloads only when the page is not framed (the artifact viewer blocks them, so use Copy there);
 - the file stays under 2 MB (the build fails above that), and shows and hides elements with the `hidden` attribute;
-- `localStorage` holds only the theme, the speed, a dismissed demo banner and the fog-of-war choice (`zed.fog`, package 6), and every access is wrapped in try/catch.
+- `localStorage` holds only the theme, the speed, a dismissed demo banner, the fog-of-war choice (`zed.fog`, package 6) and the current exercise (`zed.exercise`, package 10), and every access is wrapped in try/catch.
 
 To update a published artifact, rebuild and publish `dist/index.html` to the same artifact URL. Check `dist/preview.html` locally first: it is the same page inside a copy of the host skeleton.
 
@@ -528,7 +528,7 @@ Nothing derived from OpenFlights or OpenStreetMap (both ODbL) is shipped: the re
 |---|---|
 | `src/sim.js` | Simulation engine (UMD, no DOM). Exposes `ZSim`: world, sim, events, scenario codes and formatting helpers, including `nameOf` and `regionNameOf` for running-text names ("the United States", "the Northeast"). Since package 9 (`VERSION` "5") each government keeps its own count of its outbreak, orders martial law on it and waits for it before declaring Cleared; the hidden option `ownFigures: false` gives v7's results. |
 | `src/official.js` | The fog-of-war observer (package 6; UMD, no DOM): `ZOfficial` reads a simulation once per simulated day and keeps each government's official figures (weekly reports, lagged and under-counted, frozen when contact is lost or the country falls) and the end card's reveal. It never writes to the simulation and calls no engine function, so attaching it changes no result. Package 9's governments count with a frozen copy of its reporting rules inside the engine (checked against `ZOfficial` by P9-2); this file is unchanged. |
-| `src/app.js` | The UI: SVG map, canvas flight arcs, timeline, panels, playback and keyboard controls; in fog of war, every surface reads the official view instead of the truth. |
+| `src/app.js` | The UI: SVG map, canvas flight arcs, timeline, panels, playback and keyboard controls; in fog of war, every surface reads the official view instead of the truth; and, with `src/exercise.js` (`ZExercise`, package 10; UMD, no DOM), exercise mode. |
 | `src/index.html`, `src/styles.css` | Page skeleton and styles. Every colour is a CSS token, with light and dark themes. |
 | `build.mjs` | Inlines the CSS, ZDATA, the realism scores (`tools/realism-v8.json` since package 9), sim.js, official.js and app.js into `dist/index.html`, and writes `dist/preview.html`. The scores go stale only when `src/sim.js` or the ZDATA change, not `src/official.js`. |
 | `tools/zdata.mjs` | Builds ZDATA (version 5 since package 4, which adds the `regions` block from `data/regions.json` in engine order, with an article flag for the 41 region names that take "the", `THE_REGION_IDS`; every version-4 field is unchanged) from `data/`: countries (with a `the` flag for names that take the article, monthly temperatures and international shares; the 177 map shapes first, then the 27 small countries with `point: true`), neighbours (minus overseas-territory borders), links, centroids, airports, land borders (populations near each side, class, length, terrain and, for the two US borders, volume), closed borders and sea routes. The engine builds the air network from the airports. `zdataHash` gives the sha256 the harness and the build compare. |
@@ -659,3 +659,162 @@ Airports, air partners and borders still act on announcements; collapse, fall an
 **Tools and tests.** `node tools/realism.mjs --baseline-v8` measures the frozen engine, and `--only knowledge` gives three report-only rows, with the option on and off: the days from detection to the martial-law order (median and 90th percentile), the share of martial-law orders that forced the announcement, and the share of announcing countries that had detected their outbreak earlier, so that their government's count began before the published figures. `npm test`'s parallel phase has 247 tests (235 before): `test/knowledge.test.mjs` adds P9-0 to P9-6 and P9-1b (P9-0, P9-1 and P9-4's event comparison run in a child process under `--no-maglev-escape-analysis`), and `test/realism.test.mjs` adds two H-12 tests. The version pins, ENG-3/4's martial-law check (now against the government's count), R2, P4-0 (D5c) and P4-11 (U4), both with the option off, P5-1, P6-0 (now pinned to `tools/baseline-v8/sim.js`) and the build tests (now following `tools/realism-v8.json`) were updated. The smoke adds U9-1 and U9-2 (286 or 287 checks). The page is about 1,213,000 bytes, within package 9's bound of 1,215,000.
 
 **Known limits.** Each government keeps one count, with the same under-count, lag and cadence as its published figures, from the day it detects its outbreak, and only martial law and Cleared read it. After a cover-up the fog view shows less than the government acted on, because the published figures start at the announcement. `LOCK_Z`'s value was set for true zombies over the people in the open, and is kept as a design value for reported active cases, the bitten included, over census population. New Zealand is reached by day 180 in about a third of Shambler runs from Brazil, against about a twelfth before, and North Korea and China are first reached overland from South Korea and India in 3 of 16 runs each, against 0 and 1 before. The choices left open are under "Choices still open".
+
+## Exercise mode (package 10)
+
+Package 10 adds **exercise mode**: a facilitator runs a tabletop exercise in which a room makes outbreak decisions week by week while seeing only the official figures and the news, and at the end the truth is revealed beside what the room saw. Open it from **New outbreak**: the "Tabletop exercise" block at the end of the drawer has **Plan an exercise** and **Open a plan or record**. SPEC §5.10 (the page) and §3.9 (the `ZExercise` module) define it, and SPEC Appendix A34 records its decisions. `docs/package-10-plan.md` is the pre-registered plan; its decisions (D1 to D24 and D2′) were taken by Claude under the user's delegation of 2026-10-15 and are recorded there for the user's review.
+
+Exercise mode is for governments and international health organisations running training sessions and tabletop exercises. Zed Atlas is for training, tabletop exercises and public communication: practising decisions made on late, incomplete and sometimes withheld official figures, and showing why acting on imperfect information matters. It is not a forecasting tool. Its virus is fictional and its settings are illustrative; it does not predict any real outbreak and must not be used to plan, predict or justify real decisions or live responses.
+
+The page repeats this statement on the planner's first screen, on the first briefing card, at the head and the foot of the after-action report, in the guide's "What this is" section, and in the opening lines of every copied or saved text. The setup block carries only the pointer "For training and exercises, not forecasting."
+
+### Words used here
+
+- **Cell:** the group playing one side, on one shared screen (for example, a room with a projector).
+- **Team:** a role within a cell.
+- **Facilitator:** the person who runs the session: prepares the plan, plays the weeks, issues injects and answers requests.
+- **Boundary:** the simulated day on which a turn starts.
+- **Inject:** an event the facilitator adds.
+- **Record:** the session in text form, which can be copied, pasted and replayed.
+- **Truth:** the simulation's own state, which the official figures report late, incompletely and sometimes not at all.
+
+### How a session runs
+
+1. **Plan.** Before the session, away from the room, the facilitator prepares a plan in the planner. The planner shows the true course of the outbreak and carries the stamp "Facilitator only". It has seven steps: the scenario (the outbreak set in New outbreak, or a pasted scenario code); the cell (a Country cell with its home country, or an International cell); the teams' display names and the exercise's objectives; the timing; the scheduled injects; disclosure (whether to tell the room the strain and where the outbreak began, both off by default); and a review, with **Copy plan** (the plan as text, to start later or on another device) and **Start the exercise**.
+   - **Timing.** For a Country cell the automatic start is a lead of 7 to 28 days (chosen by the facilitator; 14 by default) before the outbreak first reaches the home, but never before the first official report anywhere. For an International cell it is the first official report anywhere. The facilitator can choose a start day instead. An exercise lasts 1 to 52 weeks (8 by default). The briefing never tells the room the start rule.
+   - **Rehearse** runs the outbreak with no decisions and shows the day of the first official report anywhere; for a Country cell, the days the outbreak first reaches the home and the home detects it, announces it and falls; and the day the run ends. A plan whose outbreak ends before its start is refused. A warning shows when the outbreak does not reach the home within the exercise, when the run ends before the last planned week, and when the scenario has world responses, cover-ups or governments' own counts switched off, naming the decisions and injects that then cannot apply.
+   - **Find a scenario** tries the next 40 seeds of the same outbreak, in a fixed order, and lists up to 5 in which the run lasts the planned weeks and, for a Country cell, the outbreak reaches the home after the start and at least 14 days before the planned end.
+2. **Brief.** On Start the page runs the outbreak to the start day with fog of war locked on, then shows four briefing cards: the exercise and what the room will see ("Official figures only: late, incomplete, and missing where governments are silent. News. Your own ministry's count, if you play a government."); the cell and its teams, with the strain and the origin if the plan discloses them; how a turn works; and the objectives and rules. The fourth card tells the facilitator to blank the projector before any facilitator view and to use one browser for every cell.
+3. **Turns.** A turn starts on a boundary day and lasts one week, the official figures' weekly cadence; the facilitator can play up to 4 weeks in one turn. At each boundary:
+   - the desk shows each team its brief: the home's official status, reported cases, dead and active cases, with the day they are as of and the change since the last boundary; the world's reporting countries and reported cases; the week's news; the injects and answers addressed to the team; for the Health ministry, its own count, marked "Not public"; and for the Border and aviation authority, the home's main air partners and its land and sea neighbours, with their official status;
+   - answers to the previous week's "share your figures" requests come first; then the facilitator issues injects; then the teams stage decisions, each with a reason (free text, or reason chips such as "Official figures", "Precaution" or "Public trust") and an optional confidence;
+   - the cell commits. A commit needs at least one decision, which may be "No change this week". Committing with reasons missing needs a second press, and the report flags every decision with no reason. Committed decisions apply at once: closures act from the next day, and going public takes effect that same day;
+   - the facilitator presses **Play**, and the map advances to the next boundary and stops there. Space pauses and resumes within the week.
+
+   Every act is numbered and applied in order. A committed week can be reopened ("Reopen week k") only until something else happens after the commit: once an inject or an answer follows it, the decisions stand, so a team can never revise a decision after seeing a later inject. Reopening rebuilds the boundary exactly, and the withdrawn decisions stay in the log.
+4. **Reveal.** The exercise ends at the planned last week, when the outbreak reaches its outcome, or when the facilitator presses **End now** (two presses, at a boundary only). The page then reveals the truth beside what the room saw: reported against true for the world and for the home, the largest gaps, the largest cover-up, the countries that stayed silent or stopped reporting, and the strain and the origin. **Show the true map** then becomes available.
+5. **Review.** The after-action report (below) opens from the reveal. **Leave the exercise** (two presses; the first reminds the facilitator to copy the report and the record) clears the exercise from the device and returns to the demo.
+
+### Cells, teams and decisions
+
+A **Country cell** plays one government, its home country, with three teams: Health ministry, Border and aviation authority, and Foreign affairs. The whole room is that government, so it sees what that government would know, and nothing more. An **International cell** plays a health body with world reach, with three teams: Health emergencies, Travel advice and External relations. Team display names and objectives can be edited; the roles and their decisions are fixed. Several cells, each on its own screen, can run the same plan and compare their records at the end.
+
+Each decision is either **simulated** (it changes the run) or **recorded only** (it goes into the log and the report with a "Recorded only" chip, because the simulation has no lever for it). A simulated decision is labelled "Your order"; closures made by the home government's own standing rules are labelled "Your government's standing rules".
+
+| Cell and team | Decision | What it does |
+|---|---|---|
+| Country: Health ministry | **Go public now** | Simulated. The government announces its outbreak, and its first official report is published the same day. Offered only while the government knows of its outbreak and is keeping it quiet; otherwise disabled with "Your ministry has confirmed no cases." or "Your government has already announced." Going public starts the world's alert if none is set, and neighbours and partners may close against you |
+| Country: Health ministry | National surveillance and testing; national cordons; hospitals and isolation; public guidance | Recorded only: the simulation has no national lever for these. World surveillance and cordons belong to an International cell or the facilitator |
+| Country: Border and aviation authority | **Home airports** and **home borders**, each Standing policy, Closed by order or Kept open by order | Simulated, from the next day. Grounding flights is public and acts at both ends. A sealed border cuts inbound crossings only, by land, fixed link and sea. "Kept open by order" holds even if the government collapses. Standing policy does not reopen a closure that the government's own rules have already put in force |
+| Country: Border and aviation authority | Screening arrivals | Recorded only |
+| Country: Foreign affairs; International: External relations | **Ask a country to share its figures** | Answered by rule at the next boundary: a country that has announced its outbreak shares its own count (or its latest report when its own count is not available); any other replies that it has no cases to report. The report later says whether that country was unaware, covering up or clean |
+| Country: Foreign affairs; International: External relations | **Ask a country to ground flights or seal borders** | Goes to the facilitator, who agrees, declines or gives no reply. An agreed closure is simulated in that country (a sealed border cuts crossings into that country only). A request still unanswered at the next commit lapses, and the log keeps it |
+| Country: Foreign affairs | Ask a country for assistance | Goes to the facilitator; recorded |
+| Country: Foreign affairs | Travel advice; consular action | Recorded only |
+| International: Health emergencies | **World surveillance** (×0.25 to ×4) and **internal cordons** (Off, Hot zones, Nationwide) | Simulated, worldwide. Surveillance raises or lowers detection everywhere, and so the reported figures |
+| International: Health emergencies | Declare an international emergency | Recorded only: the simulation's global alert cannot be set by hand |
+| International: Travel advice | **Recommended travel posture** (Lax, Measured, Aggressive, Fortress) | Simulated: in this simulation every government follows it. Lowering it cancels closures that are ordered but not yet in force |
+| International: External relations | Public statement | Recorded only |
+| Every team | No change this week; Other | Recorded only |
+
+The military lever is never a team decision; in a Country cell the facilitator can move any world lever, military included, with a World posture inject. Order controls are disabled once the home is officially "No data" or has fallen, with the reason "Your government has lost control: orders cannot be carried out." A simulated decision that cannot apply when it is committed (the run has ended, or the government is no longer covering up) is recorded as not applied, with the reason. In a country's panel, the ground-flights and seal-borders buttons stage a proposal instead of acting: on the home, a Border and aviation decision; on another country, a request.
+
+### Injects
+
+| Inject | What the room sees | What happens in the simulation |
+|---|---|---|
+| **News** | The text, written by the facilitator or taken from a library of 12, marked as news | Nothing. Its truth flag (true, false or unknown) is shown only in the report |
+| **Leaked report** on a country | If its government knows of its outbreak, "A leaked ministry report from {country} puts active cases at {figure} as of day {day}"; otherwise aid workers' estimate of the people infected there, rounded to 2 significant figures | Nothing. The figure is recorded and checked on replay |
+| **Silence spotlight** on a country | That it has published no figures for some weeks (or when it last did), or that it has reported no cases although some of its neighbours have | Nothing. It is built from public figures only |
+| **Another government's order** | The order's public news | Grounds flights, seals borders or reopens them in a country other than the home |
+| **World posture** (Country cells only) | The change's public news | Moves a world lever, military included |
+| **Imported cases**: 1 to 1,000 people into a country, with an optional "arriving from" | "Unconfirmed reports of infected travellers arriving in {country}" | Seeds the outbreak there that day. The simulation's own "Patient zero" news of the arrival is hidden; the report, and the true map after the reveal, mark the arrival as made by the facilitator |
+| **Cover-up exposed** in a country | If it is covering up, video of attacks spreads and the government admits its outbreak. If it has already announced, the inject is refused with that public reason. Otherwise, "Reports of hidden attacks in {country}; the government denies them" | Only when the country is covering up: it announces that day, and its first report is published the same day |
+
+Each inject goes to everyone or to one team, and is announced or silent: silent hides only the inject's own line, and a simulated change's public news shows either way. Scheduled injects come from the plan; injects added during the session are flagged as live. A scheduled inject that is not issued before Play is held over to the next boundary, and the report lists it. No inject is ever disabled on the projector: whether an inject that depends on the truth will apply is shown only in the facilitator's two-press views.
+
+### The facilitator's controls
+
+The facilitator panel takes the place of the "Was it luck?" panel and is safe to project. It shows the week, the boundary day and the phase; the weeks to play in this turn (1 to 4); a session clock and an optional countdown; the injects due, as opaque labels only ("Inject 1 of 3 due", with **Issue next**, **Issue all** and **New inject**); the requests waiting, each with Agree, Decline and No reply; notes; and the record. Two views show the truth. Each needs two presses and carries a facilitator stamp while it is open:
+- **Truth now:** in a Country cell, the true state of the home and of its main partners and neighbours; every country covering up now; and whether each scheduled inject still to come can apply. Nothing in it projects the future.
+- **Run sheet:** the plan, the rehearsal's facts and every scheduled inject still to come, with its text and truth note, this week's first, each with an Issue button. It can be printed.
+
+Blank the projector before opening either.
+
+### What the room cannot see or change
+
+During an exercise fog of war is locked on, without changing the viewer's own fog-of-war choice, so the room sees only official figures, public news and the declared figures named below. The page also hides or blocks everything that would show the truth or change the run outside the exercise's own steps: the "Was it luck?" futures, ghost lines, the world-response sliders, the country panel's start buttons, New outbreak, scenario codes in the URL (cleared once at the start and never written), and the shortcuts R, N, S, F and "." (each says why in the transport bar). Unless the plan discloses them, the strain and where the outbreak began are hidden everywhere, including the crosshair, the "Patient zero" labels, the Day tile's "Began in …" line and the outbreak's own news. If the official figures fail, an opaque cover hides the page instead of falling back to the truth, and offers to copy the record so that the session can resume on another device with the same browser.
+
+### The after-action report
+
+The report is built at the reveal, in the page, and is the same when it is rebuilt from the record in the same browser engine. Its sections:
+1. **The exercise:** the title, the statement, the scenario (with the strain and origin now disclosed), the cell, its teams and objectives, the weeks played and why the exercise ended, the versions, and two hashes that identify the plan and the session.
+2. **The reveal:** reported against true, for the world and for the home.
+3. **Week by week:** what the room saw against what was true, with a chart and the same figures as a table.
+4. **Decisions examined:** each decision's reason (or "No reason recorded"); what was seen against what was true on its day, and the information lag; and, for an order, what the government's standing rules did without it ("Standing policy closed your airports on day X", or that standing policy never did so in this run). On demand, the run without that one order: "In this run, without this order, … Decisions interact; this is one run, not a forecast."
+5. **The baseline:** the same injects with none of the cell's decisions, against this run.
+6. **Injects:** what the room saw, and the truth behind each inject.
+7. **Requests and answers.**
+8. **Comparison with other teams**, when records are pasted (below).
+9. **Debrief prompts** (at most 8), generated by rule and phrased neutrally: what was known when, what a decision cost and what it bought. They never presume that closing borders or grounding flights was right: IHR (2005) article 43 limits travel measures, and WHO often advises against travel bans.
+10. **What happened next** (on demand): the run continued to its end with the cell's last orders kept, labelled "The simulation's own story, not a forecast."
+11. **The footer:** the statement, the sentence on real countries below, and the versions.
+
+**Comparing cells.** **Compare with other teams** takes up to 6 pasted records. Each must come from the same plan and the same versions, and must have reached the reveal, or it is refused with the reason; records whose facilitators added different live injects are marked "Not like for like". The comparison shows each cell's decisions by kind and week, the victims at the end (the home's or the world's), the days the home closed its airports and its borders, and the day it went public. Each record is then replayed in the page only to verify it, and marked "verified here" or "not verifiable in this browser"; a record that does not verify is still compared.
+
+### The record
+
+The whole session is one **record**: plain text that begins with the line `ZED-EXERCISE 1` and the statement, carries the plan and every act in order as JSON in lines of at most 64 characters, and ends with a `CHECK` line. It holds the scenario as captured at the start, the plan, every act with its number, reason and recorded outcome, the withdrawn decisions, the facilitator's notes, a check sum for each turn and for the end (hashes only, never a readable true figure) and, written at the reveal, a summary of the figures the comparison needs.
+- **Copy, paste, compare.** Copy it from the facilitator panel. Paste it into **Open a plan or record** to start, resume or review, or into **Compare with other teams**.
+- **The check** catches damage in transit. The line breaks, blank lines and spaces that mail and chat clients add are tolerated, but a changed character is refused: "This record was altered in transit. Copy it again, or use Save record." Records from another version of Zed Atlas or from other world data, records over the limits (512 KB, 600 entries or 52 turns) and records with control or direction-changing characters are also refused, each with its reason. Text from a pasted record is only ever shown as text, never run.
+- **Never in the URL.** A record is never put into the page's address.
+- **Kept from the room.** Before the reveal the record holds the unplayed injects and their truth notes, so the page never shows it on screen except in a stamped facilitator view after a second press. Copy sends it straight to the clipboard, and a pasted record is masked once it has been read.
+
+### Copy, Save and Print
+
+- **Copy** always works, in any browser and in the claude.ai artifact viewer: **Copy the record** at any time, and **Copy the report** after the reveal. If the clipboard is blocked, the page selects the text for you to copy ("Selected: press Ctrl+C or ⌘C"); before the reveal it does so for the record only inside the stamped facilitator view.
+- **Save** offers **Save report** (`zed-atlas-report-{plan hash}.html`, a static page with no script and no external request) and **Save record** (`zed-atlas-record-{plan hash}.txt`), only when the page is not inside a frame, and only on a click. The claude.ai artifact viewer blocks downloads, so there both buttons are hidden and the page says "Saving files is blocked in this viewer. Use Copy, then paste into a document." A page opened directly, such as `dist/preview.html`, offers both.
+- **Print** with the browser's own Print command: a print stylesheet prints only the open sheet (the report, the briefing or the run sheet). The page never opens the print dialog itself.
+
+### Saved on this device
+
+The exercise is kept in this browser's `localStorage` under one key, **`zed.exercise`**, which holds the record. It is written at once after every act the room sees, at each commit, at Play and at each change of phase (staged edits and notes shortly after), so a reload, or a tab closed by mistake, loses nothing the room has seen. The next time the page opens, a banner offers **Resume** or **Discard** (two presses). Nothing resumes without a press, and a scenario code in the URL still loads as before. Resume rebuilds the session by replaying the record; a reload during play returns to that week's boundary. The key is cleared only by Leave or Discard. When the browser blocks storage, the desk says "This browser blocks saving: copy the record at the end of each week."
+
+### Guarantees
+
+- **The simulation is unchanged.** `src/sim.js` is byte for byte the package-9 engine (`tools/baseline-v8/sim.js`, sha256 `8e56f9cd…`), and `src/official.js` (sha256 `20917397…`) and ZDATA (`e125cde4…`) are unchanged, so every result, scenario code and harness row is the same, and the guide's scores stay fresh. Exercise mode lives in `src/exercise.js` (`ZExercise`: UMD, no DOM, no clock and no random draws). Its adapter is the only code that touches the engine: through the public calls `step`, `clone`, `setOverride`, `setParams` and `seedOutbreak`, a fixed list of reads, and one gated private sequence for going public and for a cover-up exposed (`_denying`, then `_announce`, `_writeRow` and a same-day sample of the official figures), which SPEC §3.7 lists. P10-7 checks every access.
+- **Outside an exercise, nothing changes.** With no exercise open, every run and every surface is as before, with fog of war on or off, except three additions: the "Tabletop exercise" block at the end of New outbreak, the third paragraph of the guide's "What this is" section, and the resume banner while an exercise is saved. After Leave, a new outbreak behaves exactly as on a fresh page (U10-12).
+- **Exact replay in the same browser engine.** A record replays bit for bit: every turn's check sum, the end sum and the after-action report rebuilt from it equal the live session's (P10-4, P10-8, U10-8), and while the session runs the page re-checks the record at every boundary. An empty record replays as the plain run. There is no new random draw: the simulation's own draws respond to recorded acts exactly as they do to the player's levers, and Find a scenario walks seeds in a fixed order.
+- **Nothing true reaches the room before the reveal**, apart from the figures an inject or an answer is declared to show: the Health ministry's own count, a leaked report's figure and a shared count. A leak scan checks figures, names and strain words (U10-7).
+
+Countries are real; their simulated behaviour is not a judgement of any real government or its people. The fourth briefing card and the report's footer say so too.
+
+### Tools and tests
+
+`build.mjs` inlines `src/exercise.js` at `<!--@EXERCISE-->`, between the observer and the app (six inline scripts); a page built without it hides the exercise entry and changes nothing else. `test/exercise.test.mjs` adds P10-1 to P10-10 (the module and its strings, the record's text form, exact replay on all four presets, the gated sequence, briefs that hold no truth, the engine contract, the report, the statement in this README and the spec, and rehearsal), and `test/build.test.mjs` adds four tests, U10-B among them: `npm test`'s parallel phase has 261 tests (247 before). The smoke adds U10-1 to U10-13 (299 or 300 checks; `--exercise-only` runs only them). Every exercise string is a key in one table, `ZExercise.STRINGS`, so that it can be translated later. `docs/package-6-truth-reads.md` lists every read of the truth that exercise mode adds.
+
+### Known limits
+
+These are also listed in SPEC Appendix B.1.
+- **Developer tools show the truth.** `window.ZedDebug.sim` exposes the simulation's state to anyone who opens the browser's developer tools.
+- **One screen per cell.** Cells on several devices are compared afterwards by pasting records, not linked live.
+- **World levers are global.** A Country cell's national surveillance, cordons, hospitals, screening and diplomacy are recorded, not simulated. Its home airports and borders, and going public, are simulated.
+- **A sealed border cuts only inbound crossings.** "Kept open by order" holds through a collapse.
+- **The standing rules keep acting.** The home government's own rules still announce on their planned day, order martial law on their count and close on their triggers. Teams can act earlier, or keep airports and borders open, but cannot delay an announcement.
+- **Imported cases** enter as bitten people in the country's default region.
+- **The record's check** catches damage in transit, not deliberate editing. Replay's per-turn sums and end sum catch any change to results; an edited summary shows as "not verifiable" on Compare.
+- **Replay across browsers.** Replay, Resume and verification are exact only in the same browser engine (for example, Chrome and Edge share one, while Firefox and Safari each have their own), because `Math.exp`, `Math.log` and `Math.cos` may differ in the last digit between engines. Use one browser for every cell. Compare still works across browsers from each record's summary, and marks a record it cannot replay "not verifiable in this browser". Resume refuses a record that does not replay, and names the other browser when the record was saved in one.
+- **Storage.** The saved exercise lives in one browser on one device. With two tabs of the same exercise open, the last to save wins.
+- **The artifact viewer** blocks Save; Copy works there.
+- **The simulation's news texts** (its dispatches) are in English.
+
+### Open choices
+
+These open choices are new in package 10 and are also listed in SPEC Appendix B.2; they are not part of "Choices still open" above.
+- The Neighbours preset: several governments in one run, on one screen.
+- The silence lens: masking a government's publications in the official figures.
+- Extending a denial, per-country surveillance, cordons and military, and an early global alert. Each is an engine change.
+- Sync codes and follower devices, to link cells live.
+- A second-device facilitator view.
+- Continuing a session from a replay that diverges (for example, in another browser), with the figures marked as differing from week k. Package 10 refuses such a Resume instead.
+- Reopening a week after an inject has followed the commit. Package 10 forbids it.

@@ -4227,11 +4227,11 @@ async function p9Main(browser) {
   }
 }
 
-// ---- Package 10 (SPEC §5.10): exercise mode, U10-1 to U10-13 (plan §4.3): the entry and the planner, turns, decisions,
+// ---- Package 10 (SPEC §5.10): exercise mode, U10-1 to U10-13 (plan section 4.3): the entry and the planner, turns, decisions,
 // injects, the ministry's count and requests, the guards and the engine-write audit, the leak scan and the visibility
 // rule's parity, the reveal and the report, Copy and Save, persistence, layout and access, non-interference, strings. Each U10 is one check, in a browser context of its own (the saved exercise, zed.exercise, and
 // zed.fog never reach another page); its pages' console and page errors fail it, and they add no reportLog checks.
-// The plans: the planner's case (plan §1.3), a Lurker from India, seed 3, with the United Arab Emirates as the home and
+// The plans: the planner's case (plan section 1.3), a Lurker from India, seed 3, with the United Arab Emirates as the home and
 // week 1 on day 98, while its government covers up; and a Sprinter from Brazil, seed 1, whose government is officially
 // No data on day 72 (from the frozen engine). Most checks start an exercise through ZedDebug.exercise.start (newPlan, then
 // ZExercise.begin: the same path as "Start this plan"); U10-1 and U10-12 go through the planner's own controls.
@@ -4333,7 +4333,7 @@ async function p10TurnChecks(ctx) {
   try {
     await r.evaluate(() => window.ZedDebug.pause());
     // the briefing closed by Esc before week 1 (fix round 6): Play is disabled with its reason in #transport-status, and
-    // Space and a press on Play say it in #ex-status as well (plan §3.4, §3.17)
+    // Space and a press on Play say it in #ex-status as well (plan sections 3.4, 3.17)
     await p10Start(r, P10_UAE, null, false);
     await r.keyboard.press('Escape');
     const say = () => r.evaluate(() => new Promise((ok) => setTimeout(() => ok(['transport-status', 'ex-status'].map((id) => document.getElementById(id).textContent).join(' | ')), 200)));
@@ -4488,7 +4488,7 @@ async function p10DecisionChecks(ctx) {
     bad.length === 0, bad.slice(0, 4).join('; ') || note);
 }
 
-// U10-6: the guards (plan §3.14). R, N, S, F, "." and #btn-setup during an exercise, the URL hash, #odds, no ghost line,
+// U10-6: the guards (plan section 3.14). R, N, S, F, "." and #btn-setup during an exercise, the URL hash, #odds, no ghost line,
 // typing in a reason, keys behind #ex-sheet; and the engine-write audit: the live sim's setOverride, setParams,
 // seedOutbreak and step, wrapped for one scripted turn (the panel's orders clicked and pressed, a #response slider moved,
 // R, N and S pressed), log only the record's engine acts and the played days, in order and with their arguments. Fix
@@ -4536,7 +4536,7 @@ async function p10GuardChecks(ctx) {
     if (!sh.open || sh.view !== v0 || sh.guide || !sh.same || sh.focus === 'country-search') bad.push(`keys behind #ex-sheet: ${JSON.stringify(sh)}`);
     await p.keyboard.press('Escape');
     // a plan pasted mid-exercise (fix round 5): the planner, which shows the true course, opens only in phase plan (plan
-    // §3.11): no "Edit this plan", and no other way in; "Start this plan" takes a second press
+    // section 3.11): no "Edit this plan", and no other way in; "Start this plan" takes a second press
     const planText = await p.evaluate(() => { const Z = window.ZExercise, A = Z.adapter(window.ZSim, window.ZOfficial); return Z.encode(Z.newRecord(window.ZedDebug.exercise.recordObj.plan, A, window.ZedDebug.world), A.cadence); });
     await p.click('#ex-open-rec');
     await p.evaluate((x) => { document.getElementById('ex-paste').value = x; }, planText);
@@ -4652,7 +4652,7 @@ async function p10PersistChecks(ctx) {
     });
     const d0 = await shaDesk();
     // a reload with the page scrolled down (to the desk, where a boundary leaves it on tablets and phones) opens at the
-    // top with the offer in view, and says it in #ex-status (plan §3.3; fix round 6): at 1440 px from the exercise, and
+    // top with the offer in view, and says it in #ex-status (plan section 3.3; fix round 6): at 1440 px from the exercise, and
     // at 390 px from the offer with the browser's scroll restoring on (as a page saved by an older build left it)
     const offer = [];
     for (const wd of [1440, 390]) {
@@ -4704,7 +4704,7 @@ async function p10PersistChecks(ctx) {
     }
     await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }]);
     if (ring.length) bad.push(`the banner's focus: ${ring.join('; ')}`);
-    // the banner sits in the page's frame, as the demo banner and the tiles do (plan §3.4; fix round 5)
+    // the banner sits in the page's frame, as the demo banner and the tiles do (plan section 3.4; fix round 5)
     const frame = [];
     for (const wd of [1920, 1440, 1024, 390]) {
       await p.setViewport({ width: wd, height: 900, deviceScaleFactor: 1 });
@@ -5010,7 +5010,7 @@ async function p10NonInterference(browser) {
     bad.length === 0, bad.slice(0, 4).join('; ') || note);
 }
 
-// Step 4 (plan §6): U10-1 (the entry and the planner), U10-4 (injects), U10-5 (the ministry's count, going public, shared
+// Step 4 (plan section 6): U10-1 (the entry and the planner), U10-4 (injects), U10-5 (the ministry's count, going public, shared
 // figures), U10-7 (the leak scan and the visibility rule's parity), U10-8 (the reveal and the report), U10-9 (Copy and
 // Save), U10-11 (layout and access) and U10-13 (strings).
 // The clipboard, replaced: it keeps what is written (window.__clip), or rejects every write.
@@ -5343,7 +5343,7 @@ async function p10MinistryChecks(ctx) {
     await p10Start(p, P10_UAE, { weeks: 3 });
     const own = await p.evaluate(() => {
       const D = window.ZedDebug, s = D.sim, i = D.world.indexOf('784'), f = D.exercise.fmt(), X = window.ZExercise;
-      // the count is the row's figure, at the desk's 20 px (plan §3.16), and its as-of day the note (R-P, fix round 1)
+      // the count is the row's figure, at the desk's 20 px (plan section 3.16), and its as-of day the note (R-P, fix round 1)
       const want = s._knPub[i] >= 0 ? [f.count(Math.round(s._knAct[i])), X.t('bf.ownAsOf', { day: s._knAsOf[i], pub: s._knPub[i] })] : [X.t('bf.ownNone'), ''];
       const sec = document.querySelector('#ex-brief .ex-bf-own'), v = sec ? sec.querySelector('dd .ex-v') : null, n = sec ? sec.querySelector('dd .ex-bf-note') : null;
       return { want: want.join(' / '), got: v ? v.textContent + ' / ' + (n ? n.textContent : '') : null, px: v ? parseFloat(getComputedStyle(v).fontSize) : 0,
@@ -5778,7 +5778,7 @@ async function p10LayoutChecks(ctx) {
           if (r.width && r.height && !el.closest('[hidden]') && r.height < 43.5) small.push(`${el.id || el.textContent.trim().slice(0, 16)} ${Math.round(r.height)}`);
         }
         // the brief's figures (the ministry's own count and the changes included): each a row's value at 20 px (18 on
-        // phones), never inside a label (plan §3.16; R-P, fix round 1)
+        // phones), never inside a label (plan section 3.16; R-P, fix round 1)
         const figs = [...document.querySelectorAll('#ex-brief dl > div')].filter((r) => r.getClientRects().length).flatMap((r) => {
           const v = r.querySelector('.ex-v'), dt = r.querySelector('dt').textContent, px = v ? parseFloat(getComputedStyle(v).fontSize) : 0;
           return (/\d/.test(dt.replace(/\bday \d+/g, '')) ? [dt] : []).concat(v && /\d/.test(v.textContent) && px < (ph ? 18 : 20) ? [`${v.textContent} ${px}px`] : []);
@@ -5854,7 +5854,7 @@ async function p10LayoutChecks(ctx) {
       const s = await p.evaluate(() => ({ sheet: document.documentElement.scrollWidth <= window.innerWidth, open: window.ZedDebug.exercise.state.sheet }));
       if (!m.desk || !s.sheet || s.open !== 'brief' || m.small.length || m.figs.length) bad.push(`${wd}${dark ? ' dark' : ''}: scrollWidth ${m.sw} at ${m.iw}, briefing ${s.sheet}, small ${m.small.slice(0, 3).join(', ')}, figures ${m.figs.slice(0, 3).join(', ')}`);
       // the projector's layout (850–1090 px): every heading on the desk, its Log's weeks included, and on the panel is
-      // 16 px or more (plan §3.16; fix round 2)
+      // 16 px or more (plan section 3.16; fix round 2)
       if (wd === 1024 && !dark) {
         await p.keyboard.press('Escape');
         await p10CommitNone(p);
@@ -6151,11 +6151,11 @@ async function p10LayoutChecks(ctx) {
     if (!noErrors(f)) bad.push('phone: errors' + errNote(f));
     await f.close();
   }
-  // the halt cover by keyboard alone (plan §3.17): the observer fails during a turn; Enter on "Copy the record" copies
+  // the halt cover by keyboard alone (plan section 3.17): the observer fails during a turn; Enter on "Copy the record" copies
   // it, Tab reaches Leave and Space on it leaves (R-F, fix round 1); its two console errors are the expected ones. Fix
   // round 6: the fault comes on the turn's fourth day, after a true arrival that no government has reported (day 102);
   // from the halt on, nothing reaches #live (polite, outside the inert page), the headline or the feed, also after
-  // #live's 5 s spacing (plan §3.14: never a fall back to the truth)
+  // #live's 5 s spacing (plan section 3.14: never a fall back to the truth)
   const h = await p10Open(ctx, 'p10-halt', () => {
     let real;
     window.__failAfter = 1e9;

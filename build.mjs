@@ -259,7 +259,7 @@ export async function build({
   if (!quiet && exercise === null) console.warn('build: warning: src/exercise.js is missing: the page is built without exercise mode (window.ZExercise is undefined)');
 
   // ---- assemble (single pass, so inserted code is never re-scanned) -----------
-  // Package 10 (plan §7.2's size rule): the page's own code (src/exercise.js, src/app.js) and the stylesheet are inlined
+  // Package 10 (plan section 7.2's size rule): the page's own code (src/exercise.js, src/app.js) and the stylesheet are inlined
   // without their comments and their lines' indentation (trimScript, trimCss: the same tokens and line breaks); the
   // engine (src/sim.js) and the observer (src/official.js) stay byte for byte as they are.
   const parts = {
@@ -324,7 +324,7 @@ if (invokedDirectly) {
   });
 }
 
-// ---- package 10: trimming the page's own code and stylesheet (plan §7.2) -----------------------------------------------
+// ---- package 10: trimming the page's own code and stylesheet (plan section 7.2) -----------------------------------------------
 // trimScript(src) → the same JavaScript without its comments, its lines' indentation, blank lines and runs of spaces
 // between tokens. A small scanner: strings, template literals (with their ${…} expressions, nested) and regular
 // expression literals are copied unchanged; a slash starts a regular expression after an operator, an opening bracket

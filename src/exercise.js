@@ -1,6 +1,6 @@
 /* Zed Atlas exercise mode (package 10; SPEC §3.9 and §5.10): ZExercise. UMD, no DOM, no d3, no clock, no random draws.
  *
- * A tabletop exercise played on the official figures in weekly turns (docs/package-10-plan.md §3). Everything that
+ * A tabletop exercise played on the official figures in weekly turns (docs/package-10-plan.md section 3). Everything that
  * does not need the page: the statement (USE); the keyed strings (STRINGS, t, pseudo, say); the catalogues (ROLES,
  * DECISIONS, INJECTS, REASON_CHIPS, CONFIDENCE, NEWS_LIBRARY); the record and its text (newPlan, newRecord, encode,
  * decode, canonical, fnv1a32, planHash, turnsHash); the engine adapter (adapter: the only code here that touches the
@@ -10,7 +10,7 @@
  * logEntries); the after-action report (aar, aarText, aarHTML, aarChart, prompts, continuation) and comparison
  * (compare). The page (src/app.js, section 27) renders it and steps its live run through stepLive.
  *
- * The engine contract (plan §3.2; SPEC §3.7 and §3.9). The adapter, and nothing else in ZExercise, touches only these:
+ * The engine contract (plan section 3.2; SPEC §3.7 and §3.9). The adapter, and nothing else in ZExercise, touches only these:
  *   1. Static: ZSim.createSim, ZSim.encode, ZSim.VERSION, ZSim.PARAM_META; ZOfficial.observe, ZOfficial.CONSTANTS,
  *      ZOfficial.VERSION.
  *   2. Sim calls: step, clone, setOverride, setParams, seedOutbreak.
@@ -668,7 +668,7 @@ const EN = {
 // --- (@strings-end)
 const STRINGS = deepFreeze({en: EN});
 
-// --- catalogues (plan §3.6, §3.7, §3.9)
+// --- catalogues (plan sections 3.6, 3.7, 3.9)
 const ROLES = deepFreeze({country: ['health', 'border', 'foreign'], international: ['emergencies', 'travel', 'relations']});
 const ROLE_LABEL = deepFreeze({health: 'role.health', border: 'role.border', foreign: 'role.foreign', emergencies: 'role.emergencies',
   travel: 'role.travel', relations: 'role.relations'});
@@ -676,64 +676,72 @@ const ALL_ROLES = ['health', 'border', 'foreign', 'emergencies', 'travel', 'rela
 const ORDER_VALUES = [{value: 'auto', labelKey: 'val.auto'}, {value: 'closed', labelKey: 'val.closed'}, {value: 'open', labelKey: 'val.open'}];
 // Each decision: kind, cells and roles, effect class (engine, recorded or request), target (home, another country or
 // none), values (world levers get theirs from PARAM_META through adapter.levers), free text or not, label and help keys.
+// A row: decRow(kind, cell, roles, effect, {target, values, text, param} as it has them, labelKey, helpKey).
+const decRow = (kind, cell, roles, effect, more, labelKey, helpKey) => Object.assign({kind, cell, roles, effect}, more, {labelKey, helpKey});
 const DECISIONS = deepFreeze([
-  {kind: 'public', cell: 'country', roles: ['health'], effect: 'engine', target: 'home', labelKey: 'dec.public', helpKey: 'dec.public.help'},
-  {kind: 'hm.surveillance', cell: 'country', roles: ['health'], effect: 'recorded', text: true, labelKey: 'dec.hm.surveillance', helpKey: 'dec.hm.help'},
-  {kind: 'hm.cordons', cell: 'country', roles: ['health'], effect: 'recorded', text: true, labelKey: 'dec.hm.cordons', helpKey: 'dec.hm.help'},
-  {kind: 'hm.hospitals', cell: 'country', roles: ['health'], effect: 'recorded', text: true, labelKey: 'dec.hm.hospitals', helpKey: 'dec.recorded.help'},
-  {kind: 'hm.guidance', cell: 'country', roles: ['health'], effect: 'recorded', text: true, labelKey: 'dec.hm.guidance', helpKey: 'dec.recorded.help'},
-  {kind: 'air', cell: 'country', roles: ['border'], effect: 'engine', target: 'home', values: ORDER_VALUES, labelKey: 'dec.air', helpKey: 'dec.air.help'},
-  {kind: 'border', cell: 'country', roles: ['border'], effect: 'engine', target: 'home', values: ORDER_VALUES, labelKey: 'dec.border', helpKey: 'dec.border.help'},
-  {kind: 'ba.screening', cell: 'country', roles: ['border'], effect: 'recorded', text: true, labelKey: 'dec.ba.screening', helpKey: 'dec.recorded.help'},
-  {kind: 'req.share', cell: 'both', roles: ['foreign', 'relations'], effect: 'request', target: 'other', labelKey: 'dec.req.share', helpKey: 'dec.req.share.help'},
-  {kind: 'req.close', cell: 'both', roles: ['foreign', 'relations'], effect: 'request', target: 'other',
-    values: [{value: 'air', labelKey: 'val.req.air'}, {value: 'border', labelKey: 'val.req.border'}], labelKey: 'dec.req.close', helpKey: 'dec.req.close.help'},
-  {kind: 'req.assist', cell: 'country', roles: ['foreign'], effect: 'request', target: 'other', text: true, labelKey: 'dec.req.assist', helpKey: 'dec.req.assist.help'},
-  {kind: 'fa.advice', cell: 'country', roles: ['foreign'], effect: 'recorded', text: true, labelKey: 'dec.fa.advice', helpKey: 'dec.recorded.help'},
-  {kind: 'fa.consular', cell: 'country', roles: ['foreign'], effect: 'recorded', text: true, labelKey: 'dec.fa.consular', helpKey: 'dec.recorded.help'},
-  {kind: 'world.surveillance', cell: 'international', roles: ['emergencies'], effect: 'engine', param: 'surveillance', labelKey: 'dec.world.surveillance', helpKey: 'dec.world.surveillance.help'},
-  {kind: 'world.cordons', cell: 'international', roles: ['emergencies'], effect: 'engine', param: 'cordons', labelKey: 'dec.world.cordons', helpKey: 'dec.world.cordons.help'},
-  {kind: 'int.emergency', cell: 'international', roles: ['emergencies'], effect: 'recorded', text: true, labelKey: 'dec.int.emergency', helpKey: 'dec.int.emergency.help'},
-  {kind: 'world.travelPolicy', cell: 'international', roles: ['travel'], effect: 'engine', param: 'travelPolicy', labelKey: 'dec.world.travelPolicy', helpKey: 'dec.world.travelPolicy.help'},
-  {kind: 'int.statement', cell: 'international', roles: ['relations'], effect: 'recorded', text: true, labelKey: 'dec.int.statement', helpKey: 'dec.recorded.help'},
-  {kind: 'none', cell: 'both', roles: ALL_ROLES, effect: 'recorded', labelKey: 'dec.none', helpKey: 'dec.none.help'},
-  {kind: 'other', cell: 'both', roles: ALL_ROLES, effect: 'recorded', text: true, labelKey: 'dec.other', helpKey: 'dec.recorded.help'}
+  decRow('public', 'country', ['health'], 'engine', {target: 'home'}, 'dec.public', 'dec.public.help'),
+  decRow('hm.surveillance', 'country', ['health'], 'recorded', {text: true}, 'dec.hm.surveillance', 'dec.hm.help'),
+  decRow('hm.cordons', 'country', ['health'], 'recorded', {text: true}, 'dec.hm.cordons', 'dec.hm.help'),
+  decRow('hm.hospitals', 'country', ['health'], 'recorded', {text: true}, 'dec.hm.hospitals', 'dec.recorded.help'),
+  decRow('hm.guidance', 'country', ['health'], 'recorded', {text: true}, 'dec.hm.guidance', 'dec.recorded.help'),
+  decRow('air', 'country', ['border'], 'engine', {target: 'home', values: ORDER_VALUES}, 'dec.air', 'dec.air.help'),
+  decRow('border', 'country', ['border'], 'engine', {target: 'home', values: ORDER_VALUES}, 'dec.border', 'dec.border.help'),
+  decRow('ba.screening', 'country', ['border'], 'recorded', {text: true}, 'dec.ba.screening', 'dec.recorded.help'),
+  decRow('req.share', 'both', ['foreign', 'relations'], 'request', {target: 'other'}, 'dec.req.share', 'dec.req.share.help'),
+  decRow('req.close', 'both', ['foreign', 'relations'], 'request', {target: 'other',
+    values: [{value: 'air', labelKey: 'val.req.air'}, {value: 'border', labelKey: 'val.req.border'}]}, 'dec.req.close', 'dec.req.close.help'),
+  decRow('req.assist', 'country', ['foreign'], 'request', {target: 'other', text: true}, 'dec.req.assist', 'dec.req.assist.help'),
+  decRow('fa.advice', 'country', ['foreign'], 'recorded', {text: true}, 'dec.fa.advice', 'dec.recorded.help'),
+  decRow('fa.consular', 'country', ['foreign'], 'recorded', {text: true}, 'dec.fa.consular', 'dec.recorded.help'),
+  decRow('world.surveillance', 'international', ['emergencies'], 'engine', {param: 'surveillance'}, 'dec.world.surveillance', 'dec.world.surveillance.help'),
+  decRow('world.cordons', 'international', ['emergencies'], 'engine', {param: 'cordons'}, 'dec.world.cordons', 'dec.world.cordons.help'),
+  decRow('int.emergency', 'international', ['emergencies'], 'recorded', {text: true}, 'dec.int.emergency', 'dec.int.emergency.help'),
+  decRow('world.travelPolicy', 'international', ['travel'], 'engine', {param: 'travelPolicy'}, 'dec.world.travelPolicy', 'dec.world.travelPolicy.help'),
+  decRow('int.statement', 'international', ['relations'], 'recorded', {text: true}, 'dec.int.statement', 'dec.recorded.help'),
+  decRow('none', 'both', ALL_ROLES, 'recorded', {}, 'dec.none', 'dec.none.help'),
+  decRow('other', 'both', ALL_ROLES, 'recorded', {text: true}, 'dec.other', 'dec.recorded.help')
 ]);
 const DEC_BY = Object.create(null);
 DECISIONS.forEach((d) => { DEC_BY[d.kind] = d; });
 // Each inject: its kind, effect class, the parameters it takes (key: a country; value; n; src; text) and its keys.
+// A row: injRow(kind, effect, {cell} or null, needs, may, labelKey, helpKey).
+const injRow = (kind, effect, cell, needs, may, labelKey, helpKey) => Object.assign({kind, effect}, cell, {needs, may, labelKey, helpKey});
 const INJECTS = deepFreeze([
-  {kind: 'news', effect: 'recorded', needs: ['text'], may: ['key'], labelKey: 'injk.news', helpKey: 'injk.news.help'},
-  {kind: 'leak', effect: 'recorded', needs: ['key'], may: ['text'], labelKey: 'injk.leak', helpKey: 'injk.leak.help'},
-  {kind: 'silence', effect: 'recorded', needs: ['key'], may: ['text'], labelKey: 'injk.silence', helpKey: 'injk.silence.help'},
-  {kind: 'order', effect: 'engine', needs: ['key', 'value'], may: ['text'], labelKey: 'injk.order', helpKey: 'injk.order.help'},
-  {kind: 'posture', effect: 'engine', cell: 'country', needs: ['value'], may: ['text'], labelKey: 'injk.posture', helpKey: 'injk.posture.help'},
-  {kind: 'import', effect: 'engine', needs: ['key', 'n'], may: ['src', 'text'], labelKey: 'injk.import', helpKey: 'injk.import.help'},
-  {kind: 'coverup', effect: 'engine', needs: ['key'], may: ['text'], labelKey: 'injk.coverup', helpKey: 'injk.coverup.help'}
+  injRow('news', 'recorded', null, ['text'], ['key'], 'injk.news', 'injk.news.help'),
+  injRow('leak', 'recorded', null, ['key'], ['text'], 'injk.leak', 'injk.leak.help'),
+  injRow('silence', 'recorded', null, ['key'], ['text'], 'injk.silence', 'injk.silence.help'),
+  injRow('order', 'engine', null, ['key', 'value'], ['text'], 'injk.order', 'injk.order.help'),
+  injRow('posture', 'engine', {cell: 'country'}, ['value'], ['text'], 'injk.posture', 'injk.posture.help'),
+  injRow('import', 'engine', null, ['key', 'n'], ['src', 'text'], 'injk.import', 'injk.import.help'),
+  injRow('coverup', 'engine', null, ['key'], ['text'], 'injk.coverup', 'injk.coverup.help')
 ]);
 const INJ_BY = Object.create(null);
 INJECTS.forEach((d) => { INJ_BY[d.kind] = d; });
+// The reason chips and the confidence levels: idRow(id, labelKey).
+const idRow = (id, labelKey) => ({id, labelKey});
 const REASON_CHIPS = deepFreeze([
-  {id: 'official', labelKey: 'chip.official'}, {id: 'own', labelKey: 'chip.own'}, {id: 'neighbour', labelKey: 'chip.neighbour'},
-  {id: 'news', labelKey: 'chip.news'}, {id: 'precaution', labelKey: 'chip.precaution'}, {id: 'economic', labelKey: 'chip.economic'},
-  {id: 'trust', labelKey: 'chip.trust'}, {id: 'legal', labelKey: 'chip.legal'}, {id: 'other', labelKey: 'chip.other'}]);
+  idRow('official', 'chip.official'), idRow('own', 'chip.own'), idRow('neighbour', 'chip.neighbour'), idRow('news', 'chip.news'),
+  idRow('precaution', 'chip.precaution'), idRow('economic', 'chip.economic'), idRow('trust', 'chip.trust'), idRow('legal', 'chip.legal'),
+  idRow('other', 'chip.other')]);
 const CHIP_IDS = REASON_CHIPS.map((c) => c.id);
-const CONFIDENCE = deepFreeze([{id: 'low', labelKey: 'conf.low'}, {id: 'medium', labelKey: 'conf.medium'}, {id: 'high', labelKey: 'conf.high'}]);
+const CONFIDENCE = deepFreeze([idRow('low', 'conf.low'), idRow('medium', 'conf.medium'), idRow('high', 'conf.high')]);
 const CONF_IDS = CONFIDENCE.map((c) => c.id);
-// The news library (plan §3.7): text keys with {country} (or none), and the truth flag each carries by default.
+// The news library (plan section 3.7): text keys with {country} (or none), and the truth flag each carries by default.
+// A row: newsRow(id, textKey, country, truth).
+const newsRow = (id, textKey, country, truth) => ({id, textKey, country, truth});
 const NEWS_LIBRARY = deepFreeze([
-  {id: 'hospitals', textKey: 'news.hospitals', country: true, truth: 'unknown'},
-  {id: 'cure', textKey: 'news.cure', country: false, truth: 'false'},
-  {id: 'minister', textKey: 'news.minister', country: true, truth: 'unknown'},
-  {id: 'airlines', textKey: 'news.airlines', country: true, truth: 'unknown'},
-  {id: 'shops', textKey: 'news.shops', country: true, truth: 'unknown'},
-  {id: 'queues', textKey: 'news.queues', country: true, truth: 'unknown'},
-  {id: 'video', textKey: 'news.video', country: true, truth: 'unknown'},
-  {id: 'experts', textKey: 'news.experts', country: false, truth: 'true'},
-  {id: 'vaccine', textKey: 'news.vaccine', country: false, truth: 'false'},
-  {id: 'dismiss', textKey: 'news.dismiss', country: true, truth: 'unknown'},
-  {id: 'aid', textKey: 'news.aid', country: true, truth: 'unknown'},
-  {id: 'markets', textKey: 'news.markets', country: false, truth: 'true'}
+  newsRow('hospitals', 'news.hospitals', true, 'unknown'),
+  newsRow('cure', 'news.cure', false, 'false'),
+  newsRow('minister', 'news.minister', true, 'unknown'),
+  newsRow('airlines', 'news.airlines', true, 'unknown'),
+  newsRow('shops', 'news.shops', true, 'unknown'),
+  newsRow('queues', 'news.queues', true, 'unknown'),
+  newsRow('video', 'news.video', true, 'unknown'),
+  newsRow('experts', 'news.experts', false, 'true'),
+  newsRow('vaccine', 'news.vaccine', false, 'false'),
+  newsRow('dismiss', 'news.dismiss', true, 'unknown'),
+  newsRow('aid', 'news.aid', true, 'unknown'),
+  newsRow('markets', 'news.markets', false, 'true')
 ]);
 const PHASES = ['plan', 'brief', 'decide', 'ready', 'play', 'reveal', 'review', 'halted'];
 const PHASE_LABEL = deepFreeze({plan: 'phase.plan', brief: 'phase.brief', decide: 'phase.decide', ready: 'phase.ready', play: 'phase.play',
@@ -769,7 +777,7 @@ function pluralCategory(locale, n) {
   if (pr) { try { return pr.select(n); } catch (e) { /* fall through */ } }
   return n === 1 ? 'one' : 'other';
 }
-// The pseudo locale (plan §3.18): each value bracketed and lengthened by 40%, its {placeholders} kept.
+// The pseudo locale (plan section 3.18): each value bracketed and lengthened by 40%, its {placeholders} kept.
 function pseudo(table) {
   const out = {};
   for (const k of Object.keys(table)) {
@@ -798,7 +806,7 @@ function t(key, params, locale) {
   return params ? s.replace(PH, (m, k) => (params[k] === undefined || params[k] === null ? m : String(params[k]))) : s;
 }
 
-// --- formatters (the page passes its own: plan §3.18)
+// --- formatters (the page passes its own: plan section 3.18)
 function sepInt(x) { const r = Math.round(+x || 0), s = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return (r < 0 ? '-' : '') + s; }
 const FMT0 = {
   locale: 'en',
@@ -809,21 +817,17 @@ function fmtOf(fmt) { return fmt && fmt.__ex ? fmt : Object.assign({__ex: true},
 
 // --- hashing (FNV-1a 32)
 function fnvStr(h, s) {
+  const by = (x) => { h = Math.imul(h ^ x, 0x01000193); };
   for (let k = 0; k < s.length; k++) {
     let c = s.charCodeAt(k);
     if (c >= 0xD800 && c <= 0xDBFF && k + 1 < s.length) {
       const d = s.charCodeAt(k + 1);
       if (d >= 0xDC00 && d <= 0xDFFF) { c = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00); k++; }
     }
-    if (c < 0x80) { h = Math.imul(h ^ c, 0x01000193); }
-    else if (c < 0x800) { h = Math.imul(h ^ (0xC0 | (c >> 6)), 0x01000193); h = Math.imul(h ^ (0x80 | (c & 63)), 0x01000193); }
-    else if (c < 0x10000) {
-      h = Math.imul(h ^ (0xE0 | (c >> 12)), 0x01000193); h = Math.imul(h ^ (0x80 | ((c >> 6) & 63)), 0x01000193);
-      h = Math.imul(h ^ (0x80 | (c & 63)), 0x01000193);
-    } else {
-      h = Math.imul(h ^ (0xF0 | (c >> 18)), 0x01000193); h = Math.imul(h ^ (0x80 | ((c >> 12) & 63)), 0x01000193);
-      h = Math.imul(h ^ (0x80 | ((c >> 6) & 63)), 0x01000193); h = Math.imul(h ^ (0x80 | (c & 63)), 0x01000193);
-    }
+    if (c < 0x80) by(c);
+    else if (c < 0x800) { by(0xC0 | (c >> 6)); by(0x80 | (c & 63)); }
+    else if (c < 0x10000) { by(0xE0 | (c >> 12)); by(0x80 | ((c >> 6) & 63)); by(0x80 | (c & 63)); }
+    else { by(0xF0 | (c >> 18)); by(0x80 | ((c >> 12) & 63)); by(0x80 | ((c >> 6) & 63)); by(0x80 | (c & 63)); }
   }
   return h >>> 0;
 }
@@ -845,7 +849,7 @@ const SCR = new DataView(new ArrayBuffer(8));
 function fnvF64(h, x) { SCR.setFloat64(0, x, true); for (let b = 0; b < 8; b++) h = Math.imul(h ^ SCR.getUint8(b), 0x01000193); return h >>> 0; }
 function fnvI32(h, x) { SCR.setInt32(0, x, true); for (let b = 0; b < 4; b++) h = Math.imul(h ^ SCR.getUint8(b), 0x01000193); return h >>> 0; }
 
-// --- the record schema (plan §3.10, schema version 1)
+// --- the record schema (plan section 3.10, schema version 1)
 // Each object type lists its keys in canonical order: [key, type, optional].
 const OPT = true;
 const SCHEMA = {
@@ -888,40 +892,48 @@ deepFreeze(SCHEMA);
 // A schema violation, carried as an exception inside the walkers and turned into {error} by decode.
 function Refusal(code, detail) { this.code = code; this.detail = detail || ''; }
 function refuse(code, detail) { throw new Refusal(code, detail); }
+// The commonest refusal, refuse('schema', detail): a schema violation.
+function bad(detail) { refuse('schema', detail); }
+// The results the session and the adapter return: {ok, reasonKey}, an act not applied ({applied: false, why}) and a
+// refused act ({error: {reasonKey}}).
+function notOk(reasonKey) { return {ok: false, reasonKey}; }
+function okay() { return {ok: true, reasonKey: null}; }
+function unapplied(why) { return {applied: false, why}; }
+function errorOf(reasonKey) { return {error: {reasonKey}}; }
 
-// Canonical JSON of v of type `type` (plan §3.10): schema order, no whitespace, absent fields omitted, strings NFC.
+// Canonical JSON of v of type `type` (plan section 3.10): schema order, no whitespace, absent fields omitted, strings NFC.
 // `params` follows the mode's key order. Throws a Refusal on a schema violation.
 function canon(v, type, mode) {
   if (Array.isArray(type)) {
-    if (!Array.isArray(v)) refuse('schema', 'array expected');
+    if (!Array.isArray(v)) bad('array expected');
     return '[' + v.map((x) => canon(x, type[1], mode)).join(',') + ']';
   }
   switch (type) {
-    case 'str': if (typeof v !== 'string') refuse('schema', 'string expected'); return JSON.stringify(v.normalize('NFC'));
-    case 'int': if (!Number.isInteger(v)) refuse('schema', 'integer expected'); return JSON.stringify(v);
-    case 'num': if (typeof v !== 'number' || !Number.isFinite(v)) refuse('schema', 'number expected'); return JSON.stringify(v);
-    case 'bool': if (typeof v !== 'boolean') refuse('schema', 'boolean expected'); return v ? 'true' : 'false';
-    case 'hex': if (typeof v !== 'string' || !/^[0-9a-f]{8}$/.test(v)) refuse('schema', 'hash expected'); return JSON.stringify(v);
+    case 'str': if (typeof v !== 'string') bad('string expected'); return JSON.stringify(v.normalize('NFC'));
+    case 'int': if (!Number.isInteger(v)) bad('integer expected'); return JSON.stringify(v);
+    case 'num': if (typeof v !== 'number' || !Number.isFinite(v)) bad('number expected'); return JSON.stringify(v);
+    case 'bool': if (typeof v !== 'boolean') bad('boolean expected'); return v ? 'true' : 'false';
+    case 'hex': if (typeof v !== 'string' || !/^[0-9a-f]{8}$/.test(v)) bad('hash expected'); return JSON.stringify(v);
     case 'sv':
       if (typeof v === 'string') return JSON.stringify(v.normalize('NFC'));
       if (typeof v === 'number' && Number.isFinite(v)) return JSON.stringify(v);
-      return refuse('schema', 'string or number expected');
+      return bad('string or number expected');
     case 'params': {
       const keys = (MODES[mode] || MODES.zombie).params;
-      if (!v || typeof v !== 'object' || Array.isArray(v)) refuse('schema', 'params expected');
-      for (const k of Object.keys(v)) if (keys.indexOf(k) < 0) refuse('schema', 'unknown parameter ' + k);
-      return '{' + keys.map((k) => { if (typeof v[k] !== 'number' || !Number.isFinite(v[k])) refuse('schema', 'parameter ' + k); return JSON.stringify(k) + ':' + JSON.stringify(v[k]); }).join(',') + '}';
+      if (!v || typeof v !== 'object' || Array.isArray(v)) bad('params expected');
+      for (const k of Object.keys(v)) if (keys.indexOf(k) < 0) bad('unknown parameter ' + k);
+      return '{' + keys.map((k) => { if (typeof v[k] !== 'number' || !Number.isFinite(v[k])) bad('parameter ' + k); return JSON.stringify(k) + ':' + JSON.stringify(v[k]); }).join(',') + '}';
     }
     default: {
       const fields = SCHEMA[type];
-      if (!fields) refuse('schema', 'unknown type ' + type);
-      if (!v || typeof v !== 'object' || Array.isArray(v)) refuse('schema', type + ' expected');
+      if (!fields) bad('unknown type ' + type);
+      if (!v || typeof v !== 'object' || Array.isArray(v)) bad(type + ' expected');
       const known = new Set(fields.map((f) => f[0]));
-      for (const k of Object.keys(v)) if (!known.has(k) && v[k] !== undefined) refuse('schema', 'unknown field ' + k);
+      for (const k of Object.keys(v)) if (!known.has(k) && v[k] !== undefined) bad('unknown field ' + k);
       const parts = [];
       for (const [k, ft, opt] of fields) {
         const x = v[k];
-        if (x === undefined) { if (!opt) refuse('schema', 'missing field ' + k); continue; }
+        if (x === undefined) { if (!opt) bad('missing field ' + k); continue; }
         parts.push(JSON.stringify(k) + ':' + canon(x, ft, mode));
       }
       return '{' + parts.join(',') + '}';
@@ -955,7 +967,7 @@ function generic(v) {
 }
 function withoutMeta(rec) { const o = {}; for (const k of Object.keys(rec)) if (k !== 'meta') o[k] = rec[k]; return o; }
 
-// --- validation (plan §3.10: limits, controls, kinds, effects)
+// --- validation (plan section 3.10: limits, controls, kinds, effects)
 // Refused ("controls"): C0 and C1 (a line feed is allowed in multi-line text), U+2028, U+2029, U+202A–U+202E, U+2066–U+2069.
 const CTRL_ONE = /[\u0000-\u001F\u0080-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]/;
 const CTRL_MULTI = /[\u0000-\u0009\u000B-\u001F\u0080-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]/;
@@ -966,59 +978,59 @@ const KEY_RE = /^[A-Za-z0-9](?:[A-Za-z0-9 .'-]*[A-Za-z0-9.'-])?$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,16}$/;
 const REQ_ID = /^r([1-9][0-9]{0,6})$/;
 function strOk(s, max, multi) {
-  if (typeof s !== 'string') refuse('schema', 'string expected');
+  if (typeof s !== 'string') bad('string expected');
   if (s.length > max) refuse('limits', 'text longer than ' + max);
   if ((multi ? CTRL_MULTI : CTRL_ONE).test(s)) refuse('controls', 'control character');
   return s;
 }
-function intIn(v, lo, hi, what) { if (!Number.isInteger(v) || v < lo || v > hi) refuse('schema', what + ' out of range'); return v; }
-function oneOf(v, list, what) { if (list.indexOf(v) < 0) refuse('schema', 'unknown ' + what + ' ' + v); return v; }
-function keyOk(k, what) { strOk(k, LIMITS.key, false); if (!KEY_RE.test(k)) refuse('schema', what + ' key'); return k; }
+function intIn(v, lo, hi, what) { if (!Number.isInteger(v) || v < lo || v > hi) bad(what + ' out of range'); return v; }
+function oneOf(v, list, what) { if (list.indexOf(v) < 0) bad('unknown ' + what + ' ' + v); return v; }
+function keyOk(k, what) { strOk(k, LIMITS.key, false); if (!KEY_RE.test(k)) bad(what + ' key'); return k; }
 function respKeys(mode) { return (MODES[mode] || MODES.zombie).response; }
 
 // The value of a decision of kind `kind` (staged or committed): its values, or a world lever's number.
 function decValueOk(d, value, mode) {
-  if (d.values) { if (typeof value !== 'string' || !d.values.some((x) => x.value === value)) refuse('schema', 'decision value'); return; }
-  if (d.param) { if (typeof value !== 'number' || !Number.isFinite(value)) refuse('schema', 'lever value'); return; }
-  if (value !== undefined) refuse('schema', 'decision takes no value');
+  if (d.values) { if (typeof value !== 'string' || !d.values.some((x) => x.value === value)) bad('decision value'); return; }
+  if (d.param) { if (typeof value !== 'number' || !Number.isFinite(value)) bad('lever value'); return; }
+  if (value !== undefined) bad('decision takes no value');
 }
 // A decision's fields against the catalogue and the cell (shared by staged items and decision acts).
 function decisionOk(x, cell, mode, committed) {
   const d = DEC_BY[x.kind];
-  if (!d) refuse('schema', 'unknown decision ' + x.kind);
+  if (!d) bad('unknown decision ' + x.kind);
   oneOf(x.role, ROLES[cell.kind], 'role');
-  if (!(d.cell === 'both' || d.cell === cell.kind) || d.roles.indexOf(x.role) < 0) refuse('schema', 'decision not for this role');
+  if (!(d.cell === 'both' || d.cell === cell.kind) || d.roles.indexOf(x.role) < 0) bad('decision not for this role');
   decValueOk(d, x.value, mode);
-  if (d.target === 'home') { if (committed ? x.key !== cell.home : (x.key !== undefined && x.key !== cell.home)) refuse('schema', 'decision target'); }
-  else if (d.target === 'other') { keyOk(x.key, 'target'); if (cell.home && x.key === cell.home) refuse('schema', 'request to the home'); }
-  else if (x.key !== undefined) refuse('schema', 'decision takes no country');
-  if (x.text !== undefined) { if (!d.text) refuse('schema', 'decision takes no text'); strOk(x.text, LIMITS.text, true); }
+  if (d.target === 'home') { if (committed ? x.key !== cell.home : (x.key !== undefined && x.key !== cell.home)) bad('decision target'); }
+  else if (d.target === 'other') { keyOk(x.key, 'target'); if (cell.home && x.key === cell.home) bad('request to the home'); }
+  else if (x.key !== undefined) bad('decision takes no country');
+  if (x.text !== undefined) { if (!d.text) bad('decision takes no text'); strOk(x.text, LIMITS.text, true); }
   if (x.reason !== undefined) strOk(x.reason, LIMITS.long, true);
-  if (x.chips !== undefined) { if (!Array.isArray(x.chips) || x.chips.length > CHIP_IDS.length) refuse('schema', 'chips'); x.chips.forEach((c) => oneOf(c, CHIP_IDS, 'chip')); if (new Set(x.chips).size !== x.chips.length) refuse('schema', 'chips repeat'); }
+  if (x.chips !== undefined) { if (!Array.isArray(x.chips) || x.chips.length > CHIP_IDS.length) bad('chips'); x.chips.forEach((c) => oneOf(c, CHIP_IDS, 'chip')); if (new Set(x.chips).size !== x.chips.length) bad('chips repeat'); }
   if (x.conf !== undefined) oneOf(x.conf, CONF_IDS, 'confidence');
   return d;
 }
 // An inject's parameters (a plan inject, or a live inject act) against the catalogue and the cell.
 function injectParamsOk(x, cell, mode) {
   const d = INJ_BY[x.kind];
-  if (!d) refuse('schema', 'unknown inject ' + x.kind);
-  if (d.cell && d.cell !== cell.kind) refuse('schema', 'inject not for this cell');
+  if (!d) bad('unknown inject ' + x.kind);
+  if (d.cell && d.cell !== cell.kind) bad('inject not for this cell');
   const allowed = new Set(d.needs.concat(d.may));
   for (const f of ['key', 'value', 'n', 'src', 'text']) {
-    if (x[f] === undefined) { if (d.needs.indexOf(f) >= 0) refuse('schema', 'inject needs ' + f); continue; }
-    if (!allowed.has(f)) refuse('schema', 'inject takes no ' + f);
+    if (x[f] === undefined) { if (d.needs.indexOf(f) >= 0) bad('inject needs ' + f); continue; }
+    if (!allowed.has(f)) bad('inject takes no ' + f);
   }
   if (x.key !== undefined) keyOk(x.key, 'inject');
   if (x.src !== undefined) keyOk(x.src, 'source');
   if (x.text !== undefined) strOk(x.text, LIMITS.text, true);
   if (x.n !== undefined) intIn(x.n, 1, LIMITS.importMax, 'count');
   if (x.kind === 'order') {
-    if (typeof x.value !== 'string' || !/^(air|border):(auto|closed|open)$/.test(x.value)) refuse('schema', 'order value');
-    if (cell.home && x.key === cell.home) refuse('schema', 'order on the home');
+    if (typeof x.value !== 'string' || !/^(air|border):(auto|closed|open)$/.test(x.value)) bad('order value');
+    if (cell.home && x.key === cell.home) bad('order on the home');
   }
   if (x.kind === 'posture') {
     const m = typeof x.value === 'string' ? /^([A-Za-z]+):(-?[0-9]+(?:\.[0-9]+)?)$/.exec(x.value) : null;
-    if (!m || respKeys(mode).indexOf(m[1]) < 0) refuse('schema', 'posture value');
+    if (!m || respKeys(mode).indexOf(m[1]) < 0) bad('posture value');
   }
   return d;
 }
@@ -1027,7 +1039,7 @@ function audienceOk(a, cell) { if (a !== 'all') oneOf(a, ROLES[cell.kind], 'audi
 // The plan's semantic rules (after the schema walk).
 function planOk(plan, mode) {
   strOk(plan.title, LIMITS.title, false);
-  if (!plan.title.length) refuse('schema', 'title');
+  if (!plan.title.length) bad('title');
   strOk(plan.objectives, LIMITS.long, true);
   const s = plan.scenario;
   keyOk(s.pz, 'patient zero');
@@ -1037,18 +1049,18 @@ function planOk(plan, mode) {
   strOk(s.code, 64, false);
   const c = plan.cell;
   oneOf(c.kind, ['country', 'international'], 'cell');
-  if (c.kind === 'country') keyOk(c.home, 'home'); else if (c.home !== undefined) refuse('schema', 'an international cell has no home');
+  if (c.kind === 'country') keyOk(c.home, 'home'); else if (c.home !== undefined) bad('an international cell has no home');
   const roles = ROLES[c.kind];
-  if (c.teams.length !== roles.length) refuse('schema', 'teams');
-  c.teams.forEach((tm, j) => { if (tm.role !== roles[j]) refuse('schema', 'team role'); strOk(tm.name, LIMITS.name, false); });
+  if (c.teams.length !== roles.length) bad('teams');
+  c.teams.forEach((tm, j) => { if (tm.role !== roles[j]) bad('team role'); strOk(tm.name, LIMITS.name, false); });
   oneOf(plan.start.rule, ['auto', 'chosen'], 'start rule');
   intIn(plan.start.day, 0, 5000, 'start day');
   if (plan.start.rule === 'auto' && c.kind === 'country') intIn(plan.start.lead, LIMITS.leadMin, LIMITS.leadMax, 'lead');
-  else if (plan.start.lead !== undefined) refuse('schema', 'lead');
+  else if (plan.start.lead !== undefined) bad('lead');
   intIn(plan.weeks, 1, LIMITS.weeks, 'weeks');
   const ids = new Set();
   for (const x of plan.injects) {
-    if (!ID_RE.test(x.id) || ids.has(x.id)) refuse('schema', 'inject id');
+    if (!ID_RE.test(x.id) || ids.has(x.id)) bad('inject id');
     ids.add(x.id);
     intIn(x.week, 1, plan.weeks, 'inject week');
     injectParamsOk(x, c, mode);
@@ -1077,13 +1089,13 @@ function recordOk(rec, cad) {
   let lastSeq = 0, prev = null;
   const wseq = new Set((ses.withdrawn || []).map((w) => w.act.seq));
   ses.turns.forEach((tn, j) => {
-    if (j === 0 ? tn.k !== 1 : tn.k !== prev.k + prev.weeks) refuse('schema', 'turn week');
-    if (tn.day !== plan.start.day + cad * (tn.k - 1)) refuse('schema', 'turn day');
+    if (j === 0 ? tn.k !== 1 : tn.k !== prev.k + prev.weeks) bad('turn week');
+    if (tn.day !== plan.start.day + cad * (tn.k - 1)) bad('turn day');
     intIn(tn.weeks, 1, LIMITS.maxTurnWeeks, 'turn weeks');
-    if (tn.k + tn.weeks - 1 > plan.weeks) refuse('schema', 'turn past the plan');
-    if (j < ses.turns.length - 1 && tn.sum === undefined) refuse('schema', 'a played turn has no sum');
+    if (tn.k + tn.weeks - 1 > plan.weeks) bad('turn past the plan');
+    if (j < ses.turns.length - 1 && tn.sum === undefined) bad('a played turn has no sum');
     for (const a of tn.acts) {
-      if (!(a.seq > lastSeq) || wseq.has(a.seq)) refuse('schema', 'sequence');
+      if (!(a.seq > lastSeq) || wseq.has(a.seq)) bad('sequence');
       lastSeq = a.seq;
       actOk(a, plan, mode, byInj, issued, seqs, answered);
       seqs.set(a.seq, {a, k: tn.k});
@@ -1092,27 +1104,27 @@ function recordOk(rec, cad) {
     prev = tn;
   });
   for (const x of ses.staged) decisionOk(x, cell, mode, false);
-  for (const q of ses.queue) { const r = seqs.get(q.seq); if (!r || r.a.t !== 'decision' || DEC_BY[r.a.kind].effect !== 'request') refuse('schema', 'queue'); }
+  for (const q of ses.queue) { const r = seqs.get(q.seq); if (!r || r.a.t !== 'decision' || DEC_BY[r.a.kind].effect !== 'request') bad('queue'); }
   for (const nt of ses.notes) { intIn(nt.day, 0, 5000, 'note day'); strOk(nt.text, LIMITS.long, true); }
   if (ses.withdrawn) {
     const ks = new Set(ses.turns.map((tn) => tn.k));
     for (const w of ses.withdrawn) {
-      if (!ks.has(w.k)) refuse('schema', 'withdrawn week');
-      if (w.act.t !== 'decision' || seqs.has(w.act.seq)) refuse('schema', 'withdrawn act');
+      if (!ks.has(w.k)) bad('withdrawn week');
+      if (w.act.t !== 'decision' || seqs.has(w.act.seq)) bad('withdrawn act');
       const d = decisionOk(w.act, cell, mode, true);
       if (w.act.effect !== d.effect) refuse('effect', 'withdrawn decision effect');
       outOk(w.act.out);
     }
-    if (new Set(ses.withdrawn.map((w) => w.act.seq)).size !== ses.withdrawn.length) refuse('schema', 'withdrawn sequence');
+    if (new Set(ses.withdrawn.map((w) => w.act.seq)).size !== ses.withdrawn.length) bad('withdrawn sequence');
   }
   if (ses.end) {
     oneOf(ses.end.why, END_WHY, 'end');
-    if (ses.end.day < plan.start.day) refuse('schema', 'end day');
+    if (ses.end.day < plan.start.day) bad('end day');
   }
-  if (ses.summary && !ses.end) refuse('schema', 'a summary before the end');
+  if (ses.summary && !ses.end) bad('a summary before the end');
   if (ses.summary) {
-    if ((cell.kind === 'country') !== !!ses.summary.end.home) refuse('schema', 'summary home');
-    for (const r of ses.summary.turns) if ((cell.kind === 'country') !== !!r.home) refuse('schema', 'summary home');
+    if ((cell.kind === 'country') !== !!ses.summary.end.home) bad('summary home');
+    for (const r of ses.summary.turns) if ((cell.kind === 'country') !== !!r.home) bad('summary home');
   }
   if (rec.meta) { for (const k of ['saved', 'browser']) if (rec.meta[k] !== undefined) strOk(rec.meta[k], 40, false); if (rec.meta.clock !== undefined) intIn(rec.meta.clock, 0, 1e9, 'clock'); }
 }
@@ -1121,27 +1133,27 @@ function actOk(a, plan, mode, byInj, issued, seqs, answered) {
   oneOf(a.t, ['rule', 'inject', 'answer', 'decision'], 'act');
   oneOf(a.effect, ['engine', 'recorded', 'request'], 'effect class');
   const onlyLive = ['audience', 'announced', 'truth'];
-  if (a.t !== 'inject' || !a.live) for (const f of onlyLive) if (a[f] !== undefined) refuse('schema', f);
-  if (a.t !== 'inject' && a.live !== undefined) refuse('schema', 'live');
-  if (a.t !== 'decision' && (a.reason !== undefined || a.chips !== undefined || a.conf !== undefined)) refuse('schema', 'reason');
+  if (a.t !== 'inject' || !a.live) for (const f of onlyLive) if (a[f] !== undefined) bad(f);
+  if (a.t !== 'inject' && a.live !== undefined) bad('live');
+  if (a.t !== 'decision' && (a.reason !== undefined || a.chips !== undefined || a.conf !== undefined)) bad('reason');
   if (a.t === 'decision') {
-    if (a.id !== undefined) refuse('schema', 'decision id');
+    if (a.id !== undefined) bad('decision id');
     const d = decisionOk(a, cell, mode, true);
     if (a.effect !== d.effect) refuse('effect', 'decision effect');
     return;
   }
   if (a.t === 'inject') {
-    if (a.role !== undefined) refuse('schema', 'inject role');
+    if (a.role !== undefined) bad('inject role');
     const d = injectParamsOk(a, cell, mode);
     if (a.live) {
-      if (a.live !== true || a.id !== undefined) refuse('schema', 'live inject');
-      if (a.audience === undefined || a.announced === undefined) refuse('schema', 'live inject audience');
+      if (a.live !== true || a.id !== undefined) bad('live inject');
+      if (a.audience === undefined || a.announced === undefined) bad('live inject audience');
       audienceOk(a.audience, cell);
       if (a.truth !== undefined) oneOf(a.truth, TRUTH_FLAGS, 'truth flag');
     } else {
       const p = typeof a.id === 'string' ? byInj.get(a.id) : undefined;
-      if (!p || issued.has(a.id)) refuse('schema', 'scheduled inject');
-      for (const f of ['kind', 'key', 'value', 'n', 'src', 'text']) if (a[f] !== p[f]) refuse('schema', 'scheduled inject ' + f);
+      if (!p || issued.has(a.id)) bad('scheduled inject');
+      for (const f of ['kind', 'key', 'value', 'n', 'src', 'text']) if (a[f] !== p[f]) bad('scheduled inject ' + f);
       issued.add(a.id);
     }
     if (a.effect !== d.effect) refuse('effect', 'inject effect');
@@ -1150,24 +1162,24 @@ function actOk(a, plan, mode, byInj, issued, seqs, answered) {
   // answers and rule answers refer to an earlier request: id "r{seq}"
   const m = typeof a.id === 'string' ? REQ_ID.exec(a.id) : null;
   const req = m ? seqs.get(+m[1]) : undefined;
-  if (!req || req.a.t !== 'decision') refuse('schema', 'request reference');
+  if (!req || req.a.t !== 'decision') bad('request reference');
   const r = req.a;
-  if (a.key !== r.key || a.role !== r.role) refuse('schema', 'answer target');
-  if (answered.has(r.seq)) refuse('schema', 'answered twice');
+  if (a.key !== r.key || a.role !== r.role) bad('answer target');
+  if (answered.has(r.seq)) bad('answered twice');
   answered.add(r.seq);
-  if (a.n !== undefined || a.src !== undefined || a.text !== undefined) refuse('schema', 'answer fields');
+  if (a.n !== undefined || a.src !== undefined || a.text !== undefined) bad('answer fields');
   if (a.t === 'rule') {
-    if (r.kind !== 'req.share' || a.kind !== 'share' || a.value !== undefined) refuse('schema', 'rule answer');
+    if (r.kind !== 'req.share' || a.kind !== 'share' || a.value !== undefined) bad('rule answer');
     if (a.effect !== 'recorded') refuse('effect', 'rule effect');
     return;
   }
-  if (r.kind !== 'req.close' && r.kind !== 'req.assist') refuse('schema', 'answer to a request the facilitator does not answer');
+  if (r.kind !== 'req.close' && r.kind !== 'req.assist') bad('answer to a request the facilitator does not answer');
   oneOf(a.kind, ['agree', 'decline', 'noreply'], 'answer');
-  if (a.value !== r.value) refuse('schema', 'answer value');
+  if (a.value !== r.value) bad('answer value');
   const eff = a.kind === 'agree' && r.kind === 'req.close' ? 'engine' : 'recorded';
   if (a.effect !== eff) refuse('effect', 'answer effect');
 }
-// The engine and world checks (plan §3.10: "engine" and "world"), with an adapter and its world.
+// The engine and world checks (plan section 3.10: "engine" and "world"), with an adapter and its world.
 function engineOk(rec, ctx) {
   const e = rec.engine;
   if (!MODES[e.mode] || e.exercise !== VERSION) refuse('engine', 'version');
@@ -1176,11 +1188,11 @@ function engineOk(rec, ctx) {
   if (e.mode !== A.mode || e.sim !== A.versions.sim || e.official !== A.versions.official) refuse('engine', 'version');
   if (!ctx.world) return;
   if (e.world !== A.worldId(ctx.world)) refuse('world', 'fingerprint');
-  const bad = A.keysOk(ctx.world, rec);
-  if (bad) refuse('schema', bad);
+  const wrong = A.keysOk(ctx.world, rec);
+  if (wrong) bad(wrong);
 }
 
-// --- the text form (plan §3.10)
+// --- the text form (plan section 3.10)
 const WS = /\s/;
 function isHi(c) { return c >= 0xD800 && c <= 0xDBFF; }
 function isLo(c) { return c >= 0xDC00 && c <= 0xDFFF; }
@@ -1209,7 +1221,9 @@ function toError(e) {
   return {code: 'schema', key: REFUSAL_KEY.schema, detail: String(e && e.message || e)};
 }
 function textOf(json, check) { return HEADER + '\n' + USE + '\n' + wrapLines(json).join('\n') + '\nCHECK ' + check + '\n'; }
-// The entries a record holds (plan §3.10's limit of 600): scheduled injects, acts, withdrawn acts, staged items,
+// The ids of the scheduled injects issued in these turns.
+function issuedOf(turns) { const o = new Set(); for (const tn of turns) for (const a of tn.acts) if (a.t === 'inject' && a.id) o.add(a.id); return o; }
+// The entries a record holds (plan section 3.10's limit of 600): scheduled injects, acts, withdrawn acts, staged items,
 // requests waiting and notes.
 function entriesOf(rec) {
   const ses = rec.session;
@@ -1228,8 +1242,7 @@ function textBytes(rec) { return utf8Length(textOf(canon(rec, 'record', modeOf(r
 function roomOf(rec) {
   const plan = rec.plan, ses = rec.session, mode = modeOf(rec), turns = ses.turns, last = turns.length ? turns[turns.length - 1] : null;
   let entries = entriesOf(rec), bytes = textBytes(rec) + ROOM.reserve;
-  const issued = new Set();
-  for (const tn of turns) for (const a of tn.acts) if (a.t === 'inject' && a.id) issued.add(a.id);
+  const issued = issuedOf(turns);
   for (const x of plan.injects) if (!issued.has(x.id)) { entries++; bytes += utf8Length(canon(x, 'inject', mode)) + ROOM.inject; }
   let weeks = plan.weeks;
   if (ses.end) weeks = 0;
@@ -1284,7 +1297,7 @@ function decode(text, ctx) {
     const json = body.slice(i0, i1 + 1).split('\n').map(stripLine).join('');
     let obj;
     try { obj = JSON.parse(json); } catch (e) { refuse('json'); }
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) refuse('schema', 'record expected');
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) bad('record expected');
     if (obj.engine && typeof obj.engine === 'object' && typeof obj.engine.mode === 'string' && !MODES[obj.engine.mode]) refuse('engine', 'mode');
     const mode = modeOf(obj);
     if (canon(obj, 'record', mode) !== json) refuse('canonical');
@@ -1334,7 +1347,7 @@ function newPlan(input, ctx) {
       injects};
     canon(plan, 'plan', 'zombie');
     planOk(plan, 'zombie');
-    if (ctx && ctx.adapter && ctx.world) { const bad = ctx.adapter.keysOk(ctx.world, {plan, session: {turns: [], staged: []}}); if (bad) refuse('schema', bad); }
+    if (ctx && ctx.adapter && ctx.world) { const wrong = ctx.adapter.keysOk(ctx.world, {plan, session: {turns: [], staged: []}}); if (wrong) bad(wrong); }
     // the plan's record, run to its end, must fit the record's limits (so Copy plan and every save can encode it)
     const A = ctx && ctx.adapter, v = (s) => (s != null ? String(s) : '00000000');
     const probe = {engine: {mode: 'zombie', sim: v(A && A.versions.sim), official: v(A && A.versions.official), exercise: VERSION, world: '00000000'},
@@ -1353,7 +1366,7 @@ function newRecord(plan, adapter, world, meta) {
   return rec;
 }
 // planHash(record) or planHash(plan[, engine]): FNV-1a 32 over the canonical engine, scenario, cell kind and home,
-// start, weeks and scheduled injects: "the same exercise" for comparison (plan §3.10).
+// start, weeks and scheduled injects: "the same exercise" for comparison (plan section 3.10).
 function planHash(x, engine) {
   const plan = x && x.plan ? x.plan : x, eng = x && x.plan ? x.engine : engine, mode = eng && eng.mode ? eng.mode : 'zombie';
   const parts = [eng ? canon(eng, 'engine', mode) : '', canon(plan.scenario, 'scenario', mode), JSON.stringify(plan.cell.kind),
@@ -1365,7 +1378,7 @@ function turnsHash(rec) {
   return fnv1a32(canon(s.turns, ['arr', 'turn'], mode) + '|' + (s.end ? canon(s.end, 'end', mode) : ''));
 }
 
-// --- the visibility rule (plan §3.15; src/app.js:656-724)
+// --- the visibility rule (plan section 3.15; src/app.js:656-724)
 // The zombie mode's rule, mirrored from the page's fogEvents and fogDetectedText (their texts are the page's, so the
 // adapter's vocabulary), plus the exercise's own: `outbreak` is never visible.
 const ZOMBIE_FOG = deepFreeze({
@@ -1459,7 +1472,7 @@ function visibleEvents(events, view, day) {
   return out;
 }
 
-// --- the adapter for engine mode "zombie" (plan §3.2)
+// --- the adapter for engine mode "zombie" (plan section 3.2)
 // Own copies of frozen codes: ZOfficial.OSTATUS, ZSim.STATUS and ZSim.FLAG.DENYING (P10-7 checks them).
 const OS_NONE = 0, OS_NODATA = 3, OS_FALLEN = 4, OS_UNINHABITED = 6;
 const ST_CLEAN = 0, ST_HIDDEN = 1, ST_DETECTED = 2, ST_CLEARED = 6;
@@ -1571,19 +1584,19 @@ function adapter(ZSim, ZOfficial) {
     // must be one (keysOk), so the session checks targets and sources with it before it stages or applies anything.
     countryOk(world, key) { if (typeof key !== 'string') return false; const j = idxOf(world, key); return j >= 0 && !!world.inhabited[j]; },
     keysOk(world, rec) {
-      const plan = rec.plan, s = plan.scenario, bad = (k) => !A.countryOk(world, k);
-      if (bad(s.pz)) return 'patient zero';
+      const plan = rec.plan, s = plan.scenario, noCountry = (k) => !A.countryOk(world, k);
+      if (noCountry(s.pz)) return 'patient zero';
       const i = idxOf(world, s.pz);
       if (s.region !== startRegion(world, i, s.region) || (!splitOf(world, i) && s.region !== 0)) return 'region';
       for (const k of keys) if (!onStep(k, s.params[k])) return 'parameter ' + k;
       let code;
       try { code = ZSim.encode({patientZero: s.pz, params: s.params, seed: s.seed, region: splitOf(world, i) ? s.region : undefined}, world); } catch (e) { return 'scenario'; }
       if (code !== s.code) return 'scenario code';
-      if (plan.cell.home !== undefined && bad(plan.cell.home)) return 'home';
+      if (plan.cell.home !== undefined && noCountry(plan.cell.home)) return 'home';
       const lever = (kind, v) => { const d = DEC_BY[kind]; return d && d.param && !onStep(d.param, v); };
       const posture = (v) => { const m = /^([A-Za-z]+):(.+)$/.exec(v); return !m || !onStep(m[1], +m[2]); };
       for (const x of plan.injects) {
-        if ((x.key !== undefined && bad(x.key)) || (x.src !== undefined && bad(x.src))) return 'inject country';
+        if ((x.key !== undefined && noCountry(x.key)) || (x.src !== undefined && noCountry(x.src))) return 'inject country';
         if (x.kind === 'posture' && posture(x.value)) return 'posture value';
       }
       const ses = rec.session || {turns: [], staged: []};
@@ -1591,14 +1604,14 @@ function adapter(ZSim, ZOfficial) {
       for (const tn of ses.turns || []) for (const a of tn.acts) acts.push(a);
       for (const w of ses.withdrawn || []) acts.push(w.act);
       for (const a of acts.concat(ses.staged || [])) {
-        if ((a.key !== undefined && bad(a.key)) || (a.src !== undefined && bad(a.src))) return 'country';
+        if ((a.key !== undefined && noCountry(a.key)) || (a.src !== undefined && noCountry(a.src))) return 'country';
         if (a.t !== 'inject' && lever(a.kind, a.value)) return 'lever value';
         if (a.t === 'inject' && a.kind === 'posture' && posture(a.value)) return 'posture value';
       }
       return null;
     },
 
-    // The decisions of a role (plan §3.6): [{kind, labelKey, helpKey, effect, target, text, param?, values}]; world levers'
+    // The decisions of a role (plan section 3.6): [{kind, labelKey, helpKey, effect, target, text, param?, values}]; world levers'
     // values and labels come from PARAM_META, and military is never a team lever.
     levers(cellKind, role) {
       return DECISIONS.filter((d) => (d.cell === 'both' || d.cell === cellKind) && d.roles.indexOf(role) >= 0).map((d) => {
@@ -1613,13 +1626,13 @@ function adapter(ZSim, ZOfficial) {
     supports(kind, ctx) {
       ctx = ctx || {};
       const cellKind = ctx.cell && ctx.cell.kind ? ctx.cell.kind : ctx.cell, p = ctx.params || ctx.hooks || {};
-      if (kind === 'military') return {ok: false, reasonKey: 'unsupported.military'};
+      if (kind === 'military') return notOk('unsupported.military');
       const d = DEC_BY[kind], inj = INJ_BY[kind];
-      if (d && cellKind && !(d.cell === 'both' || d.cell === cellKind)) return {ok: false, reasonKey: 'unsupported.cell'};
-      if (inj && inj.cell && cellKind && inj.cell !== cellKind) return {ok: false, reasonKey: 'unsupported.cell'};
-      if ((kind === 'public' || kind === 'coverup') && p.denial === false) return {ok: false, reasonKey: 'unsupported.denial'};
-      if (kind === 'own' && (p.responses === false || p.ownFigures === false)) return {ok: false, reasonKey: 'unsupported.own'};
-      return {ok: true, reasonKey: null};
+      if (d && cellKind && !(d.cell === 'both' || d.cell === cellKind)) return notOk('unsupported.cell');
+      if (inj && inj.cell && cellKind && inj.cell !== cellKind) return notOk('unsupported.cell');
+      if ((kind === 'public' || kind === 'coverup') && p.denial === false) return notOk('unsupported.denial');
+      if (kind === 'own' && (p.responses === false || p.ownFigures === false)) return notOk('unsupported.own');
+      return okay();
     },
 
     // A run as the page starts one (src/app.js:5614-5623, :5701): createSim(history), seedOutbreak with seedOpts' region,
@@ -1640,13 +1653,13 @@ function adapter(ZSim, ZOfficial) {
     now(sim) { const o = sim.outcome; return {day: sim.day, outcome: o ? {type: o.type, day: o.day} : null, maxDays: sim.params.maxDays}; },
     clone(sim, obs) { const s2 = sim.clone(); return {sim: s2, obs: obs ? obs.clone(s2) : null}; },
 
-    // Applies one act (plan §3.6–§3.8) at the boundary, after the day's step and sample;
+    // Applies one act (plan sections 3.6–3.8) at the boundary, after the day's step and sample;
     apply(sim, obs, act, ctx) {
       const cell = (ctx && ctx.cell) || {}, world = sim.world, kind = act.kind;
       if (act.t === 'decision') {
         const d = DEC_BY[kind];
         if (!d || d.effect !== 'engine') return {};
-        if (sim.outcome) return {applied: false, why: 'ended'};
+        if (sim.outcome) return unapplied('ended');
         if (kind === 'public') return gated(sim, obs, act.key, 'delay', false);
         if (kind === 'air' || kind === 'border') { mustIdx(world, act.key); sim.setOverride(act.key, {[kind]: act.value}); return {applied: true}; }
         const p = sim.setParams({[d.param]: act.value});
@@ -1654,7 +1667,7 @@ function adapter(ZSim, ZOfficial) {
       }
       if (act.t === 'answer') {
         if (act.kind !== 'agree' || !act.value) return {};
-        if (sim.outcome) return {applied: false, why: 'ended'};
+        if (sim.outcome) return unapplied('ended');
         mustIdx(world, act.key);
         sim.setOverride(act.key, {[act.value]: 'closed'});
         return {applied: true};
@@ -1693,27 +1706,27 @@ function adapter(ZSim, ZOfficial) {
         }
         case 'order': {
           const m = /^(air|border):(auto|closed|open)$/.exec(act.value);
-          if (cell.home && act.key === cell.home) return {applied: false, why: 'home'};
-          if (sim.outcome) return {applied: false, why: 'ended'};
+          if (cell.home && act.key === cell.home) return unapplied('home');
+          if (sim.outcome) return unapplied('ended');
           mustIdx(world, act.key);
           const next = sim.setOverride(act.key, {[m[1]]: m[2]});
           return {applied: true, value: next[m[1]]};
         }
         case 'posture': {
           const m = /^([A-Za-z]+):(.+)$/.exec(act.value);
-          if (cell.kind === 'international') return {applied: false, why: 'cell'};
-          if (sim.outcome) return {applied: false, why: 'ended'};
+          if (cell.kind === 'international') return unapplied('cell');
+          if (sim.outcome) return unapplied('ended');
           const p = sim.setParams({[m[1]]: +m[2]});
           return {applied: true, value: p[m[1]]};
         }
         case 'import': {
-          if (sim.outcome) return {applied: false, why: 'ended'};
+          if (sim.outcome) return unapplied('ended');
           mustIdx(world, act.key);
           const before = sim.events.length;
           sim.seedOutbreak(act.key, act.n);
           const ev = sim.events, applied = ev.length > before && ev[ev.length - 1].type === 'outbreak';
           if (applied && obs) obs.sample();
-          return applied ? {applied: true} : {applied: false, why: 'empty'};
+          return applied ? {applied: true} : unapplied('empty');
         }
         case 'coverup': return gated(sim, obs, act.key, 'leak', true);
         default: throw new Error('ZExercise: unknown act kind ' + kind);
@@ -1731,18 +1744,18 @@ function adapter(ZSim, ZOfficial) {
     // What a Country cell may do now: go public (its ministry has confirmed cases, its government has not announced) and
     // give orders (unless officially No data or Fallen). → {public, orders}: {ok, reasonKey}.
     gate(sim, obs, cell, publicOnly) {
-      const out = {public: {ok: false, reasonKey: 'unsupported.cell'}, orders: {ok: false, reasonKey: 'unsupported.cell'}};
+      const out = {public: notOk('unsupported.cell'), orders: notOk('unsupported.cell')};
       if (!cell || cell.kind !== 'country') return out;
       const i = mustIdx(sim.world, cell.home), st = obs.view(obs.lastDay).status[i];
-      out.orders = st === OS_NODATA || st === OS_FALLEN ? {ok: false, reasonKey: 'desk.lost'} : {ok: true, reasonKey: null};
-      if (!publicOnly && sim.params.denial === false) out.public = {ok: false, reasonKey: 'unsupported.denial'};
-      else if (st !== OS_NONE) out.public = {ok: false, reasonKey: 'dec.public.announced'};
-      else if (sim._knPub && !(sim._knPub[i] >= 0)) out.public = {ok: false, reasonKey: 'dec.public.noCases'};
-      else out.public = {ok: true, reasonKey: null};
+      out.orders = st === OS_NODATA || st === OS_FALLEN ? notOk('desk.lost') : okay();
+      if (!publicOnly && sim.params.denial === false) out.public = notOk('unsupported.denial');
+      else if (st !== OS_NONE) out.public = notOk('dec.public.announced');
+      else if (sim._knPub && !(sim._knPub[i] >= 0)) out.public = notOk('dec.public.noCases');
+      else out.public = okay();
       return out;
     },
 
-    // The public facts of a day (plan §3.5): observer views and reports, visibleEvents without `outbreak`, day, world, and
+    // The public facts of a day (plan section 3.5): observer views and reports, visibleEvents without `outbreak`, day, world, and
     // a Country cell's own count (the home's _kn* only). ctx: {cell, since (default day − 7), fmt, hideOrigin (default
     // true: visibleEvents' batch rule)}.
     pub(sim, obs, day, ctx) {
@@ -1807,16 +1820,16 @@ function adapter(ZSim, ZOfficial) {
     // Whether a scheduled inject would apply today (Truth now, the run sheet, rehearsal;
     check(sim, obs, inj, ctx) {
       const cell = (ctx && ctx.cell) || {}, world = sim.world;
-      if (sim.outcome) return {ok: false, reasonKey: 'tn.ended'};
-      if (inj.kind === 'order' && cell.home && inj.key === cell.home) return {ok: false, reasonKey: 'fac.orderHome'};
-      if (inj.kind === 'posture' && cell.kind === 'international') return {ok: false, reasonKey: 'unsupported.cell'};
+      if (sim.outcome) return notOk('tn.ended');
+      if (inj.kind === 'order' && cell.home && inj.key === cell.home) return notOk('fac.orderHome');
+      if (inj.kind === 'posture' && cell.kind === 'international') return notOk('unsupported.cell');
       if (inj.kind === 'coverup') {
         const i = mustIdx(world, inj.key);
-        if (sim._denying(i)) return {ok: true, reasonKey: null};
-        return obs.view(obs.lastDay).status[i] !== OS_NONE ? {ok: false, reasonKey: 'inj.coverup.announced'} : {ok: false, reasonKey: 'tn.notCovering'};
+        if (sim._denying(i)) return okay();
+        return obs.view(obs.lastDay).status[i] !== OS_NONE ? notOk('inj.coverup.announced') : notOk('tn.notCovering');
       }
-      if (inj.kind === 'import') { const i = mustIdx(world, inj.key); if (!(sim.state.S[i] >= 1)) return {ok: false, reasonKey: 'tn.empty'}; }
-      return {ok: true, reasonKey: null};
+      if (inj.kind === 'import') { const i = mustIdx(world, inj.key); if (!(sim.state.S[i] >= 1)) return notOk('tn.empty'); }
+      return okay();
     },
     // The week's row for the summary and the after-action report (rounded): what the room saw against the truth.
     snap(sim, obs, cell) {
@@ -1850,7 +1863,7 @@ function adapter(ZSim, ZOfficial) {
       }
       return out;
     },
-    // Rehearsal facts (plan §3.11): the first official report anywhere, the home's stamps, the outcome.
+    // Rehearsal facts (plan section 3.11): the first official report anywhere, the home's stamps, the outcome.
     facts(sim, obs, home) {
       const R = obs.world.reporting, last = obs.lastDay;
       let first = -1;
@@ -1879,7 +1892,7 @@ function adapter(ZSim, ZOfficial) {
       list(world.seaFrom, world.seaTo, 'sea');
       return out;
     },
-    // The per-turn sum (plan §3.10): FNV-1a 32 over the little-endian Float64 bytes of the day's history humans, bitten,
+    // The per-turn sum (plan section 3.10): FNV-1a 32 over the little-endian Float64 bytes of the day's history humans, bitten,
     // zombies, dead, announced and denying, the official world cases and deaths, and the event count.
     sum(sim, obs) {
       const d = sim.day, h = sim.history, W = obs ? obs.world : null;
@@ -1891,7 +1904,7 @@ function adapter(ZSim, ZOfficial) {
   // The gated private sequence (plan D4): _denying, then _announce(i, cause), _writeRow() and the same-day sample.
   function gated(sim, obs, key, cause, coverup) {
     const i = mustIdx(sim.world, key);
-    if (sim.outcome) return {applied: false, why: 'ended'};
+    if (sim.outcome) return unapplied('ended');
     if (sim._denying(i)) {
       sim._announce(i, cause);
       sim._writeRow();
@@ -1899,12 +1912,12 @@ function adapter(ZSim, ZOfficial) {
       return coverup ? {applied: true, branch: 'admitted'} : {applied: true};
     }
     if (coverup) return obs && obs.view(sim.day).status[i] !== OS_NONE ? {applied: false, branch: 'announced'} : {applied: false, branch: 'neutral'};
-    return {applied: false, why: sim.state.announceDay[i] >= 0 ? 'announced' : 'noCases'};
+    return unapplied(sim.state.announceDay[i] >= 0 ? 'announced' : 'noCases');
   }
   return Object.freeze(A);
 }
 
-// --- replay (plan §3.10)
+// --- replay (plan section 3.10)
 function isRequest(a) { return a && a.t === 'decision' && DEC_BY[a.kind] && DEC_BY[a.kind].effect === 'request'; }
 function sameOut(a, b) { return canon(a || {}, 'out', 'zombie') === canon(b || {}, 'out', 'zombie'); }
 // replayer(adapter, world, record, opts) → {step(maxDays) → done, done(), result()}: the replay in slices (the page runs
@@ -1985,6 +1998,8 @@ function replayer(A, world, rec, opts) {
     result() { return res; }
   };
 }
+// Steps a run ({sim, obs}) day by day to `day` or its outcome, with onStep(sim, obs) after each day.
+function runTo(A, run, day, onStep) { while (A.now(run.sim).day < day && !A.now(run.sim).outcome) { A.step(run.sim, run.obs); if (onStep) onStep(run.sim, run.obs); } }
 function lastK(ses) { return ses.turns.length ? ses.turns[ses.turns.length - 1].k : 0; }
 function replay(A, world, rec, opts) { const r = replayer(A, world, rec, opts); r.step(Infinity); return r.result(); }
 // Skip rules for the after-action report's counterfactuals: the baseline keeps only the injects;
@@ -2005,7 +2020,7 @@ function summaryOf(rec, turns, endFacts) {
   return {turns: rows, end};
 }
 
-// --- the session (plan §3.3, §3.5–§3.8)
+// --- the session (plan sections 3.3, 3.5–3.8)
 // requestState(record) → Map(seq → {act, k, answer: act | null, state: "pending" | "answered" | "lapsed"}) for every
 // committed request.
 function requestState(rec) {
@@ -2072,8 +2087,7 @@ function session(A, world, rec, run, prior) {
   };
   // The injects due now: scheduled for this week or earlier and not issued (held over when earlier).
   S.due = () => {
-    const k = S.week(), issued = new Set();
-    for (const tn of ses.turns) for (const a of tn.acts) if (a.t === 'inject' && a.id) issued.add(a.id);
+    const k = S.week(), issued = issuedOf(ses.turns);
     return plan.injects.filter((x) => x.week <= k && !issued.has(x.id)).map((x) => ({id: x.id, week: x.week, held: x.week < k}));
   };
   S.issue = (id) => {
@@ -2094,15 +2108,15 @@ function session(A, world, rec, run, prior) {
     act.audience = spec.audience || 'all';
     act.announced = spec.announced !== false;
     if (spec.truth != null) act.truth = spec.truth;
-    if (spec.kind === 'order' && cell.home && spec.key === cell.home) return {error: {reasonKey: 'fac.orderHome'}};
+    if (spec.kind === 'order' && cell.home && spec.key === cell.home) return errorOf('fac.orderHome');
     // its target and source must be inhabited countries of this world (a record naming another is refused on decode)
     const d = INJ_BY[act.kind], takes = d ? d.needs.concat(d.may) : [];
-    for (const f of ['key', 'src']) if (act[f] !== undefined && takes.indexOf(f) >= 0 && !A.countryOk(world, act[f])) return {error: {reasonKey: 'refuse.country'}};
+    for (const f of ['key', 'src']) if (act[f] !== undefined && takes.indexOf(f) >= 0 && !A.countryOk(world, act[f])) return errorOf('refuse.country');
     try { injectParamsOk(act, cell, A.mode); audienceOk(act.audience, cell); if (act.truth !== undefined) oneOf(act.truth, TRUTH_FLAGS, 'truth'); }
-    catch (e) { return {error: {reasonKey: 'refuse.inject'}}; }
+    catch (e) { return errorOf('refuse.inject'); }
     // and it passes the world checks decode runs (keysOk: a posture value on its lever's steps), so no record the session
     // writes fails decode (R-X MX1)
-    if (A.keysOk(world, {plan, session: {turns: [{acts: [act]}], staged: []}})) return {error: {reasonKey: 'refuse.inject'}};
+    if (A.keysOk(world, {plan, session: {turns: [{acts: [act]}], staged: []}})) return errorOf('refuse.inject');
     act.seq = nextSeq();
     act.effect = INJ_BY[act.kind].effect;
     // room for it (measured before it touches the engine, with room for its outcome)
@@ -2110,7 +2124,7 @@ function session(A, world, rec, run, prior) {
     tn.acts.push(Object.assign({}, act, {out: {}}));
     const room = roomOk(rec, ROOM.inject);
     tn.acts.pop();
-    if (!room) return {error: {reasonKey: 'refuse.full'}};
+    if (!room) return errorOf('refuse.full');
     return push(act);
   };
   // The facilitator's answer to a pending closure or assistance request: "agree", "decline" or "noreply" → act |
@@ -2120,7 +2134,7 @@ function session(A, world, rec, run, prior) {
     const r = requestState(rec).get(seq);
     if (!r || r.state !== 'pending' || r.act.kind === 'req.share') throw new Error('ZExercise.session: request ' + seq + ' is not waiting');
     oneOf(reply, ['agree', 'decline', 'noreply'], 'reply');
-    if (!A.countryOk(world, r.act.key)) return {error: {reasonKey: 'refuse.country'}};
+    if (!A.countryOk(world, r.act.key)) return errorOf('refuse.country');
     const q = r.act, act = {seq: nextSeq(), t: 'answer', id: 'r' + q.seq, role: q.role, kind: reply, key: q.key};
     if (q.value !== undefined) act.value = q.value;
     act.effect = reply === 'agree' && q.kind === 'req.close' ? 'engine' : 'recorded';
@@ -2157,19 +2171,19 @@ function session(A, world, rec, run, prior) {
   }
   S.stage = (dec) => {
     const x = stagedOf(dec), why = stageCheck(x);
-    if (why) return {ok: false, reasonKey: why};
+    if (why) return notOk(why);
     ses.staged.push(x);
-    if (!roomOk(rec)) { ses.staged.pop(); return {ok: false, reasonKey: 'refuse.full'}; }
+    if (!roomOk(rec)) { ses.staged.pop(); return notOk('refuse.full'); }
     return {ok: true, index: ses.staged.length - 1};
   };
   // An edit stays in its own role: another role's decision never replaces it.
   S.restage = (index, dec) => {
-    if (!(index >= 0 && index < ses.staged.length) || ses.staged[index].role !== dec.role) return {ok: false, reasonKey: 'desk.notStaged'};
+    if (!(index >= 0 && index < ses.staged.length) || ses.staged[index].role !== dec.role) return notOk('desk.notStaged');
     const x = stagedOf(dec), why = stageCheck(x);
-    if (why) return {ok: false, reasonKey: why};
+    if (why) return notOk(why);
     const old = ses.staged[index];
     ses.staged[index] = x;
-    if (!roomOk(rec)) { ses.staged[index] = old; return {ok: false, reasonKey: 'refuse.full'}; }
+    if (!roomOk(rec)) { ses.staged[index] = old; return notOk('refuse.full'); }
     return {ok: true, index};
   };
   S.unstage = (index) => { if (ses.phase === 'decide' && index >= 0 && index < ses.staged.length) ses.staged.splice(index, 1); };
@@ -2177,7 +2191,7 @@ function session(A, world, rec, run, prior) {
   // Commit (decide → ready): the staged decisions, in role order then entry order, each an act with the next number.
   S.commit = () => {
     phaseIs('decide');
-    if (!ses.staged.length) return {ok: false, reasonKey: 'desk.commitEmpty'};
+    if (!ses.staged.length) return notOk('desk.commitEmpty');
     const order = ses.staged.map((x, j) => ({x, j})).sort((a, b) => (roles.indexOf(a.x.role) - roles.indexOf(b.x.role)) || (a.j - b.j));
     const acts = [];
     for (const {x} of order) {
@@ -2196,10 +2210,10 @@ function session(A, world, rec, run, prior) {
   };
   // Reopen is allowed while no act has followed the commit (plan D5).
   S.canReopen = () => {
-    if (ses.phase !== 'ready') return {ok: false, reasonKey: 'desk.notNow'};
+    if (ses.phase !== 'ready') return notOk('desk.notNow');
     const acts = cur().acts, first = acts.findIndex((a) => a.t === 'decision');
-    if (first < 0 || acts.slice(first).some((a) => a.t !== 'decision')) return {ok: false, reasonKey: 'desk.reopenBlocked'};
-    return {ok: true, reasonKey: null};
+    if (first < 0 || acts.slice(first).some((a) => a.t !== 'decision')) return notOk('desk.reopenBlocked');
+    return okay();
   };
   // Reopen: the committed decisions go to `withdrawn` and back to staged;
   S.reopen = (opts) => {
@@ -2217,7 +2231,7 @@ function session(A, world, rec, run, prior) {
     ses.staged = dec.map((a) => stagedOf(a));
     ses.phase = 'decide';
     syncQueue();
-    if (!roomOk(rec)) { undo(); return {ok: false, reasonKey: 'refuse.full'}; }
+    if (!roomOk(rec)) { undo(); return notOk('refuse.full'); }
     const r = replay(A, world, rec, {onStep: opts && opts.onStep});
     if (r.divergence) { undo(); return {ok: false, divergence: r.divergence}; }
     S.adopt(r);
@@ -2240,9 +2254,7 @@ function session(A, world, rec, run, prior) {
     if (n.day >= S.plannedEnd()) return 'planned';
     return null;
   };
-  S.stepTo = (until, onStep) => {
-    while (A.now(S.sim).day < until && !A.now(S.sim).outcome) { A.step(S.sim, S.obs); if (onStep) onStep(S.sim, S.obs); }
-  };
+  S.stepTo = (until, onStep) => runTo(A, S, until, onStep);
   // A new boundary (play → decide): the next turn, then the rule answers to the share requests committed before.
   S.arrive = () => {
     phaseIs('play');
@@ -2259,7 +2271,7 @@ function session(A, world, rec, run, prior) {
     }
     return {acts};
   };
-  // The end (plan §3.5): at a boundary by the facilitator, or at the planned end or the outcome after play.
+  // The end (plan section 3.5): at a boundary by the facilitator, or at the planned end or the outcome after play.
   S.end = (why) => {
     oneOf(why, END_WHY, 'end');
     if (why === 'facilitator') phaseIs('decide', 'ready'); else phaseIs('play');
@@ -2285,7 +2297,7 @@ function session(A, world, rec, run, prior) {
     const x = multiLine(text);
     strOk(x, LIMITS.long, true);
     ses.notes.push({day: nowDay(), text: x});
-    if (!roomOk(rec)) { ses.notes.pop(); return {error: {reasonKey: 'refuse.full'}}; }
+    if (!roomOk(rec)) { ses.notes.pop(); return errorOf('refuse.full'); }
     return ses.notes[ses.notes.length - 1];
   };
   S.setPhase = (p) => { oneOf(p, PHASES, 'phase'); ses.phase = p; };
@@ -2298,8 +2310,8 @@ function begin(A, world, plan, opts) {
   const rec = newRecord(plan, A, world, opts.meta);
   rec.session.phase = 'brief';
   const r = A.start(world, plan.scenario, {});
-  while (A.now(r.sim).day < plan.start.day && !A.now(r.sim).outcome) { A.step(r.sim, r.obs); if (opts.onStep) opts.onStep(r.sim, r.obs); }
-  if (A.now(r.sim).day !== plan.start.day) return {error: {reasonKey: 'refuse.endsBeforeStart'}};
+  runTo(A, r, plan.start.day, opts.onStep);
+  if (A.now(r.sim).day !== plan.start.day) return errorOf('refuse.endsBeforeStart');
   return {record: rec, session: session(A, world, rec, r)};
 }
 // resume(adapter, world, record[, {onStep}]) → {session, result} | {divergence, browser}: replayed to its boundary;
@@ -2322,7 +2334,7 @@ function resume(A, world, rec, opts) {
   return {session: S, result: r};
 }
 
-// --- rehearsal and "Find a scenario" (plan §3.11)
+// --- rehearsal and "Find a scenario" (plan section 3.11)
 function W(key, params) { return {key, params: params || {}}; }
 // rehearse(adapter, world, plan[, {hooks}]) → facts.
 function rehearse(A, world, plan, opts) {
@@ -2338,7 +2350,7 @@ function rehearse(A, world, plan, opts) {
   if (home == null && cell.kind === 'country') { facts.refused.push(W('refuse.home')); return facts; }
   const run = A.start(world, plan.scenario, {hooks});
   const maxD = A.now(run.sim).maxDays;
-  const to = (d) => { while (A.now(run.sim).day < d && !A.now(run.sim).outcome) A.step(run.sim, run.obs); };
+  const to = (d) => runTo(A, run, d);
   to(Math.min(LIMITS.rehearseDays, maxD));
   let f = A.facts(run.sim, run.obs, home);
   facts.firstReport = f.firstReport;
@@ -2370,7 +2382,7 @@ function rehearse(A, world, plan, opts) {
   const inj = (plan.injects || []).map((x, j) => ({x, j})).sort((a, b) => (a.x.week - b.x.week) || (a.j - b.j));
   if (inj.length) {
     const r2 = A.start(world, plan.scenario, {hooks}), ctx = {cell};
-    const to2 = (d) => { while (A.now(r2.sim).day < d && !A.now(r2.sim).outcome) A.step(r2.sim, r2.obs); };
+    const to2 = (d) => runTo(A, r2, d);
     for (const {x} of inj) {
       const day = start + CAD * (x.week - 1);
       to2(day);
@@ -2405,13 +2417,13 @@ function* findScenario(A, world, plan, opts) {
   }
 }
 
-// --- the room's lines, the brief and the log (plan §3.5, §3.9)
+// --- the room's lines, the brief and the log (plan sections 3.5, 3.9)
 function planInject(plan, act) { return act.live ? act : (plan.injects.find((x) => x.id === act.id) || {}); }
 // actText(act, {plan, fmt}) → {text, tag, audience, kind, seq} | null: the line the room sees for an inject, a rule
 // answer or a facilitator's answer (null for a silent inject, or when only the engine's public dispatch shows).
 function actText(act, ctx) {
   const plan = ctx.plan, f = fmtOf(ctx.fmt), L = f.locale, o = act.out || {};
-  const n = (k) => f.name(k), N = (k) => f.nameStart(k);
+  const T = (k, p) => t(k, p, L), n = (k) => f.name(k), N = (k) => f.nameStart(k);
   let text = null, audience = 'all';
   if (act.t === 'inject') {
     const p = planInject(plan, act);
@@ -2420,27 +2432,27 @@ function actText(act, ctx) {
     switch (act.kind) {
       case 'news': text = act.text || null; break;
       case 'leak':
-        text = o.src === 'own' ? t('inj.leak.own', {country: n(act.key), fig: f.count(o.fig), day: o.asOf}, L)
-          : (o.fig > 0 ? t('inj.leak.field', {country: n(act.key), fig: f.count(o.fig)}, L) : t('inj.leak.nothing', {country: n(act.key)}, L));
+        text = o.src === 'own' ? T('inj.leak.own', {country: n(act.key), fig: f.count(o.fig), day: o.asOf})
+          : (o.fig > 0 ? T('inj.leak.field', {country: n(act.key), fig: f.count(o.fig)}) : T('inj.leak.nothing', {country: n(act.key)}));
         break;
       case 'silence':
-        if (o.form === 'weeks') text = t('inj.silence.weeks', {Country: N(act.key), n: o.weeks}, L);
-        else if (o.form === 'neighbours') text = t('inj.silence.neighbours', {Country: N(act.key), n: o.k}, L);
-        else if (o.form === 'recent') text = t('inj.silence.recent', {Country: N(act.key), day: o.pub}, L);
-        else text = t('inj.silence.none', {Country: N(act.key)}, L);
+        if (o.form === 'weeks') text = T('inj.silence.weeks', {Country: N(act.key), n: o.weeks});
+        else if (o.form === 'neighbours') text = T('inj.silence.neighbours', {Country: N(act.key), n: o.k});
+        else if (o.form === 'recent') text = T('inj.silence.recent', {Country: N(act.key), day: o.pub});
+        else text = T('inj.silence.none', {Country: N(act.key)});
         break;
       case 'order': case 'posture': text = act.text || null; break;
-      case 'import': text = act.src ? t('inj.importFrom', {country: n(act.key), source: n(act.src)}, L) : t('inj.import', {country: n(act.key)}, L); break;
-      case 'coverup': text = o.branch === 'neutral' ? t('inj.coverup.neutral', {country: n(act.key)}, L) : null; break;
+      case 'import': text = act.src ? T('inj.importFrom', {country: n(act.key), source: n(act.src)}) : T('inj.import', {country: n(act.key)}); break;
+      case 'coverup': text = o.branch === 'neutral' ? T('inj.coverup.neutral', {country: n(act.key)}) : null; break;
       default: text = null;
     }
   } else if (act.t === 'rule') {
     audience = act.role;
-    text = o.shared ? t('answer.share.yes', {Country: N(act.key), n: f.count(o.n), day: o.asOf}, L) : t('answer.share.no', {Country: N(act.key)}, L);
+    text = o.shared ? T('answer.share.yes', {Country: N(act.key), n: f.count(o.n), day: o.asOf}) : T('answer.share.no', {Country: N(act.key)});
   } else if (act.t === 'answer') {
     audience = act.role;
-    if (act.kind === 'agree') text = t(act.value === 'air' ? 'answer.agree.air' : act.value === 'border' ? 'answer.agree.border' : 'answer.agree', {Country: N(act.key)}, L);
-    else text = t(act.kind === 'decline' ? 'answer.decline' : 'answer.noreply', {Country: N(act.key)}, L);
+    if (act.kind === 'agree') text = T(act.value === 'air' ? 'answer.agree.air' : act.value === 'border' ? 'answer.agree.border' : 'answer.agree', {Country: N(act.key)});
+    else text = T(act.kind === 'decline' ? 'answer.decline' : 'answer.noreply', {Country: N(act.key)});
   }
   return text ? {text, tag: act.kind, audience, kind: act.kind, seq: act.seq} : null;
 }
@@ -2452,47 +2464,47 @@ function facNote(act, ctx) {
   return null;
 }
 // brief(pub, {role, items, fmt}) → {day, role, sections: [{id, heading, rows?: [{label, value, note?}], items?: [{text,
-// day?, tag?}], notPublic?}]}: built from adapter.pub's public facts only (plan §3.5);
+// day?, tag?}], notPublic?}]}: built from adapter.pub's public facts only (plan section 3.5);
 function brief(pub, ctx) {
   ctx = ctx || {};
   const f = fmtOf(ctx.fmt), L = f.locale, role = ctx.role, sections = [];
-  const c = (x) => f.count(x), N = (k) => f.nameStart(k);
-  // the change in reported cases since the last boundary, under them: its figure is the row's value (plan §3.16)
-  const chg = (x) => ({label: t('bf.change', {day: pub.since}, L), value: (x.cases > 0 ? '+' : '') + c(x.cases)});
+  const T = (k, p) => t(k, p, L), c = (x) => f.count(x), N = (k) => f.nameStart(k);
+  // the change in reported cases since the last boundary, under them: its figure is the row's value (plan section 3.16)
+  const chg = (x) => ({label: T('bf.change', {day: pub.since}), value: (x.cases > 0 ? '+' : '') + c(x.cases)});
   if (pub.home) {
-    const h = pub.home, rows = [{label: t('bf.status', null, L), value: f.ostatus(h.status)}];
+    const h = pub.home, rows = [{label: T('bf.status'), value: f.ostatus(h.status)}];
     if (h.pub >= 0) {
-      rows.push({label: t('bf.cases', null, L), value: c(h.cases)});
+      rows.push({label: T('bf.cases'), value: c(h.cases)});
       if (pub.change && pub.change.home) rows.push(chg(pub.change.home));
-      rows.push({label: t('bf.dead', null, L), value: c(h.deaths)});
-      rows.push({label: t('bf.active', null, L), value: c(h.active), note: t('bf.asOf', {day: h.asOf, pub: h.pub}, L)});
-    } else rows.push({label: t('bf.active', null, L), value: t('bf.none', null, L)});
-    sections.push({id: 'home', heading: t('bf.home', {Country: N(h.key)}, L), rows});
+      rows.push({label: T('bf.dead'), value: c(h.deaths)});
+      rows.push({label: T('bf.active'), value: c(h.active), note: T('bf.asOf', {day: h.asOf, pub: h.pub})});
+    } else rows.push({label: T('bf.active'), value: T('bf.none')});
+    sections.push({id: 'home', heading: T('bf.home', {Country: N(h.key)}), rows});
   }
-  const w = pub.world, wr = [{label: t('bf.reporting', null, L), value: c(w.reporting)}, {label: t('bf.worldCases', null, L), value: c(w.cases)}];
+  const w = pub.world, wr = [{label: T('bf.reporting'), value: c(w.reporting)}, {label: T('bf.worldCases'), value: c(w.cases)}];
   if (pub.change && pub.change.world) wr.push(chg(pub.change.world));
-  wr.push({label: t('bf.worldDead', null, L), value: c(w.deaths)});
-  sections.push({id: 'world', heading: t('bf.world', null, L), rows: wr});
+  wr.push({label: T('bf.worldDead'), value: c(w.deaths)});
+  sections.push({id: 'world', heading: T('bf.world'), rows: wr});
   if (pub.cell === 'international' && pub.top.length)
-    sections.push({id: 'top', heading: t('bf.top', null, L), rows: pub.top.map((r) => ({label: f.bare(r.key), value: c(r.active), note: t('bf.asOf', {day: r.asOf, pub: r.pub}, L)}))});
-  sections.push({id: 'news', heading: t('bf.news', null, L), items: pub.news.length ? pub.news.map((x) => ({text: x.text, day: x.day, tag: x.type})) : [{text: t('bf.noNews', null, L)}]});
+    sections.push({id: 'top', heading: T('bf.top'), rows: pub.top.map((r) => ({label: f.bare(r.key), value: c(r.active), note: T('bf.asOf', {day: r.asOf, pub: r.pub})}))});
+  sections.push({id: 'news', heading: T('bf.news'), items: pub.news.length ? pub.news.map((x) => ({text: x.text, day: x.day, tag: x.type})) : [{text: T('bf.noNews')}]});
   const mine = (ctx.items || []).filter((x) => x && (x.audience === 'all' || x.audience === role));
-  sections.push({id: 'items', heading: t('bf.items', null, L), items: mine.length ? mine.map((x) => ({text: x.text, tag: x.tag})) : [{text: t('bf.noItems', null, L)}]});
+  sections.push({id: 'items', heading: T('bf.items'), items: mine.length ? mine.map((x) => ({text: x.text, tag: x.tag})) : [{text: T('bf.noItems')}]});
   if (role === 'health' && pub.own) {
     const o = pub.own;
-    const row = {label: t('bf.own', null, L), value: o.off ? t('bf.ownOff', null, L) : o.none ? t('bf.ownNone', null, L) : c(o.act)};
-    if (!o.off && !o.none) row.note = t('bf.ownAsOf', {day: o.asOf, pub: o.pub}, L);
-    sections.push({id: 'own', heading: t('bf.own', null, L), notPublic: true, note: t('desk.notPublic', null, L), rows: [row]});
+    const row = {label: T('bf.own'), value: o.off ? T('bf.ownOff') : o.none ? T('bf.ownNone') : c(o.act)};
+    if (!o.off && !o.none) row.note = T('bf.ownAsOf', {day: o.asOf, pub: o.pub});
+    sections.push({id: 'own', heading: T('bf.own'), notPublic: true, note: T('desk.notPublic'), rows: [row]});
   }
   if (role === 'border' && pub.home) {
     const kindKey = {air: 'partner.air', land: 'partner.land', sea: 'partner.sea'};
     const rows = pub.partners.map((p) => {
       const fl = [];
-      if (p.flags & 1) fl.push(t('bf.flagsAir', null, L));
-      if (p.flags & 2) fl.push(t('bf.flagsBorder', null, L));
-      return {label: f.bare(p.key), value: f.ostatus(p.status), note: [t(kindKey[p.kind], null, L)].concat(fl).join(' · ')};
+      if (p.flags & 1) fl.push(T('bf.flagsAir'));
+      if (p.flags & 2) fl.push(T('bf.flagsBorder'));
+      return {label: f.bare(p.key), value: f.ostatus(p.status), note: [T(kindKey[p.kind])].concat(fl).join(' · ')};
     });
-    sections.push({id: 'partners', heading: t('bf.partners', null, L), rows: rows.length ? rows : [{label: t('bf.partnersNone', null, L), value: ''}]});
+    sections.push({id: 'partners', heading: T('bf.partners'), rows: rows.length ? rows : [{label: T('bf.partnersNone'), value: ''}]});
   }
   return {day: pub.day, role, sections};
 }
@@ -2519,7 +2531,7 @@ function say(item, fmt) {
   return t(item.key || item.reasonKey, p, f.locale);
 }
 
-// --- the after-action report (plan §3.12)
+// --- the after-action report (plan section 3.12)
 // The state of a country at an act on `day` (tr: adapter.truth on that day, after the boundary's acts);
 function stateOf(tr, day, later) {
   if (later) return {key: 'state.denying', params: {day: tr.detectDay}};
@@ -2638,7 +2650,7 @@ function announcedAfter(tn, seq, key) {
 }
 // continuation(adapter, exercise) → {sim, obs}: a clone of the exercise run at the end day, for "What happened next";
 function continuation(A, ex) { return A.clone(ex.sim, ex.obs); }
-// The debrief prompts (plan §3.12 item 9): at most 8, by rule, neutral (what was known when, its cost, what it bought).
+// The debrief prompts (plan section 3.12 item 9): at most 8, by rule, neutral (what was known when, its cost, what it bought).
 function prompts(report) {
   const out = [], h = report.header, home = h.cell.home;
   const decs = report.decisions || [];
@@ -2675,7 +2687,7 @@ function prompts(report) {
 }
 // compare(records[, {verified: [bool | null], browser}]) → {planHash, cells: [{index, title, ok, reasonKey, notLike, verified,
 // browser, otherBrowser, decisions, summary}]} | {error: {key}}. otherBrowser: the record names a browser family and it
-// differs from opts.browser, this page's (plan §3.13); unknown on either side, it is false.
+// differs from opts.browser, this page's (plan section 3.13); unknown on either side, it is false.
 function compare(records, opts) {
   opts = opts || {};
   if (!Array.isArray(records) || !records.length || !records[0] || !records[0].session || !records[0].session.summary) return {error: {key: 'aar.cmp.notEnded'}};
@@ -2737,6 +2749,8 @@ function aarBlocks(report, fmt) {
     if (cat.param && d.value !== undefined) return lab + ': ' + (d.valueLabel || f.param(cat.param, d.value));
     return lab;
   };
+  // a request's label with the country it went to
+  const decTarget = (d) => decLabel(d) + (d.key && DEC_BY[d.kind].target === 'other' ? ' · ' + f.bare(d.key) : '');
   const injLabel = (x) => T(INJ_BY[x.kind].labelKey) + (x.key ? ' · ' + f.bare(x.key) : '');
   const blocks = [];
   // 1. header
@@ -2745,7 +2759,8 @@ function aarBlocks(report, fmt) {
     T('aar.teams', {teams: h.cell.teams.map((x) => (x.name === T(ROLE_LABEL[x.role]) ? x.name : T(ROLE_LABEL[x.role]) + ' (' + x.name + ')')).join(', ')})];
   if (h.objectives) hl.push(T('aar.objectives', {text: h.objectives}));
   hl.push(T('aar.played', {n: h.played, planned: h.planned, start: h.start, end: h.end, why: T(WHY_LABEL[h.why])}));
-  hl.push(T('footer.versions', {versions: 'sim ' + h.versions.sim + ', official ' + h.versions.official + ', exercise ' + h.versions.exercise}));
+  const versions = T('footer.versions', {versions: 'sim ' + h.versions.sim + ', official ' + h.versions.official + ', exercise ' + h.versions.exercise});
+  hl.push(versions);
   hl.push(T('aar.hashes', {plan: h.planHash, turns: h.turnsHash}));
   if (h.checkFailed != null) hl.push(T('aar.checkFailed', {week: h.checkFailed}));
   blocks.push({id: 'header', heading: T('aar.s.header'), lines: hl});
@@ -2793,7 +2808,7 @@ function aarBlocks(report, fmt) {
   const dl = [];
   if (!report.decisions.length) dl.push(T('aar.dec.none'));
   for (const d of report.decisions) {
-    dl.push(T('aar.dec.head', {week: d.k, role: roleName(d.role), label: decLabel(d) + (d.key && DEC_BY[d.kind].target === 'other' ? ' · ' + f.bare(d.key) : '')}));
+    dl.push(T('aar.dec.head', {week: d.k, role: roleName(d.role), label: decTarget(d)}));
     if (d.text) dl.push(d.text);
     dl.push(d.reason ? T('aar.dec.reason', {text: d.reason}) : T('aar.dec.noReason'));
     if (d.chips && d.chips.length) dl.push(T('aar.dec.chips', {list: d.chips.map((x) => T(REASON_CHIPS.find((r) => r.id === x).labelKey)).join(', ')}));
@@ -2862,7 +2877,7 @@ function aarBlocks(report, fmt) {
       const e = x.summary.end;
       cl.push(T('aar.cmp.endVictims', {n: c(e.home ? e.home.victims : e.world.victims)}));
       if (e.home) { cl.push(T('aar.cmp.closures', {air: dayOr(e.home.airDay), border: dayOr(e.home.borderDay)})); cl.push(T('aar.cmp.public', {day: dayOr(e.home.publicDay)})); }
-      cl.push(T('aar.cmp.decisions', {list: x.decisions.map((d) => T('aar.col.week') + ' ' + d.k + ': ' + decLabel(d) + (d.key && DEC_BY[d.kind].target === 'other' ? ' · ' + f.bare(d.key) : '')).join('; ') || dash}));
+      cl.push(T('aar.cmp.decisions', {list: x.decisions.map((d) => T('aar.col.week') + ' ' + d.k + ': ' + decTarget(d)).join('; ') || dash}));
     }
     blocks.push({id: 'compare', heading: T('aar.s.compare'), lines: cl});
   }
@@ -2884,7 +2899,7 @@ function aarBlocks(report, fmt) {
     blocks.push({id: 'next', heading: T('aar.s.next'), lines: nl});
   }
   // 11. footer
-  blocks.push({id: 'footer', heading: null, lines: [T('footer.countries'), T('footer.versions', {versions: 'sim ' + h.versions.sim + ', official ' + h.versions.official + ', exercise ' + h.versions.exercise}), USE]});
+  blocks.push({id: 'footer', heading: null, lines: [T('footer.countries'), versions, USE]});
   return blocks;
   function outText(kind, o, key) {
     if (kind === 'coverup') return o.branch === 'announced' ? T('inj.coverup.announced', {Country: N(key)}) : o.branch === 'neutral' ? T('tn.notCovering', {Country: N(key)}) : T('tn.ok');

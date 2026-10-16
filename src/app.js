@@ -5470,7 +5470,7 @@
     play_.innerHTML = ICON.play;
     play_._state = 'play';
     step.innerHTML = ICON.step;
-    // Disabled during an exercise, a press still says why (in #ex-status and #transport-status, plan §3.4).
+    // Disabled during an exercise, a press still says why (in #ex-status and #transport-status, plan section 3.4).
     play_.addEventListener('click', () => { if (play_.getAttribute('aria-disabled') !== 'true') togglePlay(); else if (ex.lock && !ex.halted) exToggle(); });
     step.addEventListener('click', () => { if (step.getAttribute('aria-disabled') !== 'true') stepOnce(); });
     const radios = Array.from(document.querySelectorAll('#speed [data-speed]'));
@@ -5547,7 +5547,7 @@
     return out;
   }
   function handleFresh(evs) {
-    // A halted exercise has no observer: its days' dispatches are the truth, and are never shown (plan §3.14).
+    // A halted exercise has no observer: its days' dispatches are the truth, and are never shown (plan section 3.14).
     if (ex.halted) return;
     // Fog of war: the new dispatches are the newly visible ones (announcements, public acts, released region news,
     // reported milestones), with pulses at announcements instead of arrivals.
@@ -6875,7 +6875,7 @@
   /* ================
    * 27. Exercise mode (package 10, SPEC §5.10)
    * ================ */
-  // A tabletop exercise played on the official figures in weekly turns (docs/package-10-plan.md §3). ZExercise
+  // A tabletop exercise played on the official figures in weekly turns (docs/package-10-plan.md section 3). ZExercise
   // (src/exercise.js) keeps the record, numbers and applies every act through its adapter and builds the briefs; this
   // section renders them and steps the live run through stepLive. ex.on: an exercise sheet or the exercise is up; ex.lock:
   // the exercise's run is on screen (fog forced, every other path that writes the engine refused). Both stay false outside
@@ -6885,18 +6885,24 @@
     return X && typeof X === 'object' && typeof X.adapter === 'function' && typeof X.session === 'function' ? X : null;
   })();
   const EX_KEY = 'zed.exercise';
+  // The facilitator's countdown of ms milliseconds, stopped and full.
+  const exCd = (ms) => ({ total: ms, left: ms, run: false, at: 0, said: '' });
   const ex = {
     on: false, lock: false, halted: false, phase: 'none', A: null, S: null, rec: null, until: -1, store: true, locale: 'en',
     role: '', form: null, edit: -1, armed: null, sheet: '', opener: null, pasted: null, notice: '', facNote: '', weeks: 1,
-    t0: 0, tick: 0, cd: { total: 600000, left: 600000, run: false, at: 0, said: '' }, check: null, checkTok: 0, saveT: 0,
+    t0: 0, tick: 0, cd: exCd(600000), check: null, checkTok: 0, saveT: 0,
     facts: null, briefHTML: '', inerted: [], orig: null, fmt: null, countries: '', resume: null, rtText: '', footMsg: '',
   };
   const xt = (key, p) => (ZX ? ZX.t(key, p || null, ex.locale) : key);
+  // xt, escaped for HTML.
+  const exT = (key, p) => esc(xt(key, p));
   const exPh = () => (ex.S ? ex.S.phase() : ex.phase);
   const exPlan = () => ex.rec.plan;
   const exCell = () => ex.rec.plan.cell;
   const exHome = () => (exCell().kind === 'country' ? exCell().home : null);
   const exRoles = () => ZX.ROLES[exCell().kind];
+  // The cell as the desk, the run sheet and the planner name it: a Country cell by its home (a key), or International.
+  const exCellText = (home) => (home ? xt('cell.country.named', { country: nameIn(world.indexOf(home)) }) : xt('cell.international'));
   const exAt = () => { const p = exPh(); return p === 'decide' || p === 'ready'; };
   const exRevealed = () => { const p = exPh(); return p === 'reveal' || p === 'review'; };
   // Patient zero (and its region) stays concealed during an exercise unless the plan discloses it (D23).
@@ -6904,8 +6910,11 @@
   // A card of a sheet (a heading and its body), and a list of a card.
   const exCard = (h, body) => `<section class="ex-card"><h3>${esc(h)}</h3>${body}</section>`, exList = (body) => `<ul class="ex-list">${body}</ul>`;
   // A button (its label a STRINGS key; more: further attributes), a primary one, and a field with its label's text.
-  const exB = (id, key, more) => `<button type="button" id="${id}"${more || ''}>${esc(xt(key))}</button>`, exP = (id, key, more) => exB(id, key, ' class="primary"' + (more || ''));
+  const exB = (id, key, more) => `<button type="button" id="${id}"${more || ''}>${exT(key)}</button>`, exP = (id, key, more) => exB(id, key, ' class="primary"' + (more || ''));
   const exFld = (label, inner, more) => `<label class="ex-field"${more || ''}><span>${esc(label)}</span>${inner}</label>`;
+  // An <option> (value and label escaped), selected or not; and a checkbox or radio (its attributes) with its label.
+  const exOpt = (v, on, label) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
+  const exChk = (attrs, on, label) => `<label class="ex-chk"><input ${attrs}${on ? ' checked' : ''}><span>${esc(label)}</span></label>`;
   // The fallback of Copy: the text shown in its read-only box, selected (plan D16).
   function exShowText(ta, text) { ta.value = text; setHidden(ta, false); try { ta.focus(); ta.select(); } catch (e) { /* ignore */ } exSay(xt('status.selected')); }
   const exHideOrigin = () => !!(ex.lock && ex.rec && !exRevealed() && !ex.rec.plan.disclose.origin);
@@ -6923,7 +6932,7 @@
   function exPhaseLabel(p) { const k = 'phase.' + p; return xt(k); }
   const exDec = (kind) => ZX.DECISIONS.find((d) => d.kind === kind) || null;
   const exInj = (kind) => ZX.INJECTS.find((d) => d.kind === kind) || null;
-  // Country names and numbers come from the page's formatters (plan §3.18).
+  // Country names and numbers come from the page's formatters (plan section 3.18).
   function exFmt() {
     if (ex.fmt && ex.fmt.locale === ex.locale) return ex.fmt;
     const ix = (k) => world.indexOf(k);
@@ -6943,7 +6952,7 @@
         .sort((a, b) => nameOf(a[1]).localeCompare(nameOf(b[1])));
     }
     return (blank ? '<option value=""></option>' : '') + ex.countries.filter(([k]) => k !== skip)
-      .map(([k, i]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(nameOf(i))}</option>`).join('');
+      .map(([k, i]) => exOpt(k, k === sel, nameOf(i))).join('');
   }
 
   // #ex-status (role=status): cleared, then written a beat later, as codeStatus does; #live keeps the dispatches.
@@ -6969,7 +6978,7 @@
   // The page's read-only logs follow every day the exercise's run takes (its replays included).
   function exNote(s) { noteArrivals(s); noteSea(s); }
 
-  // ---- two-press controls (plan §3.17): the first press says what the next does; armed until blur or Esc, no time limit
+  // ---- two-press controls (plan section 3.17): the first press says what the next does; armed until blur or Esc, no time limit
   function exTwo(btn, label, act) {
     // the second press: the confirmation's words leave #ex-status (never hidden) before the act says its own
     if (ex.armed && ex.armed.btn === btn) { exDisarm(); exSay(''); act(); return; }
@@ -7037,26 +7046,21 @@
     const box = $('setup-ex');
     if (!box || !$('ex-sheet') || !$('ex-desk') || !$('ex-fac')) return;
     box.className = 'ex-entry';
-    box.innerHTML = `<h3 class="ex-entry-h">${esc(xt('entry.heading'))}</h3><p class="ex-entry-help">${esc(xt('entry.help'))}</p>` +
+    box.innerHTML = `<h3 class="ex-entry-h">${exT('entry.heading')}</h3><p class="ex-entry-help">${exT('entry.help')}</p>` +
       `<div class="actions">${exB('ex-plan', 'entry.plan')}${exB('ex-open', 'entry.open')}</div>`;
     setHidden(box, false);
     $('ex-plan').addEventListener('click', () => { closeSetup(false); ex.pl = null; exOpenSheet('plan', $('btn-setup')); });
     $('ex-open').addEventListener('click', () => { closeSetup(false); ex.pasted = null; exOpenSheet('record', $('btn-setup')); });
     ex.orig = { setup: $('btn-setup').textContent, stamp: $('fog-stamp').textContent, air: $('cp-air').textContent, border: $('cp-border').textContent, route: $('cp-route-title').textContent };
+    // a static node's class and attributes
+    const attrs = (el, cls, o) => { el.className = cls; for (const k in o) el.setAttribute(k, o[k]); return el; };
     // #ex-status speaks with or without an exercise (the resume offer, the banner's Discard, the record sheet and the
     // planner from the setup drawer): un-hidden from here on, read by assistive technology only, politely.
-    const st = $('ex-status');
-    st.className = 'sr-only';
-    st.setAttribute('role', 'status');
-    st.setAttribute('aria-live', 'polite');
+    const st = attrs($('ex-status'), 'sr-only', { role: 'status', 'aria-live': 'polite' });
     setHidden(st, false);
-    const sh = $('ex-sheet');
-    sh.className = 'ex-sheet';
-    sh.setAttribute('role', 'dialog');
-    sh.setAttribute('aria-modal', 'true');
-    sh.setAttribute('aria-labelledby', 'ex-sheet-title');
+    const sh = attrs($('ex-sheet'), 'ex-sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ex-sheet-title' });
     sh.innerHTML = '<div class="ex-sheet-in"><header class="ex-sheet-head"><p id="ex-sheet-stamp" class="ex-stamp" hidden></p>' +
-      `<h2 id="ex-sheet-title" tabindex="-1"></h2><button type="button" id="ex-sheet-close" aria-label="${esc(xt('sheet.close'))}">×</button></header>` +
+      `<h2 id="ex-sheet-title" tabindex="-1"></h2><button type="button" id="ex-sheet-close" aria-label="${exT('sheet.close')}">×</button></header>` +
       '<div id="ex-sheet-body" class="ex-sheet-body"></div></div>';
     // The sticky head never covers the focused control or its ring (WCAG 2.4.11): the frame's scroll padding follows the
     // head's height, which varies with the width, the stamp and the title (as the phone dock's padding does).
@@ -7070,25 +7074,17 @@
     sh.addEventListener('submit', (e) => e.preventDefault());
     sh.addEventListener('change', exSheetChange);
     sh.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#ex-pl')) exPlRead(e.target); });
-    const halt = $('ex-halt');
-    halt.className = 'ex-halt';
-    halt.setAttribute('role', 'alertdialog');
-    halt.setAttribute('aria-modal', 'true');
-    halt.setAttribute('aria-labelledby', 'ex-halt-text');
+    const halt = attrs($('ex-halt'), 'ex-halt', { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'ex-halt-text' });
     halt.addEventListener('click', exHaltClick);
     exTrap(halt);
     $('ex-resume').className = 'ex-resume';
     $('ex-resume').addEventListener('click', exResumeClick);
-    const d = $('ex-desk');
-    d.className = 'panel ex-desk';
-    d.setAttribute('aria-labelledby', 'ex-desk-title');
+    const d = attrs($('ex-desk'), 'panel ex-desk', { 'aria-labelledby': 'ex-desk-title' });
     d.addEventListener('click', exDeskClick);
     d.addEventListener('change', exDeskChange);
     d.addEventListener('submit', (e) => e.preventDefault());
     d.addEventListener('keydown', exTabKey);
-    const f = $('ex-fac');
-    f.className = 'panel ex-fac';
-    f.setAttribute('aria-labelledby', 'ex-fac-title');
+    const f = attrs($('ex-fac'), 'panel ex-fac', { 'aria-labelledby': 'ex-fac-title' });
     f.addEventListener('click', exFacClick);
     f.addEventListener('change', (e) => { if (e.target.id === 'ex-weeks') { ex.weeks = +e.target.value || 1; exRenderDesk(); updateTransport(); } });
     const sk = hel('button', { type: 'button', id: 'ex-skip', class: 'skip-link ex-skip', hidden: true }, xt('desk.skip'));
@@ -7126,8 +7122,7 @@
     // No offer (nothing saved, a record Left or cleared in another tab, or one that does not decode): the browser's
     // scroll restoring is on again, as on a page that never saved an exercise.
     if (!ex.resume) { setHidden(el, true); exScrollRestore(true); return; }
-    const t = ex.resume.session.turns, k = t.length ? t[t.length - 1].k : 1;
-    const offer = xt('resume.text', { title: ex.resume.plan.title, week: k });
+    const offer = xt('resume.text', { title: ex.resume.plan.title, week: exLastWeek(ex.resume) });
     el.innerHTML = `<p>${esc(offer)}</p><p id="ex-resume-msg" class="ex-resume-msg" hidden></p>` +
       `${exB('ex-resume-go', 'resume.resume')}${exB('ex-resume-discard', 'resume.discard')}`;
     setHidden(el, false);
@@ -7226,7 +7221,7 @@
     $('ex-halt').textContent = '';
     Object.assign(ex, { on: false, lock: false, halted: false, phase: 'none', S: null, rec: null, until: -1, role: '', form: null, edit: -1,
       notice: '', facNote: '', check: null, facts: null, briefHTML: '', pasted: null, rtText: '', aar: null });
-    ex.cd = { total: 600000, left: 600000, run: false, at: 0, said: '' };
+    ex.cd = exCd(600000);
     exLockUI(false);
     exSay('');
     fogInvalidate();
@@ -7323,7 +7318,7 @@
     try { el.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
   }
 
-  // ---- turns (D5, plan §3.5)
+  // ---- turns (D5, plan section 3.5)
   const exWeeks = () => Math.max(1, Math.min(ex.weeks || 1, ZX.LIMITS.maxTurnWeeks, ex.S ? ex.S.weeksLeft() : 1));
   function exBeginWeek() {
     if (!ex.S || exPh() !== 'brief') return;
@@ -7342,7 +7337,7 @@
     if (v) for (let i = 0; i < N; i++) if (v.pub[i] > since && v.pub[i] <= sim.day) n++;
     exSay([xt('status.week', { week: S.week() }), xt('status.reported', { n }), due ? xt('status.injects', { n: due }) : ''].filter(Boolean).join(' '));
   }
-  // Why Play waits in this phase (plan §3.4): the briefing, the decisions, or the end; '' while it can act.
+  // Why Play waits in this phase (plan section 3.4): the briefing, the decisions, or the end; '' while it can act.
   function exWait() {
     const ph = exPh();
     return ph === 'brief' ? xt('tr.beginFirst') : ph === 'decide' ? xt('tr.commitFirst', { week: ex.S.week() }) : exRevealed() ? xt('status.ended') : '';
@@ -7408,7 +7403,14 @@
     // Esc returns the focus to the desk's "The truth revealed", which opens the reveal again
     exOpenSheet('reveal', $('ex-again'));
   }
-  // The running check (plan §3.5): the record replayed to this boundary in slices, its sums against the live run's.
+  // One slice of a replay: r.step(4) until it is done or the slice's time is spent; true when done (or failed).
+  function exSlice(r) {
+    const t0 = performance.now();
+    let done = false;
+    try { while (!(done = r.step(4)) && performance.now() - t0 < sliceBudget()); } catch (e) { done = true; }
+    return done;
+  }
+  // The running check (plan section 3.5): the record replayed to this boundary in slices, its sums against the live run's.
   function exCheck() {
     if (!ex.S) return;
     const tok = ++ex.checkTok, k = ex.S.week();
@@ -7416,10 +7418,7 @@
     try { want = ex.A.sum(sim, fog.obs); snap = JSON.parse(JSON.stringify(ex.rec)); r = ZX.replayer(ex.A, world, snap, {}); } catch (e) { return; }
     const tick = () => {
       if (tok !== ex.checkTok || !ex.S) return;
-      const t0 = performance.now();
-      let done = false;
-      try { while (!(done = r.step(4)) && performance.now() - t0 < sliceBudget()); } catch (e) { done = true; }
-      if (!done) { yieldTask(tick); return; }
+      if (!exSlice(r)) { yieldTask(tick); return; }
       const res = r.result();
       let ok = !res.divergence && !!res.sim;
       try { ok = ok && ex.A.sum(res.sim, res.obs) === want; } catch (e) { ok = false; }
@@ -7430,7 +7429,7 @@
     yieldTask(tick);
   }
 
-  // ---- the halt cover (plan §3.4): an observer failure never falls back to the truth
+  // ---- the halt cover (plan section 3.4): an observer failure never falls back to the truth
   function exHalt(err) {
     if (ex.halted || !ex.lock) return;
     ex.halted = true;
@@ -7450,10 +7449,10 @@
       ex.inerted.push(el);
     }
     const h = $('ex-halt');
-    h.innerHTML = `<div class="ex-halt-in"><p id="ex-halt-text" class="ex-halt-text">${esc(xt('halt.text'))}</p>` +
+    h.innerHTML = `<div class="ex-halt-in"><p id="ex-halt-text" class="ex-halt-text">${exT('halt.text')}</p>` +
       `<div class="actions">${exP('ex-halt-copy', 'halt.copy')}${exB('ex-halt-leave', 'halt.leave')}</div>` +
-      `<div id="ex-halt-box" hidden><p class="ex-stamp">${esc(xt('stamp.facilitator'))}</p><p class="ex-note">${esc(xt('recordtext.help'))}</p>` +
-      `<textarea id="ex-halt-rec" class="ex-rec" readonly rows="8" aria-label="${esc(xt('sheet.recordtext'))}"></textarea></div></div>`;
+      `<div id="ex-halt-box" hidden><p class="ex-stamp">${exT('stamp.facilitator')}</p><p class="ex-note">${exT('recordtext.help')}</p>` +
+      `<textarea id="ex-halt-rec" class="ex-rec" readonly rows="8" aria-label="${exT('sheet.recordtext')}"></textarea></div></div>`;
     setHidden(h, false);
     focusEl($('ex-halt-copy'));
   }
@@ -7475,7 +7474,7 @@
     } catch (e) { fallback(); }
   }
 
-  // ---- keys (plan §3.14): R, N, S, F and "." do nothing and say why; Space plays or pauses within a turn only
+  // ---- keys (plan section 3.14): R, N, S, F and "." do nothing and say why; Space plays or pauses within a turn only
   function exKey(e, tag, t) {
     const k = e.key;
     // Halted, only the cover's controls act (Tab, Enter, Space); every other key does nothing.
@@ -7514,7 +7513,7 @@
     setText($('ex-desk-week'), xt('desk.week', { week: k, weeks: exPlan().weeks, day: d }));
   }
 
-  // ---- the country panel's orders become proposals (plan §3.6)
+  // ---- the country panel's orders become proposals (plan section 3.6)
   function exLevers(i) {
     const air = $('cp-air'), bor = $('cp-border'), key = keyOf(i), home = exHome();
     setText(air, xt('cp.proposeAir'));
@@ -7550,7 +7549,7 @@
     exSay(xt('status.proposed', { role: exTeam(role) }));
   }
 
-  // ---- the desk (plan §3.4): role tabs, this week's brief, the decisions, the staged list, Commit and Play
+  // ---- the desk (plan section 3.4): role tabs, this week's brief, the decisions, the staged list, Commit and Play
   function exDeskBuild() {
     const d = $('ex-desk');
     if (!ex.S) return;
@@ -7558,7 +7557,7 @@
     if (roles.indexOf(ex.role) < 0 && ex.role !== 'log') ex.role = roles[0];
     const tabs = roles.map((r) => [r, exTeam(r)]).concat([['log', xt('role.log')]]);
     d.innerHTML = `<header class="ex-desk-head"><h2 id="ex-desk-title" tabindex="-1">${esc(exPlan().title)}</h2><p id="ex-desk-week" class="ex-desk-week"></p>` +
-      `<p class="ex-desk-cell">${esc(exCell().kind === 'country' ? xt('cell.country.named', { country: nameIn(world.indexOf(exHome())) }) : xt('cell.international'))}</p>` +
+      `<p class="ex-desk-cell">${esc(exCellText(exHome()))}</p>` +
       '<p id="ex-desk-saved" class="ex-desk-saved"></p></header>' +
       `<div class="ex-tabs" role="tablist" aria-labelledby="ex-desk-title">${tabs.map(([r, label]) => `<button type="button" role="tab" id="ex-tab-${r}" data-role="${r}" ` +
         `aria-controls="ex-pane" aria-selected="${r === ex.role}" tabindex="${r === ex.role ? 0 : -1}">${esc(label)}</button>`).join('')}</div>` +
@@ -7583,9 +7582,9 @@
     if (!p) return;
     p.setAttribute('aria-labelledby', 'ex-tab-' + role);
     if (role === 'log') { p.innerHTML = '<div id="ex-log"></div>'; exRenderDesk(); return; }
-    p.innerHTML = `<section class="ex-sec"><h3>${esc(xt('desk.thisWeek'))}</h3><div id="ex-brief" class="ex-brief"></div></section>` +
-      `<section class="ex-sec"><h3>${esc(xt('desk.decide'))}</h3>${exFormHTML(role)}</section>` +
-      `<section class="ex-sec"><h3>${esc(xt('desk.staged'))}</h3><ol id="ex-staged" class="ex-list"></ol></section>`;
+    p.innerHTML = `<section class="ex-sec"><h3>${exT('desk.thisWeek')}</h3><div id="ex-brief" class="ex-brief"></div></section>` +
+      `<section class="ex-sec"><h3>${exT('desk.decide')}</h3>${exFormHTML(role)}</section>` +
+      `<section class="ex-sec"><h3>${exT('desk.staged')}</h3><ol id="ex-staged" class="ex-list"></ol></section>`;
     ex.briefHTML = '';
     exRenderDesk();
   }
@@ -7649,9 +7648,9 @@
     const levers = ex.A.levers(exCell().kind, role), pre = ex.form && ex.form.role === role ? ex.form : null;
     const kind = pre && levers.some((l) => l.kind === pre.kind) ? pre.kind : levers[0].kind;
     return '<form id="ex-form" class="ex-form" novalidate><fieldset id="ex-f-set" class="ex-fs">' +
-      exFld(xt('desk.decide'), `<select id="ex-f-kind">${levers.map((l) => `<option value="${esc(l.kind)}"${l.kind === kind ? ' selected' : ''}>${esc(xt(l.labelKey))}</option>`).join('')}</select>`) +
+      exFld(xt('desk.decide'), `<select id="ex-f-kind">${levers.map((l) => exOpt(l.kind, l.kind === kind, xt(l.labelKey))).join('')}</select>`) +
       `<div id="ex-f-fields">${exFieldsHTML(role, kind, pre)}</div></fieldset>` +
-      `<p id="ex-f-why" class="ex-why" hidden></p><button type="button" id="ex-f-stage">${esc(xt('desk.stage'))}</button></form>`;
+      `<p id="ex-f-why" class="ex-why" hidden></p><button type="button" id="ex-f-stage">${exT('desk.stage')}</button></form>`;
   }
   function exEffKey(kind) {
     const d = exDec(kind), e = d ? d.effect : 'recorded';
@@ -7660,24 +7659,21 @@
   function exFieldsHTML(role, kind, pre) {
     const l = exLever(role, kind), p = pre || {}, chips = new Set(p.chips || []), L = ZX.LIMITS;
     if (!l) return '';
-    let h = `<p class="ex-help"><span class="ex-chip">${esc(xt(exEffKey(kind)))}</span> ${esc(xt(l.helpKey))}</p>`;
+    let h = `<p class="ex-help"><span class="ex-chip">${exT(exEffKey(kind))}</span> ${exT(l.helpKey)}</p>`;
     if (l.target === 'other') h += exFld(xt('desk.target'), `<select id="ex-f-key">${exCountryOpts(p.key, exHome())}</select>`);
     if (l.values) {
       const cur = p.value !== undefined ? p.value : l.param ? sim.params[l.param] : (kind === 'air' || kind === 'border') ? 'closed' : l.values[0].value;
-      h += exFld(xt('desk.value'), '<select id="ex-f-value">' + l.values.map((v) =>
-        `<option value="${esc(String(v.value))}"${String(v.value) === String(cur) ? ' selected' : ''}>${esc(v.labelKey ? xt(v.labelKey) : v.label)}</option>`).join('') + '</select>');
+      h += exFld(xt('desk.value'), '<select id="ex-f-value">' + l.values.map((v) => exOpt(v.value, String(v.value) === String(cur), v.labelKey ? xt(v.labelKey) : v.label)).join('') + '</select>');
     }
     // The home's closures in force without an order are its government's own (public flags in the official view).
     if (kind === 'air' || kind === 'border') {
       const v = officialView(sim.day), i = world.indexOf(exHome()), ov = sim.overrides.get(exHome()) || {};
-      if (v && i >= 0 && (v.flags[i] & (kind === 'air' ? FLAG.AIR_CLOSED : FLAG.BORDER_CLOSED)) && ov[kind] !== 'closed') h += `<p class="ex-note"><span class="ex-chip">${esc(xt('val.closed'))}</span> ${esc(xt('desk.standing'))}</p>`;
+      if (v && i >= 0 && (v.flags[i] & (kind === 'air' ? FLAG.AIR_CLOSED : FLAG.BORDER_CLOSED)) && ov[kind] !== 'closed') h += `<p class="ex-note"><span class="ex-chip">${exT('val.closed')}</span> ${exT('desk.standing')}</p>`;
     }
     if (l.text) h += exFld(xt('desk.text'), `<textarea id="ex-f-text" rows="2" maxlength="${L.text}">${esc(p.text || '')}</textarea>`);
     h += exFld(xt('desk.reason'), `<textarea id="ex-f-reason" rows="2" maxlength="${L.long}">${esc(p.reason || '')}</textarea>`);
-    h += `<fieldset class="ex-chips"><legend>${esc(xt('desk.chips'))}</legend>${ZX.REASON_CHIPS.map((c) =>
-      `<label class="ex-chk"><input type="checkbox" value="${esc(c.id)}"${chips.has(c.id) ? ' checked' : ''}><span>${esc(xt(c.labelKey))}</span></label>`).join('')}</fieldset>`;
-    h += exFld(xt('desk.conf'), `<select id="ex-f-conf"><option value=""></option>${ZX.CONFIDENCE.map((c) =>
-      `<option value="${esc(c.id)}"${p.conf === c.id ? ' selected' : ''}>${esc(xt(c.labelKey))}</option>`).join('')}</select>`);
+    h += `<fieldset class="ex-chips"><legend>${exT('desk.chips')}</legend>${ZX.REASON_CHIPS.map((c) => exChk(`type="checkbox" value="${esc(c.id)}"`, chips.has(c.id), xt(c.labelKey))).join('')}</fieldset>`;
+    h += exFld(xt('desk.conf'), `<select id="ex-f-conf"><option value=""></option>${ZX.CONFIDENCE.map((c) => exOpt(c.id, p.conf === c.id, xt(c.labelKey))).join('')}</select>`);
     return h;
   }
   function exFormRead(role) {
@@ -7733,26 +7729,27 @@
     return s;
   }
   function exDecLine(x) {
-    return `<span class="ex-dec">${esc(exDecLabel(x))}</span> <span class="ex-chip">${esc(xt(exEffKey(x.kind)))}</span>` +
+    return `<span class="ex-dec">${esc(exDecLabel(x))}</span> <span class="ex-chip">${exT(exEffKey(x.kind))}</span>` +
       (x.text ? `<span class="ex-txt">${esc(x.text)}</span>` : '') +
       `<span class="ex-reason${x.reason ? '' : ' is-none'}">${esc(x.reason || xt('log.noReason'))}</span>`;
   }
   function exOutLine(a) {
     const o = a.out || {};
-    if (o.applied === false) return `<span class="ex-out is-no">${esc(xt('desk.notApplied', { why: exWhy(o.why) }))}</span>`;
+    if (o.applied === false) return `<span class="ex-out is-no">${exT('desk.notApplied', { why: exWhy(o.why) })}</span>`;
     return '';
   }
   function exWhy(w) { const k = 'why.' + w; return w ? xt(k) : ''; }
   function exStagedHTML(role) {
+    const none = `<li class="ex-empty">${exT('desk.noStaged')}</li>`;
     if (exPh() === 'decide') {
       const items = ex.rec.session.staged.map((x, i) => [x, i]).filter(([x]) => x.role === role);
-      if (!items.length) return `<li class="ex-empty">${esc(xt('desk.noStaged'))}</li>`;
-      return items.map(([x, i]) => `<li class="ex-item">${exDecLine(x)}<span class="ex-acts"><button type="button" data-ex="edit" data-i="${i}">${esc(xt('desk.edit'))}</button>` +
-        `<button type="button" data-ex="remove" data-i="${i}">${esc(xt('desk.remove'))}</button></span></li>`).join('');
+      if (!items.length) return none;
+      return items.map(([x, i]) => `<li class="ex-item">${exDecLine(x)}<span class="ex-acts"><button type="button" data-ex="edit" data-i="${i}">${exT('desk.edit')}</button>` +
+        `<button type="button" data-ex="remove" data-i="${i}">${exT('desk.remove')}</button></span></li>`).join('');
     }
     const tn = ex.S.turn(), acts = tn ? tn.acts.filter((a) => a.t === 'decision' && a.role === role) : [];
-    if (!acts.length) return `<li class="ex-empty">${esc(xt('desk.noStaged'))}</li>`;
-    return acts.map((a) => `<li class="ex-item">${exDecLine(a)}<span class="ex-chip ex-chip--done">${esc(xt('desk.committed'))}</span>${exOutLine(a)}</li>`).join('');
+    if (!acts.length) return none;
+    return acts.map((a) => `<li class="ex-item">${exDecLine(a)}<span class="ex-chip ex-chip--done">${exT('desk.committed')}</span>${exOutLine(a)}</li>`).join('');
   }
   function exRenderFoot() {
     const ph = exPh(), S = ex.S, k = S.week(), commit = $('ex-commit'), reo = $('ex-reopen'), pl = $('ex-play'), note = $('ex-desk-note');
@@ -7781,9 +7778,9 @@
   const exAgainMode = () => { const ph = exPh(); return ph === 'brief' ? 'brief' : ph === 'reveal' ? 'reveal' : ph === 'review' ? 'report' : ''; };
   function exLogHTML() {
     const groups = ZX.logEntries(ex.rec).filter((g) => g.entries.length), req = ex.S.requests();
-    if (!groups.length) return `<h3>${esc(xt('log.heading'))}</h3><p class="ex-empty">${esc(xt('log.empty'))}</p>`;
+    if (!groups.length) return `<h3>${exT('log.heading')}</h3><p class="ex-empty">${exT('log.empty')}</p>`;
     const f = exFmt();
-    return `<h3>${esc(xt('log.heading'))}</h3>` + groups.map((g) => `<section class="ex-log-week"><h4>${esc(xt('log.week', { week: g.k, day: g.day }))}</h4><ol class="ex-list">` +
+    return `<h3>${exT('log.heading')}</h3>` + groups.map((g) => `<section class="ex-log-week"><h4>${exT('log.week', { week: g.k, day: g.day })}</h4><ol class="ex-list">` +
       g.entries.map((e) => {
         let st = '';
         if (e.withdrawn) st = xt('log.withdrawn');
@@ -7797,7 +7794,7 @@
         const conf = e.conf ? ZX.CONFIDENCE.find((c) => c.id === e.conf) : null;
         return `<li class="ex-item${e.withdrawn ? ' is-withdrawn' : ''}"><span class="ex-seq" data-ex-fmt>#${e.seq}</span> <span class="ex-team">${esc(exTeam(e.role))}</span>` +
           ` ${exDecLine(e)}${chips.length ? `<span class="ex-chips-l">${esc(chips.join(' · '))}</span>` : ''}` +
-          `${conf ? `<span class="ex-conf">${esc(xt('log.conf', { conf: xt(conf.labelKey) }))}</span>` : ''}<span class="ex-out">${esc(st)}</span></li>`;
+          `${conf ? `<span class="ex-conf">${exT('log.conf', { conf: xt(conf.labelKey) })}</span>` : ''}<span class="ex-out">${esc(st)}</span></li>`;
       }).join('') + '</ol></section>').join('');
   }
   function exDeskClick(e) {
@@ -7861,24 +7858,24 @@
     exFocusIn($('ex-commit'));
   }
 
-  // ---- the facilitator panel (plan §3.4): projector-safe; no truth, no unplayed inject's content
+  // ---- the facilitator panel (plan section 3.4): projector-safe; no truth, no unplayed inject's content
   function exFacBuild() {
     const f = $('ex-fac');
     if (!ex.S) return;
     const B = exB;
-    f.innerHTML = `<h2 id="ex-fac-title" tabindex="-1">${esc(xt('fac.heading'))}</h2><p id="ex-fac-turn" class="ex-fac-turn"></p>` +
-      `<div class="ex-row"><label for="ex-weeks">${esc(xt('fac.weeksTurn'))}</label><select id="ex-weeks"></select></div>` +
+    f.innerHTML = `<h2 id="ex-fac-title" tabindex="-1">${exT('fac.heading')}</h2><p id="ex-fac-turn" class="ex-fac-turn"></p>` +
+      `<div class="ex-row"><label for="ex-weeks">${exT('fac.weeksTurn')}</label><select id="ex-weeks"></select></div>` +
       '<p id="ex-clock" class="ex-clock" data-ex-fmt></p>' +
-      `<div class="ex-row ex-cd"><span>${esc(xt('fac.countdown'))}</span><span id="ex-cd-v" class="ex-cd-v" data-ex-fmt></span>${B('ex-cd-go', 'fac.cdStart')}${B('ex-cd-reset', 'fac.cdReset')}</div>` +
-      `<h3>${esc(xt('aar.s.injects'))}</h3><p id="ex-inj-label" class="ex-inj-label" tabindex="-1"></p>` +
+      `<div class="ex-row ex-cd"><span>${exT('fac.countdown')}</span><span id="ex-cd-v" class="ex-cd-v" data-ex-fmt></span>${B('ex-cd-go', 'fac.cdStart')}${B('ex-cd-reset', 'fac.cdReset')}</div>` +
+      `<h3>${exT('aar.s.injects')}</h3><p id="ex-inj-label" class="ex-inj-label" tabindex="-1"></p>` +
       `<div class="ex-acts">${B('ex-issue-next', 'fac.issueNext')}${B('ex-issue-all', 'fac.issueAll')}${B('ex-new-inject', 'fac.newInject')}</div>` +
       '<p id="ex-fac-note" class="ex-note" hidden></p>' +
-      `<h3 id="ex-req-h" tabindex="-1">${esc(xt('fac.requests'))}</h3><ul id="ex-req" class="ex-list"></ul>` +
-      `<h3 id="ex-notes-h">${esc(xt('fac.notes'))}</h3><textarea id="ex-note-text" rows="2" maxlength="${ZX.LIMITS.long}" aria-labelledby="ex-notes-h"></textarea>` +
+      `<h3 id="ex-req-h" tabindex="-1">${exT('fac.requests')}</h3><ul id="ex-req" class="ex-list"></ul>` +
+      `<h3 id="ex-notes-h">${exT('fac.notes')}</h3><textarea id="ex-note-text" rows="2" maxlength="${ZX.LIMITS.long}" aria-labelledby="ex-notes-h"></textarea>` +
       `<div class="ex-acts">${B('ex-note-save', 'fac.noteSave')}</div>` +
-      `<h3>${esc(xt('fac.record'))}</h3><div class="ex-acts">${B('ex-copy', 'fac.copyRecord')}${B('ex-open-rec', 'fac.openRecord')}</div>` +
+      `<h3>${exT('fac.record')}</h3><div class="ex-acts">${B('ex-copy', 'fac.copyRecord')}${B('ex-open-rec', 'fac.openRecord')}</div>` +
       '<p id="ex-store-note" class="ex-note"></p><p id="ex-check" class="ex-note" hidden></p>' +
-      `<div class="ex-acts ex-fac-sheets" role="group" aria-label="${esc(xt('role.facilitator'))}">${B('ex-truth', 'fac.truth')}${B('ex-runsheet', 'fac.runsheet')}${B('ex-end', 'fac.endNow')}${B('ex-leave', 'fac.leave')}</div>` +
+      `<div class="ex-acts ex-fac-sheets" role="group" aria-label="${exT('role.facilitator')}">${B('ex-truth', 'fac.truth')}${B('ex-runsheet', 'fac.runsheet')}${B('ex-end', 'fac.endNow')}${B('ex-leave', 'fac.leave')}</div>` +
       '<p id="ex-end-why" class="ex-note" hidden></p>';
     exTickClock();
   }
@@ -7887,7 +7884,7 @@
     const S = ex.S, ph = exPh(), tn = S.turn(), at = exAt() && !ex.halted;
     setText($('ex-fac-turn'), xt('fac.turn', { week: S.week(), day: tn ? tn.day : exPlan().start.day, phase: exPhaseLabel(ph) }));
     const sel = $('ex-weeks'), n = Math.max(1, Math.min(ZX.LIMITS.maxTurnWeeks, S.weeksLeft()));
-    if (sel.options.length !== n) sel.innerHTML = Array.from({ length: n }, (x, j) => `<option value="${j + 1}">${j + 1}</option>`).join('');
+    if (sel.options.length !== n) sel.innerHTML = Array.from({ length: n }, (x, j) => exOpt(j + 1, false, j + 1)).join('');
     ex.weeks = Math.min(ex.weeks || 1, n);
     sel.value = String(ex.weeks);
     setDisabled(sel, !at);
@@ -7899,9 +7896,9 @@
     setText($('ex-fac-note'), ex.facNote);
     setHidden($('ex-fac-note'), !ex.facNote);
     const reqs = Array.from(S.requests().values()).filter((r) => r.state === 'pending' && r.act.kind !== 'req.share');
-    setHTML($('ex-req'), reqs.length ? reqs.map((r) => `<li class="ex-item"><span>${esc(xt('req.waiting', { role: exTeam(r.act.role), country: nameIn(world.indexOf(r.act.key)), what: exDecLabel(r.act, true) }))}</span>` +
-      `<span class="ex-acts">${[['agree', 'fac.agree'], ['decline', 'fac.decline'], ['noreply', 'fac.noreply']].map(([x, key]) => `<button type="button" data-ex="${x}" data-seq="${r.act.seq}"${at ? '' : ' disabled'}>${esc(xt(key))}</button>`).join('')}</span></li>`).join('')
-      : `<li class="ex-empty">${esc(xt('fac.reqNone'))}</li>`);
+    setHTML($('ex-req'), reqs.length ? reqs.map((r) => `<li class="ex-item"><span>${exT('req.waiting', { role: exTeam(r.act.role), country: nameIn(world.indexOf(r.act.key)), what: exDecLabel(r.act, true) })}</span>` +
+      `<span class="ex-acts">${[['agree', 'fac.agree'], ['decline', 'fac.decline'], ['noreply', 'fac.noreply']].map(([x, key]) => `<button type="button" data-ex="${x}" data-seq="${r.act.seq}"${at ? '' : ' disabled'}>${exT(key)}</button>`).join('')}</span></li>`).join('')
+      : `<li class="ex-empty">${exT('fac.reqNone')}</li>`);
     setText($('ex-store-note'), ex.store ? xt('fac.saved') : xt('desk.storageBlocked'));
     const ck = $('ex-check');
     if (ex.check) setText(ck, ex.check.ok ? xt('fac.checkOk', { week: ex.check.week }) : xt('fac.checkFailed', { week: ex.check.week }));
@@ -7918,7 +7915,7 @@
     if (!b || !ex.S) return;
     const id = b.id, what = b.getAttribute('data-ex');
     // An act redraws the request list or disables the button pressed: the focus then goes to the next request (or the
-    // Requests heading), or to the inject label, never to the page's body (plan §3.17).
+    // Requests heading), or to the inject label, never to the page's body (plan section 3.17).
     if (what === 'agree' || what === 'decline' || what === 'noreply') {
       const li = b.closest('li'), k = li ? Array.prototype.indexOf.call(li.parentNode.children, li) : 0;
       const r = exAct((S) => S.answer(+b.getAttribute('data-seq'), what));
@@ -7952,7 +7949,7 @@
       if (exAt()) exTwo(b, xt('fac.endConfirm'), () => exEnd('facilitator'));
     } else if (id === 'ex-leave') exTwo(b, xt('fac.leaveConfirm'), exLeave);
     else if (id === 'ex-cd-go') { const c = ex.cd; if (c.run) { exTickClock(); c.run = false; } else { c.run = true; c.at = performance.now(); } exTickClock(); }
-    else if (id === 'ex-cd-reset') { ex.cd = { total: ex.cd.total, left: ex.cd.total, run: false, at: 0, said: '' }; exTickClock(); }
+    else if (id === 'ex-cd-reset') { ex.cd = exCd(ex.cd.total); exTickClock(); }
   }
   // A public refusal or a branch with no room line, for the facilitator (projector-safe: ZExercise.facNote).
   function exFacNoteOf(act) { ex.facNote = ZX.facNote(act, { fmt: exFmt() }) || ''; }
@@ -7970,14 +7967,14 @@
     if (th && th !== c.said && c.left < c.total) { c.said = th; exSay(xt(th)); }
   }
 
-  // ---- #ex-sheet (plan §3.4): one modal frame, many modes
+  // ---- #ex-sheet (plan section 3.4): one modal frame, many modes
   const exSheetOpen = () => { const el = $('ex-sheet'); return !!el && !el.hidden; };
   const EX_TITLE = { plan: 'planner.title', record: 'record.title', brief: 'brief.title', inject: 'sheet.inject', truth: 'sheet.truth',
     runsheet: 'sheet.runsheet', recordtext: 'sheet.recordtext', reveal: 'sheet.reveal', report: 'sheet.report', compare: 'sheet.compare' };
   const EX_STAMP = { plan: 'planner.stamp', truth: 'stamp.truth', runsheet: 'stamp.facilitator', recordtext: 'stamp.facilitator', inject: 'stamp.facilitator' };
   function exOpenSheet(mode, opener) {
     const el = $('ex-sheet');
-    // The planner shows the true course of the outbreak: it opens only in phase plan, never during an exercise (§3.11).
+    // The planner shows the true course of the outbreak: it opens only in phase plan, never during an exercise (plan section 3.11).
     if (!el || !ex.A || (mode === 'plan' && ex.lock)) return;
     exDisarm();
     if (el.hidden) { const a = document.activeElement; ex.opener = opener || (a && a !== document.body ? a : null); }
@@ -8073,7 +8070,7 @@
   }
   function exPasteMsg(text) { const m = $('ex-paste-msg'); if (m) { setText(m, text); setHidden(m, false); } exSay(text); }
 
-  // brief: the four cards (plan §3.4)
+  // brief: the four cards (plan section 3.4)
   function exCardsHTML() {
     const p = exPlan(), c = p.cell, f = exFmt(), P = (s, cls) => `<p${cls ? ` class="${cls}"` : ''}>${esc(s)}</p>`;
     let who = c.kind === 'country' ? P(xt('card.country', { country: f.name(c.home) })) : P(xt('card.intl'));
@@ -8082,23 +8079,28 @@
     if (p.disclose.strain) who += P(xt('card.strain', { strain: strainName(s.params), blurb: f.strainBlurb(s.params) }));
     if (p.disclose.origin) who += P(xt('card.origin', { country: f.name(s.pz) }));
     if (!p.disclose.strain && !p.disclose.origin) who += P(xt('card.unknown'));
-    return exCard(xt('card.exercise'), `<p class="ex-card-title">${esc(p.title)}</p>${P(ZX.USE, 'ex-use')}<h4>${esc(xt('card.see'))}</h4>${P(xt('card.seeText'))}`) +
+    return exCard(xt('card.exercise'), `<p class="ex-card-title">${esc(p.title)}</p>${P(ZX.USE, 'ex-use')}<h4>${exT('card.see')}</h4>${P(xt('card.seeText'))}`) +
       exCard(xt('card.cell'), who) + exCard(xt('card.turn'), P(xt('card.turnText'))) +
-      exCard(xt('card.rules'), `<h4>${esc(xt('card.objectives'))}</h4>${P(p.objectives || xt('card.noObjectives'), 'ex-pre')}` +
+      exCard(xt('card.rules'), `<h4>${exT('card.objectives')}</h4>${P(p.objectives || xt('card.noObjectives'), 'ex-pre')}` +
         P(xt('footer.countries')) + P(xt('card.blank')) + P(xt('card.browser'))) +
       `<div class="actions">${exP('ex-begin', 'card.begin')}</div>`;
   }
+  // A pasted plan's or record's line (a plan: a record still in phase plan with no turn), and a record's last week.
+  const exIsPlan = (r) => r.session.phase === 'plan' && !r.session.turns.length;
+  const exLastWeek = (r) => { const t = r.session.turns; return t.length ? t[t.length - 1].k : 1; };
+  const exPastedText = (r) => (exIsPlan(r) ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: exLastWeek(r) }));
+  // The paste box of the record sheet and the comparison.
+  const exPasteBox = (rows) => `${exFld(xt('record.paste'), '', ' for="ex-paste"')}<textarea id="ex-paste" class="ex-rec" rows="${rows}" spellcheck="false" autocomplete="off"></textarea>`;
   // record: paste a plan or a record; once decoded the box is cleared and masked (it may hold unplayed injects)
   function exRecordHTML() {
     const r = ex.pasted;
     if (r) {
-      const plan = r.session.phase === 'plan' && !r.session.turns.length, t = r.session.turns, k = t.length ? t[t.length - 1].k : 1;
-      return `<p class="ex-masked">${esc(plan ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: k }))}</p>` +
-        '<p id="ex-paste-msg" class="ex-why" hidden></p><div class="actions">' + (plan
-        ? `${exP('ex-start-plan', 'record.startPlan')}${ex.lock ? '' : exB('ex-edit-plan', 'record.edit') + ` <span class="ex-stamp">${esc(xt('stamp.facilitator'))}</span>`}`
+      return `<p class="ex-masked">${esc(exPastedText(r))}</p>` +
+        '<p id="ex-paste-msg" class="ex-why" hidden></p><div class="actions">' + (exIsPlan(r)
+        ? `${exP('ex-start-plan', 'record.startPlan')}${ex.lock ? '' : exB('ex-edit-plan', 'record.edit') + ` <span class="ex-stamp">${exT('stamp.facilitator')}</span>`}`
         : `${exP('ex-resume-rec', 'record.resume')}`) + '</div>';
     }
-    return `${exFld(xt('record.paste'), '', ' for="ex-paste"')}<textarea id="ex-paste" class="ex-rec" rows="8" spellcheck="false" autocomplete="off"></textarea>` +
+    return exPasteBox(8) +
       `<p id="ex-paste-msg" class="ex-why" hidden></p><div class="actions">${exP('ex-paste-open', 'record.open')}</div>`;
   }
   function exPasteOpen() {
@@ -8112,15 +8114,14 @@
     if (d.error) { exPasteMsg(xt(d.error.key || 'refuse.schema')); return; }
     ex.pasted = d.record;
     exSheetRender();
-    const r = d.record;
-    exSay(r.session.phase === 'plan' && !r.session.turns.length ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: r.session.turns.length ? r.session.turns[r.session.turns.length - 1].k : 1 }));
+    exSay(exPastedText(d.record));
     focusEl($('ex-start-plan') || $('ex-resume-rec'));
   }
   // recordtext: the record's fallback copy box (before the reveal, only after a second press, stamped)
   function exRecordTextHTML() {
-    return `<p class="ex-note">${esc(xt('recordtext.help'))}</p><textarea id="ex-rt" class="ex-rec" rows="12" readonly spellcheck="false" aria-label="${esc(xt('sheet.recordtext'))}"></textarea>`;
+    return `<p class="ex-note">${exT('recordtext.help')}</p><textarea id="ex-rt" class="ex-rec" rows="12" readonly spellcheck="false" aria-label="${exT('sheet.recordtext')}"></textarea>`;
   }
-  // plan: the planner (plan §3.4, §3.11), stamped, in seven steps: its rehearsal and "Find a scenario" run the plain run
+  // plan: the planner (plan sections 3.4, 3.11), stamped, in seven steps: its rehearsal and "Find a scenario" run the plain run
   // headless, so it shows the true course of the outbreak and is the facilitator's alone. ex.pl holds the form.
   function exPlInit(plan) {
     const s = plan ? plan.scenario : null, c = plan ? plan.cell : null, st = plan ? plan.start : {};
@@ -8178,23 +8179,23 @@
   function exPlannerHTML() {
     if (!ex.pl) exPlInit(null);
     const P = ex.pl, L = ZX.LIMITS;
-    const fs = (k, body) => `<fieldset class="ex-pl-step"><legend>${esc(xt(k))}</legend>${body}</fieldset>`;
-    const rad = (nm, v, on, k) => `<label class="ex-chk"><input type="radio" name="${nm}" value="${v}"${on ? ' checked' : ''}><span>${esc(xt(k))}</span></label>`;
+    const fs = (k, body) => `<fieldset class="ex-pl-step"><legend>${exT(k)}</legend>${body}</fieldset>`;
+    const rad = (nm, v, on, k) => exChk(`type="radio" name="${nm}" value="${v}"`, on, xt(k));
     const fld = exFld;
     const num = (id, v, a, b) => `<input type="number" id="${id}" min="${a}" max="${b}" step="1" value="${esc(String(v))}">`;
-    const chk = (id, on, k) => `<label class="ex-chk"><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span>${esc(xt(k))}</span></label>`;
+    const chk = (id, on, k) => exChk(`type="checkbox" id="${id}"`, on, xt(k));
     const B = exB;
     return `<p class="ex-use">${esc(ZX.USE)}</p><form id="ex-pl" class="ex-form ex-pl" novalidate>` +
       fs('planner.step.scenario', rad('ex-pl-src', 'setup', P.src === 'setup', 'planner.useSetup') + rad('ex-pl-src', 'code', P.src !== 'setup', 'planner.code') +
-        `<input type="text" id="ex-pl-code" aria-label="${esc(xt('planner.code'))}" value="${esc(P.code)}" spellcheck="false" autocomplete="off">` +
+        `<input type="text" id="ex-pl-code" aria-label="${exT('planner.code')}" value="${esc(P.code)}" spellcheck="false" autocomplete="off">` +
         `<p id="ex-pl-scen" class="ex-note">${esc(exPlScenText())}</p>`) +
-      fs('planner.step.cell', `<div role="radiogroup" aria-label="${esc(xt('planner.cellKind'))}">${rad('ex-pl-kind', 'country', P.kind === 'country', 'cell.country')}` +
-        `<p class="ex-help">${esc(xt('cell.country.help'))}</p>${rad('ex-pl-kind', 'international', P.kind !== 'country', 'cell.international')}<p class="ex-help">${esc(xt('cell.international.help'))}</p></div>` +
-        (P.kind === 'country' ? fld(xt('planner.home'), `<select id="ex-pl-home">${exCountryOpts(P.home)}</select>`) + `<p class="ex-help">${esc(xt('planner.homeHelp'))}</p>` : '')) +
-      fs('planner.step.teams', fld(xt('planner.exTitle'), `<input type="text" id="ex-pl-title" maxlength="${L.title}" placeholder="${esc(xt('planner.exTitleDefault'))}" value="${esc(P.title)}">`) +
+      fs('planner.step.cell', `<div role="radiogroup" aria-label="${exT('planner.cellKind')}">${rad('ex-pl-kind', 'country', P.kind === 'country', 'cell.country')}` +
+        `<p class="ex-help">${exT('cell.country.help')}</p>${rad('ex-pl-kind', 'international', P.kind !== 'country', 'cell.international')}<p class="ex-help">${exT('cell.international.help')}</p></div>` +
+        (P.kind === 'country' ? fld(xt('planner.home'), `<select id="ex-pl-home">${exCountryOpts(P.home)}</select>`) + `<p class="ex-help">${exT('planner.homeHelp')}</p>` : '')) +
+      fs('planner.step.teams', fld(xt('planner.exTitle'), `<input type="text" id="ex-pl-title" maxlength="${L.title}" placeholder="${exT('planner.exTitleDefault')}" value="${esc(P.title)}">`) +
         ZX.ROLES[P.kind].map((r) => fld(xt('planner.teamName', { role: exRoleLabel(r) }), `<input type="text" data-role="${r}" maxlength="${L.name}" value="${esc(P.names[r] != null ? P.names[r] : exRoleLabel(r))}">`)).join('') +
         fld(xt('planner.objectives'), `<textarea id="ex-pl-obj" rows="3" maxlength="${L.long}">${esc(P.obj)}</textarea>`)) +
-      fs('planner.step.timing', `<div role="radiogroup" aria-label="${esc(xt('planner.startRule'))}">` + rad('ex-pl-rule', 'auto', P.rule === 'auto', P.kind === 'country' ? 'planner.startAuto' : 'planner.startAutoIntl') +
+      fs('planner.step.timing', `<div role="radiogroup" aria-label="${exT('planner.startRule')}">` + rad('ex-pl-rule', 'auto', P.rule === 'auto', P.kind === 'country' ? 'planner.startAuto' : 'planner.startAutoIntl') +
         (P.kind === 'country' ? fld(xt('planner.lead'), num('ex-pl-lead', P.lead, L.leadMin, L.leadMax)) : '') + rad('ex-pl-rule', 'chosen', P.rule === 'chosen', 'planner.startChosen') +
         fld(xt('planner.startDay'), num('ex-pl-day', P.day, 0, ZSim.DEFAULT_PARAMS.maxDays - 1)) + '</div>' + fld(xt('planner.weeks'), num('ex-pl-weeks', P.weeks, 1, L.weeks)) +
         `<div class="ex-acts">${B('ex-pl-rehearse', 'planner.rehearse')}${B('ex-pl-find', P.finding ? 'planner.findStop' : 'planner.find')}</div><div id="ex-pl-facts">${exPlFactsHTML()}</div>`) +
@@ -8202,7 +8203,7 @@
       fs('planner.step.disclose', chk('ex-pl-ds', P.disclose.strain, 'planner.discloseStrain') + chk('ex-pl-do', P.disclose.origin, 'planner.discloseOrigin')) +
       fs('planner.step.review', `<p id="ex-pl-sum">${esc(exPlSumText())}</p>` +
         `<p id="ex-pl-msg" class="ex-why"${P.msg ? '' : ' hidden'}>${esc(P.msg)}</p><div class="actions">${B('ex-pl-copy', 'planner.copyPlan')}${exP('ex-pl-start', 'planner.start')}</div>` +
-        `<textarea id="ex-pl-rt" class="ex-rec" rows="6" readonly hidden aria-label="${esc(xt('sheet.recordtext'))}"></textarea>`) + '</form>';
+        `<textarea id="ex-pl-rt" class="ex-rec" rows="6" readonly hidden aria-label="${exT('sheet.recordtext')}"></textarea>`) + '</form>';
   }
   function exPlScenText() {
     const s = exPlScen();
@@ -8210,30 +8211,29 @@
   }
   function exPlSumText() {
     const P = ex.pl, h = P.kind === 'country' && world.indexOf(P.home) >= 0 ? P.home : null, day = P.rule === 'chosen' ? P.day : P.facts && P.facts.start >= 0 ? P.facts.start : '…';
-    const cell = h ? xt('cell.country.named', { country: nameIn(world.indexOf(h)) }) : xt('cell.international');
-    return xt('planner.summary', { title: P.title || xt('planner.exTitleDefault'), cell, weeks: P.weeks, day }) + ' ' + xt('planner.injCount', { n: P.injects.length });
+    return xt('planner.summary', { title: P.title || xt('planner.exTitleDefault'), cell: exCellText(h), weeks: P.weeks, day }) + ' ' + xt('planner.injCount', { n: P.injects.length });
   }
   function exPlFactsHTML() {
     const P = ex.pl, F = P.facts, un = F ? [...new Set(F.unsupported.map((u) => u.reasonKey))] : [];
-    return (F ? exFactsHTML(F) + un.map((k) => `<p class="ex-why">${esc(xt(k))}</p>`).join('') : '') +
-      `<p id="ex-pl-findst" class="ex-note" role="status">${P.found && !P.finding && !P.found.length ? esc(xt('planner.findNone', { n: ZX.LIMITS.findSeeds })) : ''}</p>` +
+    return (F ? exFactsHTML(F) + un.map((k) => `<p class="ex-why">${exT(k)}</p>`).join('') : '') +
+      `<p id="ex-pl-findst" class="ex-note" role="status">${P.found && !P.finding && !P.found.length ? exT('planner.findNone', { n: ZX.LIMITS.findSeeds }) : ''}</p>` +
       `<ul id="ex-pl-found" class="ex-list">${exPlFoundHTML()}</ul>`;
   }
   function exPlFoundHTML() {
     const P = ex.pl;
     return (P.found || []).map((x) => `<li class="ex-item"><span>${esc(P.kind === 'country' ? xt('planner.findResult', { seed: seedStr(x.seed), day: x.facts.home.first })
-      : xt('planner.findResultIntl', { seed: seedStr(x.seed) }))}</span><button type="button" data-seed="${x.seed}">${esc(xt('planner.findPick', { seed: seedStr(x.seed) }))}</button></li>`).join('');
+      : xt('planner.findResultIntl', { seed: seedStr(x.seed) }))}</span><button type="button" data-seed="${x.seed}">${exT('planner.findPick', { seed: seedStr(x.seed) })}</button></li>`).join('');
   }
   // A scheduled inject's row: its week and kind, the kind's fields, audience, announced or silent, truth flag, and
   // whether it applies in the rehearsal.
   function exPlInjHTML(x) {
     const P = ex.pl, kinds = ZX.INJECTS.filter((d) => !d.cell || d.cell === P.kind), fact = P.facts && P.facts.injects.find((y) => y.id === x.id);
     if (!kinds.some((d) => d.kind === x.kind)) x.kind = 'news';
-    const opts = (list, cur) => list.map(([v, label]) => `<option value="${esc(String(v))}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label)}</option>`).join('');
+    const opts = (list, cur) => list.map(([v, label]) => exOpt(v, String(v) === String(cur), label)).join('');
     return `<li class="ex-pl-inj" data-id="${esc(x.id)}">` + exFld(xt('planner.injWeek'), '<select data-f="week">' + opts(Array.from({ length: P.weeks }, (_, k) => [k + 1, k + 1]), x.week) + '</select>') +
       exFld(xt('planner.injKind'), '<select data-f="kind">' + opts(kinds.map((d) => [d.kind, xt(d.labelKey)]), x.kind) + '</select>') + exInjFieldsHTML(x.kind, x) + exInjMetaHTML(x, true) +
       (fact ? `<p class="ex-note">${esc(fact.ok ? xt('planner.injOk') : ZX.say({ key: fact.reasonKey, params: fact.params }, exFmt()))}</p>` : '') +
-      `<button type="button" data-ex="inj-remove">${esc(xt('planner.injRemove'))}</button></li>`;
+      `<button type="button" data-ex="inj-remove">${exT('planner.injRemove')}</button></li>`;
   }
   // The form → ex.pl (every input and change); a change that alters the run drops the rehearsal's facts.
   function exPlRead(t) {
@@ -8326,7 +8326,7 @@
       if (ex.lock && id === 'ex-pl-start') exTwo(b, xt('fac.armed'), go); else go();
     }
   }
-  // "Find a scenario" (plan §3.11): seeds s, s+1, … of the same strain and origin, one rehearsal per task, with Stop.
+  // "Find a scenario" (plan section 3.11): seeds s, s+1, … of the same strain and origin, one rehearsal per task, with Stop.
   function exPlFind() {
     const P = ex.pl, n = ZX.LIMITS.findSeeds;
     if (P.finding) { P.fk++; P.finding = false; exPlRender(); return; }
@@ -8357,7 +8357,7 @@
   function exInjectHTML() {
     const kinds = ZX.INJECTS.filter((d) => !d.cell || d.cell === exCell().kind);
     return '<form id="ex-i-form" class="ex-form" novalidate>' + exFld(xt('planner.injKind'), '<select id="ex-i-kind">' +
-      kinds.map((d) => `<option value="${esc(d.kind)}">${esc(xt(d.labelKey))}</option>`).join('') + '</select>') +
+      kinds.map((d) => exOpt(d.kind, false, xt(d.labelKey))).join('') + '</select>') +
       `<div id="ex-i-fields">${exInjFieldsHTML(kinds[0].kind)}</div>${exInjMetaHTML({}, false)}` +
       `<p id="ex-i-why" class="ex-why" hidden></p><div class="actions">${exP('ex-i-issue', 'sheet.issue')}</div></form>`;
   }
@@ -8365,17 +8365,17 @@
   function exInjMetaHTML(x, row) {
     const A = (nm) => (row ? `data-f="${nm}"` : `id="ex-i-${nm}"`), P = ex.pl, roles = row ? ZX.ROLES[P.kind] : exRoles();
     const truth = exFld(xt('planner.injTruth'), `<select ${A('truth')}>` +
-      ['unknown', 'true', 'false'].map((v) => { const k = 'truth.' + v; return `<option value="${v}"${v === (x.truth || 'unknown') ? ' selected' : ''}>${esc(xt(k))}</option>`; }).join('') + '</select>');
-    return exFld(xt('planner.injAudience'), `<select ${A('aud')}><option value="all">${esc(xt('audience.all'))}</option>` +
-      roles.map((r) => `<option value="${r}"${x.audience === r ? ' selected' : ''}>${esc(row ? P.names[r] || exRoleLabel(r) : exTeam(r))}</option>`).join('') + '</select>') + '<div class="ex-radios">' +
-      [['1', 'planner.injAnnounced'], ['0', 'planner.injSilent']].map(([v, k]) => `<label class="ex-chk"><input type="radio" name="${row ? 'ex-pl-ann-' + x.id : 'ex-i-ann'}" data-f="ann" value="${v}"` +
-        `${(x.announced === false) === (v === '0') ? ' checked' : ''}><span>${esc(xt(k))}</span></label>`).join('') + '</div>' +
-      (row ? truth : `<details class="ex-details"><summary>${esc(xt('fac.details'))}</summary>${truth}</details>`);
+      ['unknown', 'true', 'false'].map((v) => { const k = 'truth.' + v; return exOpt(v, v === (x.truth || 'unknown'), xt(k)); }).join('') + '</select>');
+    return exFld(xt('planner.injAudience'), `<select ${A('aud')}>${exOpt('all', false, xt('audience.all'))}` +
+      roles.map((r) => exOpt(r, x.audience === r, row ? P.names[r] || exRoleLabel(r) : exTeam(r))).join('') + '</select>') + '<div class="ex-radios">' +
+      [['1', 'planner.injAnnounced'], ['0', 'planner.injSilent']].map(([v, k]) => exChk(`type="radio" name="${row ? 'ex-pl-ann-' + x.id : 'ex-i-ann'}" data-f="ann" value="${v}"`,
+        (x.announced === false) === (v === '0'), xt(k))).join('') + '</div>' +
+      (row ? truth : `<details class="ex-details"><summary>${exT('fac.details')}</summary>${truth}</details>`);
   }
   function exStepOpts(key, cur) {
     const m = META_BY_KEY[key];
     if (cur === undefined) cur = sim ? sim.params[key] : null;
-    return m ? m.steps.map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(fmtParam(m, v))}</option>`).join('') : '';
+    return m ? m.steps.map((v) => exOpt(v, v === cur, fmtParam(m, v))).join('') : '';
   }
   // The fields of an inject kind: the live form's (ids ex-i-*) or, given a planner row x, that row's (data-f, its values).
   function exInjFieldsHTML(kind, x) {
@@ -8383,21 +8383,21 @@
     const F = (key, inner) => exFld(xt(key), inner), sel = (nm, inner) => `<select ${A(nm)}>${inner}</select>`;
     x = x || {};
     if (!d) return '';
-    let h = `<p class="ex-help">${esc(xt(d.helpKey))}</p>`;
+    let h = `<p class="ex-help">${exT(d.helpKey)}</p>`;
     if (kind === 'news') {
-      h += F('planner.injLibrary', sel('lib', `<option value=""></option>${ZX.NEWS_LIBRARY.map((y) => `<option value="${esc(y.id)}">${esc(xt(y.textKey, { country: '…' }))}</option>`).join('')}`));
+      h += F('planner.injLibrary', sel('lib', `<option value=""></option>${ZX.NEWS_LIBRARY.map((y) => exOpt(y.id, false, xt(y.textKey, { country: '…' }))).join('')}`));
       h += exFld(xt('planner.injTarget'), sel('libkey', exCountryOpts(x.key || home || '', null)), ` ${A('libkey-row')}${x.key ? '' : ' hidden'}`);
       return h + F('planner.injText', `<textarea ${A('text')} rows="3" maxlength="${ZX.LIMITS.text}">${esc(x.text || '')}</textarea>`);
     }
     if (kind !== 'posture') h += F('planner.injTarget', sel('key', exCountryOpts(x.key || '', kind === 'order' ? home : null)));
     const [p, q] = String(x.value || '').split(':');
     if (kind === 'order') {
-      h += F('planner.injField', sel('field', [['air', 'field.air'], ['border', 'field.border']].map(([v, k]) => `<option value="${v}"${v === p ? ' selected' : ''}>${esc(xt(k))}</option>`).join('')));
-      h += F('planner.injValue', sel('val', ['closed', 'open', 'auto'].map((v) => { const k = 'val.' + v; return `<option value="${v}"${v === q ? ' selected' : ''}>${esc(xt(k))}</option>`; }).join('')));
+      h += F('planner.injField', sel('field', [['air', 'field.air'], ['border', 'field.border']].map(([v, k]) => exOpt(v, v === p, xt(k))).join('')));
+      h += F('planner.injValue', sel('val', ['closed', 'open', 'auto'].map((v) => { const k = 'val.' + v; return exOpt(v, v === q, xt(k)); }).join('')));
     } else if (kind === 'posture') {
       const lv = p || ex.A.responseKeys[0];
-      h += F('planner.injLever', sel('lever', ex.A.responseKeys.map((k) => `<option value="${esc(k)}"${k === lv ? ' selected' : ''}>${esc(META_BY_KEY[k] ? META_BY_KEY[k].label : k)}</option>`).join('')) +
-        `<select ${A('step')} aria-label="${esc(xt('desk.value'))}">${exStepOpts(lv, q !== undefined && q !== '' ? +q : undefined)}</select>`);
+      h += F('planner.injLever', sel('lever', ex.A.responseKeys.map((k) => exOpt(k, k === lv, META_BY_KEY[k] ? META_BY_KEY[k].label : k)).join('')) +
+        `<select ${A('step')} aria-label="${exT('desk.value')}">${exStepOpts(lv, q !== undefined && q !== '' ? +q : undefined)}</select>`);
     } else if (kind === 'import') {
       h += F('planner.injPeople', `<input ${A('n')} type="number" min="1" max="${ZX.LIMITS.importMax}" step="1" value="${x.n || 20}">`);
       h += F('planner.injSource', sel('src', exCountryOpts(x.src || '', null, true)));
@@ -8463,7 +8463,7 @@
     h += exCard(xt('tn.injects'), exList(left.length ? left.map((x) => {
       const c = A.check(S.sim, S.obs, x, { cell: exCell() });
       return `<li>${esc(exInjLine(x))}: ${esc(c.ok ? xt('tn.ok') : ZX.say({ key: c.reasonKey, params: { key: x.key } }, f))}</li>`;
-    }).join('') : `<li>${esc(xt('tn.none'))}</li>`));
+    }).join('') : `<li>${exT('tn.none')}</li>`));
     return h;
   }
   // A scheduled inject's line for the facilitator's views: week, kind, target and text.
@@ -8485,19 +8485,18 @@
   function exRunsheetHTML() {
     const p = exPlan(), S = ex.S, at = exAt(), due = S.due(), dueIds = new Set(due.map((d) => d.id)), issued = exIssued();
     if (!ex.facts) { try { ex.facts = ZX.rehearse(ex.A, world, p); } catch (e) { ex.facts = null; } }
-    const cellText = p.cell.kind === 'country' ? xt('cell.country.named', { country: nameIn(world.indexOf(p.cell.home)) }) : xt('cell.international');
     const item = (x, btn) => `<li class="ex-item"><span>${esc(exInjLine(x))}</span><span class="ex-note">${esc([x.audience === 'all' ? xt('audience.all') : exTeam(x.audience),
       xt(x.announced ? 'planner.injAnnounced' : 'planner.injSilent'), xt('runsheet.truthNote', { flag: exTruthLabel(x.truth) })].join(' · '))}</span>` +
-      (btn ? `<button type="button" data-issue="${esc(x.id)}">${esc(xt('sheet.issue'))}</button>` : '') + '</li>';
+      (btn ? `<button type="button" data-issue="${esc(x.id)}">${exT('sheet.issue')}</button>` : '') + '</li>';
     const now = p.injects.filter((x) => dueIds.has(x.id)), later = p.injects.filter((x) => !dueIds.has(x.id) && !issued.has(x.id));
-    return `<p>${esc(xt('planner.summary', { title: p.title, cell: cellText, weeks: p.weeks, day: p.start.day }))}</p>` +
+    return `<p>${exT('planner.summary', { title: p.title, cell: exCellText(exHome()), weeks: p.weeks, day: p.start.day })}</p>` +
       exCard(xt('runsheet.facts'), exFactsHTML(ex.facts)) +
-      exCard(xt('runsheet.due'), exList(now.length ? now.map((x) => item(x, at)).join('') : `<li>${esc(xt('fac.injNone'))}</li>`)) +
-      exCard(xt('runsheet.later'), exList(later.length ? later.map((x) => item(x, false)).join('') : `<li>${esc(xt('tn.none'))}</li>`)) +
-      `<p class="ex-note">${esc(xt('card.blank'))} ${esc(xt('card.browser'))}</p>`;
+      exCard(xt('runsheet.due'), exList(now.length ? now.map((x) => item(x, at)).join('') : `<li>${exT('fac.injNone')}</li>`)) +
+      exCard(xt('runsheet.later'), exList(later.length ? later.map((x) => item(x, false)).join('') : `<li>${exT('tn.none')}</li>`)) +
+      `<p class="ex-note">${exT('card.blank')} ${exT('card.browser')}</p>`;
   }
   function exTruthLabel(v) { const k = 'truth.' + (v || 'unknown'); return xt(k); }
-  // The rehearsal's facts (plan §3.11), as the run sheet and the planner show them.
+  // The rehearsal's facts (plan section 3.11), as the run sheet and the planner show them.
   function exFactsHTML(F) {
     if (!F) return '';
     const f = exFmt(), L = [];
@@ -8535,7 +8534,7 @@
     return h + `<div class="actions">${exB('ex-rv-map', fog.trueMap ? 'rv.hideMap' : 'rv.trueMap')}${exP('ex-rv-aar', 'rv.openAar')}</div>`;
   }
 
-  // ---- the after-action report (plan §3.12): ZExercise.aar on the record, the exercise run and its replays. The baseline
+  // ---- the after-action report (plan section 3.12): ZExercise.aar on the record, the exercise run and its replays. The baseline
   // (none of the decisions, the injects kept) starts at the reveal; leave-one-out, the continuation and the comparison run
   // on demand, one at a time; every replay is stepped in slices (runSliced's pattern, no worker).
   let exAarN = 0;
@@ -8549,10 +8548,7 @@
     A.busy = what;
     const tick = () => {
       if (!ex.aar || ex.aar.tok !== tok) return;
-      const t0 = performance.now();
-      let fin = false;
-      try { while (!(fin = r.step(4)) && performance.now() - t0 < sliceBudget()); } catch (e) { fin = true; }
-      if (!fin) { yieldTask(tick); return; }
+      if (!exSlice(r)) { yieldTask(tick); return; }
       A.busy = '';
       done(r);
       if (ex.sheet === 'report' || ex.sheet === 'compare') exSheetRender(true);
@@ -8590,18 +8586,18 @@
     const B = exB, w = f.count(ef ? (home ? ef.home.victims : ef.world.victims) : 0);
     const loo = rep.decisions.filter((d) => d.effect === 'engine' && !A.loo.has(d.seq));
     return `<div class="ex-aar-ctl"><div class="actions">${B('ex-aar-copy', 'out.copyReport')}${B('ex-aar-rec', 'out.copyRecord')}` +
-      (top ? B('ex-aar-save', 'out.saveReport') + B('ex-aar-saverec', 'out.saveRecord') + '</div>' : `</div><p class="ex-note">${esc(xt('status.saveBlocked'))}</p>`) +
-      `<p class="ex-note">${esc(xt('out.printHint'))}</p><textarea id="ex-aar-rt" class="ex-rec" rows="6" readonly hidden aria-label="${esc(xt('sheet.report'))}"></textarea>` +
+      (top ? B('ex-aar-save', 'out.saveReport') + B('ex-aar-saverec', 'out.saveRecord') + '</div>' : `</div><p class="ex-note">${exT('status.saveBlocked')}</p>`) +
+      `<p class="ex-note">${exT('out.printHint')}</p><textarea id="ex-aar-rt" class="ex-rec" rows="6" readonly hidden aria-label="${exT('sheet.report')}"></textarea>` +
       `<div class="actions">${A.next ? '' : B('ex-aar-next', 'aar.next.button', dis)}${B('ex-aar-cmp', 'sheet.compare', dis)}</div>` +
-      (loo.length ? `<ul class="ex-list ex-aar-loo">${loo.map((d) => `<li><span>${esc(xt('aar.dec.head', { week: d.k, role: exTeam(d.role), label: exDecLabel(d) }))}</span> ` +
+      (loo.length ? `<ul class="ex-list ex-aar-loo">${loo.map((d) => `<li><span>${exT('aar.dec.head', { week: d.k, role: exTeam(d.role), label: exDecLabel(d) })}</span> ` +
         `<button type="button" data-loo="${d.seq}"${dis}>${esc(home ? xt('aar.dec.loo', { country: f.name(home), v: '…', day: '…', w }) : xt('aar.dec.looWorld', { v: '…', day: '…', w }))}</button></li>`).join('')}</ul>` : '') +
       '</div>' + ZX.aarHTML(rep, f) + `<div class="actions">${B('ex-aar-leave', 'fac.leave')}</div>`;
   }
-  // compare: up to 6 other cells' records of the same plan, each verified here by a replay (plan §3.13, D24)
+  // compare: up to 6 other cells' records of the same plan, each verified here by a replay (plan section 3.13, D24)
   function exCompareHTML() {
-    const A = ex.aar, t = (r) => r.session.turns;
-    return `<ol class="ex-list">${A.recs.map((r) => `<li class="ex-masked">${esc(xt('record.pastedRecord', { title: r.plan.title, week: t(r).length ? t(r)[t(r).length - 1].k : 1 }))}</li>`).join('')}</ol>` +
-      (A.recs.length < 6 ? `${exFld(xt('record.paste'), '', ' for="ex-paste"')}<textarea id="ex-paste" class="ex-rec" rows="6" spellcheck="false" autocomplete="off"></textarea>` +
+    const A = ex.aar;
+    return `<ol class="ex-list">${A.recs.map((r) => `<li class="ex-masked">${exT('record.pastedRecord', { title: r.plan.title, week: exLastWeek(r) })}</li>`).join('')}</ol>` +
+      (A.recs.length < 6 ? exPasteBox(6) +
         `<div class="actions">${exB('ex-cmp-add', 'record.open')}</div>` : '') +
       `<p id="ex-paste-msg" class="ex-why"${A.msg ? '' : ' hidden'}>${esc(A.msg)}</p><div class="actions">${exP('ex-cmp-go', 'sheet.compare', A.recs.length && !A.busy ? '' : ' disabled')}${exB('ex-cmp-back', 'sheet.report')}</div>`;
   }

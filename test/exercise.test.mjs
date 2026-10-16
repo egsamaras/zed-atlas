@@ -1,5 +1,5 @@
 // SPEC §3.9 and §5.10 (package 10, exercise mode): src/exercise.js, ZExercise (owner X). Tests P10-1 … P10-10 of the
-// package-10 plan (docs/package-10-plan.md §4.1). The world is built once with buildZData; every run is short.
+// package-10 plan (docs/package-10-plan.md section 4.1). The world is built once with buildZData; every run is short.
 //
 // P10-9 reads README.md and SPEC.md in memory and counts substrings only: no assertion prints their text (README lines
 // 64–493 are never printed). It skips, saying why, until the spec and README passes have written the statement.
@@ -24,14 +24,14 @@ const CAD = ZOfficial.CONSTANTS.CADENCE;
 const ch = (c) => String.fromCharCode(c);
 const NBSP = ch(0xA0), IDSP = ch(0x3000), LSEP = ch(0x2028), PSEP = ch(0x2029), RLO = ch(0x202E);
 
-// The statement, as pre-registered (plan §2): ZExercise.USE must equal it exactly.
+// The statement, as pre-registered (plan section 2): ZExercise.USE must equal it exactly.
 const USE_TEXT = "Zed Atlas is for training, tabletop exercises and public communication: practising decisions made on late, " +
   "incomplete and sometimes withheld official figures, and showing why acting on imperfect information matters. It is not a " +
   "forecasting tool. Its virus is fictional and its settings are illustrative; it does not predict any real outbreak and must " +
   "not be used to plan, predict or justify real decisions or live responses.";
 
 // ------------------------------------------------------------------ helpers
-// Formatters as the page passes them (plan §3.18); counts as plain integers, so numbers in texts can be parsed back.
+// Formatters as the page passes them (plan section 3.18); counts as plain integers, so numbers in texts can be parsed back.
 const fmt = {
   locale: "en",
   name: (k) => ZSim.nameOf(world, k), nameStart: (k) => ZSim.nameOf(world, k, { cap: true }), bare: (k) => ZSim.nameOf(world, k, { article: false }),
@@ -148,7 +148,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const bodyOf = (text) => { const ls = text.split("\n"); return ls.slice(2, ls.findIndex((l) => l.startsWith("CHECK "))); };
 
 // A short Country-cell session on the planner's case (Lurker from India, seed 3; the United Arab Emirates denying on
-// day 98, plan §1.3): two weeks, every kind of act, reasons with hostile and special text.
+// day 98, plan section 1.3): two weeks, every kind of act, reasons with hostile and special text.
 const UAE = "784";
 const lurkerPlan = (o = {}) => planOf({ scenario: scen("lurker", "356", 3), cell: { kind: "country", home: UAE }, start: { rule: "chosen", day: 98 }, weeks: 2,
   injects: [{ week: 1, kind: "news", text: "Hospitals report unusual admissions", truth: "true" }, { week: 1, kind: "leak", key: "586" }, { week: 2, kind: "import", key: "242", n: 20 }], ...o });
@@ -309,9 +309,10 @@ test("P10-2. strings: keys used exist and keys exist in use; placeholders well f
   const refs = new Set();
   const grab = (text, re, g = 1) => { for (const m of text.matchAll(re)) refs.add(m[g]); };
   grab(outside, /\b[tTW]\(\s*'([^']+)'/g);
+  grab(outside, /\b(?:notOk|errorOf)\(\s*'([^']+)'/g); // the result helpers' reasonKey (as {reasonKey: '…'} was)
   grab(outside, /\b\w*Key:\s*'([^']+)'/g);
   for (const m of outside.matchAll(/const (?:ROLE_LABEL|PHASE_LABEL|WHY_LABEL|OUT_WHY|TRUTH_LABEL|REFUSAL_KEY) = deepFreeze\(\{([^}]*)\}\)/g)) grab(m[1], /'([^']+)'/g);
-  if (pageWired) grab(app, /\b(?:t|xt|tx|ZExercise\.t)\(\s*['"]([a-z][\w.]*)['"]/g);
+  if (pageWired) grab(app, /\b(?:t|xt|tx|exT|ZExercise\.t)\(\s*['"]([a-z][\w.]*)['"]/g);
   assert.ok(refs.size > 150, "the scan finds the module's keys: " + refs.size);
   const missing = [...refs].filter((k) => !exists(k));
   assert.deepEqual(missing, [], "keys used but missing from STRINGS.en");
@@ -342,7 +343,7 @@ test("P10-2. strings: keys used exist and keys exist in use; placeholders well f
     }
   };
   callers(outside, /\b[tTW]\(\s*'([^']+)'\s*,\s*\{([^}]*)\}/g);
-  if (pageWired) callers(app, /\b(?:t|xt|tx|ZExercise\.t)\(\s*['"]([a-z][\w.]*)['"]\s*,\s*\{([^}]*)\}/g);
+  if (pageWired) callers(app, /\b(?:t|xt|tx|exT|ZExercise\.t)\(\s*['"]([a-z][\w.]*)['"]\s*,\s*\{([^}]*)\}/g);
   assert.ok(checked > 60, "placeholder callers checked: " + checked);
   // templates called without parameters have no placeholder
   for (const m of outside.matchAll(/\b[tT]\(\s*'([^']+)'\s*(?:,\s*null\s*(?:,\s*L\s*)?)?\)/g)) if (exists(m[1])) assert.equal(phOf(m[1]).size, 0, `t('${m[1]}') needs parameters`);
@@ -1017,7 +1018,7 @@ test("P10-6. briefs hold no truth: brief() gets only adapter.pub's object and ev
         const texts = [sec.heading, sec.note].concat((sec.rows || []).flatMap((r) => [r.label, r.value, r.note]), (sec.items || []).map((x) => x.text)).filter(Boolean);
         for (const tx of texts) for (const m of String(tx).matchAll(/\d[\d,]*/g)) assert.ok(nums.has(+m[0].replace(/,/g, "")), `${role}/${sec.id}: ${m[0]} is not in the public facts`);
       }
-      // every figure is a row's value (the desk shows it at 20 px, plan §3.16), never inside a label or a sentence: the
+      // every figure is a row's value (the desk shows it at 20 px, plan section 3.16), never inside a label or a sentence: the
       // changes since the last boundary, and the ministry's own count with its as-of day as the note (R-P, fix round 1)
       for (const sec of b.sections) for (const r of sec.rows || []) assert.ok(!/\d/.test(String(r.label).replace(/\bday \d+/g, "")), `${role}/${sec.id}: a figure in the label "${r.label}"`);
       const chg = b.sections.flatMap((x) => x.rows || []).filter((r) => r.label === X.t("bf.change", { day: pub.since }));
@@ -1058,7 +1059,7 @@ test("P10-6. briefs hold no truth: brief() gets only adapter.pub's object and ev
     }
     assert.ok(first >= 2 && sim.rFirstDay[r0 + A.scenario(world, { pz: IN, seed: 3, params: paramsOf("lurker") }).region] === 0, `the first report's batch: ${first}, later ${later}`);
   }
-  // texts included (plan §3.15): a detection a zombie flight caused takes in that day's flight into the same country, as
+  // texts included (plan section 3.15): a detection a zombie flight caused takes in that day's flight into the same country, as
   // the page folds them in fog ("… as zombies walk off a flight from São Paulo (GRU)"; Sprinter from Brazil, seed 1)
   {
     const r = plain(scen("sprinter", "076", 1)).to(30), texts = pageFogTexts(r.sim);
@@ -1107,7 +1108,7 @@ function pageFog(sim, obs, upto, textOf, batch) {
 }
 
 // ------------------------------------------------------------------ P10-7
-// The engine contract, quoted once (plan §3.2): the members the adapter may touch.
+// The engine contract, quoted once (plan section 3.2): the members the adapter may touch.
 const CONTRACT = {
   ZSim: ["createSim", "encode", "VERSION", "PARAM_META"],
   ZOfficial: ["observe", "CONSTANTS", "VERSION"],
@@ -1393,7 +1394,7 @@ test("P10-8. the after-action report is byte-identical live and from the replaye
     const days = [...t4.matchAll(/\bby day (\d+)/g)].map((m) => +m[1]);
     assert.ok(days.length >= 3 && days.every((d) => d === E), `every "by day" is the end day ${E}: ${days.join(", ")}`);
   }
-  // Compare names the browser as the likely cause only when the record's family differs from this page's (§3.13)
+  // Compare names the browser as the likely cause only when the record's family differs from this page's (plan section 3.13)
   {
     const altered = clone(S2.rec);
     altered.session.summary.end.world.victims += 1;

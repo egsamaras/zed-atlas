@@ -214,14 +214,14 @@ export const SOURCE_NAMES = Object.freeze([
 const LICENCE_RES = [/CC BY(?:-[A-Z]{2})*(?:-[A-Z]{2})? \d\.\d(?: IGO)?/g, /public domain/gi, /ODbL/g, /WHO terms(?: of use)?/g,
   /no restrictions/gi];
 // Item 6: the decision records of the package-5 plan (SPEC-HISTORY §13.5.1), each a heading of Appendix A with a keyword of its title.
-// Package 6 adds its plan's records (A25–A27) and the user's decisions after its build (A28: U1–U5); package 7 its own (A29); package 8 its own (A31); package 9 its own (A32).
+// Package 6 adds its plan's records (A25–A27) and the user's decisions after its build (A28: U1–U5); package 7 its own (A29); package 8 its own (A31); package 9 its own (A32); package 10 its own (A34).
 export const DECISION_RECORDS = Object.freeze([
   ["A1", "D1"], ["A2", "test 8"], ["A3", "busiest airport"], ["A4", "air routes"], ["A5", "REG_LOCK"],
   ["A6", "held-out rule"], ["A7", "origin rule"], ["A8", "isolated instrument"], ["A9", "Second waves"],
   ["A10", "holdout definition"], ["A11", "domestic flights"], ["A12", "Web Worker"], ["A13", "futures"],
   ["A14", "test 12"], ["A15", "survivor check"], ["A16", "near-limit"], ["A17", "NEAR_EXEMPT"], ["A18", "identity"],
   ["A19", "consolidation"], ["A25", "ceiling"], ["A26", "observer"], ["A27", "official-figures constants"],
-  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"], ["A33", "no size ceiling"],
+  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"], ["A33", "no size ceiling"], ["A34", "exercise"],
 ]);
 // Item 12: the 13 items of the old known-limits list (SPEC-HISTORY §12.12), the README's "Choices still open" and the declined
 // amendment C1, each by a keyword that Appendix B must contain.
@@ -270,6 +270,8 @@ const lineSha = (line) => createHash("sha256").update(line).digest("hex").slice(
 function loadZSim() { return require(join(ROOT, "src/sim.js")); }
 // The official-figures observer (package 6, SPEC §2.13 and §3.8): null when the file is missing (items 1 and 10 then fail).
 function loadZOfficial(root = ROOT) { const p = join(root, "src/official.js"); return existsSync(p) ? require(p) : null; }
+// The exercise module (package 10, SPEC §3.9): null when the file is missing (item 10 then fails).
+function loadZExercise(root = ROOT) { const p = join(root, "src/exercise.js"); return existsSync(p) ? require(p) : null; }
 function realismFile() {
   const m = rd("build.mjs").match(/export const REALISM_FILE\s*=\s*['"]([^'"]+)['"]/);
   if (!m) throw new Error("build.mjs: no REALISM_FILE");
@@ -469,7 +471,7 @@ export async function runItems({ only = null, root = ROOT } = {}) {
     return { missing: types.filter((x) => !has(t, "`" + x + "`")), note: `${types.length} types` };
   });
 
-  await item(10, "ZSim members and public Sim.prototype methods in §3; ZOfficial members and public observer methods in §3.8", async () => {
+  await item(10, "ZSim members and public Sim.prototype methods in §3; ZOfficial members and public observer methods in §3.8; ZExercise members and its adapter's members in §3.9", async () => {
     const Z = loadZSim(), t = sec("3"), miss = [];
     const named = (text, k) => new RegExp(`(?<![\\w])${escapeRe(k)}(?![\\w])`).test(text);
     for (const k of Object.keys(Z)) if (!named(t, k)) miss.push(`ZSim.${k}`);
@@ -487,7 +489,19 @@ export async function runItems({ only = null, root = ROOT } = {}) {
       om = Object.getOwnPropertyNames(Object.getPrototypeOf(O.observe(sim))).filter((k) => k !== "constructor" && !k.startsWith("_"));
       for (const k of om) if (!named(t38, k)) miss.push(`observer method ${k} (§3.8)`);
     }
-    return { missing: miss, note: `${Object.keys(Z).length} members, ${methods.length} methods; ZOfficial ${O ? Object.keys(O).length : 0} members, ${om.length} observer methods` };
+    // Package 10 (Appendix A34): the exercise module's members, and the members of its zombie-mode adapter (built on this
+    // engine and observer), in §3.9.
+    const X = loadZExercise(root), t39 = sec("3.9");
+    let am = [];
+    if (!X) miss.push("src/exercise.js (ZExercise) is missing");
+    else {
+      for (const k of Object.keys(X)) if (!named(t39, k)) miss.push(`ZExercise.${k} (§3.9)`);
+      if (O) {
+        am = Object.keys(X.adapter(Z, O));
+        for (const k of am) if (!named(t39, k)) miss.push(`adapter.${k} (§3.9)`);
+      }
+    }
+    return { missing: miss, note: `${Object.keys(Z).length} members, ${methods.length} methods; ZOfficial ${O ? Object.keys(O).length : 0} members, ${om.length} observer methods; ZExercise ${X ? Object.keys(X).length : 0} members, ${am.length} adapter members` };
   });
 
   await item(11, "test ids and smoke check ids in §7", () => {

@@ -627,7 +627,7 @@ test('U6-B: every GUIDE_EVIDENCE text appears in SPEC §2.13\'s evidence table',
   assert.deepEqual(missing, [], 'GUIDE_EVIDENCE texts missing from SPEC §2.13\'s evidence table');
 });
 
-// Package 10 (plan §7.2's size rule): the page's own code and stylesheet are inlined without comments and indentation.
+// Package 10 (plan section 7.2's size rule): the page's own code and stylesheet are inlined without comments and indentation.
 // trimScript keeps every token and every line break between tokens (so the code runs the same); trimCss keeps every rule.
 test('package 10: trimScript keeps the code\'s tokens and line breaks; trimCss keeps the rules', async () => {
   const { trimScript, trimCss } = await import('../build.mjs');
