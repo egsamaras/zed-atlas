@@ -628,6 +628,16 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the agents' reports (workflow journals of the package 10 build, reviews, fix rounds, workflow B and the re-point, and the final review). Package 10 changes the page only. The final reviewer loaded dist/preview.html headlessly 7 times (opening the guide once to read only the intended-use paragraph and the section count, never the realism section) and printed README lines 1-5 and 661-820 only; the final-review fixer compared README lines 1-660 with HEAD in memory; the acceptance was run twice (at a6e9886 and after the final review's fixes), each with 3 paired npm test runs against a temporary worktree of 97033d5 and 3 smoke runs."
+  },
+  {
+   "stage": "package-11: planning (three mappers, three designers, a judge, a planner, two critics and a finaliser, before the plan commit)",
+   "date": "2026-10-15",
+   "configs": [
+    "No held-out score was computed and neither held-out reference file, data/raw/owid-mpox*, tools/heldout-refs.mjs nor any tools/realism-v*.json was opened; tools/realism.mjs was not run with --heldout. No SARS-like or mpox-like world run (one designer ran SARS-like and mpox-like parameter sets on one isolated pool: no travel, no arrival data, no country).",
+    "Printed: SPEC.md section 7.5's held-out rule with the row ids, sources, origins and start months (no arrival date of a scored country, no score); tools/realism.mjs's ORIGIN_UNITS line and header; tools/heldout-guard.mjs's guarded paths. Web search summaries and three restricted fetches of natural-history literature that bears on the SARS-like and mpox-like presets (Lipsitch 2003 restricted to the serial interval and R; Fraser 2004 restricted to parameter values; Guzzetta 2022 restricted to methods and estimates; Ward 2022 search summary; Natsal-3 Table 2), none showing an arrival date or country list. Details: docs/package-11-plan.md sections 13.2-13.4."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the agents' reports. The plan fixes every value that can reach a held-out row (section 2.2) from named within-setting sources before any engine code; the literature check of those values follows at the table commit, with its own entry."
   }
  ],
  "origin": "CHN",
