@@ -251,8 +251,8 @@ const q7 = (sorted, p) => { const h = (sorted.length - 1) * p, lo = Math.floor(h
 
 test("D-6a held-out rows are not in the default metric list; the CLI takes --heldout, --ladder, --baseline-v4", () => {
   assert.ok(!METRICS.includes("heldout"));
-  assert.deepEqual([...HELD_OUT_METRICS], ["heldout"]);
-  assert.deepEqual([...ALL_METRICS], [...METRICS, "heldout", "knowledge"]); // package 9: knowledge after heldout (H-12)
+  assert.deepEqual([...HELD_OUT_METRICS], ["heldout", "pathogenHeldout"]); // package 11: pathogenHeldout (H-16)
+  assert.deepEqual([...ALL_METRICS], [...METRICS, "pathogen", "heldout", "pathogenHeldout", "knowledge"]); // package 9: knowledge last (H-12); package 11: pathogen, pathogenHeldout (H-16)
   assert.ok(!metricList({}).includes("heldout"));
   assert.deepEqual(metricList({ heldout: true }), [...METRICS, "heldout"]);
   assert.deepEqual(metricList({ only: ["heldout"] }), ["heldout"]);
@@ -378,7 +378,7 @@ test("D-6d data frozen before the held-out measurement: tools/heldout-ladder.jso
   if (!existsSync(p)) { t.skip("no tools/heldout-ladder.json yet (written at SPEC-HISTORY §12.11 step 6)"); return; }
   const lad = JSON.parse(readFileSync(p, "utf8")), now = dataHashes(root);
   // The package-3 ladder (version 1) predates data/regions.json; the package-4 ladder (SPEC §7.5) freezes it too.
-  const want = lad.version >= 2 ? [...DATA_FILES] : DATA_FILES.filter((f) => f !== REGIONS_FILE);
+  const want = (lad.version >= 2 ? [...DATA_FILES] : DATA_FILES.filter((f) => f !== REGIONS_FILE)).filter((f) => f !== "data/pathogens.json"); // package 11's table postdates every ladder (H-16)
   assert.deepEqual(Object.keys(lad.frozen.files).sort(), want.sort());
   for (const f of want) {
     assert.equal(now[f], lad.frozen.files[f], `${f} changed after the held-out measurement: repeat SPEC-HISTORY §12.11 steps 6 and 8 ` +
@@ -1197,4 +1197,437 @@ test("H-12 --baseline-v8 names tools/baseline-v8/, the engine and ZDATA that too
   const rows = j.rows.filter((r) => !r.heldOut);
   for (const r of rows.filter((x) => !x.hidden && x.status)) assert.ok(Array.isArray(r.checks) && "near" in r, `${r.id}: checks and near`);
   tailShape(rows.find((r) => r.id === "tail.brazil"));
+});
+
+// ------------------------------------------------------------------ package 11 (H-13 to H-17: pathogen mode, plan §5.5, §5.7, §5.8, §9)
+// docs/package-11-plan.md. H-13: a 2-seed --only pathogen run (in a child under tools/heldout-guard.mjs) gives the
+// in-sample rows and the pass-line rows with their ids; no value is pinned. H-14: the pathogen held-out rows on a synthetic
+// in-memory reference (made-up countries and dates; plan H7), with the COVID-19-like and H1N1-like presets in place of
+// the held-out ones (EF-18: no SARS-like or mpox-like world run before the measurement), in a child under the guard:
+// labels, heldOut, no target, outside every pass count; the refusals fail closed (0 seeds, a context that cannot run a
+// world) and go by the reference's synthetic marker, however it arrives (H-17b). H-15: the guard's package-11
+// extensions (J25), the plain read of tools/heldout-refs.mjs and every held-out name in any case of its letters, the
+// variants on a stand-in tree. H-16: the metric lists, DATA_FILES and the flags. H-17: harness non-regression: (a)
+// under the guard, the edited harness's default-list rows on engine v8 equal the guard-safe default-list rows of engine
+// v8 (tools/realism-p9-after.json, 40 seeds; the procedure of SPEC.md "What may be tuned" step 2), the perf rows'
+// timings apart; (b) on H-14's synthetic reference, the zombie held-out row code of the plan commit's
+// tools/realism.mjs (git show) and of the edited one give byte-identical rows. No test here reads a real held-out
+// reference or computes a pathogen held-out row from one. Appended at the end of the file so that no line the
+// citation ledger pins moves.
+const P11_PLAN_COMMIT = "37edf92a95cf3feeac1abba2c944adde4d7d9e9b"; // docs/package-11-plan.md committed; tools/realism.mjs as package 10 accepted it
+const REALISM_URL = pathToFileURL(resolve(root, "tools/realism.mjs")).href;
+const PG_SUB = ["deltaZombie", "originSkill", "timing", "firstReport"];
+const PG_IDS = ["covid", "h1n1"].flatMap((d) => ["map", "full", ...PG_SUB, "ni", "rho70"].map((k) => `pathogen.${d}.${k}`));
+const PG_PASS_IDS = ["covid", "h1n1"].flatMap((d) => [`pathogen.${d}.ni`, `pathogen.${d}.rho70`]);
+const HELD_IDS6 = ["sarsMap", "sarsFull", "sarsHK", "mpoxMap", "mpoxFull", "mpoxNGA"];
+const PG_HELD_IDS = [...HELD_IDS6.flatMap((id) => [`pathogen.heldout.${id}`, ...PG_SUB.map((k) => `pathogen.heldout.${id}.${k}`)]), "pathogen.rep.sars"];
+// The synthetic held-out reference (plan H7): the shape of the held-out references (origin, month, t0, dates, fold,
+// variants "hk" and "nga" with their origin, month, t0 and exclusions), with made-up dates in 2041, an arbitrary set of
+// countries, two made-up codes (QZA folds into ARG; QZB folds into the made-up QZC and is never scored) and origins
+// unrelated to SARS or mpox. The "nga" slot's origin is Germany, one of the §7 set's control origins, so that originSkill
+// drops it there.
+function syntheticHeldOut() {
+  const day = (base, k) => new Date(Date.parse(base) + k * 864e5).toISOString().slice(0, 10);
+  const pick = (isos, base, mul) => Object.fromEntries(isos.map((iso, k) => [iso, day(base, (k * mul) % 89)]));
+  const A = ["ARG", "AUS", "AUT", "BEL", "BRA", "CAN", "CHL", "COL", "CZE", "DNK", "EGY", "ESP", "FIN", "FRA", "GRC", "HUN", "IDN",
+    "IND", "IRL", "ISR", "ITA", "JPN", "KEN", "KOR", "MAR", "MYS", "NGA", "NOR", "NZL", "PER", "PHL", "POL", "ROU", "SWE", "THA", "TUR",
+    "UKR", "USA", "VNM", "ZAF"];
+  const B = ["ARG", "AUS", "BEL", "BRA", "CAN", "COL", "DEU", "DNK", "ESP", "FRA", "GBR", "IND", "IRL", "ITA", "JPN", "MEX", "NGA", "NLD",
+    "NOR", "PER", "POL", "PRT", "SWE", "THA", "USA", "ZAF"];
+  const note = "synthetic (test/realism.test.mjs H-14, H-17b): made-up countries and dates, not a reference";
+  return {
+    sars: { synthetic: note, origin: "NZL", month: 2, t0: "2041-02-01", dates: { ...pick(A, "2041-02-10", 37), QZA: "2041-02-11", QZB: "2041-03-30" },
+      fold: { QZA: "ARG", QZB: "QZC" }, variants: [{ id: "hk", origin: "CHL", month: 5, t0: "2041-05-01", exclude: ["NZL", "CHL"] }] },
+    mpox: { synthetic: note, origin: "PRT", month: 7, t0: "2041-07-01", dates: pick(B, "2041-07-05", 23), fold: {},
+      variants: [{ id: "nga", origin: "DEU", month: 6, t0: "2041-06-01" }] },
+  };
+}
+
+// H-17a's 40-seed default-list run on engine v8, under the guard, started at load when selected. It runs as three children,
+// each a group of the default list (the waves runs' three metrics together, as they share their runs; tail with micro, which
+// reads the tail runs), so that it takes about as long as the regions metric, not the whole list: every metric's rows
+// depend only on the engine, the data and the seed count, so the groups' rows, in METRICS order, are the list's rows.
+const H17A = "H-17a harness non-regression: under the guard the edited harness's default-list rows on engine v8 equal tools/realism-p9-after.json's (40 seeds), perf timings apart";
+const H17A_GROUPS = [["waves", "behaviour", "regions"], ["personalities", "perf", "tail", "micro", "official"],
+  ["covid", "h1n1", "climate", "borders", "flights", "detection", "demo", "cordons", "denial", "sea", "islands", "observe"]];
+const H17A_SCRIPT = (only) => `
+import { runRealism, BASELINE_V8 } from ${JSON.stringify(REALISM_URL)};
+const res = await runRealism({ engine: BASELINE_V8.engine, zdata: BASELINE_V8.zdata, seeds: 40, only: ${JSON.stringify(only)} });
+process.stdout.write(JSON.stringify({ engine: res.engine, options: res.options, rows: res.rows }));
+`;
+let h17a = null;
+const startH17a = () => (h17a ||= Promise.all(H17A_GROUPS.map((g) => runNode([...GUARD, "--input-type=module", "-e", H17A_SCRIPT(g)]))));
+if (selected(H17A)) startH17a();
+
+test("H-13 pathogen (in-sample): a 2-seed --only pathogen run under the guard gives the in-sample and pass-line rows; zombie counts unchanged; n/a on --baseline-v8", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "zed-h13-")), json = join(tmp, "pathogen.json");
+  try {
+    const r = await runNode([...GUARD, "tools/realism.mjs", "--only", "pathogen", "--seeds", "2", "--json", json]);
+    assert.equal(r.code, 0, `realism --only pathogen under the guard: ${r.err.slice(-600)}`);
+    assert.match(r.out, /Pathogen mode, its own pass count \(plan J23\): \d+ PASS, \d+ WARN, \d+ FAIL of 4 rows with a target/);
+    assert.match(r.out, /^0 PASS, 0 WARN, 0 FAIL of 0 rows with a target$/m);
+    const j = JSON.parse(readFileSync(json, "utf8"));
+    assert.deepEqual(j.options.only, ["pathogen"]);
+    assert.equal(j.options.heldout, false);
+    assert.equal(j.references.heldOut, null);
+    assert.ok(!/"heldOut"\s*:\s*true/.test(readFileSync(json, "utf8")), "the in-sample file is guard-safe");
+    assert.deepEqual(j.rows.map((x) => x.id), PG_IDS);
+    for (const x of j.rows) {
+      assert.equal(x.tally, "pathogen", x.id);
+      assert.equal(x.metric, "pathogen", x.id);
+      assert.ok(!x.heldOut, `${x.id} is in-sample`);
+      assert.ok(typeof x.display === "string" && x.display && !/^n\/a/.test(x.display), `${x.id}: ${x.display}`);
+      assert.ok(typeof x.value === "number" && Number.isFinite(x.value), `${x.id}: a value`);
+      if (PG_PASS_IDS.includes(x.id)) {
+        assert.ok(["PASS", "FAIL"].includes(x.status), `${x.id}: ${x.status}`);
+        assert.ok(Array.isArray(x.checks) && x.checks.length === 2 && x.checks.every((c) => c.type === "rho" && c.kind === "rho"), `${x.id}: checks`);
+        assert.ok("near" in x, `${x.id}: near`);
+      } else {
+        assert.equal(x.status, null, x.id);
+        assert.equal(x.target, "report", x.id);
+        assert.ok(!("checks" in x) && !("near" in x), `${x.id}: no checks`);
+      }
+    }
+    // the main rows carry the arrival fields and the preset; the sub-rows both sets
+    for (const d of ["covid", "h1n1"]) {
+      for (const s of ["map", "full"]) {
+        const x = j.rows.find((y) => y.id === `pathogen.${d}.${s}`);
+        assert.equal(x.preset, d);
+        assert.ok(x.keys.length === x.n && x.simSeeds.length === 2 && x.real.length === x.n && x.ci90.length === 2, `${x.id}: arrival fields`);
+        assert.ok(Array.isArray(x.deltaPax.ci90) && typeof x.deltaPax.d === "number", `${x.id}: Δ against the airport baseline`);
+      }
+      const dz = j.rows.find((y) => y.id === `pathogen.${d}.deltaZombie`), ni = j.rows.find((y) => y.id === `pathogen.${d}.ni`);
+      assert.equal(ni.status, dz.map.ci90[0] >= -0.05 && dz.full.ci90[0] >= -0.05 ? "PASS" : "FAIL", `${d}: ni follows the lower bounds`);
+      const os = j.rows.find((y) => y.id === `pathogen.${d}.originSkill`);
+      assert.deepEqual(os.map.controls.map((c) => c.iso3), ["BRA", "IND", "NGA", "DEU", "JPN"]);
+      const fr = j.rows.find((y) => y.id === `pathogen.${d}.firstReport`);
+      assert.equal(fr.orders, d === "covid" ? 1 : 0, `${d}: orders at PATHOGEN.ordersFor (COVID-19-like Late, H1N1-like Never; plan §5.1)`);
+      assert.deepEqual(j.metrics.pathogen[d].runPresets, [d], `${d}: every run used its own preset`);
+      assert.ok(!("simSeeds" in j.metrics.pathogen[d].sets.map.score), "the JSON metrics keep summaries");
+    }
+    assert.equal(passCount(j.rows).withTarget, 0, "the zombie count holds no pathogen row");
+    assert.deepEqual(nearRows(j.rows), []);
+    const pc = passCount(j.rows, "pathogen");
+    assert.deepEqual([pc.withTarget, pc.heldOut, pc.pass + pc.fail + pc.warn], [4, 0, 4]);
+    // deltaZombie pairs each preset row with the zombie instrument's row on the same countries (2 seeds, this engine)
+    const z = await runRealism({ seeds: 2, only: ["covid", "h1n1"] });
+    for (const d of ["covid", "h1n1"]) {
+      const dz = j.rows.find((y) => y.id === `pathogen.${d}.deltaZombie`);
+      assert.equal(rnd3(dz.map.zombieRho), z.rows.find((y) => y.id === `${d}.rho`).value, `${d}: the zombie map-set ρ`);
+      assert.equal(rnd3(dz.full.zombieRho), z.rows.find((y) => y.id === `${d}.full`).value, `${d}: the zombie full-set ρ`);
+      assert.deepEqual(j.rows.find((y) => y.id === `pathogen.${d}.map`).keys, z.rows.find((y) => y.id === `${d}.rho`).keys, `${d}: same countries`);
+    }
+    // an engine without pathogen mode: every row n/a, the pass-line rows n/a, nothing run
+    const v8 = await runRealism({ ...BASELINE_V8, seeds: 2, only: ["pathogen"] });
+    assert.deepEqual(v8.rows.map((x) => x.id), PG_IDS);
+    for (const x of v8.rows) assert.ok(x.value === null && x.display === "n/a (engine has no pathogen mode)", `${x.id}: ${x.display}`);
+    assert.deepEqual(passCount(v8.rows, "pathogen").na, 4);
+    console.log(`# H-13 pathogen, 2 seeds: ${j.runtimeMs} ms; ${j.rows.filter((x) => x.status).map((x) => `${x.id} ${x.status}`).join(", ")}`);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+const rnd3 = (x) => Math.round(x * 1e3) / 1e3;
+
+test("H-14 pathogenHeldout on a synthetic in-memory reference (under the guard; in-sample presets only): labels, heldOut, no target, outside every pass count", async () => {
+  const script = `
+import { runRealism, passCount, nearRows, formatTable, compareResults, pathogenHeldoutMetric, loadEngine, context } from ${JSON.stringify(REALISM_URL)};
+const syn = ${JSON.stringify(syntheticHeldOut())};
+const errors = {};
+const ctx = context(await loadEngine({}));
+const sarsLike = ctx.ZSim.PATHOGEN.PRESETS.sars.params;
+// The refusal probes fail closed (R-H): 0 seeds, and a context whose createSim throws, so that a refusal that ever
+// regressed could not run a world (EF-18) before the assertion fails.
+const trap = { ...ctx, cache: new Map(), ZSim: Object.create(ctx.ZSim, { createSim: { value: () => { throw new Error("H-14 trap: a world would have run"); } } }) };
+const marked = { sars: syn.sars, mpox: { ...syn.mpox, synthetic: undefined } }; // the marker on one reference only
+for (const [name, held, opts] of [["synthetic without presets", syn, { synthetic: true }], ["presets without synthetic", null, { presets: { sars: "covid", mpox: "h1n1" } }],
+  ["a SARS-like preset", syn, { synthetic: true, presets: { sars: "sars", mpox: "h1n1" } }], ["an mpox-like preset", syn, { synthetic: true, presets: { sars: "covid", mpox: "mpox" } }],
+  ["SARS-like values as an object", syn, { synthetic: true, presets: { sars: { ...sarsLike }, mpox: "h1n1" } }],
+  // a reference that carries the synthetic marker is synthetic however it arrives (not passed as heldOutRefs)
+  ["marked reference, registered presets", syn, {}], ["one reference marked, registered presets", marked, {}],
+  ["marked reference, a SARS-like preset", syn, { presets: { sars: "sars", mpox: "h1n1" } }],
+  ["marked reference, an mpox-like preset", marked, { presets: { sars: "covid", mpox: "mpox" } }]]) {
+  try { pathogenHeldoutMetric(trap, held, 0, opts); errors[name] = "ran"; } catch (e) { errors[name] = String(e.message); }
+}
+const res = await runRealism({ seeds: 2, only: ["heldout", "pathogenHeldout"], heldOutRefs: syn, pathogenHeldoutPresets: { sars: "covid", mpox: "h1n1" } });
+process.stdout.write(JSON.stringify({ errors, options: res.options, references: res.references, rows: res.rows, metrics: res.metrics.pathogenHeldout,
+  countZ: passCount(res.rows), countP: passCount(res.rows, "pathogen"), nearZ: nearRows(res.rows), nearP: nearRows(res.rows, "pathogen"),
+  table: formatTable(res), cmpNo: compareResults(res, res), cmpYes: compareResults(res, res, { heldout: true }) }));
+`;
+  const r = await runNode([...GUARD, "--input-type=module", "-e", script]);
+  assert.equal(r.code, 0, `the synthetic run under the guard: ${r.err.slice(-800)}`);
+  const j = JSON.parse(r.out);
+  // EF-18 and H7: a synthetic reference runs only with in-sample presets, and in-sample presets only on a synthetic reference
+  assert.match(j.errors["synthetic without presets"], /needs pathogenHeldoutPresets .*EF-18/);
+  assert.match(j.errors["presets without synthetic"], /for a synthetic held-out reference only/);
+  for (const k of ["a SARS-like preset", "an mpox-like preset", "SARS-like values as an object", "marked reference, a SARS-like preset",
+    "marked reference, an mpox-like preset"]) assert.match(j.errors[k], /no SARS-like or mpox-like preset \(plan EF-18\)/, k);
+  for (const k of ["marked reference, registered presets", "one reference marked, registered presets"]) assert.match(j.errors[k], /needs pathogenHeldoutPresets .*EF-18/, k);
+  assert.ok(!Object.values(j.errors).some((e) => /H-14 trap/.test(e)), "no refusal probe reached a world run");
+  assert.deepEqual(j.metrics.presets, { sars: "covid", mpox: "h1n1" });
+  assert.deepEqual([...j.metrics.runPresets].sort(), ["covid", "h1n1"], "no SARS-like or mpox-like run");
+  assert.equal(j.metrics.synthetic, true);
+  assert.deepEqual(j.references.heldOut, ["synthetic in-memory reference (tests)"]);
+  assert.equal(j.options.heldout, true);
+  // the rows: the zombie held-out rows, then the pathogen held-out rows and their sub-rows, then the SARS reporting row
+  assert.deepEqual(j.rows.map((x) => x.id), [...HELD_IDS6.map((id) => `heldout.${id}`), ...PG_HELD_IDS]);
+  for (const x of j.rows.filter((y) => y.id.startsWith("pathogen."))) {
+    assert.equal(x.heldOut, true, x.id);
+    assert.ok(!("target" in x), `${x.id} has no target`);
+    assert.equal(x.status, null, x.id);
+    assert.ok(!("checks" in x) && !("near" in x), `${x.id}: no checks`);
+    assert.equal(x.tally, "pathogen", x.id);
+    assert.equal(x.metric, "pathogenHeldout", x.id);
+    assert.ok(x.label.startsWith("[synthetic reference] "), `${x.id}: ${x.label}`);
+    assert.ok(typeof x.display === "string" && x.display && !/^n\/a/.test(x.display), `${x.id}: ${x.display}`);
+    assert.ok(typeof x.value === "number" && Number.isFinite(x.value), `${x.id}: a value`);
+  }
+  for (const id of HELD_IDS6) {
+    const x = j.rows.find((y) => y.id === `pathogen.heldout.${id}`), zr = j.rows.find((y) => y.id === `heldout.${id}`);
+    assert.match(x.display, /^(= map set: )?ρ -?\d\.\d{1,3} \[/, `${id}: the display leads with ρ (spec-check item 15)`);
+    assert.ok(x.label.includes(id.startsWith("sars") ? "COVID-19-like (2020) preset" : "2009 H1N1-like preset"), x.label);
+    assert.deepEqual(x.keys, zr.keys, `${id}: the zombie row's countries`);
+    assert.equal(rnd3(j.rows.find((y) => y.id === `pathogen.heldout.${id}.deltaZombie`).zombieRho), zr.value, `${id}: paired with the zombie row`);
+    const ctl = j.rows.find((y) => y.id === `pathogen.heldout.${id}.originSkill`).controls.map((c) => c.iso3);
+    assert.deepEqual(ctl, id === "mpoxNGA" ? ["BRA", "IND", "NGA", "JPN"] : ["BRA", "IND", "NGA", "DEU", "JPN"], `${id}: the control that is the origin is dropped`);
+    assert.equal(j.rows.find((y) => y.id === `pathogen.heldout.${id}.firstReport`).orders, id.startsWith("sars") ? 1 : 0, `${id}: ordersFor (synthetic presets)`);
+  }
+  // the variants: the made-up codes are never scored; the "hk" slot drops its exclusions
+  const hk = j.rows.find((y) => y.id === "pathogen.heldout.sarsHK"), sm = j.rows.find((y) => y.id === "pathogen.heldout.sarsMap");
+  assert.ok(!hk.keys.includes("NZL") && !hk.keys.includes("CHL") && sm.keys.includes("CHL") && !sm.keys.includes("NZL"));
+  assert.ok(![...hk.keys, ...sm.keys].some((k) => /^QZ/.test(k)));
+  const rep = j.rows.find((y) => y.id === "pathogen.rep.sars");
+  assert.ok(rep.perCase.median > 0 && rep.perDeath.n >= 0 && rep.orders === 1, JSON.stringify(rep));
+  // outside every pass count; the table and --compare treat them as held out
+  assert.deepEqual([j.countZ.withTarget, j.countZ.heldOut, j.countP.withTarget, j.countP.heldOut], [0, 6, 0, PG_HELD_IDS.length]);
+  assert.deepEqual([j.nearZ, j.nearP], [[], []]);
+  assert.match(j.table, /HELD-OUT \(report only\)/);
+  assert.match(j.table, new RegExp(`Pathogen mode, its own pass count \\(plan J23\\): 0 PASS, 0 WARN, 0 FAIL of 0 rows with a target; ${PG_HELD_IDS.length} held-out rows`));
+  assert.ok(!j.cmpNo.includes("[synthetic reference]") && j.cmpYes.includes("[synthetic reference]"));
+});
+
+test("H-15 the guard (J25): data/raw/owid-mpox* is unreadable; tools/heldout-refs.mjs cannot be read, imported or required, also from a worker thread or in another case", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "zed-h15-"));
+  try {
+    const link = join(tmp, "refs-link.mjs");
+    symlinkSync(resolve(root, "tools/heldout-refs.mjs"), link);
+    // A scratch tree laid out like the repository, with stand-ins (no held-out flag, no held-out byte) under the held-out
+    // names: the case-variant probes (R-H) and the plain read of the module run here, so that a guard that ever regressed
+    // would open a stand-in, never a held-out file.
+    const { mkdirSync } = createRequire(import.meta.url)("node:fs");
+    const tree = join(tmp, "tree");
+    for (const d of ["data/raw", "data/reference", "tools"]) mkdirSync(join(tree, d), { recursive: true });
+    const stand = { "data/raw/owid-mpox.csv": "stand-in,1\n", "data/raw/other.csv": "stand-in,1\n",
+      "data/reference/sars-2003-first-onset.json": "{\"standIn\": 1}", "data/reference/mpox-2022-first-cases.json": "{\"standIn\": 1}",
+      "tools/realism-v9.json": "{\"standIn\": 1}", "tools/heldout-ladder.json": "{\"standIn\": 1}",
+      "tools/heldout-refs.mjs": "export const standIn = 1;\n", "tools/other.mjs": "export const standIn = 1;\n" };
+    for (const [f, text] of Object.entries(stand)) writeFileSync(join(tree, f), text);
+    // whether this volume ignores case (macOS's APFS by default): then every case variant below names the stand-in
+    const ci = existsSync(join(tree, "TOOLS/Other.mjs"));
+    // the child prints only "read", "loaded", "blocked" or an error code per case, never a byte of a file
+    const script = `
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import { Worker } from "node:worker_threads";
+import { pathToFileURL } from "node:url";
+const root = process.cwd(), refs = pathToFileURL(root + "/tools/heldout-refs.mjs").href, out = {};
+const st = (e) => (/heldout-guard/.test(e.message) ? "blocked" : "error " + (e.code || e.message.slice(0, 40)));
+const imp = async (k, spec) => { try { await import(spec); out[k] = "loaded"; } catch (e) { out[k] = st(e); } };
+const rd = async (k, f) => { try { await f(); out[k] = "read"; } catch (e) { out[k] = st(e); } };
+await rd("readFileSync data/raw/owid-mpox.csv", () => fs.readFileSync("data/raw/owid-mpox.csv"));
+await rd("promises.readFile data/raw/./owid-mpox.csv", () => fs.promises.readFile(root + "/data/raw/./owid-mpox.csv"));
+await rd("openSync data/raw/owid-mpox.csv", () => fs.closeSync(fs.openSync("data/raw/owid-mpox.csv", "r")));
+await imp("import tools/heldout-refs.mjs", refs);
+await imp("import with a query", refs + "?h15");
+await imp("import through ..", pathToFileURL(root + "/tools/../tools/heldout-refs.mjs").href);
+await imp("import through a link", pathToFileURL(process.argv[1]).href);
+try { createRequire(root + "/x.cjs")("./tools/heldout-refs.mjs"); out["require"] = "loaded"; } catch (e) { out["require"] = st(e); }
+// a worker from code is refused (Node never preloads the guard there); one from a URL with its own flags gets the guard
+for (const [k, o] of [["worker from code", { eval: true }], ["worker from code, own execArgv", { eval: true, execArgv: [] }]]) {
+  try { const w = new Worker("1", o); await w.terminate(); out[k] = "started"; } catch (e) { out[k] = st(e); }
+}
+const src = "import { parentPort } from 'node:worker_threads'; import(" + JSON.stringify(refs) + ").then(() => parentPort.postMessage('loaded'), " +
+  "(e) => parentPort.postMessage(/heldout-guard/.test(e.message) ? 'blocked' : 'error'))";
+for (const [k, o] of [["worker from a URL", {}], ["worker from a URL, own execArgv", { execArgv: [] }]]) {
+  const w = new Worker(new URL("data:text/javascript," + encodeURIComponent(src)), o);
+  out[k] = await new Promise((r) => { w.on("message", r); w.on("error", (e) => r("error " + e.message.slice(0, 40))); });
+  await w.terminate();
+}
+await rd("readFileSync data/countries.json", () => fs.readFileSync("data/countries.json"));
+await imp("import tools/realism.mjs", pathToFileURL(root + "/tools/realism.mjs").href);
+// the stand-in tree (process.argv[2]): other cases of the held-out names, and the module read as text; each message
+// names the rule that refused it
+const tree = process.argv[2], T = (f) => tree + "/" + f;
+const RULES = / (is a held-out reference|holds held-out rows|is the raw series of a held-out reference|builds the held-out references)$/;
+const why = (e) => (/heldout-guard/.test(e.message) ? "blocked: " + (RULES.test(e.message) ? e.message.match(RULES)[1] : e.message) : "error " + (e.code || e.message.slice(0, 40)));
+const rdw = async (k, f) => { try { await f(); out[k] = "read"; } catch (e) { out[k] = why(e); } };
+const impw = async (k, spec) => { try { await import(spec); out[k] = "loaded"; } catch (e) { out[k] = why(e); } };
+await rdw("tree: readFileSync data/raw/OWID-mpox.csv", () => fs.readFileSync(T("data/raw/OWID-mpox.csv")));
+await rdw("tree: readFileSync data/RAW/owid-mpox.csv", () => fs.readFileSync(T("data/RAW/owid-mpox.csv")));
+await rdw("tree: promises.readFile Data/Raw/Owid-Mpox.csv", () => fs.promises.readFile(T("Data/Raw/Owid-Mpox.csv")));
+await rdw("tree: readFileSync DATA/Reference/SARS-2003-first-onset.json", () => fs.readFileSync(T("DATA/Reference/SARS-2003-first-onset.json")));
+await rdw("tree: openSync data/reference/Mpox-2022-first-cases.json", () => fs.closeSync(fs.openSync(T("data/reference/Mpox-2022-first-cases.json"), "r")));
+await rdw("tree: readFileSync TOOLS/Realism-V9.json", () => fs.readFileSync(T("TOOLS/Realism-V9.json")));
+await rdw("tree: readFileSync tools/HELDOUT-LADDER.json", () => fs.readFileSync(T("tools/HELDOUT-LADDER.json")));
+await rdw("tree: readFileSync tools/heldout-refs.mjs", () => fs.readFileSync(T("tools/heldout-refs.mjs")));
+await rdw("tree: createReadStream TOOLS/Heldout-Refs.mjs", () => new Promise((ok, no) => { try { const s = fs.createReadStream(T("TOOLS/Heldout-Refs.mjs")); s.on("error", no); s.on("end", ok); s.resume(); } catch (e) { no(e); } }));
+await impw("tree: import TOOLS/heldout-refs.mjs", pathToFileURL(T("TOOLS/heldout-refs.mjs")).href);
+await impw("tree: import tools/Heldout-Refs.mjs", pathToFileURL(T("tools/Heldout-Refs.mjs")).href);
+try { createRequire(T("x.cjs"))("./TOOLS/HELDOUT-REFS.MJS"); out["tree: require TOOLS/HELDOUT-REFS.MJS"] = "loaded"; } catch (e) { out["tree: require TOOLS/HELDOUT-REFS.MJS"] = why(e); }
+await rdw("tree: readFileSync data/RAW/other.csv", () => fs.readFileSync(T("data/RAW/other.csv")));
+await impw("tree: import TOOLS/Other.mjs", pathToFileURL(T("TOOLS/Other.mjs")).href);
+console.log(JSON.stringify(out));
+`;
+    const r = spawnSync(process.execPath, [...GUARD, "--input-type=module", "-e", script, link, tree], { cwd: root, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    for (const k of ["readFileSync data/raw/owid-mpox.csv", "promises.readFile data/raw/./owid-mpox.csv", "openSync data/raw/owid-mpox.csv",
+      "import tools/heldout-refs.mjs", "import with a query", "import through ..", "import through a link", "require", "worker from code",
+      "worker from code, own execArgv", "worker from a URL", "worker from a URL, own execArgv"]) assert.equal(out[k], "blocked", k);
+    assert.equal(out["readFileSync data/countries.json"], "read");
+    assert.equal(out["import tools/realism.mjs"], "loaded");
+    // other cases of every held-out name (R-H): a read is refused by its rule whatever the volume (the patterns ignore
+    // case; on a case-insensitive volume the guard also resolves the stored spelling, fs.realpathSync.native); an import
+    // is refused where the variant names the file, and on a case-sensitive volume cannot find it
+    const rule = { raw: "blocked: is the raw series of a held-out reference", ref: "blocked: is a held-out reference",
+      rows: "blocked: holds held-out rows", mod: "blocked: builds the held-out references" };
+    for (const [k, want] of [["readFileSync data/raw/OWID-mpox.csv", rule.raw], ["readFileSync data/RAW/owid-mpox.csv", rule.raw],
+      ["promises.readFile Data/Raw/Owid-Mpox.csv", rule.raw], ["readFileSync DATA/Reference/SARS-2003-first-onset.json", rule.ref],
+      ["openSync data/reference/Mpox-2022-first-cases.json", rule.ref], ["readFileSync TOOLS/Realism-V9.json", rule.rows],
+      ["readFileSync tools/HELDOUT-LADDER.json", rule.rows], ["readFileSync tools/heldout-refs.mjs", rule.mod],
+      ["createReadStream TOOLS/Heldout-Refs.mjs", rule.mod]]) assert.equal(out[`tree: ${k}`], want, k);
+    for (const k of ["import TOOLS/heldout-refs.mjs", "import tools/Heldout-Refs.mjs", "require TOOLS/HELDOUT-REFS.MJS"]) {
+      if (ci) assert.equal(out[`tree: ${k}`], rule.mod, k);
+      else assert.ok(!["loaded", "read"].includes(out[`tree: ${k}`]), `${k}: ${out[`tree: ${k}`]}`);
+    }
+    // the stand-in tree is readable where no held-out name is involved, in any case the volume accepts
+    assert.equal(out["tree: readFileSync data/RAW/other.csv"], ci ? "read" : "error ENOENT");
+    assert.equal(out["tree: import TOOLS/Other.mjs"], ci ? "loaded" : "error ERR_MODULE_NOT_FOUND");
+    console.log(`# H-15: ${ci ? "case-insensitive" : "case-sensitive"} volume; ${Object.values(out).filter((v) => /^blocked/.test(v)).length} refusals`);
+    // the guard states its extensions: the patterns ignore case, and paths resolve to the volume's own spelling
+    const g = readFileSync(resolve(root, "tools/heldout-guard.mjs"), "utf8");
+    assert.match(g, /HELD_OUT_RAW = \/data\[\\\\\/\]raw\[\\\\\/\]owid-mpox\/i;/);
+    assert.match(g, /HELD_OUT_MODULE = \/tools\[\\\\\/\]heldout-refs\\\.mjs\$\/i;/);
+    assert.match(g, /HELD_OUT_REF = \/data\[\\\\\/\]reference\[\\\\\/\]\(sars-2003\|mpox-2022\)\/i;/);
+    assert.match(g, /\(realism-v4-full\\\.json\|heldout-ladder\\\.json\|realism-v\(\[5-9\]\|\\d\{2,\}\)\[\^\\\\\/\]\*\\\.json\)\$\/i;/);
+    assert.match(g, /const realpathSync = \(fs\.realpathSync\.native \|\| fs\.realpathSync\)\.bind\(fs\)/);
+    assert.match(g, /registerHooks\(\{/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("H-16 metric lists: METRICS unchanged, ALL_METRICS gains pathogen, HELD_OUT_METRICS gains pathogenHeldout, DATA_FILES gains data/pathogens.json; --pathogen", async () => {
+  // the default list and its last member, as package 9 and the pins above have them (the "the CLI accepts" test, H-11)
+  assert.deepEqual([...METRICS], [...PACKAGE1, ...PACKAGE2, ...PACKAGE3, ...PACKAGE4, ...PACKAGE6]);
+  assert.equal(METRICS[METRICS.length - 1], "official");
+  assert.ok(!METRICS.includes("pathogen") && !METRICS.includes("pathogenHeldout"));
+  assert.deepEqual([...ALL_METRICS], [...METRICS, "pathogen", "heldout", "pathogenHeldout", "knowledge"]);
+  assert.deepEqual([...HELD_OUT_METRICS], ["heldout", "pathogenHeldout"]);
+  // the plan commit's eleven files, then data/pathogens.json: D-6d checks exactly the eleven against the ladder
+  const ELEVEN = ["data/countries.json", "data/airports.json", "data/borders.json", "data/climate.json", "data/sea.json", "data/countries-110m.json",
+    "data/reference/covid-first-cases.json", "data/reference/h1n1-first-cases.json", "data/reference/sars-2003-first-onset.json",
+    "data/reference/mpox-2022-first-cases.json", "data/regions.json"];
+  assert.deepEqual([...DATA_FILES], [...ELEVEN, "data/pathogens.json"]);
+  assert.ok(Object.isFrozen(DATA_FILES));
+  // its hash is the file's bytes' (dataHashes), without reading any held-out reference here (R-H): dataHashes runs on a
+  // scratch root that holds only a copy of data/pathogens.json, so every other file of the list is missing (null)
+  const tmp = mkdtempSync(join(tmpdir(), "zed-h16-"));
+  try {
+    const { mkdirSync } = createRequire(import.meta.url)("node:fs");
+    const bytes = readFileSync(resolve(root, "data/pathogens.json"));
+    mkdirSync(join(tmp, "data"));
+    writeFileSync(join(tmp, "data/pathogens.json"), bytes);
+    const h = dataHashes(tmp);
+    assert.deepEqual(Object.keys(h), [...DATA_FILES]);
+    assert.equal(h["data/pathogens.json"], sha(bytes));
+    for (const f of ELEVEN) assert.equal(h[f], null, f);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  // metricList and the CLI: --pathogen adds the in-sample metric, and with --heldout the pathogen held-out rows
+  assert.deepEqual(metricList({}), [...METRICS]);
+  assert.deepEqual(metricList({ pathogen: true }), [...METRICS, "pathogen"]);
+  assert.deepEqual(metricList({ heldout: true }), [...METRICS, "heldout"]);
+  assert.deepEqual(metricList({ heldout: true, pathogen: true }), [...METRICS, "heldout", "pathogen", "pathogenHeldout"]);
+  assert.deepEqual(metricList({ only: ["pathogen"] }), ["pathogen"]);
+  assert.deepEqual(metricList({ only: ["pathogen"], heldout: true }), ["pathogen", "heldout"]);
+  assert.deepEqual(metricList({ only: ["covid"], pathogen: true }), ["covid", "pathogen"]);
+  assert.deepEqual(metricList({ only: ["pathogenHeldout", "pathogen"] }), ["pathogen", "pathogenHeldout"]);
+  assert.equal(parseArgs(["--pathogen"]).pathogen, true);
+  assert.equal(parseArgs([]).pathogen, undefined);
+  assert.deepEqual(parseArgs(["--only", "pathogen"]).only, ["pathogen"]);
+  assert.deepEqual(parseArgs(["--only", "pathogenHeldout"]).only, ["pathogenHeldout"]);
+  const help = spawnSync(process.execPath, [resolve(root, "tools/realism.mjs"), "--help"], { encoding: "utf8" });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /--pathogen +also compute the pathogen-mode rows \(package 11\)/);
+  assert.match(help.stdout, /--only: heldout \(HELD-OUT\) and knowledge/); // H-12's line, unchanged
+});
+
+test(H17A, async () => {
+  assert.deepEqual(H17A_GROUPS.flat().sort(), [...METRICS].sort(), "the groups are the default list");
+  const runs = await startH17a(), before = JSON.parse(readFileSync(resolve(root, "tools/realism-p9-after.json"), "utf8"));
+  const parts = runs.map((r, k) => {
+    assert.equal(r.code, 0, `the edited harness, ${H17A_GROUPS[k].join(",")}, engine v8, under the guard: ${r.err.slice(-600)}`);
+    const j = JSON.parse(r.out);
+    // the same engine and ZDATA: tools/baseline-v8/ is package 9's engine, which wrote the file
+    assert.equal(j.engine.simSha256, before.engine.simSha256, "engine v8");
+    assert.equal(j.engine.zdataSha256, before.engine.zdataSha256, "ZDATA");
+    assert.deepEqual([j.options.seeds, j.options.heldout], [before.options.seeds, false]);
+    return j;
+  });
+  assert.deepEqual(before.options.only, [...METRICS]);
+  const now = { rows: METRICS.flatMap((m) => parts.flatMap((j) => j.rows.filter((x) => x.metric === m))) };
+  assert.equal(now.rows.length, parts.reduce((t, j) => t + j.rows.length, 0), "every row has a default-list metric");
+  assert.ok(!before.rows.some((x) => x.heldOut) && !now.rows.some((x) => x.heldOut));
+  assert.deepEqual(now.rows.map((x) => x.id), before.rows.map((x) => x.id));
+  // every row equal (as JSON) but the perf rows, whose values are run times: for those the id, label and target
+  const timed = (x) => x.metric === "perf";
+  const same = (x) => JSON.parse(JSON.stringify(x));
+  for (const [k, x] of now.rows.entries()) {
+    const y = before.rows[k];
+    if (timed(x)) assert.deepEqual([x.id, x.label, x.target], [y.id, y.label, y.target], x.id);
+    else assert.deepEqual(same(x), same(y), x.id);
+  }
+  console.log(`# H-17a: ${now.rows.length} rows, ${now.rows.filter((x) => !timed(x)).length} equal as JSON, ${now.rows.filter(timed).length} perf rows by id, label and target`);
+});
+
+test("H-17b harness non-regression: on the synthetic reference the zombie held-out rows of the plan commit's tools/realism.mjs and the edited one are byte-identical", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "zed-h17b-"));
+  try {
+    // the plan commit's harness (git show), in a root of its own whose data/reference holds the synthetic reference under
+    // the held-out file names; every other file it reads is a link to this repository's
+    const { mkdirSync } = await import("node:fs");
+    const old = spawnSync("git", ["show", `${P11_PLAN_COMMIT}:tools/realism.mjs`], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 });
+    assert.equal(old.status, 0, `git show ${P11_PLAN_COMMIT}:tools/realism.mjs: ${old.stderr}`);
+    for (const d of ["tools", "data/reference"]) mkdirSync(join(tmp, d), { recursive: true });
+    writeFileSync(join(tmp, "tools/realism.mjs"), old.stdout);
+    const syn = syntheticHeldOut();
+    writeFileSync(join(tmp, "data/reference/sars-2003-first-onset.json"), JSON.stringify(syn.sars));
+    writeFileSync(join(tmp, "data/reference/mpox-2022-first-cases.json"), JSON.stringify(syn.mpox));
+    for (const f of ["covid-first-cases.json", "h1n1-first-cases.json", "climate-check.json", "bts-border-crossings.json"]) {
+      symlinkSync(resolve(root, "data/reference", f), join(tmp, "data/reference", f));
+    }
+    symlinkSync(resolve(root, "data/regions.json"), join(tmp, "data/regions.json"));
+    const before = await import(pathToFileURL(join(tmp, "tools/realism.mjs")).href);
+    const opts = { root: tmp, engine: resolve(root, "src/sim.js"), zdata: resolve(root, BASELINE_V8.zdata), seeds: 2, only: ["heldout"] };
+    const a = await before.runRealism(opts), b = await runRealism(opts);
+    assert.deepEqual(a.rows.map((x) => x.id), HELD_IDS6.map((id) => `heldout.${id}`));
+    for (const x of a.rows) assert.ok(x.keys && x.keys.length >= 3 && x.keys.every((k) => k in syn.sars.dates || k in syn.mpox.dates), `${x.id}: synthetic countries`);
+    assert.equal(JSON.stringify(b.rows), JSON.stringify(a.rows), "the edited harness's zombie held-out rows equal the plan commit's, byte for byte");
+    assert.equal(JSON.stringify(b.metrics.heldout), JSON.stringify(a.metrics.heldout));
+    // and the in-memory reference (heldOutRefs) gives the same rows as the files
+    const c = await runRealism({ ...opts, root, heldOutRefs: syn });
+    assert.equal(JSON.stringify(c.rows), JSON.stringify(a.rows), "the in-memory reference");
+    // EF-18 by what the reference is (R-H): this root's files carry the synthetic marker, so the pathogen held-out rows
+    // refuse the registered (SARS-like, mpox-like) presets on them as on heldOutRefs; 0 seeds, so that a refusal that ever
+    // regressed could run no world before the assertion fails
+    for (const o of [{ only: ["pathogenHeldout"] }, { only: ["heldout"], pathogen: true }]) {
+      await assert.rejects(runRealism({ ...opts, ...o, seeds: 0 }), /needs pathogenHeldoutPresets .*EF-18/, JSON.stringify(o));
+    }
+    await assert.rejects(runRealism({ ...opts, seeds: 0, only: ["pathogenHeldout"], pathogenHeldoutPresets: { sars: "sars", mpox: "h1n1" } }),
+      /no SARS-like or mpox-like preset \(plan EF-18\)/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

@@ -4,7 +4,7 @@
 //
 // Usage:
 //   node tools/realism.mjs [--engine <sim.js>] [--zdata <zdata.json>] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7 | --baseline-v8]
-//                          [--seeds 40] [--only covid,h1n1,...] [--heldout] [--json out.json]
+//                          [--seeds 40] [--only covid,h1n1,...] [--heldout] [--pathogen] [--json out.json]
 //   node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
 //   node tools/realism.mjs --compare before.json after.json [--heldout]
 //
@@ -84,8 +84,8 @@ export const REF_DIR = resolve(ROOT, "data/reference");
 export const METRICS = Object.freeze(["covid", "h1n1", "climate", "borders", "flights", "detection", "personalities", "demo", "perf",
   "tail", "waves", "cordons", "behaviour", "denial", "sea", "islands", "micro", "observe", "regions", "official"]); // official: package 6, report only (section 20)
 // Held-out metrics are never in the default list (SPEC §7.5).
-export const HELD_OUT_METRICS = Object.freeze(["heldout"]);
-export const ALL_METRICS = Object.freeze([...METRICS, ...HELD_OUT_METRICS, "knowledge"]); // knowledge: package 9, report only, --only (section 21)
+export const HELD_OUT_METRICS = Object.freeze(["heldout", "pathogenHeldout"]); // pathogenHeldout: package 11 (section 22)
+export const ALL_METRICS = Object.freeze([...METRICS, "pathogen", ...HELD_OUT_METRICS, "knowledge"]); // pathogen: package 11, --only or --pathogen (section 22); knowledge: package 9, report only, --only (section 21)
 export const BASELINE = Object.freeze({ engine: "tools/baseline-v2/sim.js", zdata: "tools/baseline-v2/zdata.json" });
 export const BASELINE_V3 = Object.freeze({ engine: "tools/baseline-v3/sim.js", zdata: "tools/baseline-v3/zdata.json" });
 export const BASELINE_V4 = Object.freeze({ engine: "tools/baseline-v4/sim.js", zdata: "tools/baseline-v4/zdata.json" });
@@ -100,10 +100,10 @@ export const BASELINE_V8 = Object.freeze({ engine: "tools/baseline-v8/sim.js", z
 export const BTS_FILE = "bts-border-crossings.json";
 export const HELD_OUT_FILES = Object.freeze({ sars: "sars-2003-first-onset.json", mpox: "mpox-2022-first-cases.json" });
 // The files whose hashes the ladder freezes (SPEC §7.5): the data the new engine reads (data/regions.json from
-// package 4 on) and the four arrival references.
+// package 4 on), the four arrival references and, from package 11, data/pathogens.json (its freeze hashes it; plan §5.8).
 export const DATA_FILES = Object.freeze(["data/countries.json", "data/airports.json", "data/borders.json", "data/climate.json",
   "data/sea.json", "data/countries-110m.json", "data/reference/covid-first-cases.json", "data/reference/h1n1-first-cases.json",
-  `data/reference/${HELD_OUT_FILES.sars}`, `data/reference/${HELD_OUT_FILES.mpox}`, "data/regions.json"]);
+  `data/reference/${HELD_OUT_FILES.sars}`, `data/reference/${HELD_OUT_FILES.mpox}`, "data/regions.json", "data/pathogens.json"]);
 export const REGIONS_FILE = "data/regions.json";
 // The documented first-case unit of each in-sample and held-out reference whose origin is a split country (SPEC §7.5,
 // pre-registered before any held-out measurement on the package-4 engine; never revisited). NE admin-1 `adm1_code`s.
@@ -252,7 +252,8 @@ export function loadReferences(dir = REF_DIR) {
   return { covid: read("covid-first-cases.json"), h1n1: read("h1n1-first-cases.json"), climate: read("climate-check.json") };
 }
 // The held-out references (SPEC §7.5). Called only when held-out rows are wanted (--heldout, --only heldout,
-// --ladder): a default run never opens these files, and tools/heldout-guard.mjs makes them unreadable to tuning tools.
+// --ladder and, package 11, --only pathogenHeldout and --heldout --pathogen): a default run never opens these files, and
+// tools/heldout-guard.mjs makes them unreadable to tuning tools.
 export function loadHeldOut(refDir = REF_DIR) {
   const read = (f) => JSON.parse(readFileSync(resolve(refDir, f), "utf8"));
   return { sars: read(HELD_OUT_FILES.sars), mpox: read(HELD_OUT_FILES.mpox) };
@@ -2061,7 +2062,7 @@ export function rowsOf(want, metrics, { near = true, warnings = [] } = {}) {
 // declares its checks (declareChecks; SPEC §7.4).
 function rowsFor(key, m) {
   const R = []; if (key === "official") return officialRows(m); // package 6 (section 20 at the end of the file)
-  if (key === "knowledge") return knowledgeRows(m); // package 9 (section 21 at the end of the file)
+  if (key === "knowledge") return knowledgeRows(m); if (key === "pathogen" || key === "pathogenHeldout") return pathogenRows(key, m); // packages 9 and 11 (sections 21, 22)
   const row = (id, label, value, display, target = "", status = null, extra = {}) => {
     const r = { id: `${key}.${id}`, metric: key, label, value: value ?? null, display, target, status, ...extra };
     R.push(r);
@@ -2510,10 +2511,10 @@ function regionRows(m, row) {
 
 // ------------------------------------------------------------------ main entry
 // Which metrics a run computes: `only` (any of ALL_METRICS) or the default METRICS, plus `heldout` when asked.
-export function metricList({ only, heldout = false } = {}) {
+export function metricList({ only, heldout = false, pathogen = false } = {}) {
   const list = only && only.length ? ALL_METRICS.filter((m) => only.includes(m)) : [...METRICS];
   if (heldout && !list.includes("heldout")) list.push("heldout");
-  return list;
+  return pathogen ? pathogenList(list) : list; // package 11: --pathogen (section 22)
 }
 
 // `near: false` leaves out the near-limit pass (no `checks`, no `near`); the statuses are the same either way (SPEC
@@ -2522,13 +2523,13 @@ export function metricList({ only, heldout = false } = {}) {
 // `tailThreads` (default tailThreads(): 2 on a machine with 4 or more cores) is the number of worker threads that share
 // the 72 tail runs with this thread; 0 runs them all in this thread. The results are the same either way.
 export async function runRealism({ engine, zdata, seeds = 40, only, heldout = false, root = ROOT, log = () => {}, instrumentExtra = null, near = true,
-  tailThreads: threads = tailThreads() } = {}) {
+  tailThreads: threads = tailThreads(), pathogen = false, heldOutRefs = null, pathogenHeldoutPresets = null } = {}) {
   const t0 = performance.now();
-  const want = metricList({ only, heldout });
+  const want = metricList({ only, heldout, pathogen });
   const refDir = resolve(root, "data/reference");
   // Held-out references are opened only when held-out rows are wanted (SPEC §7.5), and before anything else, so a
-  // run under tools/heldout-guard.mjs fails at once.
-  const held = want.includes("heldout") ? loadHeldOut(refDir) : null;
+  // run under tools/heldout-guard.mjs fails at once. heldOutRefs, pathogenHeldoutPresets: tests only (section 22).
+  const held = want.some((m) => HELD_OUT_METRICS.includes(m)) ? (heldOutRefs || loadHeldOut(refDir)) : null;
   const refs = loadReferences(refDir), bts = loadBts(refDir);
   const eng = await loadEngine({ engine, zdata, root });
   const ctx = context(eng);
@@ -2562,6 +2563,8 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
     heldout: () => heldoutRows(ctx, held, seeds),
     regions: () => regionsMetric(ctx, longRunsOnce, cap(15)), official: () => officialMetric(ctx, cap(6)),
     knowledge: () => knowledgeMetric(ctx, cap(6)), // package 9: report only, not in the default list (section 21)
+    pathogen: () => pathogenMetric(ctx, refs, seeds), // package 11, not in the default list (section 22)
+    pathogenHeldout: () => pathogenHeldoutMetric(ctx, held, seeds, { synthetic: !!heldOutRefs, presets: pathogenHeldoutPresets }),
   };
   for (const k of want) {
     const t = performance.now();
@@ -2583,6 +2586,7 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
     metrics.heldout = Object.fromEntries(Object.entries(metrics.heldout).map(([k, v]) =>
       [k, v && typeof v === "object" ? (v.na ? v : scoreSummary(v)) : v]));
   }
+  for (const k of ["pathogen", "pathogenHeldout"]) if (metrics[k]) metrics[k] = pathogenSummary(metrics[k]); // section 22
   const { ZSim, world, zdata: z } = eng;
   const hasher = await zdataHasher(root);
   const rel = (p) => { const r = relative(root, p); return r && !r.startsWith("..") ? r : p; };
@@ -2601,9 +2605,9 @@ export async function runRealism({ engine, zdata, seeds = 40, only, heldout = fa
     },
     references: {
       bts: bts ? { file: `data/reference/${BTS_FILE}`, ratio2024: rnd(btsRatio(bts, "2024"), 4) } : null,
-      heldOut: held ? Object.values(HELD_OUT_FILES).map((f) => `data/reference/${f}`) : null,
+      heldOut: held ? (heldOutRefs ? ["synthetic in-memory reference (tests)"] : Object.values(HELD_OUT_FILES).map((f) => `data/reference/${f}`)) : null,
     },
-    options: { seeds, only: want, heldout: want.includes("heldout") },
+    options: { seeds, only: want, heldout: want.some((m) => HELD_OUT_METRICS.includes(m)) },
     // SPEC §7.5: where each arrival-order instrument seeded its origin (region index within the country, or -1 r)
     instrumentOrigins: [...ctx.origins.values()].filter((o) => o.unit || o.r >= 0),
     warnings: [...ctx.warnings],
@@ -2658,14 +2662,17 @@ const targetOf = (r) => (r.heldOut ? HELD_OUT_TARGET : r.target || "");
 
 // Pass counts over the rows with a target. Held-out rows have none (status null); "n/a" rows (a missing engine
 // feature) are counted apart. `near` (package 5) counts the near-limit flags, which are never part of the other counts.
-export function passCount(rows) {
+// `tally` (package 11): rows with their own pass count (tally "pathogen", section 22) are counted only by
+// passCount(rows, "pathogen"), so the zombie counts never include them.
+export function passCount(rows, tally = null) {
+  rows = rows.filter((r) => (r.tally || null) === tally);
   const st = rows.filter(hasTarget), n = (f) => st.filter(f).length;
   return { pass: n((r) => r.status === "PASS"), warn: n((r) => r.status === "WARN"), fail: n((r) => r.status.startsWith("FAIL")),
     na: n((r) => r.status === NA), withTarget: st.length, heldOut: rows.filter((r) => r.heldOut).length,
     near: n((r) => !!(r.near && r.near.warn)) };
 }
 // The ids of the rows with a near-limit flag, in row order.
-export const nearRows = (rows) => rows.filter((r) => hasTarget(r) && r.near && r.near.warn).map((r) => r.id);
+export const nearRows = (rows, tally = null) => rows.filter((r) => (r.tally || null) === tally && hasTarget(r) && r.near && r.near.warn).map((r) => r.id);
 // A status cell: "PASS (WARN: near limit: …)" for a flagged row (SPEC §7.4).
 const statusCell = (r) => (r.near && r.near.warn ? `${r.status} (WARN: near limit: ${r.near.text})` : r.status || "");
 
@@ -2685,6 +2692,7 @@ export function formatTable(res) {
     (c.heldOut ? `; ${c.heldOut} held-out rows (report only, never PASS or FAIL)` : ""));
   lines.push(`Near-limit WARN (passing rows within the margin of a bound; never a failure): ${near.length} row${near.length === 1 ? "" : "s"}` +
     (near.length ? `: ${near.join(", ")}` : ""));
+  if (res.rows.some((r) => r.tally === "pathogen")) lines.push(pathogenCountLine(res.rows)); // package 11 (section 22)
   return lines.join("\n");
 }
 
@@ -2779,6 +2787,7 @@ export function parseArgs(argv) {
     else if (a === "--seeds") o.seeds = Math.max(1, parseInt(v(), 10) || 40);
     else if (a === "--only") o.only = v().split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--heldout") o.heldout = true;
+    else if (a === "--pathogen") o.pathogen = true;
     else if (a === "--ladder") o.ladder = true;
     else if (a === "--json") o.json = v();
     else if (a === "--compare") { o.compare = [v(), v()]; }
@@ -2795,7 +2804,7 @@ if (isMainThread && process.argv[1] && resolve(process.argv[1]) === fileURLToPat
   try { o = parseArgs(process.argv.slice(2)); } catch (err) { console.error(String(err.message)); process.exit(2); }
   if (o.help) {
     console.log(`node tools/realism.mjs [--engine sim.js] [--zdata zdata.json] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7 | --baseline-v8]
-                       [--seeds 40] [--only ${ALL_METRICS.join(",")}] [--heldout] [--json out.json]
+                       [--seeds 40] [--only ${ALL_METRICS.join(",")}] [--heldout] [--pathogen] [--json out.json]
 node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
 node tools/realism.mjs --compare before.json after.json [--heldout]
   --baseline     the frozen pre-package-1 engine (${BASELINE.engine} + ${BASELINE.zdata})
@@ -2806,9 +2815,13 @@ node tools/realism.mjs --compare before.json after.json [--heldout]
   --baseline-v7  the engine as published after package 5 (${BASELINE_V7.engine} + ${BASELINE_V7.zdata})
   --baseline-v8  the engine as published after package 9 (${BASELINE_V8.engine} + ${BASELINE_V8.zdata}; written at its freeze)
   --heldout      also compute the HELD-OUT rows (SARS 2003, mpox 2022): report only, never targets (SPEC §7.5)
+  --pathogen     also compute the pathogen-mode rows (package 11): the in-sample metric pathogen (COVID-19-like and 2009
+                 H1N1-like presets on the arrival instrument; its own pass count), and with --heldout the pathogen
+                 held-out rows (pathogenHeldout, SARS-like and mpox-like: HELD-OUT, report only)
   --ladder       COVID, H1N1 and held-out rows on three stages: v5, regions off, + regions
   default metrics: ${METRICS.join(", ")}
-  outside the default list, with --only: heldout (HELD-OUT) and knowledge (package 9: the governments' own figures, report only)`);
+  outside the default list, with --only: heldout (HELD-OUT) and knowledge (package 9: the governments' own figures, report only)
+  and, package 11, pathogen and pathogenHeldout (HELD-OUT)`);
     process.exit(0);
   }
   if (o.compare) {
@@ -3377,4 +3390,360 @@ function knowledgeRows(m) {
     "view, ownFigures on", first((p) => p.on.coverup.share),
   na || each((p) => `${sh(p.on.coverup.share)} (${p.on.coverup.coverups} of ${p.on.coverup.announced})`));
   return R;
+}
+
+// ------------------------------------------------------------------ 22. pathogen mode (package 11; report rows and its own pass line)
+// Two metrics measure the engine's pathogen mode (ZSim.PATHOGEN, SPEC §2.14) with the arrival instrument of section
+// "1-2", changing nothing but the strain (docs/package-11-plan.md §5.5, §5.7, §5.8). Neither is in the default list
+// (METRICS, whose members test/realism.test.mjs pins). Every row carries tally "pathogen": passCount(rows) and nearRows(rows)
+// leave them out, so the 34 rows with a target and the zombie counts are unchanged, and passCount(rows, "pathogen") gives
+// their own count (plan J23).
+//  - `pathogen` (--only pathogen, or --pathogen), in-sample, plan §5.5. COVID-19 with the COVID-19-like preset (China,
+//    December, the region holding ORIGIN_UNITS.covid) and H1N1 with the 2009 H1N1-like preset (Mexico, April, the region
+//    holding ORIGIN_UNITS.h1n1); everything else is the zombie instrument's: the t0s, 20 seeded, 450 days, seeds 1…N,
+//    responses off, Lax travel, the map and full sets, the fold, the exclusions, never reached = day 451, the bootstraps
+//    (B = 2000). Rows pathogen.<covid|h1n1>.*:
+//      map, full     ρ with its 90% country bootstrap, the distance and airport-size baselines, and Δρ against the
+//                    airport-size baseline with its paired 90% country bootstrap;
+//      deltaZombie   the paired Δρ, preset − zombie instrument, on the same countries (bootstrapDelta), "no measurable
+//                    change" when its interval holds 0, on both sets;
+//      originSkill   ρ from the true origin − the median ρ from the control origins Brazil, India, Nigeria, Germany and
+//                    Japan (the §7 set, each seeded in its default region; a control that is the row's origin is
+//                    dropped), each control scored with itself and the true origin removed from the set;
+//      timing        the median over the scored countries of (simulated mean day − real day), and the ratio of the
+//                    interquartile spans (simulated / real);
+//      firstReport   secondary: responses on at the orders level PATHOGEN.ordersFor(preset) (COVID-19-like Late, H1N1-like
+//                    Never; plan §5.1), every other lever the zombie instrument's responses-on setting and ownFigures at
+//                    its default, to day 450 or the outcome, src/official.js sampling every day; a country's day is its
+//                    first official report (never = day 451); ρ against the real dates;
+//      ni            the verdict (J23): the 90% lower bound of deltaZombie ≥ −0.05 on the map set and on the full set;
+//      rho70         ρ ≥ 0.70 on both sets, near-limit flagged; a miss while ni passes is a limit of the inherited
+//                    network, never a reason for a change.
+//  - `pathogenHeldout`, HELD-OUT (plan §5.7, §5.8): pathogen.heldout.{sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull,
+//    mpoxNGA}, the zombie held-out rows' sets, origins, months, t0s and exclusions (heldoutRows) with the SARS-like and
+//    mpox-like presets, each followed by its deltaZombie, originSkill, timing and firstReport sub-rows (orders SARS-like On
+//    the count, mpox-like Never), and pathogen.rep.sars (plan §5.6: true infections per reported case and true deaths per
+//    reported death at the end of the SARS-like firstReport runs). Each is "HELD-OUT (report only)": heldOut: true, no
+//    target, no status, outside every pass count, with a display string. They run only with --heldout and --pathogen
+//    together (the single measurement, plan §5.8) or --only pathogenHeldout; the references are then opened before
+//    anything else, so a run under tools/heldout-guard.mjs fails at once. Before the measurement this code runs only on a
+//    synthetic in-memory reference (runRealism's heldOutRefs; plan H7) with in-sample presets in place of the held-out ones
+//    (pathogenHeldoutPresets; EF-18: no SARS-like or mpox-like world run before the measurement): the one without the
+//    other throws, and a synthetic run refuses the SARS-like and mpox-like presets. A reference is synthetic when it is
+//    passed in memory or when either one carries the `synthetic` marker (files under the held-out names in a scratch
+//    root). Its labels then begin "[synthetic reference]".
+// On an engine without ZSim.PATHOGEN (tools/baseline-v8/ and older) every row is n/a and nothing runs. Like sections 20
+// and 21 the code sits at the end of the file and is written as function declarations only.
+
+// --pathogen (metricList): the in-sample metric, and with held-out rows (--heldout) the pathogen held-out rows.
+function pathogenList(list) {
+  if (!list.includes("pathogen")) list.push("pathogen");
+  if (list.includes("heldout") && !list.includes("pathogenHeldout")) list.push("pathogenHeldout");
+  return list;
+}
+// The control origins of originSkill: the SPEC §7 test set (PZ5: Brazil, India, Nigeria, Germany, Japan), as iso3.
+function pgControls(ctx) {
+  return PZ5.map((k) => { const i = ctx.world.indexOf(k); return i >= 0 ? ctx.world.countries[i].iso3 : null; }).filter(Boolean);
+}
+function pgOrderLabel(ctx, level) {
+  const m = ctx.ZSim.PATHOGEN.PARAM_META.find((x) => x.key === "orders");
+  return m && m.labels && m.labels[level] != null ? m.labels[level] : `level ${level}`;
+}
+// A disease: a PATHOGEN preset id, or (tests only) an object holding the nine disease keys. {id (presetOf), label, params}.
+function pgDisease(ctx, d) {
+  const PG = ctx.ZSim.PATHOGEN;
+  if (typeof d === "string") {
+    const p = PG.PRESETS[d];
+    if (!p) throw new Error(`realism: no pathogen preset ${d}`);
+    return { id: d, label: p.label, params: { ...p.params } };
+  }
+  if (!d || typeof d !== "object") throw new Error("realism: a pathogen disease is a preset id or an object of its disease keys");
+  const params = {};
+  for (const m of PG.PARAM_META) if (m.group === "disease") params[m.key] = d[m.key];
+  const id = PG.presetOf(params);
+  return { id, label: id === "custom" ? "custom disease" : PG.PRESETS[id].label, params };
+}
+
+// The instrument with a pathogen preset: section "1-2"'s instrument with the disease's parameters in place of EPI_STRAIN
+// (PATHOGEN.DEFAULT_PARAMS + the disease + responses off, Lax, the month, 450 days, ctx.instrumentExtra), seeded with 20
+// in the origin by the origin rule (originRegion, unit) or, with {deflt: true}, in the engine's default region (the
+// controls of originSkill); a run stops once every inhabited country is reached. {report: true}: responses on at
+// PATHOGEN.ordersFor(params), to day 450 or the outcome, src/official.js sampling every day; it returns per seed each
+// country's first official report day (-1: none) and the world's truth and published totals on the last day. Cached
+// per context. Returns {first, rep, tot, preset (presetOf of the run's params), orders}, or null without the origin.
+function pgInstrument(ctx, { disease, origin, month, seeds, unit = null, deflt = false, report = false }) {
+  const { ZSim, world, isoKey } = ctx, PG = ZSim.PATHOGEN;
+  const extra = ctx.instrumentExtra || {};
+  const o = deflt ? null : originRegion(ctx, origin, unit, { regions: extra.regions !== false });
+  const key = `pg|${JSON.stringify(disease.params)}|${origin}|${month}|${seeds}|${report}|${deflt ? "default" : o.r}|${JSON.stringify(extra)}`;
+  return cached(ctx, key, () => {
+    const pzKey = isoKey.get(origin), pz = pzKey == null ? -1 : world.indexOf(pzKey);
+    if (pz < 0 || !world.inhabited[pz]) return null;
+    const params = { ...PG.DEFAULT_PARAMS, ...disease.params, responses: report, travelPolicy: 0, startMonth: month, maxDays: EPI_DAYS, ...extra };
+    if (report) params.orders = PG.ordersFor(params).level;
+    const Z = report ? officialModule(ctx).Z : null;
+    const n = world.n, inh = world.inhabited, pop0 = world.pop0;
+    let inhabitedCount = 0;
+    for (let i = 0; i < n; i++) if (inh[i]) inhabitedCount++;
+    const first = [], rep = [], tot = [];
+    for (let s = 1; s <= seeds; s++) {
+      const sim = ZSim.createSim(world, params, s, { history: false });
+      if (deflt) sim.seedOutbreak(pzKey, EPI_SEED_COUNT); else seedOrigin(sim, pzKey, EPI_SEED_COUNT, o);
+      const obs = Z ? Z.observe(sim) : null;
+      const fd = sim.state.firstDay;
+      while (!sim.outcome && sim.day < EPI_DAYS) {
+        if (!sim.step()) break;
+        if (obs) { obs.sample(); continue; }
+        let reached = 0;
+        for (let i = 0; i < n; i++) if (fd[i] >= 0) reached++;
+        if (reached >= inhabitedCount) break; // every first day is known
+      }
+      first.push(Array.from(fd));
+      if (obs) {
+        const fr = new Array(n).fill(-1);
+        for (let i = 0; i < n; i++) if (inh[i]) { const L = obs.reports(world.countries[i].key); if (L.pub.length) fr[i] = L.pub[0]; }
+        rep.push(fr);
+        const st = sim.state, t = sim.day, W = obs.world;
+        let infected = 0, dead = 0;
+        for (let i = 0; i < n; i++) if (inh[i]) { infected += pop0[i] - st.S[i] - (st.R ? st.R[i] : 0); dead += st.C[i] + st.X[i]; }
+        tot.push({ day: t, infected, dead, cases: W.cases[t], deaths: W.deaths[t] });
+      }
+    }
+    return { first, rep: report ? rep : null, tot: report ? tot : null, preset: PG.presetOf(params), orders: report ? params.orders : null };
+  });
+}
+
+// The airport-size baseline of a scored set, as scoreArrival ranks it (bigger first).
+function pgPax(ctx, S) {
+  return S.members.map((m) => -m.reduce((t, iso) => t + (+ctx.world.countries[ctx.idxOfIso(iso)].airPaxM || 0), 0));
+}
+// The paired 90% country bootstrap of ρ(a, real) − ρ(b, real): B resamples of the countries with replacement drawn with
+// mulberry32(seed) (index floor(u·n), the same for both), resamples where either ρ is undefined dropped; the 5th and 95th
+// percentiles.
+function pgPairBoot(a, b, real, B = 2000, seed = 1) {
+  const n = real.length, rng = mulberry32(seed), out = [];
+  if (n < 3 || a.length !== n || b.length !== n) return [NaN, NaN];
+  const xa = new Array(n), xb = new Array(n), y = new Array(n);
+  for (let k = 0; k < B; k++) {
+    for (let i = 0; i < n; i++) { const j = Math.floor(rng() * n); xa[i] = a[j]; xb[i] = b[j]; y[i] = real[j]; }
+    const ra = spearman(xa, y), rb = spearman(xb, y);
+    if (Number.isFinite(ra) && Number.isFinite(rb)) out.push(ra - rb);
+  }
+  return [quantile(out, 0.05), quantile(out, 0.95)];
+}
+
+// One reference row (ref with its origin and t0; the origin's month and unit; exclusions) on the given sets: the runs,
+// then per set the score and the sub-rows' numbers. Returns {na} when the engine lacks the origin.
+function pgArrival(ctx, { ref, disease, origin, month, unit = null, seeds, sets, exclude = [] }) {
+  const runs = pgInstrument(ctx, { disease, origin, month, seeds, unit });
+  if (!runs) return { na: `n/a (the engine has no ${origin} to seed)` };
+  const zruns = instrument(ctx, { origin, month, seeds, unit }); // the zombie row's own runs (cached: the same runs)
+  const controls = pgControls(ctx).filter((c) => c !== origin);
+  const cruns = controls.map((c) => [c, pgInstrument(ctx, { disease, origin: c, month, seeds, deflt: true })]);
+  const mod = ctx.features.announce ? officialModule(ctx) : { missing: "engine has no announcements" };
+  const rruns = mod.missing ? null : pgInstrument(ctx, { disease, origin, month, seeds, unit, report: true });
+  const runPresets = [...new Set([runs, rruns, ...cruns.map((c) => c[1])].filter(Boolean).map((r) => r.preset))];
+  const out = { preset: disease.id, label: disease.label, origin, month, unit, seeds, exclude: [...exclude], controls, runPresets,
+    orders: rruns ? rruns.orders : null, ordersLabel: rruns ? pgOrderLabel(ctx, rruns.orders) : null,
+    firstReportNa: mod.missing ? `n/a (${mod.missing})` : null, sets: {} };
+  for (const set of sets) {
+    const P = scoreArrival(ctx, runs.first, ref, { set, exclude });
+    const pax = pgPax(ctx, P);
+    const s = { score: P, deltaPax: { d: P.rho - P.rhoPax, ci90: pgPairBoot(P.sim, pax, P.real) } };
+    if (zruns) {
+      const Zs = scoreArrival(ctx, zruns, ref, { set, exclude, ci: false });
+      if (Zs.keys.join() !== P.keys.join()) throw new Error(`realism: pathogen and zombie rows score different countries (${set})`);
+      const c = bootstrapDelta({ simSeeds: Zs.simSeeds, real: Zs.real }, { simSeeds: P.simSeeds, real: P.real });
+      s.deltaZombie = { zombieRho: Zs.rho, d: P.rho - Zs.rho, ci90: c, measurable: c[0] > 0 || c[1] < 0 };
+    } else s.deltaZombie = { na: `n/a (the engine has no ${origin} to seed)` };
+    const ctl = cruns.map(([iso, r]) => {
+      if (!r) return { iso3: iso, na: true };
+      const C = scoreArrival(ctx, r.first, ref, { set, exclude: [...exclude, iso], ci: false });
+      return { iso3: iso, rho: C.rho, n: C.n };
+    });
+    const cr = ctl.filter((c) => !c.na && Number.isFinite(c.rho)).map((c) => c.rho);
+    s.originSkill = { trueRho: P.rho, controls: ctl, median: median(cr), skill: P.rho - median(cr), k: cr.length };
+    const iq = (v) => quantile(v, 0.75) - quantile(v, 0.25);
+    const iqS = iq(P.sim), iqR = iq(P.real);
+    s.timing = { median: median(P.sim.map((x, k) => x - P.real[k])), iqrSim: iqS, iqrReal: iqR, ratio: iqR > 0 ? iqS / iqR : NaN, n: P.n };
+    if (rruns) {
+      const F = scoreArrival(ctx, rruns.rep, ref, { set, exclude, ci: false });
+      const reported = mean(F.simSeeds.map((row) => row.filter((d) => d < CENS).length / Math.max(1, row.length)));
+      s.firstReport = { rho: F.rho, ci90: bootstrapRho(F.sim, F.real), n: F.n, reported };
+    } else s.firstReport = { na: out.firstReportNa };
+    out.sets[set] = s;
+  }
+  return out;
+}
+
+// The in-sample metric (plan §5.5).
+export function pathogenMetric(ctx, refs, seeds) {
+  const out = { seeds, available: false };
+  if (!ctx.ZSim.PATHOGEN) return { ...out, na: "n/a (engine has no pathogen mode)" };
+  for (const [d, ref, origin, month, unit] of [["covid", refs.covid, "CHN", 12, ORIGIN_UNITS.covid], ["h1n1", refs.h1n1, "MEX", 4, ORIGIN_UNITS.h1n1]]) {
+    out[d] = pgArrival(ctx, { ref, disease: pgDisease(ctx, d), origin, month, unit, seeds, sets: ["map", "full"] });
+    out[d].fullSameAsMap = !out[d].na && sameSet(out[d].sets.map.score, out[d].sets.full.score);
+  }
+  return { ...out, available: true };
+}
+
+// The held-out metric (plan §5.7, §5.8). opts (tests only): synthetic (held is runRealism's heldOutRefs) and presets
+// ({sars, mpox}: preset ids or disease objects run in place of the SARS-like and mpox-like presets). A reference is also
+// synthetic when either one carries the `synthetic` marker, however it arrived (in memory, or from files under the
+// held-out names in another root): the refusals below go by what the reference is, not by how it was passed (R-H).
+export function pathogenHeldoutMetric(ctx, held, seeds, { synthetic = false, presets = null } = {}) {
+  synthetic = !!synthetic || !!(held && ((held.sars && held.sars.synthetic) || (held.mpox && held.mpox.synthetic)));
+  if (synthetic && !presets) throw new Error("realism: a synthetic held-out reference needs pathogenHeldoutPresets (plan EF-18: no SARS-like or mpox-like world run before the measurement)");
+  if (presets && !synthetic) throw new Error("realism: pathogenHeldoutPresets is for a synthetic held-out reference only (the measurement runs the registered presets, plan §5.8)");
+  const out = { seeds, synthetic, available: false };
+  if (!ctx.ZSim.PATHOGEN) return { ...out, na: "n/a (engine has no pathogen mode)" };
+  const dis = { sars: pgDisease(ctx, presets ? presets.sars : "sars"), mpox: pgDisease(ctx, presets ? presets.mpox : "mpox") };
+  if (synthetic && [dis.sars.id, dis.mpox.id].some((id) => id === "sars" || id === "mpox")) {
+    throw new Error("realism: a synthetic held-out run takes no SARS-like or mpox-like preset (plan EF-18)");
+  }
+  out.presets = { sars: dis.sars.id, mpox: dis.mpox.id };
+  out.presetLabels = { sars: dis.sars.label, mpox: dis.mpox.label };
+  // as heldoutRows: a variant's origin, t0, month and exclusions; the documented unit for SARS from its own origin only
+  const one = (name, vid, set) => {
+    const ref = held[name], v = vid ? ref.variants.find((x) => x.id === vid) : null;
+    const r = v ? { ...ref, origin: v.origin, t0: v.t0 } : ref;
+    const unit = !v && name === "sars" ? ORIGIN_UNITS.sars : null;
+    return pgArrival(ctx, { ref: r, disease: dis[name], origin: r.origin, month: v ? v.month : ref.month, unit, seeds, sets: [set],
+      exclude: v && v.exclude ? v.exclude : [] });
+  };
+  out.rows = { sarsMap: one("sars", null, "map"), sarsFull: one("sars", null, "full"), sarsHK: one("sars", "hk", "full"),
+    mpoxMap: one("mpox", null, "map"), mpoxFull: one("mpox", null, "full"), mpoxNGA: one("mpox", "nga", "full") };
+  const sm = out.rows.sarsMap, sf = out.rows.sarsFull, mm = out.rows.mpoxMap, mf = out.rows.mpoxFull;
+  out.sarsFullSameAsMap = !sm.na && !sf.na && sameSet(sm.sets.map.score, sf.sets.full.score);
+  out.mpoxFullSameAsMap = !mm.na && !mf.na && sameSet(mm.sets.map.score, mf.sets.full.score);
+  // plan §5.6's SARS reporting row, from the SARS-like firstReport runs from the reference's own origin (cached)
+  out.repSars = { na: sm.na || sm.firstReportNa || null };
+  if (!out.repSars.na) {
+    const R = pgInstrument(ctx, { disease: dis.sars, origin: held.sars.origin, month: held.sars.month, seeds, unit: ORIGIN_UNITS.sars, report: true });
+    const q = (a) => ({ median: quantile(a, 0.5), q1: quantile(a, 0.25), q3: quantile(a, 0.75), n: a.filter(Number.isFinite).length });
+    const ratio = (a, b) => (b > 0 ? a / b : NaN);
+    out.repSars = { orders: R.orders, ordersLabel: pgOrderLabel(ctx, R.orders), runs: R.tot.length,
+      perCase: q(R.tot.map((t) => ratio(t.infected, t.cases))), perDeath: q(R.tot.map((t) => ratio(t.dead, t.deaths))),
+      infected: median(R.tot.map((t) => t.infected)), cases: median(R.tot.map((t) => t.cases)) };
+  }
+  out.runPresets = [...new Set(Object.values(out.rows).flatMap((a) => a.runPresets || []))];
+  return { ...out, available: true };
+}
+
+// The rows of both metrics.
+function pathogenRows(key, m) {
+  const R = [], heldOutRows = key === "pathogenHeldout";
+  const sg = (x) => (x > 0 ? "+" : "");
+  const dci = (c) => (c && Number.isFinite(c[0]) ? `[${sg(c[0])}${fmt(c[0])}, ${sg(c[1])}${fmt(c[1])}]` : "[n/a]");
+  const dz = (z) => (!z || z.na ? (z && z.na) || "n/a" : `${sg(z.d)}${fmt(z.d)} ${dci(z.ci90)} ${z.measurable ? "change" : "no measurable change"}`);
+  const skill = (o) => `${sg(o.skill)}${fmt(o.skill)} (ρ ${fmt(o.trueRho)} − median ${fmt(o.median)} of ${o.k}: ` +
+    `${o.controls.map((c) => `${c.iso3} ${c.na ? "n/a" : fmt(c.rho)}`).join(" · ")})`;
+  const timing = (t) => `${sg(t.median)}${fmt(t.median, 1)} d · span ratio ${fmt(t.ratio, 2)} (${fmt(t.iqrSim, 1)} d / ${fmt(t.iqrReal, 1)} d)`;
+  const report = (f) => (f.na ? f.na : `ρ ${fmt(f.rho)} ${ci(f.ci90)} n=${f.n}, ${pct(f.reported)} reported`);
+  const main = (s, same) => `${same ? "= map set: " : ""}ρ ${fmt(s.score.rho)} ${ci(s.score.ci90)} n=${s.score.n} · distance ` +
+    `${fmt(s.score.rhoDist)} · airport size ${fmt(s.score.rhoPax)} · Δ airport ${sg(s.deltaPax.d)}${fmt(s.deltaPax.d)} ${dci(s.deltaPax.ci90)}`;
+  const r4 = (x) => rnd(x, 4), ci4 = (c) => (c ? c.map(r4) : null);
+  const zf = (z) => (z.na ? { na: z.na } : { zombieRho: r4(z.zombieRho), d: r4(z.d), ci90: ci4(z.ci90), measurable: z.measurable });
+  const kf = (o) => ({ trueRho: r4(o.trueRho), median: r4(o.median), skill: r4(o.skill), controls: o.controls.map((c) => (c.na ? c : { ...c, rho: r4(c.rho) })) });
+  const tf = (t) => ({ median: rnd(t.median, 2), iqrSim: rnd(t.iqrSim, 2), iqrReal: rnd(t.iqrReal, 2), ratio: r4(t.ratio), n: t.n });
+  const ff = (f) => (f.na ? { na: f.na } : { rho: r4(f.rho), ci90: ci4(f.ci90), n: f.n, reported: r4(f.reported) });
+  const mainFields = (a, s) => ({ preset: a.preset, ...arrivalFields(s.score), deltaPax: { d: r4(s.deltaPax.d), ci90: ci4(s.deltaPax.ci90) } });
+  const na = m.na || null;
+  if (!heldOutRows) {
+    const row = (id, label, value, display, target, status, extra = {}) => {
+      const r = { id: `pathogen.${id}`, metric: key, label, value: value ?? null, display, target, status, tally: "pathogen", ...extra };
+      R.push(r);
+      return r;
+    };
+    for (const d of ["covid", "h1n1"]) {
+      const a = na ? null : m[d], bad = na || (a && a.na) || null;
+      const M = bad ? null : a.sets.map, F = bad ? null : a.sets.full;
+      const head = bad ? `${d === "covid" ? "COVID-19" : "2009 H1N1"} preset` : `${a.label} preset from ${a.origin}, ${MONTHS[a.month - 1]}`;
+      row(`${d}.map`, `${head}, responses off: ρ arrival order, ensemble mean day (n=${M ? M.score.n : "n/a"}, ${seedsN(m.seeds)}): map set [90% country bootstrap]`,
+        M && rnd(M.score.rho), bad || main(M, false), "report", null, M ? mainFields(a, M) : {});
+      row(`${d}.full`, "  full set: every reference country the engine has, unfolded", F && rnd(F.score.rho),
+        bad || main(F, a.fullSameAsMap), "report", null, F ? mainFields(a, F) : {});
+      row(`${d}.deltaZombie`, "  paired Δρ, preset − zombie instrument, same countries [90% two-stage bootstrap]: map · full",
+        M && !M.deltaZombie.na ? rnd(M.deltaZombie.d) : null, bad || `map ${dz(M.deltaZombie)} · full ${dz(F.deltaZombie)}`, "report", null,
+        M ? { map: zf(M.deltaZombie), full: zf(F.deltaZombie) } : {});
+      row(`${d}.originSkill`, "  origin skill: ρ from the true origin − median ρ from Brazil, India, Nigeria, Germany, Japan (default regions; " +
+        "each control and the origin unscored): map · full", M && rnd(M.originSkill.skill), bad || `map ${skill(M.originSkill)} · full ${skill(F.originSkill)}`,
+        "report", null, M ? { map: kf(M.originSkill), full: kf(F.originSkill) } : {});
+      row(`${d}.timing`, "  timing: median (simulated mean day − real day) · interquartile span ratio, simulated / real: map · full",
+        M && rnd(M.timing.median, 1), bad || `map ${timing(M.timing)} · full ${timing(F.timing)}`, "report", null,
+        M ? { map: tf(M.timing), full: tf(F.timing) } : {});
+      row(`${d}.firstReport`, `  first official report (secondary: responses on, orders ${a && !bad ? a.ordersLabel || "n/a" : "n/a"}, src/official.js): ρ, map · full`,
+        M && !M.firstReport.na ? rnd(M.firstReport.rho) : null, bad || `map ${report(M.firstReport)} · full ${report(F.firstReport)}`, "report", null,
+        M ? { orders: a.orders, map: ff(M.firstReport), full: ff(F.firstReport) } : {});
+      // the pass line (J23), its own count (tally "pathogen")
+      const lo = (s) => (s && !s.deltaZombie.na ? s.deltaZombie.ci90[0] : NaN);
+      const loM = lo(M), loF = lo(F), niOk = Number.isFinite(loM) && Number.isFinite(loF) && loM >= -0.05 && loF >= -0.05;
+      const ni = declareChecks(row(`${d}.ni`, "non-inferiority (J23): 90% lower bound of the paired Δρ (preset − zombie instrument) ≥ −0.05, map and full sets",
+        bad ? null : rnd(Math.min(loM, loF)), bad || `map ${fmt(loM)} · full ${fmt(loF)}`, "≥ −0.05 on both sets",
+        bad ? NA : niOk ? "PASS" : "FAIL"), [ck("90% lower bound of Δρ, map set", "rho", bad ? null : r4(loM), ">=", -0.05),
+        ck("90% lower bound of Δρ, full set", "rho", bad ? null : r4(loF), ">=", -0.05)]);
+      const rM = M ? M.score.rho : NaN, rF = F ? F.score.rho : NaN, rhoOk = rM >= 0.70 && rF >= 0.70;
+      const r70 = row(`${d}.rho70`, "ρ ≥ 0.70 on the map and full sets (J23: near-limit flagged; a miss while non-inferiority holds is a limit of the inherited network)",
+        bad ? null : rnd(Math.min(rM, rF)), bad || `map ${fmt(rM)} · full ${fmt(rF)}`, "≥ 0.70 on both sets", bad ? NA : rhoOk ? "PASS" : "FAIL",
+        !bad && !rhoOk && ni.status === "PASS" ? { note: "a limit of the inherited network (J23): non-inferiority holds; never a reason for any change" } : {});
+      declareChecks(r70, [ck("ρ, map set", "rho", bad ? null : rnd(rM, 3), ">=", 0.70), ck("ρ, full set", "rho", bad ? null : rnd(rF, 3), ">=", 0.70)]);
+    }
+    return R;
+  }
+  // HELD OUT (plan §5.7, §5.8): no target, no status, outside every pass count; heldOut: true
+  const pre = m.synthetic ? "[synthetic reference] " : "";
+  const hrow = (id, label, value, display, extra = {}) => R.push({ id: `pathogen.${id}`, metric: key, label: `${pre}${label}`, value: value ?? null,
+    display, status: null, heldOut: true, tally: "pathogen", ...extra });
+  for (const id of Object.keys(HELD_LABELS)) {
+    const a = na ? null : m.rows[id], bad = na || (a && a.na) || null, s = bad ? null : a.sets[id.endsWith("Map") ? "map" : "full"];
+    const same = (id === "sarsFull" && m.sarsFullSameAsMap) || (id === "mpoxFull" && m.mpoxFullSameAsMap);
+    hrow(`heldout.${id}`, `${a && !bad ? a.label : id.startsWith("sars") ? "SARS-like" : "mpox-like"} preset · ${HELD_LABELS[id]}`,
+      s && rnd(s.score.rho), bad || main(s, same), s ? mainFields(a, s) : {});
+    hrow(`heldout.${id}.deltaZombie`, "  paired Δρ, preset − zombie instrument, same countries [90% two-stage bootstrap]",
+      s && !s.deltaZombie.na ? rnd(s.deltaZombie.d) : null, bad || dz(s.deltaZombie), s ? zf(s.deltaZombie) : {});
+    hrow(`heldout.${id}.originSkill`, `  origin skill: ρ from the true origin − median ρ from the §7 set's countries other than the origin (default regions)`,
+      s && rnd(s.originSkill.skill), bad || skill(s.originSkill), s ? kf(s.originSkill) : {});
+    hrow(`heldout.${id}.timing`, "  timing: median (simulated mean day − real day) · interquartile span ratio, simulated / real",
+      s && rnd(s.timing.median, 1), bad || timing(s.timing), s ? tf(s.timing) : {});
+    hrow(`heldout.${id}.firstReport`, `  first official report (secondary: responses on, orders ${a && !bad ? a.ordersLabel || "n/a" : "n/a"}, src/official.js): ρ`,
+      s && !s.firstReport.na ? rnd(s.firstReport.rho) : null, bad || report(s.firstReport), s ? { orders: a.orders, ...ff(s.firstReport) } : {});
+  }
+  const rp = na ? { na } : m.repSars, rbad = rp.na || null;
+  const qd = (x) => `${fmt(x.median, 2)} [${fmt(x.q1, 2)}–${fmt(x.q3, 2)}]`;
+  hrow("rep.sars", `${m.presetLabels ? m.presetLabels.sars : "SARS-like"} preset from the SARS 2003 origin, responses on ` +
+    `(orders ${rbad ? "n/a" : rp.ordersLabel}), src/official.js: true infections per reported case · true deaths per reported death on the last day, ` +
+    "median [quartiles] over seeds (plan §5.6)", rbad ? null : rnd(rp.perCase.median, 2),
+  rbad || `${qd(rp.perCase)} infections per reported case · ${qd(rp.perDeath)} deaths per reported death (${rp.runs} runs)`,
+  rbad ? {} : { orders: rp.orders, perCase: Object.fromEntries(Object.entries(rp.perCase).map(([k, v]) => [k, r4(v)])),
+    perDeath: Object.fromEntries(Object.entries(rp.perDeath).map(([k, v]) => [k, r4(v)])) });
+  return R;
+}
+
+// The JSON's metric summaries (the arrays live in the rows).
+function pathogenSummary(m) {
+  if (!m || m.na) return m;
+  const r4 = (x) => rnd(x, 4), ci4 = (c) => (c ? c.map(r4) : null);
+  const set = (s) => ({ score: scoreSummary(s.score), deltaPax: { d: r4(s.deltaPax.d), ci90: ci4(s.deltaPax.ci90) },
+    deltaZombie: s.deltaZombie.na ? s.deltaZombie : { zombieRho: r4(s.deltaZombie.zombieRho), d: r4(s.deltaZombie.d), ci90: ci4(s.deltaZombie.ci90), measurable: s.deltaZombie.measurable },
+    originSkill: { trueRho: r4(s.originSkill.trueRho), median: r4(s.originSkill.median), skill: r4(s.originSkill.skill), k: s.originSkill.k,
+      controls: s.originSkill.controls.map((c) => (c.na ? c : { ...c, rho: r4(c.rho) })) },
+    timing: Object.fromEntries(Object.entries(s.timing).map(([k, v]) => [k, k === "n" ? v : r4(v)])),
+    firstReport: s.firstReport.na ? s.firstReport : { rho: r4(s.firstReport.rho), ci90: ci4(s.firstReport.ci90), n: s.firstReport.n, reported: r4(s.firstReport.reported) } });
+  const arr = (a) => (!a || a.na ? a : { ...a, sets: Object.fromEntries(Object.entries(a.sets).map(([k, s]) => [k, set(s)])) });
+  const out = { ...m };
+  for (const d of ["covid", "h1n1"]) if (out[d]) out[d] = arr(out[d]);
+  if (out.rows) out.rows = Object.fromEntries(Object.entries(out.rows).map(([k, a]) => [k, arr(a)]));
+  if (out.repSars && !out.repSars.na) {
+    const q = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, r4(v)]));
+    out.repSars = { ...out.repSars, perCase: q(out.repSars.perCase), perDeath: q(out.repSars.perDeath) };
+  }
+  return out;
+}
+// The table's line for the pathogen rows: their own pass count (plan J23).
+function pathogenCountLine(rows) {
+  const c = passCount(rows, "pathogen"), near = nearRows(rows, "pathogen");
+  return `Pathogen mode, its own pass count (plan J23): ${c.pass} PASS, ${c.warn} WARN, ${c.fail} FAIL of ${c.withTarget - c.na} rows with a target` +
+    (c.na ? `; ${c.na} n/a (the engine lacks the feature)` : "") +
+    (c.heldOut ? `; ${c.heldOut} held-out rows (report only, never PASS or FAIL)` : "") +
+    `; near-limit WARN: ${near.length ? near.join(", ") : "none"}`;
 }
