@@ -361,7 +361,8 @@ test("P10-2. strings: keys used exist and keys exist in use; placeholders well f
   assert.equal(X.t("desk.play", { n: 3 }), "Play 3 weeks");
   // the transport's reason in every phase where Play waits (fix round 6): the briefing's as well as the desk's
   assert.equal(X.t("tr.beginFirst"), "Begin week 1 from the briefing first");
-  assert.equal(X.t("tr.commitFirst", { week: 2 }), "Commit or reopen the decisions for week 2 first");
+  assert.equal(X.t("tr.commitFirst", { week: 2 }), "Commit the decisions for week 2 first");
+  assert.equal(X.t("tr.waiting", { week: 2, day: 105 }), "Week 2 · day 105 · ready to play");
   assert.equal(X.t("no.such.key"), "no.such.key");
   // the pseudo locale
   const ps = X.pseudo(EN);
@@ -1407,10 +1408,17 @@ test("P10-8. the after-action report is byte-identical live and from the replaye
     }
     assert.ok(cmpText("blink").includes("not verifiable in this browser · Saved in another browser (node), the likely cause."));
   }
-  // A home that never reported: the reveal and the decisions say "no report yet", never "as of day -1" (R-X)
+  // A decision's "Seen" line in the report's decisions examined (null when it has none)
+  const seenOf = (text, head) => {
+    const ls = text.split("\n"), i = ls.findIndex((l) => l.startsWith(head));
+    if (i >= 0) for (let j = i + 1; j < ls.length && !/^Week \d+, /.test(ls[j]); j++) if (ls[j].startsWith("Seen")) return ls[j];
+    return null;
+  };
+  // A home that never reported: the reveal and the decisions say "no report yet", never "as of day -1" (R-X); a
+  // request's line names the home whose figures it gives (the final review)
   {
     const S5 = drive(planOf({ scenario: scen("lurker", "356", 3), cell: { kind: "country", home: "242" }, start: { rule: "chosen", day: 98 }, weeks: 1 }), (S, k) => {
-      if (k === 1) S.stage({ role: "border", kind: "air", value: "closed", reason: "Precaution" });
+      if (k === 1) { S.stage({ role: "border", kind: "air", value: "closed", reason: "Precaution" }); S.stage({ role: "foreign", kind: "req.share", key: "356" }); }
       return 1;
     });
     const r5 = X.aar({ adapter: A, record: S5.rec, exercise: S5.result(), baseline: X.replay(A, world, S5.rec, { skip: X.SKIP_BASELINE }) });
@@ -1418,6 +1426,23 @@ test("P10-8. the after-action report is byte-identical live and from the replaye
     const t5 = X.aarText(r5, fmt);
     assert.ok(t5.includes("Cases: no report yet, ") && t5.includes("Seen: no report yet. True that day: "), "the no-report wording");
     assert.ok(!/as of day (-1|—)/.test(t5) && !t5.includes("day -1"), "a sentinel day in the report");
+    const sAir = seenOf(t5, "Week 1, Border and aviation authority: "), sReq = seenOf(t5, "Week 1, Foreign affairs: ");
+    assert.ok(sAir && sAir.startsWith("Seen: no report yet. True that day: "), "an order's line: " + sAir);
+    assert.equal(sReq, sAir.replace("Seen: ", `Seen in ${fmt.name("242")}: `), "a request's line names the home");
+  }
+  // A request's line with a report: the home's figures, named, equal to an order's on the same boundary; a request in an
+  // International cell keeps the world's line (the final review)
+  {
+    const SQ = drive(lurkerPlan(), (S, k) => {
+      if (k === 1) S.stage({ role: "health", kind: "public", reason: "We know" });
+      else { S.stage({ role: "border", kind: "air", value: "closed", reason: "Precaution" }); S.stage({ role: "foreign", kind: "req.share", key: "586", reason: "Partner" }); }
+      return 1;
+    });
+    const tQ = X.aarText(X.aar({ adapter: A, record: SQ.rec, exercise: SQ.result() }), fmt);
+    const sAir = seenOf(tQ, "Week 2, Border and aviation authority: "), sReq = seenOf(tQ, "Week 2, Foreign affairs: ");
+    assert.match(sAir, /^Seen: \d+ reported active cases as of day \d+\. True that day: \d+ active cases\.$/);
+    assert.equal(sReq, sAir.replace("Seen: ", `Seen in ${fmt.name(UAE)}: `), "a request's line names the home");
+    assert.match(seenOf(tl, "Week 1, External relations: "), /^Seen: \d+ reported cases worldwide\. True that day: \d+ victims\.$/);
   }
   // aarHTML escapes every record string
   for (const h of [X.aarHTML(fl, fmt), X.aarHTML(fl, fmt, { standalone: true })]) {

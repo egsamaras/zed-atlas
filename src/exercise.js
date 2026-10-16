@@ -446,9 +446,9 @@ const EN = {
   "tn.ended": "The run has ended",
   "tr.pause": "Pause",
   "tr.resume": "Resume",
-  "tr.commitFirst": "Commit or reopen the decisions for week {week} first",
+  "tr.commitFirst": "Commit the decisions for week {week} first",
   "tr.beginFirst": "Begin week 1 from the briefing first",
-  "tr.waiting": "Week {week} · day {day} · paused for decisions",
+  "tr.waiting": "Week {week} · day {day} · ready to play",
   "tr.playing": "Week {week} · day {day} · playing",
   "tr.locked": "Locked during the exercise",
   "tr.keyOff": "{key} is off during the exercise.",
@@ -574,6 +574,8 @@ const EN = {
   "aar.dec.chips": "Reasons: {list}",
   "aar.dec.seen": "Seen: {rep} reported active cases as of day {asOf}. True that day: {act} active cases.",
   "aar.dec.seenNone": "Seen: no report yet. True that day: {act} active cases.",
+  "aar.dec.seenIn": "Seen in {country}: {rep} reported active cases as of day {asOf}. True that day: {act} active cases.",
+  "aar.dec.seenNoneIn": "Seen in {country}: no report yet. True that day: {act} active cases.",
   "aar.dec.seenWorld": "Seen: {rep} reported cases worldwide. True that day: {victims} victims.",
   "aar.dec.lag.one": "Information lag: 1 day.",
   "aar.dec.lag.other": "Information lag: {n} days.",
@@ -2813,7 +2815,10 @@ function aarBlocks(report, fmt) {
     dl.push(d.reason ? T('aar.dec.reason', {text: d.reason}) : T('aar.dec.noReason'));
     if (d.chips && d.chips.length) dl.push(T('aar.dec.chips', {list: d.chips.map((x) => T(REASON_CHIPS.find((r) => r.id === x).labelKey)).join(', ')}));
     if (d.conf) dl.push(T('log.conf', {conf: T(CONFIDENCE.find((r) => r.id === d.conf).labelKey)}));
-    if (d.seen) dl.push(!home ? T('aar.dec.seenWorld', {rep: c(d.seen.rep), victims: c(d.seen.victims)})
+    // a request names another country, so its line names the home whose figures it gives (the final review)
+    if (d.seen && home && d.effect === 'request') dl.push(d.seen.asOf >= 0 ? T('aar.dec.seenIn', {country: n(home), rep: c(d.seen.rep), asOf: d.seen.asOf, act: c(d.seen.act)})
+      : T('aar.dec.seenNoneIn', {country: n(home), act: c(d.seen.act)}));
+    else if (d.seen) dl.push(!home ? T('aar.dec.seenWorld', {rep: c(d.seen.rep), victims: c(d.seen.victims)})
       : d.seen.asOf >= 0 ? T('aar.dec.seen', {rep: c(d.seen.rep), asOf: d.seen.asOf, act: c(d.seen.act)}) : T('aar.dec.seenNone', {act: c(d.seen.act)}));
     if (d.lag != null) dl.push(T('aar.dec.lag', {n: d.lag}));
     // going public announces on the boundary day itself (the gated sequence's same-day row); orders and postures from the next

@@ -4300,7 +4300,7 @@ async function p10TurnChecks(ctx) {
     if (lab[0] !== 'Play 1 week' || lab[1] !== 'Play 1 week' || lab[2] !== 4) bad.push(`ready: ${lab.join(' / ')}`);
     await p10Play(p);
     s = await p10State(p);
-    if (s.simDay !== b + 7 || s.phase !== 'decide' || s.playing || s.week !== 2 || s.tr !== 'Commit or reopen the decisions for week 2 first') bad.push(`1 week: ${JSON.stringify(s)}`);
+    if (s.simDay !== b + 7 || s.phase !== 'decide' || s.playing || s.week !== 2 || s.tr !== await p10T(p, 'tr.commitFirst', { week: 2 })) bad.push(`1 week: ${JSON.stringify(s)}`);
     await p10CommitNone(p);
     await p.select('#ex-weeks', '2');
     await p.click('#ex-play');

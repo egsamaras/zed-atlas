@@ -615,6 +615,19 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the agents' reports. Package 10 changes the page only; src/sim.js and src/official.js are unchanged."
+  },
+  {
+   "stage": "package-10: build, reviews and acceptance (gates G1-G5, review rounds 1-7 and their fix rounds, the trim pass, README and spec pass, ledger re-points, acceptance runs and the final review)",
+   "date": "2026-10-16",
+   "configs": [
+    "No held-out score was computed and neither held-out reference file was opened or printed; tools/realism.mjs was not run (with or without --heldout); the engine is unchanged (src/sim.js = tools/baseline-v8/sim.js), so the stored scores in tools/realism-v8.json stay fresh and were only inlined by build.mjs, never displayed.",
+    "Builds of the page (every gate, review and fix-round scratch build, the trim pass, and the acceptance `npm run build`) embed window.ZREALISM, including the guide's held-out rows; reviewers and builders loaded these pages headlessly and never opened, scrolled to or captured the guide's realism section. Two console prints are recorded: a round-5 reviewer's probe printed one matched row of the guide's in-sample realism table, and a round-6 smoke log's summary lines named near-limit rows by id (no held-out value).",
+    "npm test ran 6 times at acceptance (3 on the package, 3 on a temporary worktree of the plan commit 97033d5 for the paired timing; the worktree checked out the held-out reference files with the repository and was removed; the suite's own reads are the standing 'Test suite' exposure) plus single test files at the gates; P10-9 reads README.md and SPEC.md in memory and prints only pass or fail.",
+    "README.md lines 64-493 and the guide's realism section in src/app.js were read in memory only (the ledger dry runs and re-points by R-L and S, R-L's independent checks, the plan-citation comment fix and its check), printing counts, ids, line numbers and hashes; builders located the guide by grepping function and id names with line numbers only. The acceptance check of the two held-out references compared every key but exposures with main in memory and printed only 'exposures only' and the counts.",
+    "Package 11's literature reviewer (R-E) worked in parallel outside the repository; its reads of 2003 SARS and 2022 mpox sources belong to package 11's table commit and are logged there, not here."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the agents' reports (workflow journals of the package 10 build, reviews, fix rounds, workflow B and the re-point, and the final review). Package 10 changes the page only. The final reviewer loaded dist/preview.html headlessly 7 times (opening the guide once to read only the intended-use paragraph and the section count, never the realism section) and printed README lines 1-5 and 661-820 only; the final-review fixer compared README lines 1-660 with HEAD in memory; the acceptance was run twice (at a6e9886 and after the final review's fixes), each with 3 paired npm test runs against a temporary worktree of 97033d5 and 3 smoke runs."
   }
  ],
  "origin": "CHN",
