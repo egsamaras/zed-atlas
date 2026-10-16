@@ -4238,7 +4238,7 @@ async function p9Main(browser) {
 const P10_UAE = { preset: 'lurker', pz: '356', seed: 3, home: '784', day: 98 };
 const P10_NODATA = { preset: 'sprinter', pz: '076', seed: 1, home: '076', day: 72 };
 const P10_NEWS = { week: 1, kind: 'news', text: 'Hospitals report unusual admissions', truth: 'true' };
-async function p10Start(page, o, extra) {
+async function p10Start(page, o, extra, begin = true) {
   const r = await page.evaluate((o, extra) => {
     const Z = window.ZSim, P = Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS[o.preset].params), params = {};
     for (const m of Z.PARAM_META) params[m.key] = P[m.key];
@@ -4246,6 +4246,7 @@ async function p10Start(page, o, extra) {
       cell: o.home ? { kind: 'country', home: o.home } : { kind: 'international' }, start: { rule: 'chosen', day: o.day }, weeks: 3, injects: [] }, extra || {}));
   }, o, extra || null);
   if (!r || !r.ok) throw new Error('the exercise did not start: ' + JSON.stringify(r));
+  if (!begin) return;
   await page.click('#ex-begin');
   if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide')) throw new Error('week 1 did not begin');
 }
@@ -4279,7 +4280,8 @@ async function p10Open(ctx, label, init) {
 }
 
 // U10-2: turns. "Play 1 week" stops exactly 7 days on, paused; a 2-week turn stops 14 days on; Space pauses and resumes
-// inside the turn and never passes the boundary; "." is blocked; under reduced motion a turn is played at once.
+// inside the turn and never passes the boundary; "." is blocked; under reduced motion a turn is played at once. Fix
+// round 6: with the briefing closed before week 1, Play, Space and a press on Play say why they wait.
 async function p10TurnChecks(ctx) {
   const bad = [];
   let note = '';
@@ -4330,7 +4332,23 @@ async function p10TurnChecks(ctx) {
   const r = await openPage(ctx, 'p10-turns-reduced', { view: VIEW.desktop, reduced: true });
   try {
     await r.evaluate(() => window.ZedDebug.pause());
-    await p10Start(r, P10_UAE);
+    // the briefing closed by Esc before week 1 (fix round 6): Play is disabled with its reason in #transport-status, and
+    // Space and a press on Play say it in #ex-status as well (plan §3.4, §3.17)
+    await p10Start(r, P10_UAE, null, false);
+    await r.keyboard.press('Escape');
+    const say = () => r.evaluate(() => new Promise((ok) => setTimeout(() => ok(['transport-status', 'ex-status'].map((id) => document.getElementById(id).textContent).join(' | ')), 200)));
+    const br = [await r.evaluate(() => [window.ZedDebug.exercise.state.phase, document.getElementById('btn-play').getAttribute('aria-disabled'), document.getElementById('transport-status').textContent].join(' | '))];
+    await p10Blur(r);
+    await r.keyboard.press('Space');
+    br.push(await say());
+    await r.evaluate(() => { document.getElementById('ex-status').textContent = ''; });
+    await r.click('#btn-play');
+    br.push(await say());
+    const wait = 'Begin week 1 from the briefing first';
+    if (br.join(' / ') !== `brief | true | ${wait} / ${wait} | ${wait} / ${wait} | ${wait}`) bad.push(`the briefing closed: ${br.join(' / ')}`);
+    await r.click('#ex-again');
+    await r.click('#ex-begin');
+    if (!await waitFor(r, () => window.ZedDebug.exercise.state.phase === 'decide')) throw new Error('week 1 did not begin');
     await p10CommitNone(r);
     const x = await r.evaluate(() => { const b = window.ZedDebug.sim.day; document.getElementById('ex-play').click(); return { b, day: window.ZedDebug.sim.day, ph: window.ZedDebug.exercise.state.phase }; });
     if (x.day !== x.b + 7 || x.ph !== 'decide') bad.push(`reduced motion: ${JSON.stringify(x)}`);
@@ -4473,7 +4491,8 @@ async function p10DecisionChecks(ctx) {
 // U10-6: the guards (plan §3.14). R, N, S, F, "." and #btn-setup during an exercise, the URL hash, #odds, no ghost line,
 // typing in a reason, keys behind #ex-sheet; and the engine-write audit: the live sim's setOverride, setParams,
 // seedOutbreak and step, wrapped for one scripted turn (the panel's orders clicked and pressed, a #response slider moved,
-// R, N and S pressed), log only the record's engine acts and the played days, in order and with their arguments.
+// R, N and S pressed), log only the record's engine acts and the played days, in order and with their arguments. Fix
+// round 5: a plan pasted mid-exercise cannot open the planner.
 async function p10GuardChecks(ctx) {
   const bad = [];
   let note = '';
@@ -4516,6 +4535,20 @@ async function p10GuardChecks(ctx) {
       same: window.ZedDebug.sim === window.__run, focus: document.activeElement && document.activeElement.id }));
     if (!sh.open || sh.view !== v0 || sh.guide || !sh.same || sh.focus === 'country-search') bad.push(`keys behind #ex-sheet: ${JSON.stringify(sh)}`);
     await p.keyboard.press('Escape');
+    // a plan pasted mid-exercise (fix round 5): the planner, which shows the true course, opens only in phase plan (plan
+    // §3.11): no "Edit this plan", and no other way in; "Start this plan" takes a second press
+    const planText = await p.evaluate(() => { const Z = window.ZExercise, A = Z.adapter(window.ZSim, window.ZOfficial); return Z.encode(Z.newRecord(window.ZedDebug.exercise.recordObj.plan, A, window.ZedDebug.world), A.cadence); });
+    await p.click('#ex-open-rec');
+    await p.evaluate((x) => { document.getElementById('ex-paste').value = x; }, planText);
+    await p.click('#ex-paste-open');
+    const ed = await p.evaluate(() => ({ edit: !!document.getElementById('ex-edit-plan'), start: !!document.getElementById('ex-start-plan'), sheet: window.ZedDebug.exercise.sheet('plan'),
+      planner: !!document.getElementById('ex-pl'), ph: window.ZedDebug.exercise.state.phase }));
+    await p.evaluate(() => window.ZedDebug.exercise.sheet('record'));
+    await p.click('#ex-start-plan');
+    const armed = await p.evaluate(() => [document.getElementById('ex-start-plan').textContent, window.ZedDebug.exercise.state.phase, window.ZedDebug.sim === window.__run]);
+    await p.evaluate(() => window.ZedDebug.exercise.sheet('record'));
+    await p.keyboard.press('Escape');
+    if (ed.edit || !ed.start || ed.sheet !== 'record' || ed.planner || ed.ph !== 'decide' || armed.join() !== 'Press again to confirm,decide,true') bad.push(`a plan pasted mid-exercise: ${JSON.stringify(ed)}, ${armed.join(', ')}`);
     // the engine-write audit
     await p.evaluate(() => {
       const s = window.ZedDebug.sim;
@@ -4565,7 +4598,12 @@ async function p10GuardChecks(ctx) {
 // U10-10: persistence (D15). A reload right after an inject is issued, before any commit, and a reload after the commit
 // both offer Resume and rebuild the same state (history and desk); a reload during play returns to the boundary; Discard
 // takes two presses; paste-to-resume works; a record from another browser whose sum was altered is refused with the
-// browser note; with localStorage throwing, the blocked note shows.
+// browser note; with localStorage throwing, the blocked note shows. Fix round 5: the banner sits in the page frame, and
+// Discard leaves the focus on Play in view. Fix round 6: a reload with the page scrolled down shows the offer and says
+// it; the banner's buttons show their focus ring in both themes. Fix round 7: what is said with no exercise locked (the
+// offer, the armed Discard, a refused paste) reaches assistive technology; with no offer (a record that does not decode,
+// or one Left in another tab) the browser's scroll restoring is on again; a refused paste leaves no record text on
+// screen; a staged decision is saved when the page is hidden or reloaded within the save's 400 ms.
 async function p10PersistChecks(ctx) {
   const bad = [];
   let note = '';
@@ -4613,16 +4651,97 @@ async function p10PersistChecks(ctx) {
       return window.ZExercise.encode(rec);
     });
     const d0 = await shaDesk();
-    // Discard: two presses
-    await p.reload({ waitUntil: 'load' });
-    await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+    // a reload with the page scrolled down (to the desk, where a boundary leaves it on tablets and phones) opens at the
+    // top with the offer in view, and says it in #ex-status (plan §3.3; fix round 6): at 1440 px from the exercise, and
+    // at 390 px from the offer with the browser's scroll restoring on (as a page saved by an older build left it)
+    const offer = [];
+    for (const wd of [1440, 390]) {
+      await p.setViewport({ width: wd, height: wd < 700 ? 844 : 1000, deviceScaleFactor: 1 });
+      const y = await p.evaluate((auto) => { if (auto) history.scrollRestoration = 'auto'; window.scrollTo(0, Math.min(1200, document.documentElement.scrollHeight - window.innerHeight)); return Math.round(window.scrollY); }, wd < 700);
+      await p.reload({ waitUntil: 'load' });
+      await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+      for (const ms of [300, 1500]) {
+        await sleep(ms);
+        const o = await p.evaluate(() => { const b = document.getElementById('ex-resume'), r = b.getBoundingClientRect();
+          return { seen: !b.hidden && r.top >= -1 && r.bottom <= window.innerHeight + 1, y: Math.round(window.scrollY), said: document.getElementById('ex-status').textContent === b.querySelector('p').textContent }; });
+        o.exposed = (await p10Said(p)).exposed;
+        if (y < 400 || !o.seen || !o.said || !o.exposed) offer.push(`${wd} px, scrolled to ${y}, ${ms} ms on: ${JSON.stringify(o)}`);
+      }
+    }
+    if (offer.length) bad.push(`the offer after a reload: ${offer.join('; ')}`);
+    await p.setViewport(VIEW.desktop);
     await installFogHelpers(p);
     await p.evaluate(() => window.ZedDebug.pause());
+    // the banner's Resume and Discard show the keyboard focus, and the armed Discard its dashed ring, in both themes: the
+    // ring drawn outside the button on the banner, never in the button's own colour (WCAG 2.4.7; fix round 6)
+    const ring = [];
+    for (const dark of [false, true]) {
+      await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }]);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p10Blur(p);
+      await sleep(200);
+      const clip = await p.evaluate(() => { const r = document.getElementById('ex-resume').getBoundingClientRect(); return { x: Math.floor(r.left), y: Math.floor(r.top), width: Math.ceil(r.width), height: Math.ceil(r.height) }; });
+      const base = await p.screenshot({ clip, encoding: 'base64' });
+      const ringOf = () => p.evaluate(() => {
+        const a = document.activeElement, cs = getComputedStyle(a), bg = getComputedStyle(document.getElementById('ex-resume')).backgroundColor;
+        const lum = (c) => { const v = c.match(/[\d.]+/g).slice(0, 3).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+        const l1 = lum(cs.outlineColor), l2 = lum(bg);
+        return { id: a.id, style: cs.outlineStyle, off: parseFloat(cs.outlineOffset), cr: Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 10) / 10, label: a.textContent };
+      });
+      for (const [from, id] of [['btn-help', 'ex-resume-go'], ['ex-resume-go', 'ex-resume-discard']]) {
+        await p.focus('#' + from);
+        await p.keyboard.press('Tab');
+        await sleep(150);
+        const st = await ringOf();
+        const same = (await p.screenshot({ clip, encoding: 'base64' })) === base;
+        if (st.id !== id || same || st.style !== 'solid' || st.off < 0 || st.cr < 3) ring.push(`${dark ? 'dark' : 'light'} ${id}: ${JSON.stringify(st)}${same ? ', the same pixels as unfocused' : ''}`);
+      }
+      await p.keyboard.press('Enter');
+      const armed = await ringOf();
+      await p.keyboard.press('Escape');
+      await p10Blur(p);
+      if (armed.label !== 'Press again to discard' || armed.style !== 'dashed' || armed.off < 0 || armed.cr < 3) ring.push(`${dark ? 'dark' : 'light'} armed: ${JSON.stringify(armed)}`);
+    }
+    await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    if (ring.length) bad.push(`the banner's focus: ${ring.join('; ')}`);
+    // the banner sits in the page's frame, as the demo banner and the tiles do (plan §3.4; fix round 5)
+    const frame = [];
+    for (const wd of [1920, 1440, 1024, 390]) {
+      await p.setViewport({ width: wd, height: 900, deviceScaleFactor: 1 });
+      const fr = await p.evaluate(() => [document.getElementById('ex-resume'), document.getElementById('tiles')].map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }));
+      if (fr[0].join() !== fr[1].join()) frame.push(`${wd}: ${fr[0].join('–')} against ${fr[1].join('–')}`);
+    }
+    if (frame.length) bad.push(`the resume banner outside the page frame: ${frame.join('; ')}`);
+    // (at 1280 × 720 and 150%, where Play is below the fold: the focus Discard leaves on it is brought into view)
+    await p.setViewport({ width: 853, height: 480, deviceScaleFactor: 1 });
+    await p.evaluate(() => window.scrollTo(0, 0));
     await p.click('#ex-resume-discard');
     const dis1 = await p.evaluate(() => [document.getElementById('ex-resume').hidden, document.getElementById('ex-resume-discard').textContent, localStorage.getItem('zed.exercise') != null]);
+    const disSaid = await p10Said(p);
+    if (disSaid.text !== 'Press again to discard' || !disSaid.exposed) bad.push(`the armed Discard said ${JSON.stringify(disSaid)}`);
     await p.click('#ex-resume-discard');
-    const dis2 = await p.evaluate(() => [document.getElementById('ex-resume').hidden, localStorage.getItem('zed.exercise')]);
-    if (dis1[0] || dis1[1] !== 'Press again to discard' || !dis1[2] || !dis2[0] || dis2[1] !== null) bad.push(`Discard: ${JSON.stringify(dis1)} then ${JSON.stringify(dis2)}`);
+    // Play in view with its focus ring (2 px outline 2 px out: 4 px clear of the window's edge), and the confirmation's
+    // words gone from #ex-status (final fix round)
+    const dis2 = await p.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect();
+      return [document.getElementById('ex-resume').hidden, localStorage.getItem('zed.exercise'), a.id, r.top >= 3 && r.bottom <= window.innerHeight - 3, history.scrollRestoration]; });
+    const disSaid2 = await p10Said(p);
+    await p.setViewport(VIEW.desktop);
+    if (dis1[0] || dis1[1] !== 'Press again to discard' || !dis1[2] || !dis2[0] || dis2[1] !== null || dis2[2] !== 'btn-play' || !dis2[3] || dis2[4] !== 'auto') bad.push(`Discard: ${JSON.stringify(dis1)} then ${JSON.stringify(dis2)}`);
+    if (disSaid2.text !== '' || !disSaid2.exposed) bad.push(`#ex-status after Discard: ${JSON.stringify(disSaid2)}`);
+    // no offer, the scroll restoring on again (fix round 7): each reload from "manual", as a page with a saved exercise
+    // leaves it; a saved text that does not decode, then a record saved (the offer, "manual") and Left in another tab
+    // (gone from the shared storage) before the next reload
+    const sr = [];
+    for (const [what, val, want] of [['undecodable', 'ZED-EXERCISE 1\nnot a record', 'auto'], ['saved', text, 'manual'], ['Left elsewhere', null, 'auto']]) {
+      await p.evaluate((v) => { history.scrollRestoration = 'manual'; if (v == null) localStorage.removeItem('zed.exercise'); else localStorage.setItem('zed.exercise', v); }, val);
+      await p.reload({ waitUntil: 'load' });
+      await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+      const r = await p.evaluate(() => [history.scrollRestoration, !document.getElementById('ex-resume').hidden]);
+      if (r[0] !== want || r[1] !== (want === 'manual')) sr.push(`${what}: ${r[0]}, offer ${r[1]}`);
+    }
+    if (sr.length) bad.push(`scroll restoring with no offer: ${sr.join('; ')}`);
+    await installFogHelpers(p);
+    await p.evaluate(() => window.ZedDebug.pause());
     // paste-to-resume, through the setup drawer's "Open a plan or record"
     const paste = async (t) => {
       await p.click('#btn-setup');
@@ -4633,11 +4752,41 @@ async function p10PersistChecks(ctx) {
       await p.click('#ex-paste-open');
       return p.evaluate(() => ({ masked: (document.querySelector('#ex-sheet-body .ex-masked') || {}).textContent || '', box: !!document.getElementById('ex-paste') }));
     };
+    // a refused paste (one character changed): the reason shown and said, and the pasted text gone from the box (it may
+    // hold unplayed injects, on the projector), as an accepted one's is (fix round 7)
+    let at = Math.floor(text.length / 2);
+    while (!/[A-Za-z0-9]/.test(text[at])) at++;
+    await paste(text.slice(0, at) + (text[at] === 'A' ? 'B' : 'A') + text.slice(at + 1));
+    const rf = await p.evaluate(() => { const m = document.getElementById('ex-paste-msg'), ta = document.getElementById('ex-paste');
+      return { box: ta ? ta.value : null, msg: m && !m.hidden ? m.textContent : '', masked: !!document.querySelector('#ex-sheet-body .ex-masked') }; });
+    const rfSaid = await p10Said(p);
+    if (rf.box !== '' || !/^This record /.test(rf.msg) || rf.masked || rfSaid.text !== rf.msg || !rfSaid.exposed) bad.push(`a refused paste: ${JSON.stringify(Object.assign(rf, { box: rf.box && rf.box.length, said: rfSaid }))}`);
+    await p.keyboard.press('Escape');
     const m = await paste(text);
     await p.click('#ex-resume-rec');
     await waitFor(p, () => window.ZedDebug.exercise.state.lock);
     const e1 = await shaDesk();
     if (m.masked !== 'Record pasted: Smoke exercise, week 2' || m.box || e1.ph !== 'decide' || e1.sha !== d0.sha || e1.day !== d0.day) bad.push(`paste-to-resume: "${m.masked}", ${e1.ph} day ${e1.day}, history ${e1.sha === d0.sha}`);
+    // a staged decision is written within the save's 400 ms when the page goes: a reload 100 ms after Stage resumes with
+    // it (pagehide), and a page hidden right after Stage has it saved at once (visibilitychange; fix round 7)
+    const stage = (r) => p.evaluate((x) => window.ZedDebug.exercise.stage({ role: 'health', kind: 'hm.guidance', text: x, reason: x }).ok, r);
+    const st1 = await stage('Before a reload');
+    await sleep(100);
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+    await p.evaluate(() => window.ZedDebug.pause());
+    await p.click('#ex-resume-go');
+    await waitFor(p, () => window.ZedDebug.exercise.state.lock);
+    const fl1 = await p.evaluate(() => window.ZedDebug.exercise.recordObj.session.staged.map((d) => d.reason).join('|'));
+    const st2 = await stage('Before the page is hidden');
+    const fl2 = await p.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.visibilityState;
+      const d = window.ZExercise.decode(localStorage.getItem('zed.exercise'), { adapter: window.ZExercise.adapter(window.ZSim, window.ZOfficial), world: window.ZedDebug.world });
+      return d.record ? d.record.session.staged.map((x) => x.reason).join('|') : 'refused';
+    });
+    if (!st1 || !st2 || fl1 !== 'Before a reload' || fl2 !== 'Before a reload|Before the page is hidden') bad.push(`the staged decisions saved on leaving the page: after a reload "${fl1}", hidden "${fl2}"`);
     await p.click('#ex-leave');
     await p.click('#ex-leave');
     await waitFor(p, () => !window.ZedDebug.exercise.state.lock);
@@ -4659,9 +4808,9 @@ async function p10PersistChecks(ctx) {
   try {
     await q.evaluate(() => window.ZedDebug.pause());
     await p10Start(q, P10_UAE);
-    const s = await q.evaluate(() => [document.getElementById('ex-desk-saved').textContent, document.getElementById('ex-store-note').textContent, window.ZedDebug.exercise.state.store]);
+    const s = await q.evaluate(() => [document.getElementById('ex-desk-saved').textContent, document.getElementById('ex-store-note').textContent, window.ZedDebug.exercise.state.store, history.scrollRestoration]);
     const want = 'This browser blocks saving: copy the record at the end of each week.';
-    if (s[0] !== want || s[1] !== want || s[2] !== false) bad.push(`blocked storage: ${JSON.stringify(s)}`);
+    if (s[0] !== want || s[1] !== want || s[2] !== false || s[3] !== 'auto') bad.push(`blocked storage: ${JSON.stringify(s)}`);
   } finally {
     if (!noErrors(q)) bad.push('blocked: errors' + errNote(q));
     await q.close();
@@ -4673,7 +4822,29 @@ async function p10PersistChecks(ctx) {
 // U10-12: non-interference. Opening the planner, rehearsing, finding a scenario and closing leaves a scenario's day-60
 // history and #code-input as on a page that never opened it, and the live run gains no own property; a page built
 // without src/exercise.js hides the entry and fog's toggle still works; after a 2-turn exercise and Leave, a New outbreak
-// from setup is the fresh page's, and every lock is released and every label restored.
+// from setup is the fresh page's, and every lock is released and every label restored. Fix round 7 (R-F): after Leave
+// and that New outbreak, every element of the page's markup carries the attributes it carries on a fresh page that ran
+// the same New outbreak (Play's title included), and #ex-status still speaks.
+// The attributes of every element of src/index.html's markup (by id), and of <html> and <body>, as "name=value" lists.
+const p10Attrs = (page, ids) => page.evaluate((list) => {
+  const one = (el) => (el ? [...el.attributes].map((a) => `${a.name}=${a.value}`).sort().join(' ') : '(absent)');
+  const out = { html: one(document.documentElement), body: one(document.body) };
+  for (const id of list) out['#' + id] = one(document.getElementById(id));
+  return out;
+}, ids);
+// From the demo: the panel opened and closed, then a New outbreak of `code` from the setup drawer, paused on day 60.
+async function p10NewOutbreak(page, code) {
+  await page.evaluate(() => window.ZedDebug.select('076'));
+  await page.evaluate(() => document.getElementById('cp-close').click());
+  await page.click('#btn-setup');
+  await waitFor(page, () => !document.getElementById('setup').hidden);
+  await page.evaluate((x) => { const i = document.getElementById('code-input'); i.value = x; }, code);
+  await page.click('#code-load');
+  await page.click('#btn-start');
+  await waitFor(page, () => !document.body.classList.contains('is-demo') && document.getElementById('setup').hidden);
+  await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(60); });
+  await p10Blur(page);
+}
 async function p10BuildNoExercise() {
   const { build, REALISM_FILE } = await import(pathToFileURL(path.join(ROOT, 'build.mjs')).href);
   const { buildZData } = await import(pathToFileURL(path.join(ROOT, 'tools', 'zdata.mjs')).href);
@@ -4698,7 +4869,8 @@ async function p10NonInterference(browser) {
   let note = '';
   const day60 = (page, code) => page.evaluate(async (c) => ({ sha: await window.__simSha(window.ZedDebug.sim), day: window.ZedDebug.sim.day, code: document.getElementById('code-input').value, hash: decodeURIComponent(location.hash) }), code);
   const ctxA = await browser.createBrowserContext(), ctxB = await browser.createBrowserContext();
-  let A = null, code = '';
+  const ids = [...(await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8')).matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  let A = null, code = '', attrs0 = null;
   try {
     const a = await openPage(ctxA, 'p10-fresh', { view: VIEW.desktop });
     try {
@@ -4709,6 +4881,14 @@ async function p10NonInterference(browser) {
       A = await day60(a, code);
       if (!noErrors(a)) bad.push('fresh page: errors' + errNote(a));
     } finally { await a.close(); }
+    // a fresh page's attributes after the same New outbreak as the one after Leave below
+    const a2 = await openPage(ctxA, 'p10-fresh-attrs', { view: VIEW.desktop });
+    try {
+      await a2.evaluate(() => window.ZedDebug.pause());
+      await p10NewOutbreak(a2, code);
+      attrs0 = await p10Attrs(a2, ids);
+      if (!noErrors(a2)) bad.push('fresh page (attributes): errors' + errNote(a2));
+    } finally { await a2.close(); }
     const b = await openPage(ctxB, 'p10-planner-closed', { view: VIEW.desktop });
     try {
       await installFogHelpers(b);
@@ -4746,6 +4926,10 @@ async function p10NonInterference(browser) {
       await c.evaluate(() => window.ZedDebug.pause());
       const fog0 = await c.evaluate(() => localStorage.getItem('zed.fog'));
       await p10Start(c, P10_UAE, { weeks: 2 });
+      // a country panel during the exercise (its orders become proposals, with their reasons as titles)
+      await c.evaluate(() => window.ZedDebug.select('682'));
+      await waitFor(c, () => document.getElementById('cp-name').textContent === 'Saudi Arabia');
+      await c.evaluate(() => document.getElementById('cp-close').click());
       await p10CommitNone(c);
       await p10Play(c);
       await p10CommitNone(c);
@@ -4766,15 +4950,15 @@ async function p10NonInterference(browser) {
       if (ended !== 'reveal' || L.lock || !L.demo || !L.odds || !L.resp || !L.start || !L.strain || L.setup !== 'New outbreak' || L.exp !== 'false' || L.stamp !== 'Official figures' ||
         !/^Began in /.test(L.tile) || !L.step || L.stored !== fog0 || L.saved !== null) bad.push(`after Leave: ${ended}, ${JSON.stringify(L)}`);
       await c.evaluate(() => document.getElementById('cp-close').click());
-      await c.click('#btn-setup');
-      await waitFor(c, () => !document.getElementById('setup').hidden);
-      await c.evaluate((x) => { const i = document.getElementById('code-input'); i.value = x; }, code);
-      await c.click('#code-load');
-      await c.click('#btn-start');
-      await waitFor(c, () => !document.body.classList.contains('is-demo') && document.getElementById('setup').hidden);
-      await c.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(60); });
+      await p10NewOutbreak(c, code);
       const C = await day60(c, code);
       if (C.sha !== A.sha || C.code !== A.code || C.hash !== '#' + code) bad.push(`New outbreak after Leave: day-60 history ${C.sha === A.sha ? 'same' : 'differs'}, hash ${C.hash}`);
+      // no attribute is left over from the exercise (Play's title, a lock's disabled or inert, a label): the markup's
+      // elements as on the fresh page; and #ex-status still reaches assistive technology
+      const attrs1 = await p10Attrs(c, ids), diff = Object.keys(attrs0).filter((k) => attrs0[k] !== attrs1[k]);
+      if (diff.length) bad.push(`attributes after Leave unlike a fresh page's: ${diff.slice(0, 3).map((k) => `${k} "${attrs1[k]}" (fresh "${attrs0[k]}")`).join('; ')}`);
+      const said = await p10Said(c);
+      if (!said.exposed || said.text !== '') bad.push(`#ex-status after Leave (exposed, and empty of the exercise's words): ${JSON.stringify(said)}`);
       const fe = await c.evaluate(() => { window.ZedDebug.setFog(true); const e = window.ZedDebug.fogEvents(window.ZedDebug.sim.day).some((x) => x.type === 'outbreak'); window.ZedDebug.setFog(false); return e; });
       if (!fe) bad.push('`outbreak` is not visible in fog after Leave');
       await p10Blur(c);
@@ -4836,6 +5020,14 @@ const p10Clip = (page, reject) => page.evaluate((rej) => {
   Object.defineProperty(navigator, 'clipboard', { value: c, configurable: true });
 }, !!reject);
 const p10T = (page, key, p) => page.evaluate((k, q) => window.ZExercise.t(k, q), key, p || null);
+// #ex-status as assistive technology meets it, after exSay's beat: its words, and whether it is exposed (not hidden, not
+// display: none or visibility: hidden, in no hidden, aria-hidden or inert subtree) and polite (role status), with or
+// without an exercise (R-F, fix round 7).
+const p10Said = (page) => page.evaluate(() => new Promise((ok) => setTimeout(() => {
+  const el = document.getElementById('ex-status'), cs = getComputedStyle(el);
+  ok({ text: el.textContent, exposed: !el.closest('[hidden], [aria-hidden="true"], [inert]') && cs.display !== 'none' && cs.visibility !== 'hidden' &&
+    el.getAttribute('role') === 'status' && (el.getAttribute('aria-live') || 'polite') === 'polite' });
+}, 250)));
 // A field set as a person sets it: its value, then input and change.
 const p10Set = (page, sel, v) => page.evaluate((s, x) => { const el = document.querySelector(s); el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
 // "No change this week" and Play, until the reveal (each turn one week).
@@ -4864,7 +5056,9 @@ const p10ReplayAar = (page, text, o) => page.evaluate((t, o) => {
 // #pz-select); a Country cell planned in the form, its automatic start against a hand computation, the rehearsal's
 // facts; a plan whose run ends before its start refused; the warning with denial off; Copy plan; the briefing's cards
 // in order with the statement verbatim (on the planner too); a pasted plan's "Start this plan" straight to the briefing
-// with the paste box masked; the guide's third g-what paragraph, the statement verbatim, and its 9 sections.
+// with the paste box masked; the guide's third g-what paragraph, the statement verbatim, and its 9 sections. Fix round 7
+// (R-F): the planner's rehearsal result and its refusal, from the setup drawer with no exercise, reach assistive
+// technology through #ex-status.
 async function p10PlannerChecks(ctx) {
   const bad = [];
   let note = '';
@@ -4919,6 +5113,8 @@ async function p10PlannerChecks(ctx) {
       `First true infection in the United Arab Emirates: day ${hand.hf}`];
     if (want.some((x) => !f1.facts.includes(x)) || f1.lead !== '14' || !f1.sum.startsWith(`Planner exercise: Country cell: the government of the United Arab Emirates, 4 weeks from day ${hand.start}`))
       bad.push(`the rehearsal: ${JSON.stringify(f1.facts.slice(0, 3))}, lead ${f1.lead}, "${f1.sum}" (by hand ${JSON.stringify(hand)})`);
+    const said1 = await p10Said(p);
+    if (said1.text !== want[0] || !said1.exposed) bad.push(`the rehearsal said ${JSON.stringify(said1)}`);
     // the warning with denial off (the rehearsal's hooks)
     await p.evaluate(() => window.ZedDebug.exercise.hooks({ denial: false }));
     await p.click('#ex-pl-rehearse');
@@ -4986,7 +5182,9 @@ async function p10PlannerChecks(ctx) {
       await p.click('#ex-pl-start');
       await waitFor(p, () => !document.getElementById('ex-pl-msg').hidden, null, 20000);
       const r = await p.evaluate(() => ({ msg: document.getElementById('ex-pl-msg').textContent, lock: window.ZedDebug.exercise.state.lock, sheet: window.ZedDebug.exercise.state.sheet }));
-      if (r.lock || r.sheet !== 'plan' || r.msg !== `The run ends on day ${early.day}, before the exercise would start. Choose another start or scenario.`) bad.push(`a plan ending before its start: ${JSON.stringify(r)}`);
+      r.said = await p10Said(p);
+      if (r.lock || r.sheet !== 'plan' || r.msg !== `The run ends on day ${early.day}, before the exercise would start. Choose another start or scenario.` || r.said.text !== r.msg || !r.said.exposed)
+        bad.push(`a plan ending before its start: ${JSON.stringify(r)}`);
       await p.keyboard.press('Escape');
     }
     note = `start day ${hand.start} (first report ${hand.first}, the home's first infection ${hand.hf}, lead 14)${early ? `; a run ending on day ${early.day} refused` : ''}`;
@@ -5554,7 +5752,13 @@ async function p10SaveChecks(ctx, browser) {
 // boundary scrolls the desk into view; #ex-status speaks; the phone's docked transport steps aside while a reason has
 // focus; printing shows only the open sheet. Fix round 1: the brief's figures at 20 px, Enter in a form's field never
 // stages or issues, and the halt cover works by keyboard alone.
-// Fix round 2 (R-P): at 320 px the teams have names near LIMITS.name (60).
+// Fix round 2 (R-P): at 320 px the teams have names near LIMITS.name (60). Fix round 5: a tab selected by a tap or a
+// proposal is brought into the phone's strip; #ex-sheet's sticky head covers no focused control; the reveal closed by
+// keyboard and a staged decision's Edit leave the focus in view. Fix round 7: on phones (320, 360, 390 px) the
+// transport's reasons wrap beside Play, never cut, in 1 to 3 lines (R-P); at 1280 × 720 a keyboard Commit, a keyboard
+// Reopen and the skip link leave their focus, ring included, inside the desk's own scroll box (R-P); #ex-status is
+// exposed during the keyboard turn (R-F); Esc on the halt cover acts on nothing behind it, and leaving it leaves no inert
+// or aria-hidden on the page.
 const P10_LONG = { kind: 'country', home: '784', teams: [{ name: 'Ministry of Health and Prevention Emergency Operations Unit' },
   { name: 'General Civil Aviation Authority and Federal Border Command' }, { name: 'Ministry of Foreign Affairs and International Cooperation' }] };
 async function p10LayoutChecks(ctx) {
@@ -5625,6 +5829,25 @@ async function p10LayoutChecks(ctx) {
         await waitFor(p, () => window.ZedDebug.exercise.state.phase === 'decide');
         const ro = await tabs();
         if (ro.id !== 'ex-tab-foreign' || !ro.selShown) bad.push(`${wd}: the tabs after Reopen ${JSON.stringify(ro)}`);
+        // whatever selects a tab brings it into the strip, sideways only (fix round 5): a tap on a partly shown tab (the
+        // page does not move, the strip's top 8 px above the view), a proposal from another country's panel, and the
+        // home's own; each from the strip's start
+        const fromStart = (id) => p.evaluate((x) => { document.querySelector('#ex-desk .ex-tabs').scrollLeft = 0; document.getElementById(x).click(); }, id);
+        const stripTop = () => p.evaluate(() => Math.round(document.querySelector('#ex-desk .ex-tabs').getBoundingClientRect().top));
+        await p.evaluate(() => window.scrollBy(0, document.querySelector('#ex-desk .ex-tabs').getBoundingClientRect().top + 8));
+        const y0 = await stripTop();
+        await fromStart('ex-tab-border');
+        const tap = Object.assign(await tabs(), { moved: (await stripTop()) - y0 });
+        await p.evaluate(() => window.ZedDebug.select('682'));
+        await waitFor(p, () => document.getElementById('cp-name').textContent === 'Saudi Arabia');
+        await fromStart('cp-border');
+        const other = await tabs();
+        await p.evaluate(() => window.ZedDebug.select('784'));
+        await waitFor(p, () => document.getElementById('cp-name').textContent === 'United Arab Emirates');
+        await fromStart('cp-air');
+        const own = await tabs();
+        if (tap.id !== 'ex-tab-border' || !tap.selShown || tap.moved || other.id !== 'ex-tab-foreign' || !other.selShown || own.id !== 'ex-tab-border' || !own.selShown)
+          bad.push(`${wd}: a tab selected out of the strip ${JSON.stringify({ tap, other, own })}`);
       }
       await p.evaluate(() => window.ZedDebug.exercise.sheet('brief'));
       await sleep(150);
@@ -5670,12 +5893,13 @@ async function p10LayoutChecks(ctx) {
     await k.keyboard.press('Enter');
     await sleep(200);
     const c = await k.evaluate(() => ({ ph: window.ZedDebug.exercise.state.phase, focus: document.activeElement && document.activeElement.id, said: document.getElementById('ex-status').textContent }));
+    c.exposed = (await p10Said(k)).exposed;
     await k.keyboard.press('Enter');
     const pf = await k.evaluate(() => document.activeElement && document.activeElement.id);
     const played = await waitFor(k, () => window.ZedDebug.exercise.state.phase === 'decide' && window.ZedDebug.exercise.state.week === 2, null, 30000);
     const bf = await k.evaluate(() => document.activeElement && document.activeElement.id);
     if (t1 < 0 || f1 !== 'ex-desk-title' || t2 < 0 || f2 !== 'ex-tab-border:true' || t3 < 0 || st !== 2 || t4 < 0 || c.ph !== 'ready' || c.focus !== 'ex-play' ||
-      c.said !== 'Decisions committed for week 1.' || !played || pf !== 'btn-play' || bf !== 'ex-desk-title') bad.push(`the keyboard turn: ${JSON.stringify({ t1, f1, t2, f2, t3, st, t4, c, played, pf, bf })}`);
+      c.said !== 'Decisions committed for week 1.' || !c.exposed || !played || pf !== 'btn-play' || bf !== 'ex-desk-title') bad.push(`the keyboard turn: ${JSON.stringify({ t1, f1, t2, f2, t3, st, t4, c, played, pf, bf })}`);
     // the focus after each act: an Issue in the run sheet moves on to the next; the last due inject issued from the
     // panel leaves it on the inject label; an answered request (the last) on the Requests heading; never on the body
     const at = () => k.evaluate(() => { const a = document.activeElement; return a ? a.id || a.getAttribute('data-issue') || a.getAttribute('data-ex') || a.tagName : ''; });
@@ -5777,6 +6001,138 @@ async function p10LayoutChecks(ctx) {
     if (!noErrors(q)) bad.push('1366 px: errors' + errNote(q));
     await q.close();
   }
+  // #ex-sheet's sticky head (stamp, title, close) never covers the focused control or its ring, walking the planner with
+  // an inject added backwards from the close button and then forwards (WCAG 2.4.11; fix round 5); and the reveal, closed
+  // by keyboard, leaves the focus in view (WCAG 2.4.7): Esc on the desk's "The truth revealed", "Show the true map" on
+  // Play beside the map. 1366 × 768, 1280 × 720 at 150% (853 × 480), 390 and 320 px.
+  const at = (x) => x.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const a = document.activeElement, head = document.querySelector('#ex-sheet .ex-sheet-head'), r = a.getBoundingClientRect(), h = window.innerHeight;
+    const cs = getComputedStyle(a), ring = cs.outlineStyle === 'none' ? 0 : Math.max(0, parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset) || 0);
+    const m = document.getElementById('map').getBoundingClientRect();
+    ok({ id: a.id || a.getAttribute('data-f') || a.name || a.tagName, inHead: head.contains(a), under: r.top - ring < head.getBoundingClientRect().bottom - 0.5,
+      top: Math.round(r.top), seen: r.height > 0 && r.top >= -1 && r.bottom <= h + 1, map: Math.round(Math.max(0, Math.min(m.bottom, h) - Math.max(m.top, 0)) / Math.min(m.height, h) * 100) });
+  }))));
+  for (const [wd, ht] of [[1366, 768], [853, 480], [390, 844], [320, 640]]) {
+    const view = wd < 700 ? { width: wd, height: ht, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { width: wd, height: ht, deviceScaleFactor: 1 };
+    const s = await openPage(ctx, `p10-sheet-focus-${wd}`, { view, reduced: true });
+    try {
+      await s.evaluate(() => window.ZedDebug.pause());
+      await s.evaluate(() => document.getElementById('ex-plan').click());
+      await waitFor(s, () => window.ZedDebug.exercise.state.sheet === 'plan');
+      await s.evaluate(() => document.getElementById('ex-pl-add').click());
+      await s.focus('#ex-sheet-close');
+      const under = [];
+      let n = 0;
+      for (const back of [true, false]) {
+        for (let k = 0; k < 150; k++) {
+          if (back) await s.keyboard.down('Shift');
+          await s.keyboard.press('Tab');
+          if (back) await s.keyboard.up('Shift');
+          const u = await at(s);
+          if (u.inHead) break;
+          n++;
+          if (u.under) under.push(`${back ? '←' : '→'}${u.id}@${u.top}`);
+        }
+      }
+      if (under.length || n < 20) bad.push(`${wd} px: ${under.length} of ${n} planner stops under the sheet's head: ${under.slice(0, 4).join(', ')}`);
+      await s.keyboard.press('Escape');
+      // the reveal: a 1-week exercise played through by keyboard; first, a staged decision's Edit at the foot of a long
+      // desk brings the form above it into view
+      await p10Start(s, P10_UAE, { weeks: 1 });
+      await s.evaluate(() => { for (const t of ['A', 'B', 'C', 'D', 'E', 'F']) window.ZedDebug.exercise.stage({ role: 'health', kind: 'hm.guidance', text: t, reason: t }); });
+      await s.evaluate(() => { const b = [...document.querySelectorAll('#ex-staged [data-ex="edit"]')].pop(); b.scrollIntoView({ block: 'end' }); b.focus({ preventScroll: true }); b.click(); });
+      const edit = await at(s);
+      if (edit.id !== 'ex-f-kind' || !edit.seen) bad.push(`${wd} px: a staged decision's Edit left the focus at ${JSON.stringify(edit)}`);
+      await p10CommitNone(s);
+      await s.focus('#ex-play');
+      await s.keyboard.press('Enter');
+      await waitFor(s, () => window.ZedDebug.exercise.state.sheet === 'reveal', null, 30000);
+      await s.keyboard.press('Escape');
+      const esc = await at(s);
+      await s.keyboard.press('Enter');
+      if (!await s.evaluate(() => window.ZedDebug.exercise.state.sheet)) await s.evaluate(() => document.getElementById('ex-again').click());
+      for (let k = 0; k < 20 && !await s.evaluate(() => document.activeElement.id === 'ex-rv-map'); k++) await s.keyboard.press('Tab');
+      await s.keyboard.press('Enter');
+      const map = await at(s);
+      if (esc.id !== 'ex-again' || !esc.seen || map.id !== 'btn-play' || !map.seen || map.map < 50) bad.push(`${wd} px: the reveal closed by keyboard: Esc ${JSON.stringify(esc)}, the true map ${JSON.stringify(map)}`);
+    } finally {
+      if (!noErrors(s)) bad.push(`${wd} px, the sheet's focus: errors` + errNote(s));
+      await s.close();
+    }
+  }
+  // phones, 320, 360 and 390 px: the transport's reasons wrap beside Play, never cut with an ellipsis, in 1 to 3 lines,
+  // no taller than Play (the transport keeps its height): the briefing's wait, the decisions' wait, a key refused and the
+  // boundary's wait as they come, then each status at its longest (week 12, day 182) (R-P, fix round 7)
+  for (const wd of [320, 360, 390]) {
+    const t7 = await openPage(ctx, `p10-transport-${wd}`, { view: { width: wd, height: 740, deviceScaleFactor: 1, isMobile: true, hasTouch: true } });
+    try {
+      await t7.evaluate(() => window.ZedDebug.pause());
+      await p10Start(t7, P10_UAE, null, false);
+      await t7.keyboard.press('Escape');
+      const fit = (key, q) => t7.evaluate((k, x) => {
+        const el = document.getElementById('transport-status');
+        if (k) el.textContent = window.ZExercise.t(k, x);
+        const r = el.getBoundingClientRect(), pl = document.getElementById('btn-play').getBoundingClientRect(), lh = parseFloat(getComputedStyle(el).lineHeight);
+        return { text: el.textContent, cut: el.scrollWidth > el.clientWidth + 0.5 || el.scrollHeight > el.clientHeight + 0.5, lines: lh ? Math.round(r.height / lh) : 1, tall: r.height > pl.height + 0.5 };
+      }, key || null, q || null);
+      const got = [await fit()];
+      await t7.evaluate(() => window.ZedDebug.exercise.begin());
+      got.push(await fit());
+      await p10Blur(t7);
+      await t7.keyboard.press('r');
+      got.push(await fit());
+      // (Commit pressed in the page: the docked transport may cover the button's centre at this height)
+      await t7.evaluate(() => { window.ZedDebug.exercise.stage({ role: 'health', kind: 'none', reason: 'Watching the figures' }); document.getElementById('ex-commit').click(); });
+      if (!await waitFor(t7, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
+      got.push(await fit());
+      for (const [k, q] of [['tr.beginFirst'], ['tr.commitFirst', { week: 12 }], ['tr.waiting', { week: 12, day: 182 }], ['tr.playing', { week: 12, day: 182 }],
+        ['tr.keyOff', { key: 'Space' }], ['status.ended'], ['phase.halted']]) got.push(await fit(k, q));
+      const w = got.filter((g) => !g.text || g.cut || g.lines > 3 || g.tall);
+      if (w.length || got.length !== 11) bad.push(`${wd} px, the transport's status: ${w.slice(0, 3).map((g) => `"${g.text}"${g.cut ? ' cut' : ''}, ${g.lines} lines${g.tall ? ', taller than Play' : ''}`).join('; ')}`);
+    } finally {
+      if (!noErrors(t7)) bad.push(`${wd} px, the transport: errors` + errNote(t7));
+      await t7.close();
+    }
+  }
+  // 1280 × 720 at 100%, with and without reduced motion, where the desk scrolls in its own box: Commit by keyboard leaves
+  // the focus on Play, and Reopen by keyboard on Commit, each inside the box and the view with its focus ring; and the
+  // skip link's target, the desk's title, with the box scrolled to its foot (R-P, fix round 7)
+  for (const red of [false, true]) {
+    const k7 = await openPage(ctx, `p10-commit-focus${red ? '-reduced' : ''}`, { view: { width: 1280, height: 720, deviceScaleFactor: 1 }, reduced: red });
+    try {
+      await k7.evaluate(() => window.ZedDebug.pause());
+      await p10Start(k7, P10_UAE);
+      const inBox = () => k7.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const a = document.activeElement, r = a.getBoundingClientRect(), d = document.getElementById('ex-desk'), dr = d.getBoundingClientRect();
+        const cs = getComputedStyle(a), ring = cs.outlineStyle === 'none' ? 0 : Math.max(0, parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset) || 0);
+        const top = Math.max(0, dr.top + d.clientTop), bot = Math.min(window.innerHeight, dr.top + d.clientTop + d.clientHeight);
+        ok({ id: a.id, cut: Math.round(Math.max(0, r.bottom + ring - bot, top - (r.top - ring))) });
+      }))));
+      await k7.evaluate(() => { window.ZedDebug.exercise.stage({ role: 'health', kind: 'none', reason: 'Watching the figures' }); document.getElementById('ex-tab-health').click(); window.scrollTo(0, 0); });
+      await k7.focus('#ex-tab-health');
+      for (let n = 0; n < 40 && !await k7.evaluate(() => document.activeElement.id === 'ex-commit'); n++) await k7.keyboard.press('Tab');
+      await k7.keyboard.press('Enter');
+      const cm = await inBox();
+      await k7.keyboard.down('Shift');
+      await k7.keyboard.press('Tab');
+      await k7.keyboard.up('Shift');
+      const back = (await inBox()).id;
+      await k7.keyboard.press('Enter');
+      await waitFor(k7, () => window.ZedDebug.exercise.state.phase === 'decide');
+      const ro = await inBox();
+      await k7.evaluate(() => { document.getElementById('ex-desk').scrollTop = 1e6; window.scrollTo(0, 0); });
+      await k7.focus('#btn-guide');
+      for (let n = 0; n < 20 && !await k7.evaluate(() => document.activeElement.id === 'ex-skip'); n++) await k7.keyboard.press('Tab');
+      await k7.keyboard.press('Enter');
+      await sleep(red ? 200 : 1200);
+      const sk = await inBox();
+      if (cm.id !== 'ex-play' || cm.cut || back !== 'ex-reopen' || ro.id !== 'ex-commit' || ro.cut || sk.id !== 'ex-desk-title' || sk.cut)
+        bad.push(`1280 × 720${red ? ', reduced motion' : ''}: the focus cut off by ${JSON.stringify({ commit: cm, back, reopen: ro, skip: sk })}`);
+    } finally {
+      if (!noErrors(k7)) bad.push(`1280 × 720${red ? ' reduced' : ''}: errors` + errNote(k7));
+      await k7.close();
+    }
+  }
   // a phone: the docked transport steps aside while a reason has focus
   const f = await openPage(ctx, 'p10-phone-dock', { view: VIEW.phone });
   try {
@@ -5796,7 +6152,10 @@ async function p10LayoutChecks(ctx) {
     await f.close();
   }
   // the halt cover by keyboard alone (plan §3.17): the observer fails during a turn; Enter on "Copy the record" copies
-  // it, Tab reaches Leave and Space on it leaves (R-F, fix round 1); its two console errors are the expected ones
+  // it, Tab reaches Leave and Space on it leaves (R-F, fix round 1); its two console errors are the expected ones. Fix
+  // round 6: the fault comes on the turn's fourth day, after a true arrival that no government has reported (day 102);
+  // from the halt on, nothing reaches #live (polite, outside the inert page), the headline or the feed, also after
+  // #live's 5 s spacing (plan §3.14: never a fall back to the truth)
   const h = await p10Open(ctx, 'p10-halt', () => {
     let real;
     window.__failAfter = 1e9;
@@ -5812,14 +6171,30 @@ async function p10LayoutChecks(ctx) {
   });
   try {
     await h.evaluate(() => window.ZedDebug.pause());
+    const held = () => h.evaluate(() => [...document.body.children].filter((el) => el.inert || el.hasAttribute('aria-hidden')).map((el) => el.id || el.tagName).join(','));
+    const held0 = await held();
     await p10Start(h, P10_UAE);
     await p10Clip(h, false);
-    await h.evaluate(() => { window.__failAfter = window.ZedDebug.sim.day; });
+    await h.evaluate(() => {
+      window.__failAfter = window.ZedDebug.sim.day + 3;
+      window.__afterHalt = [];
+      const mo = new MutationObserver((rs) => { if (window.ZedDebug.exercise.state.halted) for (const r of rs) window.__afterHalt.push(`${r.target.id || r.target.parentNode.id || r.target.nodeName}: ${(r.target.textContent || '').slice(0, 80)}`); });
+      for (const id of ['live', 'headline', 'feed']) mo.observe(document.getElementById(id), { childList: true, characterData: true, subtree: true });
+    });
     await p10CommitNone(h);
-    await h.click('#ex-play');
+    // a country panel stays open behind the cover (Esc on the cover must not close it; fix round 7)
+    await h.evaluate(() => window.ZedDebug.select('682'));
+    await waitFor(h, () => document.getElementById('cp-name').textContent === 'Saudi Arabia');
+    await h.evaluate(() => document.getElementById('ex-play').click());
     const halted = await waitFor(h, () => window.ZedDebug.exercise.state.halted, null, 30000);
+    await sleep(5300);
+    const quiet = await h.evaluate(() => ({ day: window.ZedDebug.sim.day, writes: window.__afterHalt, live: document.getElementById('live').textContent }));
+    if (quiet.day !== 102 || quiet.writes.length) bad.push(`after the halt on day ${quiet.day}: ${quiet.writes.length} writes (${quiet.writes.slice(0, 2).join('; ')}), #live "${quiet.live}"`);
     const at = () => h.evaluate(() => document.activeElement && document.activeElement.id);
     const h0 = await at();
+    await h.keyboard.press('Escape');
+    const he = await h.evaluate(() => ({ country: !document.getElementById('country').hidden, cover: !document.getElementById('ex-halt').hidden, focus: document.activeElement && document.activeElement.id }));
+    if (!he.country || !he.cover || he.focus !== 'ex-halt-copy') bad.push(`Esc on the halt cover: ${JSON.stringify(he)}`);
     await h.keyboard.press('Enter');
     const said = await waitFor(h, () => document.getElementById('ex-status').textContent === 'Copied.', null, 3000);
     const clip = await h.evaluate(() => (window.__clip || '').length);
@@ -5828,6 +6203,8 @@ async function p10LayoutChecks(ctx) {
     await h.keyboard.press('Space');
     await sleep(300);
     const h2 = await h.evaluate(() => ({ lock: window.ZedDebug.exercise.state.lock, cover: !document.getElementById('ex-halt').hidden, focus: document.activeElement && document.activeElement.id }));
+    const held1 = await held();
+    if (held1 !== held0) bad.push(`inert or aria-hidden after leaving the halt cover: "${held1}" (before "${held0}")`);
     const errs = h._log.errors;
     if (!halted || h0 !== 'ex-halt-copy' || !said || clip < 100 || h1 !== 'ex-halt-leave' || h2.lock || h2.cover || h2.focus !== 'btn-play' || errs.length !== 2 ||
       !/official figures failed/.test(errs[0]) || !/the exercise cannot continue/.test(errs[1])) bad.push(`the halt cover by keyboard: ${JSON.stringify({ halted, h0, said, clip, h1, h2, errs: errs.length })}`);

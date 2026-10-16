@@ -358,6 +358,9 @@ test("P10-2. strings: keys used exist and keys exist in use; placeholders well f
   }
   assert.equal(X.t("desk.play", { n: 1 }), "Play 1 week");
   assert.equal(X.t("desk.play", { n: 3 }), "Play 3 weeks");
+  // the transport's reason in every phase where Play waits (fix round 6): the briefing's as well as the desk's
+  assert.equal(X.t("tr.beginFirst"), "Begin week 1 from the briefing first");
+  assert.equal(X.t("tr.commitFirst", { week: 2 }), "Commit or reopen the decisions for week 2 first");
   assert.equal(X.t("no.such.key"), "no.such.key");
   // the pseudo locale
   const ps = X.pseudo(EN);
@@ -1302,6 +1305,15 @@ test("P10-8. the after-action report is byte-identical live and from the replaye
   const rl = X.aar({ adapter: A, record: SL.rec, exercise: SL.result(), baseline: bl }), tx = X.aarText(rl, fmt);
   const airDay = bl.sim.state.airDay[idx(UAE)];
   assert.ok(tx.includes(airDay >= 0 ? `Standing policy closed your airports on day ${airDay}.` : "Standing policy never did this in this run."));
+  // the day each engine decision took effect (fix round 5): going public announces on the boundary day itself (the
+  // gated sequence's same-day row), an order or a world posture from the next day
+  {
+    const ann = SL.result().sim.state.announceDay[idx(UAE)], lines = tx.split("\n");
+    const from = (head) => { const i = lines.findIndex((l) => l.startsWith(head)); const j = lines.findIndex((l, n) => n > i && l.startsWith("It applied from day ")); return i < 0 || j < 0 ? null : lines[j]; };
+    assert.equal(ann, 98, "the United Arab Emirates announce on the boundary day");
+    assert.equal(from("Week 1, Health ministry: Go public now"), `It applied from day ${ann}.`);
+    assert.equal(from("Week 1, Border and aviation authority: Home airports"), "It applied from day 99.");
+  }
   // "never", never "day never" (R-P round 2): the United Arab Emirates from day 42 for two weeks is reached on day 43 in
   // the baseline, never in this run (its airports closed), and reports in neither; a closure after the infection arrived
   // that the figures never showed has its own prompt

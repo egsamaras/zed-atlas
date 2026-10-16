@@ -2171,7 +2171,8 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
 .ex-reason.is-none { font-style: italic; }
 .ex-out.is-no { color: var(--zombie-text); }
 .ex-item.is-withdrawn .ex-dec { text-decoration: line-through; }
-.ex-armed { outline: 2px dashed var(--zombie-text); outline-offset: 2px; }
+/* armed: a dashed ring, also after a pointer press (which :focus:not(:focus-visible) would otherwise clear) */
+.ex-armed, .ex-armed:focus { outline: 2px dashed var(--zombie-text); outline-offset: 2px; }
 
 /* The desk: first in the rail; it scrolls inside the rail on desktops, and spans both rail columns on tablets. */
 #ex-desk { flex: none; }
@@ -2256,18 +2257,21 @@ body.ex-sheet-open { overflow: hidden; }
 #ex-resume {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-start: 12px; padding-block: 6px; padding-inline: 16px 8px;
   color: var(--surface); background: var(--ink);
+  inline-size: min(100% - var(--gutter) * 2, var(--page) - var(--gutter) * 2); margin-inline: auto;
 }
 :is(#ex-resume, #ex-halt, #ex-sheet)[hidden] { display: none; }
 #ex-resume p { flex: 1 1 260px; margin: 0; font-size: 14px; font-weight: 600; }
 #ex-resume .ex-resume-msg { flex-basis: 100%; font-weight: 400; }
-#ex-resume :focus-visible { outline-color: var(--surface); outline-offset: -4px; }
+/* the buttons are filled with the banner's text colour (--surface): their focus and armed rings go outside them, on the banner */
+#ex-resume :focus-visible, #ex-resume .ex-armed { outline-color: var(--surface); outline-offset: 2px; }
 #ex-halt { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 24px var(--gutter); overflow-y: auto; background: var(--bg); }
 .ex-halt-in { max-inline-size: 640px; }
 .ex-halt-text { font-family: var(--font-news); font-size: 22px; line-height: 1.35; }
 #ex-skip { inset-inline-start: 12px; border: 0; }
 
 @media (min-width: 1100px) {
-  #ex-desk { max-block-size: calc(100vh - 120px); overflow-y: auto; scrollbar-width: thin; }
+  /* the desk scrolls in its own box: a control focused and brought in at its edge keeps its focus ring in the box */
+  #ex-desk { max-block-size: calc(100vh - 120px); overflow-y: auto; scrollbar-width: thin; scroll-padding-block: 8px; }
 }
 /* Desktops and tablets: the role tabs wrap, so every tab stays in view in the 360 px rail; phones scroll them sideways. */
 @media (min-width: 700px) {
@@ -2285,6 +2289,9 @@ body.ex-sheet-open { overflow: hidden; }
   .ex-v, .ex-desk-week { font-size: 18px; }
   #ex-sheet-title { font-size: 26px; }
   body.transport-docked.ex-typing #transport { display: none; }
+  /* the transport's reasons ("Commit or reopen the decisions for week 12 first") wrap, never cut: 1 to 3 lines beside
+     Play, the transport still 60 px tall */
+  body.is-exercise #transport-status { white-space: normal; line-height: 1.2; }
   /* no focus hides under the docked transport (WCAG 2.4.11), even where the focus scroll docks it */
   html:has(body.is-exercise) { scroll-padding-block-end: calc(72px + env(safe-area-inset-bottom)); }
   body.is-exercise { padding-block-end: calc(64px + env(safe-area-inset-bottom)); }

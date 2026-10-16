@@ -1504,8 +1504,8 @@
   const SW_PATH = 'M0.5 0.5h15v9h-15z';
   function fillLegendStages() {
     const row = legend.rows[0];
-    // The "No data" key waits, hidden, outside the rows unless fog is on.
-    if (legend.nodata) { setHidden(legend.nodata, true); legend.el.appendChild(legend.nodata); }
+    // The "No data" key waits, hidden and untitled (as the page's markup has it), outside the rows unless fog is on.
+    if (legend.nodata) { setHidden(legend.nodata, true); legend.nodata.removeAttribute('title'); legend.el.appendChild(legend.nodata); }
     row.textContent = '';
     if (fogActive()) { fillLegendStagesFog(row); return; }
     const hatchItems = (collapsedFill, fallenFill) => {
@@ -3253,7 +3253,8 @@
   }
 
   const live = { last: -1e9, pending: null, timer: 0 };
-  function announce(text) { live.pending = text; flushLive(); }
+  // Halted, an exercise says nothing more here: #live stays outside the inert page, and the truth must not reach it.
+  function announce(text) { if (ex.halted) return; live.pending = text; flushLive(); }
   // A new run drops anything queued from the old one and says what just started.
   function resetLive(text) {
     if (live.timer) { clearTimeout(live.timer); live.timer = 0; }
@@ -4801,7 +4802,7 @@
     }));
     $('setup-close').addEventListener('click', () => closeSetup(true));
     // During an exercise #btn-setup reads "Exercise" and takes focus to the facilitator panel (package 10).
-    $('btn-setup').addEventListener('click', () => (ex.lock ? focusEl($('ex-fac-title')) : $('setup').hidden ? openSetup($('btn-setup')) : closeSetup(true)));
+    $('btn-setup').addEventListener('click', () => (ex.lock ? exFocusIn($('ex-fac-title')) : $('setup').hidden ? openSetup($('btn-setup')) : closeSetup(true)));
     syncSetupForm();
   }
 
@@ -5469,7 +5470,8 @@
     play_.innerHTML = ICON.play;
     play_._state = 'play';
     step.innerHTML = ICON.step;
-    play_.addEventListener('click', () => { if (play_.getAttribute('aria-disabled') !== 'true') togglePlay(); });
+    // Disabled during an exercise, a press still says why (in #ex-status and #transport-status, plan §3.4).
+    play_.addEventListener('click', () => { if (play_.getAttribute('aria-disabled') !== 'true') togglePlay(); else if (ex.lock && !ex.halted) exToggle(); });
     step.addEventListener('click', () => { if (step.getAttribute('aria-disabled') !== 'true') stepOnce(); });
     const radios = Array.from(document.querySelectorAll('#speed [data-speed]'));
     radios.forEach((r, k) => {
@@ -5514,10 +5516,12 @@
   /* ================
    * 22. Render pipeline and scrubbing
    * ================ */
-  const boardT = throttle(renderBoard, 500);
-  const tableT = throttle(renderTable, 500);
-  const panelT = throttle(() => renderPanel(false), 250);
-  const tipT = throttle(renderTip, 250);
+  // A halted exercise has no observer, so nothing is drawn behind its cover, a call already queued included (package 10).
+  const unhalted = (fn) => () => { if (!ex.halted) fn(); };
+  const boardT = throttle(unhalted(renderBoard), 500);
+  const tableT = throttle(unhalted(renderTable), 500);
+  const panelT = throttle(unhalted(() => renderPanel(false)), 250);
+  const tipT = throttle(unhalted(renderTip), 250);
 
   function renderView() {
     if (!sim || ex.halted) return;
@@ -5543,6 +5547,8 @@
     return out;
   }
   function handleFresh(evs) {
+    // A halted exercise has no observer: its days' dispatches are the truth, and are never shown (plan §3.14).
+    if (ex.halted) return;
     // Fog of war: the new dispatches are the newly visible ones (announcements, public acts, released region news,
     // reported milestones), with pulses at announcements instead of arrivals.
     if (fogActive()) { handleFreshFog(fogFresh()); return; }
@@ -5598,7 +5604,8 @@
 
   // Called after the live sim advanced by one or more days.
   function onAdvance() {
-    if (!sim) return;
+    // The observer failed during the steps just taken (the halt cover is up): nothing of those days is drawn or said.
+    if (!sim || ex.halted) return;
     const fl = fxFlights(fxDay);
     fxDay = sim.day;
     fxAddFlights(fl, false);
@@ -5832,7 +5839,9 @@
   function toggleHelp() { if ($('help').hidden) openHelp(); else closeHelp(true); }
 
   function handleEscape() {
-    // Exercise mode (package 10): its sheet closes first; an armed two-press control disarms.
+    // Exercise mode (package 10): halted, Esc acts on nothing behind the cover (the page is inert), and only disarms the
+    // cover's own two-press control; otherwise its sheet closes first, and an armed two-press control disarms.
+    if (ex.halted) { exDisarm(); return true; }
     if (exSheetOpen()) { exCloseSheet(true); return true; }
     if (exDisarm()) return true;
     if (guideOpen()) { closeGuide(true); return true; }
@@ -6962,7 +6971,8 @@
 
   // ---- two-press controls (plan §3.17): the first press says what the next does; armed until blur or Esc, no time limit
   function exTwo(btn, label, act) {
-    if (ex.armed && ex.armed.btn === btn) { exDisarm(); act(); return; }
+    // the second press: the confirmation's words leave #ex-status (never hidden) before the act says its own
+    if (ex.armed && ex.armed.btn === btn) { exDisarm(); exSay(''); act(); return; }
     exDisarm();
     ex.armed = { btn, text: btn.textContent };
     btn.textContent = label;
@@ -7006,11 +7016,19 @@
     }
     ex.rtText = text;
     try { window.localStorage.setItem(EX_KEY, text); ex.store = true; } catch (e) { ex.store = false; }
+    if (ex.store) exScrollRestore(false);
     return true;
   }
-  // Staged edits and notes only: written a beat later.
+  // While an exercise is saved on this device, a reload opens at the page's top, where the resume offer is: the
+  // browser's scroll restoring is off, and on again once the saved exercise is gone (pages without one are unchanged).
+  function exScrollRestore(on) {
+    try { if ((history.scrollRestoration === 'manual') === on) history.scrollRestoration = on ? 'auto' : 'manual'; } catch (e) { /* sandboxed */ }
+  }
+  // Staged edits and notes only: written a beat later, and at once when the page is hidden or left (a reload, a closed
+  // tab, a phone switching apps), so a reload right after Stage or a note resumes with it.
   function exSaveSoon() { clearTimeout(ex.saveT); ex.saveT = setTimeout(exSave, 400); }
-  function exDrop() { try { window.localStorage.removeItem(EX_KEY); } catch (e) { /* blocked */ } }
+  function exSaveNow() { if (ex.saveT) exSave(); }
+  function exDrop() { try { window.localStorage.removeItem(EX_KEY); } catch (e) { /* blocked */ } exScrollRestore(true); }
 
   // ---- entry, static nodes and the resume banner
   function initExercise() {
@@ -7025,9 +7043,13 @@
     $('ex-plan').addEventListener('click', () => { closeSetup(false); ex.pl = null; exOpenSheet('plan', $('btn-setup')); });
     $('ex-open').addEventListener('click', () => { closeSetup(false); ex.pasted = null; exOpenSheet('record', $('btn-setup')); });
     ex.orig = { setup: $('btn-setup').textContent, stamp: $('fog-stamp').textContent, air: $('cp-air').textContent, border: $('cp-border').textContent, route: $('cp-route-title').textContent };
+    // #ex-status speaks with or without an exercise (the resume offer, the banner's Discard, the record sheet and the
+    // planner from the setup drawer): un-hidden from here on, read by assistive technology only, politely.
     const st = $('ex-status');
     st.className = 'sr-only';
     st.setAttribute('role', 'status');
+    st.setAttribute('aria-live', 'polite');
+    setHidden(st, false);
     const sh = $('ex-sheet');
     sh.className = 'ex-sheet';
     sh.setAttribute('role', 'dialog');
@@ -7036,6 +7058,12 @@
     sh.innerHTML = '<div class="ex-sheet-in"><header class="ex-sheet-head"><p id="ex-sheet-stamp" class="ex-stamp" hidden></p>' +
       `<h2 id="ex-sheet-title" tabindex="-1"></h2><button type="button" id="ex-sheet-close" aria-label="${esc(xt('sheet.close'))}">×</button></header>` +
       '<div id="ex-sheet-body" class="ex-sheet-body"></div></div>';
+    // The sticky head never covers the focused control or its ring (WCAG 2.4.11): the frame's scroll padding follows the
+    // head's height, which varies with the width, the stamp and the title (as the phone dock's padding does).
+    const head = sh.querySelector('.ex-sheet-head');
+    // (closed, the sheet keeps no style attribute: the page after Leave is the fresh page's)
+    ex.pad = () => { if (head.offsetHeight) sh.style.scrollPaddingBlockStart = head.offsetHeight + 8 + 'px'; else sh.removeAttribute('style'); };
+    if (window.ResizeObserver) new ResizeObserver(ex.pad).observe(head); else window.addEventListener('resize', ex.pad);
     exTrap(sh);
     sh.addEventListener('click', exSheetClick);
     // Enter in a field (implicit submission) never stages or issues: only the buttons act.
@@ -7065,7 +7093,8 @@
     f.addEventListener('change', (e) => { if (e.target.id === 'ex-weeks') { ex.weeks = +e.target.value || 1; exRenderDesk(); updateTransport(); } });
     const sk = hel('button', { type: 'button', id: 'ex-skip', class: 'skip-link ex-skip', hidden: true }, xt('desk.skip'));
     $('masthead').after(sk);
-    sk.addEventListener('click', () => { exScroll('desk', true); focusEl($('ex-desk-title')); });
+    // the desk's title is at the top of its own scroll box (desktops), which may be scrolled down to the foot
+    sk.addEventListener('click', () => { $('ex-desk').scrollTop = 0; exScroll('desk', true); focusEl($('ex-desk-title')); });
     // Phones: the docked transport steps aside while a reason or a note is typed.
     const typing = (e) => {
       const t = e.target;
@@ -7073,6 +7102,8 @@
     };
     document.addEventListener('focusin', typing);
     document.addEventListener('focusout', typing);
+    window.addEventListener('pagehide', exSaveNow);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') exSaveNow(); });
     exResumeOffer();
   }
   // Tab stays inside a modal (the guide's rule).
@@ -7092,11 +7123,21 @@
     try { text = window.localStorage.getItem(EX_KEY); } catch (e) { text = null; }
     const d = text && !ex.lock ? ZX.decode(text, { adapter: ex.A, world }) : null;
     ex.resume = d && d.record ? d.record : null;
-    if (!ex.resume) { setHidden(el, true); return; }
+    // No offer (nothing saved, a record Left or cleared in another tab, or one that does not decode): the browser's
+    // scroll restoring is on again, as on a page that never saved an exercise.
+    if (!ex.resume) { setHidden(el, true); exScrollRestore(true); return; }
     const t = ex.resume.session.turns, k = t.length ? t[t.length - 1].k : 1;
-    el.innerHTML = `<p>${esc(xt('resume.text', { title: ex.resume.plan.title, week: k }))}</p><p id="ex-resume-msg" class="ex-resume-msg" hidden></p>` +
+    const offer = xt('resume.text', { title: ex.resume.plan.title, week: k });
+    el.innerHTML = `<p>${esc(offer)}</p><p id="ex-resume-msg" class="ex-resume-msg" hidden></p>` +
       `${exB('ex-resume-go', 'resume.resume')}${exB('ex-resume-discard', 'resume.discard')}`;
     setHidden(el, false);
+    // A reload mid-exercise would restore the old scroll and leave the offer above the view: the page opens at its top
+    // (also when a restore comes with the load), and the offer is said.
+    exScrollRestore(false);
+    const top = () => { if (!el.hidden) window.scrollTo(0, 0); };
+    top();
+    if (document.readyState !== 'complete') window.addEventListener('load', top, { once: true });
+    exSay(offer);
   }
   function exResumeClick(e) {
     const b = exBtn(e);
@@ -7105,7 +7146,7 @@
       const why = exResume(ex.resume);
       if (why) { setText($('ex-resume-msg'), why); setHidden($('ex-resume-msg'), false); exSay(why); }
     } else if (b.id === 'ex-resume-discard') {
-      exTwo(b, xt('resume.discardConfirm'), () => { exDrop(); ex.resume = null; setHidden($('ex-resume'), true); focusEl($('btn-play')); });
+      exTwo(b, xt('resume.discardConfirm'), () => { exDrop(); ex.resume = null; setHidden($('ex-resume'), true); exFocusIn($('btn-play')); });
     }
   }
 
@@ -7143,7 +7184,7 @@
   function exLockUI(on) {
     bodyClass('is-exercise', on);
     for (const id of ['odds', 'response', 'btn-step']) setHidden($(id), on);
-    for (const id of ['ex-desk', 'ex-fac', 'ex-status', 'ex-skip']) setHidden($(id), !on);
+    for (const id of ['ex-desk', 'ex-fac', 'ex-skip']) setHidden($(id), !on);
     const bs = $('btn-setup'), o = ex.orig;
     if (on) { setText(bs, xt('tr.exercise')); bs.removeAttribute('aria-expanded'); }
     else {
@@ -7153,7 +7194,9 @@
       setText($('cp-air'), o.air);
       setText($('cp-border'), o.border);
       setText($('cp-route-title'), o.route);
+      // Play's exercise label (title and aria-label) goes with it: updateTransport writes its own aria-label again
       $('btn-play')._state = '';
+      $('btn-play').removeAttribute('title');
       for (const id of ['ex-desk', 'ex-fac']) $(id).textContent = '';
     }
     fogSyncControls();
@@ -7165,8 +7208,8 @@
     ex.resume = null;
     startDemo();
     scheduleLayout();
-    // the control pressed (on the panel, the report or the halt cover) is gone: the focus goes to Play
-    if (focusLost()) focusEl($('btn-play'));
+    // the control pressed (on the panel, the report or the halt cover) is gone: the focus goes to Play, in view
+    if (focusLost()) exFocusIn($('btn-play'));
   }
   function exUnlock() {
     ex.checkTok++;
@@ -7185,6 +7228,7 @@
       notice: '', facNote: '', check: null, facts: null, briefHTML: '', pasted: null, rtText: '', aar: null });
     ex.cd = { total: 600000, left: 600000, run: false, at: 0, said: '' };
     exLockUI(false);
+    exSay('');
     fogInvalidate();
   }
 
@@ -7200,7 +7244,7 @@
     exEnter(b.session);
     exAdopt({ sim: b.session.sim, obs: b.session.obs }, xt('live.start', { title: plan.title, day: plan.start.day }));
     exSave();
-    exOpenSheet('brief', $('ex-fac-title'));
+    exOpenSheet('brief', $('ex-again'));
     return null;
   }
   // Resume (a saved or pasted record): replayed to its boundary; a record that does not replay here is not used.
@@ -7216,9 +7260,9 @@
     exAdopt({ sim: r.session.sim, obs: r.session.obs }, '');
     exSave();
     const ph = exPh();
-    if (ph === 'brief' || ph === 'plan') { if (ph === 'plan') ex.S.setPhase('brief'); exOpenSheet('brief', $('ex-fac-title')); }
-    else if (exRevealed()) { exAarStart(); exOpenSheet(ph === 'review' ? 'report' : 'reveal', $('ex-fac-title')); }
-    else { exSay(xt('status.week', { week: ex.S.week() })); focusEl($('ex-desk-title')); }
+    if (ph === 'brief' || ph === 'plan') { if (ph === 'plan') ex.S.setPhase('brief'); exOpenSheet('brief', $('ex-again')); }
+    else if (exRevealed()) { exAarStart(); exOpenSheet(ph === 'review' ? 'report' : 'reveal', $('ex-again')); }
+    else { exSay(xt('status.week', { week: ex.S.week() })); exFocusDesk(); exScroll('desk'); }
     return null;
   }
 
@@ -7261,6 +7305,18 @@
   }
   // The Day tile's sub-line during the exercise ("Began in … · {strain}" names the origin and the strain).
   const exTileSub = () => (ex.lock && ex.S && !exRevealed() ? xt('tile.week', { week: ex.S.week() }) : '');
+  // Focus never lands off-screen (WCAG 2.4.7): its target is brought into view, the least distance (the phone dock's and
+  // the sheet head's scroll padding kept).
+  function exFocusIn(el) {
+    focusEl(el);
+    if (!el || el !== document.activeElement) return;
+    try { el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
+    // and its focus ring (a 2 px outline 2 px out) with it: 8 px clear of the window's edge when the window scrolled
+    const r = el.getBoundingClientRect(), h = window.innerHeight;
+    if (r.height > h - 16) return;
+    if (r.bottom > h - 8) window.scrollBy(0, r.bottom - (h - 8));
+    else if (r.top < 8 && window.scrollY > 0) window.scrollBy(0, r.top - 8);
+  }
   function exScroll(where, force) {
     if (isDesktop() && !force) return;
     const el = where === 'desk' ? $('ex-desk') : $('map-col');
@@ -7275,7 +7331,7 @@
     if (!r) return;
     exCloseSheet(false);
     exWeekSay();
-    focusEl($('ex-desk-title'));
+    exFocusDesk();
     exScroll('desk');
   }
   // "Week 3 begins. 4 countries reported this week. 1 new inject."
@@ -7286,11 +7342,16 @@
     if (v) for (let i = 0; i < N; i++) if (v.pub[i] > since && v.pub[i] <= sim.day) n++;
     exSay([xt('status.week', { week: S.week() }), xt('status.reported', { n }), due ? xt('status.injects', { n: due }) : ''].filter(Boolean).join(' '));
   }
+  // Why Play waits in this phase (plan §3.4): the briefing, the decisions, or the end; '' while it can act.
+  function exWait() {
+    const ph = exPh();
+    return ph === 'brief' ? xt('tr.beginFirst') : ph === 'decide' ? xt('tr.commitFirst', { week: ex.S.week() }) : exRevealed() ? xt('status.ended') : '';
+  }
   function exToggle() {
     const ph = exPh();
     if (ph === 'ready') exPlay();
     else if (ph === 'play') { if (playing) pause(); else play(); }
-    else if (ph === 'decide') exBlocked(xt('tr.commitFirst', { week: ex.S.week() }));
+    else if (exWait()) exBlocked(exWait());
   }
   function exPlay() {
     if (!ex.S || ex.halted || exPh() !== 'ready') return;
@@ -7344,7 +7405,8 @@
     if (!exAct((S) => { const e = S.end(why); S.reveal(); return e; })) return;
     exSay(xt('status.ended'));
     exAarStart();
-    exOpenSheet('reveal', $('ex-fac-title'));
+    // Esc returns the focus to the desk's "The truth revealed", which opens the reveal again
+    exOpenSheet('reveal', $('ex-again'));
   }
   // The running check (plan §3.5): the record replayed to this boundary in slices, its sums against the live run's.
   function exCheck() {
@@ -7377,6 +7439,10 @@
     pause();
     exDisarm();
     exCloseSheet(false);
+    // #live stays outside the inert page (its last words are not cut off), but nothing queued is said after the halt
+    if (live.timer) clearTimeout(live.timer);
+    live.timer = 0;
+    live.pending = null;
     for (const el of Array.from(document.body.children)) {
       if (el.id === 'ex-halt' || el.id === 'ex-status' || el.id === 'live' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.inert) continue;
       el.inert = true;
@@ -7424,7 +7490,7 @@
       if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY' || role === 'tab' || role === 'radio') return true;
       e.preventDefault();
       if (exPh() === 'play') togglePlay();
-      else exBlocked(exPh() === 'decide' ? xt('tr.commitFirst', { week: ex.S.week() }) : xt('tr.keyOff', { key: 'Space' }));
+      else exBlocked(exWait() || xt('tr.keyOff', { key: 'Space' }));
       return true;
     }
     return false;
@@ -7438,8 +7504,7 @@
     if (ex.halted) status = xt('phase.halted');
     else if (ph === 'ready') { dis = false; status = xt('tr.waiting', { week: k, day: d }); }
     else if (ph === 'play') { dis = false; label = playing ? xt('tr.pause') : xt('tr.resume'); status = xt('tr.playing', { week: k, day: d }); }
-    else if (ph === 'decide') status = xt('tr.commitFirst', { week: k });
-    else if (exRevealed()) status = xt('status.ended');
+    else status = exWait();
     setAttr(b, 'aria-label', label);
     b.title = label;
     setAttr(b, 'aria-disabled', dis);
@@ -7500,10 +7565,18 @@
       `<div id="ex-pane" class="ex-pane" role="tabpanel" aria-labelledby="ex-tab-${ex.role}"></div>` +
       '<div class="ex-desk-foot"><p id="ex-desk-note" class="ex-note" hidden></p><button type="button" id="ex-commit" class="primary"></button>' +
       '<button type="button" id="ex-reopen"></button><button type="button" id="ex-play" class="primary"></button><button type="button" id="ex-again" class="primary" hidden></button></div>';
-    // a rebuilt strip (Reopen keeps the role) brings the selected tab in, sideways only
-    const s = d.querySelector('.ex-tabs');
-    s.scrollLeft = $('ex-tab-' + ex.role).offsetLeft - s.offsetLeft;
+    // a rebuilt strip (Reopen keeps the role) brings the selected tab in
+    exTabIn($('ex-tab-' + ex.role));
     exPaneBuild();
+  }
+  // The phone's sideways strip of role tabs: the selected tab is brought fully in by the strip's own scroll, the least
+  // distance (never scrollIntoView, which would move the page too), whatever selected it: a tap, a key, a proposal.
+  function exTabIn(b) {
+    const s = b && b.parentNode;
+    if (!s || s.scrollWidth <= s.clientWidth) return;
+    const l = b.getBoundingClientRect().left - s.getBoundingClientRect().left - s.clientLeft + s.scrollLeft, r = l + b.offsetWidth;
+    if (l < s.scrollLeft) s.scrollLeft = l;
+    else if (r > s.scrollLeft + s.clientWidth) s.scrollLeft = Math.min(l, r - s.clientWidth);
   }
   function exPaneBuild() {
     const p = $('ex-pane'), role = ex.role;
@@ -7524,8 +7597,7 @@
       const on = b.getAttribute('data-role') === role;
       setAttr(b, 'aria-selected', on);
       b.tabIndex = on ? 0 : -1;
-      // focus() leaves a tab partly out of the phone's sideways strip: it is brought fully in
-      if (on && focus) { b.focus(); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+      if (on) { if (focus) b.focus(); exTabIn(b); }
     });
     exPaneBuild();
   }
@@ -7740,14 +7812,15 @@
       ex.edit = i;
       $('ex-pane').querySelector('.ex-form').outerHTML = exFormHTML(ex.role);
       exFormSync();
-      focusEl($('ex-f-kind'));
+      // the form sits above the staged list: brought into view on a long desk
+      exFocusIn($('ex-f-kind'));
     } else if (what === 'remove') {
       if (exPh() !== 'decide') return;
       ex.S.unstage(i);
       if (ex.edit === i) ex.edit = -1; else if (ex.edit > i) ex.edit--;
       exSaveSoon();
       exRenderDesk();
-      focusEl($('ex-f-kind'));
+      exFocusIn($('ex-f-kind'));
     } else if (b.id === 'ex-commit') exCommit(b);
     else if (b.id === 'ex-reopen') exReopen();
     else if (b.id === 'ex-f-stage') exStage();
@@ -7770,7 +7843,8 @@
       if (!r) return;
       if (!r.ok) { exSay(xt(r.reasonKey)); return; }
       exSay(xt('status.committed', { week: ex.S.week() }));
-      focusEl($('ex-play'));
+      // Play may sit below the desk's own scroll box (1280 × 720): brought into view with the focus
+      exFocusIn($('ex-play'));
     };
     const miss = ex.S.missingReasons();
     if (miss) exTwo(btn, xt('desk.commitMissing', { n: miss }), go); else go();
@@ -7783,7 +7857,8 @@
     exAdopt(r.run, '');
     exSave();
     exSay(xt('status.reopened', { week: ex.S.week() }));
-    focusEl($('ex-commit'));
+    // the desk is rebuilt at its top: Commit, at its foot, is brought into view with the focus
+    exFocusIn($('ex-commit'));
   }
 
   // ---- the facilitator panel (plan §3.4): projector-safe; no truth, no unplayed inject's content
@@ -7902,7 +7977,8 @@
   const EX_STAMP = { plan: 'planner.stamp', truth: 'stamp.truth', runsheet: 'stamp.facilitator', recordtext: 'stamp.facilitator', inject: 'stamp.facilitator' };
   function exOpenSheet(mode, opener) {
     const el = $('ex-sheet');
-    if (!el || !ex.A) return;
+    // The planner shows the true course of the outbreak: it opens only in phase plan, never during an exercise (§3.11).
+    if (!el || !ex.A || (mode === 'plan' && ex.lock)) return;
     exDisarm();
     if (el.hidden) { const a = document.activeElement; ex.opener = opener || (a && a !== document.body ? a : null); }
     const fresh = el.hidden || ex.sheet !== mode;
@@ -7911,6 +7987,7 @@
     if (playing) pause();
     exSheetRender();
     el.hidden = false;
+    if (ex.pad) ex.pad();
     // Every sheet opens at its top: a hidden frame keeps the last sheet's offset (only a same-mode redraw keeps it).
     if (fresh) el.scrollTop = 0;
     bodyClass('ex-sheet-open', true);
@@ -7930,7 +8007,7 @@
     $('ex-sheet-body').textContent = '';
     bodyClass('ex-sheet-open', false);
     exMastStamp();
-    if (restore !== false) focusEl(focusable(ex.opener) ? ex.opener : ex.lock ? $('ex-fac-title') : $('btn-setup'));
+    if (restore !== false) exFocusIn(focusable(ex.opener) ? ex.opener : ex.lock ? $('ex-fac-title') : $('btn-setup'));
     ex.opener = null;
   }
   function exSheetRender(keep) {
@@ -7973,15 +8050,19 @@
     else if (b.hasAttribute('data-issue')) {
       const x = b.getAttribute('data-issue'), a = exAct((S) => S.issue(x));
       // the sheet is redrawn where it was; the focus goes to the next Issue, or to the sheet's title
-      if (a) { exFacNoteOf(a); exSay(xt('status.issued')); exSheetRender(true); exRenderFac(); focusEl($('ex-sheet-body').querySelector('[data-issue]') || $('ex-sheet-title')); }
+      if (a) { exFacNoteOf(a); exSay(xt('status.issued')); exSheetRender(true); exRenderFac(); exFocusIn($('ex-sheet-body').querySelector('[data-issue]') || $('ex-sheet-title')); }
     } else if (id === 'ex-rv-map') {
       // The map is behind the sheet: the sheet closes so the room sees it ("The truth revealed" on the desk reopens it,
-      // where the button then reads "Hide the true map").
+      // where the button then reads "Hide the true map"). The map is brought into view, and the focus goes to Play
+      // beside it, in view too.
       if (!exRevealed() || !fog.obs) return;
       fog.trueMap = !fog.trueMap;
       fogRefresh();
       exSay(xt(fog.trueMap ? 'status.trueMap' : 'status.officialMap'));
-      exCloseSheet(true);
+      exCloseSheet(false);
+      const m = $('map-wrap').getBoundingClientRect();
+      if (m.top < 0 || m.bottom > window.innerHeight) try { $('map-col').scrollIntoView({ block: 'start' }); } catch (e) { /* ignore */ }
+      exFocusIn($('btn-play'));
     }
   }
   function exSheetChange(e) {
@@ -8014,7 +8095,7 @@
       const plan = r.session.phase === 'plan' && !r.session.turns.length, t = r.session.turns, k = t.length ? t[t.length - 1].k : 1;
       return `<p class="ex-masked">${esc(plan ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: k }))}</p>` +
         '<p id="ex-paste-msg" class="ex-why" hidden></p><div class="actions">' + (plan
-        ? `${exP('ex-start-plan', 'record.startPlan')}${exB('ex-edit-plan', 'record.edit')} <span class="ex-stamp">${esc(xt('stamp.facilitator'))}</span>`
+        ? `${exP('ex-start-plan', 'record.startPlan')}${ex.lock ? '' : exB('ex-edit-plan', 'record.edit') + ` <span class="ex-stamp">${esc(xt('stamp.facilitator'))}</span>`}`
         : `${exP('ex-resume-rec', 'record.resume')}`) + '</div>';
     }
     return `${exFld(xt('record.paste'), '', ' for="ex-paste"')}<textarea id="ex-paste" class="ex-rec" rows="8" spellcheck="false" autocomplete="off"></textarea>` +
@@ -8026,8 +8107,9 @@
     const text = ta.value;
     if (!text.trim()) { exPasteMsg(xt('record.empty')); return; }
     const d = ZX.decode(text, { adapter: ex.A, world });
-    if (d.error) { exPasteMsg(xt(d.error.key || 'refuse.schema')); return; }
+    // Refused or not, the pasted text leaves the screen (it may hold unplayed injects, on the projector): the reason stays
     ta.value = '';
+    if (d.error) { exPasteMsg(xt(d.error.key || 'refuse.schema')); return; }
     ex.pasted = d.record;
     exSheetRender();
     const r = d.record;
@@ -8229,7 +8311,7 @@
       if (!x) return;
       Object.assign(P, { src: 'code', scen: x.scenario, code: x.scenario.code, facts: x.facts, found: null });
       exPlRender();
-      focusEl($('ex-pl-code'));
+      exFocusIn($('ex-pl-code'));
     } else if (id === 'ex-pl-copy' || id === 'ex-pl-start') {
       exPlRead();
       const go = () => {

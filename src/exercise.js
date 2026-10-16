@@ -447,6 +447,7 @@ const EN = {
   "tr.pause": "Pause",
   "tr.resume": "Resume",
   "tr.commitFirst": "Commit or reopen the decisions for week {week} first",
+  "tr.beginFirst": "Begin week 1 from the briefing first",
   "tr.waiting": "Week {week} · day {day} · paused for decisions",
   "tr.playing": "Week {week} · day {day} · playing",
   "tr.locked": "Locked during the exercise",
@@ -2800,7 +2801,8 @@ function aarBlocks(report, fmt) {
     if (d.seen) dl.push(!home ? T('aar.dec.seenWorld', {rep: c(d.seen.rep), victims: c(d.seen.victims)})
       : d.seen.asOf >= 0 ? T('aar.dec.seen', {rep: c(d.seen.rep), asOf: d.seen.asOf, act: c(d.seen.act)}) : T('aar.dec.seenNone', {act: c(d.seen.act)}));
     if (d.lag != null) dl.push(T('aar.dec.lag', {n: d.lag}));
-    if (d.effect === 'engine') dl.push(d.out.applied ? T('aar.dec.applied', {day: d.day + 1}) : T('aar.dec.notApplied', {why: T(OUT_WHY[d.out.why] || 'why.ended')}));
+    // going public announces on the boundary day itself (the gated sequence's same-day row); orders and postures from the next
+    if (d.effect === 'engine') dl.push(d.out.applied ? T('aar.dec.applied', {day: d.day + (d.kind === 'public' ? 0 : 1)}) : T('aar.dec.notApplied', {why: T(OUT_WHY[d.out.why] || 'why.ended')}));
     else dl.push(T(d.effect === 'request' ? 'aar.dec.request' : 'aar.dec.recorded'));
     if (d.standing != null) dl.push(d.standing >= 0 ? T(d.kind === 'air' ? 'aar.dec.standingAir' : 'aar.dec.standingBorder', {day: d.standing}) : T('aar.dec.standingNever'));
     if (d.loo) dl.push(home ? T('aar.dec.loo', {country: n(home), v: c(d.loo.v), day: d.loo.day, w: c(d.loo.w)}) : T('aar.dec.looWorld', {v: c(d.loo.v), day: d.loo.day, w: c(d.loo.w)}));
