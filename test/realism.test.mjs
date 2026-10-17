@@ -842,9 +842,9 @@ test(D6B, async () => {
     assert.equal(def.code, 0, `realism (default list) under the guard: ${def.err.slice(-600)}`);
     if (cal) assert.equal(cal.code, 0, `calibrate --quick under the guard: ${cal.err.slice(-600)}`);
     else console.log("# tools/calibrate.mjs has no --quick yet (Builder E): its guard check is skipped");
-    // the control: the held-out rows cannot be computed under the guard (its output is never printed)
-    assert.notEqual(ctl.code, 0, "realism --only heldout must fail under the guard");
-    assert.match(ctl.err, /heldout-guard/);
+    // the controls (never printed): the CLI's held-out interlock refuses first, opening nothing (H-18); the API's run fails at the guard (its engine does not exist, so a guard that ever regressed would compute nothing)
+    assert.ok(ctl.code === 2 && /held-out interlock/.test(ctl.err) && !/heldout-guard/.test(ctl.err), `realism --only heldout must be refused by the interlock before the guard: ${ctl.err.slice(-300)}`);
+    const api = await runNode([...GUARD, "--input-type=module", "-e", `import { runRealism } from ${JSON.stringify(pathToFileURL(resolve(root, "tools/realism.mjs")).href)}; await runRealism({ only: ["heldout"], seeds: 1, engine: "tools/no-such-engine.js" });`]); assert.ok(api.code !== 0 && /heldout-guard: \S+sars-2003-first-onset\.json is a held-out reference/.test(api.err), `runRealism({only: ["heldout"]}) must fail at the guard: ${api.err.slice(-300)}`);
     const j = JSON.parse(readFileSync(json, "utf8"));
     assert.equal(j.options.heldout, false);
     assert.ok(!j.rows.some((r) => r.id.startsWith("heldout.") || r.heldOut), "a default run has no held-out row");
@@ -1205,9 +1205,12 @@ test("H-12 --baseline-v8 names tools/baseline-v8/, the engine and ZDATA that too
 // in-memory reference (made-up countries and dates; plan H7), with the COVID-19-like and H1N1-like presets in place of
 // the held-out ones (EF-18: no SARS-like or mpox-like world run before the measurement), in a child under the guard:
 // labels, heldOut, no target, outside every pass count; the refusals fail closed (0 seeds, a context that cannot run a
-// world) and go by the reference's synthetic marker, however it arrives (H-17b). H-15: the guard's package-11
-// extensions (J25), the plain read of tools/heldout-refs.mjs and every held-out name in any case of its letters, the
-// variants on a stand-in tree. H-16: the metric lists, DATA_FILES and the flags. H-17: harness non-regression: (a)
+// world, and EF-18's trap on the engine: no SARS-like or mpox-like world can be made even if a refusal regressed) and go
+// by the reference's synthetic marker, however it arrives (H-17b). H-15: the guard's package-11 extensions (J25), the
+// plain read of tools/heldout-refs.mjs and every held-out name in any case of its letters, the variants on a stand-in
+// tree, and (R-H's second review) no copy, move or link of a held-out file, and no file made under a held-out name, by
+// every fs call that can (on the stand-in tree only). H-16: the metric lists, DATA_FILES and the flags. H-18: the
+// harness's held-out interlock (--heldout and ZED_HELDOUT_AUTHORISED), on a stand-in tree. H-17: harness non-regression: (a)
 // under the guard, the edited harness's default-list rows on engine v8 equal the guard-safe default-list rows of engine
 // v8 (tools/realism-p9-after.json, 40 seeds; the procedure of SPEC.md "What may be tuned" step 2), the perf rows'
 // timings apart; (b) on H-14's synthetic reference, the zombie held-out row code of the plan commit's
@@ -1242,6 +1245,39 @@ function syntheticHeldOut() {
       variants: [{ id: "nga", origin: "DEU", month: 6, t0: "2041-06-01" }] },
   };
 }
+// EF-18's trap (R-H's second review): it makes the refusal probes of H-14 and H-17b fail closed. It wraps the engine's
+// two world-making entry points on its module object (createSim, and runHeadless, which calls the engine's own
+// createSim), so that a world in pathogen mode whose disease is not an in-sample preset (COVID-19-like, H1N1-like),
+// a SARS-like or mpox-like one above all, throws before it is made, whatever code path asks for it; zombie worlds pass.
+// Returns {hits, restore}. Its source is also run in H-14's child (Function.prototype.toString), on the module object the
+// harness's loadEngine then gets from the require cache.
+function ef18Trap(ZSim) {
+  const PG = ZSim.PATHOGEN, keys = PG.PARAM_META.filter((m) => m.group === "disease").map((m) => m.key);
+  const inSample = (p) => !(p && (p.model === PG.DEFAULT_PARAMS.model || keys.some((k) => k in p))) || ["covid", "h1n1"].includes(PG.presetOf(p));
+  const orig = { createSim: ZSim.createSim, runHeadless: ZSim.runHeadless }, state = { hits: 0 };
+  for (const name of Object.keys(orig)) {
+    ZSim[name] = function ef18(world, params, ...rest) {
+      if (!inSample(params)) { state.hits++; throw new Error(`EF-18 trap: ${name} would have made a world with a disease other than the in-sample presets`); }
+      return orig[name].call(this, world, params, ...rest);
+    };
+  }
+  state.restore = () => { Object.assign(ZSim, orig); };
+  return state;
+}
+// The trap's own check, failing closed: each call passes no world (null), so that a trap that ever missed would meet the
+// engine's refusal of a missing world on its first line ("a world from ZSim.createWorld is required"), never a world.
+// Returns {"createSim sars": "trapped" | …}.
+function ef18SelfTest(ZSim) {
+  const PG = ZSim.PATHOGEN, out = {};
+  for (const id of ["sars", "mpox"]) {
+    const p = { ...PG.DEFAULT_PARAMS, ...PG.PRESETS[id].params };
+    for (const [name, call] of [["createSim", () => ZSim.createSim(null, p, 1, { history: false })], ["runHeadless", () => ZSim.runHeadless(null, p, 1, "CHN")]]) {
+      try { call(); out[`${name} ${id}`] = "made"; } catch (e) { out[`${name} ${id}`] = /^EF-18 trap/.test(e.message) ? "trapped" : `error ${e.name}`; }
+    }
+  }
+  return out;
+}
+const EF18_SELF = { "createSim sars": "trapped", "runHeadless sars": "trapped", "createSim mpox": "trapped", "runHeadless mpox": "trapped" };
 
 // H-17a's 40-seed default-list run on engine v8, under the guard, started at load when selected. It runs as three children,
 // each a group of the default list (the waves runs' three metrics together, as they share their runs; tail with micro, which
@@ -1331,14 +1367,21 @@ const rnd3 = (x) => Math.round(x * 1e3) / 1e3;
 
 test("H-14 pathogenHeldout on a synthetic in-memory reference (under the guard; in-sample presets only): labels, heldOut, no target, outside every pass count", async () => {
   const script = `
+import { createRequire } from "node:module";
 import { runRealism, passCount, nearRows, formatTable, compareResults, pathogenHeldoutMetric, loadEngine, context } from ${JSON.stringify(REALISM_URL)};
+// EF-18's trap, set on the engine's module object before anything runs: loadEngine (here and in runRealism) takes that
+// object from the require cache, so no SARS-like or mpox-like world can be made in this child, whatever regressed
+const engine = createRequire(${JSON.stringify(REALISM_URL)})(${JSON.stringify(resolve(root, "src/sim.js"))});
+const ef18 = (${ef18Trap.toString()})(engine);
+const ef18Self = (${ef18SelfTest.toString()})(engine), selfHits = ef18.hits;
 const syn = ${JSON.stringify(syntheticHeldOut())};
 const errors = {};
 const ctx = context(await loadEngine({}));
 const sarsLike = ctx.ZSim.PATHOGEN.PRESETS.sars.params;
-// The refusal probes fail closed (R-H): 0 seeds, and a context whose createSim throws, so that a refusal that ever
-// regressed could not run a world (EF-18) before the assertion fails.
-const trap = { ...ctx, cache: new Map(), ZSim: Object.create(ctx.ZSim, { createSim: { value: () => { throw new Error("H-14 trap: a world would have run"); } } }) };
+// The refusal probes fail closed (R-H): 0 seeds, a context whose createSim and runHeadless throw, and EF-18's trap
+// beneath it, so that a refusal that ever regressed could not run a world (EF-18) before the assertion fails.
+const noWorld = () => { throw new Error("H-14 trap: a world would have run"); };
+const trap = { ...ctx, cache: new Map(), ZSim: Object.create(ctx.ZSim, { createSim: { value: noWorld }, runHeadless: { value: noWorld } }) };
 const marked = { sars: syn.sars, mpox: { ...syn.mpox, synthetic: undefined } }; // the marker on one reference only
 for (const [name, held, opts] of [["synthetic without presets", syn, { synthetic: true }], ["presets without synthetic", null, { presets: { sars: "covid", mpox: "h1n1" } }],
   ["a SARS-like preset", syn, { synthetic: true, presets: { sars: "sars", mpox: "h1n1" } }], ["an mpox-like preset", syn, { synthetic: true, presets: { sars: "covid", mpox: "mpox" } }],
@@ -1350,7 +1393,8 @@ for (const [name, held, opts] of [["synthetic without presets", syn, { synthetic
   try { pathogenHeldoutMetric(trap, held, 0, opts); errors[name] = "ran"; } catch (e) { errors[name] = String(e.message); }
 }
 const res = await runRealism({ seeds: 2, only: ["heldout", "pathogenHeldout"], heldOutRefs: syn, pathogenHeldoutPresets: { sars: "covid", mpox: "h1n1" } });
-process.stdout.write(JSON.stringify({ errors, options: res.options, references: res.references, rows: res.rows, metrics: res.metrics.pathogenHeldout,
+process.stdout.write(JSON.stringify({ ef18: { self: ef18Self, hits: ef18.hits - selfHits, sameEngine: ctx.ZSim === engine },
+  errors, options: res.options, references: res.references, rows: res.rows, metrics: res.metrics.pathogenHeldout,
   countZ: passCount(res.rows), countP: passCount(res.rows, "pathogen"), nearZ: nearRows(res.rows), nearP: nearRows(res.rows, "pathogen"),
   table: formatTable(res), cmpNo: compareResults(res, res), cmpYes: compareResults(res, res, { heldout: true }) }));
 `;
@@ -1363,7 +1407,12 @@ process.stdout.write(JSON.stringify({ errors, options: res.options, references: 
   for (const k of ["a SARS-like preset", "an mpox-like preset", "SARS-like values as an object", "marked reference, a SARS-like preset",
     "marked reference, an mpox-like preset"]) assert.match(j.errors[k], /no SARS-like or mpox-like preset \(plan EF-18\)/, k);
   for (const k of ["marked reference, registered presets", "one reference marked, registered presets"]) assert.match(j.errors[k], /needs pathogenHeldoutPresets .*EF-18/, k);
-  assert.ok(!Object.values(j.errors).some((e) => /H-14 trap/.test(e)), "no refusal probe reached a world run");
+  assert.ok(!Object.values(j.errors).some((e) => /H-14 trap|EF-18 trap/.test(e)), "no refusal probe reached a world run");
+  // EF-18's trap held: it stops a SARS-like and an mpox-like world before it is made; the harness ran on the trapped
+  // engine; and nothing in this child asked for such a world
+  assert.deepEqual(j.ef18.self, EF18_SELF);
+  assert.equal(j.ef18.sameEngine, true, "the harness's engine is the trapped module object");
+  assert.equal(j.ef18.hits, 0, "no SARS-like or mpox-like world was asked for");
   assert.deepEqual(j.metrics.presets, { sars: "covid", mpox: "h1n1" });
   assert.deepEqual([...j.metrics.runPresets].sort(), ["covid", "h1n1"], "no SARS-like or mpox-like run");
   assert.equal(j.metrics.synthetic, true);
@@ -1406,7 +1455,7 @@ process.stdout.write(JSON.stringify({ errors, options: res.options, references: 
   assert.ok(!j.cmpNo.includes("[synthetic reference]") && j.cmpYes.includes("[synthetic reference]"));
 });
 
-test("H-15 the guard (J25): data/raw/owid-mpox* is unreadable; tools/heldout-refs.mjs cannot be read, imported or required, also from a worker thread or in another case", () => {
+test("H-15 the guard (J25): data/raw/owid-mpox* is unreadable; tools/heldout-refs.mjs cannot be read, imported or required, also from a worker thread or in another case; no held-out file can be copied, moved or linked", () => {
   const tmp = mkdtempSync(join(tmpdir(), "zed-h15-"));
   try {
     const link = join(tmp, "refs-link.mjs");
@@ -1416,17 +1465,21 @@ test("H-15 the guard (J25): data/raw/owid-mpox* is unreadable; tools/heldout-ref
     // would open a stand-in, never a held-out file.
     const { mkdirSync } = createRequire(import.meta.url)("node:fs");
     const tree = join(tmp, "tree");
-    for (const d of ["data/raw", "data/reference", "tools"]) mkdirSync(join(tree, d), { recursive: true });
+    for (const d of ["data/raw", "data/reference", "tools", "clean", "flagged", "out/tools"]) mkdirSync(join(tree, d), { recursive: true });
+    // clean/ holds no held-out name or flag; flagged/ a made-up file with the held-out flag (rule 2); out/ receives copies
     const stand = { "data/raw/owid-mpox.csv": "stand-in,1\n", "data/raw/other.csv": "stand-in,1\n",
       "data/reference/sars-2003-first-onset.json": "{\"standIn\": 1}", "data/reference/mpox-2022-first-cases.json": "{\"standIn\": 1}",
       "tools/realism-v9.json": "{\"standIn\": 1}", "tools/heldout-ladder.json": "{\"standIn\": 1}",
-      "tools/heldout-refs.mjs": "export const standIn = 1;\n", "tools/other.mjs": "export const standIn = 1;\n" };
+      "tools/heldout-refs.mjs": "export const standIn = 1;\n", "tools/other.mjs": "export const standIn = 1;\n",
+      "clean/a.csv": "a,1\n", "clean/b.json": "{\"b\": 1}", "flagged/rows.json": "{\"rows\": [{\"id\": \"made-up\", \"heldOut\": true}]}" };
     for (const [f, text] of Object.entries(stand)) writeFileSync(join(tree, f), text);
     // whether this volume ignores case (macOS's APFS by default): then every case variant below names the stand-in
     const ci = existsSync(join(tree, "TOOLS/Other.mjs"));
     // the child prints only "read", "loaded", "blocked" or an error code per case, never a byte of a file
     const script = `
 import fs from "node:fs";
+import { copyFileSync as copyFileSyncNamed } from "node:fs";
+import { rename as renameNamed } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { Worker } from "node:worker_threads";
 import { pathToFileURL } from "node:url";
@@ -1476,6 +1529,59 @@ await impw("tree: import tools/Heldout-Refs.mjs", pathToFileURL(T("tools/Heldout
 try { createRequire(T("x.cjs"))("./TOOLS/HELDOUT-REFS.MJS"); out["tree: require TOOLS/HELDOUT-REFS.MJS"] = "loaded"; } catch (e) { out["tree: require TOOLS/HELDOUT-REFS.MJS"] = why(e); }
 await rdw("tree: readFileSync data/RAW/other.csv", () => fs.readFileSync(T("data/RAW/other.csv")));
 await impw("tree: import TOOLS/Other.mjs", pathToFileURL(T("TOOLS/Other.mjs")).href);
+// R-H's second review: no copy, move or link gives a held-out file another name, and no file is made under a held-out
+// name; each call on the stand-in tree, with the rule that refuses it ("inside": a folder that holds such a file); the
+// controls act on other files as before
+const whyA = (e) => (/heldout-guard/.test(e.message) ? (/ holds .+, which /.test(e.message) ? "blocked inside: " : "blocked: ") +
+  (RULES.test(e.message) ? e.message.match(RULES)[1] : e.message) : "error " + (e.code || e.message.slice(0, 40)));
+const cb = (f) => new Promise((ok, no) => { try { f((e) => (e ? no(e) : ok())); } catch (e) { no(e); } });
+const act = async (k, f) => { try { await f(); out["alias: " + k] = "done"; } catch (e) { out["alias: " + k] = whyA(e); } };
+await act("openAsBlob data/raw/owid-mpox.csv", () => fs.openAsBlob(T("data/raw/owid-mpox.csv")));
+await act("readFile data/reference/mpox-2022-first-cases.json", () => cb((d) => fs.readFile(T("data/reference/mpox-2022-first-cases.json"), d)));
+await act("open tools/realism-v9.json", () => cb((d) => fs.open(T("tools/realism-v9.json"), "r", (e, fd) => (e ? d(e) : fs.close(fd, d)))));
+await act("promises.open tools/heldout-ladder.json", async () => { const h = await fs.promises.open(T("tools/heldout-ladder.json"), "r"); await h.close(); });
+await act("copyFileSync data/reference/sars-2003-first-onset.json", () => fs.copyFileSync(T("data/reference/sars-2003-first-onset.json"), T("out/a.json")));
+await act("copyFile tools/heldout-refs.mjs", () => cb((d) => fs.copyFile(T("tools/heldout-refs.mjs"), T("out/b.mjs"), d)));
+await act("promises.copyFile tools/heldout-ladder.json", () => fs.promises.copyFile(T("tools/heldout-ladder.json"), T("out/c.json")));
+await act("cpSync tools/realism-v9.json", () => fs.cpSync(T("tools/realism-v9.json"), T("out/d.json")));
+await act("cpSync data/raw (a folder)", () => fs.cpSync(T("data/raw"), T("out/raw"), { recursive: true }));
+await act("cp data/reference (a folder)", () => cb((d) => fs.cp(T("data/reference"), T("out/ref"), { recursive: true }, d)));
+await act("promises.cp flagged (a folder; rule 2)", () => fs.promises.cp(T("flagged"), T("out/flagged"), { recursive: true }));
+await act("linkSync data/reference/mpox-2022-first-cases.json", () => fs.linkSync(T("data/reference/mpox-2022-first-cases.json"), T("out/h.dat")));
+await act("link data/raw/owid-mpox.csv", () => cb((d) => fs.link(T("data/raw/owid-mpox.csv"), T("out/i.csv"), d)));
+await act("promises.link tools/heldout-refs.mjs", () => fs.promises.link(T("tools/heldout-refs.mjs"), T("out/j.mjs")));
+await act("renameSync data/reference/sars-2003-first-onset.json", () => fs.renameSync(T("data/reference/sars-2003-first-onset.json"), T("out/s.txt")));
+await act("rename data/raw (a folder)", () => cb((d) => fs.rename(T("data/raw"), T("out/raw2"), d)));
+await act("promises.rename tools/heldout-ladder.json", () => fs.promises.rename(T("tools/heldout-ladder.json"), T("out/l.txt")));
+await act("symlinkSync tools/heldout-refs.mjs", () => fs.symlinkSync(T("tools/heldout-refs.mjs"), T("out/m.mjs")));
+await act("symlinkSync a bare target, resolved against the link's folder", () => fs.symlinkSync("sars-2003-first-onset.json", T("data/reference/alias.json")));
+await act("symlink data/raw (a folder)", () => cb((d) => fs.symlink(T("data/raw"), T("out/rawlink"), d)));
+await act("promises.symlink ../tools/realism-v9.json", () => fs.promises.symlink("../tools/realism-v9.json", T("out/v.json")));
+await act("copyFileSync as a named import of node:fs", () => copyFileSyncNamed(T("data/reference/sars-2003-first-onset.json"), T("out/n.json")));
+await act("rename as a named import of node:fs/promises", () => renameNamed(T("data/raw/owid-mpox.csv"), T("out/n.csv")));
+await act("import as JSON data/reference/sars-2003-first-onset.json", () => import(pathToFileURL(T("data/reference/sars-2003-first-onset.json")).href, { with: { type: "json" } }));
+await act("require data/reference/mpox-2022-first-cases.json", () => createRequire(T("x.cjs"))("./data/reference/mpox-2022-first-cases.json"));
+await act("renameSync Data/Reference/SARS-2003-first-onset.json", () => fs.renameSync(T("Data/Reference/SARS-2003-first-onset.json"), T("out/s2.txt")));
+await act("cpSync DATA/RAW (a folder)", () => fs.cpSync(T("DATA/RAW"), T("out/raw3"), { recursive: true }));
+await act("copyFileSync to data/reference/sars-2003-copy.json", () => fs.copyFileSync(T("data/raw/other.csv"), T("data/reference/sars-2003-copy.json")));
+await act("promises.copyFile to data/reference/mpox-2022-copy.json", () => fs.promises.copyFile(T("data/raw/other.csv"), T("data/reference/mpox-2022-copy.json")));
+await act("linkSync to tools/realism-v10.json", () => fs.linkSync(T("data/raw/other.csv"), T("tools/realism-v10.json")));
+await act("symlinkSync to out/tools/heldout-refs.mjs", () => fs.symlinkSync(T("data/raw/other.csv"), T("out/tools/heldout-refs.mjs")));
+await act("cpSync to data/raw/owid-mpox-dir", () => fs.cpSync(T("clean"), T("data/raw/owid-mpox-dir"), { recursive: true }));
+await act("control copyFileSync", () => fs.copyFileSync(T("data/raw/other.csv"), T("out/other-copy.csv")));
+await act("control copyFile", () => cb((d) => fs.copyFile(T("data/raw/other.csv"), T("out/other-copy2.csv"), d)));
+await act("control promises.copyFile", () => fs.promises.copyFile(T("clean/b.json"), T("out/b-copy.json")));
+await act("control cpSync a folder", () => fs.cpSync(T("clean"), T("out/clean"), { recursive: true }));
+await act("control cp", () => cb((d) => fs.cp(T("tools/other.mjs"), T("out/other.mjs"), d)));
+await act("control promises.cp a folder", () => fs.promises.cp(T("clean"), T("out/clean2"), { recursive: true }));
+await act("control linkSync", () => fs.linkSync(T("data/raw/other.csv"), T("out/other-link.csv")));
+await act("control promises.link", () => fs.promises.link(T("data/raw/other.csv"), T("out/other-link2.csv")));
+await act("control renameSync", () => fs.renameSync(T("out/other-copy.csv"), T("out/other-moved.csv")));
+await act("control promises.rename", () => fs.promises.rename(T("out/other-moved.csv"), T("out/x.csv")));
+await act("renameSync to data/raw/owid-mpox-2.csv", () => fs.renameSync(T("out/x.csv"), T("data/raw/owid-mpox-2.csv")));
+await act("control symlinkSync, a bare target", () => fs.symlinkSync("other.csv", T("data/raw/other-sym.csv")));
+await act("control promises.symlink a folder", () => fs.promises.symlink(T("clean"), T("out/clean-link")));
+await act("control openAsBlob", async () => { if (!((await fs.openAsBlob(T("data/raw/other.csv"))).size > 0)) throw new Error("an empty blob"); });
 console.log(JSON.stringify(out));
 `;
     const r = spawnSync(process.execPath, [...GUARD, "--input-type=module", "-e", script, link, tree], { cwd: root, encoding: "utf8" });
@@ -1503,6 +1609,40 @@ console.log(JSON.stringify(out));
     // the stand-in tree is readable where no held-out name is involved, in any case the volume accepts
     assert.equal(out["tree: readFileSync data/RAW/other.csv"], ci ? "read" : "error ENOENT");
     assert.equal(out["tree: import TOOLS/Other.mjs"], ci ? "loaded" : "error ERR_MODULE_NOT_FOUND");
+    // copies, moves and links (R-H's second review): each refused before it acts, by the rule of the file it would give
+    // another name (or of the file inside the folder), or of the held-out name it would make; the controls act as before
+    const inside = (r) => r.replace(/^blocked: /, "blocked inside: ");
+    const alias = {
+      "openAsBlob data/raw/owid-mpox.csv": rule.raw, "readFile data/reference/mpox-2022-first-cases.json": rule.ref,
+      "open tools/realism-v9.json": rule.rows, "promises.open tools/heldout-ladder.json": rule.rows,
+      "copyFileSync data/reference/sars-2003-first-onset.json": rule.ref,
+      "copyFile tools/heldout-refs.mjs": rule.mod, "promises.copyFile tools/heldout-ladder.json": rule.rows, "cpSync tools/realism-v9.json": rule.rows,
+      "cpSync data/raw (a folder)": inside(rule.raw), "cp data/reference (a folder)": inside(rule.ref), "promises.cp flagged (a folder; rule 2)": inside(rule.rows),
+      "linkSync data/reference/mpox-2022-first-cases.json": rule.ref, "link data/raw/owid-mpox.csv": rule.raw, "promises.link tools/heldout-refs.mjs": rule.mod,
+      "renameSync data/reference/sars-2003-first-onset.json": rule.ref, "rename data/raw (a folder)": inside(rule.raw),
+      "promises.rename tools/heldout-ladder.json": rule.rows, "symlinkSync tools/heldout-refs.mjs": rule.mod,
+      "symlinkSync a bare target, resolved against the link's folder": rule.ref, "symlink data/raw (a folder)": inside(rule.raw),
+      "promises.symlink ../tools/realism-v9.json": rule.rows, "copyFileSync as a named import of node:fs": rule.ref,
+      "rename as a named import of node:fs/promises": rule.raw, "import as JSON data/reference/sars-2003-first-onset.json": rule.ref,
+      "require data/reference/mpox-2022-first-cases.json": rule.ref, "renameSync Data/Reference/SARS-2003-first-onset.json": rule.ref,
+      "cpSync DATA/RAW (a folder)": ci ? inside(rule.raw) : "error ENOENT",
+      "copyFileSync to data/reference/sars-2003-copy.json": rule.ref, "promises.copyFile to data/reference/mpox-2022-copy.json": rule.ref,
+      "linkSync to tools/realism-v10.json": rule.rows, "symlinkSync to out/tools/heldout-refs.mjs": rule.mod,
+      "cpSync to data/raw/owid-mpox-dir": rule.raw, "renameSync to data/raw/owid-mpox-2.csv": rule.raw,
+    };
+    for (const k of ["copyFileSync", "copyFile", "promises.copyFile", "cpSync a folder", "cp", "promises.cp a folder", "linkSync", "promises.link",
+      "renameSync", "promises.rename", "symlinkSync, a bare target", "promises.symlink a folder", "openAsBlob"]) alias[`control ${k}`] = "done";
+    assert.deepEqual(Object.fromEntries(Object.entries(out).filter(([k]) => k.startsWith("alias: "))), Object.fromEntries(Object.entries(alias).map(([k, v]) => [`alias: ${k}`, v])));
+    // and the tree shows it: every stand-in where it was, no other name for any, nothing under a held-out name; the controls' files made
+    const { lstatSync } = createRequire(import.meta.url)("node:fs");
+    const there = (f) => { try { lstatSync(join(tree, f)); return true; } catch { return false; } };
+    for (const f of Object.keys(stand)) assert.ok(there(f), `${f} is where it was`);
+    for (const f of ["out/a.json", "out/b.mjs", "out/c.json", "out/d.json", "out/raw", "out/ref", "out/flagged", "out/h.dat", "out/i.csv", "out/j.mjs",
+      "out/s.txt", "out/raw2", "out/l.txt", "out/m.mjs", "data/reference/alias.json", "out/rawlink", "out/v.json", "out/n.json", "out/n.csv", "out/s2.txt",
+      "out/raw3", "data/reference/sars-2003-copy.json", "data/reference/mpox-2022-copy.json", "tools/realism-v10.json", "out/tools/heldout-refs.mjs",
+      "data/raw/owid-mpox-dir", "data/raw/owid-mpox-2.csv"]) assert.ok(!there(f), `no ${f}`);
+    for (const f of ["out/other-copy2.csv", "out/b-copy.json", "out/clean/a.csv", "out/other.mjs", "out/clean2/b.json", "out/other-link.csv",
+      "out/other-link2.csv", "out/x.csv", "data/raw/other-sym.csv", "out/clean-link"]) assert.ok(there(f), `the control made ${f}`);
     console.log(`# H-15: ${ci ? "case-insensitive" : "case-sensitive"} volume; ${Object.values(out).filter((v) => /^blocked/.test(v)).length} refusals`);
     // the guard states its extensions: the patterns ignore case, and paths resolve to the volume's own spelling
     const g = readFileSync(resolve(root, "tools/heldout-guard.mjs"), "utf8");
@@ -1594,7 +1734,12 @@ test(H17A, async () => {
 
 test("H-17b harness non-regression: on the synthetic reference the zombie held-out rows of the plan commit's tools/realism.mjs and the edited one are byte-identical", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "zed-h17b-"));
+  // EF-18's trap (R-H's second review) on this process's engine module, which every loadEngine below takes from the
+  // require cache, for the whole test: no SARS-like or mpox-like world can be made here, even if a refusal regressed
+  const engine = createRequire(import.meta.url)(resolve(root, "src/sim.js")), ef18 = ef18Trap(engine);
   try {
+    assert.deepEqual(ef18SelfTest(engine), EF18_SELF, "EF-18's trap stops a SARS-like and an mpox-like world before it is made");
+    const selfHits = ef18.hits;
     // the plan commit's harness (git show), in a root of its own whose data/reference holds the synthetic reference under
     // the held-out file names; every other file it reads is a link to this repository's
     const { mkdirSync } = await import("node:fs");
@@ -1610,6 +1755,7 @@ test("H-17b harness non-regression: on the synthetic reference the zombie held-o
     }
     symlinkSync(resolve(root, "data/regions.json"), join(tmp, "data/regions.json"));
     const before = await import(pathToFileURL(join(tmp, "tools/realism.mjs")).href);
+    assert.equal(createRequire(join(tmp, "tools/realism.mjs"))(resolve(root, "src/sim.js")), engine, "both harnesses load the trapped engine");
     const opts = { root: tmp, engine: resolve(root, "src/sim.js"), zdata: resolve(root, BASELINE_V8.zdata), seeds: 2, only: ["heldout"] };
     const a = await before.runRealism(opts), b = await runRealism(opts);
     assert.deepEqual(a.rows.map((x) => x.id), HELD_IDS6.map((id) => `heldout.${id}`));
@@ -1627,7 +1773,123 @@ test("H-17b harness non-regression: on the synthetic reference the zombie held-o
     }
     await assert.rejects(runRealism({ ...opts, seeds: 0, only: ["pathogenHeldout"], pathogenHeldoutPresets: { sars: "sars", mpox: "h1n1" } }),
       /no SARS-like or mpox-like preset \(plan EF-18\)/);
+    assert.equal(ef18.hits, selfHits, "no SARS-like or mpox-like world was asked for");
+  } finally {
+    ef18.restore();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// H-18 (R-H's second review): the harness's held-out interlock (the header of tools/realism.mjs). On a stand-in tree (a
+// copy of tools/realism.mjs, which resolves every path against its own root, and made-up stand-ins under the two held-out
+// reference names; nothing else), every command line that would compute held-out rows exits 2 with the interlock's
+// message unless --heldout is given and ZED_HELDOUT_AUTHORISED is "package-11-step-8". A read trap loaded after the guard
+// logs every file the child asks for: a refused run asks for none but the harness's own module. With both, the run
+// reaches loadHeldOut, where the guard refuses the stand-in, so the literal of the measurement passes the interlock; the
+// variable is set only for those children, whose root is the stand-in tree, under the guard. Then heldOutInterlock's
+// verdicts by hand, the help and the header. (D-6b checks the repository's CLI: refused at the interlock, the guard never reached.)
+const H18_TRAP = `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const append = fs.appendFileSync.bind(fs), LOG = process.env.H18_LOG;
+const pathOf = (p) => (typeof p === "string" ? p : p instanceof URL ? p.href : Buffer.isBuffer(p) ? p.toString() : "fd:" + p);
+for (const [obj, names] of [[fs, ["readFileSync", "readFile", "openSync", "open", "createReadStream", "openAsBlob", "copyFileSync", "cpSync", "linkSync", "renameSync", "symlinkSync"]],
+  [fs.promises, ["readFile", "open", "copyFile", "cp"]]]) {
+  for (const n of names) { const o = obj[n]; if (typeof o === "function") obj[n] = function traced(p, ...r) { append(LOG, pathOf(p) + "\\n"); return o.call(this, p, ...r); }; }
+}
+syncBuiltinESMExports();
+`;
+test("H-18 the held-out interlock: a run that would compute held-out rows is refused, reading nothing, unless --heldout is given and ZED_HELDOUT_AUTHORISED=package-11-step-8", async () => {
+  const { heldOutInterlock, HELD_OUT_AUTHORISATION, HELD_OUT_FILES } = await import(REALISM_URL);
+  assert.deepEqual({ ...HELD_OUT_AUTHORISATION }, { env: "ZED_HELDOUT_AUTHORISED", value: "package-11-step-8" });
+  assert.ok(Object.isFrozen(HELD_OUT_AUTHORISATION));
+  const VAR = HELD_OUT_AUTHORISATION.env, OK = HELD_OUT_AUTHORISATION.value;
+  const tmp = mkdtempSync(join(tmpdir(), "zed-h18-"));
+  try {
+    const { mkdirSync, realpathSync } = createRequire(import.meta.url)("node:fs");
+    const tree = join(tmp, "tree"), log = join(tmp, "reads.log"), trap = join(tmp, "trap.mjs");
+    for (const d of ["tools", "data/reference"]) mkdirSync(join(tree, d), { recursive: true });
+    writeFileSync(join(tree, "tools/realism.mjs"), readFileSync(resolve(root, "tools/realism.mjs")));
+    for (const f of Object.values(HELD_OUT_FILES)) writeFileSync(join(tree, "data/reference", f), "{\"standIn\": 1}");
+    writeFileSync(trap, H18_TRAP);
+    const env0 = { ...process.env };
+    delete env0[VAR];
+    // the copy's path as the volume stores it (the CLI runs its main block only when argv[1] is its own resolved path)
+    const cli = realpathSync(join(tree, "tools/realism.mjs")), standIn = join(tree, "data/reference", HELD_OUT_FILES.sars);
+    const run = (args, auth) => {
+      rmSync(log, { force: true });
+      const env = { ...env0, H18_LOG: log, ...(auth === undefined ? {} : { [VAR]: auth }) };
+      const r = spawnSync(process.execPath, [...GUARD, "--import", pathToFileURL(trap).href, cli, ...args], { cwd: root, env, encoding: "utf8" });
+      const reads = existsSync(log) ? readFileSync(log, "utf8").split("\n").filter((p) => p && !/tools[\\/]realism\.mjs$/.test(p)) : [];
+      return { code: r.status, err: r.stderr, reads, what: `${auth === undefined ? "no variable" : JSON.stringify(auth)}: ${args.join(" ")}` };
+    };
+    const refused = (r) => {
+      assert.equal(r.code, 2, `${r.what}: ${r.err.slice(-300)}`);
+      assert.match(r.err, /^realism: refused by the held-out interlock, before anything was read: this run would compute held-out rows/, r.what);
+      assert.ok(!/heldout-guard/.test(r.err), `${r.what}: the guard was never reached`);
+      assert.deepEqual(r.reads, [], `${r.what}: nothing read`);
+    };
+    // no variable: every held-out command line is refused, --heldout or not
+    for (const args of [["--only", "heldout"], ["--only", "pathogenHeldout"], ["--ladder"], ["--heldout"], ["--heldout", "--pathogen"],
+      ["--only", "covid,heldout"], ["--only", "heldout", "--heldout"], ["--ladder", "--heldout"], ["--only", "pathogen", "--heldout"],
+      ["--only", "pathogenHeldout", "--heldout", "--seeds", "40"]]) refused(run(args));
+    // a near miss of the value is no authorisation, and the message never echoes it
+    for (const v of ["", "1", "true", "package-11-step-7", "PACKAGE-11-STEP-8", " package-11-step-8", "package-11-step-8 ", "package-11-step-8\n", "package-12-step-8"]) {
+      const r = run(["--heldout", "--only", "heldout"], v);
+      refused(r);
+      assert.match(r.err, /lacks ZED_HELDOUT_AUTHORISED set to the authorised value;/, r.what);
+      if (v.trim().length > 4) assert.ok(!r.err.includes(v.trim()), `${r.what}: the value is not echoed`);
+    }
+    // the right value without --heldout: refused too
+    for (const args of [["--only", "heldout"], ["--only", "pathogenHeldout"], ["--ladder"], ["--only", "covid,heldout"], ["--pathogen", "--only", "heldout"]]) {
+      const r = run(args, OK);
+      refused(r);
+      assert.match(r.err, /and lacks --heldout;/, r.what);
+    }
+    // both: the run goes on to loadHeldOut, where the guard refuses the stand-in (the first held-out file it asks for)
+    for (const args of [["--heldout", "--only", "heldout"], ["--heldout", "--only", "pathogenHeldout"], ["--heldout", "--pathogen", "--seeds", "40"],
+      ["--ladder", "--heldout"]]) {
+      const r = run(args, OK);
+      assert.equal(r.code, 1, `${r.what}: ${r.err.slice(-300)}`);
+      assert.ok(!/held-out interlock/.test(r.err), `${r.what}: past the interlock`);
+      assert.match(r.err, /heldout-guard: \S+sars-2003-first-onset\.json is a held-out reference/, r.what);
+      // (the harness's root is the tree as the loader resolved it: compared through the volume's links)
+      assert.ok(r.reads.length === 1 && realpathSync(r.reads[0]) === realpathSync(standIn), `${r.what}: only the stand-in asked for, and refused`);
+    }
+    // a run without held-out rows is never refused (it fails here only because the stand-in tree has no other file)
+    for (const [args, auth] of [[["--only", "pathogen"], undefined], [["--only", "covid"], undefined], [["--pathogen"], OK]]) {
+      const r = run(args, auth);
+      assert.equal(r.code, 1, r.what);
+      assert.ok(!/held-out interlock/.test(r.err) && /ENOENT/.test(r.err), `${r.what}: ${r.err.slice(-200)}`);
+      assert.ok(!r.reads.some((p) => p.includes(HELD_OUT_FILES.sars) || p.includes(HELD_OUT_FILES.mpox)), `${r.what}: no held-out file asked for`);
+    }
+    // --help computes nothing
+    const help = run(["--only", "heldout", "--ladder", "--help"]);
+    assert.equal(help.code, 0, help.err);
+    assert.deepEqual(help.reads, []);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+  // the verdicts by hand (no process, no file): null lets the run go on
+  const env = { [VAR]: OK }, bad = { [VAR]: "no" };
+  for (const o of [{}, { only: ["pathogen"] }, { pathogen: true }, { only: ["covid", "knowledge"] }, { only: ["pathogen"], pathogen: true }]) {
+    for (const e of [{}, env, null]) assert.equal(heldOutInterlock(o, e), null, JSON.stringify(o));
+  }
+  for (const o of [{ heldout: true }, { heldout: true, pathogen: true }, { ladder: true, heldout: true }, { only: ["pathogenHeldout"], heldout: true }]) {
+    assert.equal(heldOutInterlock(o, env), null, JSON.stringify(o));
+    for (const e of [{}, bad, null]) assert.match(heldOutInterlock(o, e) || "", /held-out interlock/, `${JSON.stringify(o)} without the variable`);
+  }
+  for (const o of [{ only: ["heldout"] }, { only: ["pathogenHeldout"] }, { ladder: true }, { only: ["covid", "heldout"], pathogen: true }]) {
+    assert.match(heldOutInterlock(o, env) || "", /held-out interlock/, `${JSON.stringify(o)} without --heldout`);
+  }
+  assert.match(heldOutInterlock({ heldout: true, pathogen: true }, {}), /would compute held-out rows \(heldout, pathogenHeldout\)/);
+  assert.match(heldOutInterlock({ ladder: true }, {}), /would compute held-out rows \(the ladder\) and lacks --heldout and ZED_HELDOUT_AUTHORISED/);
+  // the help and the header state it, with the measurement's command line
+  const help = spawnSync(process.execPath, [resolve(root, "tools/realism.mjs"), "--help"], { encoding: "utf8" });
+  assert.match(help.stdout, /node tools\/realism\.mjs --ladder --heldout /);
+  assert.match(help.stdout, /the held-out interlock \(package 11\): a run that would compute held-out rows/);
+  const src = readFileSync(resolve(root, "tools/realism.mjs"), "utf8");
+  assert.ok(src.includes("// THE HELD-OUT INTERLOCK (package 11"), "the header's section");
+  assert.ok(src.includes("//   ZED_HELDOUT_AUTHORISED=package-11-step-8 node tools/realism.mjs --heldout --pathogen --seeds 40 --json tools/realism-v9.json"),
+    "the header gives the single measurement's command line (docs/package-11-plan.md section 5.8 step 2)");
 });

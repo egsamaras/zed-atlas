@@ -1,0 +1,2483 @@
+{
+ "harness": "zed-atlas-p11-design-check",
+ "version": 1,
+ "plan": "docs/package-11-plan.md §5.4 (the design check) and §5.6 (the report rows that need world runs)",
+ "step": "package 11, step 4 (C, §5.10 steps 1 and 3), on E's engine before the freeze: report values; the frozen-engine values of step 7 are authoritative (§5.1)",
+ "generatedAt": "2026-10-16T21:05:48.028Z",
+ "engine": {
+  "simSha256": "da183c3a67aa768ee88a3c436ca4904abc0b96c90a11c878665176cccb16ad2c",
+  "officialSha256": "20917397185cb972b6b24704b5e0fd55e3fe10ba661b07526cc3a089c05faefe",
+  "zdataSha256": "e125cde47956b35befbedef5c6ef5687c80eab0775096a0f3f543d4265ce4147",
+  "zsimVersion": "5",
+  "pathogenVersion": "1"
+ },
+ "settings": {
+  "guard": "node --import ./tools/heldout-guard.mjs",
+  "presets": [
+   "covid",
+   "h1n1"
+  ],
+  "seeds": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "days": 730,
+  "seeded": 5,
+  "seededWhere": "the region holding the instrument's documented first-case unit (plan §5.4 names Hubei and Veracruz): China Hubei and Anhui (CHN-1807), Mexico Gulf and Southeast (MEX-2734); the plan's \"(Hubei, the default region)\" is inexact: the page's default regions are Guangdong and Hainan and Valley of Mexico (a supplementary DC-1 run at China's default region is under supplementary)",
+  "base": "PATHOGEN.DEFAULT_PARAMS (travel policy Measured, cordons Off, surveillance 1, public-health capacity 1, start month 3) + the preset's disease keys + the run's orders; responses on unless stated; ownFigures at its default (on); src/official.js sampled every day and checked by tools/identity.mjs checkObserver",
+  "inhabited": 202,
+  "ordersLevels": {
+   "covidPreselected": 1,
+   "h1n1Preselected": 0,
+   "labels": [
+    "Never",
+    "Late",
+    "On the count",
+    "Early"
+   ]
+  }
+ },
+ "rows": [
+  {
+   "id": "DC-1",
+   "run": "COVID-19-like from China (Hubei and Anhui: the region holding CHN-1807, as the plan's \"Hubei\"; the page's default region is Guangdong and Hainan), orders On the count, seeds 1-4",
+   "band": "≥ 150 of 202 countries order people to stay at home; ≥ 1 lift a run; observer violations 0 (bug); massError ≤ 1e-12 (bug)",
+   "values": {
+    "countriesOrdering": [
+     137,
+     14,
+     127,
+     0
+    ],
+    "lifts": [
+     33,
+     2,
+     27,
+     0
+    ],
+    "observerViolations": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "maxMassError": 1.6423627118349534e-15
+   },
+   "checks": [
+    {
+     "item": "≥ 150 countries order (every seed)",
+     "kind": "band",
+     "met": false
+    },
+    {
+     "item": "≥ 1 lift a run (every seed)",
+     "kind": "band",
+     "met": false
+    },
+    {
+     "item": "observer violations 0",
+     "kind": "bug",
+     "met": true
+    },
+    {
+     "item": "massError ≤ 1e-12 every day",
+     "kind": "bug",
+     "met": true
+    }
+   ],
+   "finding": "China (the origin) never orders at any seed: its guidance, isolation and tracing hold its Rt just below 1 (explainP on day 730: 0.993, 0.964, 0.966, 0.964), so the outbreak smoulders in China, and whether and when it grows abroad varies by seed (first export day: 41, 337, 57, 46; countries reached by day 180: 3, 1, 16, 2; world attack on day 730: 13.2%, 0.0287%, 9.46%, 0.000333%). A model property, not a bug row: reported, nothing changed (plan §11.2)",
+   "extra": {
+    "firstExportDay": [
+     41,
+     337,
+     57,
+     46
+    ],
+    "originAtEnd": [
+     {
+      "status": 2,
+      "resp": 1,
+      "pi": 0.24301413734666377,
+      "qZ": 0.45404440438844307,
+      "qE": 0.3363734756691774,
+      "sN": 0.999871583805167,
+      "Rt": 0.9931431923690033
+     },
+     {
+      "status": 2,
+      "resp": 1,
+      "pi": 0.24301413734666377,
+      "qZ": 0.45404440438844307,
+      "qE": 0.3792747424220555,
+      "sN": 0.9999850624526271,
+      "Rt": 0.9639397834380511
+     },
+     {
+      "status": 2,
+      "resp": 1,
+      "pi": 0.24301413734666377,
+      "qZ": 0.45404440438844307,
+      "qE": 0.3767801964542658,
+      "sN": 0.9999456945014876,
+      "Rt": 0.9657774205518973
+     },
+     {
+      "status": 2,
+      "resp": 1,
+      "pi": 0.24301413734666377,
+      "qZ": 0.45404440438844307,
+      "qE": 0.37929537451145784,
+      "sN": 0.9999810701503655,
+      "Rt": 0.9638307086939807
+     }
+    ]
+   },
+   "bugRowsPass": true,
+   "verdict": "band missed (report; change nothing; B.1)"
+  },
+  {
+   "id": "DC-2",
+   "run": "as DC-1 at the PSI pre-selection (Late)",
+   "band": "reported: orders, lifts, attack rate, deaths",
+   "values": {
+    "orders": 1,
+    "ordersLabel": "Late",
+    "countriesOrdering": [
+     140,
+     14,
+     146,
+     0
+    ],
+    "lifts": [
+     41,
+     0,
+     35,
+     0
+    ],
+    "attack": [
+     0.15249418539012252,
+     0.0034498039411955126,
+     0.1499369959217802,
+     0.000003326792818322365
+    ],
+    "deaths": [
+     7959907.016322449,
+     128927.56430018427,
+     7681696.566013841,
+     171.7091645545854
+    ],
+    "observerViolations": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "maxMassError": 2.1116092009306545e-15
+   },
+   "checks": [],
+   "bugRowsPass": null,
+   "verdict": "reported"
+  },
+  {
+   "id": "DC-3",
+   "run": "H1N1-like from Mexico (Gulf and Southeast: the region holding MEX-2734, as the plan's \"Veracruz\"; the page's default region is Valley of Mexico) at the PSI pre-selection (Never), seeds 1-4",
+   "band": "0 orders by construction (the judge's ≤ 10; any order is a bug)",
+   "values": {
+    "countriesOrdering": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "lockdownEvents": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "attack": [
+     0.2195265958576958,
+     0.21807550824388855,
+     0.2187082549762562,
+     0.21879785774511135
+    ],
+    "deaths": [
+     56390.27683757639,
+     56018.92987097014,
+     56155.18814089702,
+     56196.41179457637
+    ],
+    "observerViolations": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "maxMassError": 2.1116092009306545e-15
+   },
+   "checks": [
+    {
+     "item": "0 orders in every seed",
+     "kind": "bug",
+     "met": true
+    }
+   ],
+   "bugRowsPass": true,
+   "verdict": "reported"
+  },
+  {
+   "id": "DC-4",
+   "run": "H1N1-like from Mexico, orders On the count, seeds 1-4",
+   "band": "reported: orders and attack (the cost of over-reaction)",
+   "values": {
+    "countriesOrdering": [
+     124,
+     125,
+     128,
+     130
+    ],
+    "lifts": [
+     223,
+     210,
+     194,
+     234
+    ],
+    "attack": [
+     0.05525444223932437,
+     0.05630103701018105,
+     0.05524913288494175,
+     0.05529941738462912
+    ],
+    "attackAtNever": [
+     0.2195265958576958,
+     0.21807550824388855,
+     0.2187082549762562,
+     0.21879785774511135
+    ],
+    "deaths": [
+     14170.623085309137,
+     14437.500647211384,
+     14183.125216055721,
+     14154.41111146205
+    ],
+    "observerViolations": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "checks": [],
+   "bugRowsPass": null,
+   "verdict": "reported"
+  },
+  {
+   "id": "DC-5",
+   "run": "COVID-19-like from China, orders Never against On the count (DC-1's runs), seeds 1-4",
+   "band": "the attack rate with orders is lower in every seed",
+   "values": {
+    "attackNever": [
+     0.4175300719112934,
+     0.05905359769859587,
+     0.4196962992310674,
+     0.000003326792818322365
+    ],
+    "attackOnTheCount": [
+     0.13204551143978166,
+     0.0002867216298491589,
+     0.09460644102864094,
+     0.000003326792818322365
+    ],
+    "countriesOrderingNever": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "checks": [
+    {
+     "item": "attack(On the count) < attack(Never) in every seed",
+     "kind": "band",
+     "met": false
+    }
+   ],
+   "bugRowsPass": null,
+   "verdict": "band missed (report; change nothing; B.1)"
+  },
+  {
+   "id": "DC-6",
+   "run": "DC-1's runs",
+   "band": "reported: the origin's detection, announcement and order days; the world attack rate (expected 10–60%); the reported share of cases and deaths; countries reached by days 60, 120 and 180; France's explainP Rt/R0 under guidance and isolation before its order (predicted 0.531 × S/N with tracing saturated, J7)",
+   "values": {
+    "origin": [
+     {
+      "key": "156",
+      "region": "Hubei and Anhui",
+      "detectDay": 40,
+      "announceDay": 44,
+      "orderDay": -1
+     },
+     {
+      "key": "156",
+      "region": "Hubei and Anhui",
+      "detectDay": 42,
+      "announceDay": 48,
+      "orderDay": -1
+     },
+     {
+      "key": "156",
+      "region": "Hubei and Anhui",
+      "detectDay": 60,
+      "announceDay": 65,
+      "orderDay": -1
+     },
+     {
+      "key": "156",
+      "region": "Hubei and Anhui",
+      "detectDay": 44,
+      "announceDay": 49,
+      "orderDay": -1
+     }
+    ],
+    "attack": [
+     0.13204551143978166,
+     0.0002867216298491589,
+     0.09460644102864094,
+     0.000003326792818322365
+    ],
+    "deaths": [
+     6645499.7650964465,
+     10344.748985495024,
+     4191736.5925754933,
+     171.7091645545854
+    ],
+    "reportedCaseShare": [
+     0.1193204869784554,
+     0.1667316883323781,
+     0.10824313331105587,
+     0.3447786764459286
+    ],
+    "reportedDeathShare": [
+     0.22826610098333402,
+     0.4116773226092465,
+     0.19341307210752914,
+     0.7056528926990457
+    ],
+    "reachedBy": [
+     {
+      "60": 2,
+      "120": 2,
+      "180": 3
+     },
+     {
+      "60": 1,
+      "120": 1,
+      "180": 1
+     },
+     {
+      "60": 2,
+      "120": 6,
+      "180": 16
+     },
+     {
+      "60": 2,
+      "120": 2,
+      "180": 2
+     }
+    ],
+    "franceOrderDay": [
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "franceBeforeOrder": [
+     {
+      "day": 730,
+      "detectDay": 380,
+      "announceDay": 380,
+      "resp": 1,
+      "pi": 0.25313972640277477,
+      "fearCut": 0.00003845526791197668,
+      "cut": 0.25313972640277477,
+      "qZ": 0.516140645625825,
+      "qE": 0.43748430161695734,
+      "sN": 0.9999889035345664,
+      "Rt": 0.8518817216092772,
+      "RtOverR0": 0.38721896436785325,
+      "RtOverR0SN": 0.387223261177386
+     },
+     {
+      "day": 730,
+      "detectDay": 650,
+      "announceDay": 650,
+      "resp": 0.9999999999973769,
+      "pi": 0.25313972640211074,
+      "fearCut": 0.000003923748819508024,
+      "cut": 0.25313972640211074,
+      "qZ": 0.5161406456251699,
+      "qE": 0.43946109789887444,
+      "sN": 0.9999994883041384,
+      "Rt": 0.8504615933013322,
+      "RtOverR0": 0.3865734515006055,
+      "RtOverR0SN": 0.3865736493087421
+     },
+     {
+      "day": 730,
+      "detectDay": 292,
+      "announceDay": 298,
+      "resp": 1,
+      "pi": 0.25313972640277477,
+      "fearCut": 0.00005974786400168247,
+      "cut": 0.25313972640277477,
+      "qZ": 0.516140645625825,
+      "qE": 0.4364135265562211,
+      "sN": 0.9999835380396138,
+      "Rt": 0.8526512663832782,
+      "RtOverR0": 0.3875687574469446,
+      "RtOverR0SN": 0.38757513769350793
+     },
+     null
+    ],
+    "franceRtOverR0SNPredicted": 0.530988705065444
+   },
+   "checks": [
+    {
+     "item": "world attack rate within the expected 10–60% (every seed)",
+     "kind": "expectation",
+     "met": false
+    }
+   ],
+   "bugRowsPass": null,
+   "verdict": "band missed (report; change nothing; B.1)"
+  }
+ ],
+ "bugRowsPass": true,
+ "bandsMissed": [
+  "DC-1",
+  "DC-5",
+  "DC-6"
+ ],
+ "reportRows": [
+  {
+   "id": "pathogen.nh.covidDoubling",
+   "run": "K1 (China, one pool, responses, travel and fear off, 1,000 seeded)",
+   "comparator": "Li 2020: 7.4 d",
+   "prediction": "model 5.42 d: faster (stated, J3)",
+   "value": {
+    "r": 0.12759043700720127,
+    "doubling": 5.432595081720926
+   },
+   "verdict": "as predicted (faster)"
+  },
+  {
+   "id": "pathogen.nh.covidSubclin",
+   "run": "derive()",
+   "comparator": "Buitrago-Garcia 2020: 0.35",
+   "prediction": "0.386",
+   "value": {
+    "epsP_over_epsP_plus_D": 0.38596491228070173
+   },
+   "verdict": "as predicted (0.386)"
+  },
+  {
+   "id": "pathogen.nh.covidOnsetToH",
+   "run": "derive() (D)",
+   "comparator": "onset to admission in the literature (about a week)",
+   "prediction": "4.1 d: earlier",
+   "value": {
+    "D": 4.107142857142857
+   },
+   "verdict": "as predicted (4.1 d, earlier)"
+  },
+  {
+   "id": "pathogen.nh.h1n1Stages",
+   "run": "derive() (D, qZ at health 1, gov 1, resp 1)",
+   "comparator": "Lessler 2009's own generation time (about 2.7 d) and onset to admission in the literature",
+   "prediction": "D 0.85 d: onset to hospital 0.85 d; isolation reaches at most qZ 0.24 (health 1, gov 1) against 0.60 for COVID-like: an artefact of pairing Fraser's G with Lessler's I (B.1)",
+   "value": {
+    "D": 0.8500000000000001,
+    "qZmax": 0.2394366197183099,
+    "qZmaxCovid": 0.6033578174186778
+   },
+   "verdict": "as predicted (an artefact, B.1)"
+  },
+  {
+   "id": "pathogen.nh.h1n1HospFatality",
+   "run": "derive() (fc)",
+   "comparator": "Louie 2009: about 11% of hospitalised or fatal California cases died",
+   "prediction": "fc 0.49%: fails (an all-age IFR mixed with a liberal-admission IHR; B.1)",
+   "value": {
+    "fc": 0.0049375
+   },
+   "verdict": "fails, as predicted"
+  },
+  {
+   "id": "pathogen.nh.h1n1Attack",
+   "run": "H1N1-like from Mexico, responses off, world, seeds 1-4, 730 days",
+   "comparator": "Van Kerkhove 2013: 24% (20–27%)",
+   "prediction": "the model overshoots (no age structure, no prior immunity): about 50–58%",
+   "value": {
+    "attack": [
+     0.39455631328302715,
+     0.3978917650117214,
+     0.39650745149577976,
+     0.3960075094922855
+    ],
+    "median": 0.39625748049403264,
+    "outcomeDay730": [
+     "Still spreading. Day 730.",
+     "Still spreading. Day 730.",
+     "Still spreading. Day 730.",
+     "Still spreading. Day 730."
+    ]
+   },
+   "diagnostic": {
+    "note": "not a row: the same runs with the hidden test hook fear: false (people's behaviour, the J12 awareness rule, off); the prediction's 50–58% is the no-behaviour final size (plan §2.3: 0.5828)",
+    "attackFearOff": [
+     {
+      "seed": 1,
+      "attack": 0.5837195285620066,
+      "outcome": "contained",
+      "day": 325
+     },
+     {
+      "seed": 2,
+      "attack": 0.5837208131060216,
+      "outcome": "contained",
+      "day": 337
+     },
+     {
+      "seed": 3,
+      "attack": 0.5837196323316554,
+      "outcome": "contained",
+      "day": 317
+     },
+     {
+      "seed": 4,
+      "attack": 0.5837197499929753,
+      "outcome": "contained",
+      "day": 381
+     }
+    ]
+   },
+   "verdict": "outside the prediction: below the predicted 50–58%, still above the comparator's 24% (20–27%); the prediction left out people's behaviour (the diagnostic)"
+  },
+  {
+   "id": "pathogen.rep.covidCases",
+   "run": "DC-1",
+   "comparator": "Bergeri 2022 (the observer's anchor): 51.3 infections per confirmed case worldwide in Q3 2020, 10.5 in Q3 2021; 1.8–176.7 across regions",
+   "prediction": "within the observer's anchored ranges",
+   "value": {
+    "infectionsPerReportedCase": [
+     8.380790468786477,
+     5.9976601328867325,
+     9.238461317692295,
+     2.9004113894405226
+    ],
+    "median": 7.189225300836605,
+    "reportedShare": [
+     0.1193204869784554,
+     0.1667316883323781,
+     0.10824313331105587,
+     0.3447786764459286
+    ]
+   },
+   "verdict": "within the anchored range (1.8–176.7)"
+  },
+  {
+   "id": "pathogen.rep.covidDeaths",
+   "run": "DC-1",
+   "comparator": "Msemburi 2023 (the observer's anchor): 2.74 excess per reported death worldwide (IHME 3.07; India about 10)",
+   "prediction": "within the observer's anchored ranges",
+   "value": {
+    "deathsPerReportedDeath": [
+     4.3808519779860395,
+     2.429086920945544,
+     5.170281352255467,
+     1.4171273303721728
+    ],
+    "median": 3.404969449465792,
+    "reportedShare": [
+     0.22826610098333402,
+     0.4116773226092465,
+     0.19341307210752914,
+     0.7056528926990457
+    ]
+   },
+   "verdict": "within the anchored range (1–10)"
+  },
+  {
+   "id": "pathogen.rep.h1n1Us",
+   "run": "DC-3 (H1N1-like from Mexico, responses on, orders Never)",
+   "comparator": "Reed 2009: 79 (47–148) infections per reported US case",
+   "prediction": "fails: the observer caps a high-health country's gap near 6× (B.1, J20)",
+   "value": {
+    "infectionsPerReportedUsCase": [
+     2.071847434041927,
+     2.0837433412276,
+     2.0171054837047264,
+     2.049043501018547
+    ],
+    "median": 2.060445467530237,
+    "us": [
+     {
+      "infected": 98939.98316121101,
+      "reportedCases": 47754.473391986656,
+      "infectionsPerCase": 2.071847434041927,
+      "deaths": 3.0901244798695777,
+      "reportedDeaths": 2.3050026613017773,
+      "deathsPerReportedDeath": 1.340616447759064,
+      "reports": 100,
+      "announceDay": 32,
+      "healthIndex": 0.85,
+      "govIndex": 0.8,
+      "caseShareFullRamp": 0.49589004279618787
+     },
+     {
+      "infected": 107799.84959477186,
+      "reportedCases": 51733.74640816537,
+      "infectionsPerCase": 2.0837433412276,
+      "deaths": 4.361355899163703,
+      "reportedDeaths": 3.2874578386857243,
+      "deathsPerReportedDeath": 1.3266651963838743,
+      "reports": 100,
+      "announceDay": 33,
+      "healthIndex": 0.85,
+      "govIndex": 0.8,
+      "caseShareFullRamp": 0.49589004279618787
+     },
+     {
+      "infected": 98211.03512042761,
+      "reportedCases": 48689.09232255313,
+      "infectionsPerCase": 2.0171054837047264,
+      "deaths": 4.136489065643747,
+      "reportedDeaths": 3.2827500675494625,
+      "deathsPerReportedDeath": 1.2600682295413346,
+      "reports": 101,
+      "announceDay": 27,
+      "healthIndex": 0.85,
+      "govIndex": 0.8,
+      "caseShareFullRamp": 0.49589004279618787
+     },
+     {
+      "infected": 102943.38504385948,
+      "reportedCases": 50239.72648344848,
+      "infectionsPerCase": 2.049043501018547,
+      "deaths": 3.1977095815336822,
+      "reportedDeaths": 2.494902046937451,
+      "deathsPerReportedDeath": 1.2816974459814738,
+      "reports": 102,
+      "announceDay": 22,
+      "healthIndex": 0.85,
+      "govIndex": 0.8,
+      "caseShareFullRamp": 0.49589004279618787
+     }
+    ]
+   },
+   "verdict": "fails, as predicted"
+  },
+  {
+   "id": "pathogen.rep.h1n1Deaths",
+   "run": "DC-3",
+   "comparator": "Dawood 2012 (about 15×), Simonsen 2013 (about 10×)",
+   "prediction": "fails: the observer's death share comes from death registration (0.095–0.887)",
+   "value": {
+    "worldDeathsPerReportedDeath": [
+     2.483423281849756,
+     2.4903467606827463,
+     2.489949191801988,
+     2.508152493110868
+    ],
+    "median": 2.4901479762423673,
+    "usDeathsPerReportedDeath": [
+     1.340616447759064,
+     1.3266651963838743,
+     1.2600682295413346,
+     1.2816974459814738
+    ]
+   },
+   "verdict": "fails, as predicted"
+  },
+  {
+   "id": "pathogen.rep.importCheck",
+   "run": "DC-1",
+   "comparator": "Gostic 2020 (eLife 9:e55570): symptom and risk screening misses most infected travellers (under about half detected even in the best case) [V: as recalled, not re-read]",
+   "prediction": "the per-arrival confirmation chance against the screening literature's ranges",
+   "value": {
+    "formula": "p = IMPORT_P·health·(1 − a)·surveillance (× IMPORT_PRE before the global alert)",
+    "maxAfterAlert": 0.24,
+    "maxBeforeAlert": 0.072,
+    "arrivalWeighted": [
+     {
+      "arrivals": 643.0093342056444,
+      "meanP": 0.14056846017701033,
+      "arrivalsBeforeAlert": 1,
+      "meanPBeforeAlert": 0.034559999999999994,
+      "arrivalsAfterAlert": 642.0093342056444,
+      "meanPAfterAlert": 0.140733579988404,
+      "globalAlertDay": 43
+     },
+     {
+      "arrivals": 173.6527179662126,
+      "meanP": 0.17248556744868562,
+      "arrivalsBeforeAlert": 0,
+      "meanPBeforeAlert": null,
+      "arrivalsAfterAlert": 173.6527179662126,
+      "meanPAfterAlert": 0.17248556744868562,
+      "globalAlertDay": 50
+     },
+     {
+      "arrivals": 494.4936458123497,
+      "meanP": 0.15118055466348324,
+      "arrivalsBeforeAlert": 1,
+      "meanPBeforeAlert": 0.04464,
+      "arrivalsAfterAlert": 493.4936458123497,
+      "meanPAfterAlert": 0.15139644509199746,
+      "globalAlertDay": 67
+     },
+     {
+      "arrivals": 2,
+      "meanP": 0.14064,
+      "arrivalsBeforeAlert": 1,
+      "meanPBeforeAlert": 0.06047999999999999,
+      "arrivalsAfterAlert": 1,
+      "meanPAfterAlert": 0.2208,
+      "globalAlertDay": 51
+     }
+    ],
+    "screeningTurnBackMax": 0.27999999999999997,
+    "importedConfirmations": [
+     80,
+     35,
+     72,
+     0
+    ],
+    "countriesDetected": [
+     182,
+     60,
+     176,
+     1
+    ]
+   },
+   "verdict": "within the range (below one half per arrival)"
+  },
+  {
+   "id": "pathogen.rep.sars",
+   "run": "SARS-like, after the freeze only (§5.8)",
+   "comparator": "near-complete ascertainment in 2003",
+   "prediction": "fails: the observer under-reports about 1.5–3×",
+   "value": null,
+   "verdict": "not measured here: computed once, in the held-out measurement (plan §5.8, EF-18)"
+  }
+ ],
+ "supplementary": [
+  {
+   "id": "DC-1 (default region)",
+   "run": "as DC-1, seeded in China's default region (Guangdong and Hainan), the page's start when no region is chosen; not a plan row, report only",
+   "values": {
+    "countriesOrdering": [
+     128,
+     144,
+     144,
+     131
+    ],
+    "lifts": [
+     21,
+     80,
+     33,
+     21
+    ],
+    "attack": [
+     0.10063442871427687,
+     0.14846875636130427,
+     0.13184988637420877,
+     0.07187557547949887
+    ],
+    "originOrderDay": [
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "observerViolations": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "maxMassError": 2.1116092009306545e-15
+   }
+  }
+ ],
+ "runs": {
+  "dc1": [
+   {
+    "seed": 1,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 137,
+    "lockdownEvents": 146,
+    "lifts": 33,
+    "attack": 0.13204551143978166,
+    "everInfected": 1073452147.5016499,
+    "deaths": 6645499.7650964465,
+    "deathsCheck": 6645499.7650964465,
+    "peakIll": 23483002.90774117,
+    "peakIllDay": 642,
+    "peakHospital": 2496679.1075196993,
+    "peakHospitalDay": 656,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.6423627118349534e-15,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 40,
+     "announceDay": 44,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 2,
+     "120": 2,
+     "180": 3
+    },
+    "reported": {
+     "cases": 128084832.9879656,
+     "deaths": 1516942.320464228,
+     "caseShare": 0.1193204869784554,
+     "deathShare": 0.22826610098333402,
+     "infectionsPerCase": 8.380790468786477,
+     "deathsPerReportedDeath": 4.3808519779860395
+    },
+    "firstExportDay": 41,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.3363734756691774,
+     "sN": 0.999871583805167,
+     "Rt": 0.9931431923690033
+    },
+    "importedConfirmations": 80,
+    "countriesDetected": 182,
+    "franceBeforeOrder": {
+     "day": 730,
+     "detectDay": 380,
+     "announceDay": 380,
+     "resp": 1,
+     "pi": 0.25313972640277477,
+     "fearCut": 0.00003845526791197668,
+     "cut": 0.25313972640277477,
+     "qZ": 0.516140645625825,
+     "qE": 0.43748430161695734,
+     "sN": 0.9999889035345664,
+     "Rt": 0.8518817216092772,
+     "RtOverR0": 0.38721896436785325,
+     "RtOverR0SN": 0.387223261177386
+    },
+    "franceOrderDay": -1,
+    "importCheck": {
+     "arrivals": 643.0093342056444,
+     "meanP": 0.14056846017701033,
+     "arrivalsBeforeAlert": 1,
+     "meanPBeforeAlert": 0.034559999999999994,
+     "arrivalsAfterAlert": 642.0093342056444,
+     "meanPAfterAlert": 0.140733579988404,
+     "globalAlertDay": 43
+    }
+   },
+   {
+    "seed": 2,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 14,
+    "lockdownEvents": 14,
+    "lifts": 2,
+    "attack": 0.0002867216298491589,
+    "everInfected": 2330877.785551343,
+    "deaths": 10344.748985495024,
+    "deathsCheck": 10344.748985495024,
+    "peakIll": 141789.31122524745,
+    "peakIllDay": 730,
+    "peakHospital": 9765.988139570909,
+    "peakHospitalDay": 730,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 8.211813559174767e-16,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 42,
+     "announceDay": 48,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 1,
+     "120": 1,
+     "180": 1
+    },
+    "reported": {
+     "cases": 388631.18848141015,
+     "deaths": 4258.6985654133105,
+     "caseShare": 0.1667316883323781,
+     "deathShare": 0.4116773226092465,
+     "infectionsPerCase": 5.9976601328867325,
+     "deathsPerReportedDeath": 2.429086920945544
+    },
+    "firstExportDay": 337,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.3792747424220555,
+     "sN": 0.9999850624526271,
+     "Rt": 0.9639397834380511
+    },
+    "importedConfirmations": 35,
+    "countriesDetected": 60,
+    "franceBeforeOrder": {
+     "day": 730,
+     "detectDay": 650,
+     "announceDay": 650,
+     "resp": 0.9999999999973769,
+     "pi": 0.25313972640211074,
+     "fearCut": 0.000003923748819508024,
+     "cut": 0.25313972640211074,
+     "qZ": 0.5161406456251699,
+     "qE": 0.43946109789887444,
+     "sN": 0.9999994883041384,
+     "Rt": 0.8504615933013322,
+     "RtOverR0": 0.3865734515006055,
+     "RtOverR0SN": 0.3865736493087421
+    },
+    "franceOrderDay": -1,
+    "importCheck": {
+     "arrivals": 173.6527179662126,
+     "meanP": 0.17248556744868562,
+     "arrivalsBeforeAlert": 0,
+     "meanPBeforeAlert": null,
+     "arrivalsAfterAlert": 173.6527179662126,
+     "meanPAfterAlert": 0.17248556744868562,
+     "globalAlertDay": 50
+    }
+   },
+   {
+    "seed": 3,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 127,
+    "lockdownEvents": 137,
+    "lifts": 27,
+    "attack": 0.09460644102864094,
+    "everInfected": 769094580.9695047,
+    "deaths": 4191736.5925754933,
+    "deathsCheck": 4191736.5925754933,
+    "peakIll": 22111701.799681064,
+    "peakIllDay": 722,
+    "peakHospital": 2313773.7681319066,
+    "peakHospitalDay": 730,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.6423627118349534e-15,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 60,
+     "announceDay": 65,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 2,
+     "120": 6,
+     "180": 16
+    },
+    "reported": {
+     "cases": 83249207.25669275,
+     "deaths": 810736.6518355724,
+     "caseShare": 0.10824313331105587,
+     "deathShare": 0.19341307210752914,
+     "infectionsPerCase": 9.238461317692295,
+     "deathsPerReportedDeath": 5.170281352255467
+    },
+    "firstExportDay": 57,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.3767801964542658,
+     "sN": 0.9999456945014876,
+     "Rt": 0.9657774205518973
+    },
+    "importedConfirmations": 72,
+    "countriesDetected": 176,
+    "franceBeforeOrder": {
+     "day": 730,
+     "detectDay": 292,
+     "announceDay": 298,
+     "resp": 1,
+     "pi": 0.25313972640277477,
+     "fearCut": 0.00005974786400168247,
+     "cut": 0.25313972640277477,
+     "qZ": 0.516140645625825,
+     "qE": 0.4364135265562211,
+     "sN": 0.9999835380396138,
+     "Rt": 0.8526512663832782,
+     "RtOverR0": 0.3875687574469446,
+     "RtOverR0SN": 0.38757513769350793
+    },
+    "franceOrderDay": -1,
+    "importCheck": {
+     "arrivals": 494.4936458123497,
+     "meanP": 0.15118055466348324,
+     "arrivalsBeforeAlert": 1,
+     "meanPBeforeAlert": 0.04464,
+     "arrivalsAfterAlert": 493.4936458123497,
+     "meanPAfterAlert": 0.15139644509199746,
+     "globalAlertDay": 67
+    }
+   },
+   {
+    "seed": 4,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.000003326792818322365,
+    "everInfected": 27044.863972902298,
+    "deaths": 171.7091645545854,
+    "deathsCheck": 171.7091645545854,
+    "peakIll": 441.268050925942,
+    "peakIllDay": 64,
+    "peakHospital": 46.21741233633373,
+    "peakHospitalDay": 82,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.1731162227392524e-16,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 44,
+     "announceDay": 49,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 2,
+     "120": 2,
+     "180": 2
+    },
+    "reported": {
+     "cases": 9324.492405237432,
+     "deaths": 121.16706867087966,
+     "caseShare": 0.3447786764459286,
+     "deathShare": 0.7056528926990457,
+     "infectionsPerCase": 2.9004113894405226,
+     "deathsPerReportedDeath": 1.4171273303721728
+    },
+    "firstExportDay": 46,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.37929537451145784,
+     "sN": 0.9999810701503655,
+     "Rt": 0.9638307086939807
+    },
+    "importedConfirmations": 0,
+    "countriesDetected": 1,
+    "franceBeforeOrder": null,
+    "franceOrderDay": -1,
+    "importCheck": {
+     "arrivals": 2,
+     "meanP": 0.14064,
+     "arrivalsBeforeAlert": 1,
+     "meanPBeforeAlert": 0.06047999999999999,
+     "arrivalsAfterAlert": 1,
+     "meanPAfterAlert": 0.2208,
+     "globalAlertDay": 51
+    }
+   }
+  ],
+  "dc2": [
+   {
+    "seed": 1,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 140,
+    "lockdownEvents": 142,
+    "lifts": 41,
+    "attack": 0.15249418539012252,
+    "everInfected": 1239687809.177775,
+    "deaths": 7959907.016322449,
+    "deathsCheck": 7959907.016322449,
+    "peakIll": 27283153.575812325,
+    "peakIllDay": 574,
+    "peakHospital": 2822861.5133170253,
+    "peakHospitalDay": 585,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.7596743341088785e-15,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 40,
+     "announceDay": 44,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 2,
+     "120": 2,
+     "180": 3
+    },
+    "reported": {
+     "cases": 169338702.47007173,
+     "deaths": 2107714.8899670276,
+     "caseShare": 0.1365978605390868,
+     "deathShare": 0.26479139588502526,
+     "infectionsPerCase": 7.320758876116182,
+     "deathsPerReportedDeath": 3.77655775656022
+    },
+    "firstExportDay": 41,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.34050106390167795,
+     "sN": 0.9997590654775562,
+     "Rt": 0.9887847576439178
+    },
+    "importedConfirmations": 77,
+    "countriesDetected": 189
+   },
+   {
+    "seed": 2,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 14,
+    "lockdownEvents": 14,
+    "lifts": 0,
+    "attack": 0.0034498039411955126,
+    "everInfected": 28044871.868475396,
+    "deaths": 128927.56430018427,
+    "deathsCheck": 128927.56430018427,
+    "peakIll": 1578932.979215708,
+    "peakIllDay": 730,
+    "peakHospital": 104076.8191890313,
+    "peakHospitalDay": 730,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 8.211813559174767e-16,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 42,
+     "announceDay": 48,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 1,
+     "120": 1,
+     "180": 1
+    },
+    "reported": {
+     "cases": 4707155.996855476,
+     "deaths": 56547.41661998721,
+     "caseShare": 0.1678437333902275,
+     "deathShare": 0.43859834727294533,
+     "infectionsPerCase": 5.957922764236033,
+     "deathsPerReportedDeath": 2.2799903515771507
+    },
+    "firstExportDay": 337,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.3791303806211046,
+     "sN": 0.9999849473900202,
+     "Rt": 0.964081258007378
+    },
+    "importedConfirmations": 58,
+    "countriesDetected": 112
+   },
+   {
+    "seed": 3,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 146,
+    "lockdownEvents": 157,
+    "lifts": 35,
+    "attack": 0.1499369959217802,
+    "everInfected": 1218899366.6443648,
+    "deaths": 7681696.566013841,
+    "deathsCheck": 7681696.566013841,
+    "peakIll": 31902854.98390424,
+    "peakIllDay": 643,
+    "peakHospital": 3320097.4965227335,
+    "peakHospitalDay": 652,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 2.1116092009306545e-15,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 60,
+     "announceDay": 65,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 2,
+     "120": 6,
+     "180": 16
+    },
+    "reported": {
+     "cases": 164210189.49921986,
+     "deaths": 1974103.3882884001,
+     "caseShare": 0.13472005482396074,
+     "deathShare": 0.2569879415730157,
+     "infectionsPerCase": 7.4227998296668165,
+     "deathsPerReportedDeath": 3.89123316012039
+    },
+    "firstExportDay": 57,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.34380183343493315,
+     "sN": 0.9996895960576166,
+     "Rt": 0.986132491744822
+    },
+    "importedConfirmations": 70,
+    "countriesDetected": 189
+   },
+   {
+    "seed": 4,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.000003326792818322365,
+    "everInfected": 27044.863972902298,
+    "deaths": 171.7091645545854,
+    "deathsCheck": 171.7091645545854,
+    "peakIll": 441.268050925942,
+    "peakIllDay": 64,
+    "peakHospital": 46.21741233633373,
+    "peakHospitalDay": 82,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.1731162227392524e-16,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 44,
+     "announceDay": 49,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 2,
+     "120": 2,
+     "180": 2
+    },
+    "reported": {
+     "cases": 9324.492405237432,
+     "deaths": 121.16706867087966,
+     "caseShare": 0.3447786764459286,
+     "deathShare": 0.7056528926990457,
+     "infectionsPerCase": 2.9004113894405226,
+     "deathsPerReportedDeath": 1.4171273303721728
+    },
+    "firstExportDay": 46,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.37929537451145784,
+     "sN": 0.9999810701503655,
+     "Rt": 0.9638307086939807
+    },
+    "importedConfirmations": 0,
+    "countriesDetected": 1
+   }
+  ],
+  "dc3": [
+   {
+    "seed": 1,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.2195265958576958,
+    "everInfected": 1784621780.685346,
+    "deaths": 56390.27683757639,
+    "deathsCheck": 56390.27683757639,
+    "peakIll": 9890450.567677174,
+    "peakIllDay": 237,
+    "peakHospital": 1079069.345083172,
+    "peakHospitalDay": 245,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 2.1116092009306545e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": 33,
+     "announceDay": 42,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 58,
+     "120": 146,
+     "180": 181
+    },
+    "reported": {
+     "cases": 348694179.07877415,
+     "deaths": 22706.671572948526,
+     "caseShare": 0.19538827938369419,
+     "deathShare": 0.4026699786977751,
+     "infectionsPerCase": 5.118014259372476,
+     "deathsPerReportedDeath": 2.483423281849756
+    },
+    "firstExportDay": 22,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.15188383584166487,
+     "qZ": 0.09623809105401233,
+     "qE": 0.08337368618360666,
+     "sN": 0.6883270604154901,
+     "Rt": 0.7959049609482819
+    },
+    "importedConfirmations": 83,
+    "countriesDetected": 188,
+    "us": {
+     "infected": 98939.98316121101,
+     "reportedCases": 47754.473391986656,
+     "infectionsPerCase": 2.071847434041927,
+     "deaths": 3.0901244798695777,
+     "reportedDeaths": 2.3050026613017773,
+     "deathsPerReportedDeath": 1.340616447759064,
+     "reports": 100,
+     "announceDay": 32,
+     "healthIndex": 0.85,
+     "govIndex": 0.8,
+     "caseShareFullRamp": 0.49589004279618787
+    }
+   },
+   {
+    "seed": 2,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.21807550824388855,
+    "everInfected": 1772825294.0174534,
+    "deaths": 56018.92987097014,
+    "deathsCheck": 56018.92987097014,
+    "peakIll": 9788884.072270792,
+    "peakIllDay": 247,
+    "peakHospital": 1065847.4371627118,
+    "peakHospitalDay": 254,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.6423627118349534e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": 20,
+     "announceDay": 29,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 42,
+     "120": 132,
+     "180": 181
+    },
+    "reported": {
+     "cases": 338765749.32029617,
+     "deaths": 22494.42959325558,
+     "caseShare": 0.19108806178673635,
+     "deathShare": 0.4015505052500572,
+     "infectionsPerCase": 5.233189298429585,
+     "deathsPerReportedDeath": 2.4903467606827463
+    },
+    "firstExportDay": 15,
+    "originAtEnd": {
+     "status": 6,
+     "resp": 1,
+     "pi": 0.15188383584166487,
+     "qZ": 0.09623809105401233,
+     "qE": 0.08337368618360666,
+     "sN": 0.6883627378741368,
+     "Rt": 0.7959462143988056
+    },
+    "importedConfirmations": 78,
+    "countriesDetected": 188,
+    "us": {
+     "infected": 107799.84959477186,
+     "reportedCases": 51733.74640816537,
+     "infectionsPerCase": 2.0837433412276,
+     "deaths": 4.361355899163703,
+     "reportedDeaths": 3.2874578386857243,
+     "deathsPerReportedDeath": 1.3266651963838743,
+     "reports": 100,
+     "announceDay": 33,
+     "healthIndex": 0.85,
+     "govIndex": 0.8,
+     "caseShareFullRamp": 0.49589004279618787
+    }
+   },
+   {
+    "seed": 3,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.2187082549762562,
+    "everInfected": 1777969151.8531244,
+    "deaths": 56155.18814089702,
+    "deathsCheck": 56155.18814089702,
+    "peakIll": 10424909.967473399,
+    "peakIllDay": 278,
+    "peakHospital": 1113942.0777348357,
+    "peakHospitalDay": 286,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.994297578656729e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": 23,
+     "announceDay": 34,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 15,
+     "120": 106,
+     "180": 160
+    },
+    "reported": {
+     "cases": 342327104.23616177,
+     "deaths": 22552.744580405375,
+     "caseShare": 0.19253826978908178,
+     "deathShare": 0.4016146206085014,
+     "infectionsPerCase": 5.193772651512145,
+     "deathsPerReportedDeath": 2.489949191801988
+    },
+    "firstExportDay": 4,
+    "originAtEnd": {
+     "status": 6,
+     "resp": 1,
+     "pi": 0.15188383584166487,
+     "qZ": 0.09623809105401233,
+     "qE": 0.08337368618360666,
+     "sN": 0.6884344715604842,
+     "Rt": 0.7960291592663175
+    },
+    "importedConfirmations": 92,
+    "countriesDetected": 185,
+    "us": {
+     "infected": 98211.03512042761,
+     "reportedCases": 48689.09232255313,
+     "infectionsPerCase": 2.0171054837047264,
+     "deaths": 4.136489065643747,
+     "reportedDeaths": 3.2827500675494625,
+     "deathsPerReportedDeath": 1.2600682295413346,
+     "reports": 101,
+     "announceDay": 27,
+     "healthIndex": 0.85,
+     "govIndex": 0.8,
+     "caseShareFullRamp": 0.49589004279618787
+    }
+   },
+   {
+    "seed": 4,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.21879785774511135,
+    "everInfected": 1778697569.5297337,
+    "deaths": 56196.41179457637,
+    "deathsCheck": 56196.41179457637,
+    "peakIll": 10666326.762715,
+    "peakIllDay": 240,
+    "peakHospital": 1135420.1001085315,
+    "peakHospitalDay": 247,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.4077394672871028e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": 30,
+     "announceDay": 49,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 80,
+     "120": 145,
+     "180": 181
+    },
+    "reported": {
+     "cases": 341697277.7074822,
+     "deaths": 22405.500442628916,
+     "caseShare": 0.19210532670701455,
+     "deathShare": 0.39869984091744654,
+     "infectionsPerCase": 5.205477730063827,
+     "deathsPerReportedDeath": 2.508152493110868
+    },
+    "firstExportDay": 5,
+    "originAtEnd": {
+     "status": 6,
+     "resp": 1,
+     "pi": 0.15188383584166487,
+     "qZ": 0.09623809105401233,
+     "qE": 0.08337368618360666,
+     "sN": 0.6881595414420237,
+     "Rt": 0.7957112606135103
+    },
+    "importedConfirmations": 94,
+    "countriesDetected": 187,
+    "us": {
+     "infected": 102943.38504385948,
+     "reportedCases": 50239.72648344848,
+     "infectionsPerCase": 2.049043501018547,
+     "deaths": 3.1977095815336822,
+     "reportedDeaths": 2.494902046937451,
+     "deathsPerReportedDeath": 1.2816974459814738,
+     "reports": 102,
+     "announceDay": 22,
+     "healthIndex": 0.85,
+     "govIndex": 0.8,
+     "caseShareFullRamp": 0.49589004279618787
+    }
+   }
+  ],
+  "dc4": [
+   {
+    "seed": 1,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 124,
+    "lockdownEvents": 253,
+    "lifts": 223,
+    "attack": 0.05525444223932437,
+    "everInfected": 449186034.67909515,
+    "deaths": 14170.623085309137,
+    "deathsCheck": 14170.623085309137,
+    "peakIll": 1629695.9071024202,
+    "peakIllDay": 252,
+    "peakHospital": 169675.16851382828,
+    "peakHospitalDay": 259,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.525051089561028e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": 33,
+     "announceDay": 42,
+     "orderDay": 58
+    },
+    "reachedBy": {
+     "60": 58,
+     "120": 130,
+     "180": 160
+    },
+    "reported": {
+     "cases": 47036429.58768258,
+     "deaths": 3410.3728811020515,
+     "caseShare": 0.10471480846746732,
+     "deathShare": 0.24066499126898858,
+     "infectionsPerCase": 9.549747687412129,
+     "deathsPerReportedDeath": 4.155153579783904
+    },
+    "firstExportDay": 22,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.15188383584166487,
+     "qZ": 0.09623809105401233,
+     "qE": 0.08277898216807084,
+     "sN": 0.9903988573234124,
+     "Rt": 1.1298697323867903
+    },
+    "importedConfirmations": 62,
+    "countriesDetected": 170
+   },
+   {
+    "seed": 2,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 125,
+    "lockdownEvents": 240,
+    "lifts": 210,
+    "attack": 0.05630103701018105,
+    "everInfected": 457694233.0425999,
+    "deaths": 14437.500647211384,
+    "deathsCheck": 14437.500647211384,
+    "peakIll": 1831614.2960554974,
+    "peakIllDay": 232,
+    "peakHospital": 188849.49313719515,
+    "peakHospitalDay": 246,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 2.1116092009306545e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": 20,
+     "announceDay": 29,
+     "orderDay": 68
+    },
+    "reachedBy": {
+     "60": 41,
+     "120": 101,
+     "180": 143
+    },
+    "reported": {
+     "cases": 47744157.11167089,
+     "deaths": 3421.767082065111,
+     "caseShare": 0.10431452630347453,
+     "deathShare": 0.2370055015530703,
+     "infectionsPerCase": 9.586392570971123,
+     "deathsPerReportedDeath": 4.219311338543252
+    },
+    "firstExportDay": 15,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.15188383584166487,
+     "qZ": 0.09623809105401233,
+     "qE": 0.06494677209366692,
+     "sN": 0.9927039217248972,
+     "Rt": 1.1404643550901274
+    },
+    "importedConfirmations": 67,
+    "countriesDetected": 173
+   },
+   {
+    "seed": 3,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 128,
+    "lockdownEvents": 223,
+    "lifts": 194,
+    "attack": 0.05524913288494175,
+    "everInfected": 449142872.75861996,
+    "deaths": 14183.125216055721,
+    "deathsCheck": 14183.125216055721,
+    "peakIll": 1441164.1189924397,
+    "peakIllDay": 332,
+    "peakHospital": 157839.25483150643,
+    "peakHospitalDay": 338,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.525051089561028e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": 23,
+     "announceDay": 34,
+     "orderDay": 64
+    },
+    "reachedBy": {
+     "60": 15,
+     "120": 63,
+     "180": 105
+    },
+    "reported": {
+     "cases": 45977560.53003223,
+     "deaths": 3323.2604390148904,
+     "caseShare": 0.10236733858791891,
+     "deathShare": 0.23431087213788823,
+     "infectionsPerCase": 9.768740828805889,
+     "deathsPerReportedDeath": 4.26783439827545
+    },
+    "firstExportDay": 4,
+    "originAtEnd": {
+     "status": 3,
+     "resp": 1,
+     "pi": 0.4050234114196486,
+     "qZ": 0.09623809105401233,
+     "qE": 0.10712466655144752,
+     "sN": 0.9872518875650287,
+     "Rt": 0.7936062933809106
+    },
+    "importedConfirmations": 68,
+    "countriesDetected": 176
+   },
+   {
+    "seed": 4,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 130,
+    "lockdownEvents": 264,
+    "lifts": 234,
+    "attack": 0.05529941738462912,
+    "everInfected": 449551656.0908733,
+    "deaths": 14154.41111146205,
+    "deathsCheck": 14154.41111146205,
+    "peakIll": 1679640.2837769785,
+    "peakIllDay": 258,
+    "peakHospital": 179424.98271153186,
+    "peakHospitalDay": 267,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.6423627118349534e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": 30,
+     "announceDay": 47,
+     "orderDay": 47
+    },
+    "reachedBy": {
+     "60": 80,
+     "120": 119,
+     "180": 153
+    },
+    "reported": {
+     "cases": 46729728.58677933,
+     "deaths": 3376.546441635078,
+     "caseShare": 0.10394740616267086,
+     "deathShare": 0.23855082454831317,
+     "infectionsPerCase": 9.620249671598978,
+     "deathsPerReportedDeath": 4.191978803231813
+    },
+    "firstExportDay": 5,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.15188383584166487,
+     "qZ": 0.09623809105401233,
+     "qE": 0.08129238022626918,
+     "sN": 0.9902352701844015,
+     "Rt": 1.144688826390989
+    },
+    "importedConfirmations": 59,
+    "countriesDetected": 170
+   }
+  ],
+  "dc5": [
+   {
+    "seed": 1,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.4175300719112934,
+    "everInfected": 3394273288.449443,
+    "deaths": 21908059.14429411,
+    "deathsCheck": 21908059.14429411,
+    "peakIll": 72210869.01618078,
+    "peakIllDay": 624,
+    "peakHospital": 7659716.417847588,
+    "peakHospitalDay": 632,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 2.1116092009306545e-15,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 40,
+     "announceDay": 44,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 2,
+     "120": 2,
+     "180": 3
+    },
+    "reported": {
+     "cases": 716939976.6436858,
+     "deaths": 8546531.025784403,
+     "caseShare": 0.21122046332668612,
+     "deathShare": 0.39010899913561364,
+     "infectionsPerCase": 4.734389766266825,
+     "deathsPerReportedDeath": 2.5633861362228405
+    },
+    "firstExportDay": 41,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.22817634888237937,
+     "sN": 0.9994649961965643,
+     "Rt": 1.0713251107020951
+    },
+    "importedConfirmations": 93,
+    "countriesDetected": 196
+   },
+   {
+    "seed": 2,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.05905359769859587,
+    "everInfected": 480070928.394755,
+    "deaths": 2023161.2292132725,
+    "deathsCheck": 2023161.2292132725,
+    "peakIll": 29889530.93446435,
+    "peakIllDay": 730,
+    "peakHospital": 2711797.0075197923,
+    "peakHospitalDay": 730,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.4077394672871028e-15,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 42,
+     "announceDay": 48,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 1,
+     "120": 1,
+     "180": 1
+    },
+    "reported": {
+     "cases": 93941166.88305679,
+     "deaths": 709773.291233817,
+     "caseShare": 0.19568184892422896,
+     "deathShare": 0.3508238893594357,
+     "infectionsPerCase": 5.110336014799285,
+     "deathsPerReportedDeath": 2.8504330244610356
+    },
+    "firstExportDay": 337,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.3780819096680043,
+     "sN": 0.9999839750727662,
+     "Rt": 0.9648741385355244
+    },
+    "importedConfirmations": 86,
+    "countriesDetected": 151
+   },
+   {
+    "seed": 3,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.4196962992310674,
+    "everInfected": 3411883439.2454324,
+    "deaths": 22109174.477393314,
+    "deathsCheck": 22109174.477393314,
+    "peakIll": 67361919.27148928,
+    "peakIllDay": 636,
+    "peakHospital": 7134140.73727458,
+    "peakHospitalDay": 644,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.876985956382804e-15,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 60,
+     "announceDay": 65,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 2,
+     "120": 6,
+     "180": 16
+    },
+    "reported": {
+     "cases": 744099571.246687,
+     "deaths": 8684149.897515569,
+     "caseShare": 0.21809056038891267,
+     "deathShare": 0.39278490051246073,
+     "infectionsPerCase": 4.585251182888143,
+     "deathsPerReportedDeath": 2.545922714175913
+    },
+    "firstExportDay": 57,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.25900040899130977,
+     "sN": 0.999554365723039,
+     "Rt": 1.049241671247511
+    },
+    "importedConfirmations": 104,
+    "countriesDetected": 195
+   },
+   {
+    "seed": 4,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.000003326792818322365,
+    "everInfected": 27044.863972902298,
+    "deaths": 171.7091645545854,
+    "deathsCheck": 171.7091645545854,
+    "peakIll": 441.268050925942,
+    "peakIllDay": 64,
+    "peakHospital": 46.21741233633373,
+    "peakHospitalDay": 82,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.1731162227392524e-16,
+    "seededIn": "First infections: 5 people infected in Hubei and Anhui, China",
+    "origin": {
+     "key": "156",
+     "region": "Hubei and Anhui",
+     "detectDay": 44,
+     "announceDay": 49,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 2,
+     "120": 2,
+     "180": 2
+    },
+    "reported": {
+     "cases": 9324.492405237432,
+     "deaths": 121.16706867087966,
+     "caseShare": 0.3447786764459286,
+     "deathShare": 0.7056528926990457,
+     "infectionsPerCase": 2.9004113894405226,
+     "deathsPerReportedDeath": 1.4171273303721728
+    },
+    "firstExportDay": 46,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.37929537451145784,
+     "sN": 0.9999810701503655,
+     "Rt": 0.9638307086939807
+    },
+    "importedConfirmations": 0,
+    "countriesDetected": 1
+   }
+  ],
+  "h1n1Off": [
+   {
+    "seed": 1,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.39455631328302715,
+    "everInfected": 3207510177.2554398,
+    "deaths": 101354.67720890885,
+    "deathsCheck": 101354.67720890885,
+    "peakIll": 32713564.317554634,
+    "peakIllDay": 137,
+    "peakHospital": 3456586.1618488063,
+    "peakHospitalDay": 148,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.7596743341088785e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": -1,
+     "announceDay": -1,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 132,
+     "120": 202,
+     "180": 202
+    },
+    "reported": {
+     "cases": 0,
+     "deaths": 0,
+     "caseShare": 0,
+     "deathShare": 0,
+     "infectionsPerCase": null,
+     "deathsPerReportedDeath": null
+    },
+    "firstExportDay": 22,
+    "originAtEnd": {
+     "status": 6,
+     "resp": 0,
+     "pi": 0,
+     "qZ": 0,
+     "qE": 0,
+     "sN": 0.5869301244128589,
+     "Rt": 0.8803951844485058
+    },
+    "importedConfirmations": 0,
+    "countriesDetected": 0
+   },
+   {
+    "seed": 2,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.3978917650117214,
+    "everInfected": 3234625433.0639477,
+    "deaths": 102216.3293855863,
+    "deathsCheck": 102216.3293855863,
+    "peakIll": 33371392.273270573,
+    "peakIllDay": 133,
+    "peakHospital": 3491766.030011803,
+    "peakHospitalDay": 143,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 2.5808556900263553e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": -1,
+     "announceDay": -1,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 147,
+     "120": 201,
+     "180": 202
+    },
+    "reported": {
+     "cases": 0,
+     "deaths": 0,
+     "caseShare": 0,
+     "deathShare": 0,
+     "infectionsPerCase": null,
+     "deathsPerReportedDeath": null
+    },
+    "firstExportDay": 15,
+    "originAtEnd": {
+     "status": 1,
+     "resp": 0,
+     "pi": 0,
+     "qZ": 0,
+     "qE": 0,
+     "sN": 0.5851961306690124,
+     "Rt": 0.8777933434881409
+    },
+    "importedConfirmations": 0,
+    "countriesDetected": 0
+   },
+   {
+    "seed": 3,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.39650745149577976,
+    "everInfected": 3223371780.438422,
+    "deaths": 101855.9416324924,
+    "deathsCheck": 101855.9416324924,
+    "peakIll": 32609207.336264048,
+    "peakIllDay": 129,
+    "peakHospital": 3437056.088978383,
+    "peakHospitalDay": 140,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 2.4635440677524302e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": -1,
+     "announceDay": -1,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 154,
+     "120": 202,
+     "180": 202
+    },
+    "reported": {
+     "cases": 0,
+     "deaths": 0,
+     "caseShare": 0,
+     "deathShare": 0,
+     "infectionsPerCase": null,
+     "deathsPerReportedDeath": null
+    },
+    "firstExportDay": 4,
+    "originAtEnd": {
+     "status": 6,
+     "resp": 0,
+     "pi": 0,
+     "qZ": 0,
+     "qE": 0,
+     "sN": 0.5865929998049366,
+     "Rt": 0.8798893922553225
+    },
+    "importedConfirmations": 0,
+    "countriesDetected": 0
+   },
+   {
+    "seed": 4,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 0,
+    "lockdownEvents": 0,
+    "lifts": 0,
+    "attack": 0.3960075094922855,
+    "everInfected": 3219307546.740317,
+    "deaths": 101734.19840163374,
+    "deathsCheck": 101734.19840163374,
+    "peakIll": 32209474.471275304,
+    "peakIllDay": 129,
+    "peakHospital": 3397175.2957378104,
+    "peakHospitalDay": 142,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.7596743341088785e-15,
+    "seededIn": "First infections: 5 people infected in the Gulf and Southeast, Mexico",
+    "origin": {
+     "key": "484",
+     "region": "Gulf and Southeast",
+     "detectDay": -1,
+     "announceDay": -1,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 147,
+     "120": 201,
+     "180": 201
+    },
+    "reported": {
+     "cases": 0,
+     "deaths": 0,
+     "caseShare": 0,
+     "deathShare": 0,
+     "infectionsPerCase": null,
+     "deathsPerReportedDeath": null
+    },
+    "firstExportDay": 5,
+    "originAtEnd": {
+     "status": 6,
+     "resp": 0,
+     "pi": 0,
+     "qZ": 0,
+     "qE": 0,
+     "sN": 0.5903954106843915,
+     "Rt": 0.8855929938778685
+    },
+    "importedConfirmations": 0,
+    "countriesDetected": 0
+   }
+  ],
+  "dc1DefaultRegion": [
+   {
+    "seed": 1,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 128,
+    "lockdownEvents": 138,
+    "lifts": 21,
+    "attack": 0.10063442871427687,
+    "everInfected": 818098566.456814,
+    "deaths": 4462648.440137198,
+    "deathsCheck": 4462648.440137198,
+    "peakIll": 23758933.049032584,
+    "peakIllDay": 718,
+    "peakHospital": 2467534.971399933,
+    "peakHospitalDay": 730,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.876985956382804e-15,
+    "seededIn": "First infections: 5 people infected in Guangdong and Hainan, China",
+    "origin": {
+     "key": "156",
+     "region": "Guangdong and Hainan",
+     "detectDay": 40,
+     "announceDay": 44,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 4,
+     "120": 5,
+     "180": 7
+    },
+    "reported": {
+     "cases": 93190544.4293617,
+     "deaths": 926174.948678193,
+     "caseShare": 0.11391114500172035,
+     "deathShare": 0.20753930342084465,
+     "infectionsPerCase": 8.778772261352454,
+     "deathsPerReportedDeath": 4.8183644423833165
+    },
+    "firstExportDay": 41,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.3397625690409897,
+     "sN": 0.9998329260723329,
+     "Rt": 0.9898271651002951
+    },
+    "importedConfirmations": 76,
+    "countriesDetected": 180
+   },
+   {
+    "seed": 2,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 144,
+    "lockdownEvents": 167,
+    "lifts": 80,
+    "attack": 0.14846875636130427,
+    "everInfected": 1206963444.763684,
+    "deaths": 7923229.344698218,
+    "deathsCheck": 7923229.344698218,
+    "peakIll": 28979849.016728844,
+    "peakIllDay": 501,
+    "peakHospital": 3043709.4617867544,
+    "peakHospitalDay": 514,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.7596743341088785e-15,
+    "seededIn": "First infections: 5 people infected in Guangdong and Hainan, China",
+    "origin": {
+     "key": "156",
+     "region": "Guangdong and Hainan",
+     "detectDay": 40,
+     "announceDay": 46,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 7,
+     "120": 30,
+     "180": 46
+    },
+    "reported": {
+     "cases": 160843938.97748685,
+     "deaths": 2117132.7019412722,
+     "caseShare": 0.1332633060887599,
+     "deathShare": 0.2672057831265403,
+     "infectionsPerCase": 7.503941102391315,
+     "deathsPerReportedDeath": 3.742433970923568
+    },
+    "firstExportDay": 21,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.3444684889147516,
+     "sN": 0.9997429600359571,
+     "Rt": 0.985538207154925
+    },
+    "importedConfirmations": 75,
+    "countriesDetected": 187
+   },
+   {
+    "seed": 3,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 144,
+    "lockdownEvents": 157,
+    "lifts": 33,
+    "attack": 0.13184988637420877,
+    "everInfected": 1071861831.0686667,
+    "deaths": 6496670.599288289,
+    "deathsCheck": 6496670.599288289,
+    "peakIll": 26893851.403528072,
+    "peakIllDay": 630,
+    "peakHospital": 2789436.449250316,
+    "peakHospitalDay": 643,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 1.994297578656729e-15,
+    "seededIn": "First infections: 5 people infected in Guangdong and Hainan, China",
+    "origin": {
+     "key": "156",
+     "region": "Guangdong and Hainan",
+     "detectDay": 30,
+     "announceDay": 35,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 3,
+     "120": 9,
+     "180": 13
+    },
+    "reported": {
+     "cases": 131993130.08486943,
+     "deaths": 1518980.633822547,
+     "caseShare": 0.12314379172665357,
+     "deathShare": 0.23380908891839944,
+     "infectionsPerCase": 8.120588021357452,
+     "deathsPerReportedDeath": 4.276993698688099
+    },
+    "firstExportDay": 36,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.33723889824460457,
+     "sN": 0.9999446194655297,
+     "Rt": 0.9938128468531713
+    },
+    "importedConfirmations": 95,
+    "countriesDetected": 185
+   },
+   {
+    "seed": 4,
+    "outcome": "survived",
+    "outcomeDay": 730,
+    "outcomeText": "Still spreading. Day 730.",
+    "countriesOrdering": 131,
+    "lockdownEvents": 141,
+    "lifts": 21,
+    "attack": 0.07187557547949887,
+    "everInfected": 584306047.2871199,
+    "deaths": 2926209.2149067456,
+    "deathsCheck": 2926209.2149067456,
+    "peakIll": 23813196.63091131,
+    "peakIllDay": 730,
+    "peakHospital": 2282896.6711847656,
+    "peakHospitalDay": 730,
+    "observerViolations": 0,
+    "observerDaysChecked": 731,
+    "observerMsgs": [],
+    "maxMassError": 2.1116092009306545e-15,
+    "seededIn": "First infections: 5 people infected in Guangdong and Hainan, China",
+    "origin": {
+     "key": "156",
+     "region": "Guangdong and Hainan",
+     "detectDay": 44,
+     "announceDay": 49,
+     "orderDay": -1
+    },
+    "reachedBy": {
+     "60": 6,
+     "120": 17,
+     "180": 18
+    },
+    "reported": {
+     "cases": 64554907.67886902,
+     "deaths": 542510.1461605543,
+     "caseShare": 0.11048132734307922,
+     "deathShare": 0.18539690989861207,
+     "infectionsPerCase": 9.051303274938814,
+     "deathsPerReportedDeath": 5.393833157989902
+    },
+    "firstExportDay": 45,
+    "originAtEnd": {
+     "status": 2,
+     "resp": 1,
+     "pi": 0.24301413734666377,
+     "qZ": 0.45404440438844307,
+     "qE": 0.3398080397495201,
+     "sN": 0.9998543807246193,
+     "Rt": 0.9901753581749783
+    },
+    "importedConfirmations": 70,
+    "countriesDetected": 177
+   }
+  ]
+ },
+ "seconds": 3.666
+}

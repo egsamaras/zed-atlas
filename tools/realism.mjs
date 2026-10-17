@@ -5,8 +5,9 @@
 // Usage:
 //   node tools/realism.mjs [--engine <sim.js>] [--zdata <zdata.json>] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7 | --baseline-v8]
 //                          [--seeds 40] [--only covid,h1n1,...] [--heldout] [--pathogen] [--json out.json]
-//   node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
+//   node tools/realism.mjs --ladder --heldout [--seeds 40] [--json tools/heldout-ladder.json]
 //   node tools/realism.mjs --compare before.json after.json [--heldout]
+// A run that computes held-out rows also needs ZED_HELDOUT_AUTHORISED=package-11-step-8 (THE HELD-OUT INTERLOCK, below).
 //
 // Default: the current engine (src/sim.js) with ZDATA built by tools/zdata.mjs. `--baseline` is shorthand for the
 // frozen pre-package-1 engine (tools/baseline-v2/sim.js + zdata.json), `--baseline-v3` for the engine as published
@@ -45,6 +46,21 @@
 // and "regions off" must agree on every arrival row (identity); a difference is a bug. With --json it writes {stages,
 // generatedAt, frozen}, where `frozen` holds the sha256 of the data files (dataHashes), of the ZDATA (zdataHash) and of
 // src/sim.js.
+//
+// THE HELD-OUT INTERLOCK (package 11, R-H's second review; docs/package-11-plan.md H1, H2 and section 5.8). A command
+// line that would compute held-out rows against the references, that is, any that reaches loadHeldOut (a metric list
+// holding heldout or pathogenHeldout: --heldout, --only heldout, --only pathogenHeldout, --heldout --pathogen; and
+// --ladder), is refused before anything is read, with exit code 2 and a message that names the interlock, unless both
+// --heldout is given and the environment variable ZED_HELDOUT_AUTHORISED equals the literal "package-11-step-8"
+// (HELD_OUT_AUTHORISATION, heldOutInterlock). The orchestrator sets it for one command only, package 11's single held-out
+// measurement (plan section 5.8 step 2, launched by the measurement wrapper):
+//   ZED_HELDOUT_AUTHORISED=package-11-step-8 node tools/realism.mjs --heldout --pathogen --seeds 40 --json tools/realism-v9.json
+// No test, tool or agent sets it for this repository's references: test H-18 sets it only for a copy of this file in a
+// stand-in tree, under tools/heldout-guard.mjs, where the references are stand-ins. So `--only heldout`,
+// `--only pathogenHeldout` and `--ladder` need --heldout too. --help and --compare compute nothing and are not refused.
+// The in-process API (runRealism, runLadder, loadHeldOut) is not interlocked: the test suite's held-out checks call it
+// (the standing "Test suite (npm test)" exposure entry of SPEC §7.5), and a tuning tool that imports it runs under
+// tools/heldout-guard.mjs. A later package that measures held-out rows again sets its own literal and records it.
 //
 // The harness is engine-agnostic: it uses only the public ZSim API (createWorld, createSim, seedOutbreak,
 // step/runTo, events, flights, state, hist, explain(key).T, runHeadless, PRESETS, DEFAULT_PARAMS, PARAM_META, DEMO),
@@ -2517,6 +2533,22 @@ export function metricList({ only, heldout = false, pathogen = false } = {}) {
   return pathogen ? pathogenList(list) : list; // package 11: --pathogen (section 22)
 }
 
+// The held-out interlock (package 11; the header's THE HELD-OUT INTERLOCK): given the command line's options (parseArgs)
+// and the environment, null when the run may go ahead, else the refusal's message. A run that computes no held-out row
+// (no heldout or pathogenHeldout metric in its list, and no --ladder) is never refused. The message names what is missing
+// and never echoes the environment's value.
+export const HELD_OUT_AUTHORISATION = Object.freeze({ env: "ZED_HELDOUT_AUTHORISED", value: "package-11-step-8" });
+export function heldOutInterlock(o, env = process.env) {
+  const held = [...(o.ladder ? ["the ladder"] : []), ...metricList(o).filter((m) => HELD_OUT_METRICS.includes(m))];
+  if (!held.length) return null;
+  const flag = !!o.heldout, auth = !!env && env[HELD_OUT_AUTHORISATION.env] === HELD_OUT_AUTHORISATION.value;
+  if (flag && auth) return null;
+  const lacks = [...(flag ? [] : ["--heldout"]), ...(auth ? [] : [`${HELD_OUT_AUTHORISATION.env} set to the authorised value`])];
+  return `realism: refused by the held-out interlock, before anything was read: this run would compute held-out rows (${held.join(", ")}) ` +
+    `and lacks ${lacks.join(" and ")}; only package 11's single held-out measurement has both (docs/package-11-plan.md section 5.8; ` +
+    "the header of tools/realism.mjs)";
+}
+
 // `near: false` leaves out the near-limit pass (no `checks`, no `near`); the statuses are the same either way (SPEC
 // §7.4). The result carries, not enumerable (so not in its JSON), `_raw` = {want, metrics}: the metrics before the
 // arrival summaries replace their arrays, from which rowsOf() rebuilds the rows (test H-9).
@@ -2805,7 +2837,7 @@ if (isMainThread && process.argv[1] && resolve(process.argv[1]) === fileURLToPat
   if (o.help) {
     console.log(`node tools/realism.mjs [--engine sim.js] [--zdata zdata.json] [--baseline | --baseline-v3 | --baseline-v4 | --baseline-v5 | --baseline-v6 | --baseline-v7 | --baseline-v8]
                        [--seeds 40] [--only ${ALL_METRICS.join(",")}] [--heldout] [--pathogen] [--json out.json]
-node tools/realism.mjs --ladder [--seeds 40] [--json tools/heldout-ladder.json]
+node tools/realism.mjs --ladder --heldout [--seeds 40] [--json tools/heldout-ladder.json]
 node tools/realism.mjs --compare before.json after.json [--heldout]
   --baseline     the frozen pre-package-1 engine (${BASELINE.engine} + ${BASELINE.zdata})
   --baseline-v3  the engine as published after package 1 (${BASELINE_V3.engine} + ${BASELINE_V3.zdata})
@@ -2821,7 +2853,10 @@ node tools/realism.mjs --compare before.json after.json [--heldout]
   --ladder       COVID, H1N1 and held-out rows on three stages: v5, regions off, + regions
   default metrics: ${METRICS.join(", ")}
   outside the default list, with --only: heldout (HELD-OUT) and knowledge (package 9: the governments' own figures, report only)
-  and, package 11, pathogen and pathogenHeldout (HELD-OUT)`);
+  and, package 11, pathogen and pathogenHeldout (HELD-OUT)
+  the held-out interlock (package 11): a run that would compute held-out rows (heldout, pathogenHeldout, --ladder) is
+  refused, reading nothing, unless --heldout is given and ZED_HELDOUT_AUTHORISED holds the value that only package 11's
+  single held-out measurement sets (the header of tools/realism.mjs)`);
     process.exit(0);
   }
   if (o.compare) {
@@ -2829,6 +2864,9 @@ node tools/realism.mjs --compare before.json after.json [--heldout]
     console.log(compareResults(a, b, { heldout: !!o.heldout }));
     process.exit(0);
   }
+  // the held-out interlock (the header), before anything is read: exit 2, as a bad command line
+  const refusal = heldOutInterlock(o);
+  if (refusal) { console.error(refusal); process.exit(2); }
   const log = (s) => process.stderr.write(`  ${s}\n`);
   if (o.ladder) {
     let lad;
