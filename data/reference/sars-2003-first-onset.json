@@ -651,6 +651,19 @@
     "data/pathogens.json"
    ],
    "note": "Logged by the orchestrator from R-E's and R-E2's exposure logs (20 entries). Every value is fixed from here; nothing is measured."
+  },
+  {
+   "stage": "package-11: the single held-out measurement (step 8, after the freeze 6ae68e6 and gate G6)",
+   "date": "2026-10-17",
+   "configs": [
+    "node tools/realism.mjs --heldout --pathogen --seeds 40 --json tools/realism-v9.json (sha256 0fa7b570adf646e899d95ee3ae1b5caf85d9f316db45e6babf4ee7cc10affbb6), Node v24.14.0, run 22:11-22:17 UTC by the orchestrator through the frozen wrapper (sha256 b64bfdb7...), the single authorised exception to the standing rule; the interlock tests P11-F, P11-0, H-17 and D-6d passed first.",
+    "Computed: the default list, the six zombie held-out rows (printed only as identical to tools/realism-v8.json, all six identical), the 16 in-sample pathogen rows (printed only as identical to tools/realism-p11-pathogen.json, all identical), and the 31 pathogen held-out rows (pathogen.heldout.{sarsMap, sarsFull, sarsHK, mpoxMap, mpoxFull, mpoxNGA} with their deltaZombie, originSkill, timing and firstReport sub-rows, and pathogen.rep.sars), written to the file only: only their count and their heldOut flags were printed. The deltaZombie sub-rows carry the zombie held-out rho on the pathogen rows' countries: an exposure of the zombie rows too (plan H9).",
+    "No pathogen held-out value has been read by anyone at this entry. The README's held-out results subsection will be written from the file by an in-memory script that prints nothing (H11), and any later read is logged at acceptance."
+   ],
+   "files": [
+    "tools/realism-v9.json"
+   ],
+   "note": "Gate G7 passed. From here H10 governs: nothing in the held-out dependency set (tools/pathogen-freeze.json heldOutDependencySet) changes in package 11, and there is no second pathogen held-out measurement."
   }
  ],
  "origin": "CHN",
