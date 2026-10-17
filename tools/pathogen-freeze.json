@@ -1,0 +1,1386 @@
+{
+ "freeze": "Zed Atlas package 11: the freeze of the held-out measurement's dependencies (docs/package-11-plan.md §5.8 step 1, §10 step 7)",
+ "version": 1,
+ "checkedBy": "P11-F (test/pathogen.test.mjs); the measurement wrapper refuses unless P11-F, P11-0, H-17 and D-6d pass",
+ "frozen": "2026-10-17, on package-11 after 5490153 with the step-7 files (the src/sim.js header record, tools/baseline-v9/, P6-0's re-point, P11-F and this file)",
+ "hash": "sha256 (hex) of each file's bytes; the ZDATA by tools/zdata.mjs zdataHash (the sha256 of the ZDATA without builtAt)",
+ "files": {
+  "src/sim.js": "5bc8155735f9727a0dd14a7fd4ae061885c3dd01afb1384ea8f75eb3874ef2b4",
+  "tools/baseline-v9/sim.js": "5bc8155735f9727a0dd14a7fd4ae061885c3dd01afb1384ea8f75eb3874ef2b4",
+  "src/official.js": "20917397185cb972b6b24704b5e0fd55e3fe10ba661b07526cc3a089c05faefe",
+  "tools/baseline-v9/zdata.json": "77245a316d04d08db787a79f8e453589f4f5e4472ca9e5b396e2f53e6338b8b3",
+  "data/pathogens.json": "7229fbee92b852f4c4f5efd91b786bbf7c190df62315b184dcde73b24f7630c8",
+  "data/countries.json": "5c3f652eb37d5a2a8806f9b1013e76ad854d0d1656d246b125fbb5cb8111569c",
+  "data/airports.json": "58cb3da023409c1cb997aecb7b6a9f7b4340c36e36e4f18245cb3e66e6c8146a",
+  "data/borders.json": "01fe11c40d25e675801b8d8243aafb219169b016881f493bf8d9c9e08720d48a",
+  "data/climate.json": "fb952d17bb5185882e60e7031cc91fb7cbb4f5048e1492a609b55584445fa0e3",
+  "data/sea.json": "098df6af7b18bc52b153a85dd51a1b4f92c7d68684cf10439703c24e007d814d",
+  "data/countries-110m.json": "2516c915867c7baf18ddec727aec46c315541a07cfb3d79a6559b05d5e94eee8",
+  "data/reference/covid-first-cases.json": "d32cb306e7f5c773b8b1f735204503d82450055b3e531262f04fc4537edf8506",
+  "data/reference/h1n1-first-cases.json": "a8666172fb2379443f9cea045e394f1e63e0a7510c4ae15f126ae6aafbbb8d9e",
+  "data/regions.json": "540fbeba9eee2b68a007f15271c133bdf13aa939e2ccad4c34745030dfb1a38b",
+  "tools/realism.mjs": "f932ea52ddd1716aa0511df2c7586cef8e68bfcb640d9d9ed3fa3269ff423ba5",
+  "tools/heldout-guard.mjs": "9cf7efdd4ffe0709fcb3ca5f5337e86c4c3a4430dd65933d3dd73c89c1b444bd"
+ },
+ "zdata": {
+  "zdataHash": "e125cde47956b35befbedef5c6ef5687c80eab0775096a0f3f543d4265ce4147",
+  "source": "tools/zdata.mjs buildZData() and tools/baseline-v9/zdata.json (a byte copy of tools/baseline-v8/zdata.json)"
+ },
+ "dataFiles": [
+  "data/countries.json",
+  "data/airports.json",
+  "data/borders.json",
+  "data/climate.json",
+  "data/sea.json",
+  "data/countries-110m.json",
+  "data/reference/covid-first-cases.json",
+  "data/reference/h1n1-first-cases.json",
+  "data/reference/sars-2003-first-onset.json",
+  "data/reference/mpox-2022-first-cases.json",
+  "data/regions.json",
+  "data/pathogens.json"
+ ],
+ "notHashed": {
+  "data/reference/sars-2003-first-onset.json": "a held-out reference: not read before the measurement (plan H1, §11.2), so not hashed here; D-6d checks it against tools/heldout-ladder.json (the ladder's sha256 without the exposure log), and the measurement wrapper runs D-6d",
+  "data/reference/mpox-2022-first-cases.json": "a held-out reference: not read before the measurement (plan H1, §11.2), so not hashed here; D-6d checks it against tools/heldout-ladder.json (the ladder's sha256 without the exposure log), and the measurement wrapper runs D-6d"
+ },
+ "wrapper": {
+  "path": "/private/tmp/claude-501/-Users-stratos-Documents/45cddde2-f9c9-469f-859f-6c733a433ba0/scratchpad/p11d/wrapper/measure.mjs",
+  "sha256": "b64bfdb76ef644e4bc6e8e629dda549ed7a3c17d1d78fa5533a413bc194dec80",
+  "text": "recorded in A35 (draft: the A35-wrapper.md beside it)"
+ },
+ "heldOutDependencySet": {
+  "what": "The held-out dependency set (docs/package-11-plan.md §5.7): the code and data the pathogen held-out rows depend on. H10: after G7 nothing in it changes in package 11; src/sim.js, data/pathogens.json, the presets and the harness change only outside it, shown by a manifest diff against this member that R-O and R-H check.",
+  "recorded": "2026-10-17, step 7 round 2, from R-H's G6 MUST: §5.7's list, H's G2 additions, R-H's G6 additions (a)-(i) and E/C's. Checked against the frozen engine by V8 coverage of primary pathogen rows (responses off; the COVID-19-like and H1N1-like presets and made-up diseases only) and of the zombie comparator (EPI_STRAIN), under tools/heldout-guard.mjs. No SARS-like or mpox-like world run, no reference read.",
+  "text": "A35 (draft: /private/tmp/claude-501/-Users-stratos-Documents/45cddde2-f9c9-469f-859f-6c733a433ba0/scratchpad/p11d/E/r2/a35-heldout-dependency-set.txt)",
+  "wholeFiles": {
+   "tools/realism.mjs": "f932ea52ddd1716aa0511df2c7586cef8e68bfcb640d9d9ed3fa3269ff423ba5",
+   "tools/heldout-guard.mjs": "9cf7efdd4ffe0709fcb3ca5f5337e86c4c3a4430dd65933d3dd73c89c1b444bd",
+   "tools/zdata.mjs": "f39da711a98bf35b8a083d66830c17661ecef58de5f8302b1f9070965f6bac36"
+  },
+  "wholeFilesNote": "In the set as whole files: tools/realism.mjs (the measurement runs the default list, the zombie held-out rows and the in-sample pathogen rows in the same process and context as the pathogen held-out rows), tools/heldout-guard.mjs and tools/zdata.mjs (buildZData makes the ZDATA in-process; its output is `zdata` above). The measurement wrapper's text is `wrapper` above.",
+  "data": "Every file of `files` above and the ZDATA (`zdata`); the two held-out references by D-6d (`notHashed`).",
+  "secondaryOnly": {
+   "src/official.js": "Read only by the secondary rows (firstReport, and the SARS reporting row) with pgOrdersFor; in `files` and frozen by the hard rule."
+  },
+  "src/sim.js": {
+   "sha256": "5bc8155735f9727a0dd14a7fd4ae061885c3dd01afb1384ea8f75eb3874ef2b4",
+   "rule": "src/sim.js is cut into its top-level declarations: each line inside the UMD body (after the line starting \"(function(root,f){\", before the line starting \"return ZSim;\") that starts in column 0 with something other than whitespace, \"/\", \"}\", \")\" or \"]\" opens one, which runs to the line before the next, trailing blank and column-0 comment lines dropped; the two wrapper lines are regions of their own. sha256 is over a region's lines joined by \"\\n\". Every region is in the set except those with \"in\": false, each with its reason (\"out\"). Comments, blank lines and the header comment (the header record included) are outside it.",
+   "regionsIn": 145,
+   "regionsOut": 63,
+   "regions": [
+    {
+     "name": "the UMD wrapper (opening)",
+     "lines": "487-487",
+     "in": true,
+     "sha256": "7dd5f2564a86577e9537d67ea27499d66837997dfaa4f7a9f6ffef1b3690ff35"
+    },
+    {
+     "name": "mulberry32",
+     "lines": "490-490",
+     "in": true,
+     "sha256": "0ededeabaa97fc37904ff86670227b44d3800dc2d8fcabb242afd281770a1577"
+    },
+    {
+     "name": "hash32",
+     "lines": "491-491",
+     "in": true,
+     "sha256": "220f19dcc508798d6750e1b8552bb2d36f4d08a45aef8f2835d22f1063e264e7"
+    },
+    {
+     "name": "rnd",
+     "lines": "494-501",
+     "in": true,
+     "sha256": "2c751b639b6ab02e806cbb4445607ee07e69bc2806c1074e9fbaa0362d951eb9"
+    },
+    {
+     "name": "normal",
+     "lines": "502-505",
+     "in": true,
+     "sha256": "7c86a1a67404a4197a51fa722d42a8d97cd8b9eb3642626e981f4e342a7b36db"
+    },
+    {
+     "name": "poisson",
+     "lines": "506-523",
+     "in": true,
+     "sha256": "9032af09fac05e62592786c41e12167a974a73bcea325b962df147b584f63362"
+    },
+    {
+     "name": "poissonNormal",
+     "lines": "524-524",
+     "in": true,
+     "sha256": "b782a6057386ea0215bfae830094666f82253965ff53d083a1039d4678514c7c"
+    },
+    {
+     "name": "binom",
+     "lines": "525-544",
+     "in": true,
+     "sha256": "b480bf0714008ca73a5351b0ebd398cb0fc3a129780f56c222c9ec5d2f124876"
+    },
+    {
+     "name": "binomNormal",
+     "lines": "545-549",
+     "in": true,
+     "sha256": "e924c97fff724800b1cc055bfa102ca130d9b8898eeb562142215049089b0316"
+    },
+    {
+     "name": "STATUS",
+     "lines": "552-552",
+     "in": true,
+     "sha256": "f35c6f5ff14483aff9f8e4a855fd90081619200f6b1d51ffdd2d67b6b43997a4"
+    },
+    {
+     "name": "STATUS_LABEL",
+     "lines": "553-553",
+     "in": true,
+     "sha256": "d77cebeb35a22935324db43a2e1f74825215de2a07a8d90c5d79a1dea2dee4ef"
+    },
+    {
+     "name": "FLAG",
+     "lines": "555-555",
+     "in": true,
+     "sha256": "c738344f09213c80f2aeb541a416a7bcc73166c2e517714c2f62ad77cfc75f21"
+    },
+    {
+     "name": "VIA",
+     "lines": "557-557",
+     "in": true,
+     "sha256": "2f25908fe7255602a5339984f43cf3947c00cd44b4467b8ec84a85796f5de4eb"
+    },
+    {
+     "name": "CLEAN",
+     "lines": "558-558",
+     "in": true,
+     "sha256": "97320333203902c39cbce453575a4f0c75fd4b37f1e09ef0d4d1e910cb114649"
+    },
+    {
+     "name": "AIR_CLOSED",
+     "lines": "559-559",
+     "in": true,
+     "sha256": "1fc36abc0ede48d96093aacb0cf7ae0447376a123352feee078503610f64ae6c"
+    },
+    {
+     "name": "CONSTANTS",
+     "lines": "561-623",
+     "in": true,
+     "sha256": "79a467f2cee5c7091509e3482b47373848035702c7b69384f4848dcb9f861345"
+    },
+    {
+     "name": "C_MAX",
+     "lines": "626-626",
+     "in": true,
+     "sha256": "ede052e7a78b3bdedc65f2b7ac2ae1b72b9fe91cbbdfcadea59f8fbfca859586"
+    },
+    {
+     "name": "K",
+     "lines": "627-627",
+     "in": true,
+     "sha256": "e50ab118755f16ab76990c8e8ab54b40fe7be7ad7009a7612f79ee98551addbe"
+    },
+    {
+     "name": "seq",
+     "lines": "629-633",
+     "in": true,
+     "sha256": "0afb39b793e5f19703c7c14fe794b6951ab7796a80b4309dc7c8a96450d0d3f2"
+    },
+    {
+     "name": "MONTHS",
+     "lines": "634-634",
+     "in": true,
+     "sha256": "82c799b0848d020ec8cac7b3f02bf4f1ccecfac13d291488464268e873a7802f"
+    },
+    {
+     "name": "MONTH_START",
+     "lines": "635-635",
+     "in": true,
+     "sha256": "4231b845d022696744a0e3255c68d1a7d2ec4c2928db205436ef89c6898abe2f"
+    },
+    {
+     "name": "MONTH_MID",
+     "lines": "637-637",
+     "in": true,
+     "sha256": "ecbe34eefe27d9bc8115cdc5933d9e7500a36b31e5fe646bc101ed593e3ee0b7"
+    },
+    {
+     "name": "monthBlend",
+     "lines": "640-651",
+     "in": true,
+     "sha256": "419af283f8fd998e4e2485e74aaec94312d8c7b9d330d0c9fee7abd1326b8e57"
+    },
+    {
+     "name": "haversineKm",
+     "lines": "652-657",
+     "in": true,
+     "sha256": "e74ec2b2d5594a7f5aebcbc557d71491ca8a7089f8d3bf8561963ea1baaddfb9"
+    },
+    {
+     "name": "POLICY_LABELS",
+     "lines": "658-658",
+     "in": true,
+     "sha256": "e104e8c5779916f899c675ca1b9a3dd15ff3f209d9a9d09bdf662563f0ef8244"
+    },
+    {
+     "name": "CORDON_LABELS",
+     "lines": "659-659",
+     "in": true,
+     "sha256": "cf67a212b7ff2972816ae5ef4fca74763e73c80e7df712847feb0a7e14b3dc01"
+    },
+    {
+     "name": "LAND_CLASS",
+     "lines": "661-661",
+     "in": true,
+     "sha256": "993c1e8de9ba02da8ff6a718572ea98d8703fb3db33979927599cb22ee527034"
+    },
+    {
+     "name": "CLASS_E",
+     "lines": "662-662",
+     "in": true,
+     "sha256": "09120bdc1822795466095f13dda58a2bded035bde447f14fd321b9ff2c3dc7b5"
+    },
+    {
+     "name": "meta",
+     "lines": "664-668",
+     "in": true,
+     "sha256": "cb3115abe64048b762eaff2c01aca4c2300e1282ee0c416074be8798f2723ebb"
+    },
+    {
+     "name": "PARAM_META",
+     "lines": "669-684",
+     "in": true,
+     "sha256": "8f051e69627653ba05d1b2365e24cedffe3974997eedfabd0f5d96623f0314e9"
+    },
+    {
+     "name": "META_BY_KEY",
+     "lines": "685-685",
+     "in": true,
+     "sha256": "6fd147ff09817c939d54df943cc12993215a4c496ddb9d7c3d42c03f6f214ecc"
+    },
+    {
+     "name": "PARAM_META.forEach(…) statement",
+     "lines": "686-686",
+     "in": true,
+     "sha256": "0d13ddfa7efef3ff358c7038dcc3e2120f64a7f482e9c401aae77dab680ef2f9"
+    },
+    {
+     "name": "STRAIN_KEYS",
+     "lines": "687-687",
+     "in": true,
+     "sha256": "1f904e38a93c66915d89ab640cf613fb24826e391f6401ce4f16d12531f19419"
+    },
+    {
+     "name": "preset",
+     "lines": "689-693",
+     "in": true,
+     "sha256": "8bdfb993980df5e5120c8d172e61212975a17da11ccc6fe570e1afc8c0bc7093"
+    },
+    {
+     "name": "PRESETS",
+     "lines": "694-699",
+     "in": true,
+     "sha256": "1ae0c46111ef2820ab24ab5d324ec7c685809562c97ffc6124b2583efdc574d2"
+    },
+    {
+     "name": "PRESET_ORDER",
+     "lines": "700-700",
+     "in": true,
+     "sha256": "c3149e511d8119c928b45293ed2e620aacfe7cc2e5e4773170071ee32e07a781"
+    },
+    {
+     "name": "DEFAULT_PARAMS",
+     "lines": "701-703",
+     "in": true,
+     "sha256": "6691cf1af052f6c7939f2af6a874b8189de2bf835e37ea004b1cae2464af18ff"
+    },
+    {
+     "name": "DEMO",
+     "lines": "705-705",
+     "in": false,
+     "out": "the page's demo",
+     "sha256": "a9671bf4c713acb84f117a018bf7150b0d9ad6b62b0e840e7933b03d01b2873d"
+    },
+    {
+     "name": "sep",
+     "lines": "708-708",
+     "in": false,
+     "out": "text: number formatting for event texts",
+     "sha256": "d980798dc11dc22021a902daf61da9a527a80f1542c4e5b8366a92d6931f51cf"
+    },
+    {
+     "name": "trimZeros",
+     "lines": "709-709",
+     "in": false,
+     "out": "text",
+     "sha256": "17d6fc3b304c431e304a90e66dff0cc048f569f952e8be3db403ae85d8ce3a4d"
+    },
+    {
+     "name": "fmtCount",
+     "lines": "710-724",
+     "in": false,
+     "out": "text (UI)",
+     "sha256": "c2e322696dc48d5beb47d5d32408f84d9a76461df2cfb581d200ca4d6fc21568"
+    },
+    {
+     "name": "fmtPop",
+     "lines": "725-736",
+     "in": false,
+     "out": "text (event texts)",
+     "sha256": "b2f0cf87a104bdc8306a1687afa3d674dd997b6bb2ca126ba02ae21621b12474"
+    },
+    {
+     "name": "fmtFactor",
+     "lines": "737-737",
+     "in": false,
+     "out": "text (UI)",
+     "sha256": "1d16587ce7817a2f26c1e7c603fae50912bfb481e7ed3a5f336ac0260de0090a"
+    },
+    {
+     "name": "nameOf",
+     "lines": "743-758",
+     "in": false,
+     "out": "text: country names for event texts",
+     "sha256": "80eda8e633e53011e9c4a1eaff73ce63e13708e91fba73857af899e6f49fed92"
+    },
+    {
+     "name": "regionNameOf",
+     "lines": "762-768",
+     "in": false,
+     "out": "text: region names for event texts",
+     "sha256": "ac1cbc7bfe1ec8d81d313c672036d859cd03e5d3d8f78843ec5228084bb3a7b7"
+    },
+    {
+     "name": "CAP",
+     "lines": "769-769",
+     "in": false,
+     "out": "text options",
+     "sha256": "d0511173b001308aebbfebd4024216ecfdb57dbab34173a8113dd4e9ad0816a7"
+    },
+    {
+     "name": "plural",
+     "lines": "770-770",
+     "in": false,
+     "out": "text",
+     "sha256": "edef3663a79adae94461d01db7e99304cfad5c1a5de1584a1d38d81499667544"
+    },
+    {
+     "name": "clampParams",
+     "lines": "773-803",
+     "in": true,
+     "sha256": "8ff0c93ee4bcb0946fe0fdc95c9d57703b56a0609dc5d3e000a3db108792b3ab"
+    },
+    {
+     "name": "nearestStep",
+     "lines": "804-808",
+     "in": false,
+     "out": "scenario codes (UI)",
+     "sha256": "7876630cc5f88eda44517dc92070a35c97861f1558f79413ef70a7e94eecae55"
+    },
+    {
+     "name": "strainOf",
+     "lines": "809-816",
+     "in": false,
+     "out": "scenario codes (UI)",
+     "sha256": "8e2a54c6998d211989024e0bab1208289da249ce4798aca544b2c1c949ad842e"
+    },
+    {
+     "name": "lastWorld",
+     "lines": "819-819",
+     "in": false,
+     "out": "encode/decode only",
+     "sha256": "59769851cb3c7501452bbf491f3f11cd0a06c9a38c679049d760a6be963a4247"
+    },
+    {
+     "name": "median",
+     "lines": "821-826",
+     "in": true,
+     "sha256": "46b522f1483e2216496ad32642b535da249377920d187b73908f9f907fb1a191"
+    },
+    {
+     "name": "legacyAir",
+     "lines": "829-852",
+     "in": true,
+     "sha256": "6869e2407a7b8fe4dd5ca3fd400bead71cf415d67ad739fd7f6b98dd325c1a63"
+    },
+    {
+     "name": "denseAir",
+     "lines": "861-930",
+     "in": true,
+     "sha256": "bb8fc86d65e65e19bbf9f3df265c85ac8b03b6af8dc383de7c6cad371201f002"
+    },
+    {
+     "name": "AIR_MINOR_PER_DAY",
+     "lines": "939-939",
+     "in": true,
+     "sha256": "3ab216eb8bfe4b4d0854b877b22c7926fed80f417391fdfc5d9870153d7c8458"
+    },
+    {
+     "name": "buildRegions",
+     "lines": "947-1355",
+     "in": true,
+     "sha256": "ec824615e0a4c45fd4469f8abfcb49afc43e8721881f084a0da6833410ba923e"
+    },
+    {
+     "name": "regionTurn",
+     "lines": "1361-1379",
+     "in": true,
+     "sha256": "bf737560b5794a8347d648339d844e1ea7e3c9234d6f57b6d020d318896dc264"
+    },
+    {
+     "name": "createWorld",
+     "lines": "1381-1737",
+     "in": true,
+     "sha256": "bfc160e641b7a83f8d144d5d25be73c6fe292b8527df519706057b56df1fd445"
+    },
+    {
+     "name": "HIST_KEYS",
+     "lines": "1742-1743",
+     "in": true,
+     "sha256": "254d3c21972c141bd9cc26bdfee9d609225b27f65c50c3f5f878ce6beaf4493d"
+    },
+    {
+     "name": "NODE_KEYS",
+     "lines": "1745-1745",
+     "in": true,
+     "sha256": "c839caeda52bd1e9eccc68eb5922a0a9bf70ea1e25cca19210b9a305cc07505a"
+    },
+    {
+     "name": "STATE_F64",
+     "lines": "1746-1746",
+     "in": true,
+     "sha256": "bb35b1c6140e99036e9e2f7e2f958142d7d71e2990e3a67b55aa23a5a93eaa26"
+    },
+    {
+     "name": "BEHAVIOUR_KEYS",
+     "lines": "1747-1747",
+     "in": true,
+     "sha256": "8023d818f4d34c5a0908bd60e25f59aebaaec88eaefb8a6fa05ca0a53419ee2b"
+    },
+    {
+     "name": "STATE_U8",
+     "lines": "1748-1748",
+     "in": true,
+     "sha256": "20aeac03ce49d3786184827d2b3b6879f93cb1c003c909634a7b3053454c1d24"
+    },
+    {
+     "name": "STATE_I16",
+     "lines": "1749-1750",
+     "in": true,
+     "sha256": "4c61393a64ad59e9d6ce2609c79c4defbaa1c8b386016adfb781f3b13ded4b2a"
+    },
+    {
+     "name": "MILESTONES",
+     "lines": "1751-1751",
+     "in": true,
+     "sha256": "babc976a1fb356e7572c1eb53736c4c7308ef21497bb197575800f7e8950ba7d"
+    },
+    {
+     "name": "OV_CODE",
+     "lines": "1752-1752",
+     "in": true,
+     "sha256": "0095f29df3ed0022c19a6ad325b479b0a97cf87350724476a8a2d86086a9b198"
+    },
+    {
+     "name": "OV_NAME",
+     "lines": "1753-1753",
+     "in": true,
+     "sha256": "436e5615b5a915986345bc1be5e459ea6af802628ef0e4b39ebe016c290d6e67"
+    },
+    {
+     "name": "Sim",
+     "lines": "1755-1755",
+     "in": true,
+     "sha256": "c9745392051726dd9e9542241c28d726d5728a3cef9eb386d4a250163a2a2593"
+    },
+    {
+     "name": "stateSkeleton",
+     "lines": "1758-1762",
+     "in": true,
+     "sha256": "8a2fddfe59414cdbf8c7e286cc71a2d3ef93d0f4580980db0600a5f670c9f487"
+    },
+    {
+     "name": "historySkeleton",
+     "lines": "1763-1767",
+     "in": true,
+     "sha256": "3e0ad1c5700b692ef3045671b0691aa725332d603f34934617640397fe94ba91"
+    },
+    {
+     "name": "createSim",
+     "lines": "1769-1925",
+     "in": true,
+     "sha256": "19bf0b1f968e0892e2655e64bb33cd718dd1951b686b0a69eb4914e6adcd67b4"
+    },
+    {
+     "name": "Sim.prototype._views",
+     "lines": "1928-1934",
+     "in": true,
+     "sha256": "41c4be9daabb2109acd2f53818d302eca425d649f1d4212944dc20b655c5f6d0"
+    },
+    {
+     "name": "Sim.prototype._allocScratch",
+     "lines": "1936-1985",
+     "in": true,
+     "sha256": "98eabb1c7eba59f738581f39750d35d6e71f440097db70c8f0b18454e57ddfde"
+    },
+    {
+     "name": "SC_CI",
+     "lines": "1990-1991",
+     "in": true,
+     "sha256": "b445359ad490f7190fecd3daa23851af81d62ad3df32486861f9b6fff2ae5631"
+    },
+    {
+     "name": "turnProbs",
+     "lines": "1997-2012",
+     "in": true,
+     "sha256": "38ed6c211641d659386eae0590a9b007d2b52030df6785e1818bd9854b279351"
+    },
+    {
+     "name": "airData",
+     "lines": "2018-2039",
+     "in": true,
+     "sha256": "ffce3fba414392f80e4cc9299218fe5b299358c489b9547010d00ba451ff4dbc"
+    },
+    {
+     "name": "flightTurn",
+     "lines": "2042-2046",
+     "in": false,
+     "out": "exported for tests and the page; no engine call",
+     "sha256": "12987f986c7f4f5300543ea7832a1d9aaedb3b3667559243eaf60e0d66b2fdc7"
+    },
+    {
+     "name": "Sim.prototype._emit",
+     "lines": "2048-2052",
+     "in": false,
+     "out": "events only (this.events and the dispatch ring); no row reads them",
+     "sha256": "a5072ac738bca0c66136b5491a1fe6bdf4aefd830e0f017c863780a1a94769be"
+    },
+    {
+     "name": "Sim.prototype._name",
+     "lines": "2054-2054",
+     "in": false,
+     "out": "text",
+     "sha256": "7a0a1848a3b5390aa9a91c49897805e0fcb56d774c286eba09790c3a24b3f1da"
+    },
+    {
+     "name": "Sim.prototype._idx",
+     "lines": "2055-2060",
+     "in": true,
+     "sha256": "2167fd79f22cc0e09fa66aec48e9459cc151093f45459337676b69a7e8c9960b"
+    },
+    {
+     "name": "Sim.prototype._announce",
+     "lines": "2069-2117",
+     "in": false,
+     "out": "announcements: response side (every call is behind respOn or DETECTED, which needs responses)",
+     "sha256": "3c2ad29bcf57d25d2daeae706ed55f506ee97937087f3157d6b3e2252ffced6e"
+    },
+    {
+     "name": "Sim.prototype._startAnnouncement",
+     "lines": "2122-2132",
+     "in": false,
+     "out": "announcements: response side (DETECTED or a CLEARED country detected before; both need responses)",
+     "sha256": "df4e834ee844a52192eb83867a0ba41fcf9d8d124ec4d99efe0513e7b67f93ef"
+    },
+    {
+     "name": "Sim.prototype._denying",
+     "lines": "2134-2136",
+     "in": true,
+     "sha256": "cf1817becf58967dbee0fb5e73c049b7b8c468aa6b04040cd7958627061ad7b8"
+    },
+    {
+     "name": "Sim.prototype._airSource",
+     "lines": "2139-2144",
+     "in": false,
+     "out": "imported-case checks: response side",
+     "sha256": "8feb2a55d3350726e57e128d82419a16ac70ef3e6d1f0c7e63ab73ab2742b05d"
+    },
+    {
+     "name": "climRows",
+     "lines": "2150-2174",
+     "in": true,
+     "sha256": "6a5f0a18020d3de771d1ff19413c16072f70978ffde9c2dcbb01e13d60e60e5b"
+    },
+    {
+     "name": "Sim.prototype._startDoy",
+     "lines": "2176-2176",
+     "in": true,
+     "sha256": "c87392cfdf934d7fde1a457c56d17ff31db3a5410a8aca677fa4e7f1404fb7ef"
+    },
+    {
+     "name": "Sim.prototype._tempAt",
+     "lines": "2177-2177",
+     "in": false,
+     "out": "UI",
+     "sha256": "b566c0bdceaa04395840516336dd63ccfaea30ab5b79ceb9f036c817e9aa06e2"
+    },
+    {
+     "name": "Sim.prototype._readiness",
+     "lines": "2178-2182",
+     "in": false,
+     "out": "UI (explain)",
+     "sha256": "1e03e23af968e7373640735e89157c96a3126976366ac2ca45e5f0167db8a1a0"
+    },
+    {
+     "name": "ramp",
+     "lines": "2183-2183",
+     "in": false,
+     "out": "response side (orders and guidance)",
+     "sha256": "9444ba20c798472d4b8a1810580b9d0483a4320bd01a3dad76e32d2e899f1c49"
+    },
+    {
+     "name": "RAMP",
+     "lines": "2186-2186",
+     "in": false,
+     "out": "rampAt's table",
+     "sha256": "40eccbf718a0cddb32d293d693727958609d5688c4561649dd5a0a58fa76aa20"
+    },
+    {
+     "name": "rampAt",
+     "lines": "2187-2197",
+     "in": false,
+     "out": "response side: every call is behind P.responses, respOn or LOCKDOWN (which needs responses)",
+     "sha256": "6c8dac4a1e94412697f9a5a44dfce414133b4de351ba129079528210ebfd90be"
+    },
+    {
+     "name": "Sim.prototype.monthOf",
+     "lines": "2199-2203",
+     "in": false,
+     "out": "UI",
+     "sha256": "94b981ac043a5efa1e1360274b0dbdead1f338aeda5f2c877c0764df1a882aa8"
+    },
+    {
+     "name": "Sim.prototype._regionOf",
+     "lines": "2209-2228",
+     "in": true,
+     "sha256": "9893e4612c0c8c9f668011beff3fab5383e3e073b97c153a342b9a8b0b9aa961"
+    },
+    {
+     "name": "Sim.prototype.seedOutbreak",
+     "lines": "2230-2270",
+     "in": true,
+     "sha256": "7e75b14ca69764e7d0114c6292c7b965559d24cfd3a7ad9657a00af0c698e9b1"
+    },
+    {
+     "name": "Sim.prototype._sumCountry",
+     "lines": "2274-2285",
+     "in": true,
+     "sha256": "bdac2c7d8ffa9ff6b5774d195220bd18b4ce8b8f56a343edb3949f2204ffd7a3"
+    },
+    {
+     "name": "Sim.prototype.step",
+     "lines": "2287-2293",
+     "in": true,
+     "sha256": "7f8d2a24e97661bc8fc17150ef8c2960dbe47a8a999f8d95e3ef6b0c644b90e8"
+    },
+    {
+     "name": "Sim.prototype.runTo",
+     "lines": "2294-2297",
+     "in": false,
+     "out": "runHeadless and the page",
+     "sha256": "f0711cfc127a3768ee04de1e28421f44e75eb4220dd44ff6fc28ae8d5b3668cd"
+    },
+    {
+     "name": "Sim.prototype._pool",
+     "lines": "2306-2411",
+     "in": true,
+     "sha256": "c5dbf92c8bc870b0cdfb52c8caa8a396715a1974384687e076a85026f8dfbf11"
+    },
+    {
+     "name": "MODES",
+     "lines": "2419-2419",
+     "in": true,
+     "sha256": "0fad56e11eaac1ae41a01a046a26820d107e2c933be83414ca29624287c3f813"
+    },
+    {
+     "name": "BLEND",
+     "lines": "2420-2420",
+     "in": true,
+     "sha256": "a656733f91001a9e2a9a9fceac13a26b16da7d83307a9b0d78abd9782143096a"
+    },
+    {
+     "name": "govDownOf",
+     "lines": "2422-2422",
+     "in": true,
+     "sha256": "fbc2d7fce3883f8012fd7063b241a8905a57784b624c92f698cb0418f1e68f8b"
+    },
+    {
+     "name": "Sim.prototype._stepOne",
+     "lines": "2424-2475",
+     "in": true,
+     "sha256": "98f450bf630b799451b69e400a02b9ffba5b092d4fe623d66dfe8b4e7fa07e0a"
+    },
+    {
+     "name": "stepClimate",
+     "lines": "2479-2497",
+     "in": true,
+     "sha256": "38a4a3d88791ae5ad1280abf6ee6e7abd4a4d79501d707b918be6090efa4801a"
+    },
+    {
+     "name": "stepBehaviour",
+     "lines": "2501-2513",
+     "in": true,
+     "sha256": "d9a034dd9c282663c752368d9d460ee38978f65daa27f67df523610a184fc55c"
+    },
+    {
+     "name": "stepPolicy",
+     "lines": "2516-2652",
+     "in": true,
+     "sha256": "de284a9765ea21c6b984836fb1029d32374c97743bc203e77cdfaab480d817ab"
+    },
+    {
+     "name": "stepLocal",
+     "lines": "2658-2758",
+     "in": true,
+     "sha256": "6e9324de988cbac71c3a4e5608d8b4690af3b225de240d4d64d6e19808d8f70a"
+    },
+    {
+     "name": "makeRec",
+     "lines": "2768-2782",
+     "in": true,
+     "sha256": "4daf571d4fbe6ccfe40fe4da163566939e9816dfac0f7cb2290fba44b928f326"
+    },
+    {
+     "name": "heapWorse",
+     "lines": "2784-2784",
+     "in": true,
+     "sha256": "05a4c7857b0ae9852900fde2f6b1b0fd76cdeac8ae519e47c1c6e0e085fcf7d9"
+    },
+    {
+     "name": "heapSiftDown",
+     "lines": "2785-2794",
+     "in": true,
+     "sha256": "8536ba1d802f059c4df0d306cd102a00a0195006000d18ef55849ed41d8490b9"
+    },
+    {
+     "name": "recordMove",
+     "lines": "2796-2820",
+     "in": true,
+     "sha256": "619a87141ab8191df99d518626297d5dcab1639c414843129d8f2e14515f3bf7"
+    },
+    {
+     "name": "noticeFlight",
+     "lines": "2822-2826",
+     "in": true,
+     "sha256": "077f3fded1cac2620336a2840fb1d5b4745a274c891370ec750eebfb004d82be"
+    },
+    {
+     "name": "deliver",
+     "lines": "2829-2835",
+     "in": true,
+     "sha256": "c209e551019188ec5791dcdfcd0b822f25b21478ba2deb87e11e36ca973aab2a"
+    },
+    {
+     "name": "eff3",
+     "lines": "2838-2843",
+     "in": true,
+     "sha256": "98086fe6ee510d29694d887cae50e14c8284c6ac8805698b686ccf0c7f77e611"
+    },
+    {
+     "name": "availOf",
+     "lines": "2845-2853",
+     "in": true,
+     "sha256": "94d7ddabd6294e22631c38836b80ffde2ffec2bd13215936773491e425c20476"
+    },
+    {
+     "name": "takeInt",
+     "lines": "2855-2881",
+     "in": true,
+     "sha256": "40cf704f57961fe88fdab91b03bff56e8afd50a6a340ec760c329788cbc71d12"
+    },
+    {
+     "name": "topGive",
+     "lines": "2883-2887",
+     "in": true,
+     "sha256": "3f750eeeb6f5f08e0409ec63bdbf61c2a9966b81bc4b063ae2fa9e99fd19c632"
+    },
+    {
+     "name": "takeCont",
+     "lines": "2890-2899",
+     "in": true,
+     "sha256": "78becd9c0655ee22fbaa599b3e72a480f94331c226afb12214cfb1c21a4919d3"
+    },
+    {
+     "name": "topW",
+     "lines": "2901-2909",
+     "in": true,
+     "sha256": "92de1ef5ba5cb84a08724ff17f492185f24644b027abbb175410562b499223fb"
+    },
+    {
+     "name": "pickR",
+     "lines": "2911-2922",
+     "in": true,
+     "sha256": "bba6faec24379ca3ddb4cb1076359c812b54b6422ab33e6473fd26bf1ac9719e"
+    },
+    {
+     "name": "giveCont",
+     "lines": "2924-2932",
+     "in": true,
+     "sha256": "20ccb6fd9f70bf1ffdb68e6fee9c8fd72df8b14e17b50e893ad944f3af790895"
+    },
+    {
+     "name": "splitK",
+     "lines": "2934-2944",
+     "in": true,
+     "sha256": "e072972d3e7d31e32e211a2d3059d8dc8e2b82ab251158354ea2503bf2956bb4"
+    },
+    {
+     "name": "stepTravel",
+     "lines": "2946-3011",
+     "in": true,
+     "sha256": "812804006627302aea957b862e427c096317edc0473498e53d7245f75fabb3a3"
+    },
+    {
+     "name": "stepDomestic",
+     "lines": "3015-3147",
+     "in": true,
+     "sha256": "333afcaa6770cba64c7667004c33055ffbdbe0e96ce8e586fc74fbfb83ca7bf3"
+    },
+    {
+     "name": "stepIntl",
+     "lines": "3152-3165",
+     "in": true,
+     "sha256": "ae5b916128f48e7eb58e69fd761df532a94b580b922a3050e5702fa17db4f13e"
+    },
+    {
+     "name": "intlAir",
+     "lines": "3177-3236",
+     "in": true,
+     "sha256": "b15c8248b4d1fc26ec6936de6944f67af60a92450735e9aa7091eb41e4e9059a"
+    },
+    {
+     "name": "discreteAirZero",
+     "lines": "3254-3280",
+     "in": true,
+     "sha256": "24cc1014c0ef47fc1a8ff4eeed44b0b49435cbfc2a85f775a8a4cc62df7cb272"
+    },
+    {
+     "name": "airLoopPool",
+     "lines": "3284-3349",
+     "in": true,
+     "sha256": "773bcc791c97a79b484691ffe68bd3f6280db1ef7d2d79d536a2a38fe111bc75"
+    },
+    {
+     "name": "airLoopSplit",
+     "lines": "3354-3456",
+     "in": true,
+     "sha256": "b08df2f714b022a32beebb02b059e4408f7cef6ee327e5746e32dd7b88ee86d4"
+    },
+    {
+     "name": "airDraws",
+     "lines": "3459-3564",
+     "in": true,
+     "sha256": "faa4443e0e25aea3fec154a6b455f49013d52ee0fff13902ae341e6385b3d931"
+    },
+    {
+     "name": "intlLand",
+     "lines": "3571-3630",
+     "in": true,
+     "sha256": "d7428c7ebe8dd7c72b847c5108c9dca623abd47a37dc2f5935b202e5d7f738fe"
+    },
+    {
+     "name": "intlSea",
+     "lines": "3637-3683",
+     "in": true,
+     "sha256": "6ef48aa36b936b72521ef7b322c25a6038eda45fd8b8da519d14821e2bfb7fe2"
+    },
+    {
+     "name": "stepApply",
+     "lines": "3689-3744",
+     "in": true,
+     "sha256": "b6e4e286278a640f91d7688ad50135613923c2466a15452a34d3dbbf73fa0b7d"
+    },
+    {
+     "name": "stepSweep",
+     "lines": "3747-3923",
+     "in": true,
+     "sha256": "ad84b6554a62e095997c898817e875a119ff41e91fa8c5383357159a23cf107f"
+    },
+    {
+     "name": "byCount",
+     "lines": "3926-3926",
+     "in": false,
+     "out": "the flights list only",
+     "sha256": "307dfb4051da0d43419681c38d2bfceb8f96e7c40d3077126347af05984d3e85"
+    },
+    {
+     "name": "stepFlightList",
+     "lines": "3927-3950",
+     "in": false,
+     "out": "the flights list only (records, no draws)",
+     "sha256": "e8d7a7add7be7bf505ce9b34a0dac08ec564e8e30bab2c0aae8598c552a2dacb"
+    },
+    {
+     "name": "REPORT",
+     "lines": "3960-3961",
+     "in": false,
+     "out": "the governments' own counts (kOn, responses on)",
+     "sha256": "82d1f642f849ad8aba334ec6df7e26b954ca7867c1b9f3d4551cb4e04097ace4"
+    },
+    {
+     "name": "TWO32",
+     "lines": "3962-3962",
+     "in": false,
+     "out": "_knowStep only",
+     "sha256": "9c38f148714b36a8083a13060ebf2c6a35c3c0dcfc0eb0da84381f1d40c4419d"
+    },
+    {
+     "name": "Sim.prototype._knowStep",
+     "lines": "3972-4016",
+     "in": false,
+     "out": "the governments' own counts: its body needs kOn, which needs responses (createSim :1896, in the set)",
+     "sha256": "296c7cd7a4578d60d1cf91f92f62a2a313927ff4c2b66377223b068dd1b84ba2"
+    },
+    {
+     "name": "Sim.prototype._regionSweep",
+     "lines": "4023-4093",
+     "in": true,
+     "sha256": "bb6ec7ec44819950d9ecb8bee8cb8ed96b55f6d6e331219548a1e3a260ea03ff"
+    },
+    {
+     "name": "Sim.prototype._writeRow",
+     "lines": "4096-4149",
+     "in": true,
+     "sha256": "ed1bdd3234f1595f7ea581860105747cbae6d044e83dd4266f400826422ecbdd"
+    },
+    {
+     "name": "Sim.prototype._finish",
+     "lines": "4151-4202",
+     "in": true,
+     "sha256": "8e78d20530322bf430cae4f64ae125243b996bba6b940730fa10da6dbc12c40c"
+    },
+    {
+     "name": "Sim.prototype._lastStand",
+     "lines": "4206-4223",
+     "in": true,
+     "sha256": "70ce4412d5abc29e6a186ae918fc1e1cee7dea3af7b238714287dbac727dac69"
+    },
+    {
+     "name": "Sim.prototype.regionView",
+     "lines": "4227-4233",
+     "in": false,
+     "out": "views",
+     "sha256": "ea5f8107c1080f79a30328eb00f61c3cc26f8c1400c450b1e25b6341f0e0e67a"
+    },
+    {
+     "name": "Sim.prototype.regionHistory",
+     "lines": "4234-4242",
+     "in": false,
+     "out": "views",
+     "sha256": "b1652029a8c34c35d0af5091242dc7bbe377ec64c485780842f1b5312c780e3f"
+    },
+    {
+     "name": "Sim.prototype.dayView",
+     "lines": "4244-4251",
+     "in": false,
+     "out": "views",
+     "sha256": "e1a40589c16410909f208bae0005d195fe0104c2d51554f5675e9f27b8ce2244"
+    },
+    {
+     "name": "Sim.prototype.countryHistory",
+     "lines": "4253-4266",
+     "in": false,
+     "out": "views",
+     "sha256": "69496336c54b5c652008653b270ee9334419c6e36bf4aa522b049edae08a4a07"
+    },
+    {
+     "name": "Sim.prototype.flightsSince",
+     "lines": "4268-4273",
+     "in": false,
+     "out": "views",
+     "sha256": "03707556b415156901bd45f9dafa5e8ccd87316e71aa1a0cbe9233d6cb3ddaf4"
+    },
+    {
+     "name": "Sim.prototype.setParams",
+     "lines": "4275-4307",
+     "in": false,
+     "out": "the page's levers",
+     "sha256": "72ccabb4bd78c343484a0537920584feb6b0f9edc297f2129790b584dbb9240c"
+    },
+    {
+     "name": "Sim.prototype._cancelPendingClosures",
+     "lines": "4312-4318",
+     "in": false,
+     "out": "setParams",
+     "sha256": "65d7fe5e6d5d765c56008b2d6d93ad3d01ecd92fecdf33b112a956f8c85748ba"
+    },
+    {
+     "name": "Sim.prototype.setOverride",
+     "lines": "4320-4346",
+     "in": false,
+     "out": "the page's overrides",
+     "sha256": "1aa9d50019b3019d2c8d44cf5d06bcef3bb8922fca977e87989b7c34c729f776"
+    },
+    {
+     "name": "Sim.prototype.explain",
+     "lines": "4348-4467",
+     "in": false,
+     "out": "the page's explanation",
+     "sha256": "caa9792c7dda152ace769f811bb32ed7eaaccd73aa8f64c9131a122d8049adae"
+    },
+    {
+     "name": "Sim.prototype.massError",
+     "lines": "4470-4485",
+     "in": false,
+     "out": "tests",
+     "sha256": "4cc95081e77ff694a4048bac8095239be337d8493356d4bd28b7aed226006930"
+    },
+    {
+     "name": "Sim.prototype.regionError",
+     "lines": "4489-4504",
+     "in": false,
+     "out": "tests",
+     "sha256": "a56d08ae5480cc690c40fd11d92c3516cc6d5e85eade43e25677a320eb179c76"
+    },
+    {
+     "name": "Sim.prototype.clone",
+     "lines": "4506-4535",
+     "in": false,
+     "out": "tests and the page",
+     "sha256": "9e56dbb4e2a105ccf67be0878dd5f66dda493a619742eb5dc88d1ddb502bad64"
+    },
+    {
+     "name": "Object.defineProperty(…) statement",
+     "lines": "4546-4546",
+     "in": true,
+     "sha256": "50e63fc79b39533dc7249c1010546def1d84f53dcc4d01b3c2ceb298c8ae87b8"
+    },
+    {
+     "name": "PG_DISEASE_KEYS",
+     "lines": "4548-4548",
+     "in": true,
+     "sha256": "a67edd3dfbe27689ab74300dc966cd39945d9a5c101580fc3aed684b83a726a2"
+    },
+    {
+     "name": "PG_ORDER_LABELS",
+     "lines": "4549-4549",
+     "in": true,
+     "sha256": "77abf96896c38db86cbc952afe5ec6d58fa11b0d9520802071bad508aee1ae8a"
+    },
+    {
+     "name": "PG_LOCK_CODE",
+     "lines": "4550-4550",
+     "in": true,
+     "sha256": "5f30d9b66b5941e04a34f308af5041d6f8ddece78143298fa570fc27aa4224db"
+    },
+    {
+     "name": "PG_META",
+     "lines": "4551-4585",
+     "in": true,
+     "sha256": "e39c0acf71dd6fd6615891118fe85810c8799779876158b40b9533b3e2fdef62"
+    },
+    {
+     "name": "PG_META_BY_KEY",
+     "lines": "4586-4586",
+     "in": true,
+     "sha256": "c882b174b37bb30e77439a3a47b76e65dc53e111b47e395535f0d60cc4351f51"
+    },
+    {
+     "name": "PG_META.forEach(…) statement",
+     "lines": "4587-4587",
+     "in": true,
+     "sha256": "9e409fa53d9b122f00ae6e6eb338b54214b5cc0b611bb33ea217ec165b72bbcc"
+    },
+    {
+     "name": "pgPreset",
+     "lines": "4589-4593",
+     "in": true,
+     "sha256": "3221b587b1c1dbf06bf94f8a0d0e9afddc9922a47ba5585c42fbeb03501bee18"
+    },
+    {
+     "name": "PG_MOD",
+     "lines": "4594-4594",
+     "in": true,
+     "sha256": "c29a2fa2f4da7601fe4091defc9d5cfa6f903a84f55f76a0d3b698154a6e46d2"
+    },
+    {
+     "name": "PG_PRESETS",
+     "lines": "4595-4617",
+     "in": true,
+     "sha256": "016efb1f70a764f01f440bd19c035fff60003a40d7b6d79112f594e8bcf8cc9c"
+    },
+    {
+     "name": "PG_PRESET_ORDER",
+     "lines": "4618-4618",
+     "in": true,
+     "sha256": "377e88293716c8ed001ee7cbaf6ad9df0095f1cabde3eb7751e6301d35891666"
+    },
+    {
+     "name": "PGK",
+     "lines": "4623-4633",
+     "in": true,
+     "sha256": "54b81239c98a7ef945597e93cfb2287cde38af29f78e6aa755feb87c2fd4fb5c"
+    },
+    {
+     "name": "pgPsi",
+     "lines": "4635-4639",
+     "in": true,
+     "sha256": "6ee6bd90170a4b93b9001fe4e41fd80497612a2bd45cbb52efd3f52c860c0944"
+    },
+    {
+     "name": "pgDerive",
+     "lines": "4641-4648",
+     "in": true,
+     "sha256": "f321f5f0e8838fe3c67e719a5d8aeab0d7590b7336f5cf57acd04faf51c16955"
+    },
+    {
+     "name": "pgNum",
+     "lines": "4649-4649",
+     "in": true,
+     "sha256": "31a6d97f2250214e9cd4a34d5103f3b30ac3181d64328dc4a60bee3dd129f27a"
+    },
+    {
+     "name": "pgCheck",
+     "lines": "4653-4666",
+     "in": true,
+     "sha256": "6d32e9fc630dd0add66b217f08d63853680d5594967290506768d89124e2d626"
+    },
+    {
+     "name": "pgClamp",
+     "lines": "4669-4688",
+     "in": true,
+     "sha256": "8d8c17074196b3b05c8c57ffe72bd4f289a8c692db94fd96a5ae2d4272efbe12"
+    },
+    {
+     "name": "pgPresetOf",
+     "lines": "4689-4692",
+     "in": true,
+     "sha256": "eb41a7a4dc98d8126f9bbb301ba1b341d641db44b1dbd642fe2cc02af1f8b4ca"
+    },
+    {
+     "name": "pgOrdersFor",
+     "lines": "4694-4701",
+     "in": false,
+     "out": "the secondary rows' orders level (responses on)",
+     "sha256": "61f4f7ce8f5057fd6c3b69980141840bc40c77667988c57cfb7ecf59604fffde"
+    },
+    {
+     "name": "pgEncode",
+     "lines": "4705-4719",
+     "in": false,
+     "out": "scenario codes",
+     "sha256": "03b5d7faa4525663a3dfc7892295c7da88b7bcd7a9d5cac7216b0ec23956233b"
+    },
+    {
+     "name": "pgDecode",
+     "lines": "4720-4741",
+     "in": false,
+     "out": "scenario codes",
+     "sha256": "f77690b5455f5af4be0e9b8afefda5231e44c744f13ea451bc7406d3516fb5fc"
+    },
+    {
+     "name": "pgAlloc",
+     "lines": "4748-4757",
+     "in": true,
+     "sha256": "53e825127c5cc3c65547bd83f836f9eef82a6ff1abe6ba084b32cb5b1a27d5cd"
+    },
+    {
+     "name": "pgAtRisk",
+     "lines": "4759-4771",
+     "in": true,
+     "sha256": "326e0bd9a4f3b8eb0cbd30c2a99ea52d5e07a5de9354b8d04adac3938fa43131"
+    },
+    {
+     "name": "pgTurn",
+     "lines": "4773-4776",
+     "in": true,
+     "sha256": "0510c0c744f04ad4fbdc481e62166ee14648461a708b41a4566bf84b0045a749"
+    },
+    {
+     "name": "pgAir",
+     "lines": "4777-4788",
+     "in": true,
+     "sha256": "977145eb5394f1ba2890d3c4e313e36d4e6cad669621a456c7d79dfb0cfaff09"
+    },
+    {
+     "name": "pgRegionTurn",
+     "lines": "4789-4793",
+     "in": true,
+     "sha256": "a777369551436a8114dae16a1e7104ce8f688055eddbcd74118e1cf2e20a4c23"
+    },
+    {
+     "name": "pgSumCountry",
+     "lines": "4794-4799",
+     "in": true,
+     "sha256": "6fbdbdd11c2011a7fa840bae4fbd92b0e6d8ab227258f7fcbce65d6284c6e3f3"
+    },
+    {
+     "name": "pgRegionError",
+     "lines": "4800-4810",
+     "in": false,
+     "out": "tests",
+     "sha256": "1c30b38e016d4bf2e93cf3aea361a744401a7d0d44e178eb903a0103d1ed009c"
+    },
+    {
+     "name": "PR_RESP",
+     "lines": "4816-4816",
+     "in": true,
+     "sha256": "716a1a4d7d1015e5d0d5a7a09d0d6f5fde11347ee47c7077784327eca082550f"
+    },
+    {
+     "name": "pgRates",
+     "lines": "4817-4830",
+     "in": true,
+     "sha256": "eb01f3bd7a958793265ded7bbbc006345071fc1c3ce4fc2651dd4ff2fd00ed89"
+    },
+    {
+     "name": "stepLocalP",
+     "lines": "4835-4865",
+     "in": true,
+     "sha256": "fd50335d75726f73deae0a325eac63f381eb72b22465c9ac42cc1e0828800a88"
+    },
+    {
+     "name": "poolP",
+     "lines": "4871-4913",
+     "in": true,
+     "sha256": "ea9614e931137b8d88de33dbd725395ab1c64f1df740abdb722ab3fd75f14016"
+    },
+    {
+     "name": "pgCount",
+     "lines": "4916-4916",
+     "in": false,
+     "out": "orders (responses on)",
+     "sha256": "767bda8cea27b0a77b7a8b6deebaac95abceeefc5a31165893834fd9e5a58071"
+    },
+    {
+     "name": "pgWantsOrder",
+     "lines": "4918-4921",
+     "in": false,
+     "out": "orders (responses on)",
+     "sha256": "d9983fb779adcdd7935be012619083cb486669250d2b11329cea0d60ee7b544b"
+    },
+    {
+     "name": "pgLift",
+     "lines": "4924-4936",
+     "in": false,
+     "out": "orders (responses on)",
+     "sha256": "c1f8b0195356e38ddf6d46d01c9aba0d88fb57a9cc5a6f66835b5e201e7e598f"
+    },
+    {
+     "name": "pgSetParams",
+     "lines": "4939-4961",
+     "in": false,
+     "out": "the page's levers",
+     "sha256": "b13eedc56851afaee239b5e83bc63c924c1e1960cc8421e38496d5ce42e79c62"
+    },
+    {
+     "name": "PG_OV_WORDS",
+     "lines": "4964-4966",
+     "in": false,
+     "out": "overrides' words",
+     "sha256": "2016429ac8aec15832384e2e6672e52200d1c81173d27c55600fd35df4230ff3"
+    },
+    {
+     "name": "pgSetOverride",
+     "lines": "4967-4989",
+     "in": false,
+     "out": "the page's overrides",
+     "sha256": "c9d0d476c8f005338f06a52f522d6bd40c7a48a6b3b87d2133226d9589fc3795"
+    },
+    {
+     "name": "explainP",
+     "lines": "4993-5031",
+     "in": false,
+     "out": "the page's explanation",
+     "sha256": "1821d11b957182f74c30996195da2479068b42d9ee04f4bd1bf13197cd1bf160"
+    },
+    {
+     "name": "pgWriteRow",
+     "lines": "5035-5043",
+     "in": true,
+     "sha256": "672b192f8cf131f3faf0868218479bd5b1ad3ce593e01a545c617b14f02963ad"
+    },
+    {
+     "name": "pgSummary",
+     "lines": "5044-5049",
+     "in": true,
+     "sha256": "bba5a8fb01a8e58d393cddfc49312d26df46f7658cc33e66c5f1e55b15a4ea93"
+    },
+    {
+     "name": "pgOutcomeText",
+     "lines": "5050-5053",
+     "in": false,
+     "out": "text: the outcome event's words (the outcome itself is set by _finish, in the set)",
+     "sha256": "2414431bb8cc21618a4d2c8030277387ed4223fb4bffbf230154e8eab78fdfd3"
+    },
+    {
+     "name": "Sim.prototype.pathogenView",
+     "lines": "5055-5059",
+     "in": false,
+     "out": "views",
+     "sha256": "87bdf8685857428911da561071f7585a3e6393af753217dcc6a17f8f36a2083f"
+    },
+    {
+     "name": "Sim.prototype.pathogenSeries",
+     "lines": "5060-5064",
+     "in": false,
+     "out": "views",
+     "sha256": "3698c64e6bd4c0ebec27ea195ae051d8fd7af38236fd281835cd98793f4925bb"
+    },
+    {
+     "name": "PATHOGEN",
+     "lines": "5066-5069",
+     "in": true,
+     "sha256": "9a3fc57adbe2d44c661375f1c9a2a7ccc60c67208f0bf29a176586f44f0ecff1"
+    },
+    {
+     "name": "runHeadless",
+     "lines": "5073-5088",
+     "in": false,
+     "out": "the page and tests",
+     "sha256": "a0acd40152f9c135800bf1695a42414a3677b4158e6a497a393829957ef9c843"
+    },
+    {
+     "name": "fnv1a32",
+     "lines": "5092-5096",
+     "in": false,
+     "out": "scenario codes",
+     "sha256": "d6b2f153b1f608ab9d07072e23ab966c99edd0b2e897e15e45b939145d9635ae"
+    },
+    {
+     "name": "regionCheck",
+     "lines": "5097-5097",
+     "in": false,
+     "out": "scenario codes",
+     "sha256": "9186d34f0dedc9176c284d1090f9675dd600936aded226a79c011cfd669716a1"
+    },
+    {
+     "name": "defaultRegionIndex",
+     "lines": "5100-5100",
+     "in": true,
+     "sha256": "1496536fc02e889d0c467a5f931897c477ee60243f3bd6bcbe15794f25ec14d5"
+    },
+    {
+     "name": "encode",
+     "lines": "5105-5124",
+     "in": false,
+     "out": "scenario codes",
+     "sha256": "82191015d91540fc255d7fb6b14362d568f25a1fd292d00c2c50ef2af31c54d5"
+    },
+    {
+     "name": "Z1_META",
+     "lines": "5127-5127",
+     "in": false,
+     "out": "the Z1 scenario-code table, built at load (codes only)",
+     "sha256": "869f54359a7495612bcb33855eefc4f8a6e1d68855aa133fa4b2e87360ac78a7"
+    },
+    {
+     "name": "decode",
+     "lines": "5132-5162",
+     "in": false,
+     "out": "scenario codes",
+     "sha256": "b98e8cd6c0247142db6e8309a3883e39397c5bc42638ace56f14cc467012d844"
+    },
+    {
+     "name": "ZSim",
+     "lines": "5164-5173",
+     "in": true,
+     "sha256": "19e950b59ca8f36921a8331baed29e03ae6a955c891a49b0cbb8923e335db26a"
+    },
+    {
+     "name": "the UMD wrapper (closing)",
+     "lines": "5174-5174",
+     "in": true,
+     "sha256": "32e50682625b65ca17cb01edadb5eacb07aab755ee78a90cb88f9916881b5c2a"
+    }
+   ]
+  }
+ }
+}

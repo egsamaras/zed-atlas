@@ -9,7 +9,7 @@
 //  - The presets and derive(): P11-D1 … D5 (the plan's id P11-D4 names both §9's step check and §4's L0e; both run).
 //    Determinism: P11-C. The observer contract: P11-O. Event texts and types: P11-T1, T2. Kernel checks K1-K9 (plan §5.2)
 //    and mechanisms M1-M10 (§5.3); P11-A pins the awareness rule (J12, in the held-out dependency set of §5.7). Cost:
-//    P11-perf. P11-F waits for the freeze.
+//    P11-perf. P11-F (the freeze, plan §5.8 step 1): the files the measurement depends on equal tools/pathogen-freeze.json.
 //  - Held-out discipline (plan §5.7, H2 and EF-18): world runs use the COVID-like and H1N1-like presets and synthetic
 //    diseases only. The SARS-like and mpox-like presets appear only in D1-D5 and in K6's isolated-pool invariants (travel
 //    off), which assert with assert.ok and value-free labels and print nothing.
@@ -17,7 +17,7 @@
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -296,15 +296,25 @@ async function registerTests(test) {
     }
     return hunks;
   }
+  // The freeze's header record (plan §5.10 step 4 and §10 step 7, added at the freeze; recorded in A35): comment lines
+  // appended at the end of the header comment, before its closing " */", as package 9's record was. They are checked
+  // here as comment lines only, and the diff below runs with v8's header in their place, so the manifest is unchanged.
+  const HEADER_END = " */";
   test("P11-S. the edit manifest (L0d): outside the marked pathogen block, src/sim.js differs from tools/baseline-v8/sim.js by exactly plan §3.14's edits (old and new text frozen in this test)", () => {
     const a = readFileSync(resolve(root, "tools/baseline-v8/sim.js"), "utf8").split("\n");
-    const b0 = readFileSync(resolve(root, "src/sim.js"), "utf8").split("\n");
+    const bH = readFileSync(resolve(root, "src/sim.js"), "utf8").split("\n");
+    const hA = a.indexOf(HEADER_END), hB = bH.indexOf(HEADER_END);
+    assert.ok(hA > 0 && hB >= hA, "the header comment ends with its own line in both files");
+    assert.deepEqual(bH.slice(0, hA), a.slice(0, hA), "v8's header comment, unchanged, then the header record");
+    const record = bH.slice(hA, hB);
+    assert.ok(record.every((l) => /^ \*( |$)/.test(l) && !l.includes("*/")), "the header record: comment lines only");
+    const b0 = a.slice(0, hA).concat(bH.slice(hB));
     const s0 = b0.indexOf(MARK_START), s1 = b0.indexOf(MARK_END);
     assert.ok(s0 > 0 && s1 > s0 && b0.indexOf(MARK_START, s0 + 1) < 0 && b0.indexOf(MARK_END, s1 + 1) < 0 && b0[s1 + 1] === "",
       "one marked pathogen block, followed by an empty line");
     const b = b0.slice(0, s0).concat(b0.slice(s1 + 2));
     const hunks = lineDiff(a, b);
-    console.log(`# P11-S: ${hunks.length} hunks, ${hunks.reduce((t, h) => t + h.old.length, 0)} lines changed, ${hunks.reduce((t, h) => t + h.new.length - h.old.length, 0)} added outside the block (${s1 - s0 + 2} lines in it)`);
+    console.log(`# P11-S: ${hunks.length} hunks, ${hunks.reduce((t, h) => t + h.old.length, 0)} lines changed, ${hunks.reduce((t, h) => t + h.new.length - h.old.length, 0)} added outside the block (${s1 - s0 + 2} lines in it); the header record ${record.length} comment lines`);
     assert.deepEqual(hunks, MANIFEST.map(({ item, ...h }) => h));
     assert.deepEqual([...new Set(MANIFEST.map((h) => h.item))].sort((p, q) => p - q), Array.from({ length: 28 }, (_, k) => k + 1),
       "every row of plan §3.14 has its hunks");
@@ -1270,5 +1280,45 @@ async function registerTests(test) {
     console.log(`# P11-perf: full history ${full.ms.toFixed(1)} ms (day ${full.out.day}), runHeadless ${head.ms.toFixed(1)} ms (best of 3)`);
     assert.ok(full.ms <= 1000, `full ${full.ms} ms`);
     assert.ok(head.ms <= 300, `runHeadless ${head.ms} ms`);
+  });
+
+  // ---------------------------------------------------------------- P11-F: the freeze (plan §5.8 step 1, §10 step 7)
+  // tools/pathogen-freeze.json holds the sha256 of the files the held-out measurement depends on, written at the freeze.
+  // The two held-out references of DATA_FILES are not read here (plan H1): their freeze is D-6d's (tools/heldout-ladder.json,
+  // without their exposure logs), which the measurement wrapper runs beside this test. The wrapper's text lives outside
+  // the repository (its path is in the freeze; A35 records the text): it is checked when ZED_P11_WRAPPER names it (the
+  // wrapper does so for its own file, and then a missing or changed file fails) or when the recorded path exists.
+  test("P11-F. the freeze: src/sim.js, tools/baseline-v9/, src/official.js, the ZDATA, data/pathogens.json, the other DATA_FILES, tools/realism.mjs, tools/heldout-guard.mjs and the measurement wrapper's text equal tools/pathogen-freeze.json", async () => {
+    const { DATA_FILES, HELD_OUT_FILES } = await import(pathToFileURL(resolve(root, "tools/realism.mjs")).href);
+    const { zdataHash } = await import(pathToFileURL(resolve(root, "tools/zdata.mjs")).href);
+    const F = JSON.parse(readFileSync(resolve(root, "tools/pathogen-freeze.json"), "utf8"));
+    const sha = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
+    assert.equal(F.version, 1);
+    assert.deepEqual(F.dataFiles, [...DATA_FILES], "the freeze's DATA_FILES are tools/realism.mjs's");
+    const heldOut = DATA_FILES.filter((f) => Object.values(HELD_OUT_FILES).some((h) => f.endsWith(`/${h}`)));
+    assert.equal(heldOut.length, 2);
+    assert.deepEqual(Object.keys(F.notHashed), heldOut, "the two held-out references, frozen by D-6d and not read here");
+    const want = ["src/sim.js", "tools/baseline-v9/sim.js", "src/official.js", "tools/baseline-v9/zdata.json", "data/pathogens.json",
+      ...DATA_FILES.filter((f) => !heldOut.includes(f) && f !== "data/pathogens.json"), "tools/realism.mjs", "tools/heldout-guard.mjs"];
+    assert.deepEqual(Object.keys(F.files), want);
+    for (const f of want) assert.equal(sha(resolve(root, f)), F.files[f], `${f} changed since the freeze`);
+    assert.equal(F.files["src/sim.js"], F.files["tools/baseline-v9/sim.js"], "src/sim.js is tools/baseline-v9/sim.js");
+    assert.match(F.files["src/official.js"], /^20917397/);
+    assert.match(F.files["data/pathogens.json"], /^7229fbee/);
+    assert.equal(zdataHash(zdata), F.zdata.zdataHash, "the ZDATA changed since the freeze");
+    assert.equal(zdataHash(JSON.parse(readFileSync(resolve(root, "tools/baseline-v9/zdata.json"), "utf8"))), F.zdata.zdataHash);
+    assert.match(F.zdata.zdataHash, /^e125cde4/);
+    assert.match(F.wrapper.sha256, /^[0-9a-f]{64}$/);
+    const wp = process.env.ZED_P11_WRAPPER;
+    let wrapper = "not on this machine (its text is in A35)";
+    if (wp) {
+      assert.ok(existsSync(wp), "ZED_P11_WRAPPER names no file");
+      assert.equal(sha(wp), F.wrapper.sha256, "the measurement wrapper's text changed since the freeze");
+      wrapper = "checked (ZED_P11_WRAPPER)";
+    } else if (existsSync(F.wrapper.path)) {
+      assert.equal(sha(F.wrapper.path), F.wrapper.sha256, "the measurement wrapper's text changed since the freeze");
+      wrapper = "checked";
+    }
+    console.log(`# P11-F: ${want.length} files and the ZDATA equal the freeze; the wrapper's text ${wrapper}; the 2 held-out references are D-6d's, not read here`);
   });
 }

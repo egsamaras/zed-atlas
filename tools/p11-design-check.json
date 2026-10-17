@@ -2,10 +2,10 @@
  "harness": "zed-atlas-p11-design-check",
  "version": 1,
  "plan": "docs/package-11-plan.md §5.4 (the design check) and §5.6 (the report rows that need world runs)",
- "step": "package 11, step 4 (C, §5.10 steps 1 and 3), on E's engine before the freeze: report values; the frozen-engine values of step 7 are authoritative (§5.1)",
- "generatedAt": "2026-10-16T21:05:48.028Z",
+ "step": "package 11, step 7 (the freeze; C, §5.10 step 6: steps 1 and 3 re-run on the final engine): the frozen-engine values, authoritative (§5.1); step 4's file was dbc44e3's",
+ "generatedAt": "2026-10-17T04:53:32.975Z",
  "engine": {
-  "simSha256": "da183c3a67aa768ee88a3c436ca4904abc0b96c90a11c878665176cccb16ad2c",
+  "simSha256": "5bc8155735f9727a0dd14a7fd4ae061885c3dd01afb1384ea8f75eb3874ef2b4",
   "officialSha256": "20917397185cb972b6b24704b5e0fd55e3fe10ba661b07526cc3a089c05faefe",
   "zdataSha256": "e125cde47956b35befbedef5c6ef5687c80eab0775096a0f3f543d4265ce4147",
   "zsimVersion": "5",
@@ -2479,5 +2479,5 @@
    }
   ]
  },
- "seconds": 3.666
+ "seconds": 3.857
 }

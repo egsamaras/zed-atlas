@@ -1,10 +1,10 @@
 // SPEC §2.13 and §3.8 (package 6, fog of war): src/official.js, the official-figures observer ZOfficial (owner O).
 // Tests P6-0 … P6-13 and P6-2b of the package-6 plan (docs/package-6-plan.md, section 9). The world is built once with buildZData.
 //
-// P6-0 pinned the engine for package 6 (src/sim.js byte-identical to tools/baseline-v7/sim.js); package 9 re-points it
-// (docs/package-9-plan.md D5c and §5.3 step 5): src/sim.js is byte-identical to tools/baseline-v8/sim.js, frozen at that
-// package's freeze, and the ZDATA hash is tools/baseline-v8/zdata.json's. It stays as a regression check; a later package
-// that intends to change src/sim.js re-points or retires P6-0, with its own approval, as P5-1's header says.
+// P6-0 pinned the engine for package 6 (src/sim.js byte-identical to tools/baseline-v7/sim.js); package 9 re-pointed it to
+// tools/baseline-v8/ and package 11 at its freeze (docs/package-11-plan.md §4 L0f, §10 step 7): src/sim.js is byte-identical
+// to tools/baseline-v9/sim.js and the ZDATA hash is tools/baseline-v9/zdata.json's. It stays as a regression check; a later
+// package that intends to change src/sim.js re-points or retires P6-0, with its own approval, as P5-1's header says.
 //
 // The invariants of plan section 4.2 are checked by tools/identity.mjs's checkObserver, against a truth record that the test
 // writes at every sample from the simulation's state, independently of the observer (recLive, recFill, recJump), with I9:
@@ -117,11 +117,11 @@ function digest(rootObj, skipKey) {
 }
 
 // ------------------------------------------------------------------ P6-0
-test("P6-0. the engine is package 9's: src/sim.js is byte-identical to tools/baseline-v8/sim.js (8e56f9cd…), the ZDATA hash is tools/baseline-v8/zdata.json's (e125cde4…)", () => {
-  const a = sha("src/sim.js"), b = sha("tools/baseline-v8/sim.js");
-  assert.equal(a, b, "src/sim.js differs from tools/baseline-v8/sim.js");
-  assert.match(a, /^8e56f9cd/);
-  const want = zdataHash(JSON.parse(readFileSync(resolve(root, "tools/baseline-v8/zdata.json"), "utf8")));
+test("P6-0. the engine is package 11's: src/sim.js is byte-identical to tools/baseline-v9/sim.js (5bc81557…), the ZDATA hash is tools/baseline-v9/zdata.json's (e125cde4…)", () => {
+  const a = sha("src/sim.js"), b = sha("tools/baseline-v9/sim.js");
+  assert.equal(a, b, "src/sim.js differs from tools/baseline-v9/sim.js");
+  assert.match(a, /^5bc81557/);
+  const want = zdataHash(JSON.parse(readFileSync(resolve(root, "tools/baseline-v9/zdata.json"), "utf8")));
   assert.equal(zdataHash(zdata), want);
   assert.match(want, /^e125cde4/);
 });

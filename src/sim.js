@@ -437,6 +437,52 @@
  *  seeds 1-500 meet §3.1, 373 the preferences; 184, 319, 359 and 437 tie at -24.3, the lowest seed wins): 12 mapped
  *  countries on 4 continents, all detected; Brazil detects on day 3, announces on day 13 and orders martial law on day
  *  27 on its report of day 23; 101 fallen (89 mapped) by day 120; the world falls on day 108.
+ *
+ * Package 11, "pathogen mode" (docs/package-11-plan.md; SPEC §2.14 and Appendix A35; ZSim.VERSION stays "5",
+ * PATHOGEN.VERSION "1"; v8 is frozen in tools/baseline-v8, this engine in tools/baseline-v9; recorded last so that the
+ * lines cited above keep their numbers). ZSim.PATHOGEN and the marked pathogen block below: an illustrative
+ * infectious-disease model on the same world, travel and governments, chosen by params.model "pathogen". Zombie params
+ * (no `model` key) give v8 exactly (P11-0, P11-0b, P11-S, P11-D4, tools/identity.mjs against v8). No zombie constant,
+ * preset or datum changed.
+ *  Predictions against results (plan §5.2-§5.6; target or prediction | result -> verdict): the frozen-engine values of
+ *  the freeze (step 7, §5.10 step 6), equal to step 4's in every row; every tool under tools/heldout-guard.mjs;
+ *  COVID-19-like, H1N1-like and synthetic diseases only; no SARS-like or mpox-like world run, no held-out row computed.
+ *  L1 (one pool): K1 r ±5% of 0.1279 · 0.2323 | 0.1276 · 0.2321 -> pass; K2 final size ±1 point of 0.8437 · 0.5828 |
+ *  0.8465 · 0.5838 -> pass; K3, K4 ±2% of IFR, IHR | within 0.001% -> pass; K5 ±5% of OD 17.8 · 12 d | 17.80 · 12.00
+ *  -> pass; K6 massError <= 1e-12 | 3.5e-16 (India with regions 4.7e-16, regionError 0) -> pass; K7 at 2·nSub r within
+ *  1%, size 0.5 point | -0.41% · -0.67%, -1.1e-6 · -1.4e-7 -> pass; K8 Iceland integer, mass exact | 64 days, 0 ->
+ *  pass; K9 at-risk attack ±1 point of z(2) 0.7968 | 0.7999 -> pass.
+ *  L3: M1 Fraser's ordering | as worded (tracers unsaturated) it reverses, θ 0.05 Rt 0.766 against θ 0.45 Rt 0.673;
+ *  with tracers saturated it holds, 0.764 < 1.004 -> fails with a correct kernel (§11.2: ISO_DELAY and every constant
+ *  kept, B.1, the guide does not claim it); M2 π 0.6750, cut 0.67/2.90 to 1e-9, cap 0.9 | π 0.675039, as stated ->
+ *  pass; M3 to M10 -> pass (M4: China never orders at any level, Brazil Early 56 · On the count 94 · Late 129; M5 28 ·
+ *  14; M10 deviation 0).
+ *  Design check (§5.4; seeds 1-4, 730 days, responses on): the bug rows pass (observer violations 0, largest massError
+ *  2.1e-15, DC-3 no order). Bands missed, reported, nothing changed (B.1): DC-1 >= 150 countries order, >= 1 lift |
+ *  137 · 14 · 127 · 0 countries, 33 · 2 · 27 · 0 lifts (China never orders: its Rt holds at 0.96-0.99 and the outbreak
+ *  smoulders there); DC-5 attack lower with orders | in seeds 1-3, seed 4 a tie (no spread beyond China); DC-6 world
+ *  attack 10-60% | 13.2%, 0.029%, 9.5%, 0.0003%, and France's Rt/(R0·S/N) before an order 0.531 (tracing saturated) |
+ *  0.387 (qE 0.44). Reported: DC-2 (Late) 140 · 14 · 146 · 0 countries, attack 15.3% · 0.35% · 15.0% · 0.0003%; DC-4
+ *  (H1N1-like, On the count) 124-130 countries, attack 5.5-5.6% (21.8-22.0% at Never, DC-3).
+ *  L4 (§5.5; 40 seeds, responses off): map ρ COVID 0.78-0.81 | 0.797 [0.738-0.838], H1N1 0.69-0.74 | 0.712
+ *  [0.625-0.781] -> as expected (full 0.778, 0.737); deltaZombie holds 0 | COVID -0.001 [-0.022, +0.018] · 0 [-0.018,
+ *  +0.017], H1N1 0 [-0.028, +0.029] · +0.003 [-0.021, +0.026] -> as expected; origin skill COVID -0.02 to +0.04 |
+ *  +0.016 · +0.018, H1N1 +0.08 to +0.20 | +0.146 · +0.118 -> as expected; timing negative | COVID +0.6 · +0.8 d ->
+ *  outside the expectation, H1N1 -53.4 · -54.6 d -> as expected; firstReport (secondary) COVID 0.804 · 0.780, H1N1
+ *  0.762 · 0.777. Pass line (J23): ni, the 90% lower bound >= -0.05 | COVID -0.022 · -0.018, H1N1 -0.028 · -0.021 ->
+ *  PASS; rho70 | COVID 0.797 · 0.778, H1N1 0.712 · 0.737 -> PASS; 4 of 4, near the limit: covid.ni, h1n1.ni,
+ *  h1n1.rho70.
+ *  L5 (§5.6, report only): covidDoubling 5.42 d | 5.43 -> as predicted; covidSubclin 0.386 | 0.386 -> as predicted;
+ *  h1n1Attack 50-58% | 39.6% (39.5-39.8%) -> outside (people's behaviour was left out; 58.4% with the fear hook off);
+ *  covidOnsetToH 4.1 d | 4.107 -> as predicted; h1n1Stages D 0.85 d, qZ <= 0.24 | 0.850, 0.239 -> as predicted (B.1);
+ *  h1n1HospFatality fails | fc 0.494% -> fails, as predicted; rep.covidCases within 1.8-176.7 | 8.4 · 6.0 · 9.2 · 2.9
+ *  -> as predicted; rep.covidDeaths within 1-10 | 4.4 · 2.4 · 5.2 · 1.4 -> as predicted; rep.h1n1Us fails | 2.02-2.08
+ *  infections per reported US case -> fails, as predicted; rep.h1n1Deaths fails | 2.48-2.51 -> fails, as predicted;
+ *  rep.importCheck below one half | p <= 0.24, arrival-weighted 0.14-0.17 -> within.
+ *  Held-out (§5.8, §5.9; computed once at step 8, after this freeze; no value here): pathogen.heldout.sarsMap,
+ *  sarsFull, sarsHK, mpoxMap, mpoxFull and mpoxNGA, each with its deltaZombie, originSkill, timing and firstReport
+ *  rows: each deltaZombie interval holds 0, and mpox-like is the weakest of the six against its zombie row, if any is
+ *  -> measured at step 8; pathogen.rep.sars: fails, the observer under-reporting about 1.5-3× -> measured at step 8.
  */
 (function(root,f){const api=f();if(typeof module==='object'&&module.exports)module.exports=api;else root.ZSim=api;})(typeof self!=='undefined'?self:this,function(){'use strict';
 

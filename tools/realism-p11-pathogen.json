@@ -6,7 +6,7 @@
   "zdata": "tools/zdata.mjs buildZData()",
   "zsimVersion": "5",
   "zdataVersion": 5,
-  "simSha256": "da183c3a67aa768ee88a3c436ca4904abc0b96c90a11c878665176cccb16ad2c",
+  "simSha256": "5bc8155735f9727a0dd14a7fd4ae061885c3dd01afb1384ea8f75eb3874ef2b4",
   "zdataSha256": "e125cde47956b35befbedef5c6ef5687c80eab0775096a0f3f543d4265ce4147",
   "zdataHash": "tools/zdata.mjs zdataHash",
   "countries": 204,
@@ -63,9 +63,9 @@
   }
  ],
  "warnings": [],
- "runtimeMs": 38180,
+ "runtimeMs": 38952,
  "timings": {
-  "pathogen": 38099
+  "pathogen": 38869
  },
  "rows": [
   {
