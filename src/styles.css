@@ -2200,6 +2200,13 @@ body.is-pathogen #ec-title { padding-right: 40px; }
 body.is-pathogen .board-row { grid-template-columns: 1.6em minmax(0, 1fr) 40px 8.6em; }
 body.is-pathogen .board-row svg.minibar { width: 40px; }
 body.is-pathogen .board-row .val { white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+/* On a phone that value column left a name too little room (43 px at 320 px, most names cut short): under 480 px the
+   value takes a line of its own under the name, as wide as the name and the bar, and the rank spans both lines. */
+@media (max-width: 479px) {
+  body.is-pathogen .board-row { grid-template-columns: 1.6em minmax(0, 1fr) 40px; row-gap: 1px; }
+  body.is-pathogen .board-row .rank { grid-row: span 2; }
+  body.is-pathogen .board-row .val { grid-column: 2 / -1; text-align: left; }
+}
 @media (max-width: 360px) { .mode-options, #pg-preset-options { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- 23. Exercise mode (package 10, SPEC §5.10) ----------

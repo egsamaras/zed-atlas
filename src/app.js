@@ -7222,7 +7222,7 @@
       (NR > 0 ? gReg(`, the ${gv('world.splitCount', 'int')} largest split into ${gv('world.nR', 'int')} regions`) : '') + '. The same governments notice, deny, announce, close airports and borders and order people to stay at home, and the same model of official figures publishes what they report.</p>' +
       '<p>A disease is nine settings taken from published estimates. Four presets are modelled on COVID-19 in early 2020, the 2009 H1N1 influenza pandemic, SARS in 2003 and mpox in 2022, and every setting can be changed. The values are illustrative: every run is a scenario for training and tabletop exercises, never a statement about a real outbreak.</p>' +
       '<p>The randomness is seeded: the same seed and settings replay exactly, and a scenario code (beginning P1 or P2) stores both.</p>' +
-      (ZX ? `<p class="g-use">${esc(ZX.USE)} In pathogen mode the disease is an illustrative scenario built from published estimates. To run an exercise, open <strong>New outbreak</strong>, choose <strong>Disease outbreak</strong> and then <strong>Plan an exercise</strong>.</p>` : ''));
+      (ZX ? `<p class="g-use">${esc(ZX.USE)} ${esc(ZX.t('use.disease'))} To run an exercise, open <strong>New outbreak</strong>, choose <strong>Disease outbreak</strong> and then <strong>Plan an exercise</strong>.</p>` : ''));
 
     h += gSec('g-day', 'One day in the simulation', '<ol class="g-steps">' +
       '<li>The calendar moves on. A disease here has no seasons.</li>' +
@@ -7556,6 +7556,9 @@
   // while the planner or a pasted record is open).
   const exAOf = (mode) => (mode === 'pathogen' && ex.Ap ? ex.Ap : ex.Az);
   const exPg = () => !!(ex.A && ex.A.mode === 'pathogen');
+  // The intended-use statement (ZX.USE, package 10's, unchanged) says the virus is fictional; in pathogen mode it is
+  // followed by disease mode's sentence (use.disease), on the planner and briefing card 1 as in the report and records.
+  const exUse = () => (exPg() ? ZX.USE + ' ' + xt('use.disease') : ZX.USE);
   const exMetaOf = (k) => (exPg() && PGM[k]) || META_BY_KEY[k];
   // A record's text decoded by the adapter of its own mode: the zombie adapter, then (refused with `engine`) the pathogen one.
   function exDecode(text) {
@@ -8781,7 +8784,8 @@
     if (p.disclose.strain) who += P(xt('card.strain', { strain: strainName(s.params), blurb: f.strainBlurb(s.params) }));
     if (p.disclose.origin) who += P(xt('card.origin', { country: f.name(s.pz) }));
     if (!p.disclose.strain && !p.disclose.origin) who += P(xt('card.unknown'));
-    return exCard(xt('card.exercise'), `<p class="ex-card-title">${esc(p.title)}</p>${P(ZX.USE, 'ex-use')}<h4>${exT('card.see')}</h4>${P(xt('card.seeText'))}`) +
+    // (the statement says the virus is fictional: in pathogen mode disease mode's sentence follows it, use.disease)
+    return exCard(xt('card.exercise'), `<p class="ex-card-title">${esc(p.title)}</p>${P(exUse(), 'ex-use')}<h4>${exT('card.see')}</h4>${P(xt('card.seeText'))}`) +
       exCard(xt('card.cell'), who) + exCard(xt('card.turn'), P(xt('card.turnText'))) +
       exCard(xt('card.rules'), `<h4>${exT('card.objectives')}</h4>${P(p.objectives || xt('card.noObjectives'), 'ex-pre')}` +
         P(xt('footer.countries')) + P(xt('card.blank')) + P(xt('card.browser'))) +
@@ -8905,7 +8909,7 @@
     const num = (id, v, a, b) => `<input type="number" id="${id}" min="${a}" max="${b}" step="1" value="${esc(String(v))}">`;
     const chk = (id, on, k) => exChk(`type="checkbox" id="${id}"`, on, xt(k));
     const B = exB;
-    return `<p class="ex-use">${esc(ZX.USE)}</p><form id="ex-pl" class="ex-form ex-pl" novalidate>` +
+    return `<p class="ex-use">${esc(exUse())}</p><form id="ex-pl" class="ex-form ex-pl" novalidate>` +
       fs('planner.step.scenario', rad('ex-pl-src', 'setup', P.src === 'setup', 'planner.useSetup') + rad('ex-pl-src', 'code', P.src !== 'setup', 'planner.code') +
         `<input type="text" id="ex-pl-code" aria-label="${exT('planner.code')}" value="${esc(P.code)}" spellcheck="false" autocomplete="off">` +
         `<p id="ex-pl-scen" class="ex-note">${esc(exPlScenText())}</p>`) +

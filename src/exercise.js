@@ -72,6 +72,7 @@ const EN = {
   "phase.halted": "Halted",
   "entry.heading": "Tabletop exercise",
   "entry.help": "For training and exercises, not forecasting.",
+  "use.disease": "In disease mode the disease is illustrative: its values are modelled on published estimates for a real disease, and a run is a scenario, not a forecast of that disease.",
   "entry.plan": "Plan an exercise",
   "entry.open": "Open a plan or record",
   "record.title": "Open a plan or record",
@@ -1348,10 +1349,12 @@ function toError(e) {
   if (e instanceof Refusal) return {code: e.code, key: REFUSAL_KEY[e.code], detail: e.detail};
   return {code: 'schema', key: REFUSAL_KEY.schema, detail: String(e && e.message || e)};
 }
-// A pathogen record's text carries the stamp after the statement (package 11, §6.4); decode reads only the JSON between
-// the header and the CHECK line, so the stamp's line is outside the record.
+// A pathogen record's text follows the statement with disease mode's sentence (use.disease: the statement says the virus
+// is fictional, and a disease's values are modelled on a real one's) and then the stamp (package 11, §6.4); decode reads
+// only the JSON between the header and the CHECK line, so those lines are outside the record.
 function textOf(json, check, mode) {
-  return HEADER + '\n' + USE + '\n' + (mode === 'pathogen' ? STAMP + '\n' : '') + wrapLines(json).join('\n') + '\nCHECK ' + check + '\n';
+  return HEADER + '\n' + USE + '\n' + (mode === 'pathogen' ? t('use.disease', null, 'en', mode) + '\n' + STAMP + '\n' : '') + wrapLines(json).join('\n') +
+    '\nCHECK ' + check + '\n';
 }
 // The ids of the scheduled injects issued in these turns.
 function issuedOf(turns) { const o = new Set(); for (const tn of turns) for (const a of tn.acts) if (a.t === 'inject' && a.id) o.add(a.id); return o; }
@@ -3134,7 +3137,7 @@ function aarBlocks(report, fmt) {
     blocks.push({id: 'next', heading: T('aar.s.next'), lines: nl});
   }
   // 11. footer
-  blocks.push({id: 'footer', heading: null, lines: pg ? [T('footer.countries'), versions, STAMP, USE] : [T('footer.countries'), versions, USE]});
+  blocks.push({id: 'footer', heading: null, lines: pg ? [T('footer.countries'), versions, STAMP, USE, T('use.disease')] : [T('footer.countries'), versions, USE]});
   return blocks;
   function outText(kind, o, key) {
     if (kind === 'coverup') return o.branch === 'announced' ? T('inj.coverup.announced', {Country: N(key)}) : o.branch === 'neutral' ? T('tn.notCovering', {Country: N(key)}) : T('tn.ok');
@@ -3145,10 +3148,11 @@ function aarBlocks(report, fmt) {
   }
 }
 // aarText(report, fmt) → the report as plain text: the title, then the statement as the second paragraph, the sections,
-// and the footer ending with the statement.
+// and the footer ending with the statement. In pathogen mode the stamp comes first, and the statement is followed by
+// disease mode's sentence (use.disease), in the second paragraph and at the footer's end.
 function aarText(report, fmt) {
-  const f = fmtOf(fmt), blocks = aarBlocks(report, f), M = report.header.versions.mode;
-  const out = [t('aar.title', {title: report.header.title}, f.locale, M), ''].concat(M === 'pathogen' ? [STAMP, ''] : [], [USE, '']);
+  const f = fmtOf(fmt), blocks = aarBlocks(report, f), M = report.header.versions.mode, pg = M === 'pathogen';
+  const out = [t('aar.title', {title: report.header.title}, f.locale, M), ''].concat(pg ? [STAMP, ''] : [], [USE], pg ? [t('use.disease', null, f.locale, M)] : [], ['']);
   for (const b of blocks) {
     if (b.heading) out.push(b.heading, '-'.repeat(Math.min(60, b.heading.length)));
     for (const l of b.lines) out.push(l);
@@ -3172,8 +3176,9 @@ const AAR_CSS_STAMP = '.ex-aar .ex-stamp{font-weight:600;letter-spacing:.02em}';
 function aarHTML(report, fmt, opts) {
   const M = report.header.versions.mode, pg = M === 'pathogen';
   const f = fmtOf(fmt), blocks = aarBlocks(report, f), title = t('aar.title', {title: report.header.title}, f.locale, M);
+  const note = pg ? t('use.disease', null, f.locale, M) : null;
   let html = '<article class="ex-aar" lang="' + esc(f.locale === 'pseudo' ? 'en' : f.locale) + '"><header><h2>' + esc(title) + '</h2>' +
-    (pg ? '<p class="ex-stamp">' + esc(STAMP) + '</p>' : '') + '<p class="ex-use">' + esc(USE) + '</p></header>';
+    (pg ? '<p class="ex-stamp">' + esc(STAMP) + '</p>' : '') + '<p class="ex-use">' + esc(USE) + '</p>' + (pg ? '<p class="ex-use">' + esc(note) + '</p>' : '') + '</header>';
   for (const b of blocks) {
     html += b.id === 'footer' ? '<footer>' : '<section class="ex-aar-' + esc(b.id) + '">';
     if (b.heading) html += '<h3>' + esc(b.heading) + '</h3>';
@@ -3184,7 +3189,7 @@ function aarHTML(report, fmt, opts) {
       html += '<svg role="img" aria-label="' + esc(b.chart.label) + '" viewBox="0 0 ' + ch.w + ' ' + ch.h + '">' +
         ch.paths.filter((p) => p.d).map((p) => '<path class="ex-line-' + esc(p.id) + '" d="' + esc(p.d) + '"><' + 'title>' + esc(p.label) + '</title></path>').join('') + '</svg>';
     }
-    for (const l of b.lines) html += '<p' + (l === USE ? ' class="ex-use"' : pg && l === STAMP ? ' class="ex-stamp"' : '') + '>' + esc(l) + '</p>';
+    for (const l of b.lines) html += '<p' + (l === USE || (pg && l === note) ? ' class="ex-use"' : pg && l === STAMP ? ' class="ex-stamp"' : '') + '>' + esc(l) + '</p>';
     html += b.id === 'footer' ? '</footer>' : '</section>';
   }
   html += '</article>';

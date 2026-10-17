@@ -1987,7 +1987,7 @@ test("P11-X2. pathogen replay is exact (COVID-like and H1N1-like × 2 seeds), eq
     assert.deepEqual(Object.keys(rec.plan.scenario.params), [...PX.paramKeys], label + ": the 15 pathogen keys in order");
     assert.equal(rec.plan.scenario.code, PG.encode({ patientZero: pz, params: rec.plan.scenario.params, seed, region: rec.plan.scenario.region }, world), label);
     const text = X.encode(rec);
-    assert.equal(text.split("\n")[2], X.STAMP, label + ": the record's text carries the stamp");
+    assert.deepEqual(text.split("\n").slice(1, 4), [X.USE, X.t("use.disease", null, "en", "pathogen"), X.STAMP], label + ": the record's text: the statement, disease mode's sentence and the stamp");
     const dec = X.decode(text, PCTX);
     assert.ok(dec.record, label + ": " + JSON.stringify(dec.error));
     assert.equal(X.encode(dec.record), text);
@@ -2304,9 +2304,15 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
     assert.equal(lines[2], X.STAMP, "the report's text: the stamp after the title");
     assert.ok(lines.filter((l) => l === X.STAMP).length === 2, "and in its footer");
     assert.ok(html.includes('<p class="ex-stamp">' + X.STAMP + "</p>") && html.includes(".ex-stamp{"), "the report's page carries the stamp");
+    // the intended-use statement says the virus is fictional: in pathogen mode disease mode's sentence follows it, in the
+    // text (the second paragraph and the footer's end) and on the page (header and footer)
+    const NOTE = X.t("use.disease", null, "en", "pathogen");
+    assert.deepEqual(lines.slice(4, 7), [X.USE, NOTE, ""], "the report's text: the statement, then disease mode's sentence");
+    assert.ok(txt.trimEnd().endsWith(X.USE + "\n" + NOTE), "and the footer ends with both");
+    assert.equal(html.split('<p class="ex-use">' + X.USE + '</p><p class="ex-use">' + NOTE + "</p>").length - 1, 2, "the report's page: both, in its header and its footer");
     assert.ok(txt.includes("In hospital at the peak: "), "the hospital peak");
     assert.ok(!txt.includes("Countries fallen"), "no fallen line in pathogen mode");
-    assert.equal(X.encode(rec).split("\n")[2], X.STAMP, "the record's text carries the stamp");
+    assert.deepEqual(X.encode(rec).split("\n").slice(1, 4), [X.USE, NOTE, X.STAMP], "the record's text: the statement, disease mode's sentence and the stamp");
   }
   // The hospital peak never prints a day that never came (package 10's rule, P10-8: "never", never "day -1"; R-X's round
   // on package 11): a quiet week of COVID-like from China in an International cell from day 0, and of H1N1-like from Mexico
@@ -2356,6 +2362,9 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
   const zt = X.aarText(X.aar({ adapter: A, record: ZS.rec, exercise: ZS.result() }), fmt);
   assert.ok(!zt.includes(X.STAMP) && zt.includes("Countries fallen") && !zt.includes("In hospital"));
   assert.ok(!X.encode(ZS.rec).includes(X.STAMP));
+  const zNote = X.t("use.disease");
+  assert.ok(!zt.includes(zNote) && !X.encode(ZS.rec).includes(zNote) && !X.aarHTML(X.aar({ adapter: A, record: ZS.rec, exercise: ZS.result() }), fmt).includes(zNote),
+    "no disease-mode sentence in zombie mode's report or record");
   // the three ends of "What happened next" (R-X's M1), each worded as the engine words it: custom diseases on the in-sample
   // presets (EF-18), the room playing two quiet weeks of a Country cell. H1N1-like at R0 1.1 dies out (contained on day
   // 105, far below 1% of the world ever infected); at R0 6, with travel unrestricted and no stay-at-home orders, it burns

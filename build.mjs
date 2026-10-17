@@ -19,7 +19,9 @@
 // (window.ZOfficial). It is not the engine: the scores stay fresh on src/sim.js and the ZDATA alone.
 // Package 11 (pathogen mode, SPEC §4.2): <!--@TERMS--> (after OFFICIAL, before EXERCISE) inlines src/terms.js, the page's
 // keyed per-mode strings (window.ZTerms). Like src/exercise.js the file is optional: without it the TERMS script holds a
-// comment, the page keeps its 7 inline scripts, and pathogen mode is not offered.
+// comment, the page keeps its 7 inline scripts, and pathogen mode is not offered. The scores come from
+// tools/realism-v9.json (package 11's frozen engine); ZREALISM_ROWS names no pathogen row, so the guide shows no pathogen
+// score (decision J29): pathogen mode's results are in the README.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -36,7 +38,7 @@ export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 
 export const INLINE_SCRIPTS = 7;
 
 // The realism scores the guide shows (SPEC §5.8): only scores, never reference dates.
-export const REALISM_FILE = 'tools/realism-v8.json';
+export const REALISM_FILE = 'tools/realism-v9.json';
 export const REALISM_MAX_BYTES = 16 * 1024;
 export const ZREALISM_ROWS = Object.freeze([
   'covid.rho', 'covid.full', 'covid.baseDist', 'covid.basePax',

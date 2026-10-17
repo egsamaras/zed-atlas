@@ -6884,6 +6884,8 @@ async function p11GuideChecks(ctx) {
       want: (id) => T('guide.toc.' + id), heads: secs.map((s) => s.querySelector('h3').textContent),
       real: !!document.querySelector('#g-real .g-status, #g-real table'), readme: /README/.test((document.getElementById('g-real') || {}).textContent || ''),
       stamp: (document.querySelector('#guide-body > .pg-stamp-line') || {}).textContent === window.ZTerms.STAMP,
+      // the intended-use statement (it says the virus is fictional) followed by disease mode's sentence
+      use: (() => { const el = document.querySelector('#g-what .g-use'), X = window.ZExercise; return !!el && !!X && el.textContent.startsWith(X.USE + ' ' + X.t('use.disease') + ' '); })(),
       tocOk: [...document.querySelectorAll('#guide-toc button')].every((b) => b.textContent === T('guide.toc.' + b.getAttribute('data-target'))),
       // (R-T round 3: the hospital stay of every admission, survivors too, and one death rate per infection everywhere,
       // each named as a limit; the derived row says it is every admission's stay)
@@ -6913,11 +6915,11 @@ async function p11GuideChecks(ctx) {
   const realWords = p11Banned(await p11Text(page, '#g-real'), await p11Ban(page)).length;
   await page.keyboard.press('Escape');
   const ids = ['g-what', 'g-day', 'g-people', 'g-rules', 'guide-regions', 'g-strains', 'g-data', 'g-real', 'g-unreal'];
-  check('[p11-guide] U11-8: the guide in pathogen mode keeps its 9 sections, with pathogen bodies (no banned word in any section, "What was checked" counted without printing) and index and the stamp; every number (.gv) equals PATHOGEN.CONSTANTS, the presets, derive() or its source; "What was checked" carries no score and points to the README; "The diseases" claims no more checking than the provenance table records (its unverified values and transcription fixes named)',
-    JSON.stringify(g.ids) === JSON.stringify(ids) && g.tocOk && g.toc.length === 9 && g.stamp && !g.real && g.readme && v.bad.length === 0 && v.pg >= 40 && words.length === 0 && realWords === 0 &&
+  check('[p11-guide] U11-8: the guide in pathogen mode keeps its 9 sections, with pathogen bodies (no banned word in any section, "What was checked" counted without printing) and index and the stamp, the intended-use statement followed by disease mode\'s sentence; every number (.gv) equals PATHOGEN.CONSTANTS, the presets, derive() or its source; "What was checked" carries no score and points to the README; "The diseases" claims no more checking than the provenance table records (its unverified values and transcription fixes named)',
+    JSON.stringify(g.ids) === JSON.stringify(ids) && g.tocOk && g.toc.length === 9 && g.stamp && g.use && !g.real && g.readme && v.bad.length === 0 && v.pg >= 40 && words.length === 0 && realWords === 0 &&
     g.limits.every(Boolean) && g.dh && pv.found && pv.reach && pv.unverified && pv.fixes && page._log.errors.length === 0,
     `${g.ids.length} sections (${g.heads.join(', ')}); ${v.n} numbers, ${v.pg} from PATHOGEN; ${v.bad.slice(0, 3).join('; ') || 'all equal'}; words ${words.slice(0, 2).map((t) => t.slice(0, 60)).join(' | ') || 'clean'}; ` +
-    `limits (hospital stay, deaths per infection) ${g.limits.join('/')}, hospital row ${g.dh}; ` +
+    `limits (hospital stay, deaths per infection) ${g.limits.join('/')}, hospital row ${g.dh}; statement and disease sentence ${g.use}; ` +
     `provenance: checked where the source could be reached ${pv.reach}, the table's ${pv.n[0]} unverified values named ${pv.unverified}, its ${pv.n[1]} transcription fixes named as corrections ${pv.fixes}; ` +
     `"What was checked": ${realWords} ${realWords === 1 ? 'line' : 'lines'} with a banned word (not printed)${p11Errs(page)}`);
   await page.close();
@@ -7039,6 +7041,8 @@ async function p11ExerciseChecks(ctx) {
     const r = d.record ? Xm.replay(A, D.world, d.record) : null;
     return { engine: o.engine, want: { mode: 'pathogen', sim: window.ZSim.VERSION + '/P' + P.VERSION, official: window.ZOfficial.VERSION, exercise: Xm.VERSION },
       stamp: text.includes(window.ZTerms.STAMP), decoded: !d.error, replayed: !!(r && !r.divergence && r.sim), same: !!(r && r.sim && A.sum(r.sim, r.obs) === A.sum(D.sim, D.obs)),
+      // the intended-use statement says the virus is fictional: disease mode's sentence follows it (use.disease)
+      use: text.split('\n').slice(1, 3).join('\n') === Xm.USE + '\n' + Xm.t('use.disease', null, 'en', 'pathogen'),
       day: D.sim.day, code: o.plan.scenario.code, zombieRefuses: !!Xm.decode(text, { adapter: Xm.adapter(window.ZSim, window.ZOfficial), world: D.world }).error };
   });
   // Leave: the demo in zombie mode, with no `model` key
@@ -7049,12 +7053,12 @@ async function p11ExerciseChecks(ctx) {
   const errs = page._log.errors.length, errText = p11Errs(page);
   await page.close();
   const routes = await p11ExerciseRoutes(ctx).catch((e) => ({ ok: false, detail: 'routes threw: ' + (e && e.message ? e.message.split('\n')[0] : e) }));
-  check('[p11-ex] U11-10: a 2-turn COVID-19-like exercise: the desk\'s strings pass the ban list and, under the strain lock, the extended leak scan (no preset or disease named) with no PSI note, derived values or caveat; "Stay-at-home policy" is offered and applied; imports enter as infected people; the record\'s engine block is pathogen mode\'s, stamped, and replays exactly; Leave restores zombie mode; and started from the planner, replaced by its pasted record and resumed from one, the exercise keeps the pathogen adapter, its sheets carry the stamp, a zombie record is refused as the other mode\'s, and #live keeps no zombie text after the resume; the planner changes mode with a pasted code, redrawn whole with or without the stamp',
+  check('[p11-ex] U11-10: a 2-turn COVID-19-like exercise: the desk\'s strings pass the ban list and, under the strain lock, the extended leak scan (no preset or disease named) with no PSI note, derived values or caveat; "Stay-at-home policy" is offered and applied; imports enter as infected people; the record\'s engine block is pathogen mode\'s, stamped, its intended-use statement followed by disease mode\'s sentence, and replays exactly; Leave restores zombie mode; and started from the planner, replaced by its pasted record and resumed from one, the exercise keeps the pathogen adapter, its sheets carry the stamp, a zombie record is refused as the other mode\'s, and #live keeps no zombie text after the resume; the planner changes mode with a pasted code, redrawn whole with or without the stamp; the planner (in pathogen mode only) and briefing card 1 follow the intended-use statement with disease mode\'s sentence',
     routes.ok && r0 && r0.ok && lock && bad.length === 0 && lockOk && desk.offered && desk.label === 'Stay-at-home policy' && st1 && st1.ok && turn1 && orders === 3 && /imported cases enter as infected people/.test(imp) &&
-    turn2 && engOk && rec.stamp && rec.decoded && rec.replayed && rec.same && /^P[12]-/.test(rec.code) && rec.zombieRefuses && left && !after.model && !after.stamp &&
+    turn2 && engOk && rec.stamp && rec.use && rec.decoded && rec.replayed && rec.same && /^P[12]-/.test(rec.code) && rec.zombieRefuses && left && !after.model && !after.stamp &&
     /zombie/.test(after.sf) && errs === 0,
     `start ${JSON.stringify(r0)}; leak ${bad.slice(0, 3).join(' | ') || 'clean'}; lock ${lockOk}; desk "${desk.label}", staged ${st1 && st1.ok}, orders ${orders}; import "${imp.slice(0, 80)}"; ` +
-    `engine ${JSON.stringify(rec.engine)}; stamp ${rec.stamp}; replay ${rec.replayed}/${rec.same} at day ${rec.day}; zombie adapter refuses ${rec.zombieRefuses}; left ${left}${errText}; ${routes.detail}`);
+    `engine ${JSON.stringify(rec.engine)}; stamp ${rec.stamp}; statement and disease sentence ${rec.use}; replay ${rec.replayed}/${rec.same} at day ${rec.day}; zombie adapter refuses ${rec.zombieRefuses}; left ${left}${errText}; ${routes.detail}`);
 }
 
 // U11-10's second part, the visitor's routes (in a page of its own, after the first part's): a COVID-19-like exercise
@@ -7132,7 +7136,10 @@ async function p11ExerciseRoutes(ctx) {
   const zCode = await page.evaluate(() => window.ZSim.encode({ patientZero: '156', seed: 2, params: Object.assign({}, window.ZSim.DEFAULT_PARAMS, window.ZSim.PRESETS.lurker.params) }));
   const plForm = () => page.evaluate(() => {
     const X = window.ZExercise, ds = document.getElementById('ex-pl-ds'), st = document.querySelector('#ex-sheet-body > .pg-stamp-line');
+    const use = (document.querySelector('#ex-sheet-body > .ex-use') || {}).textContent;
     return { stamp: !!st && st.textContent === window.ZTerms.STAMP && st.getClientRects().length > 0, ds: ds ? ds.closest('label').textContent : '',
+      // the intended-use statement: in pathogen mode followed by disease mode's sentence, in zombie mode alone
+      use: use === X.USE + ' ' + X.t('use.disease', null, 'en', 'pathogen') ? 'pathogen' : use === X.USE ? 'zombie' : 'other',
       scen: (document.getElementById('ex-pl-scen') || {}).textContent || '',
       pgDs: X.t('planner.discloseStrain', null, 'en', 'pathogen'), zDs: X.t('planner.discloseStrain', null, 'en', 'zombie'),
       pgScen: X.t('planner.scenario', { strain: window.ZSim.PATHOGEN.PRESETS.covid.label, country: 'China', seed: '2' }, 'en', 'pathogen') };
@@ -7157,8 +7164,8 @@ async function p11ExerciseRoutes(ctx) {
   await plSrc('setup');
   plSeen.push(['setup', 'pathogen', await plForm()]);
   // (with the code still empty the scenario line says the code is not valid; every other line names the scenario)
-  const plBad = plSeen.filter(([, m, f], k) => (m === 'pathogen' ? !f.stamp || f.ds !== f.pgDs || (k > 0 && f.scen !== f.pgScen) : f.stamp || f.ds !== f.zDs || !/ strain, beginning in /.test(f.scen)))
-    .map(([k, , f]) => `${k}: stamp ${f.stamp}, "${f.ds}", "${f.scen}"`);
+  const plBad = plSeen.filter(([, m, f], k) => f.use !== m || (m === 'pathogen' ? !f.stamp || f.ds !== f.pgDs || (k > 0 && f.scen !== f.pgScen) : f.stamp || f.ds !== f.zDs || !/ strain, beginning in /.test(f.scen)))
+    .map(([k, , f]) => `${k}: stamp ${f.stamp}, statement ${f.use}, "${f.ds}", "${f.scen}"`);
   await page.evaluate(() => { const r = document.querySelector('input[name="ex-pl-kind"][value="international"]'); r.click(); r.dispatchEvent(new Event('change', { bubbles: true })); });
   await sleep(150);
   planStamp.push(await sheetStamp());
@@ -7178,6 +7185,9 @@ async function p11ExerciseRoutes(ctx) {
   const lockA = await waitFor(page, () => window.ZedDebug.exercise.state.lock && window.ZedDebug.mode === 'pathogen', null, 60000);
   const engA = await page.evaluate(() => { const o = window.ZedDebug.exercise.recordObj; return o ? o.engine.mode : ''; });
   const briefStamp = (await page.evaluate(() => window.ZedDebug.exercise.state.sheet)) === 'brief' && await sheetStamp();
+  // briefing card 1: the intended-use statement followed by disease mode's sentence
+  const briefUse = await page.evaluate(() => { const X = window.ZExercise, el = document.querySelector('#ex-sheet-body .ex-card:first-of-type .ex-use');
+    return !!el && el.textContent === X.USE + ' ' + X.t('use.disease', null, 'en', 'pathogen'); });
   await scan('planner brief');
   const A = await week();
   await scan('planner week 2');
@@ -7222,12 +7232,12 @@ async function p11ExerciseRoutes(ctx) {
   await page.evaluate(() => window.ZedDebug.exercise.leave());
   const otherOk = otherMode.msg === otherMode.want && otherMode.lock && otherMode.mode === 'pathogen' && shutC;
   const ok = lockA && engA === 'pathogen' && A.orders && A.staged && A.ok && pastedC && lockC && C.orders && otherOk && pastedB && lockB && !liveBad && B.orders && B.staged && B.ok &&
-    rv && /\bdisease\b/i.test(reveal) && rvBare.length === 0 && planStamp.every(Boolean) && plBad.length === 0 && briefStamp && revealStamp && bad.length === 0 && page._log.errors.length === 0;
+    rv && /\bdisease\b/i.test(reveal) && rvBare.length === 0 && planStamp.every(Boolean) && plBad.length === 0 && briefStamp && briefUse && revealStamp && bad.length === 0 && page._log.errors.length === 0;
   const detail = `routes: planner lock ${lockA}, engine ${engA}, orders ${A.orders}, check ${JSON.stringify(A.check)}; replaced: pasted ${pastedC}, lock ${lockC}, orders ${C.orders}; ` +
     `a zombie record pasted: "${otherMode.msg}"${otherOk ? '' : ` (want "${otherMode.want}", lock ${otherMode.lock}, mode ${otherMode.mode}, closed ${shutC})`}; ` +
     `resumed: pasted ${pastedB}, lock ${lockB}, #live "${liveB.slice(0, 60)}", orders ${B.orders}, check ${JSON.stringify(B.check)}; reveal ${rv}${rvBare.length ? ` (cases against a bare "true": ${rvBare.slice(0, 2).join(' | ')})` : ''}; ` +
-    `stamp on the planner (opened, after the cell, after the start rule) ${planStamp.join('/')}, the brief ${briefStamp}, the reveal ${revealStamp}; ` +
-    `the planner's mode by its code (empty, P, Z, P, the setup's): ${plBad.length ? 'wrong ' + plBad.join(' | ') : plSeen.map(([, , f]) => (f.stamp ? 'stamped' : 'unstamped') + ' "' + f.ds + '"').join(' / ')}; ` +
+    `stamp on the planner (opened, after the cell, after the start rule) ${planStamp.join('/')}, the brief ${briefStamp}, the reveal ${revealStamp}; briefing card 1's statement and disease sentence ${briefUse}; ` +
+    `the planner's mode by its code (empty, P, Z, P, the setup's): ${plBad.length ? 'wrong ' + plBad.join(' | ') : plSeen.map(([, , f]) => (f.stamp ? 'stamped' : 'unstamped') + ' "' + f.ds + '", statement ' + f.use).join(' / ')}; ` +
     `words ${bad.slice(0, 3).join(' | ') || 'clean'}${p11Errs(page)}`;
   await page.close();
   return { ok, detail };
@@ -7235,7 +7245,7 @@ async function p11ExerciseRoutes(ctx) {
 
 // U11-11: layout: a COVID-19-like run at 1,440, 1,024, 390 and 320 px in both themes: no horizontal scroll, the masthead's
 // stamp inside the window, and with the setup open in pathogen mode (all its disease settings shown) neither the page nor the
-// drawer scrolls sideways.
+// drawer scrolls sideways; on a phone the leaderboard's country names are readable (the value under the name, under 480 px).
 async function p11LayoutChecks(ctx) {
   const probe = await openPage(ctx, 'p11-layout', { view: VIEW.desktop });
   const code = await p11Code(probe, 'covid', '156', 1);
@@ -7308,13 +7318,18 @@ async function p11LayoutChecks(ctx) {
           await new Promise((r) => setTimeout(r, 250));
           const vals = [...b.querySelectorAll('#board-list .val')], row = (el) => el.closest('.board-row').getBoundingClientRect();
           const past = vals.filter((el) => el.scrollWidth > el.clientWidth + 1 || [...el.getClientRects()].some((r) => r.right > row(el).right + 0.5)).map((el) => el.textContent);
-          out.push({ fog: f, rows: vals.length, past, sw: document.documentElement.scrollWidth, iw: window.innerWidth, first: vals[0] ? vals[0].textContent : '' });
+          // (the country names: on a phone the value goes under the name, so no name is cut short at 320 px)
+          const names = [...b.querySelectorAll('#board-list .name')];
+          out.push({ fog: f, rows: vals.length, past, sw: document.documentElement.scrollWidth, iw: window.innerWidth, first: vals[0] ? vals[0].textContent : '',
+            nameW: names.length ? Math.floor(Math.min(...names.map((el) => el.clientWidth))) : 0, cut: names.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent) });
         }
         D.setFog(was);
         document.getElementById('board-tab-hit').click();
         return out;
       });
       for (const x of bd) if (!x.rows || x.past.length || x.sw > x.iw) bad.push(`${w}${dark ? ' dark' : ''}: Holding out${x.fog ? ' in fog' : ''}: ${x.rows} rows, past the row ${x.past.slice(0, 2).join(' | ') || 'none'}, page ${x.sw}/${x.iw}`);
+      if (w < 700) for (const x of bd) if (x.nameW < 120 || x.cut.length) bad.push(`${w}${dark ? ' dark' : ''}: Holding out${x.fog ? ' in fog' : ''}: names ${x.nameW} px wide, cut short ${x.cut.slice(0, 2).join(' | ') || 'none'}`);
+      if (w === 320 && !dark) seen.push(`names at 320: at least ${Math.min(...bd.map((x) => x.nameW))} px, none cut short`);
       if (w === 390 && !dark) seen.push(`Holding out at 390: "${bd[0].first}" / "${bd[1].first}"`);
       seen.push(`${w}${dark ? 'd' : ''} ${m.bg}`);
       errs += page._log.errors.length;
@@ -7322,7 +7337,7 @@ async function p11LayoutChecks(ctx) {
       await page.close();
     }
   }
-  check('[p11-layout] U11-11: a COVID-19-like run at 1,440, 1,024, 390 and 320 px, light and dark: no horizontal scroll, the stamp inside the window, and with the setup\'s disease block open (every setting shown) no horizontal scroll and nothing of it past the drawer; on a phone the end card\'s title clear of its ×; the leaderboard\'s Holding out values inside their rows, in the truth view and in fog, with no horizontal scroll',
+  check('[p11-layout] U11-11: a COVID-19-like run at 1,440, 1,024, 390 and 320 px, light and dark: no horizontal scroll, the stamp inside the window, and with the setup\'s disease block open (every setting shown) no horizontal scroll and nothing of it past the drawer; on a phone the end card\'s title clear of its ×; the leaderboard\'s Holding out values inside their rows, in the truth view and in fog, with no horizontal scroll, and on a phone its country names readable (each at least 120 px wide, none cut short)',
     bad.length === 0 && errs === 0, bad.slice(0, 4).join('; ') || seen.join(', '));
 }
 
