@@ -2134,6 +2134,74 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   }
 }
 
+/* ---------- 22a. Pathogen mode (package 11, SPEC §5.11) ----------
+   An illustrative disease on the same world. app.js adds body.is-pathogen while a disease run is on screen, and makes
+   its few marks (the recovered band, the hospital line, the framing stamp) only then; in zombie mode none of these
+   rules has anything to style. The recovered take the cleared green (--cleared): no new colour token. */
+.area-recovered { fill: var(--cleared); stroke: var(--surface); stroke-width: 1; stroke-linejoin: round; }
+#timeline-svg .area-recovered { stroke-width: 2; }
+#timeline-svg.fog-reveal .area-recovered { animation: fog-reveal-in 0.4s var(--ease) both; }
+.line-hosp-log { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 1.5 2.5; stroke-linecap: round; pointer-events: none; }
+.log-label--hosp { fill: var(--ink-2); }
+/* The framing stamp: in the masthead beside the day (wrapping on narrow screens), and as a line on the setup's disease
+   block, the end card and the guide. Ink, dashed: a caption, not an alarm. */
+.pg-stamp:not([hidden]) {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 3px 8px 2px;
+  font-size: 11px; line-height: 1.3; font-weight: 800; font-stretch: 75%;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-2); border: 1.5px dashed var(--ink-2);
+}
+.pg-stamp::before { content: ""; width: 7px; height: 7px; flex: none; border: 1.5px solid currentColor; border-radius: 50%; }
+.brand:has(> .pg-stamp:not([hidden])) { flex-wrap: wrap; row-gap: 6px; }
+.pg-stamp-line:not([hidden]) {
+  margin: 0; padding: 2px 0 2px 9px;
+  font-size: 11px; line-height: 1.35; font-weight: 800; font-stretch: 87.5%; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-2); border-left: 3px solid var(--ink-2);
+}
+#endcard .pg-stamp-line { margin-top: 12px; }
+#guide-body > .pg-stamp-line, .ex-sheet-body > .pg-stamp-line { margin-bottom: 10px; }
+/* The setup's "Outbreak" choice: two radio cards, the preset cards' look. */
+#outbreak-group { min-width: 0; padding: 0; border: 0; }
+#outbreak-group > legend { padding: 0; margin-bottom: 7px; }
+#outbreak-group > legend, #pg-preset-group > legend {
+  font-size: 11px; font-weight: 800; font-stretch: 87.5%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2);
+}
+.mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mode-opt {
+  position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px;
+  padding: 8px 12px; background: var(--surface); border: 1px solid var(--line-2); cursor: pointer;
+  font-size: 13px; line-height: 1.25; font-weight: 700; font-stretch: 87.5%;
+}
+.mode-opt:hover { border-color: var(--ink); }
+.mode-opt:has(> input:checked) { background: var(--surface-2); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.mode-opt > input { flex: none; margin: 0; accent-color: var(--ink); }
+/* The disease block: the presets as the strains' cards, the caveat, the refusal. */
+#pg-setup:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
+#pg-preset-group { min-width: 0; padding: 0; border: 0; }
+#pg-preset-group > legend { padding: 0; margin-bottom: 7px; }
+#pg-preset-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pg-caveat:not([hidden]) { padding: 6px 10px; font-size: 13px; line-height: 1.35; background: var(--wash); border-left: 3px solid var(--ink-2); }
+.pg-check:not([hidden]) { padding: 6px 10px; font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--warn-text); border: 1.5px dashed var(--warn-text); }
+#pg-advanced > summary { cursor: pointer; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+/* The country panel in pathogen mode: the recovered (the hiders' row, without its swatch) and the people in hospital are
+   two ordinary cells, so the six figures make three rows. */
+body.is-pathogen #cp-hidden-row:not([hidden]) { grid-column: auto; display: block; }
+body.is-pathogen #cp-hidden-row dt::before { display: none; }
+body.is-pathogen #cp-hidden { font-size: 22px; color: inherit; }
+/* The replays' empty bar names pathogen mode's own two segments (ZTerms odds.seg.spreading and odds.seg.over, in
+   finishOdds' order; test/terms.test.mjs holds the two equal), never the zombie outcomes. */
+body.is-pathogen #odds-bar:empty::before { content: "Still spreading · Over"; }
+/* The end card's title keeps clear of its × on a phone, as the kicker does ("Still spreading. Day 730." at 320 px). */
+body.is-pathogen #ec-title { padding-right: 40px; }
+/* The leaderboard's values say more than a figure and a word ("100% uninfected"; in fog "99.999988% not reported as
+   cases"): a wider value column and a narrower bar, the words wrapping under the figure, so a row never runs past the
+   board (R-T: at 390 px the page scrolled sideways). */
+body.is-pathogen .board-row { grid-template-columns: 1.6em minmax(0, 1fr) 40px 8.6em; }
+body.is-pathogen .board-row svg.minibar { width: 40px; }
+body.is-pathogen .board-row .val { white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+@media (max-width: 360px) { .mode-options, #pg-preset-options { grid-template-columns: minmax(0, 1fr); } }
+
 /* ---------- 23. Exercise mode (package 10, SPEC §5.10) ----------
    Appended last, so no earlier rule moves. Every selector is scoped to #ex-*, #setup-ex, .ex-* or body.is-exercise
    (U10-B), so the page outside an exercise, printing included, is unchanged. Logical properties only (plan D19); the

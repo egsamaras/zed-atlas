@@ -1,5 +1,8 @@
 // SPEC §3.9 and §5.10 (package 10, exercise mode): src/exercise.js, ZExercise (owner X). Tests P10-1 … P10-10 of the
 // package-10 plan (docs/package-10-plan.md section 4.1). The world is built once with buildZData; every run is short.
+// Package 11 (pathogen mode, docs/package-11-plan.md §6.7, J22, J28 and §9) adds P11-X1 … P11-X6 at the end; P10-1 …
+// P10-10 are unchanged except P10-7's member list (the engine contract's amendment, §6.7). Pathogen exercises here use
+// the in-sample presets only (COVID-like and H1N1-like, EF-18): no other preset's world is ever run.
 //
 // P10-9 reads README.md and SPEC.md in memory and counts substrings only: no assertion prints their text (README lines
 // 64–493 are never printed). It skips, saying why, until the spec and README passes have written the statement.
@@ -8,6 +11,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 import { readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { buildZData } from "../tools/zdata.mjs";
@@ -1109,12 +1113,15 @@ function pageFog(sim, obs, upto, textOf, batch) {
 }
 
 // ------------------------------------------------------------------ P10-7
-// The engine contract, quoted once (plan section 3.2): the members the adapter may touch.
+// The engine contract, quoted once (plan section 3.2; amended by package 11, docs/package-11-plan.md §6.7: item 1 gains
+// ZSim.PATHOGEN with its PARAM_META, encode, decode and VERSION, item 4 pathogenView and pathogenSeries): the members the
+// adapter may touch.
 const CONTRACT = {
-  ZSim: ["createSim", "encode", "VERSION", "PARAM_META"],
+  ZSim: ["createSim", "encode", "VERSION", "PARAM_META", "PATHOGEN"],
+  PATHOGEN: ["PARAM_META", "encode", "decode", "VERSION"],
   ZOfficial: ["observe", "CONSTANTS", "VERSION"],
   sim: ["step", "clone", "setOverride", "setParams", "seedOutbreak", "_denying", "_announce", "_writeRow", "_knAct", "_knAsOf", "_knPub", "state", "history", "hist",
-    "dayView", "day", "outcome", "events", "world", "params", "overrides", "_annAt"],
+    "dayView", "day", "outcome", "events", "world", "params", "overrides", "_annAt", "pathogenView", "pathogenSeries"],
   obs: ["sample", "view", "reports", "world", "lastDay", "reveal", "clone"]
 };
 test("P10-7. the engine contract: every adapter entry point, run on proxies of the engine, touches only the listed members, reads _annAt only in truth, writes no property and no engine array, and calls the gated sequence in its exact order", () => {
@@ -1529,4 +1536,1004 @@ test("P10-10. rehearsal and start: the start rule equals a hand computation; a p
   assert.deepEqual(a1, a2);
   assert.deepEqual(a1.map((x) => x[0]), [1, 2, 3]);
   for (const x of a1) assert.equal(x[3], A.scenario(world, { pz: "156", seed: x[0], params: paramsOf("shambler") }).code);
+});
+
+// ================================================================== package 11: pathogen mode (P11-X1 … P11-X6)
+// docs/package-11-plan.md §6.7, J22, J28 and §9: the exercise adapter for engine mode "pathogen", its records and its words.
+// EF-18: only the in-sample presets (COVID-like and H1N1-like) are run here; pgParams refuses any other.
+const PG = ZSim.PATHOGEN;
+const PX = X.adapter(ZSim, ZOfficial, { mode: "pathogen" });
+const PCTX = { adapter: PX, world };
+const IN_SAMPLE = ["covid", "h1n1"];
+function pgParams(id, extra = {}) {
+  assert.ok(IN_SAMPLE.includes(id), "an in-sample preset (EF-18)");
+  const pre = PG.PRESETS[id].params, P = { ...PG.DEFAULT_PARAMS, ...pre, orders: PG.ordersFor(pre).level, ...extra }, o = {};
+  for (const k of PX.paramKeys) o[k] = P[k];
+  return o;
+}
+const pgScen = (id, pz, seed, extra) => PX.scenario(world, { pz, seed, params: pgParams(id, extra) });
+function planWith(Xm, Am, o) {
+  const r = Xm.newPlan({ title: o.title || "Test exercise", objectives: o.objectives || "", scenario: o.scenario, cell: o.cell, start: o.start,
+    weeks: o.weeks, disclose: o.disclose, injects: o.injects || [] }, { adapter: Am, world });
+  if (r.error) throw new Error("newPlan: " + JSON.stringify(r.error));
+  return r.plan;
+}
+const planOfP = (o) => planWith(X, PX, o);
+// drive() with a given build and adapter.
+function driveWith(Xm, Am, plan, script) {
+  const b = Xm.begin(Am, world, plan, { meta: { browser: "node" } });
+  assert.ok(!b.error, "begin");
+  const S = b.session;
+  S.begin();
+  for (;;) {
+    const w = script(S, S.week());
+    if (S.phase() === "decide") { if (!S.rec.session.staged.length) S.stage({ role: Xm.ROLES[plan.cell.kind][0], kind: "none" }); const c = S.commit(); assert.ok(c.ok, "commit"); }
+    if (w === 0) { S.end("facilitator"); break; }
+    const { until } = S.play(w);
+    S.stepTo(until);
+    const e = S.endDue();
+    if (e) { S.end(e); break; }
+    S.arrive();
+  }
+  S.reveal();
+  return S;
+}
+const driveP = (plan, script) => driveWith(X, PX, plan, script);
+function plainP(scenario) {
+  const r = PX.start(world, scenario);
+  r.to = (d) => { while (r.sim.day < d && !r.sim.outcome) PX.step(r.sim, r.obs); return r; };
+  return r;
+}
+// The page's formatters in pathogen mode (plan §6.3): the disease's preset label, PATHOGEN.STATUS_LABEL, and the official
+// labels with the mode's word for the lockdown status, never ZOfficial's "Martial law".
+const OST_P = ZOfficial.OSTATUS_LABEL.map((l, c) => (c === ZOfficial.OSTATUS.LOCKDOWN ? PX.terms.words.lockdown : l));
+const fmtP = { ...fmt, mode: "pathogen", strain: (p) => { const id = PG.presetOf(p); return id === "custom" ? "Custom disease" : PG.PRESETS[id].label; },
+  strainBlurb: (p) => { const id = PG.presetOf(p); return id === "custom" ? "" : PG.PRESETS[id].blurb; },
+  ostatus: (c) => OST_P[c], status: (c) => PG.STATUS_LABEL[c] };
+// partsOf, plus what a pathogen run adds: the world series and the per-country Q and H rows, the params and the overrides.
+function partsOfP(sim, obs, days) {
+  const p = partsOf(sim, obs, days), ps = sim.pathogenSeries();
+  for (const k of Object.keys(ps)) p.push(["pathogenSeries." + k, bytes(ps[k])]);
+  for (const d of days) { const v = sim.pathogenView(d); for (const k of Object.keys(v)) p.push([`pathogenView(${d}).${k}`, bytes(v[k])]); }
+  p.push(["params", Buffer.from(JSON.stringify(sim.params))]);
+  p.push(["overrides", Buffer.from(JSON.stringify([...sim.overrides]))]);
+  return p;
+}
+function firstDiffP(a, b, days) {
+  const pa = partsOfP(a.sim, a.obs, days), pb = partsOfP(b.sim, b.obs, days);
+  if (pa.length !== pb.length) return "the number of parts";
+  for (let k = 0; k < pa.length; k++) if (pa[k][0] !== pb[k][0] || Buffer.compare(pa[k][1], pb[k][1]) !== 0) return pa[k][0];
+  return null;
+}
+// P10-4's oracle for a pathogen record: createSim with model "pathogen", every act by direct engine calls, the home's
+// stay-at-home override (lock) and the world's stay-at-home policy (world.orders) included.
+function oracleP(rec) {
+  const p = rec.plan, s = p.scenario, home = p.cell.home;
+  const sim = ZSim.createSim(world, { model: "pathogen", ...s.params }, s.seed, { history: true });
+  sim.seedOutbreak(s.pz, s.seedCount, pageSeedOpts(s.pz, s.region));
+  const obs = ZOfficial.observe(sim);
+  const step = () => { sim.step(1); obs.sample(); };
+  const to = (d) => { while (sim.day < d && !sim.outcome) step(); };
+  const gated = (k, cause) => { if (sim.outcome) return; const j = idx(k); if (sim._denying(j)) { sim._announce(j, cause); sim._writeRow(); obs.sample(); } };
+  to(p.start.day);
+  for (const tn of rec.session.turns) {
+    to(tn.day);
+    for (const a of tn.acts) {
+      if (a.t === "decision") {
+        if (sim.outcome) continue;
+        if (a.kind === "public") gated(a.key, "delay");
+        else if (a.kind === "air" || a.kind === "border" || a.kind === "lock") sim.setOverride(a.key, { [a.kind]: a.value });
+        else if (a.kind.startsWith("world.")) sim.setParams({ [a.kind.slice(6)]: a.value });
+      } else if (a.t === "answer") {
+        if (a.kind === "agree" && a.value && !sim.outcome) sim.setOverride(a.key, { [a.value]: "closed" });
+      } else if (a.t === "inject") {
+        if (a.kind === "order") { if (a.key !== home && !sim.outcome) { const [f, v] = a.value.split(":"); sim.setOverride(a.key, { [f]: v }); } }
+        else if (a.kind === "posture") { if (!sim.outcome) { const [k, v] = a.value.split(":"); sim.setParams({ [k]: +v }); } }
+        else if (a.kind === "import") { if (!sim.outcome) { const n0 = sim.events.length; sim.seedOutbreak(a.key, a.n); if (sim.events.length > n0) obs.sample(); } }
+        else if (a.kind === "coverup") gated(a.key, "leak");
+      }
+    }
+    if (tn.sum === undefined) break;
+    to(tn.day + CAD * tn.weeks);
+  }
+  return { sim, obs };
+}
+// The page's fog rule in pathogen mode (plan §6.6: the deny-lists of src/app.js unchanged, so `lifted` is visible; the
+// official milestone "Reported active cases pass {label}", §6.3), restated from the engine's announceDay and the
+// observer's reports, with the exercise's rule that `outbreak` is never visible: [type, key, day, text].
+function pageFogP(sim, obs, upto, batch) {
+  const NEVER = new Set(["arrival", "fizzled", "coverup", "hideout", "milestone", "hiding", "crossover", "outbreak"]);
+  const IFANN = new Set(["fallen", "cleared", "reinfected", "reemerged", "fear", "learned"]), REG = new Set(["regionReached", "regionFallen", "lastRegion"]);
+  const announcedBy = (i, d) => i >= 0 && sim.state.announceDay[i] >= 0 && sim.state.announceDay[i] <= d;
+  const release = (i, d) => { const r = obs.reports(world.countries[i].key); for (let k = 0; k < r.pub.length; k++) if (r.asOf[k] >= d) return r.pub[k]; return -1; };
+  const all = [];
+  sim.events.forEach((e, k) => {
+    if (NEVER.has(e.type)) return;
+    const i = e.key ? world.indexOf(e.key) : -1;
+    if (REG.has(e.type)) {
+      const p = i >= 0 ? release(i, e.day) : -1;
+      if (p < 0 || (batch && p === obs.reports(e.key).pub[0])) return;
+      all.push({ v: [e.type, e.key, p, e.type === "regionReached" ? `${fmt.address(+e.data.region)}: first cases reported` : e.text], day: p, ord: 1e9 + k });
+      return;
+    }
+    if (IFANN.has(e.type) && !announcedBy(i, e.day)) return;
+    all.push({ v: [e.type, e.key || null, e.day, e.text], day: e.day, ord: k });
+  });
+  const M = [[1e3, "1 thousand"], [1e6, "1 million"], [1e8, "100 million"], [1e9, "1 billion"]];
+  let m = 0;
+  for (let d = 0; d <= obs.lastDay && m < M.length; d++) while (m < M.length && obs.world.active[d] >= M[m][0]) { const [, label] = M[m++]; all.push({ v: ["officialMilestone", null, d, `Reported active cases pass ${label}`], day: d, ord: 2e9 + m }); }
+  all.sort((a, b) => (a.day - b.day) || (a.ord - b.ord));
+  return all.filter((x) => x.day <= upto).map((x) => x.v);
+}
+const viewP = (r, batch) => ({ reports: (k) => r.obs.reports(k), active: r.obs.world.active, last: r.obs.lastDay, nameStart: fmtP.nameStart, address: fmtP.address,
+  rules: PX.fog.rules, texts: PX.fog.texts, batch });
+// The words no string of a pathogen session may say (§6.7), matched from a word start; place names in filled texts may
+// say "region" (a region's own name), so filled texts are scanned without it.
+const banHits = (text, words) => words.filter((w) => new RegExp("\\b" + w.replace(/ /g, "\\s+"), "i").test(text));
+const stripPh = (s) => s.replace(/\{[A-Za-z][A-Za-z0-9]*\}/g, " ");
+// "What happened next" in pathogen mode (R-X's M1): the report words the continuation's end as the engine's own outcome
+// text does (plan §3.11 and §6.3: Still spreading · Contained · The epidemic is over), never by the engine's outcome type
+// ("survived" at the day limit; "contained" for an epidemic that burnt out). The engine's text is the authority; returns
+// the end's word, which report.next carries beside the engine's type.
+const NEXT_WORD_P = { "Still spreading": "spreading", Contained: "contained", "The epidemic is over": "over" };
+function nextAgreesP(next, rep, txt, html) {
+  const o = next.sim.outcome;
+  assert.ok(o, "the continuation ran to its outcome");
+  const said = next.sim.events.filter((e) => e.type === "outcome").map((e) => e.text);
+  assert.equal(said.length, 1, "one outcome event");
+  const m = /^(Still spreading|Contained|The epidemic is over)\. Day (\d+)\.$/.exec(said[0]);
+  assert.ok(m && +m[2] === o.day, "the engine's outcome text: " + said[0]);
+  const line = `With your last orders kept, the run ended on day ${o.day} (${m[1].toLowerCase()}).`;
+  assert.ok(txt.split("\n").includes(line), "the report's text says: " + line);
+  assert.ok(html.includes(line), "the report's page says: " + line);
+  assert.deepEqual(rep.next && [rep.next.day, rep.next.outcome, rep.next.word], [o.day, o.type, NEXT_WORD_P[m[1]]], "report.next");
+  return NEXT_WORD_P[m[1]];
+}
+
+// The P10-4 fixtures in pathogen mode: each in-sample preset × 2 seeds; seed A plays a Country cell whose home is denying
+// on the first boundary, seed B an International cell from the first official report. Every engine decision kind (the
+// home's stay-at-home order and the world's stay-at-home policy included) and every engine inject kind (a posture on
+// the orders lever included).
+const FIXTURES_P = [["covid", "156", 1, 2], ["h1n1", "484", 1, 2]];
+const usedP = new Map();
+const seenP = (kind, out) => { if (out.applied === true || out.branch) { const k = kind + ":" + (out.branch || "applied"); usedP.set(k, (usedP.get(k) || 0) + 1); } if (out.applied === false) usedP.set(kind + ":notApplied:" + (out.why || out.branch), 1); };
+function fixtureRecordP(id, pz, seed, kind) {
+  const scenario = pgScen(id, pz, seed);
+  let home, start;
+  if (kind === "country") {
+    const r = plainP(scenario);
+    for (let d = 1; d < 200 && !r.sim.outcome; d++) { r.to(d); const den = PX.denying(r.sim); if (den.length) { home = den[0]; start = d; break; } }
+    assert.ok(home, `${id}/${seed}: a denying country`);
+  } else start = X.rehearse(PX, world, { scenario, cell: { kind: "international" }, start: { rule: "auto" }, weeks: 8, injects: [] }).start;
+  assert.ok(start > 0, `${id}/${seed}: a start day`);
+  const plan = planOfP({ scenario, cell: kind === "country" ? { kind, home } : { kind }, start: { rule: "chosen", day: start }, weeks: 8 });
+  const weeksBy = [1, 2, 1, 1, 1, 1, 1];
+  const S = driveP(plan, (S) => {
+    const sim = S.sim, not = home ? [home] : [];
+    const live = (spec) => { const a = S.issueLive({ audience: "all", announced: true, ...spec }); assert.ok(!a.error, JSON.stringify(a.error)); seenP("inject." + spec.kind, a.out); return a; };
+    const st = (dec) => S.stage(dec).ok;
+    const nT = S.rec.session.turns.length;
+    const pick = (list, j) => list[Math.min(j, list.length - 1)].key;
+    const partners = PX.partners(world, home || pz), partner = partners[0].key === home ? partners[1].key : partners[0].key;
+    if (nT === 1) {
+      live({ kind: "news", text: "A rumour of a cure spreads online", truth: "false" });
+      const known = announced(sim, not);
+      if (known) live({ kind: "leak", key: known });
+      if (home) live({ kind: "leak", key: home });
+      live({ kind: "silence", key: cleanCountry(sim, not) });
+      if (known) live({ kind: "silence", key: known });
+      for (const x of PX.denying(sim).filter((x) => x !== home).slice(0, 1)) live({ kind: "coverup", key: x });
+      live({ kind: "order", key: partner, value: "air:closed", text: "Grounded by order" });
+      if (kind === "country") live({ kind: "posture", value: "surveillance:2" });
+      else assert.ok(S.issueLive({ kind: "posture", value: "orders:3", audience: "all", announced: true }).error, "posture is refused in an International cell");
+      live({ kind: "import", key: cleanCountry(sim, not), n: 3, src: pz });
+      if (kind === "country") {
+        st({ role: "health", kind: "public", reason: "We know" });
+        assert.ok(st({ role: "health", kind: "lock", value: "on", reason: "Slow it down" }), "the home's stay-at-home order is offered");
+        st({ role: "border", kind: "air", value: "closed", reason: "Precaution" });
+        st({ role: "border", kind: "border", value: "closed" });
+        st({ role: "foreign", kind: "req.share", key: announced(sim, not) || partner });
+        st({ role: "foreign", kind: "req.close", key: pick(PX.partners(world, home), 2), value: "air" });
+        st({ role: "foreign", kind: "req.assist", key: pick(PX.partners(world, home), 3), text: "Medical teams" });
+      } else {
+        st({ role: "emergencies", kind: "world.surveillance", value: 2, reason: "Find it" });
+        assert.ok(st({ role: "emergencies", kind: "world.orders", value: 3, reason: "Early orders" }), "the world's stay-at-home policy is offered");
+        st({ role: "travel", kind: "world.travelPolicy", value: 3 });
+        st({ role: "relations", kind: "req.share", key: announced(sim, not) || partner });
+        st({ role: "relations", kind: "req.close", key: pick(PX.partners(world, pz), 1), value: "border" });
+      }
+    } else {
+      for (const r of S.requests().values()) if (r.state === "pending" && r.act.kind !== "req.share") seenP("answer." + r.act.kind, S.answer(r.act.seq, r.act.kind === "req.close" ? "agree" : "decline").out);
+      const den = PX.denying(sim).filter((x) => x !== home);
+      if (den.length) live({ kind: "coverup", key: den[0] });
+      const ann = announced(sim, not);
+      if (ann) live({ kind: "coverup", key: ann });
+      const clean = cleanCountry(sim, not);
+      if (clean) live({ kind: "coverup", key: clean });
+      if (nT === 2 && kind === "country") { const a = live({ kind: "posture", value: "orders:3" }); seenP("inject.posture.orders", a.out); }
+      if (nT === 3 || nT === 4) {
+        if (kind === "country") { st({ role: "health", kind: "lock", value: nT === 3 ? "off" : "auto" }); st({ role: "border", kind: "air", value: nT === 3 ? "open" : "auto" }); st({ role: "border", kind: "border", value: "auto" }); }
+        else { st({ role: "emergencies", kind: "world.cordons", value: nT === 3 ? 2 : 0 }); st({ role: "emergencies", kind: "world.orders", value: nT === 3 ? 0 : 2 }); st({ role: "travel", kind: "world.travelPolicy", value: nT === 3 ? 0 : 2 }); }
+        live({ kind: "order", key: partner, value: "air:auto" });
+      }
+    }
+    return Math.min(weeksBy[S.rec.session.turns.length - 1] || 1, S.weeksLeft());
+  });
+  for (const tn of S.rec.session.turns) for (const a of tn.acts) if (a.t === "decision") seenP("decision." + a.kind, a.out);
+  return S;
+}
+
+// P10-7's proxies, for any adapter options: runs body(B, run, raw) with B built on proxies of ZSim (ZSim.PATHOGEN through
+// a proxy of a copy, since the engine freezes it), ZOfficial, the simulations and observers; returns the access log.
+function contractLog(opts, body) {
+  const log = [];
+  let entry = "construct";
+  const raw = new WeakMap();
+  const unwrap = (x) => (x && typeof x === "object" && raw.has(x) ? raw.get(x) : x);
+  const ro = (obj, path) => {
+    if (obj === null || typeof obj !== "object") return obj;
+    const p = new Proxy(obj, {
+      get(t, k) { const v = Reflect.get(t, k); if (typeof v === "function") return v.bind(t); return v && typeof v === "object" ? ro(v, path + "." + String(k)) : v; },
+      set(t, k) { throw new Error(`the adapter wrote ${path}.${String(k)}`); },
+      defineProperty(t, k) { throw new Error(`the adapter defined ${path}.${String(k)}`); },
+      deleteProperty(t, k) { throw new Error(`the adapter deleted ${path}.${String(k)}`); }
+    });
+    raw.set(p, obj);
+    return p;
+  };
+  const engine = (target, who, roKeys) => {
+    const p = new Proxy(target, {
+      get(t, k) {
+        if (typeof k === "symbol") return Reflect.get(t, k);
+        log.push({ who, k, entry });
+        const v = Reflect.get(t, k);
+        if (typeof v === "function") return (...args) => { log.push({ who, k, entry, call: true }); return v.apply(t, args.map(unwrap)); };
+        return roKeys.has(k) ? ro(v, who + "." + k) : v;
+      },
+      set(t, k) { log.push({ who, k, entry, set: true }); throw new Error(`the adapter set ${who}.${String(k)}`); },
+      defineProperty(t, k) { log.push({ who, k, entry, set: true }); throw new Error(`the adapter defined ${who}.${String(k)}`); },
+      deleteProperty(t, k) { log.push({ who, k, entry, set: true }); throw new Error(`the adapter deleted ${who}.${String(k)}`); }
+    });
+    raw.set(p, target);
+    return p;
+  };
+  const SIM_RO = new Set(["state", "history", "hist", "events", "overrides"]), OBS_RO = new Set(["world"]);
+  const pPG = engine({ ...ZSim.PATHOGEN }, "PATHOGEN", new Set(["PARAM_META"]));
+  const pZSim = new Proxy(ZSim, { get(t, k) { log.push({ who: "ZSim", k, entry }); if (k === "PATHOGEN") return pPG; const v = t[k]; if (k === "createSim") return (...a) => engine(v(...a.map(unwrap)), "sim", SIM_RO); return typeof v === "function" ? (...a) => v(...a.map(unwrap)) : v; } });
+  const pZOff = new Proxy(ZOfficial, { get(t, k) { log.push({ who: "ZOfficial", k, entry }); const v = t[k]; if (k === "observe") return (s) => engine(v(unwrap(s)), "obs", OBS_RO); return v; } });
+  const B = X.adapter(pZSim, pZOff, opts);
+  const run = (name, f) => { entry = name; try { return f(); } finally { entry = "-"; } };
+  body(B, run, raw, log);
+  return log;
+}
+
+// ------------------------------------------------------------------ P11-X1
+test("P11-X1. the pathogen adapter has package 10's shape (mode, versions 5/P1, PATHOGEN.PARAM_META's keys and response levers, Stay-at-home policy and the home's order); P10-7's proxy test on the amended contract; zombie simulations' params carry no model key", () => {
+  // the shape: the zombie adapter's members, with the pathogen mode's values
+  assert.deepEqual(Object.keys(PX), Object.keys(A));
+  assert.equal(PX.mode, "pathogen");
+  assert.equal(A.mode, "zombie");
+  assert.deepEqual({ ...PX.versions }, { sim: ZSim.VERSION + "/P" + PG.VERSION, official: ZOfficial.VERSION });
+  assert.equal(PX.versions.sim, "5/P1");
+  assert.deepEqual({ ...A.versions }, { sim: ZSim.VERSION, official: ZOfficial.VERSION });
+  assert.deepEqual([...PX.paramKeys], PG.PARAM_META.map((m) => m.key));
+  assert.equal(PX.paramKeys.length, 15);
+  assert.deepEqual([...PX.paramKeys], [...X._internal.MODES.pathogen.params]);
+  assert.deepEqual([...PX.responseKeys], PG.PARAM_META.filter((m) => m.group === "response").map((m) => m.key));
+  assert.deepEqual([...PX.responseKeys], ["surveillance", "military", "travelPolicy", "cordons", "orders"]);
+  assert.equal(PX.cadence, A.cadence);
+  assert.equal(PX.codes, A.codes);
+  assert.equal(PX.fog.rules, A.fog.rules, "the same deny-lists (plan §6.6)");
+  assert.notEqual(PX.fog.texts, A.fog.texts);
+  assert.throws(() => X.adapter(ZSim, ZOfficial, { mode: "flu" }), /unknown engine mode/);
+  assert.throws(() => X.adapter({ ...ZSim, PATHOGEN: undefined }, ZOfficial, { mode: "pathogen" }), /no pathogen mode/);
+  // levers: the response group's, military never; the world's stay-at-home policy with PARAM_META's steps and labels, and
+  // the home's stay-at-home order (Standing policy · Order now · Bar orders) on the Health ministry's desk
+  const META = Object.fromEntries(PG.PARAM_META.map((m) => [m.key, m]));
+  for (const cellKind of ["country", "international"]) for (const role of X.ROLES[cellKind]) {
+    const lv = PX.levers(cellKind, role);
+    assert.ok(lv.every((l) => l.param !== "military" && l.kind !== "military"), "military is never a team lever");
+    for (const l of lv.filter((x) => x.param)) assert.deepEqual(l.values.map((v) => v.value), META[l.param].steps, l.kind);
+    // the zombie adapter offers neither pathogen kind
+    assert.ok(A.levers(cellKind, role).every((l) => l.kind !== "lock" && l.kind !== "world.orders"), "zombie levers of " + role);
+    assert.deepEqual(PX.levers(cellKind, role).filter((l) => l.kind !== "lock" && l.kind !== "world.orders").map((l) => l.kind), A.levers(cellKind, role).map((l) => l.kind), role);
+  }
+  const wo = PX.levers("international", "emergencies").find((l) => l.kind === "world.orders");
+  assert.deepEqual(wo.values, [{ value: 0, label: "Never" }, { value: 1, label: "Late" }, { value: 2, label: "On the count" }, { value: 3, label: "Early" }]);
+  assert.equal(wo.effect, "engine");
+  const lk = PX.levers("country", "health").find((l) => l.kind === "lock");
+  assert.deepEqual(lk.values.map((v) => [v.value, X.t(v.labelKey)]), [["auto", "Standing policy"], ["on", "Order now"], ["off", "Bar orders"]]);
+  assert.equal(lk.target, "home");
+  assert.equal(lk.effect, "engine");
+  assert.deepEqual(PX.levers("country", "health").map((l) => l.kind).slice(0, 2), ["public", "lock"]);
+  assert.deepEqual(PX.supports("military", {}), { ok: false, reasonKey: "unsupported.military" });
+  assert.equal(PX.terms.t("unsupported.military"), "Public-health capacity stays with the facilitator.");
+  assert.deepEqual(A.supports("lock", { cell: { kind: "country" } }), { ok: false, reasonKey: "unsupported.mode" });
+  assert.deepEqual(A.supports("world.orders", { cell: { kind: "international" } }), { ok: false, reasonKey: "unsupported.mode" });
+  assert.deepEqual(PX.supports("lock", { cell: { kind: "country" } }), { ok: true, reasonKey: null });
+  // the scenario: each parameter on its step, the code PATHOGEN.encode's, which PATHOGEN.decode reads back and ZSim.decode
+  // refuses; an infeasible disease is refused (PATHOGEN.encode's clamp)
+  for (const [id, pz] of [["covid", "156"], ["h1n1", "484"]]) {
+    const s = pgScen(id, pz, 7);
+    assert.match(s.code, /^P[12]-/);
+    assert.equal(s.code, PG.encode({ patientZero: pz, params: s.params, seed: 7, region: s.region }, world));
+    const d = PG.decode(s.code, world);
+    assert.equal(d.patientZero, pz);
+    for (const k of PX.paramKeys) assert.equal(d.params[k], s.params[k], k);
+    assert.equal(ZSim.decode(s.code, world), null, "ZSim.decode refuses a P code");
+    assert.equal(PX.codeOf(world, s), s.code);
+  }
+  assert.throws(() => PX.scenario(world, { pz: "156", seed: 1, params: pgParams("covid", { generation: 4 }) }), /gen/);
+  // adapter.start: a pathogen run (model "pathogen"), its day-0 state equal to the page's (createSim with the scenario's
+  // params and seedOutbreak with seedOpts' region), imports and the start entering as E1
+  for (const [pz, region] of [["156", undefined], ["156", 3], ["156", 999], ["484", undefined], ["840", 2], ["076", undefined]]) {
+    const s = PX.scenario(world, { pz, region, seed: 5, params: pgParams("covid") });
+    const a = PX.start(world, s);
+    assert.equal(a.sim.params.model, "pathogen");
+    const b = ZSim.createSim(world, { model: "pathogen", ...s.params }, 5, { history: true });
+    b.seedOutbreak(pz, 5, pageSeedOpts(pz, region));
+    const ob = ZOfficial.observe(b);
+    assert.equal(firstDiffP(a, { sim: b, obs: ob }, [0]), null, `day 0 of ${pz} region ${region}`);
+    assert.equal(a.sim.state.E1[idx(pz)], 5, "the first infections enter as E1");
+    assert.equal(PG.decode(s.code, world).region, pageSeedOpts(pz, region) ? pageSeedOpts(pz, region).region : ZSim.defaultRegion(world, pz));
+  }
+  // P10-7 on the amended contract: every pathogen adapter entry point, on proxies of the engine, touches only the listed
+  // members (ZSim.PATHOGEN's included), reads _annAt only in truth, writes nothing, and keeps the gated sequence's order.
+  // H1N1-like from Mexico, seed 1, to day 47: two countries are denying.
+  let entries = 0;
+  const log = contractLog({ mode: "pathogen" }, (B, run, raw, log) => {
+    const s = run("scenario", () => B.scenario(world, { pz: "484", seed: 1, params: pgParams("h1n1") }));
+    const r = run("start", () => B.start(world, s));
+    run("step", () => { while (r.sim.day < 47) B.step(r.sim, r.obs); });
+    const den = run("denying", () => B.denying(r.sim));
+    assert.ok(den.length >= 2, "two countries denying on day 47");
+    const home = den[0], cell = { kind: "country", home }, ctx = { cell };
+    const gatedCalls = (name) => log.filter((x) => x.entry === name && x.call && ["_denying", "_announce", "_writeRow", "sample"].includes(x.k)).map((x) => x.k);
+    run("apply:public", () => assert.deepEqual(B.apply(r.sim, r.obs, { t: "decision", kind: "public", key: home }, ctx), { applied: true }));
+    assert.deepEqual(gatedCalls("apply:public"), ["_denying", "_announce", "_writeRow", "sample"]);
+    run("apply:coverup", () => assert.deepEqual(B.apply(r.sim, r.obs, { t: "inject", kind: "coverup", key: den[1] }, ctx), { applied: true, branch: "admitted" }));
+    assert.deepEqual(gatedCalls("apply:coverup"), ["_denying", "_announce", "_writeRow", "sample"]);
+    run("apply:public2", () => assert.deepEqual(B.apply(r.sim, r.obs, { t: "decision", kind: "public", key: home }, ctx), { applied: false, why: "announced" }));
+    assert.deepEqual(gatedCalls("apply:public2"), ["_denying"]);
+    const other = cleanCountry(raw.get(r.sim), [home]), partner = B.partners(world, home)[0].key;
+    const acts = [
+      { t: "decision", kind: "lock", key: home, value: "on" }, { t: "decision", kind: "air", key: home, value: "closed" }, { t: "decision", kind: "border", key: home, value: "open" },
+      { t: "decision", kind: "world.surveillance", value: 2 }, { t: "decision", kind: "world.cordons", value: 1 }, { t: "decision", kind: "world.travelPolicy", value: 2 },
+      { t: "decision", kind: "world.orders", value: 3 }, { t: "decision", kind: "none" }, { t: "decision", kind: "req.share", key: partner },
+      { t: "answer", kind: "agree", key: partner, value: "air" }, { t: "answer", kind: "decline", key: partner }, { t: "rule", kind: "share", key: den[1] },
+      { t: "inject", kind: "news", text: "x" }, { t: "inject", kind: "leak", key: den[1] }, { t: "inject", kind: "leak", key: other }, { t: "inject", kind: "silence", key: other },
+      { t: "inject", kind: "silence", key: den[1] }, { t: "inject", kind: "order", key: partner, value: "border:closed" }, { t: "inject", kind: "posture", value: "orders:1" },
+      { t: "inject", kind: "posture", value: "military:1.4" }, { t: "inject", kind: "import", key: other, n: 3 }, { t: "inject", kind: "coverup", key: other },
+      { t: "decision", kind: "lock", key: home, value: "off" }];
+    for (const a of acts) run("apply:" + a.t + "." + a.kind, () => { const out = B.apply(r.sim, r.obs, a, ctx); if (a.t === "decision" && (a.kind === "lock" || a.kind === "world.orders")) assert.equal(out.applied, true, a.kind); });
+    assert.equal(raw.get(r.sim).params.orders, 1, "the posture inject set the orders lever");
+    assert.equal(raw.get(r.sim).overrides.get(home).lock, "off", "the home's override");
+    run("step2", () => B.step(r.sim, r.obs));
+    run("now", () => B.now(r.sim));
+    run("official", () => B.official(r.sim, r.obs, home));
+    run("gate", () => B.gate(r.sim, r.obs, cell));
+    run("pub", () => { const p = B.pub(r.sim, r.obs, 48, { cell, fmt: fmtP }); assert.equal(p.mode, "pathogen"); });
+    run("truth", () => {
+      const t1 = B.truth(r.sim, r.obs, home), t2 = B.truth(r.sim, r.obs, other, 30);
+      assert.equal(t1.orders.lock, "off");
+      assert.ok(Number.isInteger(t1.hospital) && Number.isInteger(t1.recovered) && Number.isInteger(t2.hospital), "the truth view's hospital and recovered");
+    });
+    run("hospital", () => { const h = B.hospital(r.sim); assert.ok(h && h.n >= 0 && h.day >= 0); });
+    run("check", () => { for (const k of ["coverup", "import", "order", "posture", "news"]) B.check(r.sim, r.obs, { kind: k, key: other, value: "air:closed" }, ctx); });
+    run("snap", () => B.snap(r.sim, r.obs, cell));
+    run("endFacts", () => B.endFacts(r.sim, r.obs, cell));
+    run("facts", () => B.facts(r.sim, r.obs, home));
+    run("sum", () => B.sum(r.sim, r.obs));
+    run("reveal", () => B.reveal(r.sim, r.obs));
+    run("clone", () => B.clone(r.sim, r.obs));
+    run("partners", () => B.partners(world, home));
+    run("supports", () => B.supports("lock", ctx));
+    run("levers", () => { for (const role of X.ROLES.international) B.levers("international", role); for (const role of X.ROLES.country) B.levers("country", role); });
+    run("worldId", () => assert.equal(B.worldId(world), A.worldId(world)));
+    run("keysOk", () => assert.equal(B.keysOk(world, { plan: planOfP({ scenario: s, cell, start: { rule: "chosen", day: 47 }, weeks: 2 }) }), null));
+    run("countryOk", () => { assert.equal(B.countryOk(world, home), true); assert.equal(B.countryOk(world, "010"), false); });
+    run("codeOf", () => assert.equal(B.codeOf(world, s), s.code));
+    // now() at the outcome reads its word from the contract's members (outcome and world; R-X's M1)
+    run("step3", () => { while (!raw.get(r.sim).outcome) B.step(r.sim, r.obs); });
+    run("now:outcome", () => assert.ok(["spreading", "contained", "over"].includes(B.now(r.sim).outcome.word)));
+    entries++;
+  });
+  assert.equal(entries, 1);
+  const bad = log.filter((x) => !CONTRACT[x.who] || !CONTRACT[x.who].includes(x.k));
+  assert.deepEqual(bad.map((x) => `${x.entry}: ${x.who}.${x.k}`), [], "members outside the amended contract");
+  assert.deepEqual(log.filter((x) => x.k === "_annAt" && x.entry !== "truth").map((x) => x.entry), [], "_annAt read outside truth");
+  assert.deepEqual(log.filter((x) => x.set), [], "properties set by the adapter");
+  // the amendment is used: ZSim.PATHOGEN's members, and pathogenView (truth) and pathogenSeries (the report's hospital peak)
+  for (const k of ["PARAM_META", "encode", "VERSION"]) assert.ok(log.some((x) => x.who === "PATHOGEN" && x.k === k), "PATHOGEN." + k);
+  assert.ok(log.some((x) => x.who === "sim" && x.k === "pathogenView" && x.entry === "truth"), "pathogenView in truth");
+  assert.ok(log.some((x) => x.who === "sim" && x.k === "pathogenSeries" && x.entry === "hospital"), "pathogenSeries for the report");
+  assert.ok(!log.some((x) => x.who === "ZSim" && (x.k === "encode" || x.k === "PARAM_META")), "the pathogen adapter never uses the zombie codes or parameters");
+  // and the zombie adapter, on the same proxies, never touches ZSim.PATHOGEN, pathogenView or pathogenSeries
+  const zlog = contractLog(undefined, (B, run) => {
+    const s = run("scenario", () => B.scenario(world, { pz: "076", seed: 1, params: paramsOf("sprinter") }));
+    const r = run("start", () => B.start(world, s));
+    run("step", () => { while (r.sim.day < 20) B.step(r.sim, r.obs); });
+    run("truth", () => B.truth(r.sim, r.obs, "076"));
+    run("hospital", () => assert.equal(B.hospital(r.sim), null));
+    run("codeOf", () => assert.equal(B.codeOf(world, s), s.code));
+  });
+  assert.deepEqual(zlog.filter((x) => x.k === "PATHOGEN" || x.who === "PATHOGEN" || x.k === "pathogenView" || x.k === "pathogenSeries").map((x) => x.entry + ":" + x.k), []);
+  // zombie simulations' params carry no `model` key (J1): the adapter's start, a session's run, a replay, after world
+  // levers and postures, and after a pathogen run in the same process; a zombie simulation has no own _pg
+  const noModel = (sim, label) => { assert.ok(!Object.prototype.hasOwnProperty.call(sim.params, "model"), label + ": params.model"); assert.ok(!Object.prototype.hasOwnProperty.call(sim, "_pg"), label + ": own _pg"); };
+  const pr = plainP(pgScen("covid", "156", 1)).to(30);
+  assert.equal(pr.sim.params.model, "pathogen");
+  const z0 = A.start(world, scen("lurker", "356", 3));
+  noModel(z0.sim, "start");
+  const SZ = drive(lurkerPlan(), (S, k) => {
+    if (k === 1) { S.issueLive({ kind: "posture", value: "military:1.4", audience: "all", announced: true }); noModel(S.sim, "after a posture"); }
+    return 1;
+  });
+  noModel(SZ.sim, "session");
+  noModel(X.replay(A, world, SZ.rec).sim, "replay");
+  const SI = drive(planOf({ scenario: scen("sprinter", "076", 1), cell: { kind: "international" }, start: { rule: "chosen", day: 20 }, weeks: 1 }), (S) => {
+    S.stage({ role: "emergencies", kind: "world.surveillance", value: 2 }); S.stage({ role: "travel", kind: "world.travelPolicy", value: 3 }); return 1;
+  });
+  noModel(SI.sim, "after world levers");
+  noModel(X.replay(A, world, SI.rec, { skip: X.SKIP_BASELINE }).sim, "a counterfactual");
+});
+
+// ------------------------------------------------------------------ P11-X2
+const liftedSeen = [];
+test("P11-X2. pathogen replay is exact (COVID-like and H1N1-like × 2 seeds), equals an oracle that calls the engine directly, with every engine decision kind (the home's stay-at-home order and the world's stay-at-home policy) and every engine inject kind; the report is byte-identical live and from the record", (t) => {
+  for (const [id, pz, seedA, seedB] of FIXTURES_P) for (const [seed, kind] of [[seedA, "country"], [seedB, "international"]]) {
+    const S = fixtureRecordP(id, pz, seed, kind), rec = S.rec, label = `${id}/${pz}/${seed} ${kind}`;
+    assert.deepEqual({ mode: rec.engine.mode, sim: rec.engine.sim, official: rec.engine.official }, { mode: "pathogen", sim: "5/P1", official: ZOfficial.VERSION }, label);
+    assert.deepEqual(Object.keys(rec.plan.scenario.params), [...PX.paramKeys], label + ": the 15 pathogen keys in order");
+    assert.equal(rec.plan.scenario.code, PG.encode({ patientZero: pz, params: rec.plan.scenario.params, seed, region: rec.plan.scenario.region }, world), label);
+    const text = X.encode(rec);
+    assert.equal(text.split("\n")[2], X.STAMP, label + ": the record's text carries the stamp");
+    const dec = X.decode(text, PCTX);
+    assert.ok(dec.record, label + ": " + JSON.stringify(dec.error));
+    assert.equal(X.encode(dec.record), text);
+    const days = rec.session.turns.map((tn) => tn.day).concat([rec.session.end.day]);
+    const r1 = X.replay(PX, world, dec.record), r2 = X.replay(PX, world, dec.record);
+    assert.equal(r1.divergence, null, label + ": " + JSON.stringify(r1.divergence));
+    assert.equal(r1.error, undefined);
+    assert.equal(firstDiffP(r1, r2, days), null, label + ": two replays differ");
+    assert.equal(firstDiffP(S, r1, days), null, label + ": the live run and the replay differ");
+    const o = oracleP(rec);
+    const diff = firstDiffP(o, r1, days);
+    assert.equal(diff, null, label + ": the oracle and the replay differ first in " + diff);
+    assert.equal(PX.sum(o.sim, o.obs), rec.session.end.sum, label + ": the end sum");
+    assert.equal(o.obs._viol, 0, label + ": observer invariant I7");
+    assert.deepEqual(X.verify(PX, world, dec.record), { ok: true, divergence: null });
+    // the room's news at every boundary: the page's pathogen fog rule (texts included)
+    for (const d of days) assert.deepEqual(X.visibleEvents(r1.sim.events, viewP(r1, false), d).map((x) => [x.type, x.key, x.day, x.raw]), pageFogP(r1.sim, r1.obs, d, false), `${label}: news on day ${d}`);
+    // the after-action report, live and from the decoded record, with the baseline
+    const bl = X.replay(PX, world, rec, { skip: X.SKIP_BASELINE }), br = X.replay(PX, world, dec.record, { skip: X.SKIP_BASELINE });
+    const live = X.aar({ adapter: PX, record: rec, exercise: S.result(), baseline: bl }), fromRec = X.aar({ adapter: PX, record: dec.record, exercise: r1, baseline: br });
+    assert.equal(X.aarText(live, fmtP), X.aarText(fromRec, fmtP), label + ": the report's text");
+    assert.equal(X.aarHTML(live, fmtP, { standalone: true }), X.aarHTML(fromRec, fmtP, { standalone: true }), label + ": the report's page");
+    assert.ok(live.reveal.hospital && live.reveal.hospital.n >= 0, label + ": the hospital peak");
+    // every order lifted in the exercise (by the standing rules, the world's policy or the home's decision) was public
+    const seen = X.visibleEvents(r1.sim.events, viewP(r1, true), r1.sim.day);
+    for (const e of r1.sim.events) if (e.type === "lifted") { liftedSeen.push({ label, e }); assert.ok(seen.some((x) => x.e === e && x.day === e.day), `${label}: lifted ${e.key} is visible`); }
+  }
+  for (const k of ["decision.public:applied", "decision.lock:applied", "decision.air:applied", "decision.border:applied", "decision.world.surveillance:applied",
+    "decision.world.cordons:applied", "decision.world.travelPolicy:applied", "decision.world.orders:applied", "answer.req.close:applied", "inject.order:applied",
+    "inject.posture:applied", "inject.posture.orders:applied", "inject.import:applied", "inject.coverup:admitted", "inject.coverup:announced", "inject.coverup:neutral"])
+    assert.ok(usedP.has(k), "never reached: " + k);
+  // orders were lifted by the world's policy (Never) and by the home's decision (Bar orders)
+  t.diagnostic(`kinds reached: ${[...usedP.keys()].sort().join(", ")}; lifted orders: ${liftedSeen.length} (${liftedSeen.filter((x) => x.e.data && x.e.data.byOrder).length} by decision)`);
+  assert.ok(liftedSeen.length > 0, "a lifted order");
+  assert.ok(liftedSeen.some((x) => x.e.data && x.e.data.byOrder), "an order lifted by decision");
+  // a changed act names its turn; a changed end names the end
+  const base = fixtureRecordP("h1n1", "484", 1, "country").rec;
+  const moved = clone(base), j2 = moved.session.turns.findIndex((tn) => tn.acts.some((a) => a.kind === "import" && a.out.applied));
+  const t2 = moved.session.turns[j2], t3 = moved.session.turns[j2 + 1];
+  t3.acts.unshift(t2.acts.splice(t2.acts.findIndex((a) => a.kind === "import" && a.out.applied), 1)[0]);
+  const dv = X.replay(PX, world, moved).divergence;
+  assert.ok(dv && dv.turn === t2.k, "moving an act names its turn: " + JSON.stringify(dv));
+  const ended = clone(base); ended.session.end.sum = "00000000";
+  assert.deepEqual(X.replay(PX, world, ended).divergence, { turn: ended.session.turns[ended.session.turns.length - 1].k, seq: "end" });
+  const lockChanged = clone(base), la = lockChanged.session.turns[0].acts.find((a) => a.kind === "lock");
+  la.value = "auto";
+  assert.equal(X.replay(PX, world, lockChanged).divergence.turn, 2, "a changed stay-at-home order (acting from the next day) is caught at the next week");
+  // Reopen and Resume during play on a pathogen exercise rebuild the boundary exactly
+  {
+    const s = pgScen("h1n1", "484", 1), b = X.begin(PX, world, planOfP({ scenario: s, cell: { kind: "country", home: "484" }, start: { rule: "chosen", day: 32 }, weeks: 3 }), {}), T = b.session;
+    T.begin();
+    const before = X.replay(PX, world, clone(T.rec));
+    assert.ok(T.stage({ role: "health", kind: "lock", value: "on" }).ok);
+    assert.ok(T.stage({ role: "border", kind: "air", value: "closed" }).ok);
+    T.commit();
+    assert.notEqual(firstDiffP(before, T, [32]), null, "the commit changed the run (its overrides)");
+    const ro = T.reopen();
+    assert.ok(ro.ok, JSON.stringify(ro));
+    assert.equal(firstDiffP(before, T, [32]), null, "Reopen restores the boundary exactly");
+    T.commit();
+    const { until } = T.play(2), atPlay = X.encode(T.rec);
+    T.stepTo(until);
+    const R = X.resume(PX, world, X.decode(atPlay, PCTX).record);
+    assert.ok(R.session, JSON.stringify(R.divergence));
+    assert.equal(R.session.phase(), "ready");
+    R.session.play(2);
+    R.session.stepTo(until);
+    assert.equal(firstDiffP(R.session, T, [32, until]), null, "the resumed weeks replay identically");
+  }
+});
+
+// The package-10 build of src/exercise.js, read from the package-11 plan commit (37edf92, whose src/exercise.js is package
+// 10's accepted one) with git show (a read), loaded in this realm as a CommonJS module.
+let P10BUILD = null;
+function package10Build() {
+  if (P10BUILD) return P10BUILD;
+  const src = execFileSync("git", ["show", "37edf92:src/exercise.js"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 24 });
+  const mod = { exports: {} };
+  vm.runInThisContext("(function (module) {" + src + "\n})", { filename: "exercise.package10.js" })(mod);
+  P10BUILD = mod.exports;
+  return P10BUILD;
+}
+// A short pathogen Country-cell record (H1N1-like from Mexico, seed 1, from day 32, Mexico denying): going public, the
+// home's stay-at-home order, an import, then Bar orders.
+function pgShort() {
+  const plan = planOfP({ scenario: pgScen("h1n1", "484", 1), cell: { kind: "country", home: "484" }, start: { rule: "chosen", day: 32 }, weeks: 2,
+    injects: [{ week: 1, kind: "import", key: "242", n: 5 }, { week: 2, kind: "posture", value: "orders:3" }] });
+  return driveP(plan, (S, k) => {
+    for (const d of S.due()) S.issue(d.id);
+    if (k === 1) { S.stage({ role: "health", kind: "public", reason: "We know" }); S.stage({ role: "health", kind: "lock", value: "on", reason: "Slow it" }); }
+    else S.stage({ role: "health", kind: "lock", value: "off" });
+    return 1;
+  });
+}
+// A short pathogen International-cell record (COVID-like from China, seed 2, from day 46): the world's stay-at-home policy.
+function pgShortIntl() {
+  const plan = planOfP({ scenario: pgScen("covid", "156", 2), cell: { kind: "international" }, start: { rule: "chosen", day: 46 }, weeks: 2 });
+  return driveP(plan, (S, k) => { S.stage({ role: "emergencies", kind: "world.orders", value: k === 1 ? 3 : 0 }); return 1; });
+}
+
+// ------------------------------------------------------------------ P11-X3
+test("P11-X3. the record (J28): (1) the engine block is validated first (engine, not schema); (2) parameters and decision kinds per mode; (3) the P-code check in the adapter's replay; cross-mode refusals; the package-10 build's refusal code", () => {
+  const P = pgShort(), prec = P.rec, ptext = X.encode(prec);
+  const PI = pgShortIntl(), pirec = PI.rec;
+  const Z = lurkerSession(), zrec = Z.rec, ztext = X.encode(zrec);
+  for (const r of [prec, pirec]) { const d = X.decode(X.encode(r), PCTX); assert.ok(d.record, JSON.stringify(d.error)); assert.equal(X.verify(PX, world, d.record).ok, true); }
+  const code = (txt, ctx) => { const r = X.decode(txt, ctx); assert.ok(r.error, "expected a refusal"); assert.equal(r.error.key, "refuse." + r.error.code); return r.error.code; };
+  // (1) the engine block first: a mode this build does not know, another exercise version, a sim version of another form
+  // than its mode's, or another version than the adapter's, is "engine", before any key is checked against the mode
+  const p1 = clone(prec); p1.engine.sim = "5/P2";
+  assert.ok(X.decode(forge(p1)).record, "a later pathogen version decodes without an adapter (the build cannot tell)");
+  assert.equal(code(forge(p1), PCTX), "engine");
+  const p2 = clone(p1); p2.session.turns[0].acts.find((a) => a.kind === "lock").kind = "lock2";
+  assert.equal(code(forge(p2)), "schema", "without an adapter, an unknown kind is a schema refusal");
+  assert.equal(code(forge(p2), PCTX), "engine", "with the adapter, the later version is refused first (engine, not schema)");
+  const p3 = clone(prec); p3.engine.mode = "flu"; assert.equal(code(forge(p3)), "engine");
+  const p4 = clone(prec); p4.engine.sim = "5"; assert.equal(code(forge(p4)), "engine", "a pathogen record with a zombie version");
+  const p5 = clone(prec); p5.engine.exercise = "2"; assert.equal(code(forge(p5)), "engine");
+  const z1 = clone(zrec); z1.engine.sim = "5/P1"; assert.equal(code(forge(z1)), "engine", "a zombie record with a pathogen version");
+  const z2 = clone(zrec); z2.engine.mode = "pathogen"; assert.equal(code(forge(z2)), "engine", "a zombie record relabelled pathogen keeps a zombie version");
+  // the package-10 build refuses a pathogen record as "engine" (its decode refuses an unknown mode before anything else);
+  // either refusal would be safe (J28 (1)), and this is the one it gives
+  const X10 = package10Build(), A10 = X10.adapter(ZSim, ZOfficial);
+  assert.equal(X10.decode(ptext).error.code, "engine", "the package-10 build's refusal code for a pathogen record");
+  assert.equal(X10.decode(ptext, { adapter: A10, world }).error.code, "engine");
+  assert.equal(X10.decode(X.encode(pirec)).error.code, "engine");
+  // (2) per-mode validation: a zombie record carrying world.orders, lock or a pathogen parameter is refused (schema), and
+  // so is a pathogen record carrying a zombie parameter or missing one of its own
+  const SI = drive(planOf({ scenario: scen("sprinter", "076", 1), cell: { kind: "international" }, start: { rule: "chosen", day: 20 }, weeks: 1 }), (S) => {
+    S.stage({ role: "emergencies", kind: "world.surveillance", value: 2 }); return 1;
+  });
+  const zi = clone(SI.rec), za = zi.session.turns[0].acts.find((a) => a.kind === "world.surveillance");
+  za.kind = "world.orders"; za.value = 2;
+  assert.equal(code(forge(zi)), "schema", "a zombie record with world.orders");
+  assert.equal(code(forge(zi), CTX), "schema");
+  const zl = clone(zrec), zla = zl.session.turns[0].acts.find((a) => a.kind === "air");
+  zla.kind = "lock"; zla.value = "on"; zla.role = "health";
+  assert.equal(code(forge(zl)), "schema", "a zombie record with lock");
+  const zs = clone(zrec); zs.session.staged = [{ role: "health", kind: "lock", value: "on" }];
+  assert.equal(code(forge(zs)), "schema", "a zombie record with lock staged");
+  const zp = clone(zrec); zp.plan.scenario.params.R0 = 2.2; assert.equal(code(forge(zp)), "schema", "a zombie record with a pathogen key");
+  const zo = clone(zrec); zo.plan.injects.push({ id: "p1", week: 2, kind: "posture", value: "orders:2", audience: "all", announced: true });
+  assert.equal(code(forge(zo)), "schema", "a zombie posture on the orders lever");
+  const pz1 = clone(prec); pz1.plan.scenario.params.beta0 = 0.55; assert.equal(code(forge(pz1)), "schema", "a pathogen record with a zombie key");
+  assert.equal(code(forge(pz1), PCTX), "schema");
+  const pz2 = clone(prec); delete pz2.plan.scenario.params.orders; assert.equal(code(forge(pz2)), "schema", "a pathogen record missing a key");
+  const pz3 = clone(prec); pz3.plan.scenario.params.R0 = 2.25; assert.equal(code(forge(pz3), PCTX), "schema", "a pathogen parameter off its steps");
+  // the pathogen kinds decode in a pathogen record, Country and International
+  assert.ok(X.decode(forge(clone(prec))).record && X.decode(forge(clone(pirec)), PCTX).record);
+  // the zombie session and adapter offer neither pathogen kind
+  const zb = X.begin(A, world, lurkerPlan(), {}).session;
+  zb.begin();
+  assert.deepEqual(zb.stage({ role: "health", kind: "lock", value: "on" }), { ok: false, reasonKey: "desk.notStaged" });
+  const zbi = X.begin(A, world, planOf({ scenario: scen("sprinter", "076", 1), cell: { kind: "international" }, start: { rule: "chosen", day: 20 }, weeks: 1 }), {}).session;
+  zbi.begin();
+  assert.deepEqual(zbi.stage({ role: "emergencies", kind: "world.orders", value: 2 }), { ok: false, reasonKey: "desk.notStaged" });
+  assert.deepEqual(zb.issueLive({ kind: "posture", value: "orders:2", audience: "all", announced: true }), { error: { reasonKey: "refuse.inject" } }, "a zombie Country cell's posture on orders");
+  assert.deepEqual(A.apply(zb.sim, zb.obs, { t: "decision", kind: "lock", key: UAE, value: "on" }, { cell: { kind: "country", home: UAE } }), {}, "the zombie adapter applies no pathogen kind");
+  // (3) the P-code check in the adapter's replay: a record whose code is not its scenario's PATHOGEN.encode decodes without
+  // the world, is refused with it (schema), and the adapter's replay refuses it before its run starts
+  for (const other of [pgScen("h1n1", "484", 9).code, pgScen("covid", "484", 1).code, scen("lurker", "484", 1).code]) {
+    const pc = clone(prec); pc.plan.scenario.code = other;
+    const t1 = forge(pc), d0 = X.decode(t1);
+    assert.ok(d0.record, "decodes without the world");
+    const e1 = X.decode(t1, PCTX).error;
+    assert.deepEqual([e1.code, e1.detail], ["schema", "scenario code"]);
+    const rp = X.replay(PX, world, d0.record);
+    assert.deepEqual(rp.error, { code: "schema", key: "refuse.schema", detail: "scenario code" });
+    assert.deepEqual(rp.divergence, { turn: 0, seq: "schema" });
+    assert.equal(rp.sim, null, "no run was started");
+    assert.equal(X.verify(PX, world, d0.record).ok, false);
+    assert.ok(X.resume(PX, world, d0.record).divergence);
+  }
+  // cross-mode refusals (engine): decode with the other mode's adapter, replay, verify, resume, compare
+  assert.equal(code(ptext, CTX), "engine", "a pathogen record and the zombie adapter");
+  assert.equal(code(ztext, PCTX), "engine", "a zombie record and the pathogen adapter");
+  const pd = X.decode(ptext).record, zd = X.decode(ztext).record;
+  for (const [Ad, r] of [[A, pd], [PX, zd]]) {
+    const rp = X.replay(Ad, world, r);
+    assert.deepEqual(rp.error, { code: "engine", key: "refuse.engine", detail: "version" });
+    assert.deepEqual(rp.divergence, { turn: 0, seq: "engine" });
+    assert.equal(X.verify(Ad, world, r).ok, false);
+    assert.ok(X.resume(Ad, world, r).divergence);
+  }
+  assert.deepEqual(X.compare([zrec, prec]).cells[1].reasonKey, "refuse.engine");
+  // and each mode's own records still replay through their own adapter
+  assert.equal(X.replay(A, world, zd).divergence, null);
+  assert.equal(X.replay(PX, world, pd).divergence, null);
+  // canonical(part, type, mode): a pathogen scenario is canonical in its mode only
+  assert.equal(X.canonical(prec.plan.scenario, "scenario", "pathogen"), JSON.stringify(prec.plan.scenario));
+  assert.throws(() => X.canonical(prec.plan.scenario, "scenario"), (e) => e && e.code === "schema" && /unknown parameter/.test(e.detail));
+});
+
+// ------------------------------------------------------------------ P11-X4
+test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from STRINGS keyed by mode; every string a pathogen session can show says no banned word, no forecasting word and (before the reveal) no disease's name; the stamp on briefs, reports and the record's text; the zombie wording unchanged", () => {
+  const T = PX.terms, W = T.words;
+  assert.equal(T.mode, "pathogen");
+  assert.equal(T.stamp, "Illustrative scenario: not a forecast");
+  assert.equal(X.STAMP, T.stamp);
+  assert.deepEqual({ ...W }, { active: "active cases", activeHelp: "people infected now, ill or not", victims: "people infected", strain: "disease", patientZero: "first infections",
+    lockdown: "Stay at home", imports: "imported cases enter as infected people" });
+  assert.deepEqual([...T.ban], ["zombie", "region", "bite", "bitten", "undead", "attack", "martial law", "patient zero", "strain", "humans left", "in hiding"]);
+  assert.equal(A.terms.mode, "zombie");
+  assert.equal(A.terms.stamp, null);
+  assert.deepEqual({ ...A.terms.words }, { active: "active cases", activeHelp: "the infected at large and the bitten under watch", victims: "victims", strain: "strain",
+    patientZero: "patient zero", lockdown: "Martial law", imports: "imported cases enter as bitten people" });
+  assert.deepEqual([...A.terms.ban], ["zombie", "region"]);
+  assert.ok(Object.isFrozen(T) && Object.isFrozen(T.words) && Object.isFrozen(T.ban));
+  // STRINGS keyed by mode: each pathogen key is a key of STRINGS.en, with the same placeholders and another value
+  const EN = X.STRINGS.en, PGS = X.STRINGS.pathogen.en, PHR = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
+  assert.ok(Object.isFrozen(PGS) && Object.keys(PGS).length >= 30);
+  const phs = (v) => [...v.matchAll(PHR)].map((m) => m[1]).sort();
+  for (const k of Object.keys(PGS)) {
+    assert.ok(Object.prototype.hasOwnProperty.call(EN, k), k + " is a key of STRINGS.en");
+    assert.deepEqual(phs(PGS[k]), phs(EN[k]), k + " keeps its placeholders");
+    assert.notEqual(PGS[k], EN[k], k);
+  }
+  // t in each mode: the mode's value first, else STRINGS.en's; zombie mode (no mode) exactly as before
+  for (const k of Object.keys(EN)) {
+    assert.equal(X.t(k), EN[k], k);
+    assert.equal(X.t(k, null, "en", "zombie"), EN[k], k);
+    assert.equal(T.t(k), Object.prototype.hasOwnProperty.call(PGS, k) ? PGS[k] : EN[k], k);
+    assert.equal(X.t(k, null, "en", "pathogen"), T.t(k), k);
+  }
+  assert.equal(T.t("desk.play", { n: 3 }), "Play 3 weeks");
+  assert.equal(T.t("no.such.key"), "no.such.key");
+  assert.ok(T.t("vocab.active", null, "pseudo").includes(PGS["vocab.active"]) && T.t("vocab.active", null, "pseudo").startsWith(ch(0x27E6)));
+  assert.equal(X.t("vocab.active", null, "pathogen"), EN["vocab.active"], "a mode is not a locale");
+  // every value a pathogen session can show (STRINGS.en with the overrides): no banned word (placeholders aside), never
+  // "victims", no forecasting word ("forecast" only as "not a forecast"), and no disease's name (D23: the strings carry
+  // none, so nothing before the reveal names the disease)
+  const DISEASE = /covid|h1n1|influenza|\bflu\b|sars|mpox|monkeypox/i;
+  const forecasting = (s) => /prediction|projection|futures/i.test(s) || /forecast/i.test(s.replace(/not (a )?forecast(ing)?/gi, ""));
+  const scanTemplate = (k, v) => {
+    const sv = stripPh(v);
+    assert.deepEqual(banHits(sv, T.ban), [], k + ": a banned word");
+    assert.ok(!/victim/i.test(sv), k + ": victims");
+    assert.ok(!forecasting(sv), k + ": a forecasting word");
+    assert.ok(!DISEASE.test(sv), k + ": a disease's name");
+  };
+  for (const k of Object.keys(EN)) scanTemplate(k, T.t(k));
+  for (const [k, v] of Object.entries(W)) scanTemplate("words." + k, v);
+  scanTemplate("STAMP", X.STAMP);
+  scanTemplate("USE", X.USE);
+  // the inject wording (§6.7)
+  const P = pgShort(), cell = P.rec.plan.cell;
+  const say1 = (act) => X.actText(act, { plan: P.rec.plan, fmt: fmtP }).text;
+  assert.equal(say1({ t: "inject", kind: "leak", key: "076", live: true, announced: true, out: { fig: 1200, asOf: 40, src: "field" } }), `Aid workers in ${fmt.name("076")} estimate about 1200 people infected`);
+  assert.equal(say1({ t: "inject", kind: "import", key: "242", live: true, announced: true, out: { applied: true } }), `Unconfirmed reports of infected travellers arriving in ${fmt.name("242")}`);
+  assert.equal(say1({ t: "inject", kind: "coverup", key: "076", live: true, announced: true, out: { applied: false, branch: "neutral" } }), `Reports of an unreported outbreak in ${fmt.name("076")}; the government denies them`);
+  assert.equal(X.actText({ t: "inject", kind: "coverup", key: "076", live: true, announced: true, out: { applied: false, branch: "neutral" } }, { plan: P.rec.plan, fmt }).text,
+    `Reports of hidden attacks in ${fmt.name("076")}; the government denies them`, "the zombie line is unchanged");
+  // every string a pathogen session shows, filled: a Country cell (COVID-like from China, seed 1, from day 40) with every
+  // kind of act, and an International cell, at every boundary: each role's brief (with the stamp), the room's lines, the
+  // facilitator's notes and the desk's levers; then the report (text and page, with every on-demand section) and the
+  // rehearsal's sayings. Place names may say "region", so the filled texts are scanned without it.
+  const shown = [], before = [];
+  const banFilled = T.ban.filter((w) => w !== "region");
+  const collect = (S) => {
+    const day = S.sim.day, items = S.turn().acts.map((a) => X.actText(a, { plan: S.rec.plan, fmt: fmtP })).filter(Boolean);
+    for (const a of S.turn().acts) { const nt = X.facNote(a, { fmt: fmtP }); if (nt) before.push(nt); }
+    for (const it of items) before.push(it.text);
+    const c = S.rec.plan.cell;
+    for (const role of X.ROLES[c.kind]) {
+      const pub = PX.pub(S.sim, S.obs, day, { cell: c, fmt: fmtP });
+      assert.equal(pub.mode, "pathogen");
+      const b = X.brief(pub, { role, items, fmt: fmtP });
+      assert.equal(b.stamp, X.STAMP, "the brief carries the stamp");
+      for (const sec of b.sections) before.push(sec.heading || "", sec.note || "", ...(sec.rows || []).flatMap((r) => [r.label, r.value, r.note || ""]), ...(sec.items || []).map((x) => x.text));
+      for (const l of PX.levers(c.kind, role)) before.push(T.t(l.labelKey), T.t(l.helpKey), ...(l.values || []).map((v) => v.label || T.t(v.labelKey)));
+    }
+  };
+  const sc = pgScen("covid", "156", 1);
+  const plan = planOfP({ scenario: sc, cell: { kind: "country", home: "156" }, start: { rule: "chosen", day: 40 }, weeks: 3,
+    injects: [{ week: 1, kind: "leak", key: "156" }, { week: 1, kind: "silence", key: "076" }, { week: 1, kind: "import", key: "242", n: 4, src: "156" },
+      { week: 2, kind: "coverup", key: "076" }, { week: 2, kind: "order", key: "840", value: "air:closed" }, { week: 2, kind: "posture", value: "orders:3" },
+      { week: 3, kind: "news", text: "Hospitals report unusual admissions", truth: "true" }] });
+  const S = driveP(plan, (S, k) => {
+    for (const d of S.due()) S.issue(d.id);
+    if (k === 1) {
+      S.stage({ role: "health", kind: "public", reason: "We know" }); S.stage({ role: "health", kind: "lock", value: "on" }); S.stage({ role: "border", kind: "air", value: "closed" });
+      S.stage({ role: "foreign", kind: "req.share", key: "410" }); S.stage({ role: "foreign", kind: "req.close", key: "392", value: "air" });
+    } else if (k === 2) {
+      for (const r of S.requests().values()) if (r.state === "pending" && r.act.kind === "req.close") S.answer(r.act.seq, "agree");
+      S.issueLive({ kind: "coverup", key: "156", audience: "all", announced: true });
+      S.stage({ role: "health", kind: "lock", value: "off" });
+    }
+    collect(S);
+    return 1;
+  });
+  const SI = driveP(planOfP({ scenario: pgScen("covid", "156", 2), cell: { kind: "international" }, start: { rule: "chosen", day: 46 }, weeks: 2 }), (S, k) => {
+    S.stage({ role: "emergencies", kind: "world.orders", value: k === 1 ? 3 : 0 }); S.stage({ role: "travel", kind: "world.travelPolicy", value: 2 });
+    collect(S);
+    return 1;
+  });
+  for (const s of before) {
+    assert.deepEqual(banHits(s, banFilled), [], "a banned word in: " + s);
+    assert.ok(!/victim/i.test(s) && !forecasting(s), "wording in: " + s);
+    assert.ok(!DISEASE.test(s), "a disease's name before the reveal: " + s);
+  }
+  assert.ok(before.length > 200, "strings scanned: " + before.length);
+  for (const R of [S, SI]) {
+    const rec = R.rec, bl = X.replay(PX, world, rec, { skip: X.SKIP_BASELINE });
+    const dseq = rec.session.turns[0].acts.find((a) => a.t === "decision" && a.effect === "engine").seq;
+    // "What happened next" runs to the engine's outcome, as the page's button does (src/app.js, ex-aar-next)
+    const next = X.continuation(PX, R.result());
+    while (!PX.now(next.sim).outcome) PX.step(next.sim, next.obs);
+    const rep = X.aar({ adapter: PX, record: rec, exercise: R.result(), baseline: bl, loo: [{ seq: dseq, result: X.replay(PX, world, rec, { skip: X.skipOne(dseq) }) }],
+      compare: X.compare([rec, rec], { verified: [true, true] }), next });
+    const txt = X.aarText(rep, fmtP), html = X.aarHTML(rep, fmtP, { standalone: true });
+    shown.push(txt, html.replace(/<[^>]*>/g, " "));
+    nextAgreesP(next, rep, txt, html);
+    const lines = txt.split("\n");
+    assert.equal(lines[2], X.STAMP, "the report's text: the stamp after the title");
+    assert.ok(lines.filter((l) => l === X.STAMP).length === 2, "and in its footer");
+    assert.ok(html.includes('<p class="ex-stamp">' + X.STAMP + "</p>") && html.includes(".ex-stamp{"), "the report's page carries the stamp");
+    assert.ok(txt.includes("In hospital at the peak: "), "the hospital peak");
+    assert.ok(!txt.includes("Countries fallen"), "no fallen line in pathogen mode");
+    assert.equal(X.encode(rec).split("\n")[2], X.STAMP, "the record's text carries the stamp");
+  }
+  // The hospital peak never prints a day that never came (package 10's rule, P10-8: "never", never "day -1"; R-X's round
+  // on package 11): a quiet week of COVID-like from China in an International cell from day 0, and of H1N1-like from Mexico
+  // in a Country cell from day 3, ends before anyone is in hospital, so the line names the end day instead, in the text,
+  // the page and the record's report. A peak that rounds to nobody is worded the same way; a peak of one is "1 person".
+  {
+    const quiet = (sc, cell, day) => driveP(planOfP({ scenario: sc, cell, start: { rule: "chosen", day }, weeks: 1 }), () => 1);
+    for (const [sc, cell, day] of [[pgScen("covid", "156", 1), { kind: "international" }, 0], [pgScen("h1n1", "484", 1), { kind: "country", home: "484" }, 3]]) {
+      const R = quiet(sc, cell, day), rep = X.aar({ adapter: PX, record: R.rec, exercise: R.result() }), E = rep.header.end, label = `${sc.code} from day ${day}`;
+      assert.equal(E, day + CAD, label);
+      assert.deepEqual(rep.reveal.hospital, { n: 0, day: -1 }, label + ": nobody in hospital by the end");
+      const dec = X.decode(X.encode(R.rec), PCTX).record, fromRec = X.aar({ adapter: PX, record: dec, exercise: X.replay(PX, world, dec) });
+      const txt = X.aarText(rep, fmtP), html = X.aarHTML(rep, fmtP, { standalone: true });
+      assert.equal(X.aarText(fromRec, fmtP), txt, label + ": the record's report");
+      assert.equal(X.aarHTML(fromRec, fmtP, { standalone: true }), html, label + ": the record's page");
+      for (const x of [txt, html, X.aarHTML(rep, fmtP)]) {
+        assert.ok(!/\bday (never|-1)\b/.test(x) && !x.includes("day -1"), label + ": a day that never came is never a day");
+        assert.ok(x.includes(`Nobody was in hospital by day ${E}.`), label + ": the hospital line names the end day");
+        assert.ok(!x.includes("In hospital at the peak"), label + ": no peak");
+      }
+      shown.push(txt, html.replace(/<[^>]*>/g, " "));
+    }
+    // COVID-like from day 7: the first person in hospital is on day 8
+    const R1 = quiet(pgScen("covid", "156", 1), { kind: "international" }, 7), r1 = X.aar({ adapter: PX, record: R1.rec, exercise: R1.result() });
+    assert.deepEqual(r1.reveal.hospital, { n: 1, day: 8 });
+    const t1 = X.aarText(r1, fmtP);
+    assert.ok(t1.includes("In hospital at the peak: 1 person, on day 8") && !/\b1 people\b/.test(t1), "one person");
+    // the line from the report's data alone: a peak that rounds to nobody, and many people (the page's count format)
+    const lineOf = (hp, f = fmtP) => X.aarText({ ...r1, reveal: { ...r1.reveal, hospital: hp } }, f).split("\n").find((l) => /hospital/.test(l));
+    assert.equal(lineOf({ n: 0, day: 14 }), `Nobody was in hospital by day ${r1.header.end}.`);
+    assert.equal(lineOf({ n: 12345, day: 120 }), "In hospital at the peak: 12345 people, on day 120");
+    assert.equal(lineOf({ n: 12345, day: 120 }, { ...fmtP, count: (x) => Math.round(x).toLocaleString("en") }), "In hospital at the peak: 12,345 people, on day 120");
+    assert.equal(lineOf({ n: 2, day: 9 }), "In hospital at the peak: 2 people, on day 9");
+  }
+  const f = X.rehearse(PX, world, plan);
+  for (const w of f.warnings.concat(f.refused, f.unsupported.map((u) => ({ key: u.reasonKey })))) shown.push(X.say(w, fmtP));
+  for (const s of shown) {
+    assert.deepEqual(banHits(s, banFilled), [], "a banned word in the report or rehearsal");
+    assert.ok(!/victim/i.test(s), "victims in the report");
+    assert.ok(!forecasting(s), "a forecasting word in the report");
+    assert.ok(!/\bsurvived\b/i.test(s), "the engine's outcome type (survived) in the report");
+  }
+  // the zombie mode keeps its words and carries no stamp
+  const ZS = lurkerSession(), zpub = A.pub(ZS.sim, ZS.obs, ZS.sim.day, { cell: ZS.rec.plan.cell, fmt });
+  assert.equal(zpub.mode, undefined);
+  assert.equal(X.brief(zpub, { role: "health", items: [], fmt }).stamp, undefined);
+  const zt = X.aarText(X.aar({ adapter: A, record: ZS.rec, exercise: ZS.result() }), fmt);
+  assert.ok(!zt.includes(X.STAMP) && zt.includes("Countries fallen") && !zt.includes("In hospital"));
+  assert.ok(!X.encode(ZS.rec).includes(X.STAMP));
+  // the three ends of "What happened next" (R-X's M1), each worded as the engine words it: custom diseases on the in-sample
+  // presets (EF-18), the room playing two quiet weeks of a Country cell. H1N1-like at R0 1.1 dies out (contained on day
+  // 105, far below 1% of the world ever infected); at R0 6, with travel unrestricted and no stay-at-home orders, it burns
+  // out (the epidemic is over on day 283, nearly everyone infected: the engine's type is "contained"); COVID-like is still
+  // spreading on day 730 (the engine's type is "survived").
+  const ends = [];
+  for (const [want, sc, start] of [["contained", pgScen("h1n1", "484", 1, { R0: 1.1 }), 40], ["over", pgScen("h1n1", "484", 1, { R0: 6, travelPolicy: 0, orders: 0 }), 20],
+    ["spreading", pgScen("covid", "156", 1), 40]]) {
+    assert.ok(["custom", "covid", "h1n1"].includes(PG.presetOf(sc.params)), "an in-sample disease (EF-18)");
+    const R = driveP(planOfP({ scenario: sc, cell: { kind: "country", home: sc.pz }, start: { rule: "chosen", day: start }, weeks: 2 }), () => 1);
+    const next = X.continuation(PX, R.result());
+    while (!PX.now(next.sim).outcome) PX.step(next.sim, next.obs);
+    const rep = X.aar({ adapter: PX, record: R.rec, exercise: R.result(), next });
+    const txt = X.aarText(rep, fmtP), html = X.aarHTML(rep, fmtP, { standalone: true });
+    assert.equal(nextAgreesP(next, rep, txt, html), want, want);
+    assert.ok(!/\((survived|fell)\)/.test(txt + html), "no engine type in the report's words");
+    ends.push([want, next.sim.outcome.type, next.sim.outcome.day]);
+  }
+  assert.deepEqual(ends, [["contained", "contained", 105], ["over", "contained", 283], ["spreading", "survived", 730]]);
+  // the adapter's rule is the engine's (src/sim.js, pgOutcomeText): "contained" with at most CONTAINED_FRAC of W0 ever
+  // infected, "over" with more, "spreading" for any other type; the zombie adapter's now() is package 10's (no word)
+  assert.equal(X._internal.PG_CONTAINED_FRAC, PG.CONSTANTS.CONTAINED_FRAC);
+  const lim = PG.CONSTANTS.CONTAINED_FRAC * world.W0;
+  const ended = (type, ever) => ({ day: 300, params: { maxDays: 730 }, world: { W0: world.W0 },
+    outcome: { type, day: 300, summary: { humansStart: world.W0, pathogen: { everInfected: ever } } } });
+  const wordOf = (type, ever) => PX.now(ended(type, ever)).outcome.word;
+  assert.deepEqual([wordOf("contained", 0), wordOf("contained", lim), wordOf("contained", lim + 1), wordOf("survived", 0), wordOf("fell", lim + 1)],
+    ["contained", "contained", "over", "spreading", "spreading"]);
+  assert.deepEqual(PX.now(ended("contained", lim + 1)), { day: 300, outcome: { type: "contained", day: 300, word: "over" }, maxDays: 730 });
+  assert.deepEqual(A.now(ended("contained", lim + 1)), { day: 300, outcome: { type: "contained", day: 300 }, maxDays: 730 }, "the zombie adapter's now()");
+  assert.deepEqual(PX.now({ day: 3, params: { maxDays: 730 }, outcome: null }), { day: 3, outcome: null, maxDays: 730 }, "a run going on");
+  // the words come from STRINGS (pathogen-only keys of STRINGS.en, as rv.hospital is), and say no banned word
+  assert.deepEqual(["aar.next.spreading", "aar.next.contained", "aar.next.over"].map((k) => T.t(k)), ["still spreading", "contained", "the epidemic is over"]);
+});
+
+// ------------------------------------------------------------------ P11-X5
+test("P11-X5. visibleEvents classifies `lifted` as visible: a lifted order is in the room's news whether or not its government is in the deny-lists' announced set, as the page's rule (a deny-list) has it; the brief shows it", () => {
+  // the deny-lists name `lifted` nowhere, so it is visible by construction (plan §6.6, J27)
+  const R = PX.fog.rules;
+  for (const list of [R.never, R.ifAnnounced, R.regional]) assert.ok(!list.includes("lifted"));
+  // COVID-like from China, seed 2: orders declared and lifted by the standing rules; and, in another run of it, an order
+  // lifted by the home's override (Bar orders) on a country under an order on day 150
+  const r = plainP(pgScen("covid", "156", 2)).to(200);
+  const ruled = r.sim.events.filter((e) => e.type === "lifted");
+  assert.ok(ruled.length >= 1 && ruled.every((e) => !e.data.byOrder), "orders lifted by the standing rules: " + ruled.length);
+  const r2 = plainP(pgScen("covid", "156", 2)).to(150);
+  let under = -1;
+  for (let i = 0; i < world.n && under < 0; i++) if (world.inhabited[i] && r2.sim.state.status[i] === ZSim.STATUS.LOCKDOWN) under = i;
+  assert.ok(under >= 0, "a country under a stay-at-home order on day 150");
+  const key = world.countries[under].key, n0 = r2.sim.events.length;
+  assert.deepEqual(PX.apply(r2.sim, r2.obs, { t: "decision", kind: "lock", key, value: "off" }, { cell: { kind: "country", home: key } }), { applied: true });
+  PX.step(r2.sim, r2.obs);
+  const byOrder = r2.sim.events.slice(n0).find((e) => e.type === "lifted" && e.key === key);
+  assert.ok(byOrder && byOrder.data.byOrder === true, "Bar orders lifts the order at the next pass");
+  assert.equal(byOrder.text, `${fmt.nameStart(key)} lifts its stay-at-home order`);
+  r2.to(160);
+  for (const run of [r, r2]) for (const batch of [false, true]) {
+    const lifted = run.sim.events.filter((e) => e.type === "lifted"), news = X.visibleEvents(run.sim.events, viewP(run, batch), run.sim.day);
+    for (const e of lifted) assert.ok(news.some((x) => x.e === e && x.type === "lifted" && x.day === e.day && x.text === e.text), `lifted ${e.key} on day ${e.day} is visible`);
+    assert.deepEqual(news.map((x) => [x.type, x.key, x.day, x.raw]), pageFogP(run.sim, run.obs, run.sim.day, batch), "the page's rule");
+  }
+  // even before the lifting country's first report is out (the deny-lists' announced rule does not apply to it)
+  const fake = { type: "lifted", key: "242", day: 3, pri: 30, text: "Fiji lifts its stay-at-home order", data: {} };
+  const unannounced = X.visibleEvents([fake], { reports: () => ({ pub: [], asOf: [] }), active: null, last: 3 }, 3);
+  assert.deepEqual(unannounced.map((x) => [x.type, x.text]), [["lifted", fake.text]]);
+  // the room's brief in the week of a lifted order shows it
+  const e = byOrder, pub = PX.pub(r2.sim, r2.obs, e.day + 6, { cell: { kind: "international" }, since: e.day - 1, fmt: fmtP });
+  assert.ok(pub.news.some((x) => x.type === "lifted" && x.key === key && x.text === e.text), "adapter.pub's news");
+  const b = X.brief(pub, { role: "emergencies", items: [], fmt: fmtP });
+  assert.ok(b.sections.find((s) => s.id === "news").items.some((x) => x.text === e.text && x.tag === "lifted"), "the brief's news");
+});
+
+// ------------------------------------------------------------------ P11-X6
+test("P11-X6. zombie mode is package 10's: P10-1 … P10-10 run unchanged in this file (P10-7 on the amended member list); the package-10 build and this one write byte-identical zombie records and reports, read each other's, and replay them unchanged; the zombie adapter, catalogue and words are package 10's", () => {
+  const X10 = package10Build(), A10 = X10.adapter(ZSim, ZOfficial);
+  assert.equal(X10.VERSION, X.VERSION);
+  // the amendment of P10-7's list is additive: package 10's members, plus ZSim.PATHOGEN (with its four), pathogenView
+  // and pathogenSeries
+  const P10_LIST = { ZSim: ["createSim", "encode", "VERSION", "PARAM_META"], sim: ["step", "clone", "setOverride", "setParams", "seedOutbreak", "_denying", "_announce",
+    "_writeRow", "_knAct", "_knAsOf", "_knPub", "state", "history", "hist", "dayView", "day", "outcome", "events", "world", "params", "overrides", "_annAt"] };
+  assert.deepEqual(CONTRACT.ZSim, P10_LIST.ZSim.concat(["PATHOGEN"]));
+  assert.deepEqual(CONTRACT.sim, P10_LIST.sim.concat(["pathogenView", "pathogenSeries"]));
+  assert.deepEqual(CONTRACT.PATHOGEN, ["PARAM_META", "encode", "decode", "VERSION"]);
+  // the zombie adapter's members and values, its levers and supports for every role and kind, are package 10's
+  for (const k of Object.keys(A10)) assert.ok(k in A, "the zombie adapter keeps " + k);
+  assert.deepEqual(Object.keys(A).filter((k) => !(k in A10)), ["terms", "codeOf", "hospital"], "the members package 11 adds");
+  for (const k of ["mode", "cadence", "paramKeys", "responseKeys", "codes", "vocab"]) assert.deepEqual(A[k], A10[k], k);
+  assert.deepEqual({ ...A.versions }, { ...A10.versions });
+  assert.equal(A.fog.texts, X._internal.ZOMBIE_TEXT);
+  assert.deepEqual(A.fog.rules, A10.fog.rules);
+  for (const cellKind of ["country", "international"]) for (const role of X.ROLES[cellKind]) assert.deepEqual(A.levers(cellKind, role), A10.levers(cellKind, role), role);
+  for (const kind of [...X10.DECISIONS.map((d) => d.kind), ...X10.INJECTS.map((d) => d.kind), "own", "military"]) for (const cell of ["country", "international"])
+    for (const hooks of [{}, { denial: false }, { ownFigures: false }]) assert.deepEqual(A.supports(kind, { cell, hooks }), A10.supports(kind, { cell, hooks }), kind);
+  // the catalogues: package 10's rows unchanged, plus the two pathogen rows (mode "pathogen"); the words: every package-10
+  // key with its value, and t() in zombie mode as before
+  assert.deepEqual(X.DECISIONS.filter((d) => !d.mode), X10.DECISIONS);
+  assert.deepEqual(X.DECISIONS.filter((d) => d.mode).map((d) => [d.kind, d.mode, d.effect, d.cell, d.roles.join()]), [["lock", "pathogen", "engine", "country", "health"], ["world.orders", "pathogen", "engine", "international", "emergencies"]]);
+  for (const k of ["ROLES", "INJECTS", "REASON_CHIPS", "CONFIDENCE", "NEWS_LIBRARY", "LIMITS", "PHASES", "USE", "HEADER"]) assert.deepEqual(X[k], X10[k], k);
+  for (const [k, v] of Object.entries(X10.STRINGS.en)) { assert.equal(X.STRINGS.en[k], v, k); assert.equal(X.t(k), X10.t(k), k); assert.equal(X.t(k, { n: 2, title: "T" }, "pseudo"), X10.t(k, { n: 2, title: "T" }, "pseudo"), k); }
+  // sessions driven by each build with the same scripts write byte-identical records, and the same report (text and
+  // page): the Country cell of the planner's case with every kind of act, and an International cell with world levers,
+  // a cover-up and the on-demand sections
+  const lurkerScript = (S, k) => {
+    for (const d of S.due()) S.issue(d.id);
+    if (k === 1) {
+      S.stage({ role: "health", kind: "public", reason: "We know", chips: ["own", "trust"], conf: "medium" });
+      S.stage({ role: "border", kind: "air", value: "closed", reason: "Precaution" });
+      S.stage({ role: "foreign", kind: "req.share", key: "586" });
+      S.stage({ role: "foreign", kind: "req.close", key: "682", value: "border", reason: "Neighbour" });
+      S.issueLive({ kind: "posture", value: "surveillance:2", audience: "all", announced: true });
+      S.issueLive({ kind: "order", key: "682", value: "air:closed", audience: "border", announced: false });
+    } else {
+      for (const r of S.requests().values()) if (r.state === "pending" && r.act.kind === "req.close") S.answer(r.act.seq, "agree");
+      S.issueLive({ kind: "coverup", key: "586", audience: "all", announced: true });
+      S.stage({ role: "health", kind: "hm.guidance", text: "Stay home", reason: "Trust" });
+    }
+    return 1;
+  };
+  const lurkerIn = { scenario: { pz: "356", seed: 3, params: paramsOf("lurker") }, cell: { kind: "country", home: UAE }, start: { rule: "chosen", day: 98 }, weeks: 2,
+    injects: [{ week: 1, kind: "news", text: "Hospitals report unusual admissions", truth: "true" }, { week: 1, kind: "leak", key: "586" }, { week: 2, kind: "import", key: "242", n: 20 }] };
+  const intlScript = (S, k) => {
+    if (k === 1) { S.stage({ role: "emergencies", kind: "world.surveillance", value: 0.25, reason: "Why" }); S.stage({ role: "relations", kind: "req.share", key: "156" }); }
+    if (k === 2) S.stage({ role: "travel", kind: "world.travelPolicy", value: 3, chips: ["precaution"] });
+    if (k === 3) { S.stage({ role: "emergencies", kind: "world.cordons", value: 2 }); S.issueLive({ kind: "coverup", key: "156", audience: "all", announced: true }); }
+    return 1;
+  };
+  const intlIn = { scenario: { pz: "566", seed: 2, params: paramsOf("revenant") }, cell: { kind: "international" }, start: { rule: "chosen", day: 30 }, weeks: 4 };
+  for (const [input, script] of [[lurkerIn, lurkerScript], [intlIn, intlScript]]) {
+    const runs = [[X, A], [X10, A10]].map(([Xm, Am]) => {
+      const plan = planWith(Xm, Am, { ...input, scenario: Am.scenario(world, input.scenario) });
+      const S = driveWith(Xm, Am, plan, script);
+      const rec = S.rec, bl = Xm.replay(Am, world, rec, { skip: Xm.SKIP_BASELINE });
+      const dseq = rec.session.turns[0].acts.find((a) => a.t === "decision" && a.effect === "engine").seq;
+      // "What happened next" to the engine's outcome (R-X's M1: its words in zombie mode are package 10's, the engine's type)
+      const next = Xm.continuation(Am, S.result());
+      while (!Am.now(next.sim).outcome) Am.step(next.sim, next.obs);
+      const rep = Xm.aar({ adapter: Am, record: rec, exercise: S.result(), baseline: bl, loo: [{ seq: dseq, result: Xm.replay(Am, world, rec, { skip: Xm.skipOne(dseq) }) }],
+        compare: Xm.compare([rec, rec], { verified: [true, true] }), next });
+      return { S, text: Xm.encode(rec), aarText: Xm.aarText(rep, fmt), aarHTML: Xm.aarHTML(rep, fmt, { standalone: true }), sum: Am.sum(S.sim, S.obs),
+        aarPseudo: Xm.aarText(rep, { ...fmt, locale: "pseudo" }), next: rep.next, nowNext: Am.now(next.sim) };
+    });
+    const [now, p10] = runs;
+    assert.equal(now.text, p10.text, "the record's text is byte-identical");
+    assert.equal(now.sum, p10.sum);
+    assert.equal(now.aarText, p10.aarText, "the report's text");
+    assert.equal(now.aarHTML, p10.aarHTML, "the report's page");
+    assert.equal(now.aarPseudo, p10.aarPseudo, "the report's text in the pseudo locale");
+    assert.deepEqual(now.next, p10.next, "report.next");
+    assert.deepEqual(Object.keys(now.next), ["day", "outcome", "home", "world"]);
+    assert.deepEqual(now.nowNext, p10.nowNext, "adapter.now at the outcome");
+    assert.ok(now.aarText.includes(`With your last orders kept, the run ended on day ${now.nowNext.outcome.day} (${now.nowNext.outcome.type}).`), "the engine's type, as package 10 words it");
+    // this build reads the package-10 record, re-writes it byte for byte and replays it unchanged; the package-10 build
+    // reads this build's
+    const d = X.decode(p10.text, CTX);
+    assert.ok(d.record, JSON.stringify(d.error));
+    assert.equal(X.encode(d.record), p10.text);
+    const rp = X.replay(A, world, d.record);
+    assert.equal(rp.divergence, null);
+    assert.equal(firstDiff(rp, p10.S, d.record.session.turns.map((tn) => tn.day)), null, "the package-10 record replays as it ran");
+    assert.deepEqual(X.verify(A, world, d.record), { ok: true, divergence: null });
+    const d10 = X10.decode(now.text, { adapter: A10, world });
+    assert.ok(d10.record, JSON.stringify(d10.error));
+    assert.equal(X10.verify(A10, world, d10.record).ok, true);
+  }
+  // a package-10 record resumed mid-session in this build continues exactly as in the package-10 build
+  {
+    const plan10 = planWith(X10, A10, { ...lurkerIn, weeks: 3, scenario: A10.scenario(world, lurkerIn.scenario) });
+    const b = X10.begin(A10, world, plan10, {}), S10 = b.session;
+    S10.begin();
+    for (const dd of S10.due()) S10.issue(dd.id);
+    S10.stage({ role: "border", kind: "air", value: "closed" });
+    S10.commit();
+    S10.play(1);
+    const saved = X10.encode(S10.rec);
+    const Rn = X.resume(A, world, X.decode(saved, CTX).record), R10 = X10.resume(A10, world, X10.decode(saved, { adapter: A10, world }).record);
+    assert.ok(Rn.session && R10.session);
+    for (const R of [Rn.session, R10.session]) { R.play(2); R.stepTo(98 + 14); }
+    assert.equal(A.sum(Rn.session.sim, Rn.session.obs), A10.sum(R10.session.sim, R10.session.obs));
+    assert.equal(X.encode(Rn.session.rec), X10.encode(R10.session.rec));
+  }
 });

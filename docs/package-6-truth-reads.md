@@ -90,3 +90,30 @@ planner; "declared shown" means a figure the room is allowed to see (plan §3.14
 | "Show the true map" after the reveal (`originHTML`, `firstCaseText`, the route's first step) | `lineage`; an applied import's day from the record | After the reveal only; a country an import seeded reads "Seeded by the facilitator on day b", never "Patient zero", in its panel, its route and (`evText`, an `outbreak` dispatch on an applied import's day other than the run's first) the feed, the headline and the story markers; U10-4 checks them |
 | `runOdds` ("Was it luck?") | Futures replayed from day 0 | Hidden during an exercise (`#odds` hidden; `runOdds` returns at once) |
 | `ZedDebug.exercise` | The record, the report | A test hook, not a display surface (like `ZedDebug.sim`, which still exposes the truth: SPEC B.1) |
+
+## Package 11: pathogen mode's truth reads (docs/package-11-plan.md §6.8)
+
+Pathogen mode (SPEC §5.11) runs the same page on a pathogen engine run (`params.model === "pathogen"`). Its two switch
+points are those above: `viewData()` returns the official view in fog, and `regionData()` null. In pathogen mode the
+official view keeps its meanings by position (S humans as the observer computes them, Z reported active cases, D
+reported deaths, `cases` reported cases), and the page reads `cases` for the share ever infected. The engine's new
+truth is the recovered (Q), the people in hospital (H) and `explainP`; these rows list where the page reads it. Every
+other row above holds as written, with the pathogen texts of `src/terms.js` (ZTerms).
+
+| Surface or helper | Truth it reads | In fog |
+|---|---|---|
+| `pgEver`, `leftFrac` (the map's share ever infected, the board, the table, the tooltip's and the panel's "Infections acquired here") | Through `viewData`: pop0 − S − R (R the people outside the chains of spread, constant) | Through `viewData`: the reported cases (`cases`), as the official view gives them; the board's Holding out values read "… not reported as cases", never "uninfected" |
+| `pgReported` (`setHeadline`: the headline with no news) | `state.announceDay` (as `announcedBy`) | Public (the announcement), and in fog also `obs.world.cases`: "No outbreak reported yet" until a government has announced by the view day, then "No new official reports" (the exercise desk's line); the same in both views |
+| `pgSeries()` (`sim.pathogenSeries()`): the tiles (`renderTilesPg`: ever infected, today's new infections; the tile's title: people in hospital), the timeline's recovered band (`worldArrays`) and hospital line (`drawAreas`), the scrubber's value text | The world's recovered, in hospital and ever infected per day | `renderTilesFogPg`: reported cases, active cases and deaths from `obs.world`, weekly deltas, the countries that reported; the title says hospital figures are never published. The recovered band appears with the truth areas only once the run has ended (fading in); the hospital line never in fog, and not at the end either (as the true log lines); the scrubber reads reported cases and active cases |
+| The hospital line and its label (`tl.pHosp`, the truth view only, J27) | `pathogenSeries().hospital` | Not drawn (`d` empty, label hidden), live and at the end |
+| `countryArrays` (the country chart's recovered band, the tooltip's sparkline) | `pathogenView(d).Q` per day, `hist` | Not called: `drawCountryChart` draws the reported steps from `obs.reports`, without the reported humans share (as the timeline); the tooltip's sparkline is `sparkSVGFog` |
+| `renderPanel`'s "Recovered" (`#cp-hidden-row`) and "In hospital" (`#cp-hosp-row`) | `pathogenView(viewDay)` Q and H of the country | Both rows hidden: the observer never publishes recoveries or hospital figures |
+| `explainP` through `sim.explain` (`renderWhyPg`: Rt, the cut from guidance and orders or from fear, cordons, isolation's and tracing's shares; `renderBehaviour`'s fear) | The rates the latest step used, the susceptible share, fear | Not called in fog (as `explain`): "What officials report" |
+| `renderBasis` (the order's basis line, as package 9's) | The `basis` of the latest `lockdown` event by day d: the stay-at-home order's own count | Words only: "The stay-at-home order was made on the government's own count." |
+| `pgOrderChips` (the panel's "Stay at home" and "Order lifted" chips) | `lockdown` and `lifted` events of the country | Public (an order announces the outbreak; a lift is a public act): shown in `renderCpTimelineFog` once the country has announced |
+| `renderRegions` in pathogen mode | `regionView` Z (the ill of each region), the reached stamp | `renderRegionsFog`: phases up to `asOf_i`, no counts; regions are never overrun or fallen |
+| `endcardPg` (`showEndcard`): peak ill, ever infected, deaths, peak in hospital, countries reached, hardest hit (deaths per 100,000) | `outcome.summary.pathogen`, `state` (C + X per country), `history` | Unchanged: the end card is always the truth, at the end; the reveal's rows in pathogen words |
+| `runOdds` ("Run 10 replays") | Replays from day 0: each one's outcome and share ever infected (`summary.pathogen`) | Unchanged, as for zombie runs (they reveal nothing hidden) |
+| The setup's derived-values line (`syncPgSetup`: `PATHOGEN.derive`) and the orders pre-selection (`PATHOGEN.ordersFor`, `psi`) | None: arithmetic on the disease's own settings, before any run | Static. Never shown under an exercise's strain lock (the setup cannot open during an exercise; U11-10) |
+| The guide's pathogen bodies (`guideHTMLPg`) | `PATHOGEN.CONSTANTS`, the presets, `derive()`, `ZSim.CONSTANTS`, the world, `ZOfficial.CONSTANTS` | Static; no score of pathogen mode (J29), no held-out fact |
+| Exercise mode in pathogen mode (`ZExercise.adapter(ZSim, ZOfficial, {mode: "pathogen"})`) | As package 10's rows, through the pathogen adapter; its truth view and report add the home's stay-at-home override, the people in hospital and the recovered (`pathogenView`, `pathogenSeries`) | As package 10's rows: facilitator only, or after the reveal |

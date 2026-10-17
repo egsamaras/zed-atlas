@@ -26,6 +26,8 @@
 // of its own (it switches fog on); U7-12 and U7-13 last, with the fog checks: the route hidden in fog and its leak check. Package 8 (SPEC §7.6): U8-1 to U8-3 after the route checks.
 // Package 9 (SPEC §7.6): U9-1, the panel's line on the report martial law was ordered on, and U9-2, the guide's new and
 // changed lines, after U8-1 to U8-3; the fog leak scan (U6-9) also counts each order's reported figure as true-only. Package 10 (SPEC §5.10): the exercise checks (U10-x) after U9-1 and U9-2, each in a browser context of its own; --exercise-only runs just these.
+// Package 11 (SPEC §5.11, §7.6): pathogen mode's checks (U11-1 … U11-11) after the exercise checks, each in a browser context
+// of its own; --pathogen-only runs just these. They run only the in-sample presets (COVID-19-like, 2009 H1N1-like).
 //
 //   node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH]
 //
@@ -67,9 +69,9 @@ function parseArgs(argv) {
     } else if (a === '--compare') {
       o.compare = true;
       if (argv[k + 1] != null && !argv[k + 1].startsWith('--')) o.compareWith = argv[++k];
-    } else if (a === '--fog-only') o.fogOnly = true; else if (a === '--exercise-only') o.exOnly = true;
+    } else if (a === '--fog-only') o.fogOnly = true; else if (a === '--exercise-only') o.exOnly = true; else if (a === '--pathogen-only') o.pgOnly = true;
     else if (a === '-h' || a === '--help') {
-      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful] [--fog-only] [--exercise-only]\n' +
+      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful] [--fog-only] [--exercise-only] [--pathogen-only]\n' +
         '       node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH] [--headful]');
       process.exit(0);
     } else { console.error('unknown argument: ' + a); process.exit(2); }
@@ -3243,7 +3245,7 @@ async function main() {
     args: ['--no-first-run', '--no-default-browser-check', '--hide-scrollbars'],
   });
   try {
-    if (opt.fogOnly) { await fogMain(browser); return; } else if (opt.exOnly) { await p10Main(browser); return; }
+    if (opt.fogOnly) { await fogMain(browser); return; } else if (opt.exOnly) { await p10Main(browser); return; } else if (opt.pgOnly) { await p11Main(browser); return; }
     // Desktop light: demo, fonts, overflow, screenshots, interactions, end card.
     const desk = await openPage(browser, 'desktop', { view: VIEW.desktop });
     await demoChecks(desk);
@@ -3743,14 +3745,15 @@ async function main() {
     await p8Main(browser);
     await p9Main(browser);
     await p10Main(browser);
+    await p11Main(browser);
 
     // Package 6: fog of war (U6-1 … U6-10), last and in a browser context of its own.
     await fogMain(browser);
   } finally {
     await browser.close();
     const fails = results.filter((x) => !x.ok);
-    if (opt.fogOnly || opt.exOnly) console.log(`\n${results.length - fails.length}/${results.length} checks passed${fails.length ? '; FAILED: ' + fails.map((f) => f.name).join('; ') : ''}`);
-    if (opt.fogOnly || opt.exOnly) process.exit(fails.length ? 1 : 0);
+    if (opt.fogOnly || opt.exOnly || opt.pgOnly) console.log(`\n${results.length - fails.length}/${results.length} checks passed${fails.length ? '; FAILED: ' + fails.map((f) => f.name).join('; ') : ''}`);
+    if (opt.fogOnly || opt.exOnly || opt.pgOnly) process.exit(fails.length ? 1 : 0);
   }
 
   const fails = results.filter((x) => !x.ok);
@@ -6310,6 +6313,1036 @@ async function p10Main(browser) {
   await each('[p10-layout] U10-11 layout and access', p10LayoutChecks);
   await attempt('[p10-noninterference] U10-12 non-interference', () => p10NonInterference(browser));
   await each('[p10-strings] U10-13 strings', p10StringChecks);
+}
+
+// ---------------------------------------------------------------- package 11: pathogen mode (U11-1 … U11-11)
+// Package 11 (SPEC §5.11, §7.6; docs/package-11-plan.md §9): pathogen mode in the page, after the package-10 checks and
+// before the fog checks (or alone with --pathogen-only), each in a browser context of its own and failing on page
+// errors. Only the in-sample presets ever run (EF-18): COVID-19-like and 2009 H1N1-like. The SARS-like and mpox-like
+// presets are only selected in the setup (U11-2), never started, and nothing of theirs is printed. No screenshot shows
+// the guide.
+const P11_RUN = new Set(['covid', 'h1n1']);
+// A pathogen scenario code of an in-sample preset, at the page's pre-selected orders level unless `extra` sets one.
+async function p11Code(page, id, pz, seed, extra) {
+  if (!P11_RUN.has(id)) throw new Error(`U11: the ${id} preset is never run before the held-out measurement`);
+  return page.evaluate((a, b, c, x) => {
+    const P = window.ZSim.PATHOGEN, pr = P.PRESETS[a].params;
+    return P.encode({ patientZero: b, seed: c, params: Object.assign({}, pr, { surveillance: 1, military: 1, travelPolicy: 1, cordons: 0, orders: P.ordersFor(pr).level, startMonth: 3 }, x || {}) });
+  }, id, pz, seed, extra || null);
+}
+// Loads a code through the URL hash (a run of the visitor's own, paused at day 0) and waits for its mode.
+async function p11Load(page, code) {
+  await page.evaluate((c) => { window.location.hash = c; }, code);
+  const ok = await waitFor(page, (c) => window.ZedDebug.mode === (c[0] === 'P' ? 'pathogen' : 'zombie') && window.ZedDebug.sim.day === 0 &&
+    decodeURIComponent(location.hash) === '#' + c && !document.body.classList.contains('is-demo'), code, 15000);
+  await page.evaluate(() => window.ZedDebug.pause());
+  if (!ok) throw new Error('the code did not load: ' + code);
+}
+// What a visitor can read under `root` (the page by default): visible text nodes (outside [data-regional] when asked,
+// and outside `not` when given), the text of SVG titles (tooltips), every title, aria-label, aria-valuetext,
+// placeholder and alt outside hidden parts, and the CSS generated text (::before, ::after) of every visible element
+// (R-P round 4: the odds' empty bar said the zombie outcomes through CSS content, which the text scans never saw).
+const p11Text = (page, root, noRegional, not) => page.evaluate((r, nr, x) => {
+  const base = r ? document.querySelector(r) : document.body, out = [];
+  if (!base) return out;
+  const skip = (el) => !!el.closest('script, style, [hidden]') || (nr && !!el.closest('[data-regional]')) || (x && !!el.closest(x));
+  const tw = document.createTreeWalker(base, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+    const el = n.parentElement;
+    if (!el || skip(el)) continue;
+    const tip = el.tagName.toLowerCase() === 'title' && el.parentElement && el.parentElement.closest('svg') && el.parentElement.getClientRects().length > 0;
+    if (!tip && (!el.getClientRects().length || getComputedStyle(el).visibility === 'hidden')) continue;
+    if (n.textContent.trim()) out.push(n.textContent.trim());
+  }
+  for (const el of base.querySelectorAll('[title], [aria-label], [aria-valuetext], [placeholder], [alt]')) {
+    if (skip(el)) continue;
+    for (const a of ['title', 'aria-label', 'aria-valuetext', 'placeholder', 'alt']) if (el.hasAttribute(a)) out.push(el.getAttribute(a));
+  }
+  for (const el of [base, ...base.querySelectorAll('*')]) {
+    if (skip(el) || !el.getClientRects().length) continue;
+    for (const ps of ['::before', '::after']) {
+      const c = getComputedStyle(el, ps).content, q = c && c !== 'none' && c !== 'normal' ? [...c.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join('').trim() : '';
+      if (/[A-Za-z]/.test(q)) out.push(q);
+    }
+  }
+  return out;
+}, root || null, !!noRegional, not || null);
+// The zombie outcome words pathogen mode never says (M8: no outcome `fell`; the long night is "Still spreading"), which
+// ZTerms.BAN does not list: the run, the odds and the end card are scanned for them too.
+const P11_ZOUT = ['fell', 'long night'];
+const p11Ban = (page) => page.evaluate(() => window.ZTerms.BAN.slice());
+const p11Banned = (texts, words) => texts.filter((t) => words.some((w) => new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'), 'i').test(t)));
+const p11Errs = (page) => (page._log.errors.length ? `; errors: ${page._log.errors.slice(0, 2).join(' | ')}` : '');
+const p11Vis = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s); return !!el && !el.closest('[hidden]') && el.getClientRects().length > 0; }, sel);
+
+// U11-1: the mode switch and the default state.
+async function p11ModeChecks(ctx) {
+  const page = await openPage(ctx, 'p11-mode', { view: VIEW.desktop });
+  await installFogHelpers(page);
+  const store = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
+  const zText = () => page.evaluate(() => ({
+    sf: document.querySelector('.standfirst').textContent, tiles: [...document.querySelectorAll('#tiles .tile-label')].map((e) => e.textContent),
+    metric: document.getElementById('btn-metric').textContent, cp: [...document.querySelectorAll('#country .cp-stats dt')].map((e) => e.textContent),
+    route: document.getElementById('cp-route-title').textContent, note: document.getElementById('resp-note').textContent,
+    odds: ['odds-run', 'ec-odds', 'odds-blurb', 'odds-unit'].map((id) => document.getElementById(id).textContent),
+    tl: [...document.querySelectorAll('#timeline-svg text.band-label, #timeline-svg text.log-label')].map((e) => e.textContent),
+    paths: document.querySelectorAll('#timeline-svg path, #cp-chart path').length, pz: document.querySelector('label[for="pz-select"]').textContent,
+    fogHelp: document.getElementById('setup-fog-help').textContent, legend: document.getElementById('legend').textContent,
+    levers: [...document.querySelectorAll('#response-sliders label')].map((e) => e.textContent), stamp: !!document.querySelector('#pg-stamp:not([hidden])'),
+    strip: document.getElementById('fallen-strip').hasAttribute('hidden'), body: document.body.className.includes('is-pathogen'),
+    // (the odds' empty bar, CSS generated text: the zombie outcomes in zombie mode, the pathogen segments in pathogen mode)
+    oddsPh: getComputedStyle(document.getElementById('odds-bar'), '::before').content,
+  }));
+  const s0 = await page.evaluate(() => ({ mode: window.ZedDebug.mode, demo: document.body.classList.contains('is-demo'), model: 'model' in window.ZedDebug.sim.params, avail: window.ZedDebug.pathogen }));
+  const z0 = await zText(), st0 = await store();
+  await page.click('#btn-setup');
+  await waitFor(page, () => !document.getElementById('setup').hidden);
+  await sleep(150);
+  const f0 = await page.evaluate(() => ({ focus: document.activeElement && document.activeElement.id, grp: !document.getElementById('outbreak-group').hidden,
+    z: document.querySelector('#outbreak-group input[value="zombie"]').checked }));
+  await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+  const f1 = await page.evaluate(() => ({ mode: window.ZedDebug.setupMode, pg: !document.getElementById('pg-setup').hidden, zp: document.getElementById('preset-group').hidden,
+    covid: document.querySelector('#pg-preset-options input[value="covid"]').checked, code: document.getElementById('code-input').value }));
+  await page.click('#btn-start');
+  const started = await waitFor(page, () => window.ZedDebug.mode === 'pathogen' && document.getElementById('setup').hidden, null, 10000);
+  await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(30); });
+  const p1 = await zText();
+  const pz = await page.evaluate(() => ({ preset: window.ZSim.PATHOGEN.presetOf(window.ZedDebug.sim.params), model: window.ZedDebug.sim.params.model }));
+  // back to the zombie outbreak with U6-2's scenario code, to day 60: package 10's history hash
+  const code = await scenarioCode(page, '076', 'lurker', 5);
+  await loadCode(page, code);
+  await page.evaluate(() => window.ZedDebug.runTo(60));
+  const back = await page.evaluate(async (c) => {
+    const D = window.ZedDebug, Z = window.ZSim, w = D.world, dec = Z.decode(c), i = w.indexOf(dec.patientZero);
+    const s = Z.createSim(w, Object.assign({}, Z.DEFAULT_PARAMS, dec.params), dec.seed >>> 0, { history: true });
+    s.seedOutbreak(dec.patientZero, 5, w.split && w.split[i] === 1 ? { region: Number.isInteger(dec.region) ? dec.region : Z.defaultRegion(w, dec.patientZero) } : undefined);
+    while (s.day < 60 && !s.outcome) if (!s.step(1)) break;
+    return { mode: D.mode, day: D.sim.day, sha: await window.__simSha(D.sim), free: await window.__simSha(s), model: 'model' in D.sim.params, setup: D.setupMode };
+  }, code);
+  const z1 = await zText(), st1 = await store();
+  // a fresh load with no hash: the zombie demo, whatever was chosen before (the mode is never stored)
+  await page.goto(opt.url, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+  const s2 = await page.evaluate(() => ({ mode: window.ZedDebug.mode, setup: window.ZedDebug.setupMode, demo: document.body.classList.contains('is-demo'), model: 'model' in window.ZedDebug.sim.params }));
+  // What a disease run leaves in place (R-P round 3): a COVID-19-like run with China's panel open and fog turned on and off,
+  // then U6-2's zombie code to day 60 with Brazil's panel open, against the same zombie code on a fresh page. The panel,
+  // tiles, timeline, legend, board, World response, masthead, map tools, odds, dispatches, extras and transport must be the
+  // same, as a visitor sees them (hidden parts skipped, an empty path the same as none; compared as multisets of element
+  // lines).
+  const snapZ = () => page.evaluate(() => {
+    const out = {}, ATTRS = ['d', 'class', 'title', 'aria-label', 'aria-valuetext', 'aria-pressed', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'width', 'height', 'style', 'data-z'];
+    for (const sel of ['#tiles', '#country', '#timeline-svg', '#legend', '#board', '#response', '#masthead', '#map-tools', '#odds', '#dispatches', '#extras', '#transport']) {
+      const lines = [], walk = (el, depth) => {
+        if (el.hasAttribute('hidden')) return;
+        const a = ATTRS.filter((k) => el.hasAttribute(k) && el.getAttribute(k) !== '').map((k) => `${k}=${el.getAttribute(k)}`).join(' ');
+        const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+        lines.push(`${depth} ${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} ${a}${own ? ' "' + own + '"' : ''}`);
+        for (const c of el.children) walk(c, depth + 1);
+      };
+      const root = document.querySelector(sel);
+      if (root) walk(root, 0);
+      out[sel] = lines;
+    }
+    return out;
+  });
+  const zombie60 = async () => {
+    if (!await loadCode(page, code)) throw new Error('the zombie code did not load');
+    await page.evaluate(() => { window.ZedDebug.runTo(60); window.ZedDebug.select('076'); });
+    await sleep(900);
+    return snapZ();
+  };
+  await p11Load(page, await p11Code(page, 'covid', '156', 2));
+  await page.evaluate(() => { window.ZedDebug.runTo(150); window.ZedDebug.select('156'); });
+  await sleep(400);
+  await page.evaluate(() => window.ZedDebug.setFog(true));
+  await sleep(400);
+  await page.evaluate(() => window.ZedDebug.setFog(false));
+  await sleep(400);
+  const afterPg = await zombie60();
+  await page.goto(opt.url, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+  const freshZ = await zombie60();
+  const left = [];
+  for (const k of Object.keys(freshZ)) {
+    const m = new Map();
+    for (const l of freshZ[k]) m.set(l, (m.get(l) || 0) + 1);
+    for (const l of afterPg[k]) { if (m.get(l)) m.set(l, m.get(l) - 1); else left.push(`${k} +${l.slice(0, 90)}`); }
+    for (const [l, n] of m) if (n > 0) left.push(`${k} −${l.slice(0, 90)}`);
+  }
+  const same = JSON.stringify(z0) === JSON.stringify(z1), changed = p1.sf !== z0.sf && p1.stamp && p1.body && p1.strip && JSON.stringify(p1.tiles) !== JSON.stringify(z0.tiles) &&
+    p1.oddsPh !== z0.oddsPh;
+  check('[p11-mode] U11-1: the page opens in zombie mode with the demo; the setup offers the outbreak choice (first focus #pz-select); a disease run switches every surface; a zombie code restores every zombie text exactly, with U6-2\'s day-60 history hash and no `model` key; nothing is stored; a fresh load is the zombie demo again; after a disease run with a panel open and fog turned on and off, a zombie run\'s panel, tiles, timeline, legend, board, World response, masthead, map tools, odds and dispatches are a fresh page\'s',
+    s0.avail && s0.mode === 'zombie' && s0.demo && !s0.model && !z0.stamp && f0.focus === 'pz-select' && f0.grp && f0.z && f1.mode === 'pathogen' && f1.pg && f1.zp && f1.covid &&
+    /^P[12]-/.test(f1.code) && started && pz.preset === 'covid' && pz.model === 'pathogen' && changed && back.mode === 'zombie' && back.day === 60 &&
+    back.sha === back.free && back.sha.startsWith('d54e7f84b9e2') && !back.model && back.setup === 'zombie' && same && st0 === st1 && s2.mode === 'zombie' &&
+    s2.setup === 'zombie' && s2.demo && !s2.model && freshZ['#country'].length > 100 && left.length === 0 && page._log.errors.length === 0,
+    `demo ${JSON.stringify(s0)}; setup ${JSON.stringify(f0)} → ${JSON.stringify(f1)}; run ${pz.preset}, texts switched ${changed}; back ${back.sha.slice(0, 12)} (free ${back.free.slice(0, 12)}), same texts ${same}` +
+    `${same ? '' : ` (${JSON.stringify(z0).slice(0, 200)} vs ${JSON.stringify(z1).slice(0, 200)})`}; stored same ${st0 === st1}; reload ${JSON.stringify(s2)}; ` +
+    `after a disease run: ${left.length ? left.length + ' element lines differ from a fresh page (' + left.slice(0, 4).join(' | ') + ')' : `same as a fresh page (${Object.values(freshZ).reduce((a, x) => a + x.length, 0)} element lines)`}${p11Errs(page)}`);
+  await page.close();
+}
+
+// U11-2: the setup's disease block: the derived values, the orders pre-selection and its words, the close-contact preset's
+// pre-selection and caveat (selected, never started), an infeasible disease refused with its reason.
+async function p11SetupChecks(ctx) {
+  const page = await openPage(ctx, 'p11-setup', { view: VIEW.desktop });
+  await page.evaluate(() => window.ZedDebug.pause());
+  await page.click('#btn-setup');
+  await waitFor(page, () => !document.getElementById('setup').hidden);
+  await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+  const bad = [];
+  const read = (id) => page.evaluate((x) => {
+    const P = window.ZSim.PATHOGEN, T = (k, p) => window.ZTerms.t('pathogen', k, p), d = window.ZedDebug;
+    document.querySelector(`#pg-preset-options input[value="${x}"]`).click();
+    const pr = P.PRESETS[x].params, D = P.derive(pr), o = P.ordersFor(pr), cfr = pr.ifr / (1 - pr.subclinical);
+    const share = (v) => { const p = +v * 100; return !(p > 0) ? '0%' : (p >= 10 ? String(Math.round(p)) : p >= 1 ? String(+p.toFixed(1)) : String(+p.toPrecision(3))) + '%'; };
+    const days = (v) => `${+v.toFixed(1)} ${+v.toFixed(1) === 1 ? 'day' : 'days'}`;
+    const want = { derived: T('setup.derived', { L: days(D.L), P: days(D.P), D: days(D.D), hs: share(D.hs), cfr: share(D.cfr), psi: D.psi }),
+      note: P.PRESETS[x].route === 'contact' ? T('setup.orders.contact') : T('setup.orders.psi', { level: P.PARAM_META.find((m) => m.key === 'orders').labels[o.level], cfr: share(cfr), psi: P.psi(cfr) }),
+      sources: T('setup.sources', { list: P.PRESETS[x].sources.join('; ') }), caveat: P.PRESETS[x].caveat || '', level: o.level };
+    const vis = (id) => { const el = document.getElementById(id); return !!el && !el.hidden && el.getClientRects().length > 0; };
+    const got = { derived: document.getElementById('pg-derived').textContent, note: document.getElementById('pg-orders-note').textContent,
+      sources: document.getElementById('pg-sources').textContent, caveat: vis('pg-caveat') ? document.getElementById('pg-caveat').textContent : '',
+      level: P.PARAM_META.find((m) => m.key === 'orders').steps[+document.getElementById('sp-orders').value],
+      check: vis('pg-check'), start: document.getElementById('btn-start').disabled, mode: d.setupMode };
+    return { ok: got.derived === want.derived && vis('pg-derived') && got.note === want.note && got.sources === want.sources && got.caveat === want.caveat &&
+      got.level === want.level && !got.check && !got.start && got.mode === 'pathogen', got: x === 'covid' || x === 'h1n1' ? got : { level: got.level, note: got.note } };
+  }, id);
+  // the in-sample presets (their words printed), then the held-out presets, selected only (their values never printed)
+  const c = await read('covid'), h = await read('h1n1');
+  if (!c.ok) bad.push('covid ' + JSON.stringify(c.got));
+  if (!h.ok) bad.push('h1n1 ' + JSON.stringify(h.got));
+  const s = await read('sars'), m = await read('mpox');
+  if (!s.ok) bad.push('the SARS-like preset\'s lines differ');
+  if (!m.ok) bad.push('the mpox-like preset\'s lines differ');
+  const contact = m.got.level === 0 && /close, mostly sexual, contact/.test(m.got.note);
+  // back to the COVID-19-like preset; its orders lever set by hand to another level, the note says it is the visitor's choice
+  // and names the pre-selected level (R-T); set back, the pre-selection's own note again
+  await read('covid');
+  const hand = await page.evaluate(() => {
+    const P = window.ZSim.PATHOGEN, T = (k, p) => window.ZTerms.t('pathogen', k, p), o = P.ordersFor(P.PRESETS.covid.params).level;
+    const labels = P.PARAM_META.find((m) => m.key === 'orders').labels, inp = document.getElementById('sp-orders'), note = () => document.getElementById('pg-orders-note').textContent;
+    const set = (k) => { inp.value = String(k); inp.dispatchEvent(new Event('input', { bubbles: true })); };
+    const before = note();
+    set(o === 0 ? 1 : 0);
+    const changed = note();
+    set(o);
+    const back = note();
+    return { level: labels[o], before, changed, back, ok: before.startsWith('Pre-selected: ' + labels[o] + ', ') && changed === T('setup.orders.changed', { level: labels[o] }) && back === before };
+  });
+  // then an infeasible disease: a generation interval no longer than the incubation
+  const inf = await page.evaluate(() => {
+    const inp = document.getElementById('sp-generation');
+    inp.value = '0';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const T = (k, p) => window.ZTerms.t('pathogen', k, p), el = document.getElementById('pg-check');
+    const r = { shown: !el.hidden, text: el.textContent, want: T('check.off', { why: T('check.gen') }), start: document.getElementById('btn-start').disabled, code: document.getElementById('code-input').value,
+      derived: !document.getElementById('pg-derived').hidden, preset: (document.querySelector('#pg-preset-options input:checked') || {}).value };
+    inp.value = String(window.ZSim.PATHOGEN.PARAM_META.find((x) => x.key === 'generation').steps.indexOf(7.5));
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    r.after = { shown: !el.hidden, start: document.getElementById('btn-start').disabled, code: document.getElementById('code-input').value, preset: (document.querySelector('#pg-preset-options input:checked') || {}).value };
+    return r;
+  });
+  const refused = inf.shown && inf.text === inf.want && inf.start && inf.code === '' && !inf.derived && inf.preset === 'custom' && !inf.after.shown && !inf.after.start &&
+    /^P[12]-/.test(inf.after.code) && inf.after.preset === 'covid';
+  await page.keyboard.press('Escape');
+  const shut = await waitFor(page, () => document.getElementById('setup').hidden);
+  const still = await page.evaluate(() => ({ mode: window.ZedDebug.mode, demo: document.body.classList.contains('is-demo') }));
+  check('[p11-setup] U11-2: the disease block shows each preset\'s derived values, sources and pre-selected orders level with its words (the level named, CDC 2007\'s index, a design choice; Never for the close-contact preset, with its caveat; a level set by hand called the visitor\'s choice); an infeasible disease shows the engine\'s reason, disables Start and writes no code',
+    bad.length === 0 && contact && hand.ok && refused && shut && still.mode === 'zombie' && still.demo && page._log.errors.length === 0,
+    `${bad.join('; ') || 'presets ok'}; covid ${c.got.level}: "${c.got.note}"; changed by hand: "${hand.changed}"${hand.ok ? '' : ` (before "${hand.before}", back "${hand.back}")`}; close contact ${contact}; refused ${refused} ("${inf.text}")${p11Errs(page)}`);
+  await page.close();
+}
+
+// U11-3: a COVID-19-like run from China: the tiles, the five bands, the legend, the feed, the stamp; no zombie word in any
+// text, title or aria-label; the hospital line in the truth view only.
+async function p11RunChecks(ctx) {
+  const page = await openPage(ctx, 'p11-run', { view: VIEW.desktop });
+  await p11Load(page, await p11Code(page, 'covid', '156', 2));
+  // the odds' empty bar (CSS generated text) before any replay names pathogen mode's own segments (R-P round 4), at day 0
+  // and below at day 200
+  const oddsPh = () => page.evaluate(() => {
+    const b = document.getElementById('odds-bar'), T = (k) => window.ZTerms.t('pathogen', k);
+    return { empty: !b.firstChild, vis: !b.closest('[hidden]') && b.getClientRects().length > 0, ph: getComputedStyle(b, '::before').content,
+      want: JSON.stringify([T('odds.seg.spreading'), T('odds.seg.over')].join(' · ')) };
+  });
+  const ph0 = await oddsPh();
+  await page.evaluate(() => { window.ZedDebug.runTo(200); window.ZedDebug.select('156'); });
+  await sleep(600);
+  const ph1 = await oddsPh();
+  const r = await page.evaluate(() => {
+    const T = (k) => window.ZTerms.t('pathogen', k), vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
+    const rec = document.querySelector('#timeline-svg path.area-recovered'), hosp = document.querySelector('#timeline-svg path.line-hosp-log');
+    return { tiles: [...document.querySelectorAll('#tiles .tile-label')].map((e) => e.textContent), strip: !vis(document.getElementById('fallen-strip')),
+      bands: [...document.querySelectorAll('#timeline-svg text.band-label')].map((e) => e.textContent).filter((t) => t && t !== 'In hiding' && !/reported/.test(t)),
+      rec: !!(rec && rec.getAttribute('d')), hosp: !!(hosp && hosp.getAttribute('d')), legend: document.getElementById('legend').textContent,
+      feed: document.querySelectorAll('#feed li').length, stamp: vis(document.getElementById('pg-stamp')) && document.getElementById('pg-stamp').textContent === window.ZTerms.STAMP,
+      sf: document.querySelector('.standfirst').textContent === T('mast.standfirst').replace('{n}', document.getElementById('standfirst-n').textContent),
+      hospRow: vis(document.getElementById('cp-hosp-row')), recRow: document.querySelector('#cp-hidden-row dt').textContent };
+  });
+  const texts = await p11Text(page), banned = p11Banned(texts, (await p11Ban(page)).concat(P11_ZOUT));
+  await shot(page, 'pathogen-covid-desktop');
+  // the map's tooltip over China gives the panel's figure for the people ever infected there, in the same format (R-T)
+  const pt = await countryPoint(page, '156');
+  if (pt) await page.mouse.move(pt.x, pt.y);
+  await waitFor(page, () => !document.getElementById('tooltip').hidden && !!document.querySelector('#tooltip .tt-row'));
+  const tip = await page.evaluate(() => {
+    const k = window.ZTerms.t('pathogen', 'tip.people'), row = [...document.querySelectorAll('#tooltip .tt-row')].find((x) => x.querySelector('.tt-k').textContent === k);
+    return { tip: row ? row.querySelector('.tt-v').textContent : '', panel: document.getElementById('cp-humans').textContent };
+  });
+  await page.mouse.move(5, 5);
+  // fog on: no hospital line, no hospital or recovered rows (the truth view only)
+  await page.evaluate(() => window.ZedDebug.setFog(true));
+  await sleep(400);
+  const f = await page.evaluate(() => {
+    const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0, hosp = document.querySelector('#timeline-svg path.line-hosp-log');
+    return { active: window.ZedDebug.fog.active, hosp: !!(hosp && hosp.getAttribute('d')), hospRow: vis(document.getElementById('cp-hosp-row')), recRow: vis(document.getElementById('cp-hidden-row')),
+      offLines: [...document.querySelectorAll('#cp-chart path[class^="line-off"]')].filter((p) => p.getAttribute('d')).length };
+  });
+  // fog off again (R-P round 3): the truth view shows no reported line, on the panel's chart or the timeline, and the
+  // hospital and recovered rows are back
+  await page.evaluate(() => window.ZedDebug.setFog(false));
+  await sleep(400);
+  const t = await page.evaluate(() => {
+    const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0, drawn = (sel) => [...document.querySelectorAll(sel)].filter((p) => p.getAttribute('d')).length;
+    return { active: window.ZedDebug.fog.active, cp: drawn('#cp-chart path[class^="line-off"]'), tl: drawn('#timeline-svg path[class^="line-off"]'),
+      hospRow: vis(document.getElementById('cp-hosp-row')), recRow: vis(document.getElementById('cp-hidden-row')) };
+  });
+  const legendOk = /Widespread/.test(r.legend) && !/Overrun|Collapsed|Fallen|Zombies walk off|Held on landing/.test(r.legend);
+  const bandsOk = ['Susceptible', 'Incubating', 'Ill', 'Died', 'Recovered'].every((b) => r.bands.includes(b)) && r.bands.length === 5;
+  const phOk = [ph0, ph1].every((x) => x.empty && x.vis && x.ph === x.want);
+  check('[p11-run] U11-3: a COVID-19-like run from China shows its tiles, five bands, legend, feed and stamp, no zombie word (nor a zombie outcome) in any text, title, aria-label or CSS generated text, the odds\' empty bar naming the pathogen segments, and the hospital line and rows only with fog off; the tooltip\'s people ever infected read as the panel\'s; fog off again leaves no reported line on the panel\'s chart or the timeline',
+    JSON.stringify(r.tiles) === JSON.stringify(['Day', 'Infected so far', 'Infected now', 'Deaths']) && r.strip && bandsOk && r.rec && r.hosp && legendOk && r.feed > 5 && r.stamp && r.sf &&
+    r.hospRow && r.recRow === 'Recovered' && banned.length === 0 && phOk && f.active && !f.hosp && !f.hospRow && !f.recRow && f.offLines >= 2 && !!tip.tip && tip.tip === tip.panel &&
+    !t.active && t.cp === 0 && t.tl === 0 && t.hospRow && t.recRow && page._log.errors.length === 0,
+    `tiles ${r.tiles.join(' · ')}; bands ${r.bands.join(', ')}; legend ok ${legendOk}; feed ${r.feed}; banned ${banned.slice(0, 3).join(' | ') || 'none'} (${texts.length} texts); ` +
+    `odds' empty bar ${ph0.ph} at day 0, ${ph1.ph} at day 200${phOk ? '' : ` (want ${ph0.want}; empty ${ph0.empty}/${ph1.empty}, shown ${ph0.vis}/${ph1.vis})`}; fog ${JSON.stringify(f)}; ` +
+    `tooltip "${tip.tip}", panel "${tip.panel}"; fog off again ${JSON.stringify(t)}${p11Errs(page)}`);
+  await page.close();
+}
+
+// U11-4: fog on: the official figures and their labels, "Stay at home", the official milestone, lifted orders visible, and a
+// leak scan with the people in hospital and the recovered among the truth-only figures.
+async function p11FogChecks(ctx) {
+  const page = await openPage(ctx, 'p11-fog', { view: VIEW.desktop, fog: true });
+  // The headline with no news claims no detection (R-T round 5): until a government has announced its outbreak by the
+  // view day it reads "No outbreak reported yet" (as the fog tiles say no government has reported a case), after that
+  // the exercise desk's "No new official reports"; no headline says "confirm" before the first announcement. Every
+  // second day to 200, scrubbed, in fog and in the truth view, of a COVID-19-like run from China with seed 1 (whose
+  // headline has no news both before and after its first announcement, in both views); then the run below, seed 2.
+  await p11Load(page, await p11Code(page, 'covid', '156', 1));
+  await page.evaluate(() => window.ZedDebug.runTo(200));
+  const hl = await page.evaluate(() => {
+    const D = window.ZedDebug, T = (k) => window.ZTerms.t('pathogen', k), a = D.sim.state.announceDay, out = [];
+    for (const fogOn of [true, false]) {
+      D.setFog(fogOn);
+      for (let d = 0; d <= 200; d += 2) {
+        D.view(d);
+        let ann = false;
+        for (let i = 0; i < a.length; i++) if (a[i] >= 0 && a[i] <= d) ann = true;
+        out.push({ fog: fogOn, d, ann, hl: document.getElementById('headline').textContent, empty: fogOn && !document.getElementById('fog-empty').hidden });
+      }
+      D.view(D.sim.day);
+    }
+    D.setFog(true);
+    return { out, none: T('headline.none'), quiet: T('headline.quiet'), desk: window.ZExercise.t('headline.none', null, 'en', 'pathogen'), fog: D.fog.active };
+  });
+  const hlBad = hl.out.filter((x) => (!x.ann && /\bconfirm/i.test(x.hl)) || ((x.hl === hl.none || x.hl === hl.quiet) && (x.hl === hl.none) === x.ann) || (x.empty && x.hl === hl.quiet))
+    .map((x) => `${x.fog ? 'fog' : 'truth'} day ${x.d}${x.ann ? ' (announced)' : ''}: "${x.hl}"`);
+  const hlN = (fogOn, h) => hl.out.filter((x) => x.fog === fogOn && x.hl === h).length;
+  const hlOk = hl.fog && hlBad.length === 0 && hl.quiet === hl.desk && !/\bconfirm/i.test(hl.none) && [true, false].every((f) => hlN(f, hl.none) > 0 && hlN(f, hl.quiet) > 0);
+  await p11Load(page, await p11Code(page, 'covid', '156', 2));
+  await page.evaluate(() => window.ZedDebug.runTo(400));
+  await sleep(400);
+  const r = await page.evaluate(() => {
+    const D = window.ZedDebug, s = D.sim, d = s.day, O = window.ZOfficial.OSTATUS, v = D.obs.view(d), w = D.world;
+    let lock = null;
+    for (let i = 0; i < w.n && !lock; i++) if (v.status[i] === O.LOCKDOWN) lock = w.countries[i].key;
+    const fe = D.fogEvents(d), lifted = s.events.filter((e) => e.type === 'lifted' && e.day <= d);
+    return { active: D.fog.active, d, tiles: [...document.querySelectorAll('#tiles .tile-label')].map((e) => e.textContent),
+      miles: fe.filter((e) => e.type === 'officialMilestone').map((e) => e.text), lifted: lifted.length, fogLifted: fe.filter((e) => e.type === 'lifted').length, lock };
+  });
+  let chip = '', rows = null;
+  if (r.lock) {
+    await page.evaluate((k) => window.ZedDebug.select(k), r.lock);
+    await sleep(400);
+    chip = await page.evaluate(() => document.getElementById('cp-status').textContent);
+    rows = await page.evaluate(() => ({ hosp: !document.getElementById('cp-hosp-row').hidden, rec: !document.getElementById('cp-hidden-row').hidden }));
+  }
+  // the leak scan: the truth that fog never shows (people in hospital and recovered, worldwide and in the open panel's
+  // country; people ever infected, ill now and incubating there), in the page's own number formats
+  const leak = await page.evaluate((key) => {
+    const D = window.ZedDebug, s = D.sim, d = s.day, Z = window.ZSim, ser = s.pathogenSeries(), pv = s.pathogenView(d), i = key ? D.world.indexOf(key) : -1, h = s.hist, N = D.world.n;
+    const truth = [['world in hospital', ser.hospital[d]], ['world recovered', ser.recovered[d]], ['world ever infected', ser.everInfected[d]]];
+    if (i >= 0) truth.push(['in hospital', pv.H[i]], ['recovered', pv.Q[i]], ['ill', h.Z[d * N + i]], ['incubating', h.E[d * N + i]], ['ever infected', D.world.pop0[i] - h.S[d * N + i] - h.R[d * N + i]]);
+    const figs = [];
+    for (const [label, x] of truth) for (const f of [Z.fmtCount(x), Z.fmtPop(x)]) if (f.length >= 3) figs.push([label, f]);
+    return figs;
+  }, r.lock);
+  const text = (await p11Text(page)).join(' \n ').replace(/\b(Day|day|D)\s?\d+/g, ' ');
+  const leaks = leak.filter(([, f]) => new RegExp(`(^|[^0-9.,])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^0-9.,%KMBT])`).test(text)).map(([l, f]) => `${l} ${f}`);
+  // The leaderboard's Holding out tab in fog (R-T round 5): each value says "not reported as cases", as its aria-label
+  // does, never "uninfected"; and no fog surface (text, title, aria-label) says uninfected or never infected
+  await page.evaluate(() => document.getElementById('board-tab-hold').click());
+  await sleep(300);
+  const hold = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('#board-list li')].map((li) => ({ val: li.querySelector('.val').textContent, aria: li.querySelector('button').getAttribute('aria-label') }));
+    const unit = window.ZTerms.t('pathogen', 'board.hold.fog', { txt: '' }).trim();
+    return { rows, unit, ok: rows.length > 0 && rows.every((r) => r.val.endsWith(' ' + unit) && r.aria.endsWith(`: ${r.val.slice(0, -unit.length - 1)} of people ${unit}`)) };
+  });
+  const uninf = p11Banned(await p11Text(page), ['uninfected', 'never infected']);
+  await page.evaluate(() => document.getElementById('board-tab-hit').click());
+  // at the end, the reveal sets the reported cases against the infections in truth, never against "cases" in truth (R-T
+  // round 3): the world's total as the gaps below it
+  await page.evaluate(() => window.ZedDebug.runToEnd());
+  await waitFor(page, () => !document.getElementById('ec-reveal').hidden && !!document.querySelector('#ec-reveal-list .rv-total'), null, 20000);
+  const rv = await page.evaluate(() => {
+    const truth = window.ZTerms.t('pathogen', 'rv.cases.truth'), tot = [...document.querySelectorAll('#ec-reveal-list .rv-total')];
+    const cases = tot.find((li) => li.querySelector('.rv-k').textContent === 'Cases'), gaps = [...document.querySelectorAll('#ec-reveal-list .rv-gap')].map((li) => li.textContent);
+    return { cases: cases ? cases.textContent : '', ok: !!cases && cases.querySelector('.rv-t').textContent.endsWith(' ' + truth), gaps: gaps.length, gapsOk: gaps.every((g) => / infections in truth\b/.test(g)) };
+  });
+  check('[p11-fog] U11-4: fog on in a COVID-19-like run: the reported labels, "Stay at home" for a country under an order, the official milestone in pathogen words, every lifted order visible, and no figure of the hospital, the recovered or any other truth-only count in the page; the headline with no news claims no detection before a government announces (in fog and in the truth view), and the Holding out tab says "not reported as cases", never uninfected; at the end the reveal sets reported cases against infections in truth',
+    r.active && JSON.stringify(r.tiles) === JSON.stringify(['Day', 'Cases (reported)', 'Active cases (reported)', 'Deaths (reported)']) && r.miles.length > 0 &&
+    r.miles.every((t) => /^Reported active cases pass /.test(t)) && r.lifted > 0 && r.fogLifted === r.lifted && !!r.lock && chip === 'Stay at home' && rows && !rows.hosp && !rows.rec &&
+    leaks.length === 0 && hlOk && hold.ok && uninf.length === 0 && rv.ok && rv.gaps > 0 && rv.gapsOk && page._log.errors.length === 0,
+    `day ${r.d}; tiles ${r.tiles.join(' · ')}; milestones ${r.miles.join(' | ')}; lifted ${r.fogLifted}/${r.lifted}; ${r.lock || 'no country'} under an order: "${chip}"; leaks ${leaks.join(', ') || 'none'} of ${leak.length} figures; ` +
+    `headline with no news: "${hl.none}" ${hlN(true, hl.none)}/${hlN(false, hl.none)} and "${hl.quiet}" ${hlN(true, hl.quiet)}/${hlN(false, hl.quiet)} of ${hl.out.length / 2} days (fog/truth)` +
+    `${hlBad.length ? `, wrong ${hlBad.slice(0, 3).join(' | ')}` : ''}${hl.quiet === hl.desk ? '' : ` (the desk says "${hl.desk}")`}; ` +
+    `Holding out in fog: ${hold.rows.length} rows${hold.rows[0] ? ` ("${hold.rows[0].val}" · "${hold.rows[0].aria}")` : ''}${hold.ok ? '' : ` not all "… ${hold.unit}"`}; uninfected ${uninf.slice(0, 2).join(' | ') || 'nowhere'}; ` +
+    `the reveal: "${rv.cases}" (${rv.ok ? 'infections in truth' : 'not infections'}), ${rv.gaps} gaps ${rv.gapsOk ? 'in infections' : 'not all in infections'}${p11Errs(page)}`);
+  await page.close();
+}
+
+// U11-5: every event type a 400-day COVID-19-like run emits has a callout and a feed group (keyed types below priority 60
+// fold into groups), and the page's fog rule and ZExercise.visibleEvents agree that a lifted order is public.
+async function p11ClassChecks(ctx) {
+  const page = await openPage(ctx, 'p11-class', { view: VIEW.desktop });
+  await p11Load(page, await p11Code(page, 'covid', '156', 2));
+  await page.evaluate(() => window.ZedDebug.runTo(400));
+  const r = await page.evaluate(() => {
+    const D = window.ZedDebug, s = D.sim, X = window.ZExercise, bad = [], types = new Map();
+    for (const e of s.events) if (!types.has(e.type)) types.set(e.type, e);
+    for (const [t, e] of types) {
+      const c = D.classify(t);
+      if (e.key && !c.callout) bad.push(t + ': no callout');
+      if (e.key && e.pri < 60 && !c.group) bad.push(t + ': no feed group');
+    }
+    const lifted = s.events.filter((e) => e.type === 'lifted');
+    const vis = X.visibleEvents(s.events, { rules: X._internal.ZOMBIE_FOG, texts: X._internal.PATHOGEN_TEXT, reports: (k) => D.obs.reports(k) }, s.day);
+    D.setFog(true);
+    const fe = D.fogEvents(s.day).filter((e) => e.type === 'lifted');
+    D.setFog(false);
+    const xl = vis.filter((x) => x.type === 'lifted');
+    return { types: [...types.keys()], bad, lifted: lifted.length, page: D.classify('lifted').fog, ex: !X._internal.ZOMBIE_FOG.never.includes('lifted') && !X._internal.ZOMBIE_FOG.ifAnnounced.includes('lifted') ? 'visible' : 'hidden',
+      fog: fe.length, vis: xl.length, same: fe.length === xl.length && fe.every((e, k) => e.key === xl[k].key && e.day === xl[k].day && e.text === xl[k].text) };
+  });
+  check('[p11-class] U11-5: every type a 400-day COVID-19-like run emits has a callout and a feed group, and the page\'s fog rule and ZExercise.visibleEvents agree that a lifted order is public (same dispatches, same words)',
+    r.bad.length === 0 && r.types.includes('lifted') && r.page === 'visible' && r.ex === 'visible' && r.lifted > 0 && r.fog === r.lifted && r.same && page._log.errors.length === 0,
+    `${r.types.length} types (${r.types.join(', ')}); ${r.bad.join('; ') || 'all classified'}; lifted ${r.lifted}: page ${r.fog} (${r.page}), visibleEvents ${r.vis} (${r.ex})${p11Errs(page)}`);
+  await page.close();
+}
+
+// U11-6: the framing: the stamp on the masthead, the setup's disease block, the end card and the guide; no pathogen
+// surface says forecast, prediction, projection or futures (the stamp itself and the intended-use statement aside).
+async function p11FrameChecks(ctx) {
+  const page = await openPage(ctx, 'p11-frame', { view: VIEW.desktop });
+  await p11Load(page, await p11Code(page, 'covid', '156', 1));
+  const consts = await page.evaluate(() => ({ stamp: window.ZTerms.STAMP, use: window.ZExercise ? window.ZExercise.USE : '' }));
+  const RX = /\b(forecast|prediction|projection|futures)/i;
+  // (the stamp, the intended-use statement and every other denial of forecasting are the framing itself)
+  const scrub = (t) => t.split(consts.stamp).join(' ').split(consts.use).join(' ').replace(/\bnot (a )?forecast\w*( tool)?/gi, ' ');
+  const found = [];
+  // (the guide's realism section, "What was checked", is scanned too, but a hit there is only counted: its text is never printed)
+  const scan = async (where, root, not, quiet) => { for (const t of await p11Text(page, root, false, not)) if (RX.test(scrub(t))) found.push(quiet ? `${where}: a line (not printed)` : `${where}: ${t.slice(0, 60)}`); };
+  const stamps = {};
+  stamps.mast = await page.evaluate((s) => { const el = document.getElementById('pg-stamp'); return !!el && !el.hidden && el.getClientRects().length > 0 && el.textContent === s; }, consts.stamp);
+  await page.evaluate(() => window.ZedDebug.runTo(60));
+  await scan('page');
+  await page.click('#btn-setup');
+  await waitFor(page, () => !document.getElementById('setup').hidden);
+  stamps.setup = await page.evaluate((s) => { const el = document.querySelector('#pg-setup .pg-stamp-line'); return !!el && el.getClientRects().length > 0 && el.textContent === s; }, consts.stamp);
+  await scan('setup', '#setup');
+  await page.keyboard.press('Escape');
+  await waitFor(page, () => document.getElementById('setup').hidden);
+  await page.click('#btn-guide');
+  await waitFor(page, () => !document.getElementById('guide').hidden);
+  stamps.guide = await page.evaluate((s) => { const el = document.querySelector('#guide-body .pg-stamp-line'); return !!el && el.getClientRects().length > 0 && el.textContent === s; }, consts.stamp);
+  await scan('guide', '#guide', '#g-real');
+  await scan('guide #g-real', '#g-real', null, true);
+  await page.keyboard.press('Escape');
+  await waitFor(page, () => document.getElementById('guide').hidden);
+  await page.evaluate(() => window.ZedDebug.runToEnd());
+  await sleep(500);
+  stamps.end = await page.evaluate((s) => { const el = document.getElementById('ec-stamp'); return !!el && !el.hidden && el.getClientRects().length > 0 && el.textContent === s; }, consts.stamp);
+  await scan('end');
+  check('[p11-frame] U11-6: "Illustrative scenario: not a forecast" on the masthead, the setup\'s disease block, the end card and the guide, and no pathogen text says forecast, prediction, projection or futures',
+    stamps.mast && stamps.setup && stamps.guide && stamps.end && found.length === 0 && page._log.errors.length === 0,
+    `stamps ${JSON.stringify(stamps)}; ${found.slice(0, 4).join(' | ') || 'no such word'}${p11Errs(page)}`);
+  await page.close();
+}
+
+// U11-7: the end card and "Run 10 replays": an H1N1-like run from Mexico to its end; the card's title is the engine's own
+// words, its rows the pathogen ones from the outcome's summary; the replays match 10 runs made in the page.
+async function p11EndChecks(ctx) {
+  const page = await openPage(ctx, 'p11-end', { view: VIEW.desktop });
+  await p11Load(page, await p11Code(page, 'h1n1', '484', 1));
+  await page.evaluate(() => window.ZedDebug.runToEnd());
+  await sleep(600);
+  const e = await page.evaluate(() => {
+    const D = window.ZedDebug, o = D.sim.outcome, P = o.summary.pathogen, ev = D.sim.events.find((x) => x.type === 'outcome');
+    return { title: document.getElementById('ec-title').textContent, want: ev ? ev.text : '', type: o.type,
+      dts: [...document.querySelectorAll('#ec-stats dt')].map((x) => x.textContent), dds: [...document.querySelectorAll('#ec-stats dd')].map((x) => x.textContent),
+      ever: window.ZSim.fmtCount(P.everInfected), dead: window.ZSim.fmtCount(o.summary.dead), odds: [document.getElementById('odds-run').textContent, document.getElementById('ec-odds').textContent] };
+  });
+  const banned = p11Banned((await p11Text(page, '#endcard')).concat(await p11Text(page, '#odds')), (await p11Ban(page)).concat(P11_ZOUT));
+  await page.bringToFront();
+  await page.click('#odds-run');
+  const ran = await waitFor(page, () => /^In \d+ replays/.test(document.getElementById('odds-text').textContent), null, 60000);
+  const f = await page.evaluate(() => {
+    const D = window.ZedDebug, s = D.sim, w = D.world, n = { survived: 0, contained: 0 }, inf = [], i = w.indexOf('484');
+    for (let k = 0; k < 10; k++) {
+      const x = window.ZSim.createSim(w, Object.assign({}, s.params), (s.seed + k + 1) >>> 0, { history: false });
+      x.seedOutbreak('484', 5, w.split && w.split[i] === 1 ? { region: D.runRegion } : undefined);
+      while (!x.outcome && x.step(1));
+      n[x.outcome.type]++;
+      inf.push(x.outcome.summary.pathogen.everInfected / w.W0);
+    }
+    inf.sort((a, b) => a - b);
+    const pct = (k) => Math.round(100 * k / 10);
+    return { text: document.getElementById('odds-text').textContent, unit: document.getElementById('odds-unit').textContent,
+      want: window.ZTerms.t('pathogen', 'odds.text', { total: 10, c: pct(n.contained), b: pct(n.survived), m: Math.round((inf[4] + inf[5]) / 2 * 100) }) };
+  });
+  const rows = ['Peak ill', 'Infected in all', 'Deaths', 'Peak in hospital', 'Countries reached', 'Hardest hit'];
+  check('[p11-end] U11-7: an H1N1-like run\'s end card reads the engine\'s own outcome words and the pathogen rows (no zombie word), and "Run 10 replays" gives what 10 runs made in the page give',
+    banned.length === 0 && e.title === e.want && /^(Contained|The epidemic is over|Still spreading)\. Day \d+\.$/.test(e.title) && rows.every((x, k) => e.dts[k] === x) && e.dds[1].startsWith(e.ever + ' (') &&
+    e.dds[2] === e.dead && e.odds.every((x) => x === 'Run 10 replays') && ran && f.text === f.want && /^of replays /.test(f.unit) && page._log.errors.length === 0,
+    `${banned.length ? 'banned ' + banned.slice(0, 2).join(' | ') + '; ' : ''}"${e.title}" (${e.type}); ${e.dts.map((x, k) => `${x}: ${e.dds[k]}`).join('; ')}; ${e.odds[0]}; "${f.text}" vs "${f.want}"${p11Errs(page)}`);
+  await page.close();
+}
+
+// The pathogen guide's numbers: every .gv span against its source, recomputed here from ZSim.PATHOGEN, ZSim.CONSTANTS,
+// ZOfficial and the world (the pathogen derived numbers by their own formulas).
+const p11GvCheck = (page) => page.evaluate(() => {
+  const Z = window.ZSim, P = Z.PATHOGEN, K = Z.CONSTANTS, PK = P.CONSTANTS, w = Z.createWorld(window.ZDATA), N = w.n, ZO = window.ZOfficial;
+  const inh = [];
+  for (let i = 0; i < N; i++) if (w.inhabited[i]) inh.push(i);
+  const rule = inh.filter((i) => !(w.point && w.point[i])).length;
+  const W = { inhabitedCount: inh.length, ruleCount: rule, points: inh.length - rule, airports: window.ZDATA.airports.length, nR: w.nR || 0, splitCount: w.splitCount || 0 };
+  const cv = P.PRESETS.covid.params, A = PK.ANCHOR, Dc = (cv.generation - cv.incubation) / (1 - cv.presym), sg = A.HEALTH * (0.3 + 0.7 * A.GOV) / PK.ISO_DELAY, qZ = sg / (sg + 1 / Dc);
+  const th = cv.presym, iso = th + (1 - th) * (1 - qZ);
+  const DV = { qZFrance: qZ, guidance: (1 - PK.ORDER_SCALE * 0.15 * A.GOV) * iso, fullOrder: (1 - Math.min(PK.ORDER_CAP, PK.ORDER_SCALE * 0.4 * A.GOV)) * iso,
+    capGov: PK.ORDER_CAP / (0.4 * PK.ORDER_SCALE), halfClear: PK.PG_CLEAR_DAYS / 2,
+    lateInv: 1 / (PK.ORDER_LEVELS[1] * K.LOCK_Z), countInv: 1 / (PK.ORDER_LEVELS[2] * K.LOCK_Z), earlyInv: 1 / (PK.ORDER_LEVELS[3] * K.LOCK_Z) };
+  const val = (src) => {
+    const p = src.split('.');
+    if (p[0] === 'CONSTANTS') return K[p[1]];
+    if (p[0] === 'OFFICIAL') return ZO && ZO.CONSTANTS ? ZO.CONSTANTS[p[1]] : undefined;
+    if (p[0] === 'DEFAULT_PARAMS') return Z.DEFAULT_PARAMS[p[1]];
+    if (p[0] === 'world') return W[p[1]];
+    if (p[0] !== 'PG') return undefined;
+    if (p[1] === 'CONSTANTS') { const v = PK[p[2]]; return p.length > 3 ? v[p[3]] : v; }
+    if (p[1] === 'PRESETS') return P.PRESETS[p[2]].params[p[4]];
+    if (p[1] === 'derive') return P.derive(P.PRESETS[p[2]].params)[p[3]];
+    if (p[1] === 'derived') return DV[p[2]];
+    return undefined;
+  };
+  const num = (x) => { x = +(+x).toPrecision(10); return Math.abs(x) >= 1000 ? x.toLocaleString('en-US', { maximumFractionDigits: 6 }) : String(x); };
+  const share = (v) => { const q = +v * 100; return !(q > 0) ? '0%' : (q >= 10 ? String(Math.round(q)) : q >= 1 ? String(+q.toFixed(1)) : String(+q.toPrecision(3))) + '%'; };
+  const fmt = (v, f) => {
+    if (typeof v !== 'number' || !isFinite(v)) return 'MISSING';
+    if (f === 'pct') return num(v * 100) + '%';
+    if (f === 'pctr') return Math.round(v * 100) + '%';
+    if (f === 'x') return '×' + num(Math.round(v * 100) / 100);
+    if (f === 'inv') return Math.round(1 / v).toLocaleString('en-US');
+    if (f === 'int') return Math.round(v).toLocaleString('en-US');
+    if (f === 'days') return String(Math.round(v));
+    if (f === 'share') return share(v);
+    if (f === 'd1') return String(+v.toFixed(1));
+    if (f === 'd3') return String(+v.toFixed(3));
+    if (f === 'd5') return String(+v.toFixed(5));
+    return num(v).replace(/^-(?=\d)/, '\u2212');
+  };
+  const bad = [], spans = [...document.querySelectorAll('#guide-body .gv')];
+  for (const el of spans) {
+    const src = el.getAttribute('data-src'), f = el.getAttribute('data-fmt'), want = fmt(val(src), f);
+    // (a held-out preset's numbers are never printed: EF-18)
+    if (el.textContent !== want) bad.push(/\b(sars|mpox)\b/.test(src) ? `${src} differs` : `${src} (${f}): "${el.textContent}" ≠ "${want}"`);
+  }
+  return { n: spans.length, pg: spans.filter((e) => /^PG\./.test(e.getAttribute('data-src'))).length, bad };
+});
+
+// U11-8: the guide in pathogen mode: the same 9 sections with pathogen bodies and index; every number equals its source;
+// no score of pathogen mode in "What was checked".
+async function p11GuideChecks(ctx) {
+  const page = await openPage(ctx, 'p11-guide', { view: VIEW.desktop });
+  await p11Load(page, await p11Code(page, 'covid', '156', 1));
+  await page.click('#btn-guide');
+  await waitFor(page, () => !document.getElementById('guide').hidden);
+  const g = await page.evaluate(() => {
+    const T = (k) => window.ZTerms.t('pathogen', k), secs = [...document.querySelectorAll('#guide-body > section.g-sec')];
+    return { ids: secs.map((s) => s.id), toc: [...document.querySelectorAll('#guide-toc button')].map((b) => [b.getAttribute('data-target'), b.textContent]),
+      want: (id) => T('guide.toc.' + id), heads: secs.map((s) => s.querySelector('h3').textContent),
+      real: !!document.querySelector('#g-real .g-status, #g-real table'), readme: /README/.test((document.getElementById('g-real') || {}).textContent || ''),
+      stamp: (document.querySelector('#guide-body > .pg-stamp-line') || {}).textContent === window.ZTerms.STAMP,
+      tocOk: [...document.querySelectorAll('#guide-toc button')].every((b) => b.textContent === T('guide.toc.' + b.getAttribute('data-target'))),
+      // (R-T round 3: the hospital stay of every admission, survivors too, and one death rate per infection everywhere,
+      // each named as a limit; the derived row says it is every admission's stay)
+      limits: [/\bsurvivors too\b.*\bhospital figures run high\b/, /\bsame everywhere\b.*\bage profile\b/].map((x) => [...document.querySelectorAll('#g-unreal li')].some((li) => x.test(li.textContent))),
+      dh: [...document.querySelectorAll('#g-strains th[scope="row"]')].some((th) => th.textContent.startsWith('In hospital (every admission)')) };
+  });
+  const v = await p11GvCheck(page);
+  // The provenance paragraph of "The diseases" claims no more than data/pathogens.json's verdicts (R-T round 5): every
+  // value checked where its source could be reached; each value of the table's "unverified" list named (its preset, its
+  // setting and its value, a .gv of the preset) as not confirmed and marked unverified; each of its "transcriptionFixes"
+  // named as a correction made at the check. (The table is read here outside the held-out guard, as P11-D1 reads it;
+  // nothing of it is printed.)
+  const tbl = JSON.parse(await readFile(path.join(ROOT, 'data', 'pathogens.json'), 'utf8'));
+  const pv = await page.evaluate((un, fx) => {
+    const PG = window.ZSim.PATHOGEN, p = [...document.querySelectorAll('#g-strains p')].find((x) => /provenance table/.test(x.textContent));
+    const t = p ? p.textContent.replace(/\s+/g, ' ') : '', sents = t.split(/(?<=\.) (?=[A-Z])/);
+    const name = (id) => PG.PRESETS[id].label.replace(/ \(\d{4}\)$/, '').toLowerCase(), setting = (k) => PG.PARAM_META.find((m) => m.key === k).label.toLowerCase();
+    const says = (re, pairs) => { const s = sents.find((x) => re.test(x)) || '', l = s.toLowerCase(); return !!s && pairs.every(([id, k]) => l.includes(name(id)) && l.includes(setting(k))); };
+    const gvs = p ? [...p.querySelectorAll('.gv')].map((g) => g.getAttribute('data-src')) : [];
+    return { found: !!p, reach: /\bwhere the source could be reached\b/.test(t) && !/\bEvery value was checked\b/.test(t),
+      unverified: says(/\bcould not be confirmed\b/, un) && /\bmarked unverified\b/.test(t) && un.every(([id, k]) => gvs.includes(`PG.PRESETS.${id}.params.${k}`)),
+      fixes: says(/\bcorrected at that check\b/, fx), n: [un.length, fx.length] };
+  }, tbl.unverified.map((x) => [x.preset, x.key]), tbl.transcriptionFixes.map((x) => [x.preset, x.key]));
+  // the pathogen bodies in pathogen words: no banned word (ZTerms.BAN) in any section. "What was checked", the guide's
+  // realism section, is scanned too, but a hit there is only counted: its text is never printed (R-H reviews its words)
+  const words = p11Banned(await p11Text(page, '#guide', false, '#g-real'), await p11Ban(page));
+  const realWords = p11Banned(await p11Text(page, '#g-real'), await p11Ban(page)).length;
+  await page.keyboard.press('Escape');
+  const ids = ['g-what', 'g-day', 'g-people', 'g-rules', 'guide-regions', 'g-strains', 'g-data', 'g-real', 'g-unreal'];
+  check('[p11-guide] U11-8: the guide in pathogen mode keeps its 9 sections, with pathogen bodies (no banned word in any section, "What was checked" counted without printing) and index and the stamp; every number (.gv) equals PATHOGEN.CONSTANTS, the presets, derive() or its source; "What was checked" carries no score and points to the README; "The diseases" claims no more checking than the provenance table records (its unverified values and transcription fixes named)',
+    JSON.stringify(g.ids) === JSON.stringify(ids) && g.tocOk && g.toc.length === 9 && g.stamp && !g.real && g.readme && v.bad.length === 0 && v.pg >= 40 && words.length === 0 && realWords === 0 &&
+    g.limits.every(Boolean) && g.dh && pv.found && pv.reach && pv.unverified && pv.fixes && page._log.errors.length === 0,
+    `${g.ids.length} sections (${g.heads.join(', ')}); ${v.n} numbers, ${v.pg} from PATHOGEN; ${v.bad.slice(0, 3).join('; ') || 'all equal'}; words ${words.slice(0, 2).map((t) => t.slice(0, 60)).join(' | ') || 'clean'}; ` +
+    `limits (hospital stay, deaths per infection) ${g.limits.join('/')}, hospital row ${g.dh}; ` +
+    `provenance: checked where the source could be reached ${pv.reach}, the table's ${pv.n[0]} unverified values named ${pv.unverified}, its ${pv.n[1]} transcription fixes named as corrections ${pv.fixes}; ` +
+    `"What was checked": ${realWords} ${realWords === 1 ? 'line' : 'lines'} with a banned word (not printed)${p11Errs(page)}`);
+  await page.close();
+}
+
+// U11-9: P codes: the run's code in the setup, Copy, a pasted P2 code loaded and started, a code in the hash; Z codes
+// unchanged, and each decoder refusing the other's codes and an infeasible P code.
+async function p11CodeChecks(ctx) {
+  const page = await openPage(ctx, 'p11-codes', { view: VIEW.desktop });
+  const c1 = await p11Code(page, 'covid', '156', 7);
+  await p11Load(page, c1);
+  const a = await page.evaluate(() => document.getElementById('code-input').value);
+  await p10Clip(page);
+  await page.click('#btn-setup');
+  await waitFor(page, () => !document.getElementById('setup').hidden);
+  await page.click('#code-copy');
+  await sleep(200);
+  const copied = await page.evaluate(() => [document.getElementById('code-copy').textContent, window.__clip]);
+  // a P2 code: China from its least populous region, pasted in the setup and started
+  const c2 = await page.evaluate(() => {
+    const w = window.ZedDebug.world, i = w.indexOf('156'), k = w.rFirst[i + 1] - w.rFirst[i] - 1, P = window.ZSim.PATHOGEN;
+    return P.encode({ patientZero: '156', seed: 9, region: k, params: Object.assign({}, P.PRESETS.covid.params, { surveillance: 1, military: 1, travelPolicy: 1, cordons: 0, orders: 2, startMonth: 5 }) });
+  });
+  await page.evaluate((x) => { const i = document.getElementById('code-input'); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }, c2);
+  await page.click('#code-load');
+  await sleep(200);
+  const loaded = await page.evaluate(() => ({ mode: window.ZedDebug.setupMode, code: document.getElementById('code-input').value, region: document.getElementById('setup-region').value }));
+  await page.click('#btn-start');
+  await waitFor(page, (x) => decodeURIComponent(location.hash) === '#' + x, c2, 10000);
+  const run2 = await page.evaluate(() => { const D = window.ZedDebug; return { mode: D.mode, region: D.runRegion, orders: D.sim.params.orders, month: D.sim.params.startMonth, code: document.getElementById('code-input').value, seed: D.sim.seed }; });
+  // a code in the hash: the H1N1-like preset from Mexico
+  const c3 = await p11Code(page, 'h1n1', '484', 3);
+  await p11Load(page, c3);
+  const run3 = await page.evaluate(() => ({ preset: window.ZSim.PATHOGEN.presetOf(window.ZedDebug.sim.params), code: document.getElementById('code-input').value }));
+  // Z codes unchanged, decoders apart, an infeasible P code refused
+  await p11Load(page, ICELAND);
+  const z = await page.evaluate((p, zc) => {
+    // the infeasible code: the run's own with the generation interval at its first step (1.5 days, under the incubation period)
+    const P = window.ZSim.PATHOGEN, gi = P.PARAM_META.findIndex((m) => m.key === 'generation'), q = p.split('-'), inf = q.slice(0, 3).join('-') + '-' + q[3].slice(0, gi) + '0' + q[3].slice(gi + 1);
+    return { mode: window.ZedDebug.mode, code: document.getElementById('code-input').value, model: 'model' in window.ZedDebug.sim.params, zp: window.ZSim.decode(p), pz: P.decode(zc),
+      inf: P.decode(inf), infCode: inf };
+  }, c1, ICELAND);
+  await page.click('#btn-setup');
+  await waitFor(page, () => !document.getElementById('setup').hidden);
+  await page.evaluate((x) => { const i = document.getElementById('code-input'); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }, z.infCode);
+  await page.click('#code-load');
+  await sleep(150);
+  const refused = await page.evaluate(() => ({ invalid: document.getElementById('code-input').getAttribute('aria-invalid') === 'true', mode: window.ZedDebug.setupMode }));
+  await page.keyboard.press('Escape');
+  check('[p11-codes] U11-9: a disease run\'s P1 code is in the setup and Copy takes it; a pasted P2 code loads into pathogen mode with its region and starts; a P code in the hash runs; Z codes are unchanged, ZSim.decode refuses P codes, PATHOGEN.decode Z codes and an infeasible P code',
+    a === c1 && /^P1-CHN-/.test(c1) && copied[0] === 'Copied' && copied[1] === c1 && loaded.mode === 'pathogen' && loaded.code === c2 && /^P2-CHN-/.test(c2) && run2.mode === 'pathogen' &&
+    run2.code === c2 && run2.orders === 2 && run2.month === 5 && run2.seed === 9 && String(run2.region) === loaded.region && run3.preset === 'h1n1' && run3.code === c3 &&
+    z.mode === 'zombie' && z.code === ICELAND && !z.model && z.zp === null && z.pz === null && z.inf === null && refused.invalid && refused.mode === 'zombie' && page._log.errors.length === 0,
+    `${c1} (copy: ${copied[0]}); pasted ${c2} → ${JSON.stringify(run2)}; hash ${c3} → ${run3.preset}; Z ${z.code}; infeasible ${z.infCode} refused ${refused.invalid}${p11Errs(page)}`);
+  await page.close();
+}
+
+// U11-10: a 2-turn COVID-19-like exercise: the pathogen adapter's desk (its strings pass the ban list, Stay-at-home policy
+// offered and applied, the import's wording), the record's engine block and stamp, the copied record replaying exactly,
+// and Leave restoring zombie mode. Under the strain lock the extended leak scan passes and the setup's PSI note, derived
+// values and caveat never show. Its second part (p11ExerciseRoutes) takes the visitor's routes: the planner, a pasted
+// record replacing a running exercise, and a pasted record resumed.
+async function p11ExerciseChecks(ctx) {
+  const page = await openPage(ctx, 'p11-ex', { view: VIEW.desktop });
+  await page.evaluate(() => window.ZedDebug.pause());
+  const r0 = await page.evaluate(() => {
+    const P = window.ZSim.PATHOGEN, params = {};
+    for (const m of P.PARAM_META) params[m.key] = Object.assign({}, P.DEFAULT_PARAMS, P.PRESETS.covid.params, { orders: P.ordersFor(P.PRESETS.covid.params).level })[m.key];
+    return window.ZedDebug.exercise.start({ title: 'Smoke disease exercise', scenario: { pz: '156', seed: 2, params }, cell: { kind: 'international' }, start: { rule: 'chosen', day: 50 }, weeks: 3, injects: [] });
+  });
+  const lock = await waitFor(page, () => window.ZedDebug.exercise.state.lock && window.ZedDebug.mode === 'pathogen');
+  const X = await page.evaluate(() => ({ ban: window.ZExercise.BAN.pathogen.slice(), labels: Object.values(window.ZSim.PATHOGEN.PRESETS).map((p) => p.label) }));
+  const leakWords = X.ban.concat(X.labels, ['COVID', 'H1N1', 'influenza', 'SARS', 'mpox']);
+  const bad = [];
+  const scan = async (where) => { for (const sel of ['#ex-desk', '#ex-fac', '#ex-sheet']) for (const t of p11Banned(await p11Text(page, sel, true), leakWords)) bad.push(`${where} ${sel}: ${t.slice(0, 60)}`); };
+  await scan('brief');
+  // the strain lock: the setup cannot open, so the PSI note, the derived values and the caveat never show
+  const hidden = async () => !(await p11Vis(page, '#pg-orders-note')) && !(await p11Vis(page, '#pg-derived')) && !(await p11Vis(page, '#pg-caveat'));
+  let lockOk = await hidden();
+  await page.click('#ex-begin');
+  await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide');
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('s');
+  await sleep(150);
+  lockOk = lockOk && (await page.evaluate(() => document.getElementById('setup').hidden)) && await hidden();
+  await scan('week 1');
+  // the Stay-at-home policy on the desk (the International cell's Health emergencies), staged and applied
+  const desk = await page.evaluate(() => {
+    document.getElementById('ex-tab-emergencies').click();
+    const k = document.getElementById('ex-f-kind'), o = k ? [...k.options].find((x) => x.value === 'world.orders') : null;
+    return { offered: !!o, label: o ? o.textContent : '' };
+  });
+  const st1 = await page.evaluate(() => window.ZedDebug.exercise.stage({ role: 'emergencies', kind: 'world.orders', value: 3, reason: 'Order early', chips: ['precaution'] }));
+  await page.click('#ex-commit');
+  await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready');
+  await page.evaluate(() => window.ZedDebug.exercise.play(1));
+  const turn1 = await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide', null, 30000);
+  const orders = await page.evaluate(() => window.ZedDebug.sim.params.orders);
+  await scan('week 2');
+  // the import's wording, on the facilitator's live inject form
+  const imp = await page.evaluate(() => {
+    window.ZedDebug.exercise.sheet('inject');
+    const k = document.getElementById('ex-i-kind');
+    k.value = 'import';
+    k.dispatchEvent(new Event('change', { bubbles: true }));
+    const t = document.getElementById('ex-i-fields').textContent;
+    return t;
+  });
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { const X = window.ZedDebug.exercise; X.stage({ role: 'emergencies', kind: 'none', reason: 'Watching the figures' }); });
+  await page.click('#ex-commit');
+  await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready');
+  await page.evaluate(() => window.ZedDebug.exercise.play(1));
+  const turn2 = await waitFor(page, () => /^(decide|reveal)$/.test(window.ZedDebug.exercise.state.phase), null, 30000);
+  // the record: its engine block and stamp, and the copied record replayed exactly
+  const rec = await page.evaluate(() => {
+    const D = window.ZedDebug, Xm = window.ZExercise, text = D.exercise.record(), o = D.exercise.recordObj, P = window.ZSim.PATHOGEN;
+    const A = Xm.adapter(window.ZSim, window.ZOfficial, { mode: 'pathogen' }), d = Xm.decode(text, { adapter: A, world: D.world });
+    const r = d.record ? Xm.replay(A, D.world, d.record) : null;
+    return { engine: o.engine, want: { mode: 'pathogen', sim: window.ZSim.VERSION + '/P' + P.VERSION, official: window.ZOfficial.VERSION, exercise: Xm.VERSION },
+      stamp: text.includes(window.ZTerms.STAMP), decoded: !d.error, replayed: !!(r && !r.divergence && r.sim), same: !!(r && r.sim && A.sum(r.sim, r.obs) === A.sum(D.sim, D.obs)),
+      day: D.sim.day, code: o.plan.scenario.code, zombieRefuses: !!Xm.decode(text, { adapter: Xm.adapter(window.ZSim, window.ZOfficial), world: D.world }).error };
+  });
+  // Leave: the demo in zombie mode, with no `model` key
+  await page.evaluate(() => window.ZedDebug.exercise.leave());
+  const left = await waitFor(page, () => !window.ZedDebug.exercise.state.lock && window.ZedDebug.mode === 'zombie' && document.body.classList.contains('is-demo'));
+  const after = await page.evaluate(() => ({ model: 'model' in window.ZedDebug.sim.params, sf: document.querySelector('.standfirst').textContent, stamp: !!document.querySelector('#pg-stamp:not([hidden])') }));
+  const engOk = JSON.stringify([rec.engine.mode, rec.engine.sim, rec.engine.official, rec.engine.exercise]) === JSON.stringify([rec.want.mode, rec.want.sim, rec.want.official, rec.want.exercise]);
+  const errs = page._log.errors.length, errText = p11Errs(page);
+  await page.close();
+  const routes = await p11ExerciseRoutes(ctx).catch((e) => ({ ok: false, detail: 'routes threw: ' + (e && e.message ? e.message.split('\n')[0] : e) }));
+  check('[p11-ex] U11-10: a 2-turn COVID-19-like exercise: the desk\'s strings pass the ban list and, under the strain lock, the extended leak scan (no preset or disease named) with no PSI note, derived values or caveat; "Stay-at-home policy" is offered and applied; imports enter as infected people; the record\'s engine block is pathogen mode\'s, stamped, and replays exactly; Leave restores zombie mode; and started from the planner, replaced by its pasted record and resumed from one, the exercise keeps the pathogen adapter, its sheets carry the stamp, a zombie record is refused as the other mode\'s, and #live keeps no zombie text after the resume; the planner changes mode with a pasted code, redrawn whole with or without the stamp',
+    routes.ok && r0 && r0.ok && lock && bad.length === 0 && lockOk && desk.offered && desk.label === 'Stay-at-home policy' && st1 && st1.ok && turn1 && orders === 3 && /imported cases enter as infected people/.test(imp) &&
+    turn2 && engOk && rec.stamp && rec.decoded && rec.replayed && rec.same && /^P[12]-/.test(rec.code) && rec.zombieRefuses && left && !after.model && !after.stamp &&
+    /zombie/.test(after.sf) && errs === 0,
+    `start ${JSON.stringify(r0)}; leak ${bad.slice(0, 3).join(' | ') || 'clean'}; lock ${lockOk}; desk "${desk.label}", staged ${st1 && st1.ok}, orders ${orders}; import "${imp.slice(0, 80)}"; ` +
+    `engine ${JSON.stringify(rec.engine)}; stamp ${rec.stamp}; replay ${rec.replayed}/${rec.same} at day ${rec.day}; zombie adapter refuses ${rec.zombieRefuses}; left ${left}${errText}; ${routes.detail}`);
+}
+
+// U11-10's second part, the visitor's routes (in a page of its own, after the first part's): a COVID-19-like exercise
+// started from the planner ("Plan an exercise", "Start the exercise", #ex-pl-start), replaced while it runs by its own
+// pasted record (the facilitator's "Open a plan or record", #ex-open-rec, a second press), and, after Leave, resumed from
+// the setup's "Open a plan or record" (#ex-open, #ex-paste-open, #ex-resume-rec) keeps the pathogen adapter on every
+// route: "Stay-at-home policy" offered, the replay check of a played week ok, and the desk, brief and reveal in pathogen
+// words. (The first part starts through ZedDebug with no sheet open.) Returns {ok, detail} for U11-10's one check.
+async function p11ExerciseRoutes(ctx) {
+  const page = await openPage(ctx, 'p11-ex-routes', { view: VIEW.desktop });
+  await page.evaluate(() => window.ZedDebug.pause());
+  const ban = await page.evaluate(() => window.ZExercise.BAN.pathogen.slice());
+  const bad = [];
+  const scan = async (where) => { for (const sel of ['#ex-desk', '#ex-fac', '#ex-sheet']) for (const t of p11Banned(await p11Text(page, sel, true), ban)) bad.push(`${where} ${sel}: ${t.slice(0, 60)}`); };
+  const exSt = () => page.evaluate(() => { const s = window.ZedDebug.exercise.state; return { lock: s.lock, phase: s.phase, week: s.week, check: s.check }; });
+  // the International cell's Health emergencies kinds on the desk
+  const kinds = () => page.evaluate(() => {
+    const t = document.getElementById('ex-tab-emergencies');
+    if (t) t.click();
+    const k = document.getElementById('ex-f-kind');
+    return k ? [...k.options].map((o) => o.value) : [];
+  });
+  // one played week ("No change"), then the replay check of the record (plan section 3.4's check) and the panel's line
+  const week = async () => {
+    if ((await exSt()).phase === 'brief') { await page.click('#ex-begin'); await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide'); }
+    const k = await kinds();
+    const st = await page.evaluate(() => window.ZedDebug.exercise.stage({ role: 'emergencies', kind: 'none', reason: 'Watching the figures' }));
+    await page.click('#ex-commit');
+    await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready');
+    await page.evaluate(() => window.ZedDebug.exercise.play(1));
+    await waitFor(page, () => /^(decide|reveal)$/.test(window.ZedDebug.exercise.state.phase), null, 60000);
+    await waitFor(page, () => !!window.ZedDebug.exercise.state.check, null, 30000);
+    const s = await exSt();
+    const failLine = await page.evaluate(() => /does not replay/.test(document.getElementById('ex-fac').textContent));
+    return { orders: k.includes('world.orders'), staged: !!(st && st.ok), check: s.check, ok: !!(s.check && s.check.ok) && !failLine };
+  };
+  const paste = async (text, open) => {
+    await page.click(open);
+    await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'record');
+    await page.evaluate((t) => { const ta = document.getElementById('ex-paste'); ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true })); }, text);
+    await page.click('#ex-paste-open');
+    return waitFor(page, () => !!document.getElementById('ex-resume-rec'));
+  };
+  // a zombie record, for the other-mode refusal below (R-P round 3): a zombie exercise started, its record copied, left
+  await p10Start(page, { preset: 'lurker', pz: '076', seed: 5, day: 30 }, null, false);
+  const zRec = await page.evaluate(() => window.ZedDebug.exercise.record());
+  await page.evaluate(() => { window.ZedDebug.exercise.leave(); try { localStorage.clear(); } catch (e) { /* ignore */ } });
+  await waitFor(page, () => !window.ZedDebug.exercise.state.lock && window.ZedDebug.mode === 'zombie' && document.body.classList.contains('is-demo'));
+  await page.evaluate(() => window.ZedDebug.pause());
+  // the framing stamp on a sheet of the disease exercise (R-P round 3: every sheet; the report's header has its own)
+  const sheetStamp = () => page.evaluate(() => { const el = document.querySelector('#ex-sheet-body > .pg-stamp-line'); return !!el && el.textContent === window.ZTerms.STAMP && el.getClientRects().length > 0; });
+  // A: the setup's disease outbreak (COVID-19-like from China, seed 2), "Plan an exercise", International, day 50, 3 weeks
+  await page.click('#btn-setup');
+  await waitFor(page, () => !document.getElementById('setup').hidden);
+  await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+  await page.evaluate(() => {
+    const cv = document.querySelector('#pg-preset-options input[value="covid"]');
+    if (!cv.checked) cv.click();
+    const sel = document.getElementById('pz-select');
+    sel.value = '156';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    const si = document.getElementById('seed-input');
+    si.value = '2';
+    for (const ev of ['input', 'change']) si.dispatchEvent(new Event(ev, { bubbles: true }));
+  });
+  await page.click('#ex-plan');
+  await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'plan');
+  // the planner keeps the stamp when its form is redrawn (R-P round 4): on opening, after the cell and after the start rule
+  const planStamp = [await sheetStamp()];
+  // A change of the planner's mode by any path redraws it all (R-P round 5): "Or paste a scenario code" with the code
+  // still empty keeps the disease form; a P code typed (then Tab) keeps the stamp and the disease words, with its scenario
+  // line; a Z code typed over it redraws the planner in zombie words without the stamp; the P code again, and "Use the
+  // outbreak set in New outbreak", restore the disease form.
+  const pCode = await p11Code(page, 'covid', '156', 2);
+  const zCode = await page.evaluate(() => window.ZSim.encode({ patientZero: '156', seed: 2, params: Object.assign({}, window.ZSim.DEFAULT_PARAMS, window.ZSim.PRESETS.lurker.params) }));
+  const plForm = () => page.evaluate(() => {
+    const X = window.ZExercise, ds = document.getElementById('ex-pl-ds'), st = document.querySelector('#ex-sheet-body > .pg-stamp-line');
+    return { stamp: !!st && st.textContent === window.ZTerms.STAMP && st.getClientRects().length > 0, ds: ds ? ds.closest('label').textContent : '',
+      scen: (document.getElementById('ex-pl-scen') || {}).textContent || '',
+      pgDs: X.t('planner.discloseStrain', null, 'en', 'pathogen'), zDs: X.t('planner.discloseStrain', null, 'en', 'zombie'),
+      pgScen: X.t('planner.scenario', { strain: window.ZSim.PATHOGEN.PRESETS.covid.label, country: 'China', seed: '2' }, 'en', 'pathogen') };
+  });
+  const plType = async (c) => {
+    await page.evaluate(() => { const el = document.getElementById('ex-pl-code'); el.focus(); el.select(); });
+    await page.keyboard.type(c);
+    await page.keyboard.press('Tab');
+    await sleep(150);
+  };
+  const plSrc = async (v) => { await page.evaluate((x) => document.querySelector(`input[name="ex-pl-src"][value="${x}"]`).click(), v); await sleep(150); };
+  const plSeen = [];
+  await plSrc('code');
+  plSeen.push(['code (empty)', 'pathogen', await plForm()]);
+  await plType(pCode);
+  plSeen.push(['P code', 'pathogen', await plForm()]);
+  await scan('planner P code');
+  await plType(zCode);
+  plSeen.push(['Z code', 'zombie', await plForm()]);
+  await plType(pCode);
+  plSeen.push(['P code again', 'pathogen', await plForm()]);
+  await plSrc('setup');
+  plSeen.push(['setup', 'pathogen', await plForm()]);
+  // (with the code still empty the scenario line says the code is not valid; every other line names the scenario)
+  const plBad = plSeen.filter(([, m, f], k) => (m === 'pathogen' ? !f.stamp || f.ds !== f.pgDs || (k > 0 && f.scen !== f.pgScen) : f.stamp || f.ds !== f.zDs || !/ strain, beginning in /.test(f.scen)))
+    .map(([k, , f]) => `${k}: stamp ${f.stamp}, "${f.ds}", "${f.scen}"`);
+  await page.evaluate(() => { const r = document.querySelector('input[name="ex-pl-kind"][value="international"]'); r.click(); r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await sleep(150);
+  planStamp.push(await sheetStamp());
+  await page.evaluate(() => {
+    const r = document.querySelector('input[name="ex-pl-rule"][value="chosen"]');
+    r.click();
+    r.dispatchEvent(new Event('change', { bubbles: true }));
+    for (const [id, v] of [['ex-pl-day', '50'], ['ex-pl-weeks', '3']]) {
+      const el = document.getElementById(id);
+      el.value = v;
+      for (const ev of ['input', 'change']) el.dispatchEvent(new Event(ev, { bubbles: true }));
+    }
+  });
+  await sleep(150);
+  planStamp.push(await sheetStamp());
+  await page.click('#ex-pl-start');
+  const lockA = await waitFor(page, () => window.ZedDebug.exercise.state.lock && window.ZedDebug.mode === 'pathogen', null, 60000);
+  const engA = await page.evaluate(() => { const o = window.ZedDebug.exercise.recordObj; return o ? o.engine.mode : ''; });
+  const briefStamp = (await page.evaluate(() => window.ZedDebug.exercise.state.sheet)) === 'brief' && await sheetStamp();
+  await scan('planner brief');
+  const A = await week();
+  await scan('planner week 2');
+  const text = await page.evaluate(() => window.ZedDebug.exercise.record());
+  // C: the running exercise replaced by its own record (the facilitator's "Open a plan or record"; a second press)
+  const pastedC = await paste(text, '#ex-open-rec');
+  await page.evaluate(() => { const b = document.getElementById('ex-resume-rec'); if (b) { b.click(); b.click(); } });
+  const lockC = await waitFor(page, () => window.ZedDebug.exercise.state.lock && window.ZedDebug.exercise.state.sheet === '' && window.ZedDebug.mode === 'pathogen', null, 60000);
+  const C = { orders: (await kinds()).includes('world.orders') };
+  // a zombie record pasted into the running disease exercise: refused, and the reason says it is the other outbreak mode's
+  await page.click('#ex-open-rec');
+  await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'record');
+  await page.evaluate((t) => { const ta = document.getElementById('ex-paste'); ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true })); }, zRec);
+  await page.click('#ex-paste-open');
+  await waitFor(page, () => { const m = document.getElementById('ex-paste-msg'); return !!m && !m.hidden; });
+  const otherMode = await page.evaluate(() => ({ msg: (document.getElementById('ex-paste-msg') || {}).textContent || '', want: window.ZExercise.t('refuse.otherMode'),
+    lock: window.ZedDebug.exercise.state.lock, mode: window.ZedDebug.mode }));
+  await page.keyboard.press('Escape');
+  const shutC = await waitFor(page, () => window.ZedDebug.exercise.state.sheet === '' && window.ZedDebug.mode === 'pathogen');
+  // B: Leave, then the setup's "Open a plan or record": the pasted record resumed, a week played, the reveal
+  await page.evaluate(() => { window.ZedDebug.exercise.leave(); try { localStorage.clear(); } catch (e) { /* ignore */ } });
+  await waitFor(page, () => !window.ZedDebug.exercise.state.lock && window.ZedDebug.mode === 'zombie');
+  await page.click('#btn-setup');
+  await waitFor(page, () => !document.getElementById('setup').hidden);
+  const pastedB = await paste(text, '#ex-open');
+  await page.evaluate(() => { const b = document.getElementById('ex-resume-rec'); if (b) b.click(); });
+  const lockB = await waitFor(page, () => window.ZedDebug.exercise.state.lock && window.ZedDebug.mode === 'pathogen', null, 60000);
+  // #live (polite) keeps nothing of the zombie demo that ran before the resume (R-P round 3)
+  await sleep(300);
+  const liveB = await page.evaluate(() => document.getElementById('live').textContent);
+  const liveBad = p11Banned([liveB], ban).length > 0;
+  await scan('resumed');
+  const B = await week();
+  await page.evaluate(() => window.ZedDebug.exercise.end());
+  const rv = await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'reveal', null, 20000);
+  const reveal = await page.evaluate(() => document.getElementById('ex-sheet').textContent);
+  // the reveal sets reported cases against people infected in truth (R-T round 3): no line but the deaths' and the active
+  // cases' (active cases are people infected now, by the desk's own definition) ends in a bare "true"
+  const rvBare = await page.evaluate(() => [...document.querySelectorAll('#ex-sheet-body li')].map((li) => li.textContent).filter((l) => / true$/.test(l) && !/^(Deaths|Active cases):/.test(l)));
+  const revealStamp = await sheetStamp();
+  await scan('reveal');
+  await page.evaluate(() => window.ZedDebug.exercise.leave());
+  const otherOk = otherMode.msg === otherMode.want && otherMode.lock && otherMode.mode === 'pathogen' && shutC;
+  const ok = lockA && engA === 'pathogen' && A.orders && A.staged && A.ok && pastedC && lockC && C.orders && otherOk && pastedB && lockB && !liveBad && B.orders && B.staged && B.ok &&
+    rv && /\bdisease\b/i.test(reveal) && rvBare.length === 0 && planStamp.every(Boolean) && plBad.length === 0 && briefStamp && revealStamp && bad.length === 0 && page._log.errors.length === 0;
+  const detail = `routes: planner lock ${lockA}, engine ${engA}, orders ${A.orders}, check ${JSON.stringify(A.check)}; replaced: pasted ${pastedC}, lock ${lockC}, orders ${C.orders}; ` +
+    `a zombie record pasted: "${otherMode.msg}"${otherOk ? '' : ` (want "${otherMode.want}", lock ${otherMode.lock}, mode ${otherMode.mode}, closed ${shutC})`}; ` +
+    `resumed: pasted ${pastedB}, lock ${lockB}, #live "${liveB.slice(0, 60)}", orders ${B.orders}, check ${JSON.stringify(B.check)}; reveal ${rv}${rvBare.length ? ` (cases against a bare "true": ${rvBare.slice(0, 2).join(' | ')})` : ''}; ` +
+    `stamp on the planner (opened, after the cell, after the start rule) ${planStamp.join('/')}, the brief ${briefStamp}, the reveal ${revealStamp}; ` +
+    `the planner's mode by its code (empty, P, Z, P, the setup's): ${plBad.length ? 'wrong ' + plBad.join(' | ') : plSeen.map(([, , f]) => (f.stamp ? 'stamped' : 'unstamped') + ' "' + f.ds + '"').join(' / ')}; ` +
+    `words ${bad.slice(0, 3).join(' | ') || 'clean'}${p11Errs(page)}`;
+  await page.close();
+  return { ok, detail };
+}
+
+// U11-11: layout: a COVID-19-like run at 1,440, 1,024, 390 and 320 px in both themes: no horizontal scroll, the masthead's
+// stamp inside the window, and with the setup open in pathogen mode (all its disease settings shown) neither the page nor the
+// drawer scrolls sideways.
+async function p11LayoutChecks(ctx) {
+  const probe = await openPage(ctx, 'p11-layout', { view: VIEW.desktop });
+  const code = await p11Code(probe, 'covid', '156', 1);
+  await probe.close();
+  const bad = [], seen = [];
+  let errs = 0;
+  for (const [w, h] of [[1440, 1000], [1024, 800], [390, 844], [320, 640]]) {
+    for (const dark of [false, true]) {
+      const view = w < 700 ? { width: w, height: h, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { width: w, height: h, deviceScaleFactor: 1 };
+      const page = await openPage(ctx, `p11-layout-${w}${dark ? '-dark' : ''}`, { view, dark, hash: '#' + code });
+      await waitFor(page, () => window.ZedDebug.mode === 'pathogen');
+      await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(150); });
+      await sleep(400);
+      const m = await page.evaluate(() => {
+        const st = document.getElementById('pg-stamp').getBoundingClientRect();
+        return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, stamp: st.width > 0 && st.left >= 0 && st.right <= window.innerWidth + 0.5, bg: getComputedStyle(document.body).backgroundColor };
+      });
+      if (m.sw > m.iw) bad.push(`${w}${dark ? ' dark' : ''}: page ${m.sw}/${m.iw}`);
+      if (!m.stamp) bad.push(`${w}${dark ? ' dark' : ''}: stamp outside`);
+      if (w === 390 || w === 1440) await shot(page, `pathogen-${w}-${dark ? 'dark' : 'light'}`);
+      await page.click('#btn-setup');
+      await waitFor(page, () => !document.getElementById('setup').hidden);
+      await page.evaluate(() => { document.getElementById('pg-advanced').open = true; });
+      await sleep(200);
+      // (the drawer's content box: nothing of the outbreak choice or the disease block reaches past it)
+      const s = await page.evaluate(() => {
+        const d = document.getElementById('setup'), R = d.getBoundingClientRect(), cs = getComputedStyle(d), right = R.left + d.clientLeft + d.clientWidth - parseFloat(cs.paddingRight) + 0.5, out = [];
+        for (const el of d.querySelectorAll('#outbreak-group, #outbreak-group *, #pg-setup, #pg-setup *')) {
+          const r = el.getBoundingClientRect();
+          if (r.width && !el.closest('[hidden]') && r.right > right) out.push(el.id || el.className || el.tagName);
+        }
+        return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, out: out.slice(0, 3), pg: !document.getElementById('pg-setup').hidden };
+      });
+      if (s.sw > s.iw || s.out.length || !s.pg) bad.push(`${w}${dark ? ' dark' : ''}: setup page ${s.sw}/${s.iw}, past the drawer ${s.out.join(', ') || 'nothing'}, disease block ${s.pg}`);
+      if (w === 390 && !dark) await shot(page, 'pathogen-setup-390');
+      // On a phone the end card's title, each of the three pathogen titles at a three-digit day, stays clear of its ×
+      // (R-P round 4: "Still spreading. Day 730." ran under it at 320 px)
+      if (w < 700 && !dark) {
+        await page.keyboard.press('Escape');
+        await waitFor(page, () => document.getElementById('setup').hidden);
+        await page.evaluate(() => window.ZedDebug.runToEnd());
+        await waitFor(page, () => !document.getElementById('endcard').hidden, null, 30000);
+        await sleep(500);
+        const ec = await page.evaluate(() => {
+          const t = document.getElementById('ec-title'), x = document.getElementById('ec-close').getBoundingClientRect(), was = t.textContent, out = [];
+          for (const k of ['contained', 'big', 'night']) {
+            t.textContent = window.ZTerms.t('pathogen', 'ec.title.' + k, { day: 730 });
+            const rg = document.createRange();
+            rg.selectNodeContents(t);
+            if ([...rg.getClientRects()].some((r) => r.width > 0 && r.left < x.right && r.right > x.left && r.top < x.bottom && r.bottom > x.top)) out.push(t.textContent);
+          }
+          t.textContent = was;
+          return { shown: x.width > 0, out };
+        });
+        if (!ec.shown || ec.out.length) bad.push(`${w}: the end card's × ${ec.shown ? 'under ' + ec.out.join(' | ') : 'not shown'}`);
+        if (w === 320) await shot(page, 'pathogen-endcard-320');
+      }
+      // The leaderboard's Holding out tab, whose pathogen values are longer ("100% uninfected", in fog "… not reported as
+      // cases"), in the truth view and in fog: every value inside its row and no horizontal scroll (R-T round 5: the
+      // values ran past the board, and at 390 px the page scrolled sideways)
+      if (!(await page.evaluate(() => document.getElementById('setup').hidden))) {
+        await page.keyboard.press('Escape');
+        await waitFor(page, () => document.getElementById('setup').hidden);
+      }
+      const bd = await page.evaluate(async () => {
+        const D = window.ZedDebug, out = [], b = document.getElementById('board'), was = D.fog.on;
+        document.getElementById('board-tab-hold').click();
+        for (const f of [false, true]) {
+          D.setFog(f);
+          await new Promise((r) => setTimeout(r, 250));
+          const vals = [...b.querySelectorAll('#board-list .val')], row = (el) => el.closest('.board-row').getBoundingClientRect();
+          const past = vals.filter((el) => el.scrollWidth > el.clientWidth + 1 || [...el.getClientRects()].some((r) => r.right > row(el).right + 0.5)).map((el) => el.textContent);
+          out.push({ fog: f, rows: vals.length, past, sw: document.documentElement.scrollWidth, iw: window.innerWidth, first: vals[0] ? vals[0].textContent : '' });
+        }
+        D.setFog(was);
+        document.getElementById('board-tab-hit').click();
+        return out;
+      });
+      for (const x of bd) if (!x.rows || x.past.length || x.sw > x.iw) bad.push(`${w}${dark ? ' dark' : ''}: Holding out${x.fog ? ' in fog' : ''}: ${x.rows} rows, past the row ${x.past.slice(0, 2).join(' | ') || 'none'}, page ${x.sw}/${x.iw}`);
+      if (w === 390 && !dark) seen.push(`Holding out at 390: "${bd[0].first}" / "${bd[1].first}"`);
+      seen.push(`${w}${dark ? 'd' : ''} ${m.bg}`);
+      errs += page._log.errors.length;
+      if (page._log.errors.length) bad.push(`${w}: ${page._log.errors[0]}`);
+      await page.close();
+    }
+  }
+  check('[p11-layout] U11-11: a COVID-19-like run at 1,440, 1,024, 390 and 320 px, light and dark: no horizontal scroll, the stamp inside the window, and with the setup\'s disease block open (every setting shown) no horizontal scroll and nothing of it past the drawer; on a phone the end card\'s title clear of its ×; the leaderboard\'s Holding out values inside their rows, in the truth view and in fog, with no horizontal scroll',
+    bad.length === 0 && errs === 0, bad.slice(0, 4).join('; ') || seen.join(', '));
+}
+
+// The package-11 checks, after the package-10 checks and before the fog checks (or alone with --pathogen-only).
+async function p11Main(browser) {
+  const each = async (name, fn) => {
+    const ctx = await browser.createBrowserContext();
+    try { await attempt(name, () => fn(ctx)); } finally { await ctx.close(); }
+  };
+  await each('[p11-mode] U11-1 the mode switch and the default state', p11ModeChecks);
+  await each('[p11-setup] U11-2 the setup', p11SetupChecks);
+  await each('[p11-run] U11-3 a COVID-19-like run', p11RunChecks);
+  await each('[p11-fog] U11-4 fog on', p11FogChecks);
+  await each('[p11-class] U11-5 classification', p11ClassChecks);
+  await each('[p11-frame] U11-6 framing', p11FrameChecks);
+  await each('[p11-end] U11-7 the end card and replays', p11EndChecks);
+  await each('[p11-guide] U11-8 the guide', p11GuideChecks);
+  await each('[p11-codes] U11-9 P codes', p11CodeChecks);
+  await each('[p11-ex] U11-10 a COVID-19-like exercise', p11ExerciseChecks);
+  await each('[p11-layout] U11-11 layout', p11LayoutChecks);
 }
 
 (opt.futures ? futuresMain() : main()).catch((e) => { console.error('smoke: fatal', e); process.exit(1); });

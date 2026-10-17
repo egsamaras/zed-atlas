@@ -17,6 +17,9 @@
 // guide can show "Near limit" beside a passing row; null when the harness gave none, absent from older scores files.
 // Package 6 (fog of war): <!--@OFFICIAL--> (between the engine and the app) inlines src/official.js, the observer
 // (window.ZOfficial). It is not the engine: the scores stay fresh on src/sim.js and the ZDATA alone.
+// Package 11 (pathogen mode, SPEC §4.2): <!--@TERMS--> (after OFFICIAL, before EXERCISE) inlines src/terms.js, the page's
+// keyed per-mode strings (window.ZTerms). Like src/exercise.js the file is optional: without it the TERMS script holds a
+// comment, the page keeps its 7 inline scripts, and pathogen mode is not offered.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -27,9 +30,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const TITLE = '<title>Zed Atlas</title>';
-export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'EXERCISE', 'APP']);
-// Inline <script> elements in the output: ZDATA, REALISM, SIM, OFFICIAL, EXERCISE (package 10: src/exercise.js), APP.
-export const INLINE_SCRIPTS = 6;
+export const PLACEHOLDERS = Object.freeze(['STYLES', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'TERMS', 'EXERCISE', 'APP']);
+// Inline <script> elements in the output: ZDATA, REALISM, SIM, OFFICIAL, TERMS (package 11: src/terms.js), EXERCISE
+// (package 10: src/exercise.js), APP.
+export const INLINE_SCRIPTS = 7;
 
 // The realism scores the guide shows (SPEC §5.8): only scores, never reference dates.
 export const REALISM_FILE = 'tools/realism-v8.json';
@@ -209,14 +213,16 @@ export async function build({
 
   const data = zdata ?? (await loadZData(root, quiet));
   const read = (rel) => readFile(path.join(root, rel), 'utf8');
-  // Package 10: the exercise module (src/exercise.js, window.ZExercise) is the one optional source. Without it the
-  // EXERCISE script is left empty, so the page keeps its 6 inline scripts and hides the exercise entry.
+  // Package 10: the exercise module (src/exercise.js, window.ZExercise) is optional (package 11: so are the keyed strings,
+  // src/terms.js). Without it the EXERCISE script is left empty, so the page keeps its inline scripts (7 since package 11)
+  // and hides the exercise entry.
   const readOptional = (rel) => read(rel).catch((e) => { if (e && e.code === 'ENOENT') return null; throw e; });
-  const [template, css, simBytes, official, exercise, app] = await Promise.all([
+  const [template, css, simBytes, official, terms, exercise, app] = await Promise.all([
     read('src/index.html'),
     read('src/styles.css'),
     readFile(path.join(root, 'src', 'sim.js')),
     read('src/official.js'),
+    readOptional('src/terms.js'),
     readOptional('src/exercise.js'),
     read('src/app.js'),
   ]);
@@ -247,6 +253,9 @@ export async function build({
   if (!(template.indexOf('<!--@OFFICIAL-->') < template.indexOf('<!--@EXERCISE-->') && template.indexOf('<!--@EXERCISE-->') < template.indexOf('<!--@APP-->'))) {
     throw new Error('src/index.html: <!--@EXERCISE--> must come after <!--@OFFICIAL--> and before <!--@APP-->');
   }
+  if (!(template.indexOf('<!--@OFFICIAL-->') < template.indexOf('<!--@TERMS-->') && template.indexOf('<!--@TERMS-->') < template.indexOf('<!--@EXERCISE-->'))) {
+    throw new Error('src/index.html: <!--@TERMS--> must come after <!--@OFFICIAL--> and before <!--@EXERCISE-->');
+  }
   if (/<\/style/i.test(css)) throw new Error('src/styles.css must not contain "</style"');
 
   // ---- realism scores for the guide (SPEC §5.8) ---------------------------
@@ -257,9 +266,10 @@ export async function build({
   }
   if (!quiet) for (const w of realism.warnings) console.warn('build: warning: ' + w);
   if (!quiet && exercise === null) console.warn('build: warning: src/exercise.js is missing: the page is built without exercise mode (window.ZExercise is undefined)');
+  if (!quiet && terms === null) console.warn('build: warning: src/terms.js is missing: the page is built without pathogen mode (window.ZTerms is undefined)');
 
   // ---- assemble (single pass, so inserted code is never re-scanned) -----------
-  // Package 10 (plan section 7.2's size rule): the page's own code (src/exercise.js, src/app.js) and the stylesheet are inlined
+  // Package 10 (plan section 7.2's size rule): the page's own code (src/exercise.js, src/app.js; package 11: src/terms.js) and the stylesheet are inlined
   // without their comments and their lines' indentation (trimScript, trimCss: the same tokens and line breaks); the
   // engine (src/sim.js) and the observer (src/official.js) stay byte for byte as they are.
   const parts = {
@@ -268,17 +278,18 @@ export async function build({
     REALISM: '<script>window.ZREALISM=' + realismJson + ';</script>',
     SIM: '<script>' + escapeScript(sim) + '</script>',
     OFFICIAL: '<script>' + escapeScript(official) + '</script>',
+    TERMS: '<script>' + (terms === null ? '/* no src/terms.js at build time: no pathogen mode */' : escapeScript(trimScript(terms, 'src/terms.js'))) + '</script>',
     EXERCISE: '<script>' + (exercise === null ? '/* no src/exercise.js at build time: no exercise mode */' : escapeScript(trimScript(exercise, 'src/exercise.js'))) + '</script>',
     APP: '<script>' + escapeScript(trimScript(app, 'src/app.js')) + '</script>',
   };
   const fragment = template
     .trimStart()
-    .replace(/<!--@(STYLES|ZDATA|REALISM|SIM|OFFICIAL|EXERCISE|APP)-->/g, (_, name) => parts[name]);
+    .replace(/<!--@(STYLES|ZDATA|REALISM|SIM|OFFICIAL|TERMS|EXERCISE|APP)-->/g, (_, name) => parts[name]);
 
   if (/<!--@[A-Za-z0-9_]*-->/.test(fragment.replace(/<script>[\s\S]*?<\/script>/g, ''))) {
     throw new Error('placeholder left in output');
   }
-  // Exactly one `</script` per real script element: 2 CDN + ZDATA + REALISM + SIM + OFFICIAL + EXERCISE + APP.
+  // Exactly one `</script` per real script element: 2 CDN + ZDATA + REALISM + SIM + OFFICIAL + TERMS + EXERCISE + APP.
   const closes = (fragment.match(/<\/script/gi) || []).length;
   if (closes !== CDN_SCRIPTS.length + INLINE_SCRIPTS) {
     throw new Error(`expected ${CDN_SCRIPTS.length + INLINE_SCRIPTS} </script> tags in output, found ${closes}`);
@@ -300,6 +311,7 @@ export async function build({
     css: Buffer.byteLength(parts.STYLES),
     sim: Buffer.byteLength(parts.SIM),
     official: Buffer.byteLength(parts.OFFICIAL),
+    terms: Buffer.byteLength(parts.TERMS),
     exercise: Buffer.byteLength(parts.EXERCISE),
     app: Buffer.byteLength(parts.APP),
   };
@@ -313,7 +325,7 @@ export async function build({
   }
   return { outFile, previewFile, bytes, previewBytes, sizes,
     realism: realism.value ? { stale: realism.value.stale, rows: realism.value.rows.length } : null,
-    exercise: exercise !== null };
+    exercise: exercise !== null, terms: terms !== null };
 }
 
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

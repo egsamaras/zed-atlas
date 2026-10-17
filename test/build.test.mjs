@@ -44,9 +44,9 @@ test('real build: fragment, preview and contract', async (t) => {
   });
 
   await t.test('no stray </script inside inlined content', () => {
-    // 2 CDN scripts + ZDATA + REALISM + SIM + OFFICIAL + EXERCISE + APP, and not one more closing tag.
-    assert.equal(INLINE_SCRIPTS, 6);
-    assert.deepEqual([...PLACEHOLDERS], ['STYLES', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'EXERCISE', 'APP']);
+    // 2 CDN scripts + ZDATA + REALISM + SIM + OFFICIAL + TERMS + EXERCISE + APP, and not one more closing tag.
+    assert.equal(INLINE_SCRIPTS, 7);
+    assert.deepEqual([...PLACEHOLDERS], ['STYLES', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'TERMS', 'EXERCISE', 'APP']);
     assert.equal((html.match(/<\/script/gi) || []).length, CDN_SCRIPTS.length + INLINE_SCRIPTS);
     const bodies = inlineScripts(html);
     assert.equal(bodies.length, INLINE_SCRIPTS);
@@ -76,8 +76,16 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.equal(ctx.ZSim.VERSION, '5');   // package 9's engine ('4' before)
     assert.equal(ctx.ZDATA.version, 5);
     assert.ok(ctx.ZDATA.regions && Array.isArray(ctx.ZDATA.regions.rows) && ctx.ZDATA.regions.rows.length > 0, 'ZDATA.regions');
-    // Package 10: the exercise module (window.ZExercise), the fifth inline script, between the observer and the app.
+    // Package 11: the page's keyed per-mode strings (window.ZTerms), the fifth inline script, between the observer and
+    // the exercise module; it needs nothing before it.
     vm.runInContext(bodies[4], ctx);
+    assert.equal(typeof ctx.ZTerms, 'object');
+    assert.equal(ctx.ZTerms.VERSION, '1');
+    assert.equal(typeof ctx.ZTerms.t, 'function');
+    assert.equal(ctx.ZTerms.t('pathogen', 'stamp'), 'Illustrative scenario: not a forecast');
+    assert.equal(res.terms, true, 'build() reports the terms module as inlined');
+    // Package 10: the exercise module (window.ZExercise), the sixth inline script, between the terms and the app.
+    vm.runInContext(bodies[5], ctx);
     assert.equal(typeof ctx.ZExercise, 'object');
     assert.equal(ctx.ZExercise.VERSION, '1');
     assert.equal(typeof ctx.ZExercise.adapter, 'function');
@@ -241,17 +249,19 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.equal(res.bytes, bytes);
   });
 
-  await t.test('order: styles, skeleton, CDN scripts, ZDATA, REALISM, SIM, OFFICIAL, EXERCISE, APP', () => {
+  await t.test('order: styles, skeleton, CDN scripts, ZDATA, REALISM, SIM, OFFICIAL, TERMS, EXERCISE, APP', () => {
     const iStyle = html.indexOf('<style>');
     const iSkip = html.indexOf('class="skip-link"');
     const iLive = html.indexOf('id="live"');
     const iD3 = html.indexOf(CDN_SCRIPTS[0]);
     const iTopo = html.indexOf(CDN_SCRIPTS[1]);
-    const [iZ, iR, iS, iO, iE, iA] = [...html.matchAll(/<script>/g)].map((m) => m.index);
-    assert.ok(iStyle < iSkip && iSkip < iLive && iLive < iD3 && iD3 < iTopo && iTopo < iZ && iZ < iR && iR < iS && iS < iO && iO < iE && iE < iA);
+    const [iZ, iR, iS, iO, iT, iE, iA] = [...html.matchAll(/<script>/g)].map((m) => m.index);
+    assert.ok(iStyle < iSkip && iSkip < iLive && iLive < iD3 && iD3 < iTopo && iTopo < iZ && iZ < iR && iR < iS && iS < iO && iO < iT && iT < iE && iE < iA);
     assert.ok(html.slice(iZ, iZ + 30).startsWith('<script>window.ZDATA='));
     assert.ok(html.slice(iR, iR + 30).startsWith('<script>window.ZREALISM='));
-    assert.ok(html.slice(iO, iE).includes('ZOfficial'), 'the observer between the engine and the exercise module');
+    assert.ok(html.slice(iO, iT).includes('ZOfficial'), 'the observer between the engine and the terms');
+    // Package 11: the keyed per-mode strings (window.ZTerms) between the observer and the exercise module.
+    assert.ok(html.slice(iT, iE).includes('ZTerms') && !html.slice(iT, iE).includes('ZOfficial'), 'the terms between the observer and the exercise module');
     // Package 10: the exercise module (the fifth inline script, window.ZExercise) between the observer and the app.
     assert.ok(html.slice(iE, iA).includes('ZExercise'), 'the exercise module between the observer and the app');
   });
@@ -286,6 +296,8 @@ test('real build: fragment, preview and contract', async (t) => {
       'cp-route',
       // Package 10 (SPEC §5.3, §5.10): exercise mode's static nodes, filled by the page (U10-B).
       'setup-ex', 'ex-desk', 'ex-fac', 'ex-sheet', 'ex-status', 'ex-resume', 'ex-halt',
+      // Package 11 (SPEC §5.3, §5.11): the setup's "Outbreak" choice (U11-B).
+      'outbreak-group',
     ];
     for (const id of ids) {
       assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
@@ -305,6 +317,28 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.match(markup, /<div id="help" class="popover"[^>]*hidden>/);
     assert.match(markup, /<div id="cp-hidden-row" hidden><dt>In hiding<\/dt><dd id="cp-hidden"><\/dd><\/div>/);
     assert.match(markup, /<div id="cp-bars"><\/div><div id="cp-behaviour" hidden><\/div>/);
+  });
+
+  // U11-B (package 11, SPEC §5.3 and §5.11): the setup's "Outbreak" choice, exactly this markup (hidden: the page shows it
+  // when pathogen mode is offered), right before the strains (#preset-group) and after the "Start in" row; zombie
+  // outbreak chosen. Every other pathogen surface is made by the page at run time, so the markup gains nothing else.
+  await t.test('U11-B: the outbreak fieldset is exact and sits right before #preset-group', () => {
+    const markup = markupOnly(html);
+    const fs = '<fieldset id="outbreak-group" hidden><legend>Outbreak</legend><div class="mode-options">' +
+      '<label class="mode-opt"><input type="radio" name="outbreak" value="zombie" checked><span>Zombie outbreak</span></label>' +
+      '<label class="mode-opt"><input type="radio" name="outbreak" value="pathogen"><span>Disease outbreak (illustrative)</span></label></div></fieldset>';
+    assert.equal(markup.split(fs).length - 1, 1, 'the fieldset, exactly once');
+    assert.match(markup, /id="setup-region-row"[\s\S]*?<\/div>\s*<fieldset id="outbreak-group" hidden>[\s\S]*?<\/fieldset>\s*<fieldset id="preset-group">/);
+    assert.equal(markup.split('name="outbreak"').length - 1, 2);
+    for (const id of ['pg-stamp', 'pg-setup', 'ec-stamp', 'cp-hosp-row']) assert.ok(!markup.includes(`id="${id}"`), `#${id} is made at run time`);
+  });
+
+  // J29 (package 11): the guide shows no pathogen score, so the bundled scores (ZREALISM) carry no pathogen row.
+  await t.test('J29: the bundled ZREALISM slice holds no pathogen.* row', () => {
+    assert.deepEqual(ZREALISM_ROWS.filter((id) => /^pathogen/i.test(id)), []);
+    const m = html.match(/<script>window\.ZREALISM=([\s\S]*?);<\/script>/), Z = JSON.parse(m[1]);
+    if (Z) assert.equal(Z.rows.filter((r) => /^pathogen/i.test(String(r.id))).length, 0);
+    assert.ok(!/"id":"pathogen/.test(m[1]));
   });
 
   // U7-B (package 7, SPEC §5.3): the country panel's route box, exactly this markup, right after the origin line and
@@ -359,8 +393,9 @@ test('real build: fragment, preview and contract', async (t) => {
 // ---------------------------------------------------------------------------
 // 2. Escaping and failure modes, on a fixture root with hostile sources.
 // ---------------------------------------------------------------------------
-// `exercise: false` leaves src/exercise.js out of the fixture (package 10: the build then omits exercise mode).
-async function fixtureRoot(t, { template, sim, official, exercise, app } = {}) {
+// `exercise: false` leaves src/exercise.js out of the fixture (package 10: the build then omits exercise mode), and
+// `terms: false` src/terms.js (package 11: the build then omits pathogen mode).
+async function fixtureRoot(t, { template, sim, official, terms, exercise, app } = {}) {
   const dir = await tempDir('fx');
   t.after(() => rm(dir, { recursive: true, force: true }));
   await mkdir(path.join(dir, 'src'), { recursive: true });
@@ -369,6 +404,7 @@ async function fixtureRoot(t, { template, sim, official, exercise, app } = {}) {
   await writeFile(path.join(dir, 'src', 'index.html'), tpl);
   await writeFile(path.join(dir, 'src', 'sim.js'), sim ?? 'self.ZSim={VERSION:"1"};');
   await writeFile(path.join(dir, 'src', 'official.js'), official ?? 'self.ZOfficial={VERSION:"1"};');
+  if (terms !== false) await writeFile(path.join(dir, 'src', 'terms.js'), terms ?? 'self.ZTerms={VERSION:"1"};');
   if (exercise !== false) await writeFile(path.join(dir, 'src', 'exercise.js'), exercise ?? 'self.ZExercise={VERSION:"1"};');
   await writeFile(path.join(dir, 'src', 'app.js'), app ?? 'window.APP=1;');
   return dir;
@@ -389,6 +425,10 @@ const HOSTILE_EXERCISE = [
   "self.EX_S = '</script><script>self.PWNED=2</script>';",
   "self.EX_C = `<!--@EXERCISE--> <!--@APP--> <!-- </style>`;",
 ].join('\n');
+const HOSTILE_TERMS = [
+  "self.TERMS_S = '</script><script>self.PWNED=3</script>';",
+  "self.TERMS_C = `<!--@TERMS--> <!--@EXERCISE--> <!-- </style>`;",
+].join('\n');
 const HOSTILE_APP = [
   "window.APP_D = \"$& $' $` $$\";", // String.replace patterns must not be expanded
   "window.APP_S = '</SCRIPT >';",
@@ -396,7 +436,7 @@ const HOSTILE_APP = [
 ].join('\n');
 
 test('escaping: hostile script and data contents round-trip exactly', async (t) => {
-  const root = await fixtureRoot(t, { sim: HOSTILE_SIM, official: HOSTILE_OFFICIAL, exercise: HOSTILE_EXERCISE, app: HOSTILE_APP });
+  const root = await fixtureRoot(t, { sim: HOSTILE_SIM, official: HOSTILE_OFFICIAL, terms: HOSTILE_TERMS, exercise: HOSTILE_EXERCISE, app: HOSTILE_APP });
   const zdata = { countries: [{ name: '</script><script>x()</script>' }], note: '<!-- <script>', ls: 'a' + LS + 'b' };
   const outFile = path.join(root, 'dist', 'index.html');
   await build({ root, outFile, zdata, quiet: true });
@@ -421,6 +461,8 @@ test('escaping: hostile script and data contents round-trip exactly', async (t) 
   assert.equal(ctx.OFF_T, '<!--@SIM-->');
   assert.equal(ctx.EX_S, '</script><script>self.PWNED=2</script>');
   assert.equal(ctx.EX_C, '<!--@EXERCISE--> <!--@APP--> <!-- </style>');
+  assert.equal(ctx.TERMS_S, '</script><script>self.PWNED=3</script>');
+  assert.equal(ctx.TERMS_C, '<!--@TERMS--> <!--@EXERCISE--> <!-- </style>');
   assert.equal(ctx.APP_D, "$& $' $` $$");
   assert.equal(ctx.APP_S, '</SCRIPT >');
   assert.equal(ctx.APP_P, '<!--@APP--> <!--@ZDATA-->');
@@ -433,6 +475,9 @@ test('failure: a missing placeholder fails the build', async (t) => {
   // Package 10: the EXERCISE placeholder is required like the others (only the file src/exercise.js is optional).
   const noEx = await fixtureRoot(t, { template: (await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8')).replace('<!--@EXERCISE-->', '') });
   await assert.rejects(build({ root: noEx, zdata: {}, quiet: true }), /placeholder <!--@EXERCISE--> must appear exactly once \(found 0\)/);
+  // Package 11: so is the TERMS placeholder (only the file src/terms.js is optional).
+  const noT = await fixtureRoot(t, { template: (await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8')).replace('<!--@TERMS-->', '') });
+  await assert.rejects(build({ root: noT, zdata: {}, quiet: true }), /placeholder <!--@TERMS--> must appear exactly once \(found 0\)/);
 });
 
 test('failure: <!--@OFFICIAL--> outside SIM … APP fails the build', async (t) => {
@@ -455,8 +500,42 @@ test('failure: <!--@EXERCISE--> outside OFFICIAL … APP fails the build, naming
   await assert.rejects(build({ root: await fixtureRoot(t, { template: beforeOfficial }), zdata: {}, quiet: true }), order);
 });
 
-// Package 10: without src/exercise.js the page is still built, with its 6 inline scripts; the fifth is empty and defines
-// no window.ZExercise, so the page hides the exercise entry.
+// Package 11: the keyed strings are inlined after the observer and before the exercise module (window.ZTerms exists when
+// the exercise module and the app run); the build names that order when it fails.
+test('failure: <!--@TERMS--> outside OFFICIAL … EXERCISE fails the build, naming the order', async (t) => {
+  const base = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8');
+  const order = /src\/index\.html: <!--@TERMS--> must come after <!--@OFFICIAL--> and before <!--@EXERCISE-->/;
+  const afterEx = base.replace('<!--@TERMS-->\n', '').replace('<!--@EXERCISE-->', '<!--@EXERCISE-->\n<!--@TERMS-->');
+  assert.ok(afterEx.indexOf('<!--@EXERCISE-->') < afterEx.indexOf('<!--@TERMS-->') && afterEx.indexOf('<!--@TERMS-->') < afterEx.indexOf('<!--@APP-->'), 'the fixture puts TERMS after EXERCISE');
+  await assert.rejects(build({ root: await fixtureRoot(t, { template: afterEx }), zdata: {}, quiet: true }), order);
+  const beforeOfficial = base.replace('<!--@TERMS-->\n', '').replace('<!--@OFFICIAL-->', '<!--@TERMS-->\n<!--@OFFICIAL-->');
+  assert.ok(beforeOfficial.indexOf('<!--@TERMS-->') < beforeOfficial.indexOf('<!--@OFFICIAL-->'), 'the fixture puts TERMS before OFFICIAL');
+  await assert.rejects(build({ root: await fixtureRoot(t, { template: beforeOfficial }), zdata: {}, quiet: true }), order);
+});
+
+// Package 11: without src/terms.js the page is still built, with its 7 inline scripts; the fifth is a comment and defines
+// no window.ZTerms, so the page offers no pathogen mode (zombie mode is unchanged: it renders from its own literals).
+test('a missing src/terms.js builds the page without pathogen mode', async (t) => {
+  const root = await fixtureRoot(t, { terms: false });
+  const outFile = path.join(root, 'dist', 'index.html');
+  const res = await build({ root, outFile, zdata: {}, quiet: true });
+  assert.equal(res.terms, false);
+  const bodies = inlineScripts(await readFile(outFile, 'utf8'));
+  assert.equal(bodies.length, INLINE_SCRIPTS);
+  const ctx = vm.createContext({});
+  ctx.window = ctx; ctx.self = ctx;
+  for (const b of bodies) vm.runInContext(b, ctx);
+  assert.equal(ctx.ZTerms, undefined);
+  assert.equal(ctx.ZExercise.VERSION, '1');
+  assert.equal(ctx.APP, 1);
+  assert.doesNotMatch(bodies[4], /ZTerms/);
+  await writeFile(path.join(root, 'src', 'terms.js'), 'self.ZTerms={VERSION:"1"};');
+  assert.equal((await build({ root, outFile, zdata: {}, quiet: true })).terms, true);
+  assert.equal(inlineScripts(await readFile(outFile, 'utf8'))[4], 'self.ZTerms={VERSION:"1"};');
+});
+
+// Package 10: without src/exercise.js the page is still built, with its inline scripts (7 since package 11); the sixth is
+// empty and defines no window.ZExercise, so the page hides the exercise entry.
 test('a missing src/exercise.js builds the page without exercise mode', async (t) => {
   const root = await fixtureRoot(t, { exercise: false });
   const outFile = path.join(root, 'dist', 'index.html');
@@ -472,11 +551,11 @@ test('a missing src/exercise.js builds the page without exercise mode', async (t
   assert.equal(ctx.ZExercise, undefined);
   assert.equal(ctx.ZOfficial.VERSION, '1');
   assert.equal(ctx.APP, 1);
-  assert.doesNotMatch(bodies[4], /ZExercise/);
+  assert.doesNotMatch(bodies[5], /ZExercise/);
   // With the file present, the same fixture inlines it.
   await writeFile(path.join(root, 'src', 'exercise.js'), 'self.ZExercise={VERSION:"1"};');
   assert.equal((await build({ root, outFile, zdata: {}, quiet: true })).exercise, true);
-  assert.equal(inlineScripts(await readFile(outFile, 'utf8'))[4], 'self.ZExercise={VERSION:"1"};');
+  assert.equal(inlineScripts(await readFile(outFile, 'utf8'))[5], 'self.ZExercise={VERSION:"1"};');
 });
 
 test('failure: a duplicated placeholder fails the build', async (t) => {

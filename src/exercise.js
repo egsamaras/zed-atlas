@@ -10,25 +10,35 @@
  * logEntries); the after-action report (aar, aarText, aarHTML, aarChart, prompts, continuation) and comparison
  * (compare). The page (src/app.js, section 27) renders it and steps its live run through stepLive.
  *
- * The engine contract (plan section 3.2; SPEC §3.7 and §3.9). The adapter, and nothing else in ZExercise, touches only these:
- *   1. Static: ZSim.createSim, ZSim.encode, ZSim.VERSION, ZSim.PARAM_META; ZOfficial.observe, ZOfficial.CONSTANTS,
- *      ZOfficial.VERSION.
+ * The engine contract (plan section 3.2; SPEC §3.7 and §3.9; amended by package 11, docs/package-11-plan.md §6.7). The
+ * adapter, and nothing else in ZExercise, touches only these:
+ *   1. Static: ZSim.createSim, ZSim.encode, ZSim.VERSION, ZSim.PARAM_META; ZSim.PATHOGEN (PARAM_META, encode, decode,
+ *      VERSION); ZOfficial.observe, ZOfficial.CONSTANTS, ZOfficial.VERSION.
  *   2. Sim calls: step, clone, setOverride, setParams, seedOutbreak.
  *   3. The gated private sequence: _denying, _announce, _writeRow (then obs.sample).
  *   4. Sim reads: _knAct, _knAsOf, _knPub, state, history, hist, dayView, day, outcome, events, world, params,
- *      overrides; _annAt only inside adapter.truth.
+ *      overrides; _annAt only inside adapter.truth; pathogenView and pathogenSeries (the truth view and the report).
  *   5. Observer: sample, view, reports, world, lastDay, reveal, clone.
  * The status and flag codes the adapter compares with are its own copies of the frozen engine's and observer's
  * (OS_*, ST_*, F_DENYING below; test P10-7 checks them against ZSim.STATUS, ZSim.FLAG and ZOfficial.OSTATUS).
  *
+ * Engine modes (package 11, J22 and J28): adapter(ZSim, ZOfficial) is the zombie mode's, as in package 10;
+ * adapter(ZSim, ZOfficial, {mode: "pathogen"}) is pathogen mode's, with the same shape. A record names its mode and
+ * versions in its engine block (pathogen: sim "5/P1", ZSim.VERSION + "/P" + PATHOGEN.VERSION), which decode validates
+ * first; its scenario parameters and decision kinds are those of its mode (MODES, and a catalogue row's `mode`).
+ *
  * Strings: every exercise string is a key of STRINGS.en (between the @strings markers below), filled by t() with named
  * {placeholders}; plural keys end in .one, .other (Intl.PluralRules; a missing category falls back to .other). No value
  * says "zombie" or "region" (U4-7); the page's own fog texts that the visibility rule mirrors belong to the adapter.
+ * Pathogen mode's wording (D-U10) is STRINGS.pathogen.en: each of its keys is a key of STRINGS.en with the same
+ * placeholders, and t(key, params, locale, "pathogen") reads it first. No pathogen value says any word of BAN.pathogen.
  */
 (function (root, f) { const api = f(); if (typeof module === 'object' && module.exports) module.exports = api; else root.ZExercise = api; })(typeof self !== 'undefined' ? self : this, function () {
 'use strict';
 
 const VERSION = '1';
+// The pathogen mode's stamp (package 11, J26 and §6.4): on every pathogen brief, report and copied or saved text.
+const STAMP = 'Illustrative scenario: not a forecast';
 const USE = 'Zed Atlas is for training, tabletop exercises and public communication: practising decisions made on late, incomplete and sometimes withheld official figures, and showing why acting on imperfect information matters. It is not a forecasting tool. Its virus is fictional and its settings are illustrative; it does not predict any real outbreak and must not be used to plan, predict or justify real decisions or live responses.';
 const HEADER = 'ZED-EXERCISE 1';
 
@@ -170,6 +180,7 @@ const EN = {
   "unsupported.own": "Not available: the ministry's own count is off in this scenario.",
   "unsupported.cell": "Not available for this cell.",
   "unsupported.military": "Military response stays with the facilitator.",
+  "unsupported.mode": "Not available for this kind of outbreak.",
   "brief.title": "Briefing",
   "card.exercise": "The exercise",
   "card.cell": "Your cell and roles",
@@ -247,6 +258,8 @@ const EN = {
   "dec.public.help": "Announce the outbreak your ministry has confirmed. Going public starts the world's alert if none is set, and neighbours and partners may close against you.",
   "dec.public.noCases": "Your ministry has confirmed no cases.",
   "dec.public.announced": "Your government has already announced.",
+  "dec.lock": "Home stay-at-home order",
+  "dec.lock.help": "From the next day. Standing policy: your government orders people to stay at home, and lifts the order, by its own count. Order now: once your government has detected the outbreak, it orders people to stay at home, which also announces the outbreak and seals its borders, and its count never lifts the order. Bar orders: no order is declared, and one in force is lifted.",
   "dec.hm.surveillance": "National surveillance and testing",
   "dec.hm.cordons": "National cordons",
   "dec.hm.hospitals": "Hospitals and isolation",
@@ -273,6 +286,8 @@ const EN = {
   "dec.world.surveillance.help": "Raises or lowers detection everywhere, and so the reported figures.",
   "dec.world.cordons": "Internal cordons",
   "dec.world.cordons.help": "Seal infected districts once an outbreak is confirmed: fewer bitten people leave, but checkpoints isolate fewer of them.",
+  "dec.world.orders": "Stay-at-home policy",
+  "dec.world.orders.help": "When governments order people to stay at home: never, late, once their own count passes the threshold, or early. An order also announces the outbreak and seals the country's borders. In this simulation every government follows it. Never cancels the orders not yet declared and lifts those in force.",
   "dec.world.travelPolicy": "Recommended travel posture",
   "dec.world.travelPolicy.help": "In this simulation every government follows it. Lowering it cancels closures that are ordered but not yet in force.",
   "dec.int.emergency": "Declare an international emergency",
@@ -281,6 +296,8 @@ const EN = {
   "val.auto": "Standing policy",
   "val.closed": "Closed by order",
   "val.open": "Kept open by order",
+  "val.lockOn": "Order now",
+  "val.lockOff": "Bar orders",
   "val.req.air": "Ground flights",
   "val.req.border": "Seal borders",
   "field.air": "Airports",
@@ -498,6 +515,9 @@ const EN = {
   "rv.coverup.other": "{Country} denied for {n} days",
   "rv.silent": "Countries that never announced: {n}, with {v} victims",
   "rv.frozen": "Countries whose figures froze: {n}",
+  "rv.hospital.one": "In hospital at the peak: 1 person, on day {day}",
+  "rv.hospital.other": "In hospital at the peak: {count} people, on day {day}",
+  "rv.hospitalNone": "Nobody was in hospital by day {day}.",
   "rv.strain": "The strain: {strain}",
   "rv.origin": "It began in {country}.",
   "rv.trueMap": "Show the true map",
@@ -525,6 +545,7 @@ const EN = {
   "refuse.limits": "This record is larger than an exercise may be.",
   "refuse.controls": "This record contains control or direction-changing characters.",
   "refuse.engine": "This record was made with another version of Zed Atlas.",
+  "refuse.otherMode": "This record was made in the tool's other outbreak mode, so it cannot be opened in this exercise.",
   "refuse.world": "This record was made with other world data.",
   "refuse.effect": "This record has a decision whose effect does not match its kind.",
   "aar.title": "After-action report: {title}",
@@ -635,12 +656,22 @@ const EN = {
   "aar.next.text": "With your last orders kept, the run ended on day {day} ({outcome}).",
   "aar.next.home": "{Country} had {n} victims.",
   "aar.next.world": "The world had {n} victims.",
+  "aar.next.spreading": "still spreading",
+  "aar.next.contained": "contained",
+  "aar.next.over": "the epidemic is over",
   "aar.never": "never",
   "aar.day": "day {day}",
   "aar.dash": "—",
   "what.air": "airports",
   "what.border": "borders",
   "vocab.active": "In this mode the active cases are the infected at large and the bitten under watch.",
+  "word.active": "active cases",
+  "word.activeHelp": "the infected at large and the bitten under watch",
+  "word.victims": "victims",
+  "word.strain": "strain",
+  "word.patientZero": "patient zero",
+  "word.lockdown": "Martial law",
+  "word.imports": "imported cases enter as bitten people",
   "prompt.closure": "Your {what} closed on day {day}; the infection had arrived on day {a}, and your figures first showed it on day {r}. What did the closure cost, and what did it buy?",
   "prompt.closureUnseen": "Your {what} closed on day {day}; the infection had arrived on day {a}, and your figures never showed it. What did the closure cost, and what did it buy?",
   "prompt.closureBefore": "Your {what} closed on day {day}, before the infection reached your country. What did the closure cost, and what did it buy?",
@@ -667,8 +698,64 @@ const EN = {
   "news.aid": "Aid agencies prepare to send medical teams to {country}",
   "news.markets": "Markets fall as fears of a worldwide outbreak grow"
 };
+// Pathogen mode's wording (package 11, D-U10): the values that differ from STRINGS.en, each a key of it with the same
+// placeholders. "people infected" for victims, "disease" for strain, deaths for the dead; no word of BAN.pathogen.
+const PG_EN = {
+  "cell.international.help": "Plays a health body with world reach. It owns the world levers: surveillance, travel posture, internal cordons and stay-at-home policy.",
+  "planner.scenario": "{strain}, beginning in {country}, seed {seed}",
+  "planner.discloseStrain": "Tell the room the disease",
+  "card.strain": "The disease: {strain}. {blurb}",
+  "unsupported.military": "Public-health capacity stays with the facilitator.",
+  "dec.hm.help": "Recorded only: this simulation has no national lever for it. World surveillance, cordons and stay-at-home policy belong to an International cell or the facilitator.",
+  "dec.air.help": "From the next day. Grounding flights is public and acts at both ends. Standing policy does not reopen a closure your government's own rules already put in force.",
+  "dec.border.help": "From the next day. A sealed border cuts inbound crossings only, by land, fixed link and sea. Standing policy does not reopen a closure your government's own rules already put in force.",
+  "dec.world.surveillance.help": "Raises or lowers how quickly health authorities everywhere notice severe cases and confirm imported ones, and so the reported figures.",
+  "dec.world.cordons.help": "Seal infected districts once an outbreak is confirmed: fewer infected people leave and people mix less, but contact tracers reach fewer of the infected.",
+  "injk.import.help": "Infected travellers arrive in a country: imported cases enter as infected people, not yet ill. The room hears only unconfirmed reports.",
+  "inj.coverup.neutral": "Reports of an unreported outbreak in {country}; the government denies them",
+  "bf.dead": "Reported deaths",
+  "bf.worldDead": "Reported deaths worldwide",
+  "tn.victims": "People infected: {n}",
+  "tn.dead": "Deaths: {n}",
+  "rv.cases": "Cases: {rep} reported, {tru} people infected in truth",
+  "rv.dead": "Deaths: {rep} reported, {tru} true",
+  "rv.homeCases": "Cases: {rep} reported (as of day {day}), {tru} people infected in truth",
+  "rv.homeCasesNone": "Cases: no report yet, {tru} people infected in truth",
+  "rv.silent": "Countries that never announced: {n}, with {v} people infected",
+  "rv.gap": "{Country}: {rep} cases reported, {tru} people infected in truth",
+  "rv.strain": "The disease: {strain}",
+  "aar.scenario": "Scenario {code}: {strain}, beginning in {country}.",
+  "aar.col.victims": "People infected (true)",
+  "aar.col.worldVictims": "World people infected (true)",
+  "aar.chartWorld": "The world: reported cases and people infected in truth by week. The table above gives the same figures.",
+  "aar.series.worldVictims": "People infected (true)",
+  "aar.dec.seenWorld": "Seen: {rep} reported cases worldwide. True that day: {victims} people infected.",
+  "aar.dec.loo": "In this run, without this order, {country} would have had {v} people infected by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
+  "aar.dec.looWorld": "In this run, without this order, the world would have had {v} people infected by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
+  "aar.base.victims": "People infected in {country} by day {day}: {a} in the baseline, {b} in this exercise.",
+  "aar.base.world": "People infected worldwide by day {day}: {a} in the baseline, {b} in this exercise.",
+  "aar.cmp.endVictims": "People infected by the end: {n}",
+  "aar.next.home": "{Country} had {n} people infected.",
+  "aar.next.world": "The world had {n} people infected.",
+  "vocab.active": "Active cases are people infected now, ill or not.",
+  "word.activeHelp": "people infected now, ill or not",
+  "word.victims": "people infected",
+  "word.strain": "disease",
+  "word.patientZero": "first infections",
+  "word.lockdown": "Stay at home",
+  "word.imports": "imported cases enter as infected people",
+  "prompt.gap": "At the end, the official figures showed {rep} cases against {tru} people infected in truth. Which decisions depended on the gap?",
+  "news.video": "An unverified video from {country} shows crowded hospital wards"
+};
 // --- (@strings-end)
-const STRINGS = deepFreeze({en: EN});
+// STRINGS: the locales' tables (en), and per engine mode other than zombie its overrides by locale (pathogen.en).
+const STRINGS = deepFreeze({en: EN, pathogen: {en: PG_EN}});
+// The English table of each mode other than zombie: STRINGS.en with the mode's overrides.
+const MODE_EN = Object.freeze({pathogen: Object.freeze(Object.assign({}, EN, PG_EN))});
+// The words no string of a mode may say (P10-2's, and package 11's for every string a pathogen session can show), each
+// matched case-insensitively from a word start.
+const BAN = deepFreeze({zombie: ['zombie', 'region'], pathogen: ['zombie', 'region', 'bite', 'bitten', 'undead', 'attack', 'martial law',
+  'patient zero', 'strain', 'humans left', 'in hiding']});
 
 // --- catalogues (plan sections 3.6, 3.7, 3.9)
 const ROLES = deepFreeze({country: ['health', 'border', 'foreign'], international: ['emergencies', 'travel', 'relations']});
@@ -676,12 +763,16 @@ const ROLE_LABEL = deepFreeze({health: 'role.health', border: 'role.border', for
   travel: 'role.travel', relations: 'role.relations'});
 const ALL_ROLES = ['health', 'border', 'foreign', 'emergencies', 'travel', 'relations'];
 const ORDER_VALUES = [{value: 'auto', labelKey: 'val.auto'}, {value: 'closed', labelKey: 'val.closed'}, {value: 'open', labelKey: 'val.open'}];
+// The home's stay-at-home override (package 11, EF-17): setOverride(home, {lock}).
+const LOCK_VALUES = [{value: 'auto', labelKey: 'val.auto'}, {value: 'on', labelKey: 'val.lockOn'}, {value: 'off', labelKey: 'val.lockOff'}];
 // Each decision: kind, cells and roles, effect class (engine, recorded or request), target (home, another country or
-// none), values (world levers get theirs from PARAM_META through adapter.levers), free text or not, label and help keys.
-// A row: decRow(kind, cell, roles, effect, {target, values, text, param} as it has them, labelKey, helpKey).
+// none), values (world levers get theirs from PARAM_META through adapter.levers), free text or not, label and help keys;
+// a row that only one engine mode offers names it (mode: package 11's two engine kinds, J22, exist in pathogen mode only).
+// A row: decRow(kind, cell, roles, effect, {target, values, text, param, mode} as it has them, labelKey, helpKey).
 const decRow = (kind, cell, roles, effect, more, labelKey, helpKey) => Object.assign({kind, cell, roles, effect}, more, {labelKey, helpKey});
 const DECISIONS = deepFreeze([
   decRow('public', 'country', ['health'], 'engine', {target: 'home'}, 'dec.public', 'dec.public.help'),
+  decRow('lock', 'country', ['health'], 'engine', {target: 'home', values: LOCK_VALUES, mode: 'pathogen'}, 'dec.lock', 'dec.lock.help'),
   decRow('hm.surveillance', 'country', ['health'], 'recorded', {text: true}, 'dec.hm.surveillance', 'dec.hm.help'),
   decRow('hm.cordons', 'country', ['health'], 'recorded', {text: true}, 'dec.hm.cordons', 'dec.hm.help'),
   decRow('hm.hospitals', 'country', ['health'], 'recorded', {text: true}, 'dec.hm.hospitals', 'dec.recorded.help'),
@@ -697,6 +788,7 @@ const DECISIONS = deepFreeze([
   decRow('fa.consular', 'country', ['foreign'], 'recorded', {text: true}, 'dec.fa.consular', 'dec.recorded.help'),
   decRow('world.surveillance', 'international', ['emergencies'], 'engine', {param: 'surveillance'}, 'dec.world.surveillance', 'dec.world.surveillance.help'),
   decRow('world.cordons', 'international', ['emergencies'], 'engine', {param: 'cordons'}, 'dec.world.cordons', 'dec.world.cordons.help'),
+  decRow('world.orders', 'international', ['emergencies'], 'engine', {param: 'orders', mode: 'pathogen'}, 'dec.world.orders', 'dec.world.orders.help'),
   decRow('int.emergency', 'international', ['emergencies'], 'recorded', {text: true}, 'dec.int.emergency', 'dec.int.emergency.help'),
   decRow('world.travelPolicy', 'international', ['travel'], 'engine', {param: 'travelPolicy'}, 'dec.world.travelPolicy', 'dec.world.travelPolicy.help'),
   decRow('int.statement', 'international', ['relations'], 'recorded', {text: true}, 'dec.int.statement', 'dec.recorded.help'),
@@ -751,13 +843,22 @@ const PHASE_LABEL = deepFreeze({plan: 'phase.plan', brief: 'phase.brief', decide
 const END_WHY = ['planned', 'outcome', 'facilitator'];
 const WHY_LABEL = deepFreeze({planned: 'aar.why.planned', outcome: 'aar.why.outcome', facilitator: 'aar.why.facilitator'});
 const OUT_WHY = deepFreeze({ended: 'why.ended', announced: 'why.announced', noCases: 'why.noCases', home: 'why.home', empty: 'why.empty', cell: 'why.cell'});
+// A pathogen run's end in "What happened next" (package 11, plan §3.11 and §6.3; R-X's M1): adapter.now's word, worded
+// as the engine's own outcome text (Still spreading · Contained · The epidemic is over), never by the engine's type.
+const NEXT_WORD = deepFreeze({spreading: 'aar.next.spreading', contained: 'aar.next.contained', over: 'aar.next.over'});
 const TRUTH_FLAGS = ['true', 'false', 'unknown'];
 const TRUTH_LABEL = deepFreeze({true: 'truth.true', false: 'truth.false', unknown: 'truth.unknown'});
 const REFUSAL_KEY = deepFreeze({header: 'refuse.header', check: 'refuse.check', json: 'refuse.json', canonical: 'refuse.canonical',
   schema: 'refuse.schema', limits: 'refuse.limits', controls: 'refuse.controls', engine: 'refuse.engine', world: 'refuse.world', effect: 'refuse.effect'});
-// The engine modes the record format knows, each with its scenario parameters in canonical order (PARAM_META's).
+// The engine modes the record format knows, each with its scenario parameters in canonical order (PARAM_META's; pathogen
+// mode's PATHOGEN.PARAM_META's, package 11 J28) and its response levers.
 const MODES = deepFreeze({zombie: {params: ['beta0', 'incubDays', 'toughness', 'halfLife', 'coldTol', 'stealth', 'mobility', 'lethality',
-  'reanim', 'surveillance', 'military', 'travelPolicy', 'cordons', 'startMonth'], response: ['surveillance', 'military', 'travelPolicy', 'cordons']}});
+  'reanim', 'surveillance', 'military', 'travelPolicy', 'cordons', 'startMonth'], response: ['surveillance', 'military', 'travelPolicy', 'cordons']},
+pathogen: {params: ['R0', 'incubation', 'generation', 'presym', 'subclinical', 'ifr', 'ihr', 'onsetDeath', 'atRisk', 'surveillance', 'military',
+  'travelPolicy', 'cordons', 'orders', 'startMonth'], response: ['surveillance', 'military', 'travelPolicy', 'cordons', 'orders']}});
+// The form of a mode's engine.sim version: zombie ZSim.VERSION ("5"); pathogen ZSim.VERSION + "/P" + PATHOGEN.VERSION
+// ("5/P1"). A version of another form is one this build cannot have written for that mode.
+function simFormOk(mode, sim) { return mode === 'pathogen' ? /^[0-9A-Za-z.]+\/P[0-9A-Za-z.]+$/.test(sim) : !/\//.test(sim); }
 const LIMITS = deepFreeze({bytes: 524288, entries: 600, turns: 52, weeks: 52, long: 800, text: 400, name: 60, title: 120, maxTurnWeeks: 4,
   lineWidth: 64, leadMin: 7, leadMax: 28, leadDefault: 14, seedCountMax: 1000, importMax: 1000, rehearseDays: 400, findSeeds: 40, findKeep: 5,
   key: 32});
@@ -789,21 +890,31 @@ function pseudo(table) {
   return Object.freeze(out);
 }
 let PSEUDO = null;
-function tableOf(locale) {
-  if (locale === 'pseudo') { if (!PSEUDO) PSEUDO = pseudo(EN); return PSEUDO; }
-  return (typeof locale === 'string' && Object.prototype.hasOwnProperty.call(STRINGS, locale)) ? STRINGS[locale] : EN;
+const PSEUDO_MODE = Object.create(null);
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+// The table of a locale (a key of STRINGS that names no engine mode) and an engine mode (zombie: STRINGS.en; another
+// mode: its English table, MODE_EN; the pseudo locale of either).
+function tableOf(locale, mode) {
+  const m = typeof mode === 'string' && mode !== 'zombie' && hasOwn(MODE_EN, mode) ? mode : null;
+  if (locale === 'pseudo') {
+    if (!m) { if (!PSEUDO) PSEUDO = pseudo(EN); return PSEUDO; }
+    if (!PSEUDO_MODE[m]) PSEUDO_MODE[m] = pseudo(MODE_EN[m]);
+    return PSEUDO_MODE[m];
+  }
+  if (m) return MODE_EN[m];
+  return (typeof locale === 'string' && hasOwn(STRINGS, locale) && !hasOwn(MODES, locale)) ? STRINGS[locale] : EN;
 }
 const PH = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
-// t(key, params, locale): the template of key (or, with a numeric params.n, of key.{plural category}, falling back to
-// key.other), its {placeholders} filled from params;
-function t(key, params, locale) {
-  const tbl = tableOf(locale);
-  let s = Object.prototype.hasOwnProperty.call(tbl, key) ? tbl[key] : undefined;
+// t(key, params, locale[, mode]): the template of key (or, with a numeric params.n, of key.{plural category}, falling
+// back to key.other) in the locale's table of the engine mode (zombie by default), its {placeholders} filled from params;
+function t(key, params, locale, mode) {
+  const tbl = tableOf(locale, mode), base = tableOf('en', mode);
+  let s = hasOwn(tbl, key) ? tbl[key] : undefined;
   if (s === undefined && params && typeof params.n === 'number') {
     const k1 = key + '.' + pluralCategory(locale, params.n);
-    s = Object.prototype.hasOwnProperty.call(tbl, k1) ? tbl[k1] : tbl[key + '.other'];
+    s = hasOwn(tbl, k1) ? tbl[k1] : tbl[key + '.other'];
   }
-  if (s === undefined && tbl !== EN) return t(key, params, 'en');
+  if (s === undefined && tbl !== base) return t(key, params, 'en', mode);
   if (s === undefined) return key;
   return params ? s.replace(PH, (m, k) => (params[k] === undefined || params[k] === null ? m : String(params[k]))) : s;
 }
@@ -811,7 +922,7 @@ function t(key, params, locale) {
 // --- formatters (the page passes its own: plan section 3.18)
 function sepInt(x) { const r = Math.round(+x || 0), s = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return (r < 0 ? '-' : '') + s; }
 const FMT0 = {
-  locale: 'en',
+  locale: 'en', mode: 'zombie',
   name: (k) => String(k), nameStart: (k) => String(k), bare: (k) => String(k), count: (x) => sepInt(x), address: (r) => String(r),
   strain: () => '', strainBlurb: () => '', ostatus: (c) => String(c), status: (c) => String(c), param: (k, v) => String(v)
 };
@@ -953,9 +1064,10 @@ function copyOf(v, type, mode) {
   return o;
 }
 function modeOf(rec) { return rec && rec.engine && typeof rec.engine.mode === 'string' ? rec.engine.mode : 'zombie'; }
-// canonical(obj[, type]): a record (or, with a type name of the schema, any part of one);
-function canonical(obj, type) {
-  if (type) return canon(obj, type, 'zombie');
+// canonical(obj[, type[, mode]]): a record (or, with a type name of the schema, any part of one, of the engine mode given,
+// zombie by default);
+function canonical(obj, type, mode) {
+  if (type) return canon(obj, type, typeof mode === 'string' && MODES[mode] ? mode : 'zombie');
   if (obj && typeof obj === 'object' && obj.engine && obj.plan && obj.session) return canon(obj, 'record', modeOf(obj));
   return generic(obj);
 }
@@ -1000,6 +1112,7 @@ function decValueOk(d, value, mode) {
 function decisionOk(x, cell, mode, committed) {
   const d = DEC_BY[x.kind];
   if (!d) bad('unknown decision ' + x.kind);
+  if (d.mode && d.mode !== mode) bad('decision not of this engine mode ' + x.kind);
   oneOf(x.role, ROLES[cell.kind], 'role');
   if (!(d.cell === 'both' || d.cell === cell.kind) || d.roles.indexOf(x.role) < 0) bad('decision not for this role');
   decValueOk(d, x.value, mode);
@@ -1181,10 +1294,23 @@ function actOk(a, plan, mode, byInj, issued, seqs, answered) {
   const eff = a.kind === 'agree' && r.kind === 'req.close' ? 'engine' : 'recorded';
   if (a.effect !== eff) refuse('effect', 'answer effect');
 }
+// The engine block first (package 11, J28 (1)): a mode this build does not know, another exercise version, a sim version
+// of another form than its mode's, or (with an adapter) another mode or version than the adapter's is refused as
+// "engine" before any key of the record is checked against its mode. Fields of the wrong type are left to the schema.
+function engineHead(e, ctx) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return;
+  if (typeof e.mode === 'string' && !hasOwn(MODES, e.mode)) refuse('engine', 'mode');
+  if (typeof e.exercise === 'string' && e.exercise !== VERSION) refuse('engine', 'version');
+  const mode = typeof e.mode === 'string' ? e.mode : 'zombie';
+  if (typeof e.sim === 'string' && !simFormOk(mode, e.sim)) refuse('engine', 'version');
+  const A = ctx && ctx.adapter;
+  if (A && ((typeof e.mode === 'string' && e.mode !== A.mode) || (typeof e.sim === 'string' && e.sim !== A.versions.sim) ||
+    (typeof e.official === 'string' && e.official !== A.versions.official))) refuse('engine', 'version');
+}
 // The engine and world checks (plan section 3.10: "engine" and "world"), with an adapter and its world.
 function engineOk(rec, ctx) {
   const e = rec.engine;
-  if (!MODES[e.mode] || e.exercise !== VERSION) refuse('engine', 'version');
+  if (!hasOwn(MODES, e.mode) || e.exercise !== VERSION || !simFormOk(e.mode, e.sim)) refuse('engine', 'version');
   if (!ctx || !ctx.adapter) return;
   const A = ctx.adapter;
   if (e.mode !== A.mode || e.sim !== A.versions.sim || e.official !== A.versions.official) refuse('engine', 'version');
@@ -1222,7 +1348,11 @@ function toError(e) {
   if (e instanceof Refusal) return {code: e.code, key: REFUSAL_KEY[e.code], detail: e.detail};
   return {code: 'schema', key: REFUSAL_KEY.schema, detail: String(e && e.message || e)};
 }
-function textOf(json, check) { return HEADER + '\n' + USE + '\n' + wrapLines(json).join('\n') + '\nCHECK ' + check + '\n'; }
+// A pathogen record's text carries the stamp after the statement (package 11, §6.4); decode reads only the JSON between
+// the header and the CHECK line, so the stamp's line is outside the record.
+function textOf(json, check, mode) {
+  return HEADER + '\n' + USE + '\n' + (mode === 'pathogen' ? STAMP + '\n' : '') + wrapLines(json).join('\n') + '\nCHECK ' + check + '\n';
+}
 // The ids of the scheduled injects issued in these turns.
 function issuedOf(turns) { const o = new Set(); for (const tn of turns) for (const a of tn.acts) if (a.t === 'inject' && a.id) o.add(a.id); return o; }
 // The entries a record holds (plan section 3.10's limit of 600): scheduled injects, acts, withdrawn acts, staged items,
@@ -1234,7 +1364,7 @@ function entriesOf(rec) {
   return n;
 }
 // The UTF-8 size of a record's text as encode writes it (decode's measure), without validating the record.
-function textBytes(rec) { return utf8Length(textOf(canon(rec, 'record', modeOf(rec)), '00000000')); }
+function textBytes(rec) { const mode = modeOf(rec); return utf8Length(textOf(canon(rec, 'record', mode), '00000000', mode)); }
 // A record's projected size, {entries, bytes}, counted as if its plan ran to the end: every scheduled inject issued, one
 // decision committed for each week left (the current week counts until it has a decision staged or committed), every
 // staged decision committed (a staged request also answered), every request waiting answered (a share request by a rule
@@ -1271,7 +1401,7 @@ function encode(rec, cad) {
   try {
     const json = canon(rec, 'record', mode);
     recordOk(copyOf(rec, 'record', mode), cad || 7);
-    text = textOf(json, fnv1a32(canon(withoutMeta(rec), 'record', mode)));
+    text = textOf(json, fnv1a32(canon(withoutMeta(rec), 'record', mode)), mode);
     if (utf8Length(text) > LIMITS.bytes) refuse('limits', 'size');
   } catch (e) {
     const er = toError(e), err = new Error('ZExercise.encode: ' + er.code + (er.detail ? ' (' + er.detail + ')' : ''));
@@ -1300,7 +1430,7 @@ function decode(text, ctx) {
     let obj;
     try { obj = JSON.parse(json); } catch (e) { refuse('json'); }
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) bad('record expected');
-    if (obj.engine && typeof obj.engine === 'object' && typeof obj.engine.mode === 'string' && !MODES[obj.engine.mode]) refuse('engine', 'mode');
+    engineHead(obj.engine, ctx);
     const mode = modeOf(obj);
     if (canon(obj, 'record', mode) !== json) refuse('canonical');
     if (fnv1a32(canon(withoutMeta(obj), 'record', mode)) !== sum) refuse('check');
@@ -1333,6 +1463,8 @@ function newPlan(input, ctx) {
     const st = input.start || {}, rule = st.rule === 'chosen' ? 'chosen' : 'auto';
     const start = {day: st.day, rule};
     if (rule === 'auto' && kind === 'country') start.lead = st.lead == null ? LIMITS.leadDefault : st.lead;
+    // the engine mode is the adapter's (package 11), zombie without one
+    const mode = ctx && ctx.adapter ? ctx.adapter.mode : 'zombie';
     const scenario = ctx && ctx.adapter ? ctx.adapter.scenario(ctx.world, input.scenario || {}) : copyOf(input.scenario || {}, 'scenario', 'zombie');
     const injects = (input.injects || []).map((x, j) => {
       const o = {id: x.id != null ? String(x.id) : 'i' + (j + 1), week: x.week, kind: x.kind};
@@ -1347,12 +1479,12 @@ function newPlan(input, ctx) {
       objectives: multiLine(input.objectives), scenario, cell, start, weeks: input.weeks == null ? 8 : input.weeks,
       disclose: {strain: input.disclose ? input.disclose.strain === true : false, origin: input.disclose ? input.disclose.origin === true : false},
       injects};
-    canon(plan, 'plan', 'zombie');
-    planOk(plan, 'zombie');
+    canon(plan, 'plan', mode);
+    planOk(plan, mode);
     if (ctx && ctx.adapter && ctx.world) { const wrong = ctx.adapter.keysOk(ctx.world, {plan, session: {turns: [], staged: []}}); if (wrong) bad(wrong); }
     // the plan's record, run to its end, must fit the record's limits (so Copy plan and every save can encode it)
     const A = ctx && ctx.adapter, v = (s) => (s != null ? String(s) : '00000000');
-    const probe = {engine: {mode: 'zombie', sim: v(A && A.versions.sim), official: v(A && A.versions.official), exercise: VERSION, world: '00000000'},
+    const probe = {engine: {mode, sim: v(A && A.versions.sim), official: v(A && A.versions.official), exercise: VERSION, world: '00000000'},
       plan, session: {phase: 'plan', turns: [], staged: [], queue: [], notes: []}};
     if (!roomOk(probe, ROOM.act)) refuse('limits', 'size');
     return {plan};
@@ -1397,6 +1529,17 @@ const ZOMBIE_TEXT = Object.freeze({
   firstCases: (address) => `${address}: first cases reported`,
   flight: (name) => `${name} confirms its first cases as zombies walk off a plane`,
   flightFrom: (name, from) => `${name} confirms its first cases as zombies walk off a flight from ${from}`,
+  abroad: 'abroad',
+  confirms: (name) => `${name} confirms its first cases`
+});
+// Pathogen mode (package 11, §6.6): the same deny-lists (ZOMBIE_FOG; `lifted` is listed nowhere, so it is visible), and
+// the page's pathogen texts: the official milestone "Reported active cases pass {label}" (§6.3). Nobody flies ill (§3.8),
+// so no zombieFlight dispatch or flight-caused detection occurs; their texts are the plain confirmation.
+const PATHOGEN_TEXT = Object.freeze({
+  milestone: (label) => `Reported active cases pass ${label}`,
+  firstCases: (address) => `${address}: first cases reported`,
+  flight: (name) => `${name} confirms its first cases`,
+  flightFrom: (name) => `${name} confirms its first cases`,
   abroad: 'abroad',
   confirms: (name) => `${name} confirms its first cases`
 });
@@ -1479,7 +1622,10 @@ function visibleEvents(events, view, day) {
 const OS_NONE = 0, OS_NODATA = 3, OS_FALLEN = 4, OS_UNINHABITED = 6;
 const ST_CLEAN = 0, ST_HIDDEN = 1, ST_DETECTED = 2, ST_CLEARED = 6;
 const F_DENYING = 16;
-const CODES = deepFreeze({OSTATUS: {NONE: 0, OUTBREAK: 1, LOCKDOWN: 2, NODATA: 3, FALLEN: 4, CLEARED: 5, UNINHABITED: 6},
+// Own copy of ZSim.PATHOGEN.CONSTANTS.CONTAINED_FRAC (package 11; P11-X4 checks it): a pathogen run the engine ends
+// "contained" is contained with at most this share of W0 ever infected, and otherwise the epidemic is over.
+const PG_CONTAINED_FRAC = 0.01;
+const CODES =deepFreeze({OSTATUS: {NONE: 0, OUTBREAK: 1, LOCKDOWN: 2, NODATA: 3, FALLEN: 4, CLEARED: 5, UNINHABITED: 6},
   STATUS: {CLEAN: 0, HIDDEN: 1, DETECTED: 2, LOCKDOWN: 3, COLLAPSED: 4, FALLEN: 5, CLEARED: 6, UNINHABITED: 7}, DENYING: 16});
 // The world arrays the fingerprint covers (SPEC §3.9), after n, the keys in order, round(W0), nR and the airports' count.
 const WORLD_ARRAYS = ['pop0', 'airFrom', 'airTo', 'airPerDay', 'landFrom', 'landTo', 'seaFrom', 'seaTo', 'rPop0'];
@@ -1494,11 +1640,22 @@ function sig2(x) {
 }
 function trimZeros(s) { return s.indexOf('.') >= 0 ? s.replace(/0+$/, '').replace(/\.$/, '') : s; }
 
-function adapter(ZSim, ZOfficial) {
+// adapter(ZSim, ZOfficial[, {mode}]): the zombie mode's adapter, or with mode "pathogen" pathogen mode's (package 11, J22):
+// the same shape, its parameters PATHOGEN.PARAM_META's, its codes PATHOGEN.encode's, its runs createSim with
+// model "pathogen", its levers the response group's (military excluded) with Stay-at-home policy, its decisions also the
+// home's stay-at-home order (lock), its words STRINGS.pathogen's (terms). A zombie adapter never passes `model`.
+function adapter(ZSim, ZOfficial, opts) {
   if (!ZSim || typeof ZSim.createSim !== 'function' || !ZOfficial || typeof ZOfficial.observe !== 'function')
     throw new Error('ZExercise.adapter: ZSim and ZOfficial are required');
-  const PM = ZSim.PARAM_META, keys = PM.map((m) => m.key), mode = 'zombie';
-  if (keys.join(',') !== MODES.zombie.params.join(',')) throw new Error('ZExercise.adapter: the engine\'s parameters differ from the record format\'s');
+  const mode = opts && opts.mode != null ? opts.mode : 'zombie', pg = mode === 'pathogen';
+  if (mode !== 'zombie' && !pg) throw new Error('ZExercise.adapter: unknown engine mode ' + mode);
+  const PG = pg ? ZSim.PATHOGEN : null;
+  if (pg && (!PG || typeof PG.encode !== 'function')) throw new Error('ZExercise.adapter: this engine has no pathogen mode');
+  const PM = pg ? PG.PARAM_META : ZSim.PARAM_META, keys = PM.map((m) => m.key);
+  if (keys.join(',') !== MODES[mode].params.join(',')) throw new Error('ZExercise.adapter: the engine\'s parameters differ from the record format\'s');
+  // the mode's scenario code (ZSim.encode, or PATHOGEN.encode, which refuses an infeasible disease)
+  const encodeOf = (scn, world) => (pg ? PG.encode(scn, world) : ZSim.encode(scn, world));
+  const tm = (key) => t(key, null, 'en', mode);
   const META = Object.create(null);
   PM.forEach((m) => { META[m.key] = m; });
   const CAD = ZOfficial.CONSTANTS.CADENCE;
@@ -1537,13 +1694,20 @@ function adapter(ZSim, ZOfficial) {
 
   const A = {
     mode,
-    versions: Object.freeze({sim: ZSim.VERSION, official: ZOfficial.VERSION}),
+    versions: Object.freeze({sim: pg ? ZSim.VERSION + '/P' + PG.VERSION : ZSim.VERSION, official: ZOfficial.VERSION}),
     cadence: CAD,
     paramKeys: Object.freeze(keys.slice()),
     responseKeys: Object.freeze(PM.filter((m) => m.group === 'response').map((m) => m.key)),
     codes: CODES,
-    fog: Object.freeze({rules: ZOMBIE_FOG, texts: ZOMBIE_TEXT}),
+    fog: Object.freeze({rules: ZOMBIE_FOG, texts: pg ? PATHOGEN_TEXT : ZOMBIE_TEXT}),
     vocab: Object.freeze({activeKey: 'vocab.active'}),
+    // The mode's words (package 11, D-U10), from STRINGS keyed by mode: the stamp (pathogen only), the words the desk and
+    // the page use for active cases, victims, the strain, patient zero, the lockdown status and imports, the banned words,
+    // and t() in this mode.
+    terms: Object.freeze({mode, stamp: pg ? STAMP : null, ban: BAN[mode],
+      words: Object.freeze({active: tm('word.active'), activeHelp: tm('word.activeHelp'), victims: tm('word.victims'), strain: tm('word.strain'),
+        patientZero: tm('word.patientZero'), lockdown: tm('word.lockdown'), imports: tm('word.imports')}),
+      t: (key, params, locale) => t(key, params, locale, mode)}),
 
     // The world fingerprint (8 hex), cached per world.
     worldId(world) {
@@ -1576,8 +1740,15 @@ function adapter(ZSim, ZOfficial) {
       const seed = input.seed == null ? 1 : (+input.seed) >>> 0;
       const region = startRegion(world, i, input.region);
       const seedCount = input.seedCount == null ? 5 : Math.max(1, Math.min(LIMITS.seedCountMax, Math.round(+input.seedCount) || 5));
-      const code = ZSim.encode({patientZero: pz, params, seed, region: splitOf(world, i) ? region : undefined}, world);
+      const code = encodeOf({patientZero: pz, params, seed, region: splitOf(world, i) ? region : undefined}, world);
       return {pz, region, seed, seedCount, params, code};
+    },
+    // The code a record's scenario must carry (the replay's check, package 11 J28 (3)), or null when it has none.
+    codeOf(world, s) {
+      try {
+        const i = mustIdx(world, s.pz);
+        return encodeOf({patientZero: s.pz, params: s.params, seed: s.seed, region: splitOf(world, i) ? s.region : undefined}, world);
+      } catch (e) { return null; }
     },
 
     // A record's (or {plan, session}'s) countries exist and are inhabited, its scenario code and region match, its lever
@@ -1592,7 +1763,7 @@ function adapter(ZSim, ZOfficial) {
       if (s.region !== startRegion(world, i, s.region) || (!splitOf(world, i) && s.region !== 0)) return 'region';
       for (const k of keys) if (!onStep(k, s.params[k])) return 'parameter ' + k;
       let code;
-      try { code = ZSim.encode({patientZero: s.pz, params: s.params, seed: s.seed, region: splitOf(world, i) ? s.region : undefined}, world); } catch (e) { return 'scenario'; }
+      try { code = encodeOf({patientZero: s.pz, params: s.params, seed: s.seed, region: splitOf(world, i) ? s.region : undefined}, world); } catch (e) { return 'scenario'; }
       if (code !== s.code) return 'scenario code';
       if (plan.cell.home !== undefined && noCountry(plan.cell.home)) return 'home';
       const lever = (kind, v) => { const d = DEC_BY[kind]; return d && d.param && !onStep(d.param, v); };
@@ -1616,7 +1787,7 @@ function adapter(ZSim, ZOfficial) {
     // The decisions of a role (plan section 3.6): [{kind, labelKey, helpKey, effect, target, text, param?, values}]; world levers'
     // values and labels come from PARAM_META, and military is never a team lever.
     levers(cellKind, role) {
-      return DECISIONS.filter((d) => (d.cell === 'both' || d.cell === cellKind) && d.roles.indexOf(role) >= 0).map((d) => {
+      return DECISIONS.filter((d) => (d.cell === 'both' || d.cell === cellKind) && d.roles.indexOf(role) >= 0 && (!d.mode || d.mode === mode)).map((d) => {
         const o = {kind: d.kind, labelKey: d.labelKey, helpKey: d.helpKey, effect: d.effect, target: d.target || null, text: !!d.text};
         if (d.values) o.values = d.values.map((x) => ({value: x.value, labelKey: x.labelKey}));
         if (d.param) { const m = META[d.param]; o.param = d.param; o.values = m.steps.map((v) => ({value: v, label: leverLabel(m, v)})); }
@@ -1630,6 +1801,7 @@ function adapter(ZSim, ZOfficial) {
       const cellKind = ctx.cell && ctx.cell.kind ? ctx.cell.kind : ctx.cell, p = ctx.params || ctx.hooks || {};
       if (kind === 'military') return notOk('unsupported.military');
       const d = DEC_BY[kind], inj = INJ_BY[kind];
+      if (d && d.mode && d.mode !== mode) return notOk('unsupported.mode');
       if (d && cellKind && !(d.cell === 'both' || d.cell === cellKind)) return notOk('unsupported.cell');
       if (inj && inj.cell && cellKind && inj.cell !== cellKind) return notOk('unsupported.cell');
       if ((kind === 'public' || kind === 'coverup') && p.denial === false) return notOk('unsupported.denial');
@@ -1641,7 +1813,7 @@ function adapter(ZSim, ZOfficial) {
     // the observer. opts: {hooks: {responses, denial, ownFigures} (rehearsal only), observe: false}.
     start(world, scenario, opts) {
       opts = opts || {};
-      const i = mustIdx(world, scenario.pz), params = {};
+      const i = mustIdx(world, scenario.pz), params = pg ? {model: 'pathogen'} : {};
       for (const k of keys) params[k] = scenario.params[k];
       if (opts.hooks) for (const h of ['responses', 'denial', 'ownFigures']) if (opts.hooks[h] === false) params[h] = false;
       const sim = ZSim.createSim(world, params, scenario.seed >>> 0, {history: true});
@@ -1651,8 +1823,16 @@ function adapter(ZSim, ZOfficial) {
     },
     // One day, as the page's stepLive: step(1), then the observer samples.
     step(sim, obs) { const ok = sim.step(1); if (obs) obs.sample(); return ok; },
-    // {day, outcome: {type, day} | null, maxDays}.
-    now(sim) { const o = sim.outcome; return {day: sim.day, outcome: o ? {type: o.type, day: o.day} : null, maxDays: sim.params.maxDays}; },
+    // {day, outcome: {type, day} | null, maxDays}; in pathogen mode the outcome also carries its word (plan §3.11, the
+    // engine's pgOutcomeText): "contained" when at most PG_CONTAINED_FRAC of W0 were ever infected, "over" when more,
+    // "spreading" for any other type.
+    now(sim) {
+      const o = sim.outcome;
+      if (!o) return {day: sim.day, outcome: null, maxDays: sim.params.maxDays};
+      const out = {type: o.type, day: o.day};
+      if (pg) out.word = o.type !== 'contained' ? 'spreading' : o.summary.pathogen.everInfected <= PG_CONTAINED_FRAC * sim.world.W0 ? 'contained' : 'over';
+      return {day: sim.day, outcome: out, maxDays: sim.params.maxDays};
+    },
     clone(sim, obs) { const s2 = sim.clone(); return {sim: s2, obs: obs ? obs.clone(s2) : null}; },
 
     // Applies one act (plan sections 3.6–3.8) at the boundary, after the day's step and sample;
@@ -1660,10 +1840,11 @@ function adapter(ZSim, ZOfficial) {
       const cell = (ctx && ctx.cell) || {}, world = sim.world, kind = act.kind;
       if (act.t === 'decision') {
         const d = DEC_BY[kind];
-        if (!d || d.effect !== 'engine') return {};
+        if (!d || d.effect !== 'engine' || (d.mode && d.mode !== mode)) return {};
         if (sim.outcome) return unapplied('ended');
         if (kind === 'public') return gated(sim, obs, act.key, 'delay', false);
-        if (kind === 'air' || kind === 'border') { mustIdx(world, act.key); sim.setOverride(act.key, {[kind]: act.value}); return {applied: true}; }
+        // the home's airports, borders and (pathogen mode) stay-at-home order
+        if (kind === 'air' || kind === 'border' || kind === 'lock') { mustIdx(world, act.key); sim.setOverride(act.key, {[kind]: act.value}); return {applied: true}; }
         const p = sim.setParams({[d.param]: act.value});
         return {applied: true, value: p[d.param]};
       }
@@ -1771,6 +1952,7 @@ function adapter(ZSim, ZOfficial) {
         deaths: Math.round(v.deaths[j]), active: Math.round(v.active[j]), asOf: v.asOf[j], pub: v.pub[j]});
       const res = {day: d, since, cell: cell.kind || null, world: wrow(d), worldPrev: since >= 0 ? wrow(since) : null,
         home: null, homePrev: null, own: null, gate: null, top: [], partners: [], news: []};
+      if (pg) res.mode = mode; // brief() words a pathogen exercise's facts in its mode (package 11)
       const v = obs.view(d);
       const order = [];
       for (let j = 0; j < n; j++) if (v.pub[j] >= 0 && v.status[j] !== OS_UNINHABITED) order.push(j);
@@ -1789,6 +1971,7 @@ function adapter(ZSim, ZOfficial) {
       }
       const view = {reports: (key) => obs.reports(key), active: W.active, last: obs.lastDay, nameStart: fmt.nameStart, address: fmt.address,
         flightFrom: (zf) => flightFromOf(world, zf, fmt), batch: ctx.hideOrigin !== false};
+      if (pg) { view.rules = A.fog.rules; view.texts = A.fog.texts; }
       res.news = visibleEvents(sim.events, view, d).filter((x) => x.day > since)
         .map((x) => ({day: x.day, type: x.type, key: x.key, pri: x.pri, text: x.text}));
       if (hi >= 0 && since >= 0) res.homePrev = row(obs.view(since), hi);
@@ -1812,10 +1995,28 @@ function adapter(ZSim, ZOfficial) {
         status = v.status[i]; flags = v.flags[i]; act = v.E[i] + v.Z[i]; victims = world.pop0[i] - v.S[i] - v.R[i]; dead = v.D[i];
       }
       const ov = sim.overrides.get(key);
-      return {key, day: cur ? sim.day : day, status, denying: (flags & F_DENYING) !== 0, act: Math.round(act), victims: Math.round(Math.max(0, victims)),
+      const out = {key, day: cur ? sim.day : day, status, denying: (flags & F_DENYING) !== 0, act: Math.round(act), victims: Math.round(Math.max(0, victims)),
         dead: Math.round(dead), firstDay: st.firstDay[i], detectDay: st.detectDay[i], announceDay: st.announceDay[i], fallDay: st.fallDay[i],
         airDay: st.airDay[i], borderDay: st.borderDay[i], via: st.via[i], plannedDay: cur ? sim._annAt[i] : -1,
         orders: {air: ov ? ov.air : 'auto', border: ov ? ov.border : 'auto'}};
+      if (pg) {
+        // pathogen mode (package 11, §6.8): the home's stay-at-home override, and the truth view's hospital and recovered
+        // people (pathogenView: the day's history row), facilitator and report only
+        out.orders.lock = ov && ov.lock ? ov.lock : 'auto';
+        const pv = sim.pathogenView(cur ? sim.day : day);
+        out.hospital = pv ? Math.round(pv.H[i]) : null;
+        out.recovered = pv ? Math.round(pv.Q[i]) : null;
+      }
+      return out;
+    },
+    // The world's hospital peak to today (pathogen mode, the after-action report's reveal; package 11 §6.7): {n, day}, or
+    // null in zombie mode (which reads nothing).
+    hospital(sim) {
+      if (!pg) return null;
+      const H = sim.pathogenSeries().hospital;
+      let n = 0, day = -1;
+      for (let d = 0; d < H.length; d++) if (H[d] > n) { n = H[d]; day = d; }
+      return {n: Math.round(n), day};
     },
     // Every country denying now (Truth now).
     denying(sim) { const out = [], st = sim.state, w = sim.world; for (let i = 0; i < w.n; i++) if (st.flags[i] & F_DENYING) out.push(w.countries[i].key); return out; },
@@ -1938,7 +2139,15 @@ function replayer(A, world, rec, opts) {
     }
   }
   function diverge(turn, seq) { res.divergence = {turn, seq}; }
+  // A record this adapter cannot replay is refused before its run starts (package 11, J28): another engine mode or
+  // version ("engine": a pathogen record is refused by a zombie replay and the reverse), or a scenario code that is not
+  // its mode's code of the scenario ("schema", as decode refuses it with the world). res.error says which; res.divergence
+  // is {turn: 0, seq: code}, so every caller that checks the divergence stops.
+  function refused(code, detail) { res.error = {code, key: REFUSAL_KEY[code], detail}; diverge(0, code); }
   function* run() {
+    const e = rec.engine || {};
+    if (e.mode !== A.mode || e.sim !== A.versions.sim || e.official !== A.versions.official) { refused('engine', 'version'); return; }
+    if (A.codeOf(world, plan.scenario) !== plan.scenario.code) { refused('schema', 'scenario code'); return; }
     const r0 = A.start(world, plan.scenario, {observe: opts.observe, hooks: opts.hooks});
     res.sim = r0.sim; res.obs = r0.obs;
     yield* stepTo(plan.start.day);
@@ -2158,7 +2367,7 @@ function session(A, world, rec, run, prior) {
   function stageCheck(x) {
     if (ses.phase !== 'decide') return 'desk.notNow';
     const d = DEC_BY[x.kind];
-    if (!d || roles.indexOf(x.role) < 0 || !(d.cell === 'both' || d.cell === cell.kind) || d.roles.indexOf(x.role) < 0) return 'desk.notStaged';
+    if (!d || (d.mode && d.mode !== A.mode) || roles.indexOf(x.role) < 0 || !(d.cell === 'both' || d.cell === cell.kind) || d.roles.indexOf(x.role) < 0) return 'desk.notStaged';
     if (d.target === 'other' && cell.home && x.key === cell.home) return 'desk.self';
     if (d.target === 'other' && !A.countryOk(world, x.key)) return 'refuse.country';
     if ((d.values || d.param) && x.value === undefined) return 'desk.badValue';
@@ -2167,7 +2376,7 @@ function session(A, world, rec, run, prior) {
     if (cell.kind === 'country' && d.effect === 'engine') {
       const g = A.gate(S.sim, S.obs, cell);
       if (x.kind === 'public' && !g.public.ok) return g.public.reasonKey;
-      if ((x.kind === 'air' || x.kind === 'border') && !g.orders.ok) return g.orders.reasonKey;
+      if ((x.kind === 'air' || x.kind === 'border' || x.kind === 'lock') && !g.orders.ok) return g.orders.reasonKey;
     }
     return null;
   }
@@ -2423,9 +2632,10 @@ function* findScenario(A, world, plan, opts) {
 function planInject(plan, act) { return act.live ? act : (plan.injects.find((x) => x.id === act.id) || {}); }
 // actText(act, {plan, fmt}) → {text, tag, audience, kind, seq} | null: the line the room sees for an inject, a rule
 // answer or a facilitator's answer (null for a silent inject, or when only the engine's public dispatch shows).
+// ctx.mode (or ctx.fmt.mode): the engine mode whose words it uses (zombie by default).
 function actText(act, ctx) {
-  const plan = ctx.plan, f = fmtOf(ctx.fmt), L = f.locale, o = act.out || {};
-  const T = (k, p) => t(k, p, L), n = (k) => f.name(k), N = (k) => f.nameStart(k);
+  const plan = ctx.plan, f = fmtOf(ctx.fmt), L = f.locale, o = act.out || {}, M = ctx.mode || f.mode;
+  const T = (k, p) => t(k, p, L, M), n = (k) => f.name(k), N = (k) => f.nameStart(k);
   let text = null, audience = 'all';
   if (act.t === 'inject') {
     const p = planInject(plan, act);
@@ -2460,17 +2670,18 @@ function actText(act, ctx) {
 }
 // The facilitator panel's note on an issued act: a public refusal or a branch with no room line (projector-safe).
 function facNote(act, ctx) {
-  const f = fmtOf(ctx && ctx.fmt), o = act.out || {};
-  if (act.t === 'inject' && act.kind === 'coverup' && o.branch === 'announced') return t('inj.coverup.announced', {Country: f.nameStart(act.key)}, f.locale);
-  if (o.applied === false && o.why && o.why !== 'empty') return t('desk.notApplied', {why: t(OUT_WHY[o.why], null, f.locale)}, f.locale);
+  const f = fmtOf(ctx && ctx.fmt), o = act.out || {}, M = (ctx && ctx.mode) || f.mode;
+  if (act.t === 'inject' && act.kind === 'coverup' && o.branch === 'announced') return t('inj.coverup.announced', {Country: f.nameStart(act.key)}, f.locale, M);
+  if (o.applied === false && o.why && o.why !== 'empty') return t('desk.notApplied', {why: t(OUT_WHY[o.why], null, f.locale, M)}, f.locale, M);
   return null;
 }
 // brief(pub, {role, items, fmt}) → {day, role, sections: [{id, heading, rows?: [{label, value, note?}], items?: [{text,
 // day?, tag?}], notPublic?}]}: built from adapter.pub's public facts only (plan section 3.5);
+// In pathogen mode (pub.mode, from the pathogen adapter's pub) its words are that mode's and it carries the stamp.
 function brief(pub, ctx) {
   ctx = ctx || {};
-  const f = fmtOf(ctx.fmt), L = f.locale, role = ctx.role, sections = [];
-  const T = (k, p) => t(k, p, L), c = (x) => f.count(x), N = (k) => f.nameStart(k);
+  const f = fmtOf(ctx.fmt), L = f.locale, role = ctx.role, sections = [], M = pub.mode || ctx.mode || f.mode;
+  const T = (k, p) => t(k, p, L, M), c = (x) => f.count(x), N = (k) => f.nameStart(k);
   // the change in reported cases since the last boundary, under them: its figure is the row's value (plan section 3.16)
   const chg = (x) => ({label: T('bf.change', {day: pub.since}), value: (x.cases > 0 ? '+' : '') + c(x.cases)});
   if (pub.home) {
@@ -2508,7 +2719,9 @@ function brief(pub, ctx) {
     });
     sections.push({id: 'partners', heading: T('bf.partners'), rows: rows.length ? rows : [{label: T('bf.partnersNone'), value: ''}]});
   }
-  return {day: pub.day, role, sections};
+  const out = {day: pub.day, role, sections};
+  if (M === 'pathogen') out.stamp = STAMP;
+  return out;
 }
 // logEntries(record) → [{k, day, entries: [{seq, role, kind, key?, value?, text?, reason?, chips?, conf?, effect, out,
 // withdrawn, request?: {state, answer}}]}], newest week first, newest entry first.
@@ -2530,7 +2743,7 @@ function logEntries(rec) {
 function say(item, fmt) {
   const f = fmtOf(fmt), p = Object.assign({}, item.params || {});
   if (p.key != null) { p.country = f.name(p.key); p.Country = f.nameStart(p.key); }
-  return t(item.key || item.reasonKey, p, f.locale);
+  return t(item.key || item.reasonKey, p, f.locale, f.mode);
 }
 
 // --- the after-action report (plan section 3.12)
@@ -2566,6 +2779,9 @@ function aar(input) {
     const o = A.official(ex.sim, ex.obs, home, E), x = tr(ex, home, E);
     report.reveal.home = {key: home, official: o, truth: {status: x.status, act: x.act, victims: x.victims, dead: x.dead}};
   }
+  // pathogen mode (package 11): the world's hospital peak to the end day, a truth the reveal shows
+  const hp = A.hospital ? A.hospital(ex.sim) : null;
+  if (hp) report.reveal.hospital = hp;
   // week by week
   const decs = [], injs = [];
   report.weeks = ses.turns.map((tn) => {
@@ -2640,7 +2856,12 @@ function aar(input) {
   // what happened next (on demand)
   if (input.next) {
     const n = A.now(input.next.sim), f = A.endFacts(input.next.sim, input.next.obs, cell);
-    report.next = {day: n.day, outcome: n.outcome ? n.outcome.type : null, home: home ? f.home.victims : null, world: f.world.victims};
+    const nx = {day: n.day, outcome: n.outcome ? n.outcome.type : null};
+    // pathogen mode (R-X's M1): the end's word beside the engine's type, which a pathogen report never prints
+    if (n.outcome && n.outcome.word) nx.word = n.outcome.word;
+    nx.home = home ? f.home.victims : null;
+    nx.world = f.world.victims;
+    report.next = nx;
   } else report.next = null;
   report.compare = input.compare || null;
   report.prompts = prompts(report);
@@ -2739,9 +2960,11 @@ function aarChart(series, w, h) {
   return {w, h, max, paths};
 }
 // The report's sections as lists of plain-text blocks: [{id, heading, lines, table?, chart?}] (shared by text and HTML).
+// The words are those of the report's engine mode (header.versions.mode); a pathogen report carries the stamp and the
+// hospital peak, and no line on fallen countries (none fall in pathogen mode).
 function aarBlocks(report, fmt) {
-  const f = fmtOf(fmt), L = f.locale, h = report.header, home = h.cell.home;
-  const T = (k, p) => t(k, p, L), n = (k) => f.name(k), N = (k) => f.nameStart(k), c = (x) => f.count(x);
+  const f = fmtOf(fmt), L = f.locale, h = report.header, home = h.cell.home, M = h.versions.mode, pg = M === 'pathogen';
+  const T = (k, p) => t(k, p, L, M), n = (k) => f.name(k), N = (k) => f.nameStart(k), c = (x) => f.count(x);
   // "day 43" or "never" (never "day never")
   const dayOr = (d) => (d >= 0 ? T('aar.day', {day: d}) : T('aar.never'));
   const roleName = (r) => { const tm = h.cell.teams.find((x) => x.role === r); return tm ? tm.name : T(ROLE_LABEL[r]); };
@@ -2768,7 +2991,12 @@ function aarBlocks(report, fmt) {
   blocks.push({id: 'header', heading: T('aar.s.header'), lines: hl});
   // 2. the reveal
   const rv = report.reveal, rl = [T('rv.world'), T('rv.cases', {rep: c(rv.world.cases[0]), tru: c(rv.world.cases[1])}),
-    T('rv.dead', {rep: c(rv.world.deaths[0]), tru: c(rv.world.deaths[1])}), T('rv.fallen', {rep: rv.world.fallen[0], tru: rv.world.fallen[1]})];
+    T('rv.dead', {rep: c(rv.world.deaths[0]), tru: c(rv.world.deaths[1])})];
+  if (!pg) rl.push(T('rv.fallen', {rep: rv.world.fallen[0], tru: rv.world.fallen[1]}));
+  // the hospital peak (pathogen mode): a peak of nobody (none by the end, or one that rounds to 0) names the end day,
+  // never its sentinel day -1 (package 10's rule: a day that never came is never printed as a day)
+  const hp = rv.hospital;
+  if (hp) rl.push(hp.n > 0 && hp.day >= 0 ? T('rv.hospital', {n: hp.n, count: c(hp.n), day: hp.day}) : T('rv.hospitalNone', {day: h.end}));
   if (rv.home) {
     const o = rv.home.official, x = rv.home.truth;
     rl.push(T('rv.home', {Country: N(rv.home.key)}), o.asOf >= 0 ? T('rv.homeCases', {rep: c(o.cases), day: o.asOf, tru: c(x.victims)}) : T('rv.homeCasesNone', {tru: c(x.victims)}),
@@ -2849,7 +3077,7 @@ function aarBlocks(report, fmt) {
   for (const x of report.injects) {
     il.push(T('aar.inj.row', {week: x.k, day: x.day, label: injLabel(x)}) + ' · ' + (x.live ? T('inj.live') : T('inj.scheduled', {week: x.scheduled})) +
       (x.heldFrom != null ? ' · ' + T('inj.held', {week: x.heldFrom}) : ''));
-    const line = actText(Object.assign({t: 'inject'}, x, {live: true, audience: x.audience, announced: x.announced}), {plan: {injects: []}, fmt: f});
+    const line = actText(Object.assign({t: 'inject'}, x, {live: true, audience: x.audience, announced: x.announced}), {plan: {injects: []}, fmt: f, mode: M});
     il.push(line ? T('aar.inj.room', {text: line.text}) : T(x.announced ? 'aar.inj.noLine' : 'aar.inj.silent'));
     if (x.kind === 'news') il.push(T('aar.inj.truthFlag', {flag: T(TRUTH_LABEL[x.truth || 'unknown'])}));
     if (x.tru && x.kind === 'leak') il.push(T('aar.inj.trueActive', {country: n(x.key), n: c(x.tru.act), status: f.status(x.tru.status)}));
@@ -2865,7 +3093,7 @@ function aarBlocks(report, fmt) {
   for (const r of report.requests) {
     ql.push(T('aar.req.row', {week: r.k, role: roleName(r.role), country: n(r.key), label: decLabel(r)}));
     if (r.answer) {
-      const line = actText(Object.assign({key: r.key, role: r.role, value: r.value}, r.answer), {plan: {injects: []}, fmt: f});
+      const line = actText(Object.assign({key: r.key, role: r.role, value: r.value}, r.answer), {plan: {injects: []}, fmt: f, mode: M});
       ql.push(T('aar.req.answered', {text: line ? line.text : dash}));
       if (r.tru) ql.push(T('aar.inj.state', {Country: N(r.key), state: T(r.tru.key, r.tru.params)}));
     } else ql.push(T(r.state === 'lapsed' ? 'aar.req.lapsed' : 'aar.req.pending'));
@@ -2898,13 +3126,15 @@ function aarBlocks(report, fmt) {
   blocks.push({id: 'prompts', heading: T('aar.s.prompts'), lines: pl});
   // 10. what happened next (on demand)
   if (report.next) {
-    const x = report.next, nl = [T('aar.next.label'), T('aar.next.text', {day: x.day, outcome: x.outcome || dash})];
+    // the end: the engine's type in zombie mode (package 10's words); in pathogen mode its word (R-X's M1), never the type
+    const x = report.next, end = pg ? (x.word ? T(NEXT_WORD[x.word]) : dash) : x.outcome || dash;
+    const nl = [T('aar.next.label'), T('aar.next.text', {day: x.day, outcome: end})];
     if (home) nl.push(T('aar.next.home', {Country: N(home), n: c(x.home)}));
     nl.push(T('aar.next.world', {n: c(x.world)}));
     blocks.push({id: 'next', heading: T('aar.s.next'), lines: nl});
   }
   // 11. footer
-  blocks.push({id: 'footer', heading: null, lines: [T('footer.countries'), versions, USE]});
+  blocks.push({id: 'footer', heading: null, lines: pg ? [T('footer.countries'), versions, STAMP, USE] : [T('footer.countries'), versions, USE]});
   return blocks;
   function outText(kind, o, key) {
     if (kind === 'coverup') return o.branch === 'announced' ? T('inj.coverup.announced', {Country: N(key)}) : o.branch === 'neutral' ? T('tn.notCovering', {Country: N(key)}) : T('tn.ok');
@@ -2917,7 +3147,8 @@ function aarBlocks(report, fmt) {
 // aarText(report, fmt) → the report as plain text: the title, then the statement as the second paragraph, the sections,
 // and the footer ending with the statement.
 function aarText(report, fmt) {
-  const f = fmtOf(fmt), blocks = aarBlocks(report, f), out = [t('aar.title', {title: report.header.title}, f.locale), '', USE, ''];
+  const f = fmtOf(fmt), blocks = aarBlocks(report, f), M = report.header.versions.mode;
+  const out = [t('aar.title', {title: report.header.title}, f.locale, M), ''].concat(M === 'pathogen' ? [STAMP, ''] : [], [USE, '']);
   for (const b of blocks) {
     if (b.heading) out.push(b.heading, '-'.repeat(Math.min(60, b.heading.length)));
     for (const l of b.lines) out.push(l);
@@ -2935,10 +3166,14 @@ const AAR_CSS = 'body{margin:0;padding:24px 16px;background:#fff;color:#1d1d1f;f
   '.ex-aar th,.ex-aar td{border:1px solid #c8c8cc;padding:4px 6px;text-align:start;vertical-align:top}.ex-aar svg{display:block;max-width:100%;height:auto;margin:8px 0}' +
   '.ex-aar path{fill:none;stroke-width:2}.ex-aar .ex-line-rep{stroke:#1f6fb2}.ex-aar .ex-line-own{stroke:#8a5a00;stroke-dasharray:6 4}.ex-aar .ex-line-act{stroke:#b3261e}' +
   '.ex-aar ul{margin:4px 0;padding-inline-start:20px}@media print{body{padding:0}.ex-aar h3{break-after:avoid}.ex-aar table{break-inside:auto}}';
+// The stamp's style in a pathogen report's saved page (package 11; a zombie report's page is as before).
+const AAR_CSS_STAMP = '.ex-aar .ex-stamp{font-weight:600;letter-spacing:.02em}';
 // aarHTML(report, fmt[, {standalone}]) → an HTML fragment (article.ex-aar) of the report, every value escaped;
 function aarHTML(report, fmt, opts) {
-  const f = fmtOf(fmt), blocks = aarBlocks(report, f), title = t('aar.title', {title: report.header.title}, f.locale);
-  let html = '<article class="ex-aar" lang="' + esc(f.locale === 'pseudo' ? 'en' : f.locale) + '"><header><h2>' + esc(title) + '</h2><p class="ex-use">' + esc(USE) + '</p></header>';
+  const M = report.header.versions.mode, pg = M === 'pathogen';
+  const f = fmtOf(fmt), blocks = aarBlocks(report, f), title = t('aar.title', {title: report.header.title}, f.locale, M);
+  let html = '<article class="ex-aar" lang="' + esc(f.locale === 'pseudo' ? 'en' : f.locale) + '"><header><h2>' + esc(title) + '</h2>' +
+    (pg ? '<p class="ex-stamp">' + esc(STAMP) + '</p>' : '') + '<p class="ex-use">' + esc(USE) + '</p></header>';
   for (const b of blocks) {
     html += b.id === 'footer' ? '<footer>' : '<section class="ex-aar-' + esc(b.id) + '">';
     if (b.heading) html += '<h3>' + esc(b.heading) + '</h3>';
@@ -2949,24 +3184,25 @@ function aarHTML(report, fmt, opts) {
       html += '<svg role="img" aria-label="' + esc(b.chart.label) + '" viewBox="0 0 ' + ch.w + ' ' + ch.h + '">' +
         ch.paths.filter((p) => p.d).map((p) => '<path class="ex-line-' + esc(p.id) + '" d="' + esc(p.d) + '"><' + 'title>' + esc(p.label) + '</title></path>').join('') + '</svg>';
     }
-    for (const l of b.lines) html += '<p' + (l === USE ? ' class="ex-use"' : '') + '>' + esc(l) + '</p>';
+    for (const l of b.lines) html += '<p' + (l === USE ? ' class="ex-use"' : pg && l === STAMP ? ' class="ex-stamp"' : '') + '>' + esc(l) + '</p>';
     html += b.id === 'footer' ? '</footer>' : '</section>';
   }
   html += '</article>';
   if (!opts || !opts.standalone) return html;
   return '<' + '!doctype html><' + 'html lang="' + esc(f.locale === 'pseudo' ? 'en' : f.locale) + '"><' + 'head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><' + 'title>' +
-    esc(title) + '</title><style>' + AAR_CSS + '</style></head><' + 'body>' + html + '</body></html>';
+    esc(title) + '</title><style>' + AAR_CSS + (pg ? AAR_CSS_STAMP : '') + '</style></head><' + 'body>' + html + '</body></html>';
 }
 
 // --- the module
 const ZExercise = {
-  VERSION, USE, HEADER, STRINGS, t, pseudo, ROLES, DECISIONS, INJECTS, REASON_CHIPS, CONFIDENCE, NEWS_LIBRARY, LIMITS, PHASES,
+  VERSION, USE, STAMP, HEADER, STRINGS, BAN, t, pseudo, ROLES, DECISIONS, INJECTS, REASON_CHIPS, CONFIDENCE, NEWS_LIBRARY, LIMITS, PHASES,
   adapter, newPlan, newRecord, encode, decode, canonical, fnv1a32, planHash, turnsHash,
   replay, replayer, session, begin, resume, requestState, rehearse, findScenario, visibleEvents, brief, actText, facNote, logEntries, say,
   aar, aarText, aarHTML, aarChart, compare, prompts, verify, continuation,
   SKIP_BASELINE, skipOne,
   // exposed for tests (P10-x): the schema, the line breaker and the formatter defaults
-  _internal: {SCHEMA, MODES, wrapLines, stripLine, utf8Length, sig2, CODES, WORLD_ARRAYS, ZOMBIE_FOG, summaryOf, entriesOf, textBytes, roomOf, ROOM}
+  _internal: {SCHEMA, MODES, wrapLines, stripLine, utf8Length, sig2, CODES, WORLD_ARRAYS, ZOMBIE_FOG, summaryOf, entriesOf, textBytes, roomOf, ROOM,
+    ZOMBIE_TEXT, PATHOGEN_TEXT, MODE_EN, simFormOk, PG_CONTAINED_FRAC}
 };
 return deepFreeze(ZExercise);
 });
