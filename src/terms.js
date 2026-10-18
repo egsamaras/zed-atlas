@@ -245,7 +245,9 @@ const PATHOGEN_SHARED = {
   'board.aria.hit': '{rank}. {name}: {txt} of people infected',
   'board.aria.hold': '{rank}. {name}: {txt} of people never infected',
   'board.aria.holdFog': '{rank}. {name}: {txt} of people not reported as cases',
-  'tbl.people': 'Ever infected %',
+  // (R-T round 4: the column counts infections acquired in the country, as the panel's "Infections acquired here", while
+  // "Infected now" beside it counts imported cases too; its title says so)
+  'tbl.people': 'Acquired here %',
   'tbl.active': 'Infected now',
   'tbl.people.fog': 'Cases % (reported)',
   'tbl.active.fog': 'Active cases (reported estimate)',
@@ -324,6 +326,32 @@ const PATHOGEN_ONLY = {
   // the population can catch, why every country stays in the palest shade
   'legend.metric.head': 'Share ever infected',
   'legend.metric.atRisk': 'Only {pct} of people can catch this disease, so every country stays in the palest shade.',
+  // R-T round 4: the table's share column in the truth view (its head's title)
+  'tbl.people.title': 'Infections acquired here, as a share of the people; imported cases are not counted, while Infected now counts them.',
+  // R-T round 4, SHOULD: in fog a region's first day is the true one, shown once a report covers the region: dated back,
+  // never a day officials knew of it (the Regions list's chip and the region dot's tooltip)
+  'rg.reachedFog': 'First case (dated back)',
+  'rg.reachedFogTip': 'first case dated back to day {day}',
+  // R-T round 5: the engine keeps 1 − (0.7 + 0.29 × government effectiveness) of a grounded country's flights, while its
+  // dispatch (src/sim.js, frozen; zombie mode's words) says it "grounds all flights": in disease mode a grounding says that
+  // most flights stop and some still fly (the dispatch, the feed's group, the map's key, the tooltip, the panel's chip, the
+  // travel policy's help; the guide's Travel rule reads its numbers off the guide's own airKeep range)
+  'ev.airClosed': '{country} grounds most flights',
+  'feed.airClosed': '{n} countries ground most flights',
+  'legend.air': 'Most flights grounded',
+  'legend.air.title': 'Slashed ring: most flights grounded; a few still fly',
+  'tip.air.closed': 'Mostly grounded',
+  'cp.chip.air': 'Most flights grounded',
+  // R-T round 6: the panel's order control says what a grounding does in disease mode (the zombie title is unchanged)
+  'cp.air.order': 'Order this country to ground most flights',
+  'resp.travel.air': 'Grounding cuts a country\'s flights by 70–99%, more for a more effective government; the rest still fly, so infected travellers can still leave and arrive.',
+  // R-T round 5, SHOULDs: in fog a return of infection is news on its true day (the engine marks a country that had detected
+  // the disease as detecting its return at once) while its reports show it weeks later; a peak on the run's last day is the
+  // highest so far, still rising (the end card)
+  'ev.reinfectedFog': '{country}: infection returns; its official figures may show it only later',
+  'feed.reinfectedFog': 'Infection returns to {n} countries; their official figures may show it only later',
+  'ec.atDayRising': '{n} on day {day}: the highest so far, still rising at the end',
+  'ec.atDayBedsRising': '{n} on day {day}: the highest so far, still rising at the end (no limit on beds)',
   'legend.regions.title': 'Dots in the largest countries, shown when you zoom in or select the country: a plain dot is untouched, a red ring infected.',
   'tl.band.recovered': 'Recovered',
   'tl.log.hospital': 'Needing hospital care (log)',

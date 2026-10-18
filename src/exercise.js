@@ -519,6 +519,8 @@ const EN = {
   "rv.hospital.one": "In hospital at the peak: 1 person, on day {day}",
   "rv.hospital.other": "In hospital at the peak: {count} people, on day {day}",
   "rv.hospitalNone": "Nobody was in hospital by day {day}.",
+  "rv.hospitalRising.one": "In hospital on day {day}, the last day played: 1 person, the highest so far and still rising",
+  "rv.hospitalRising.other": "In hospital on day {day}, the last day played: {count} people, the highest so far and still rising",
   "rv.strain": "The strain: {strain}",
   "rv.origin": "It began in {country}.",
   "rv.trueMap": "Show the true map",
@@ -583,6 +585,7 @@ const EN = {
   "aar.col.injects": "Injects",
   "aar.col.decisions": "Decisions",
   "aar.endRow": "End",
+  "aar.asOfNote": "As of day: the day a reported figure describes. A later report can re-estimate the same day at its own rate of counting, so one as-of day can carry two different figures.",
   "aar.chart": "{Country}: reported, ministry and true active cases by week. The table above gives the same figures.",
   "aar.chartWorld": "The world: reported cases and true victims by week. The table above gives the same figures.",
   "aar.series.rep": "Reported",
@@ -677,6 +680,8 @@ const EN = {
   "prompt.closureUnseen": "Your {what} closed on day {day}; the infection had arrived on day {a}, and your figures never showed it. What did the closure cost, and what did it buy?",
   "prompt.closureBefore": "Your {what} closed on day {day}, before the infection reached your country. What did the closure cost, and what did it buy?",
   "prompt.silence": "Your government stayed silent for {n} days. What did that cost, and who knew?",
+  "prompt.silenceBetween.one": "Your government's standing rules admitted the outbreak 1 day after your ministry confirmed it, between turns. What would the room have done?",
+  "prompt.silenceBetween.other": "Your government's standing rules admitted the outbreak {n} days after your ministry confirmed it, between turns. What would the room have done?",
   "prompt.public": "Your government went public on day {day}, {n} days after your ministry confirmed its first cases. What did the timing cost, and what did it buy?",
   "prompt.lag": "In week {week} your figures were {n} days old. How did the room allow for the delay?",
   "prompt.leak": "A leaked report on {country} reached the room in week {week}. How far did the room trust it, and why?",
@@ -708,7 +713,11 @@ const PG_EN = {
   "card.strain": "The disease: {strain}. {blurb}",
   "unsupported.military": "Public-health capacity stays with the facilitator.",
   "dec.hm.help": "Recorded only: this simulation has no national lever for it. World surveillance, cordons and stay-at-home policy belong to an International cell or the facilitator.",
-  "dec.air.help": "From the next day. Grounding flights is public and acts at both ends. Standing policy does not reopen a closure your government's own rules already put in force.",
+  // R-T round 5: a grounding cuts 70–99% of a country's flights (src/sim.js keeps 1 − (0.7 + 0.29 × government
+  // effectiveness) of them), never all of them; the airports lever, the travel posture and the border desk's partners say so
+  "dec.air.help": "From the next day. Grounding flights is public and acts at both ends; it cuts the country's flights by 70–99% (more for a more effective government), not all of them. Standing policy does not reopen a closure your government's own rules already put in force.",
+  "dec.world.travelPolicy.help": "In this simulation every government follows it. A grounding cuts a country's flights by 70–99% (more for a more effective government), not all of them. Lowering it cancels closures that are ordered but not yet in force.",
+  "bf.flagsAir": "most flights grounded",
   "dec.border.help": "From the next day. A sealed border cuts inbound crossings only, by land, fixed link and sea. Standing policy does not reopen a closure your government's own rules already put in force.",
   "dec.world.surveillance.help": "Raises or lowers how quickly health authorities everywhere notice severe cases and confirm imported ones, and so the reported figures.",
   "dec.world.cordons.help": "Seal infected districts once an outbreak is confirmed: fewer infected people leave and people mix less, but contact tracers reach fewer of the infected.",
@@ -721,6 +730,11 @@ const PG_EN = {
   // (src/official.js, frozen): the figure is named as the estimate it is, on the desk and in the report, never clamped
   "bf.active": "Active cases (reported estimate)",
   "bf.top": "Most active cases (reported estimates)",
+  // R-T round 4 (SHOULD): the ministry's own count is the government's count of active cases (the one stay-at-home orders
+  // follow), an estimate that a later count can revise for the same day ("101, as of day 49" in week 2, "134, as of day 49"
+  // in week 3); it says what it counts, on the desk and in the report
+  "bf.own": "Your ministry's own count of active cases (an estimate)",
+  "bf.ownAsOf": "As of day {day} (counted on day {pub}); a later count can re-estimate the same day",
   "fact.homeFirst": "Infection first reached {country}: day {day}",
   "tn.victims": "People infected: {n}",
   "tn.dead": "Deaths: {n}",
@@ -732,6 +746,9 @@ const PG_EN = {
   // the reveal lists is the observer's and the report's (unchanged), so the heading claims no gap.
   "rv.homeCases": "Cases reported as of day {day}, imported ones included: {rep}; infections acquired there, in truth: {tru}",
   "rv.homeCasesNone": "Cases: no report yet; infections acquired there, in truth: {tru}",
+  // R-T round 4: the home's reported active cases are the estimate the desk names them ("bf.active"), never "Active cases:
+  // 8 reported, 23 true" beside 5 cases reported (SARS-like, Singapore cell, day 126)
+  "rv.homeActive": "Active cases (reported estimate): {rep}; in truth: {tru}",
   // (R-T round 2: the silent countries' figure is the infections acquired in them, as each gap's; one there with an
   // imported case read "people infected in them: 0" right below that case)
   "rv.silent": "Countries that never announced: {n}; infections acquired in them: {v}",
@@ -745,6 +762,9 @@ const PG_EN = {
   "rv.hospital.one": "Needing hospital care at the peak (no limit on beds): 1 person, on day {day}",
   "rv.hospital.other": "Needing hospital care at the peak (no limit on beds): {count} people, on day {day}",
   "rv.hospitalNone": "Nobody needed hospital care by day {day}.",
+  // (R-T round 5, SHOULD: a figure still rising on the last day played is the highest so far, never "at the peak")
+  "rv.hospitalRising.one": "Needing hospital care on day {day}, the last day played (no limit on beds): 1 person, the highest so far and still rising",
+  "rv.hospitalRising.other": "Needing hospital care on day {day}, the last day played (no limit on beds): {count} people, the highest so far and still rising",
   "rv.strain": "The disease: {strain}",
   "aar.scenario": "Scenario {code}: {strain}, beginning in {country}.",
   // R-T step 9, round 4: a country's infected in truth are those who caught it there (V = pop0 − S − R), while its true
@@ -752,13 +772,16 @@ const PG_EN = {
   // ever infected: the country's figure is named for what it counts (the world's, which has no imports, stays)
   "aar.col.victims": "Infections acquired there (true)",
   "aar.col.rep": "Reported active (estimate)",
+  "aar.col.own": "Ministry's count (estimate)",
+  "aar.series.own": "Ministry's count (estimate)",
   "aar.col.worldVictims": "World people infected (true)",
   "aar.chartWorld": "The world: reported cases and people infected in truth by week. The table above gives the same figures.",
   "aar.series.worldVictims": "People infected (true)",
   // (R-T step 9, round 3: no count beside a plural noun, which read "1 active cases")
-  "aar.dec.seen": "Seen: reported active cases as of day {asOf}: {rep}. Active cases in truth that day: {act}.",
+  // (R-T round 4: the reported figure named as the estimate it is, as on the desk)
+  "aar.dec.seen": "Seen: active cases as of day {asOf} (reported estimate): {rep}. Active cases in truth that day: {act}.",
   "aar.dec.seenNone": "Seen: no report yet. Active cases in truth that day: {act}.",
-  "aar.dec.seenIn": "Seen in {country}: reported active cases as of day {asOf}: {rep}. Active cases in truth that day: {act}.",
+  "aar.dec.seenIn": "Seen in {country}: active cases as of day {asOf} (reported estimate): {rep}. Active cases in truth that day: {act}.",
   "aar.dec.seenNoneIn": "Seen in {country}: no report yet. Active cases in truth that day: {act}.",
   "aar.dec.seenWorld": "Seen: reported cases worldwide: {rep}. People infected in truth that day: {victims}.",
   "aar.dec.loo": "In this run, without this order, {country} would have had {v} infections acquired there by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
@@ -779,6 +802,10 @@ const PG_EN = {
   "word.lockdown": "Stay at home",
   "word.imports": "imported cases enter as infected people",
   "prompt.gap": "At the end, the official figures showed {rep} cases against {tru} people infected in truth. Which decisions depended on the gap?",
+  // (R-T round 5, SHOULD: a late announcement that fell between two turns was the standing rules', never a silence the room
+  // kept)
+  "prompt.silenceBetween.one": "Your government's standing rules announced the outbreak 1 day after detection, between turns. What would the room have done?",
+  "prompt.silenceBetween.other": "Your government's standing rules announced the outbreak {n} days after detection, between turns. What would the room have done?",
   "prompt.world": "Countries that never announced their outbreaks, worldwide: {n}. What could the room have known about them, and when?",
   "news.video": "An unverified video from {country} shows crowded hospital wards"
 };
@@ -1571,14 +1598,20 @@ const ZOMBIE_TEXT = Object.freeze({
 });
 // Pathogen mode (package 11, §6.6): the same deny-lists (ZOMBIE_FOG; `lifted` is listed nowhere, so it is visible), and
 // the page's pathogen texts: the official milestone "Reported active cases pass {label}" (§6.3). Nobody flies ill (§3.8),
-// so no zombieFlight dispatch or flight-caused detection occurs; their texts are the plain confirmation.
+// so no zombieFlight dispatch or flight-caused detection occurs; their texts are the plain confirmation. R-T round 5: the
+// page's words for two engine dispatches (ZTerms' ev.airClosed and ev.reinfectedFog): a grounding cuts most flights, never
+// all of them, and a return of infection, news on its true day, says the country's figures follow.
 const PATHOGEN_TEXT = Object.freeze({
   milestone: (label) => `Reported active cases pass ${label}`,
   firstCases: (address) => `${address}: first cases reported`,
   flight: (name) => `${name} confirms its first cases`,
   flightFrom: (name) => `${name} confirms its first cases`,
   abroad: 'abroad',
-  confirms: (name) => `${name} confirms its first cases`
+  confirms: (name) => `${name} confirms its first cases`,
+  events: Object.freeze({
+    airClosed: (name) => `${name} grounds most flights`,
+    reinfected: (name) => `${name}: infection returns; its official figures may show it only later`
+  })
 });
 // Where a zombie flight came from, as the page's flightFrom words it: the departure airport's city (or name) with its IATA
 // code, else the country it left, else "abroad".
@@ -1630,7 +1663,7 @@ function visibleEvents(events, view, day) {
     else if (e.type === 'detected' && e.key) {
       const d = e.data || {};
       text = d.leak || d.imported ? e.text : (d.flight ? X.flight(nameStart(e.key)) : X.confirms(nameStart(e.key)));
-    }
+    } else if (X.events && e.key && hasOwn(X.events, e.type)) text = X.events[e.type](nameStart(e.key));
     all.push({e, day: e.day, ord: k, raw: e.text, text});
   }
   const A = view.active, last = view.last;
@@ -2931,6 +2964,9 @@ function prompts(report) {
   const pub = decs.find((d) => d.kind === 'public' && d.out && d.out.applied);
   const cov = (report.reveal && report.reveal.coverups || []).find((c) => c.key === home);
   if (pub && cov) out.push({key: 'prompt.public', params: {day: pub.day, n: pub.day - cov.detectDay}});
+  // (pathogen mode, R-T round 5 SHOULD: with no turn from the detection to the day before the announcement, the standing
+  // rules announced between turns, and the room never had the silence to break; zombie mode's prompt is package 10's)
+  else if (cov && h.versions && h.versions.mode === 'pathogen' && !(report.weeks || []).some((w) => w.day >= cov.detectDay && w.day < cov.announceDay)) out.push({key: 'prompt.silenceBetween', params: {n: cov.days}});
   else if (cov) out.push({key: 'prompt.silence', params: {n: cov.days}});
   let lag = null;
   for (const d of decs) if (d.lag != null && d.lag >= 7 && (!lag || d.lag > lag.n)) lag = {week: d.k, n: d.lag};
@@ -3033,7 +3069,8 @@ function aarBlocks(report, fmt) {
   // the hospital peak (pathogen mode): a peak of nobody (none by the end, or one that rounds to 0) names the end day,
   // never its sentinel day -1 (package 10's rule: a day that never came is never printed as a day)
   const hp = rv.hospital;
-  if (hp) rl.push(hp.n > 0 && hp.day >= 0 ? T('rv.hospital', {n: hp.n, count: c(hp.n), day: hp.day}) : T('rv.hospitalNone', {day: h.end}));
+  // (R-T round 5, SHOULD: a figure still rising on the last day played is the highest so far, never "at the peak")
+  if (hp) rl.push(hp.n > 0 && hp.day >= 0 ? (hp.day === h.end ? T('rv.hospitalRising', {n: hp.n, count: c(hp.n), day: hp.day}) : T('rv.hospital', {n: hp.n, count: c(hp.n), day: hp.day})) : T('rv.hospitalNone', {day: h.end}));
   if (rv.home) {
     const o = rv.home.official, x = rv.home.truth;
     rl.push(T('rv.home', {Country: N(rv.home.key)}), o.asOf >= 0 ? T('rv.homeCases', {rep: c(o.cases), day: o.asOf, tru: c(x.victims)}) : T('rv.homeCasesNone', {tru: c(x.victims)}),
@@ -3069,7 +3106,9 @@ function aarBlocks(report, fmt) {
     if (home) { series[0].values.push(r ? r.home.rep : null); series[1].values.push(r && r.home.own !== undefined ? r.home.own : null); series[2].values.push(r ? r.home.act : null); }
     else { series[0].values.push(r ? r.world.rep : null); series[1].values.push(r ? r.world.victims : null); }
   }
-  blocks.push({id: 'weeks', heading: T('aar.s.weeks'), lines: [], table: {head, body},
+  // (pathogen mode, a Country cell, R-T round 4 SHOULD: a later report re-estimates an earlier day, so one as-of day can
+  // carry two reported figures; a line says so with the table)
+  blocks.push({id: 'weeks', heading: T('aar.s.weeks'), lines: pg && home ? [T('aar.asOfNote')] : [], table: {head, body},
     chart: {series, label: home ? T('aar.chart', {Country: N(home)}) : T('aar.chartWorld')}});
   // 4. decisions examined
   const dl = [];

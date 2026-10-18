@@ -114,7 +114,13 @@
     const d = 1 - Math.floor(Math.log10(q));
     return (left ? (100 - q).toFixed(d) : q.toFixed(d)).replace(/\.?0+$/, '') + '%';
   }
+  // (pathogen mode, R-T round 5 SHOULD: the table's share column keeps the board's two significant figures below 1%, where
+  // "<0.1%" on almost every reached country compared nothing; from 1% up one decimal, as before)
+  const pgTablePct = (f) => (f > 0 && f < 0.01 ? fmtPctFog(f, false) : fmtPct(f, 1));
   const fmtDelta = (x) => (x < 0 ? MINUS : '+') + fmtCount(Math.abs(x));
+  // (pathogen mode, R-T round 4 SHOULD: a change that rounds to nobody reads "0", never "−0" or "+0"; zombie mode keeps
+  // fmtDelta)
+  const fmtDeltaPg = (x) => (Math.abs(x) < 0.5 ? '0' : fmtDelta(x));
   // Big tile numbers: always 3 significant figures, trailing zeros kept ("8.00B", "39.2M", "811K"),
   // so the value never changes width as it counts. ZSim.fmtCount stays as it is for everything else.
   const TILE_UNITS = ['', 'K', 'M', 'B', 'T'];
@@ -273,9 +279,10 @@
     if (e.type === 'cleared' && d && d.denied) return 'clearedDenied';
     return e.type;
   };
-  // Package 11: a pathogen run words five of the groups its own way (and folds its lifted orders).
-  const PG_GROUP = { lockdown: 'feed.lockdown', cleared: 'feed.cleared', coverup: 'feed.coverup', detectedLeak: 'feed.detectedLeak', lifted: 'feed.lifted' };
-  const groupText = (gt) => (pg() && PG_GROUP[gt] ? (n) => T(PG_GROUP[gt], { n }) : GROUP_TEXT[gt]);
+  // Package 11: a pathogen run words six of the groups its own way (and folds its lifted orders); R-T round 5: groundings
+  // cut most flights, never all of them, and (SHOULD) in fog a return of infection says its figures follow.
+  const PG_GROUP = { lockdown: 'feed.lockdown', cleared: 'feed.cleared', coverup: 'feed.coverup', detectedLeak: 'feed.detectedLeak', lifted: 'feed.lifted', airClosed: 'feed.airClosed' };
+  const groupText = (gt) => (pg() && gt === 'reinfected' && fogActive() ? (n) => T('feed.reinfectedFog', { n }) : pg() && PG_GROUP[gt] ? (n) => T(PG_GROUP[gt], { n }) : GROUP_TEXT[gt]);
   const groupable = (e) => !!(e.key && prio(e) < 60 && groupText(groupType(e)));
   // The dispatch feed takes region dispatches of priority 25 and up (a region of 10M+ reached, 20M+ fallen, a last free
   // region); the others appear in the country panel's regional history (SPEC §5.6).
@@ -497,6 +504,8 @@
   };
   // (R-T round 2, SHOULD: a figure that rounds to nobody reads "0 · 0%", never "0 · <0.1%" beside it)
   const pgCountPct = (x, p) => `${fmtCount(x)} · ${fmtPct(x >= 0.5 && p > 0 ? x / p : 0, 1)}`;
+  // (R-T round 4: the share pgCountPct prints, unsnapped: the table's share column, as the board and the panel read it)
+  const pgEverShare = (i, v) => { const ev = pgEver(i, v); return ev >= 0.5 && pop0[i] > 0 ? ev / pop0[i] : 0; };
 
   // Per-region zombies (Z) and people in the open (O = S + E1 + E2) on the view day: the history rows
   // (sim.hist.rZ / rO, via regionView), or the live region state. Null without regions.
@@ -1546,6 +1555,8 @@
     if (metricHumans) {
       humRows().forEach(([c, l]) =>
         legendItem(row, l, pg() ? T('legend.metric.fogTitle') : 'Share of the starting population still human, as reported', (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
+      // (R-T round 4, SHOULD: the at-risk line in fog too, as the truth view's key has it)
+      pgRiskNote(row);
     } else {
       [['st-1', 'Trace', 'Reported cases: under 1 in a million people'],
         ['st-2', 'Spreading', 'Reported cases: 1 in a million to 1 in 10,000'],
@@ -1584,6 +1595,13 @@
   // Both hatches (collapsed government, fallen country) are drawn in either colouring, so both
   // are always keyed; the swatch fill underneath follows the active metric.
   const SW_PATH = 'M0.5 0.5h15v9h-15z';
+  // (pathogen mode, R-T round 3, SHOULD: for a disease that only part of the population can catch, under a fifth of it, the
+  // share map's line that every country stays in the palest shade; R-T round 4: in fog too. Never under an exercise's
+  // strain lock, where the room is not told the disease)
+  function pgRiskNote(row) {
+    const risk = pg() && sim ? +sim.params.atRisk : 1;
+    if (risk < 0.2 && !exHideStrain()) hel('span', { class: 'legend-note' }, T('legend.metric.atRisk', { pct: fmtPct(risk, Math.abs(risk * 100 - Math.round(risk * 100)) < 1e-9 ? 0 : 1) }), row);
+  }
   function fillLegendStages() {
     const row = legend.rows[0];
     // The "No data" key waits, hidden and untitled (as the page's markup has it), outside the rows unless fog is on.
@@ -1608,8 +1626,7 @@
       humRows().forEach(([c, l]) =>
         legendItem(row, l, pg() ? T('legend.metric.title') : 'Share of the starting population still human', (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
       if (!pg()) hatchItems('hum-3', 'hum-1');
-      const risk = pg() && sim ? +sim.params.atRisk : 1;
-      if (risk < 0.2) hel('span', { class: 'legend-note' }, T('legend.metric.atRisk', { pct: fmtPct(risk, Math.abs(risk * 100 - Math.round(risk * 100)) < 1e-9 ? 0 : 1) }), row);
+      pgRiskNote(row);
       return;
     }
     [['st-1', 'Trace', pg() ? T('legend.st1.title') : 'Under 1 in a million people infected'],
@@ -1625,7 +1642,8 @@
     row.textContent = '';
     legendItem(row, 'Borders sealed', 'Dashed outline: the country has sealed its borders (land, links and sea routes)',
       (s) => sv('path', { class: 'overlay-border', d: 'M1.5 1.5h13v7h-13z' }, s));
-    legendItem(row, 'Flights grounded', 'Slashed ring: airports closed',
+    // (R-T round 5: in disease mode a grounding cuts most flights, and some still fly)
+    legendItem(row, pg() ? T('legend.air') : 'Flights grounded', pg() ? T('legend.air.title') : 'Slashed ring: airports closed',
       (s) => { sv('circle', { class: 'airport closed', cx: 8, cy: 5, r: 3.6 }, s); sv('line', { class: 'airport-slash', x1: 4.4, y1: 8.6, x2: 11.6, y2: 1.4 }, s); });
     // Fog of war: nothing undetected, denying, bitten-only or by sea is drawn, so their keys go too.
     const fogOn = fogActive();
@@ -1705,7 +1723,8 @@
     let html = `<div class="tt-name">${esc(rAddress(r))}</div>`;
     if (ph < 0) html += `<span class="chip chip--clean">${esc(OST_LABEL[OST.NONE])}</span><div class="tt-line">${esc(fmtPop(p0) + ' people')}</div>`;
     else {
-      const a = v.asOf[i], stamp = (x) => x >= 0 && x <= a, E = exEarly(i), at = (w, x) => (E && x <= E[0] ? `${w} ${xt(E[1], { day: E[3] })}` : `${w} day ${x}`);
+      // (pathogen mode, R-T round 4 SHOULD: the first day dated back, as the Regions list's chip has it)
+      const a = v.asOf[i], stamp = (x) => x >= 0 && x <= a, E = exEarly(i), at = (w, x) => (E && x <= E[0] ? `${w} ${xt(E[1], { day: E[3] })}` : pg() && w === 'reached' ? T('rg.reachedFogTip', { day: x }) : `${w} day ${x}`);
       const parts = [fmtPop(p0) + ' people', stamp(sim.rFirstDay[r]) ? at('reached', sim.rFirstDay[r]) : 'untouched'];
       if (stamp(sim.rOverDay[r])) parts.push(at('overrun', sim.rOverDay[r]));
       if (stamp(sim.rFallDay[r])) parts.push(at('fell', sim.rFallDay[r]));
@@ -1795,7 +1814,7 @@
     const f = v.flags[i];
     // A country with no land borders, links or sea routes has nothing to seal (and none to fly, none to ground).
     html += ttRow('Borders', !sealDeg[i] ? 'None' : f & FLAG.BORDER_CLOSED ? 'Sealed' : 'Open');
-    html += ttRow('Flights', !airDeg[i] ? 'None' : f & FLAG.AIR_CLOSED ? 'Grounded' : 'Flying');
+    html += ttRow('Flights', !airDeg[i] ? 'None' : f & FLAG.AIR_CLOSED ? (pg() ? T('tip.air.closed') : 'Grounded') : 'Flying');
     html += sparkSVG(i);
     setHTML(tip.el, html);
   }
@@ -1817,7 +1836,7 @@
     }
     const f = v.flags[i];
     html += ttRow('Borders', !sealDeg[i] ? 'None' : f & FLAG.BORDER_CLOSED ? 'Sealed' : 'Open');
-    html += ttRow('Flights', !airDeg[i] ? 'None' : f & FLAG.AIR_CLOSED ? 'Grounded' : 'Flying');
+    html += ttRow('Flights', !airDeg[i] ? 'None' : f & FLAG.AIR_CLOSED ? (pg() ? T('tip.air.closed') : 'Grounded') : 'Flying');
     html += sparkSVGFog(i);
     setHTML(tip.el, html);
   }
@@ -2516,14 +2535,16 @@
   // Package 11, pathogen mode in fog: reported cases (their share of the world and the week's new ones), reported active
   // cases, reported deaths; the countries that have reported cases.
   function renderTilesFogPg(d, W, v, back, none) {
-    const c = W.cases[d], a = W.active[d], de = W.deaths[d];
+    // (R-T round 4, SHOULD: the reported figures rounded to whole people first, as the exercise desk rounds them, so the
+    // tile and the desk never print the same day's figure differently: "1.65K" against "1.66K", "+360" against "+361")
+    const R = Math.round, c = R(W.cases[d]), a = R(W.active[d]), de = R(W.deaths[d]);
     setText($('tv-humans'), fmtTile(c));
-    setHTML($('ts-humans'), none ? esc(FOG_EMPTY) : `${esc(T('tile.people.share', { pct: fmtPct(c / world.W0) }))} · <span class="delta">${esc(fmtDelta(c - W.cases[back]))} this week</span>`);
+    setHTML($('ts-humans'), none ? esc(FOG_EMPTY) : `${esc(T('tile.people.share', { pct: fmtPct(c / world.W0) }))} · <span class="delta">${esc(fmtDeltaPg(c - R(W.cases[back])))} this week</span>`);
     setText($('tv-zombies'), fmtTile(a));
     let peak = 0, peakDay = 0;
     for (let t = 0; t <= d; t++) if (W.active[t] > peak) { peak = W.active[t]; peakDay = t; }
     // (R-T round 2, SHOULD: no "reported peak 0" while the reported peak rounds to nobody)
-    setText($('ts-zombies'), none ? FOG_EMPTY : `${fmtDelta(a - W.active[back])} this week` + (peak >= 0.5 ? ` · reported peak ${fmtCount(peak)} on day ${peakDay}` : ''));
+    setText($('ts-zombies'), none ? FOG_EMPTY : `${fmtDeltaPg(a - R(W.active[back]))} this week` + (peak >= 0.5 ? ` · reported peak ${fmtCount(peak)} on day ${peakDay}` : ''));
     let announced = 0;
     for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) announced++;
     setText($('tv-fallen'), fmtTile(de));
@@ -2536,12 +2557,12 @@
   function renderTilesPg(d) {
     const H = sim.history, ev = pgSeries().everInfected, x = ev[d], dx = d > 0 ? x - ev[d - 1] : 0;
     setText($('tv-humans'), fmtTile(x));
-    setHTML($('ts-humans'), `${esc(T('tile.people.share', { pct: fmtPct(x / world.W0) }))} · <span class="delta">${esc(fmtDelta(dx))} today</span>`);
+    setHTML($('ts-humans'), `${esc(T('tile.people.share', { pct: fmtPct(x / world.W0) }))} · <span class="delta">${esc(fmtDeltaPg(dx))} today</span>`);
     const now = (t) => H.bitten[t] + H.zombies[t], z = now(d);
     let peak = 0, peakDay = 0;
     for (let t = 0; t <= d; t++) if (now(t) > peak) { peak = now(t); peakDay = t; }
     setText($('tv-zombies'), fmtTile(z));
-    setText($('ts-zombies'), peak > 0 ? `${fmtDelta(d > 0 ? z - now(d - 1) : 0)} today · peak ${fmtCount(peak)} on day ${peakDay}` : 'None yet');
+    setText($('ts-zombies'), peak > 0 ? `${fmtDeltaPg(d > 0 ? z - now(d - 1) : 0)} today · peak ${fmtCount(peak)} on day ${peakDay}` : 'None yet');
     setText($('tv-fallen'), fmtTile(H.dead[d]));
     setText($('ts-fallen'), T('tile.third.sub', { hit: H.reached[d], total: world.inhabitedCount }));
     setAttr($('tile-fallen'), 'title', T('tile.title', { deaths: fmtCount(H.dead[d]), hit: H.reached[d], total: world.inhabitedCount, hosp: fmtCount(pgSeries().hospital[d]) }));
@@ -3287,6 +3308,11 @@
     if (pg() && e.type === 'arrival' && e.key && e.data && e.data.via === 'land' && world.indexOf(e.data.from) >= 0) {
       return T('ev.landArrival', { country: nameIn(world.indexOf(e.key)), from: nameIn(world.indexOf(e.data.from)) });
     }
+    // (R-T round 5: in disease mode a grounding cuts most flights, never all of them: the engine keeps 1–30% of a grounded
+    // country's flights, while its dispatch, zombie mode's, says "grounds all flights"; src/sim.js is frozen)
+    if (pg() && e.type === 'airClosed' && e.key) return T('ev.airClosed', { country: nameStart(world.indexOf(e.key)) });
+    // (R-T round 5, SHOULD: in fog a return of infection is news on its true day, before the country's reports show it)
+    if (pg() && e.type === 'reinfected' && e.key && fogActive()) return T('ev.reinfectedFog', { country: nameStart(world.indexOf(e.key)) });
     const h = e.key ? zfHost(e) : null;
     if (h) {
       const i = world.indexOf(e.key), from = flightFrom(h.zf);
@@ -3807,13 +3833,15 @@
   function tableCols() {
     const f = fogActive(), cols = f ? TABLE_COLS_FOG : TABLE_COLS;
     if (!pg()) return cols;
-    return cols.map((c, k) => (k === 2 || k === 3 ? { id: c.id, label: T((k === 2 ? 'tbl.people' : 'tbl.active') + (f ? '.fog' : '')) } : c));
+    // (R-T round 4: in the truth view the share column counts the infections acquired in the country, while the next one
+    // counts imported cases too; its head says so in its title)
+    return cols.map((c, k) => (k === 2 || k === 3 ? { id: c.id, label: T((k === 2 ? 'tbl.people' : 'tbl.active') + (f ? '.fog' : '')), title: k === 2 && !f ? T('tbl.people.title') : '' } : c));
   }
   function buildTableHead() {
     const thead = $('country-table').tHead;
     thead.innerHTML = '<tr>' + tableCols().map((c) => {
       const sort = table.sort === c.id ? ` aria-sort="${table.dir > 0 ? 'ascending' : 'descending'}"` : '';
-      return `<th scope="col"${sort}><button type="button" data-col="${c.id}">${esc(c.label)}</button></th>`;
+      return `<th scope="col"${sort}><button type="button" data-col="${c.id}"${c.title ? ` title="${esc(c.title)}"` : ''}>${esc(c.label)}</button></th>`;
     }).join('') + '</tr>';
   }
   function renderTable() {
@@ -3823,8 +3851,10 @@
       if (!world.inhabited[i]) continue;
       // (fog of war: the last report's publication day stands in the first-case column)
       const fd = v.official ? v.pub[i] : s.firstDay[i];
-      // (pathogen mode: the share ever infected, and the infected now, ill or not, in truth)
-      rows.push({ i, name: nameOf(i), st: v.status[i], left: pg() ? 1 - leftFrac(i, v) : leftFrac(i, v), z: pg() && !v.official ? v.E[i] + v.Z[i] : v.Z[i], first: fd >= 0 && fd <= d ? fd : Infinity });
+      // (pathogen mode: the share of infections acquired there (in fog, of reported cases), and the infected now, ill or not,
+      // in truth. R-T round 4: the share is pgEver's, unsnapped, as the board's and the panel's: leftFrac's snap read "0%"
+      // beside the panel's "Infections acquired here 29 · <0.1%")
+      rows.push({ i, name: nameOf(i), st: v.status[i], left: pg() ? pgEverShare(i, v) : leftFrac(i, v), z: pg() && !v.official ? v.E[i] + v.Z[i] : v.Z[i], first: fd >= 0 && fd <= d ? fd : Infinity });
     }
     const dir = table.dir;
     const cmp = {
@@ -3851,7 +3881,7 @@
       const [ck, cl] = chipOf(r.i, v);
       setClass(c.chip, 'chip chip--' + ck);
       setText(c.chip, cl);
-      setText(c.left, fmtPct(r.left, 1));
+      setText(c.left, pg() ? pgTablePct(r.left) : fmtPct(r.left, 1));
       setText(c.z, fmtCount(r.z));
       setText(c.first, r.first === Infinity ? '—' : 'Day ' + r.first);
       if (hold && tr.parentNode === tb) return;
@@ -3971,7 +4001,10 @@
     const btn = $('cp-start'), lead = $('cp-lead'), P = !demoMode && setup.mode === 'pathogen';
     const id = ZSim.strainOf(Object.assign({}, setup.strain, quickStrain()));
     const label = P ? (PGE.presetOf(setup.dis) === 'custom' ? 'custom-disease' : strainName(setup.dis)) : ZSim.PRESETS[id] ? ZSim.PRESETS[id].label : 'custom-strain';
-    setText(btn, `Start a ${label} outbreak here`);
+    // (pathogen mode, R-T round 4 SHOULD: the disease's name mid-sentence, lower case unless it starts with an acronym, and
+    // its article: "Start an mpox-like (2022) outbreak here", never "Start a Mpox-like (2022)"; zombie mode's words as before)
+    const name = P && /^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label;
+    setText(btn, `Start ${P && /^(?:[aeiou]|m[^aeiouy])/i.test(name) ? 'an' : 'a'} ${name} outbreak here`);
     // (package 11: a disease the engine refuses cannot start: the setup's own line says why)
     setDisabled(btn, !world.inhabited[i] || (P && !PGE.check(setup.dis).ok));
     // In the demo the start button leads the panel (it is the point of clicking a country);
@@ -4267,8 +4300,11 @@
       n[ph]++;
       setHidden(row.open, true);
       const chips = [];
-      const add = (label, day, cls) => { if (!none && day >= 0 && day <= a) chips.push(`<span class="chip ${cls}">${label} <span class="chip-day">${E && day <= E[0] ? esc(xt(E[2], { day: E[3] })) : 'D' + day}</span></span>`); };
-      add('Reached', sim.rFirstDay[r], 'chip--rg-1');
+      // (pathogen mode, R-T round 4 SHOULD: a region's first day is the true one, dated back once a report covers the region,
+      // never a day officials knew of it; an exercise's "by day" stamps keep their word, and zombie mode its own)
+      const reached = pg() ? T('rg.reachedFog') : 'Reached';
+      const add = (label, day, cls) => { if (!none && day >= 0 && day <= a) { const early = !!E && day <= E[0]; chips.push(`<span class="chip ${cls}">${early && label === reached ? 'Reached' : label} <span class="chip-day">${early ? esc(xt(E[2], { day: E[3] })) : 'D' + day}</span></span>`); } };
+      add(reached, sim.rFirstDay[r], 'chip--rg-1');
       add('Overrun', sim.rOverDay[r], 'chip--rg-2');
       add('Fell', sim.rFallDay[r], 'chip--rg-3');
       const sig = ['fog', none, a, ph, chips.join(''), isPz, r === selRegion, k < cap].join('|');
@@ -4382,7 +4418,7 @@
       add(pg() ? T('cp.chip.admitted') : 'Admitted', ann.day, 'chip chip--detected');
       if (ann.ev && ann.ev.data && ann.ev.data.imported) add('Imported case', ann.day, 'chip chip--detected');
     }
-    if (airDeg[i]) add('Flights grounded', s.airDay[i], 'chip');
+    if (airDeg[i]) add(pg() ? T('cp.chip.air') : 'Flights grounded', s.airDay[i], 'chip');
     if (sealDeg[i]) add('Borders sealed', s.borderDay[i], 'chip');
     if (pub) {
       if (pg()) pgOrderChips(i, d, add); else add('Martial law', s.lockDay[i], 'chip chip--lockdown');
@@ -4522,7 +4558,7 @@
     add('Detected', s.detectDay[i], late && ann.day <= d ? 'chip chip--denying' : 'chip chip--detected');
     if (late) add(pg() ? T('cp.chip.admitted') : 'Admitted', ann.day, 'chip chip--detected');
     if (ann && ann.ev && ann.ev.data && ann.ev.data.imported) add('Imported case', ann.day, 'chip chip--detected');
-    if (airDeg[i]) add('Flights grounded', s.airDay[i], 'chip');
+    if (airDeg[i]) add(pg() ? T('cp.chip.air') : 'Flights grounded', s.airDay[i], 'chip');
     if (sealDeg[i]) add('Borders sealed', s.borderDay[i], 'chip');
     if (pg()) pgOrderChips(i, d, add); else add('Martial law', s.lockDay[i], 'chip chip--lockdown');
     add('Collapsed', s.collapseDay[i], 'chip chip--collapsed');
@@ -4748,7 +4784,7 @@
     setDisabled(air, dis || noAir);
     setDisabled(bor, dis || noLand);
     const why = !inh ? 'Nobody lives here' : demoMode ? 'Start your own outbreak to give orders' : sim.outcome ? 'The run has ended' : scrubbing() ? 'Return to live to give orders' : '';
-    air.title = why || (noAir ? 'No air routes: there are no flights to ground' : 'Order this country to ground all flights');
+    air.title = why || (noAir ? 'No air routes: there are no flights to ground' : pg() ? T('cp.air.order') : 'Order this country to ground all flights');
     bor.title = why || (noLand ? 'No land borders, links or sea routes to seal' : 'Order this country to seal its borders');
     // The reasons are visible text too (a title never shows on touch).
     const notes = [];
@@ -4844,7 +4880,8 @@
     const k = stepIndex(meta, v);
     if (meta.key === 'cordons') return `${meta.help} ${k === 1 ? T('resp.cordon.1') : CORDON_HELP[k] || ''}`.trim();
     // (R-T step 9, round 3: the travel rules are the same for every disease, whatever its route of spread)
-    if (meta.key === 'travelPolicy') return (k === 0 ? T('resp.policy.0') : POLICY_HELP[k] || meta.help) + ' Closures already in force stay; pending ones are re-checked under the new policy. ' + T('resp.travel.same');
+    // (R-T round 5: and a grounding cuts most flights, not all of them)
+    if (meta.key === 'travelPolicy') return (k === 0 ? T('resp.policy.0') : POLICY_HELP[k] || meta.help) + ' Closures already in force stay; pending ones are re-checked under the new policy. ' + T('resp.travel.same') + ' ' + T('resp.travel.air');
     // (the engine's help says "severely ill"; the model's share is of people admitted to hospital)
     if (meta.key === 'ihr') return T('help.ihr');
     if (meta.key === 'orders') return T('orders.help.' + k, { inv: k ? Math.round(1 / (PGK.ORDER_LEVELS[k] * KC.LOCK_Z)).toLocaleString('en-US') : '' }) + (k ? ' ' + T('orders.lift', { days: PGK.LIFT_DAYS }) : '');
@@ -5557,7 +5594,8 @@
   // the hardest hit (deaths per 100,000 among countries of 1M+), the peak in hospital and the last to clear; the stamp.
   function endcardPg(o, s, pzI) {
     const P = s.pathogen || {}, W0 = world.W0, H = sim.history, d = o.day, inhab = s.inhabited || world.inhabitedCount;
-    const now = H.bitten[d] + H.zombies[d], never = Math.max(0, W0 - (P.everInfected || 0)), at = (n, day) => T('ec.atDay', { n: fmtCount(n), day });
+    // (R-T round 5, SHOULD: a peak on the run's last day is the highest so far, still rising at the end)
+    const now = H.bitten[d] + H.zombies[d], never = Math.max(0, W0 - (P.everInfected || 0)), at = (n, day) => T(day === d ? 'ec.atDayRising' : 'ec.atDay', { n: fmtCount(n), day });
     let sub;
     if (o.type !== 'contained') sub = T('ec.sub.night', { active: cap1(fmtPop(now)), humans: fmtPop(never) });
     else if (P.everInfected > PGK.CONTAINED_FRAC * W0) sub = T('ec.sub.big', { day: d, deaths: fmtPop(s.dead) });
@@ -5575,7 +5613,7 @@
       [T('ec.lost'), T('ec.share', { n: fmtCount(P.everInfected || 0), pct: fmtPct((P.everInfected || 0) / W0) })],
       [T('ec.deaths'), fmtCount(s.dead)],
       // (R-T step 9, round 4: the rule in the value, so the label fits its nowrap column)
-      [T('ec.hospital'), P.peakHospital > 0 ? T('ec.atDayBeds', { n: fmtCount(P.peakHospital), day: P.peakHospitalDay }) : T('ec.none')],
+      [T('ec.hospital'), P.peakHospital > 0 ? T(P.peakHospitalDay === d ? 'ec.atDayBedsRising' : 'ec.atDayBeds', { n: fmtCount(P.peakHospital), day: P.peakHospitalDay }) : T('ec.none')],
       [T('ec.countries'), T('ec.reached', { n: s.countriesReached, total: inhab })],
       [T('ec.fastest'), hard >= 0 ? T('ec.hardest', { country: nameStart(hard), x: (+(hx * 1e5).toPrecision(3)).toLocaleString('en-US') }) : T('ec.none')],
     ];
@@ -6719,6 +6757,9 @@
     substeps: { text: 'four to twenty-four small steps', expr: 'Math.min(24, Math.max(4,' },
   });
   const ff = (id) => esc(GUIDE_FORMULA_FACTS[id].text);
+  // (R-T round 5: the share of flights a grounding cuts, "by 70–99%", read off airKeep's range, so the disease guide's Travel
+  // rule follows the expression test/build.test.mjs checks in src/sim.js)
+  const airCutText = () => { const m = /(\d+)–(\d+)%/.exec(GUIDE_FORMULA_FACTS.airKeep.text); return m ? `by ${100 - +m[2]}–${100 - +m[1]}%` : ''; };
   const medianOf = (a) => {
     const s = a.slice().sort((x, y) => x - y), n = s.length;
     return !n ? 0 : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
@@ -7403,7 +7444,7 @@
       `<li><strong>${esc(L(2))}:</strong> it also grounds flights once a top air partner announces cases after the global alert, and screens arrivals harder.</li>` +
       `<li><strong>${esc(L(3))}:</strong> every country closes everything after the global alert.</li></ul>` +
       `<p>${esc(C(0))}, ${esc(C(1))} (only where a stay-at-home order is in force) or ${esc(C(2))} (from a country's announcement): internal cordons cut contact and keep infected people in, but tracers reach fewer of the infected.</p>`);
-    r += gRule('Travel', '<p>Only infected people who are not yet ill travel: by air, over land borders, by fixed links and by sea, along the same routes as in the tool\'s other outbreak mode, with fear, cordons, closures and screening acting on them in the same way. Whole travellers come first from the infectious stage before symptoms. People at risk travel as much as anyone.</p>');
+    r += gRule('Travel', `<p>Only infected people who are not yet ill travel: by air, over land borders, by fixed links and by sea, along the same routes as in the tool's other outbreak mode, with fear, cordons, closures and screening acting on them in the same way. Grounding a country's flights cuts them ${esc(airCutText())}, more for a more effective government; the rest still fly, so infected travellers can still leave and arrive. Whole travellers come first from the infectious stage before symptoms. People at risk travel as much as anyone.</p>`);
     r += gRule('How a run ends', `<ul class="g-list"><li><strong>Contained</strong> once nobody is infected any more and no more than ${G('CONTAINED_FRAC', 'pct')} of the world was ever infected.</li>` +
       '<li><strong>The epidemic is over</strong> once nobody is infected any more after a wider spread.</li>' +
       `<li><strong>Still spreading</strong> on day ${gv('DEFAULT_PARAMS.maxDays', 'int')} otherwise.</li></ul>`);
@@ -7721,6 +7762,8 @@
   // The fallback of Copy: the text shown in its read-only box, selected (plan D16).
   function exShowText(ta, text) { ta.value = text; setHidden(ta, false); try { ta.focus(); ta.select(); } catch (e) { /* ignore */ } exSay(xt('status.selected')); }
   const exHideOrigin = () => !!(ex.lock && ex.rec && !exRevealed() && !ex.rec.plan.disclose.origin);
+  // (package 11, R-T round 4: the disease stays undisclosed, as the strain lock has it)
+  const exHideStrain = () => !!(ex.lock && ex.rec && !exRevealed() && !(ex.rec.plan.disclose && ex.rec.plan.disclose.strain));
   // With the origin hidden, country i's region stamps (the fog's tooltip and Regions list) carry no order where it could
   // name patient zero's region (D23): up to its first report's data day c they read "by day c" alike (the regions that
   // report brings in), or, when week 1 starts later, before the start "before day S". [last collapsed day, keys, day], or

@@ -2310,7 +2310,10 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
     assert.deepEqual(lines.slice(4, 7), [X.USE, NOTE, ""], "the report's text: the statement, then disease mode's sentence");
     assert.ok(txt.trimEnd().endsWith(X.USE + "\n" + NOTE), "and the footer ends with both");
     assert.equal(html.split('<p class="ex-use">' + X.USE + '</p><p class="ex-use">' + NOTE + "</p>").length - 1, 2, "the report's page: both, in its header and its footer");
-    assert.ok(txt.includes("Needing hospital care at the peak (no limit on beds): "), "the hospital peak");
+    // (R-T round 5, SHOULD: on the last day played the figure is the highest so far and still rising, never "at the peak";
+    // P11-X4f)
+    const hp = rep.reveal.hospital;
+    assert.ok(hp && hp.n > 0 && txt.includes(hp.day === rep.header.end ? `Needing hospital care on day ${hp.day}, the last day played (no limit on beds): ` : "Needing hospital care at the peak (no limit on beds): "), "the hospital peak");
     // R-T step 9, round 3: the reveal's gaps name imported cases and infections acquired there, under a heading that
     // claims no gap, with no count beside a plural noun; no line of the report says "1 cases", "1 people" or "1 deaths"
     const gl = lines.filter((l) => l.includes("reported cases, imported ones included: "));
@@ -2427,9 +2430,10 @@ test("P11-X4 (R-T step 9, round 3). the pathogen report's and decisions' wording
   assert.equal(T("rv.coverups"), "Outbreaks announced after detection");
   assert.equal(T("rv.coverup", { Country: "China", n: 4 }), "China announced its outbreak 4 days after detecting it");
   assert.equal(T("rv.coverup", { Country: "China", n: 1 }), "China announced its outbreak 1 day after detecting it");
-  assert.equal(T("aar.dec.seen", { rep: "0", asOf: 92, act: "1" }), "Seen: reported active cases as of day 92: 0. Active cases in truth that day: 1.");
+  // (R-T round 4: the reported figure named as the estimate it is; P11-X4e)
+  assert.equal(T("aar.dec.seen", { rep: "0", asOf: 92, act: "1" }), "Seen: active cases as of day 92 (reported estimate): 0. Active cases in truth that day: 1.");
   assert.equal(T("aar.dec.seenNone", { act: "1" }), "Seen: no report yet. Active cases in truth that day: 1.");
-  assert.equal(T("aar.dec.seenIn", { country: "Spain", rep: "0", asOf: 92, act: "1" }), "Seen in Spain: reported active cases as of day 92: 0. Active cases in truth that day: 1.");
+  assert.equal(T("aar.dec.seenIn", { country: "Spain", rep: "0", asOf: 92, act: "1" }), "Seen in Spain: active cases as of day 92 (reported estimate): 0. Active cases in truth that day: 1.");
   assert.equal(T("aar.dec.seenNoneIn", { country: "Spain", act: "1" }), "Seen in Spain: no report yet. Active cases in truth that day: 1.");
   assert.equal(T("aar.dec.seenWorld", { rep: "1", victims: "5" }), "Seen: reported cases worldwide: 1. People infected in truth that day: 5.");
   assert.equal(T("prompt.world", { n: 1 }), "Countries that never announced their outbreaks, worldwide: 1. What could the room have known about them, and when?");
@@ -2541,6 +2545,57 @@ test("P11-X4d (R-T round 3). the desk's and the report's reported active cases a
   assert.equal(X.t("bf.top"), "Most reported active cases");
   assert.equal(X.t("aar.col.rep"), "Reported active");
   assert.equal(X.t("vocab.active"), "In this mode the active cases are the infected at large and the bitten under watch.");
+});
+
+// ------------------------------------------------------------------ P11-X4e (R-T round 4)
+// R-T's round-4 walk-through: round 3's finding came back in the reveal and the report, which still set the home's reported
+// active-case estimate beside its reported cases in zombie words ("Active cases: 8 reported, 23 true" under "Cases reported as
+// of day 121, imported ones included: 5"; SARS-like, Singapore cell, day 126), and the decisions' "Seen:" lines called it
+// "reported active cases". SHOULDs: the desk's and the report's ministry's count never said what it counts (the
+// government's own count of active cases, an estimate a later count revises for the same day: "101, as of day 49" in week 2,
+// "134, as of day 49" in week 3), and the report's "As of day" column gave the same day for two reported figures with no
+// word of why. Wording only (STRINGS' pathogen overrides, and one line with the report's table in a pathogen Country-cell
+// report); zombie mode's words and report are package 10's.
+test("P11-X4e (R-T round 4). the reveal and the report name the home's reported active cases as an estimate, the ministry's count says what it counts, and the report's table says a later report can re-estimate the same day; zombie mode unchanged", () => {
+  const T = (k, p) => X.t(k, p, "en", "pathogen");
+  assert.equal(T("rv.homeActive", { rep: "8", tru: "23" }), "Active cases (reported estimate): 8; in truth: 23");
+  assert.equal(T("aar.dec.seen", { rep: "109", asOf: 54, act: "300" }), "Seen: active cases as of day 54 (reported estimate): 109. Active cases in truth that day: 300.");
+  assert.equal(T("bf.own"), "Your ministry's own count of active cases (an estimate)");
+  assert.equal(T("bf.ownAsOf", { day: 49, pub: 51 }), "As of day 49 (counted on day 51); a later count can re-estimate the same day");
+  assert.equal(T("aar.col.own"), "Ministry's count (estimate)");
+  assert.equal(T("aar.series.own"), "Ministry's count (estimate)");
+  assert.equal(T("aar.asOfNote"), "As of day: the day a reported figure describes. A later report can re-estimate the same day at its own rate of counting, so one as-of day can carry two different figures.");
+  for (const k of ["rv.homeActive", "aar.dec.seen", "aar.dec.seenIn", "bf.own", "bf.ownAsOf", "aar.col.own", "aar.series.own"]) {
+    const v = X.STRINGS.pathogen.en[k], z = X.STRINGS.en[k];
+    assert.deepEqual([...v.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]).sort(), [...z.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]).sort(), k);
+  }
+  for (const k of ["rv.homeActive", "aar.dec.seen", "aar.dec.seenIn", "bf.own", "bf.ownAsOf", "aar.col.own", "aar.series.own", "aar.asOfNote"])
+    for (const w of X.BAN.pathogen) assert.ok(!new RegExp("\\b" + w.replace(/ /g, "\\s+"), "i").test(T(k)), k + " says " + w);
+  // a pathogen Country-cell report (2009 H1N1-like, Mexico's cell): the reveal, the decisions' lines and the table
+  const P = pgShort(), rep = X.aar({ adapter: PX, record: P.rec, exercise: P.result() }), txt = X.aarText(rep, fmtP), html = X.aarHTML(rep, fmtP);
+  assert.ok(!/Active cases: [\d.,]+[KMB]? reported/.test(txt), "no zombie wording of the home's active cases");
+  assert.ok(/\nActive cases \(reported estimate\): [\d.,]+[KMB]?; in truth: [\d.,]+[KMB]?\n/.test(txt), "the reveal's line");
+  const seen = txt.split("\n").filter((l) => l.startsWith("Seen"));
+  assert.ok(seen.length > 0 && seen.every((l) => /\(reported estimate\)|no report yet/.test(l) && !/reported active cases/.test(l)), seen.join(" | "));
+  assert.ok(txt.includes("Ministry's count (estimate)") && !/Ministry's count(?! \(estimate\))/.test(txt), "the table's column");
+  assert.ok(txt.includes("Week by week\n------------\n" + T("aar.asOfNote") + "\n"), "the line with the table, in the text");
+  assert.ok(html.includes("</svg><p>" + T("aar.asOfNote").replace(/'/g, "&#39;") + "</p></section>"), "and after the table and chart in the page");
+  // the desk's own count (COVID-like from China, Country cell China, day 60): what it counts, with the half-line
+  const r = plainP(pgScen("covid", "156", 1)).to(60), pub = PX.pub(r.sim, r.obs, 60, { cell: { kind: "country", home: "156" }, fmt: fmtP });
+  const own = X.brief(pub, { role: "health", items: [], fmt: fmtP }).sections.find((sec) => sec.id === "own");
+  assert.ok(own && own.heading === T("bf.own") && own.rows[0].label === T("bf.own"), JSON.stringify(own));
+  assert.ok(pub.own.none || own.rows[0].note === T("bf.ownAsOf", { day: pub.own.asOf, pub: pub.own.pub }), JSON.stringify(own.rows[0]));
+  // an International-cell report has no such line (its as-of day is the world's reported cases'), nor a zombie report
+  const PI = pgShortIntl(), ti = X.aarText(X.aar({ adapter: PX, record: PI.rec, exercise: PI.result() }), fmtP);
+  assert.ok(!ti.includes(T("aar.asOfNote")), "International cell");
+  const Zs = lurkerSession(), tz = X.aarText(X.aar({ adapter: A, record: Zs.rec, exercise: Zs.result() }), fmt);
+  assert.ok(!tz.includes(T("aar.asOfNote")) && /Active cases: [\d.,]+[KMB]? reported, [\d.,]+[KMB]? true/.test(tz) && tz.includes("Ministry's count") && !tz.includes("(estimate)"), "zombie mode's report");
+  // zombie mode's words are package 10's
+  assert.equal(X.t("rv.homeActive", { rep: "8", tru: "23" }), "Active cases: 8 reported, 23 true");
+  assert.equal(X.t("bf.own"), "Your ministry's own count");
+  assert.equal(X.t("bf.ownAsOf", { day: 49, pub: 51 }), "As of day 49 (counted on day 51)");
+  assert.equal(X.t("aar.col.own"), "Ministry's count");
+  assert.equal(X.t("aar.dec.seen", { rep: "0", asOf: 92, act: "1" }), "Seen: 0 reported active cases as of day 92. True that day: 1 active cases.");
 });
 
 // ------------------------------------------------------------------ P11-X5
@@ -2688,4 +2743,72 @@ test("P11-X6. zombie mode is package 10's: P10-1 … P10-10 run unchanged in thi
     assert.equal(A.sum(Rn.session.sim, Rn.session.obs), A10.sum(R10.session.sim, R10.session.obs));
     assert.equal(X.encode(Rn.session.rec), X10.encode(R10.session.rec));
   }
+});
+
+// ------------------------------------------------------------------ P11-X4f (R-T round 5)
+// R-T's fifth walk-through (plan step 9; wording only, H10). NEW: the desk's news said a country "grounds all flights" (the
+// engine's text, src/sim.js, frozen), while a grounded country keeps 1 − (0.7 + 0.29 × government effectiveness) of its
+// flights, 1–30%; the airports lever's help and the travel posture's said nothing of it. In pathogen mode the news says
+// "grounds most flights", the helps say that a grounding cuts 70–99% of flights, not all of them, and the border desk's
+// partners read "most flights grounded". SHOULDs: in the news a return of infection says the figures follow (it is news on
+// its true day, before the country's reports show it); the reveal's hospital figure on the last day played says it is the
+// highest so far and still rising, never "at the peak"; the debrief prompt on a late announcement that fell between two
+// turns asks what the room would have done, never "Your government stayed silent". Zombie mode is package 10's.
+test("P11-X4f (R-T round 5). pathogen mode's news, helps and partners say a grounding cuts most flights; a return of infection's news says the figures follow; the reveal's hospital figure on the last day is still rising; a late announcement between turns has its own prompt; zombie mode unchanged", () => {
+  const T = (k, p) => X.t(k, p, "en", "pathogen");
+  // the engine's numbers: 1 − (a + b·gov), gov from 0 to 1
+  const simSrc = readFileSync(resolve(root, "src/sim.js"), "utf8"), m = /\(flags\[j\] & AIR_CLOSED\) \? 1 - \((0\.\d+) \+ (0\.\d+) \* gov\[j\]\) : 1\)/.exec(simSrc);
+  assert.ok(m, "the engine's expression");
+  const range = `${Math.round(+m[1] * 100)}–${Math.round((+m[1] + +m[2]) * 100)}%`;
+  assert.equal(range, "70–99%");
+  assert.equal(T("dec.air.help"), `From the next day. Grounding flights is public and acts at both ends; it cuts the country's flights by ${range} (more for a more effective government), not all of them. Standing policy does not reopen a closure your government's own rules already put in force.`);
+  assert.equal(T("dec.world.travelPolicy.help"), `In this simulation every government follows it. A grounding cuts a country's flights by ${range} (more for a more effective government), not all of them. Lowering it cancels closures that are ordered but not yet in force.`);
+  assert.equal(T("bf.flagsAir"), "most flights grounded");
+  const Pt = X._internal.PATHOGEN_TEXT, Zt = X._internal.ZOMBIE_TEXT;
+  assert.ok(Object.isFrozen(Pt.events) && !("events" in Zt), "only pathogen mode words these dispatches its own way");
+  // the news of a COVID-like run from China (seed 2): every grounding in pathogen words; the raw text is the engine's
+  const r = plainP(pgScen("covid", "156", 2)).to(120), air = r.sim.events.filter((e) => e.type === "airClosed");
+  assert.ok(air.length >= 1, "groundings by day 120: " + air.length);
+  for (const batch of [false, true]) {
+    const news = X.visibleEvents(r.sim.events, viewP(r, batch), r.sim.day);
+    for (const e of air) {
+      const x = news.find((y) => y.e === e);
+      assert.ok(x && x.text === `${fmtP.nameStart(e.key)} grounds most flights` && x.raw === e.text && / grounds all flights$/.test(e.text), `${e.key} on day ${e.day}: ${x && x.text}`);
+    }
+    assert.ok(!news.some((x) => /\ball flights\b/.test(x.text)), "no news says all flights");
+    // zombie words with the zombie texts (the deny-lists are the same)
+    const zn = X.visibleEvents(r.sim.events, { ...viewP(r, batch), texts: Zt }, r.sim.day);
+    for (const e of air) assert.equal(zn.find((y) => y.e === e).text, e.text);
+  }
+  const pub = PX.pub(r.sim, r.obs, air[0].day + 1, { cell: { kind: "international" }, since: air[0].day - 1, fmt: fmtP });
+  assert.ok(pub.news.some((x) => x.type === "airClosed" && x.text === `${fmtP.nameStart(air[0].key)} grounds most flights`), "adapter.pub's news");
+  // a return of infection, in the news (a country that has announced): the figures follow
+  const back = { type: "reinfected", key: "056", day: 365, pri: 30, text: "Infection returns to Belgium", data: {} };
+  const view = { reports: () => ({ pub: [40], asOf: [38] }), active: null, last: 365, nameStart: fmtP.nameStart, rules: PX.fog.rules };
+  assert.deepEqual(X.visibleEvents([back], { ...view, texts: Pt }, 365).map((x) => [x.text, x.raw]), [[`${fmtP.nameStart("056")}: infection returns; its official figures may show it only later`, back.text]]);
+  assert.deepEqual(X.visibleEvents([back], { ...view, texts: Zt }, 365).map((x) => x.text), [back.text], "zombie mode");
+  // the reveal's hospital figure: "at the peak" before the last day played; on it, the highest so far and still rising
+  assert.equal(T("rv.hospitalRising", { n: 26300, count: "26.3K", day: 126 }), "Needing hospital care on day 126, the last day played (no limit on beds): 26.3K people, the highest so far and still rising");
+  assert.equal(T("rv.hospitalRising", { n: 1, count: "1", day: 126 }), "Needing hospital care on day 126, the last day played (no limit on beds): 1 person, the highest so far and still rising");
+  const P = pgShort(), rep = X.aar({ adapter: PX, record: P.rec, exercise: P.result() }), end = rep.header.end;
+  const withPeak = (day) => { const c = JSON.parse(JSON.stringify(rep)); c.reveal.hospital = { n: 26300, day }; return X.aarText(c, fmtP); };
+  assert.ok(withPeak(end).includes(`\nNeeding hospital care on day ${end}, the last day played (no limit on beds): 26300 people, the highest so far and still rising\n`), "on the last day");
+  assert.ok(withPeak(end - 3).includes(`\nNeeding hospital care at the peak (no limit on beds): 26300 people, on day ${end - 3}\n`) && !withPeak(end - 3).includes("still rising"), "before it");
+  // the debrief prompt on the home's late announcement: a turn between detection and the announcement, or none
+  const base = (mode, days) => ({ header: { cell: { home: "702" }, versions: { mode } }, decisions: [], injects: [], requests: [], weeks: days.map((day, k) => ({ k: k + 1, day })),
+    reveal: { home: { key: "702" }, coverups: [{ key: "702", days: 2, detectDay: 114, announceDay: 116 }], world: { cases: [5, 23] }, silent: { count: 0 } } });
+  const keyOf = (rp) => X.prompts(rp).find((p) => /^prompt\.silence/.test(p.key));
+  assert.deepEqual(keyOf(base("pathogen", [105, 112, 119])), { key: "prompt.silenceBetween", params: { n: 2 } }, "no turn from day 114 to 115");
+  assert.deepEqual(keyOf(base("pathogen", [105, 112, 115, 119])), { key: "prompt.silence", params: { n: 2 } }, "a turn on day 115: the room could have gone public");
+  assert.deepEqual(keyOf(base("pathogen", [105, 114, 121])), { key: "prompt.silence", params: { n: 2 } }, "a turn on the detection day");
+  assert.deepEqual(keyOf(base("zombie", [105, 112, 119])), { key: "prompt.silence", params: { n: 2 } }, "zombie mode: package 10's prompt");
+  assert.equal(T("prompt.silenceBetween", { n: 2 }), "Your government's standing rules announced the outbreak 2 days after detection, between turns. What would the room have done?");
+  assert.equal(T("prompt.silenceBetween", { n: 1 }), "Your government's standing rules announced the outbreak 1 day after detection, between turns. What would the room have done?");
+  for (const k of ["dec.air.help", "dec.world.travelPolicy.help", "bf.flagsAir", "rv.hospitalRising.one", "rv.hospitalRising.other", "prompt.silenceBetween.one", "prompt.silenceBetween.other"])
+    for (const w of X.BAN.pathogen) assert.ok(!new RegExp("\\b" + w.replace(/ /g, "\\s+"), "i").test(T(k)), k + " says " + w);
+  // zombie mode's words are package 10's
+  assert.equal(X.t("dec.air.help"), "From the next day. Grounding flights is public and acts at both ends. Kept open by order holds even if the government collapses. Standing policy does not reopen a closure your government's own rules already put in force.");
+  assert.equal(X.t("dec.world.travelPolicy.help"), "In this simulation every government follows it. Lowering it cancels closures that are ordered but not yet in force.");
+  assert.equal(X.t("bf.flagsAir"), "flights grounded");
+  assert.equal(X.t("prompt.silence", { n: 2 }), "Your government stayed silent for 2 days. What did that cost, and who knew?");
 });

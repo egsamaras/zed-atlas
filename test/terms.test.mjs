@@ -364,7 +364,8 @@ test('P11-T (R-T step 9, round 3, M5): the close-contact note, the travel policy
   assert.equal(P['travel.contact'], 'Governments in this simulation still close flights and borders by the same rules for every disease; travel closures are not a recommended measure for a disease spread by close contact.');
   assert.equal(P['resp.travel.same'], 'Governments close flights and borders by the same rules for every disease, whatever its route of spread.');
   const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
-  assert.ok(app.includes("if (meta.key === 'travelPolicy') return (k === 0 ? T('resp.policy.0') : POLICY_HELP[k] || meta.help) + ' Closures already in force stay; pending ones are re-checked under the new policy. ' + T('resp.travel.same');"), 'pgSliderHelp');
+  // (R-T round 5: followed by the sentence that a grounding cuts most flights; P11-T (R-T round 5) below)
+  assert.ok(app.includes("if (meta.key === 'travelPolicy') return (k === 0 ? T('resp.policy.0') : POLICY_HELP[k] || meta.help) + ' Closures already in force stay; pending ones are re-checked under the new policy. ' + T('resp.travel.same') + ' ' + T('resp.travel.air');"), 'pgSliderHelp');
   assert.match(app, /isPgParams\(p\) && B\.route === 'contact' \? ' ' \+ T\('travel\.contact'\) : ''/, 'the brief\'s blurb');
 });
 
@@ -436,7 +437,8 @@ test('P11-T (R-T step 9, round 4): the end card\'s hospital label is short and i
   assert.ok(P['ec.hospital'].length <= 26 && !/[()]/.test(P['ec.hospital']), P['ec.hospital']);
   assert.equal(Z.t('pathogen', 'ec.atDayBeds', { n: '1', day: 8 }), '1 on day 8 (no limit on beds)');
   const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
-  assert.ok(app.includes("[T('ec.hospital'), P.peakHospital > 0 ? T('ec.atDayBeds', { n: fmtCount(P.peakHospital), day: P.peakHospitalDay }) : T('ec.none')],"), 'the end card\'s row');
+  // (R-T round 5, SHOULD: a peak on the run's last day says it is still rising; P11-T (R-T round 5, SHOULDs) below)
+  assert.ok(app.includes("[T('ec.hospital'), P.peakHospital > 0 ? T(P.peakHospitalDay === d ? 'ec.atDayBedsRising' : 'ec.atDayBeds', { n: fmtCount(P.peakHospital), day: P.peakHospitalDay }) : T('ec.none')],"), 'the end card\'s row');
   // every other pathogen end-card label is as short as package 10's longest ("Countries reached")
   for (const k of ['ec.peak', 'ec.lost', 'ec.deaths', 'ec.hospital', 'ec.countries', 'ec.fastest']) assert.ok(Z.t('pathogen', k).length <= 26, k);
 });
@@ -773,8 +775,343 @@ test('P11-T (R-T round 3, SHOULDs): nobody is said to declare an outbreak over, 
   assert.equal(Z.t('pathogen', 'legend.metric.atRisk', { pct: '1.3%' }), 'Only 1.3% of people can catch this disease, so every country stays in the palest shade.');
   const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
   assert.ok(app.includes("      if (pg()) hel('span', { class: 'legend-head' }, T('legend.metric.head'), row);\n      humRows().forEach"), 'the head before the shades, pathogen mode only');
-  assert.ok(app.includes("      const risk = pg() && sim ? +sim.params.atRisk : 1;\n      if (risk < 0.2) hel('span', { class: 'legend-note' }, T('legend.metric.atRisk', { pct: fmtPct(risk, Math.abs(risk * 100 - Math.round(risk * 100)) < 1e-9 ? 0 : 1) }), row);"), 'the at-risk line');
+  // (R-T round 4: the line is pgRiskNote's, in the truth view's key and in fog's; P11-T (R-T round 4, SHOULDs) below)
+  assert.ok(app.includes("    const risk = pg() && sim ? +sim.params.atRisk : 1;\n    if (risk < 0.2 && !exHideStrain()) hel('span', { class: 'legend-note' }, T('legend.metric.atRisk', { pct: fmtPct(risk, Math.abs(risk * 100 - Math.round(risk * 100)) < 1e-9 ? 0 : 1) }), row);") &&
+    app.includes("      if (!pg()) hatchItems('hum-3', 'hum-1');\n      pgRiskNote(row);\n      return;"), 'the at-risk line');
   assert.ok(app.includes("    fogModeSync();\n    // (pathogen mode: the share map's key follows the run's disease, R-T round 3)\n    if (pg()) fillLegendStages();"), 'the key follows each disease run');
   const css = await readFile(path.join(ROOT, 'src', 'styles.css'), 'utf8');
   assert.ok(css.includes('.legend-note { grid-column: 1 / -1; width: 0; min-width: 100%; white-space: normal; color: var(--ink-2); }'), 'the line adds no width to the key');
+});
+
+// ---- R-T's round-4 walk-through (plan step 9; every verified finding on the SARS-like and mpox-like presets, and the cheap
+// SHOULDs). Wording and page display only: the engine, the presets, the observer, the harness and the held-out dependency
+// set are unchanged (H10). The tests below run the page's own functions (from src/app.js) on stand-ins; the smoke
+// reproduces each case on the in-sample presets (EF-18).
+const fnSrc = (app, name) => { const m = new RegExp('\\n  (function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\})\\n').exec(app); return m ? m[1] : null; };
+const constSrc = (app, name) => { const m = new RegExp('\\n  const ' + name + ' = ([^\\n]*);\\n').exec(app); return m ? m[1] : null; };
+
+// NEW: in the truth view the table's "Ever infected %" column read "0%" for every share under 1e-7 (leftFrac's snap) and left
+// imported cases out while "Infected now" beside it counts them (mpox-like from the UK, day 180: "United States | Cleared | 0%
+// | 0" against the panel's "Infections acquired here 29 · <0.1%"). In disease mode the column takes pgEver's unsnapped share,
+// as the board and the panel do, in the cell and the sort; it is named for what it counts, with the reason in its title.
+// Zombie mode's table is unchanged.
+test('P11-T (R-T round 4): the table\'s share column reads pgEver\'s unsnapped share ("<0.1%", never "0%" beside an infection acquired there), sorts by it, and is named "Acquired here %" with its title', async () => {
+  const Z = await load(), S = Z.STRINGS.pathogen, P = Z.PATHOGEN;
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8'), ZSim = require(path.join(ROOT, 'src', 'sim.js'));
+  const srcs = { renderTable: fnSrc(app, 'renderTable'), leftFrac: fnSrc(app, 'leftFrac'), fmtPct: fnSrc(app, 'fmtPct'), tableCols: fnSrc(app, 'tableCols'), buildTableHead: fnSrc(app, 'buildTableHead') };
+  for (const [k, v] of Object.entries(srcs)) assert.ok(v, k);
+  const fmtCount = (x) => ZSim.fmtCount(Math.max(0, +x || 0)), clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ST = { CLEAN: 0, HIDDEN: 1, DETECTED: 2, LOCKDOWN: 3, COLLAPSED: 4, FALLEN: 5, CLEARED: 6 }, STATUS_RANK = [0, 2, 3, 4, 5, 6, 1, -1];
+  // the trainer's countries on day 180: the United States (29 acquired), Italy (3, infected now 1), Germany (1), Taiwan (1
+  // acquired, 2 infected now), an untouched country, and a large share
+  const names = ['United States', 'Italy', 'Germany', 'Taiwan', 'Chad', 'Peru'], pop0 = [3.35e8, 5.9e7, 8.4e7, 2.39e7, 1.8e7, 3.4e7];
+  const ever = [29, 3, 1, 1, 0, 6.8e6], E = [0, 0, 0, 1, 0, 1e4], Zl = [0, 1, 0, 1, 0, 2e4];
+  let mode = 'pathogen', fog = false, cells = null;
+  const pg = () => mode === 'pathogen', fogActive = () => fog, T = (k, p) => Z.t('pathogen', k, p), humansOf = () => 0;
+  const v = { status: [ST.CLEARED, ST.DETECTED, ST.CLEARED, ST.DETECTED, ST.CLEAN, ST.DETECTED], E, Z: Zl, official: null };
+  const cases = [40, 5, 3, 2, 0, 1e6], pgEver = (i, w) => (w.official ? cases[i] : ever[i]), viewData = () => v, viewDay = () => 180, N = names.length, world = { inhabited: names.map(() => 1) };
+  const sim = { state: { firstDay: [40, 30, 50, 60, -1, 20] } }, nameOf = (i) => names[i], tableOn = true, selIdx = -1;
+  const table = { sort: 'humans', dir: -1, rows: new Map(), hold: 0 }, tb = { children: [], contains: () => false, insertBefore(tr, at) { const k = this.children.indexOf(tr); if (k >= 0) this.children.splice(k, 1); const j = at ? this.children.indexOf(at) : -1; if (j >= 0) this.children.splice(j, 0, tr); else this.children.push(tr); tr.parentNode = this; } };
+  const thead = { innerHTML: '' }, $ = () => ({ tBodies: [tb], tHead: thead }), document = { activeElement: null, body: {} }, performance = { now: () => 0 };
+  const makeTableRow = (i) => ({ i, _c: { chip: {}, left: {}, z: {}, first: {} }, parentNode: null, hasAttribute: () => false, removeAttribute() {} }), setText = (el, t) => { el.t = t; }, setClass = () => {}, setAttr = () => {};
+  const chipOf = () => ['x', 'x'], focusEl = () => {}, TABLE_COLS = [{ id: 'name', label: 'Country' }, { id: 'status', label: 'Status' }, { id: 'humans', label: 'Humans left %' }, { id: 'zombies', label: 'Zombies' }, { id: 'first', label: 'First case' }];
+  const TABLE_COLS_FOG = [{ id: 'name', label: 'Country' }, { id: 'status', label: 'Status' }, { id: 'humans', label: 'Humans left % (reported)' }, { id: 'zombies', label: 'Reported zombies' }, { id: 'last', label: 'Last report' }];
+  const pgSh = constSrc(app, 'pgEverShare'), pgEverShare = pgSh ? eval(pgSh) : null;
+  // (R-T round 5: the cell's format below 1%)
+  const pts = constSrc(app, 'pgTablePct'), pfs = fnSrc(app, 'fmtPctFog'), fmtPctFog = pfs ? eval('(' + pfs + ')') : null;
+  let pgTablePct = null;
+  const fmtPct = eval('(' + srcs.fmtPct + ')');
+  if (pts) pgTablePct = eval(pts);
+  const leftFrac = eval('(' + srcs.leftFrac + ')'), tableCols = eval('(' + srcs.tableCols + ')'), buildTableHead = eval('(' + srcs.buildTableHead + ')');
+  const renderTable = eval('(' + srcs.renderTable + ')');
+  const read = () => { table.rows.clear(); tb.children = []; renderTable(); return tb.children.map((tr) => [names[tr.i], tr._c.left.t, tr._c.z.t]); };
+  // the truth view, sorted by the share, most first: every reached country with an infection acquired there reads above 0%
+  const rows = read();
+  // (R-T round 5, SHOULD: below 1% the board's two significant figures, so these shares under one in ten million read
+  // "<0.00001%", never "<0.1%" on every row; P11-T (R-T round 5, SHOULDs) below)
+  assert.deepEqual(rows, [['Peru', '20.0%', '30K'], ['United States', '<0.00001%', '0'], ['Italy', '<0.00001%', '1'], ['Taiwan', '<0.00001%', '2'], ['Germany', '<0.00001%', '0'], ['Chad', '0%', '0']],
+    'the share of the infections acquired there (the panel\'s "29 · <0.1%"), sorted by the unsnapped share');
+  assert.equal(S['tbl.people'], 'Acquired here %');
+  assert.equal(P['tbl.people.title'], 'Infections acquired here, as a share of the people; imported cases are not counted, while Infected now counts them.');
+  assert.equal(Z.t('zombie', 'tbl.people'), 'Humans left %');
+  // a fraction of a person reads none, as the panel's "0 · 0%"
+  ever[2] = 0.3;
+  assert.equal(read().find((r) => r[0] === 'Germany')[1], '0%');
+  ever[2] = 1;
+  // in fog the column is the reported cases' share, unsnapped too (pgEver reads v.cases there)
+  v.official = {}; v.pub = [10, 10, 10, 10, -1, 10]; fog = true;
+  assert.deepEqual(read().map((r) => [r[0], r[1]]), [['Peru', '2.9%'], ['United States', '0.000012%'], ['Italy', '<0.00001%'], ['Taiwan', '<0.00001%'], ['Germany', '<0.00001%'], ['Chad', '0%']], 'fog: reported cases');
+  v.official = null; fog = false;
+  // the head: named for what it counts, with the reason in its title in the truth view; fog's head and zombie mode's as before
+  buildTableHead();
+  assert.ok(thead.innerHTML.includes(`<button type="button" data-col="humans" title="${esc(P['tbl.people.title'])}">Acquired here %</button>`), thead.innerHTML);
+  fog = true; buildTableHead();
+  assert.ok(thead.innerHTML.includes('<button type="button" data-col="humans">Cases % (reported)</button>') && !thead.innerHTML.includes('title='), thead.innerHTML);
+  mode = 'zombie'; fog = false; table.sort = 'humans'; buildTableHead();
+  assert.equal(thead.innerHTML, '<tr>' + TABLE_COLS.map((c) => `<th scope="col"${c.id === 'humans' ? ' aria-sort="descending"' : ''}><button type="button" data-col="${c.id}">${esc(c.label)}</button></th>`).join('') + '</tr>', 'zombie mode\'s head');
+  // zombie mode's cells: leftFrac, as before
+  v.status = v.status.map(() => ST.DETECTED);
+  const zr = read();
+  assert.ok(zr.every((r) => r[1] === '0%' || /%$/.test(r[1])) && app.includes("left: pg() ? pgEverShare(i, v) : leftFrac(i, v)"), 'zombie mode keeps leftFrac');
+});
+
+// SHOULDs: the tiles read "−0 today" for a small negative change (mpox-like, day 120: "INFECTED NOW 248 | −0 today"); and in
+// an exercise the fog tile and the desk printed the same day's reported cases differently ("1.65K" against "1.66K", "+360
+// this week" against "+361"), because the desk rounds the reports to whole people first. Zombie mode's tiles are unchanged.
+test('P11-T (R-T round 4, SHOULDs): no "−0" on a tile, and the fog tiles round the reported figures as the exercise desk does', async () => {
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8'), ZSim = require(path.join(ROOT, 'src', 'sim.js')), Z = await load();
+  const fmtCount = (x) => ZSim.fmtCount(Math.max(0, +x || 0)), MINUS = '−';
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fd = constSrc(app, 'fmtDelta'), fdp = constSrc(app, 'fmtDeltaPg'), ft = fnSrc(app, 'fmtTile'), fp = fnSrc(app, 'fmtPct');
+  assert.ok(fd && ft && fp, 'fmtDelta, fmtTile, fmtPct');
+  const TILE_UNITS = ['', 'K', 'M', 'B', 'T'], fmtDelta = eval(fd), fmtDeltaPg = fdp ? eval(fdp) : undefined, fmtTile = eval('(' + ft + ')'), fmtPct = eval('(' + fp + ')');
+  const out = {}, $ = (id) => (out[id] = out[id] || { id }), setText = (el, t) => { el.t = t; }, setHTML = (el, t) => { el.t = t.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<'); }, setAttr = () => {};
+  const T = (k, p) => Z.t('pathogen', k, p), world = { W0: 8e9, inhabitedCount: 3, inhabited: [1, 1, 1] }, N = 3, OST = { NONE: 0, UNINHABITED: 9 }, FOG_EMPTY = 'No reports yet';
+  const fogPg = fnSrc(app, 'renderTilesFogPg'), truthPg = fnSrc(app, 'renderTilesPg');
+  assert.ok(fogPg && truthPg, 'renderTilesFogPg, renderTilesPg');
+  const renderTilesFogPg = eval('(' + fogPg + ')');
+  // the desk's figures (ZExercise's pub rounds each report to whole people; brief prints f.count of them)
+  const W = { cases: new Float64Array(88), active: new Float64Array(88), deaths: new Float64Array(88) };
+  W.cases[80] = 1294.4; W.cases[87] = 1654.6; W.active[80] = 600.2; W.active[87] = 600.1; W.deaths[87] = 12;
+  renderTilesFogPg(87, W, { ost: [1, 1, 0] }, 80, false);
+  const desk = fmtCount(Math.round(W.cases[87])), change = '+' + fmtCount(Math.round(W.cases[87]) - Math.round(W.cases[80]));
+  assert.equal(desk, '1.66K');
+  assert.equal(out['tv-humans'].t, '1.66K', 'the tile reads the desk\'s figure');
+  assert.ok(out['ts-humans'].t.endsWith(` · ${change} this week`) && change === '+361', out['ts-humans'].t);
+  assert.ok(out['ts-zombies'].t.startsWith('0 this week'), 'a change of nobody: ' + out['ts-zombies'].t);
+  // the truth view: infected now falling by a fraction of a person reads "0 today"
+  const H = { bitten: new Float64Array(121), zombies: new Float64Array(121), dead: new Float64Array(121), reached: new Float64Array(121) };
+  H.bitten[119] = 100.2; H.zombies[119] = 148.1; H.bitten[120] = 100; H.zombies[120] = 148;
+  const ever = new Float64Array(121); ever[119] = 900.2; ever[120] = 900.4;
+  const sim = { history: H }, pgSeries = () => ({ everInfected: ever, hospital: new Float64Array(121) });
+  const renderTilesPg = eval('(' + truthPg + ')');
+  renderTilesPg(120);
+  assert.ok(out['ts-zombies'].t.startsWith('0 today · peak '), out['ts-zombies'].t);
+  assert.ok(out['ts-humans'].t.endsWith(' · 0 today'), out['ts-humans'].t);
+  assert.ok(!/[−+]0 (today|this week)/.test(out['ts-zombies'].t + out['ts-humans'].t));
+  assert.equal(fmtDeltaPg(-0.3), '0'); assert.equal(fmtDeltaPg(0.4), '0'); assert.equal(fmtDeltaPg(-0.6), '−1'); assert.equal(fmtDeltaPg(361), '+361');
+  // zombie mode's tiles keep fmtDelta and the unrounded figures
+  assert.equal(fmtDelta(-0.3), '−0', 'zombie mode\'s formatter is unchanged');
+  const tz = app.slice(app.indexOf('  function renderTiles() {'), app.indexOf('  function renderTiles() {') + 3000), fz = app.slice(app.indexOf('  function renderTilesFog() {'), app.indexOf('  function renderTilesFogPg('));
+  assert.ok(!/fmtDeltaPg/.test(tz.slice(tz.indexOf('const hum = H.humans[d];'))) && !/fmtDeltaPg|Math\.round\(W\.(cases|active|deaths)|R\(W\./.test(fz), 'zombie mode\'s tiles');
+});
+
+// SHOULD: the panel's quick-start button read "Start a Mpox-like (2022) outbreak here"; a disease's name mid-sentence is
+// lower case unless it starts with an acronym, with its article. Zombie mode's words are unchanged.
+test('P11-T (R-T round 4, SHOULD): the quick-start button names the disease mid-sentence with its article ("Start an mpox-like (2022) outbreak here")', async () => {
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8'), ZSim = require(path.join(ROOT, 'src', 'sim.js')), PG = ZSim.PATHOGEN;
+  const src = fnSrc(app, 'renderStart');
+  assert.ok(src, 'renderStart');
+  const btn = { parentNode: null }, lead = {}, els = { 'cp-start': btn, 'cp-lead': lead }, $ = (id) => els[id];
+  const setText = (el, t) => { el.t = t; }, setDisabled = () => {}, setHidden = () => {}, quickStrain = () => ({}), ex = { lock: false }, world = { inhabited: [1] };
+  let demoMode = false;
+  const setup = { mode: 'pathogen', dis: null, strain: {} }, PGE = PG;
+  const strainName = (p) => { const id = PG.presetOf(p); return PG.PRESETS[id] ? PG.PRESETS[id].label : 'Custom'; };
+  const renderStart = eval('(' + src + ')');
+  const label = (id) => { setup.dis = Object.assign({}, PG.DEFAULT_PARAMS, PG.PRESETS[id].params); renderStart(0); return btn.t; };
+  assert.deepEqual(['covid', 'h1n1', 'sars', 'mpox'].map(label), ['Start a COVID-19-like (2020) outbreak here', 'Start a 2009 H1N1-like outbreak here',
+    'Start a SARS-like outbreak here', 'Start an mpox-like (2022) outbreak here']);
+  setup.dis = Object.assign({}, PG.DEFAULT_PARAMS, PG.PRESETS.covid.params, { atRisk: 0.37 });
+  renderStart(0);
+  assert.equal(btn.t, 'Start a custom-disease outbreak here');
+  // zombie mode: package 10's words
+  setup.mode = 'zombie';
+  for (const [id, p] of Object.entries(ZSim.PRESETS)) { setup.strain = Object.assign({}, ZSim.DEFAULT_PARAMS, p.params); renderStart(0); assert.equal(btn.t, `Start a ${p.label} outbreak here`, id); }
+});
+
+// SHOULDs: in fog the mpox-like share map ("Reported cases, share of people") left every country in the palest shade with no
+// at-risk line, which the truth view's key has; and a fog region chip read "REACHED D146" (SARS-like, day 400: Ethiopia's
+// Oromia, whose country first reported on day 281): the true day, dated back once a report covers the region. Both in
+// disease mode only; the at-risk line never under an exercise's strain lock.
+test('P11-T (R-T round 4, SHOULDs): the at-risk line in fog\'s key too (never under the strain lock), and fog\'s region stamps dated back', async () => {
+  const Z = await load(), P = Z.PATHOGEN;
+  assert.equal(P['rg.reachedFog'], 'First case (dated back)');
+  assert.equal(Z.t('pathogen', 'rg.reachedFogTip', { day: 146 }), 'first case dated back to day 146');
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  const nr = fnSrc(app, 'pgRiskNote'), fp = fnSrc(app, 'fmtPct'), lf = fnSrc(app, 'fillLegendStagesFog');
+  assert.ok(nr && fp && lf, 'pgRiskNote, fmtPct, fillLegendStagesFog');
+  assert.ok(lf.includes("legendItem(row, l, pg() ? T('legend.metric.fogTitle') : 'Share of the starting population still human, as reported', (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));\n      // (R-T round 4, SHOULD: the at-risk line in fog too, as the truth view's key has it)\n      pgRiskNote(row);"), 'fog\'s share key calls it');
+  assert.ok(app.includes("  const exHideStrain = () => !!(ex.lock && ex.rec && !exRevealed() && !(ex.rec.plan.disclose && ex.rec.plan.disclose.strain));"), 'the strain lock');
+  const fmtPct = eval('(' + fp + ')'), T = (k, p) => Z.t('pathogen', k, p), notes = [];
+  let mode = 'pathogen', lock = false;
+  const pg = () => mode === 'pathogen', exHideStrain = () => lock, hel = (tag, a, text) => { notes.push(text); };
+  const sim = { params: { atRisk: 0.013 }, rFirstDay: [146, 20, -1], rOverDay: [-1, -1, -1], rFallDay: [-1, -1, -1] };
+  const pgRiskNote = eval('(' + nr + ')');
+  pgRiskNote({}); assert.deepEqual(notes.splice(0), ['Only 1.3% of people can catch this disease, so every country stays in the palest shade.']);
+  lock = true; pgRiskNote({}); assert.deepEqual(notes.splice(0), [], 'under the strain lock');
+  lock = false; sim.params.atRisk = 1; pgRiskNote({}); assert.deepEqual(notes.splice(0), [], 'a disease everyone can catch');
+  mode = 'zombie'; sim.params.atRisk = 0.013; pgRiskNote({}); assert.deepEqual(notes.splice(0), [], 'zombie mode');
+  // the Regions list's chips and the region dot's tooltip in fog
+  mode = 'pathogen';
+  const rf = fnSrc(app, 'renderRegionsFog'), rt = fnSrc(app, 'renderRegionTipFog');
+  assert.ok(rf && rt, 'renderRegionsFog, renderRegionTipFog');
+  const esc = (s) => String(s), xt = (k, p) => (k === 'by' ? `by D${p.day}` : `by day ${p.day}`), fmtPop = (x) => String(x), RG_PHASE = ['Untouched', 'Infected', 'Overrun', 'Fallen'];
+  const OST = { NONE: 0 }, OST_LABEL = ['No reports'], RG_PHONE_ROWS = 8, isPhone = () => false, selRegion = -1, pzRegion = () => -1, rName = (r) => 'R' + r, rAddress = (r) => 'R' + r, rCountryOf = () => 0;
+  const world = { rPop0: [5e6, 6e6, 7e6] };
+  const ov = { ost: [1], asOf: [300] }, officialView = () => ov, rPhase = (r) => (sim.rFirstDay[r] >= 0 ? 1 : 0), fogPhase = (r) => rPhase(r);
+  let E = null;
+  const exEarly = () => E, cpr = { i: 0, sim: null, all: false, rows: [0, 1, 2].map((r) => ({ r, row: r, li: { classList: { remove() {}, toggle() {} }, setAttribute() {} }, b: {}, dot: {}, open: {}, meta: {}, sig: '' })), walk: { parentNode: {} } };
+  const setHidden = () => {}, setClass = () => {}, setAttr = () => {}, setHTML = (el, h) => { el.h = h; }, setText = () => {}, $ = () => ({}), buildRegionRows = () => {}, tip = { el: {} };
+  cpr.sim = sim;
+  const renderRegionsFog = eval('(' + rf.replace(/\n    renderRegionNews\(i, [^\n]*\n/, '\n') + ')'), renderRegionTipFog = eval('(' + rt + ')');
+  const chips = () => { for (const row of cpr.rows) row.sig = ''; renderRegionsFog(0); return cpr.rows.map((row) => (row.meta.h.match(/<span class="chip [^"]*">[^<]*<span class="chip-day">[^<]*<\/span><\/span>/g) || []).map((c) => c.replace(/<[^>]+>/g, ''))); };
+  assert.deepEqual(chips(), [['First case (dated back) D146'], ['First case (dated back) D20'], []]);
+  renderRegionTipFog(0);
+  assert.ok(tip.el.h.includes('5000000 people · first case dated back to day 146 · as of day 300'), tip.el.h);
+  // an exercise's early stamps keep their word ("Reached by D30")
+  E = [30, 'byDay', 'by', 30];
+  assert.deepEqual(chips(), [['First case (dated back) D146'], ['Reached by D30'], []]);
+  // zombie mode: as before
+  E = null; mode = 'zombie';
+  assert.deepEqual(chips(), [['Reached D146'], ['Reached D20'], []]);
+  renderRegionTipFog(0);
+  assert.ok(tip.el.h.includes('5000000 people · reached day 146 · as of day 300'), tip.el.h);
+});
+
+// ---- R-T's round-5 walk-through (plan step 9; the SARS-like and mpox-like presets). Wording and page display only: the
+// engine, the presets, the observer, the harness and the held-out dependency set are unchanged (H10). The tests run the
+// page's own functions (from src/app.js) on stand-ins; the smoke reproduces each case on the in-sample presets (EF-18).
+// NEW: disease mode said a country "grounds all flights" and then showed infections leaving it by air for months (SARS-like
+// from China: "DAY 28 China grounds all flights", Singapore "Infected via China · flight CAN→SIN · Day 94"). The engine
+// (src/sim.js, frozen) keeps 1 − (0.7 + 0.29 × government effectiveness) of a grounded country's flights, 1–30%. In disease
+// mode every word of grounding says that most flights stop and some still fly: the dispatch and the feed's group, the
+// map's key, the tooltip, the panel's chip, the travel policy's help and the guide's Travel rule, with the engine's numbers.
+// Zombie mode's words are unchanged.
+test('P11-T (R-T round 5): in disease mode a grounding cuts most flights, never "all flights": the dispatch, the feed\'s group, the key, the tooltip, the panel\'s chip, the travel help and the guide\'s Travel rule, with the engine\'s numbers; zombie mode unchanged', async () => {
+  const Z = await load(), P = Z.PATHOGEN, S = Z.STRINGS.pathogen;
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8'), simSrc = await readFile(path.join(ROOT, 'src', 'sim.js'), 'utf8');
+  // the engine's share of a grounded country's flights that still fly: 1 − (a + b·gov), gov from 0 to 1
+  const m = /\(flags\[j\] & AIR_CLOSED\) \? 1 - \((0\.\d+) \+ (0\.\d+) \* gov\[j\]\) : 1\)/.exec(simSrc);
+  assert.ok(m, 'the engine\'s expression');
+  const range = `${Math.round(+m[1] * 100)}–${Math.round((+m[1] + +m[2]) * 100)}%`;
+  assert.equal(range, '70–99%');
+  assert.equal(Z.t('pathogen', 'ev.airClosed', { country: 'China' }), 'China grounds most flights');
+  assert.equal(Z.t('pathogen', 'feed.airClosed', { n: 3 }), '3 countries ground most flights');
+  // R-T round 6: the panel's order control's title in disease mode; zombie mode keeps its own text
+  assert.equal(Z.t('pathogen', 'cp.air.order'), 'Order this country to ground most flights');
+  assert.match(app, /air\.title = why \|\| \(noAir \? [^;]*pg\(\) \? T\('cp\.air\.order'\) : 'Order this country to ground all flights'\)/, 'the order control uses the disease-mode title');
+  assert.equal(P['legend.air'], 'Most flights grounded');
+  assert.equal(P['legend.air.title'], 'Slashed ring: most flights grounded; a few still fly');
+  assert.equal(P['tip.air.closed'], 'Mostly grounded');
+  assert.equal(P['cp.chip.air'], 'Most flights grounded');
+  assert.equal(P['resp.travel.air'], `Grounding cuts a country's flights by ${range}, more for a more effective government; the rest still fly, so infected travellers can still leave and arrive.`);
+  // no pathogen string says that a grounding stops every flight
+  const all = Object.entries(S).concat(Object.entries(P));
+  assert.deepEqual(all.filter(([, v]) => /\ball (its |their )?flights\b|\bairports closed\b/i.test(v)).map(([k]) => k), []);
+  // the dispatch (evText): pathogen mode's words in the truth view and in fog; zombie mode's the engine's
+  const src = fnSrc(app, 'evText');
+  assert.ok(src, 'evText');
+  let mode = 'pathogen', fog = false;
+  const pg = () => mode === 'pathogen', sim = null, T = (k, p) => Z.t('pathogen', k, p), names = { 156: 'China', '056': 'Belgium', 826: 'the United Kingdom' };
+  const world = { indexOf: (k) => (names[k] ? +k : -1) }, nameIn = (i) => names[String(i).padStart(3, '0')], nameStart = (i) => { const n = nameIn(i); return n.charAt(0).toUpperCase() + n.slice(1); };
+  const exSeedEv = () => false, zfHost = () => null, fogActive = () => fog, xt = (k) => k, flightFrom = () => '', endTitle = () => '', fogDetectedText = (e) => e.text;
+  const evText = eval('(' + src + ')');
+  const air = (key, text) => ({ type: 'airClosed', key, day: 28, pri: 40, text, data: {} });
+  assert.equal(evText(air('156', 'China grounds all flights')), 'China grounds most flights');
+  assert.equal(evText(air('826', 'The United Kingdom grounds all flights')), 'The United Kingdom grounds most flights');
+  fog = true;
+  assert.equal(evText(air('156', 'China grounds all flights')), 'China grounds most flights', 'in fog too');
+  mode = 'zombie';
+  for (const f of [false, true]) { fog = f; assert.equal(evText(air('156', 'China grounds all flights')), 'China grounds all flights', 'zombie mode unchanged'); }
+  // the feed's group of same-day groundings
+  const gs = constSrc(app, 'groupText'), pgs = constSrc(app, 'PG_GROUP');
+  assert.ok(gs && pgs, 'groupText, PG_GROUP');
+  const GROUP_TEXT = { airClosed: (n) => `${n} countries ground all flights`, reinfected: (n) => `Infection returns to ${n} countries` }, PG_GROUP = eval('(' + pgs + ')'), groupText = eval(gs);
+  mode = 'pathogen'; fog = false;
+  assert.equal(groupText('airClosed')(3), '3 countries ground most flights');
+  mode = 'zombie';
+  assert.equal(groupText('airClosed')(3), '3 countries ground all flights', 'zombie mode\'s group');
+  // the map's key
+  const lm = fnSrc(app, 'fillLegendMarks');
+  assert.ok(lm, 'fillLegendMarks');
+  const items = [], legend = { rows: [{}, { textContent: '' }] }, legendItem = (row, l, t) => { items.push([l, t]); return { setAttribute() {} }; }, sv = () => {}, SW_RECT = {}, DENY = true, N = 0, map = { dots: [] }, NR = 0;
+  const keyWorld = { seaFrom: null };
+  const fillLegendMarks = eval('(' + lm.replace(/\bworld\.seaFrom\b/g, 'keyWorld.seaFrom') + ')');
+  const airKey = () => { items.length = 0; fillLegendMarks(); return items.find(([, t]) => /^Slashed ring/.test(t)); };
+  mode = 'pathogen';
+  for (const f of [false, true]) { fog = f; assert.deepEqual(airKey(), ['Most flights grounded', 'Slashed ring: most flights grounded; a few still fly']); }
+  mode = 'zombie';
+  for (const f of [false, true]) { fog = f; assert.deepEqual(airKey(), ['Flights grounded', 'Slashed ring: airports closed'], 'zombie mode\'s key'); }
+  // the tooltip's Flights row (the truth view's and fog's) and the panel's chip (the truth view's and fog's)
+  const tipRow = "html += ttRow('Flights', !airDeg[i] ? 'None' : f & FLAG.AIR_CLOSED ? (pg() ? T('tip.air.closed') : 'Grounded') : 'Flying');";
+  assert.equal(app.split(tipRow).length - 1, 2, 'the tooltip, in both views');
+  assert.equal(app.split("if (airDeg[i]) add(pg() ? T('cp.chip.air') : 'Flights grounded', s.airDay[i], 'chip');").length - 1, 2, 'the panel\'s chip, in both views');
+  // the travel policy's help: the rules are the same for every disease, and a grounding lets some flights fly
+  const hs = fnSrc(app, 'pgSliderHelp');
+  assert.ok(hs, 'pgSliderHelp');
+  let k = 1;
+  const stepIndex = () => k, POLICY_HELP = ['Lax', 'Measured: flights close once cases are confirmed, borders when a neighbour confirms.', 'Aggressive', 'Fortress'], CORDON_HELP = [];
+  const pgSliderHelp = eval('(' + hs + ')');
+  for (k = 0; k < 4; k++) assert.ok(pgSliderHelp({ key: 'travelPolicy', help: '' }, k).endsWith(' ' + P['resp.travel.same'] + ' ' + P['resp.travel.air']), 'travel policy level ' + k);
+  // the guide's Travel rule (in "The rules", never the realism section): the engine's numbers through its formula facts,
+  // which test/build.test.mjs checks against src/sim.js
+  const gf = /\n {2}const GUIDE_FORMULA_FACTS = Object\.freeze\((\{[\s\S]*?\n {2}\})\);/.exec(app), ac = constSrc(app, 'airCutText');
+  assert.ok(gf && ac, 'GUIDE_FORMULA_FACTS, airCutText');
+  const GUIDE_FORMULA_FACTS = eval('(' + gf[1] + ')'), airCutText = eval(ac);
+  assert.deepEqual(GUIDE_FORMULA_FACTS.airKeep, { text: 'keep 1–30% of their traffic', expr: '1 - (0.7 + 0.29 * gov[j])' });
+  assert.ok(simSrc.includes(GUIDE_FORMULA_FACTS.airKeep.expr));
+  assert.equal(airCutText(), `by ${range}`);
+  assert.ok(app.includes("    r += gRule('Travel', `<p>Only infected people who are not yet ill travel: by air, over land borders, by fixed links and by sea, along the same routes as in the tool's other outbreak mode, with fear, cordons, closures and screening acting on them in the same way. " +
+    "Grounding a country's flights cuts them ${esc(airCutText())}, more for a more effective government; the rest still fly, so infected travellers can still leave and arrive. Whole travellers come first from the infectious stage before symptoms. People at risk travel as much as anyone.</p>`);"), 'the disease guide\'s Travel rule');
+  // zombie mode's literals are where they were
+  for (const z of ["legendItem(row, pg() ? T('legend.air') : 'Flights grounded', pg() ? T('legend.air.title') : 'Slashed ring: airports closed',", "airClosed: (n) => `${n} countries ground all flights`,"]) assert.ok(app.includes(z), z);
+});
+
+// SHOULDs: the table's "Acquired here %" read "<0.1%" for almost every reached country (mpox-like day 365: all but two; SARS-
+// like day 180: all, China's 128K included) beside the board's "0.053%" and "0.0091%"; below 1% it keeps the board's two
+// significant figures. In fog a return of infection was news on its true day while the country's reports showed none for
+// weeks (SARS-like, Belgium, day 365, reports from day 382): its words say the figures follow. "Peak" was printed for the
+// run's last day while the figure was still rising (the mpox-like end card's "237K on day 730", day 730 the last): it says
+// so. Zombie mode is unchanged.
+test('P11-T (R-T round 5, SHOULDs): the table\'s share column keeps two significant figures below 1%, as the board; in fog a return of infection says the figures follow; a peak on the last day says it is still rising; zombie mode unchanged', async () => {
+  const Z = await load(), P = Z.PATHOGEN;
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8'), ZSim = require(path.join(ROOT, 'src', 'sim.js'));
+  // (a) the table's cell format
+  const fp = fnSrc(app, 'fmtPct'), ff = fnSrc(app, 'fmtPctFog'), tp = constSrc(app, 'pgTablePct');
+  assert.ok(fp && ff && tp, 'fmtPct, fmtPctFog, pgTablePct');
+  const fmtPct = eval('(' + fp + ')'), fmtPctFog = eval('(' + ff + ')'), pgTablePct = eval(tp);
+  assert.deepEqual([128e3 / 1.41e9, 5.3e-4, 0.009, 0.005, 0.0099, 0.01, 0.2, 29 / 3.35e8, 0].map(pgTablePct), ['0.0091%', '0.053%', '0.9%', '0.5%', '0.99%', '1.0%', '20.0%', '<0.00001%', '0%']);
+  // the board prints the same below 1%
+  for (const x of [128e3 / 1.41e9, 5.3e-4, 0.009]) assert.equal(pgTablePct(x), fmtPctFog(x, false));
+  assert.ok(app.includes("      setText(c.left, pg() ? pgTablePct(r.left) : fmtPct(r.left, 1));"), 'renderTable: pathogen mode only');
+  // (b) in fog a return of infection
+  assert.equal(Z.t('pathogen', 'ev.reinfectedFog', { country: 'Belgium' }), 'Belgium: infection returns; its official figures may show it only later');
+  assert.equal(Z.t('pathogen', 'feed.reinfectedFog', { n: 2 }), 'Infection returns to 2 countries; their official figures may show it only later');
+  const src = fnSrc(app, 'evText');
+  let mode = 'pathogen', fog = true;
+  const pg = () => mode === 'pathogen', sim = null, T = (k, p) => Z.t('pathogen', k, p), names = { '056': 'Belgium', 826: 'the United Kingdom' };
+  const world = { indexOf: (k) => (names[k] ? +k : -1) }, nameIn = (i) => names[String(i).padStart(3, '0')], nameStart = (i) => { const n = nameIn(i); return n.charAt(0).toUpperCase() + n.slice(1); };
+  const exSeedEv = () => false, zfHost = () => null, fogActive = () => fog, xt = (k) => k, flightFrom = () => '', endTitle = () => '', fogDetectedText = (e) => e.text;
+  const evText = eval('(' + src + ')');
+  const back = (key, text) => ({ type: 'reinfected', key, day: 365, pri: 30, text, data: {} });
+  assert.equal(evText(back('056', 'Infection returns to Belgium')), 'Belgium: infection returns; its official figures may show it only later');
+  assert.equal(evText(back('826', 'Infection returns to the United Kingdom')), 'The United Kingdom: infection returns; its official figures may show it only later');
+  fog = false;
+  assert.equal(evText(back('056', 'Infection returns to Belgium')), 'Infection returns to Belgium', 'the truth view: the engine\'s words');
+  mode = 'zombie';
+  for (const f of [false, true]) { fog = f; assert.equal(evText(back('056', 'Infection returns to Belgium')), 'Infection returns to Belgium', 'zombie mode'); }
+  const gs = constSrc(app, 'groupText'), pgs = constSrc(app, 'PG_GROUP');
+  const GROUP_TEXT = { reinfected: (n) => `Infection returns to ${n} countries` }, PG_GROUP = eval('(' + pgs + ')'), groupText = eval(gs);
+  mode = 'pathogen'; fog = true;
+  assert.equal(groupText('reinfected')(2), 'Infection returns to 2 countries; their official figures may show it only later');
+  fog = false;
+  assert.equal(groupText('reinfected')(2), 'Infection returns to 2 countries');
+  mode = 'zombie'; fog = true;
+  assert.equal(groupText('reinfected')(2), 'Infection returns to 2 countries');
+  // (c) the end card's peaks on the run's last day
+  assert.equal(Z.t('pathogen', 'ec.atDayRising', { n: '1.2M', day: 730 }), '1.2M on day 730: the highest so far, still rising at the end');
+  assert.equal(Z.t('pathogen', 'ec.atDayBedsRising', { n: '237K', day: 730 }), '237K on day 730: the highest so far, still rising at the end (no limit on beds)');
+  const ec = fnSrc(app, 'endcardPg');
+  assert.ok(ec, 'endcardPg');
+  const fmtCount = (x) => ZSim.fmtCount(Math.max(0, +x || 0)), fmtPop = (x) => ZSim.fmtPop(Math.max(0, +x || 0)), cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const fp2 = fnSrc(app, 'fmtPct'), fmtPct2 = eval('(' + fp2 + ')'), PGK = { CONTAINED_FRAC: 0.01 }, N = 1, pop0 = [5e7], BOARD_MIN_POP = 1e6, lastToClear = () => null, pgTotals = () => '';
+  const H = { bitten: new Float64Array(731), zombies: new Float64Array(731) }, simE = { history: H, state: { C: [10], X: [0] }, params: {} }, worldE = { W0: 8e9, inhabitedCount: 175, inhabited: [1] };
+  const endcardPg = eval('(' + ec.replace(/\bsim\./g, 'simE.').replace(/\bworld\./g, 'worldE.').replace(/\bfmtPct\(/g, 'fmtPct2(').replace(/\bname(Start|In)\(/g, 'ecName(') + ')'), ecName = () => 'Peru';
+  const card = (o, peakDay) => endcardPg(o, { pathogen: { peakIll: 5e5, peakIllDay: peakDay, everInfected: 2e6, peakHospital: 2.37e5, peakHospitalDay: peakDay }, dead: 1e4, countriesReached: 40, inhabited: 175 }, 0).rows;
+  const rising = card({ type: 'survived', day: 730 }, 730), earlier = card({ type: 'survived', day: 730 }, 412);
+  assert.deepEqual([rising[0][1], rising[3][1]], ['500K on day 730: the highest so far, still rising at the end', '237K on day 730: the highest so far, still rising at the end (no limit on beds)']);
+  assert.deepEqual([earlier[0][1], earlier[3][1]], ['500K on day 412', '237K on day 412 (no limit on beds)']);
+  const over = card({ type: 'contained', day: 300 }, 120);
+  assert.equal(over[3][1], '237K on day 120 (no limit on beds)');
 });
