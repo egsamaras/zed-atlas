@@ -72,7 +72,7 @@ const EN = {
   "phase.halted": "Halted",
   "entry.heading": "Tabletop exercise",
   "entry.help": "For training and exercises, not forecasting.",
-  "use.disease": "In disease mode the disease is illustrative: its values are modelled on published estimates for a real disease, and a run is a scenario, not a forecast of that disease.",
+  "use.disease": "Unlike the fictional virus above, the disease in disease mode is modelled on published estimates for a real disease; its values are illustrative, and a run is a scenario, not a forecast of that disease.",
   "entry.plan": "Plan an exercise",
   "entry.open": "Open a plan or record",
   "record.title": "Open a plan or record",
@@ -716,27 +716,54 @@ const PG_EN = {
   "inj.coverup.neutral": "Reports of an unreported outbreak in {country}; the government denies them",
   "bf.dead": "Reported deaths",
   "bf.worldDead": "Reported deaths worldwide",
+  "fact.homeFirst": "Infection first reached {country}: day {day}",
   "tn.victims": "People infected: {n}",
   "tn.dead": "Deaths: {n}",
   "rv.cases": "Cases: {rep} reported, {tru} people infected in truth",
   "rv.dead": "Deaths: {rep} reported, {tru} true",
-  "rv.homeCases": "Cases: {rep} reported (as of day {day}), {tru} people infected in truth",
-  "rv.homeCasesNone": "Cases: no report yet, {tru} people infected in truth",
-  "rv.silent": "Countries that never announced: {n}, with {v} people infected",
-  "rv.gap": "{Country}: {rep} cases reported, {tru} people infected in truth",
+  // R-T step 9, round 3: a country's reported cases include imported ones, while its people infected in truth are those
+  // who caught it there (the observer's V), so a country with one imported case read "1 cases reported, 0 people infected
+  // in truth": each figure named for what it counts, and no count beside a plural noun ("1 cases", "1 people"). Which rows
+  // the reveal lists is the observer's and the report's (unchanged), so the heading claims no gap.
+  "rv.homeCases": "Cases reported as of day {day}, imported ones included: {rep}; infections acquired there, in truth: {tru}",
+  "rv.homeCasesNone": "Cases: no report yet; infections acquired there, in truth: {tru}",
+  // (R-T round 2: the silent countries' figure is the infections acquired in them, as each gap's; one there with an
+  // imported case read "people infected in them: 0" right below that case)
+  "rv.silent": "Countries that never announced: {n}; infections acquired in them: {v}",
+  "rv.gaps": "Reported cases against infections acquired there, by country",
+  "rv.gap": "{Country}: reported cases, imported ones included: {rep}; infections acquired there, in truth: {tru}",
+  // (the late announcements as the delay they were, never "denied" by a named state)
+  "rv.coverups": "Outbreaks announced after detection",
+  "rv.coverup.one": "{Country} announced its outbreak 1 day after detecting it",
+  "rv.coverup.other": "{Country} announced its outbreak {n} days after detecting it",
+  // R-T step 9, round 3: the hospital figure counts everyone admitted, kept for the whole stay, with no limit on beds
+  "rv.hospital.one": "Needing hospital care at the peak (no limit on beds): 1 person, on day {day}",
+  "rv.hospital.other": "Needing hospital care at the peak (no limit on beds): {count} people, on day {day}",
+  "rv.hospitalNone": "Nobody needed hospital care by day {day}.",
   "rv.strain": "The disease: {strain}",
   "aar.scenario": "Scenario {code}: {strain}, beginning in {country}.",
-  "aar.col.victims": "People infected (true)",
+  // R-T step 9, round 4: a country's infected in truth are those who caught it there (V = pop0 − S − R), while its true
+  // active cases include imported ones, so "True active 1 | People infected (true) 0" read as more active cases than people
+  // ever infected: the country's figure is named for what it counts (the world's, which has no imports, stays)
+  "aar.col.victims": "Infections acquired there (true)",
   "aar.col.worldVictims": "World people infected (true)",
   "aar.chartWorld": "The world: reported cases and people infected in truth by week. The table above gives the same figures.",
   "aar.series.worldVictims": "People infected (true)",
-  "aar.dec.seenWorld": "Seen: {rep} reported cases worldwide. True that day: {victims} people infected.",
-  "aar.dec.loo": "In this run, without this order, {country} would have had {v} people infected by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
+  // (R-T step 9, round 3: no count beside a plural noun, which read "1 active cases")
+  "aar.dec.seen": "Seen: reported active cases as of day {asOf}: {rep}. Active cases in truth that day: {act}.",
+  "aar.dec.seenNone": "Seen: no report yet. Active cases in truth that day: {act}.",
+  "aar.dec.seenIn": "Seen in {country}: reported active cases as of day {asOf}: {rep}. Active cases in truth that day: {act}.",
+  "aar.dec.seenNoneIn": "Seen in {country}: no report yet. Active cases in truth that day: {act}.",
+  "aar.dec.seenWorld": "Seen: reported cases worldwide: {rep}. People infected in truth that day: {victims}.",
+  "aar.dec.loo": "In this run, without this order, {country} would have had {v} infections acquired there by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
   "aar.dec.looWorld": "In this run, without this order, the world would have had {v} people infected by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
-  "aar.base.victims": "People infected in {country} by day {day}: {a} in the baseline, {b} in this exercise.",
+  // (R-T round 2: the first day is when infection first reached the country, an imported case included, so "First true
+  // infection in Spain: day 35" read as a contradiction above "Infections acquired in Spain by day 55: 0")
+  "aar.base.first": "Infection first reached {country} (an imported case or not): {a} in the baseline, {b} in this exercise.",
+  "aar.base.victims": "Infections acquired in {country} by day {day}: {a} in the baseline, {b} in this exercise.",
   "aar.base.world": "People infected worldwide by day {day}: {a} in the baseline, {b} in this exercise.",
   "aar.cmp.endVictims": "People infected by the end: {n}",
-  "aar.next.home": "{Country} had {n} people infected.",
+  "aar.next.home": "{Country} had {n} infections acquired there.",
   "aar.next.world": "The world had {n} people infected.",
   "vocab.active": "Active cases are people infected now, ill or not.",
   "word.activeHelp": "people infected now, ill or not",
@@ -746,6 +773,7 @@ const PG_EN = {
   "word.lockdown": "Stay at home",
   "word.imports": "imported cases enter as infected people",
   "prompt.gap": "At the end, the official figures showed {rep} cases against {tru} people infected in truth. Which decisions depended on the gap?",
+  "prompt.world": "Countries that never announced their outbreaks, worldwide: {n}. What could the room have known about them, and when?",
   "news.video": "An unverified video from {country} shows crowded hospital wards"
 };
 // --- (@strings-end)

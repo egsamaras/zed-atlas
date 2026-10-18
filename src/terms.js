@@ -124,7 +124,8 @@ const ZOMBIE = {
   'tbl.people': 'Humans left %',
   'tbl.active': 'Zombies',
   'tbl.people.fog': 'Humans left % (reported)',
-  'tbl.active.fog': 'Reported zombies'
+  'tbl.active.fog': 'Reported zombies',
+  'board.title': 'Leaderboard'
 };
 
 const PATHOGEN_SHARED = {
@@ -147,7 +148,9 @@ const PATHOGEN_SHARED = {
   'legend.flight.title': 'Arc: infected travellers in the air',
   'legend.sea.title': 'Dashed curve: infected people crossing by ferry or boat',
   'legend.regions': 'Regions: untouched, infected',
-  'tl.band.0': 'Susceptible',
+  // (R-T step 9, round 4, SHOULD: "susceptible" reads as able to catch it, where only part of the population can; the band
+  // holds everyone not infected, at risk or not)
+  'tl.band.0': 'Not infected',
   'tl.band.1': 'Incubating',
   'tl.band.2': 'Ill',
   'tl.band.3': 'Died',
@@ -164,14 +167,16 @@ const PATHOGEN_SHARED = {
   'resp.cordon.1': 'Hot zones: only where a stay-at-home order is in force.',
   'feed.lockdown': '{n} countries order people to stay at home',
   'feed.cleared': '{n} countries declare their outbreaks over',
-  'feed.coverup': 'Officials in {n} countries deny reports of an unusual illness',
-  'feed.detectedLeak': 'Hospital reports force {n} governments to admit their outbreaks',
+  // R-T step 9, round 3 (SHOULD): the model's late announcements in neutral words, never an accusation of a named state.
+  'feed.coverup': 'Reports of an unusual illness in {n} countries; no outbreak announced',
+  // (R-T step 9, round 4, SHOULD: an announcement, never an admission)
+  'feed.detectedLeak': 'Hospital reports force {n} governments to announce their outbreaks',
   'fog.milestone': 'Reported active cases pass {label}',
   'co.outbreak': 'First infections: {country}',
   'co.leak': '{country}: hospital reports leak',
   'co.lockdown': 'Stay at home in {country}',
   'co.cleared': '{country}: outbreak over',
-  'co.coverup': '{country} denies an outbreak',
+  'co.coverup': '{country} has not announced its outbreak',
   'tip.people': 'Infections acquired here',
   'tip.active': 'Infected now',
   'tip.active.fog': 'Reported active cases',
@@ -196,8 +201,9 @@ const PATHOGEN_SHARED = {
   'cp.chip.lockdown': 'Stay at home',
   'cp.basis': 'Stay-at-home order declared on day {day}, ordered on its own count of {n} active case{s} as of day {asOf} (report of day {pub}).',
   'cp.basis.fog': 'The stay-at-home order was made on the government\'s own count.',
-  'why.leak': ' It admitted the outbreak on day {day}, after hospital reports leaked.',
-  'why.fog': 'Officials report {cases} cases and {dead} deaths as of day {day}. {every}',
+  'why.leak': ' It announced the outbreak on day {day}, after hospital reports leaked.',
+  // (R-T step 9, round 3: no count beside a plural noun, which read "1 deaths")
+  'why.fog': 'Official figures as of day {day}: cases {cases}, deaths {dead}. {every}',
   'ec.title.contained': 'Contained. Day {day}.',
   'ec.title.big': 'The epidemic is over. Day {day}.',
   'ec.title.night': 'Still spreading. Day {day}.',
@@ -209,10 +215,14 @@ const PATHOGEN_SHARED = {
   'ec.countries': 'Countries reached',
   'ec.fastest': 'Hardest hit',
   'rv.dead': 'Deaths',
-  'rv.gap': '{country}: {a} cases reported, {b} infections in truth ({ratio})',
-  'rv.firstOnly': '{country}: only its first case reported, {b} infections in truth',
-  'rv.coverup.one': 'The cover-up in {country} hid {b} infections for {n} day',
-  'rv.coverup.other': 'The cover-up in {country} hid {b} infections for {n} days',
+  // R-T step 9, round 3: a country's reported cases include imported ones, while its infections in truth are those acquired
+  // there (official.js's V = pop0 − S − R), so a country with one imported case read "1 cases reported, 0 infections in
+  // truth"; each figure is named for what it counts, with no count beside a plural noun. The late announcement is worded
+  // as the delay it was, never as a cover-up that "hid" infections.
+  'rv.gap': '{country}: reported cases, imported ones included: {a}; infections acquired there, in truth: {b} ({ratio})',
+  'rv.firstOnly': '{country}: only its first case reported; infections acquired there, in truth: {b}',
+  'rv.coverup.one': '{country} announced its outbreak {n} day after detecting it; infections acquired there by then: {b}',
+  'rv.coverup.other': '{country} announced its outbreak {n} days after detecting it; infections acquired there by then: {b}',
   'odds.run': 'Run {n} replays',
   'odds.blurb': 'Replay this scenario {n} times from day 0, with the same settings and different luck.',
   'odds.unit': 'replays',
@@ -222,7 +232,8 @@ const PATHOGEN_SHARED = {
   'setup.pz': 'First infections in',
   'setup.preset': 'Disease',
   'setup.custom': 'Your own mix of disease settings.',
-  'setup.fogHelp': 'Figures arrive late and under-counted, published by each government once a week. The truth is revealed at the end. The outbreak itself is the same, so scenario codes don\'t change.',
+  // (R-T step 9, round 3: the reporting model is the same for every disease; src/official.js is unchanged)
+  'setup.fogHelp': 'Figures arrive late and under-counted, by the same rules for every disease, published by each government once a week. The truth is revealed at the end. The outbreak itself is the same, so scenario codes don\'t change.',
   'setup.loaded': 'Scenario loaded: {where}, {preset}, seed {seed}.',
   'ost.lockdown': 'Stay at home',
   'board.hit': '{txt} infected',
@@ -233,7 +244,9 @@ const PATHOGEN_SHARED = {
   'tbl.people': 'Ever infected %',
   'tbl.active': 'Infected now',
   'tbl.people.fog': 'Cases % (reported)',
-  'tbl.active.fog': 'Reported active cases'
+  'tbl.active.fog': 'Reported active cases',
+  // R-T step 9: no "Leaderboard" over rankings of the infected; one heading for both tabs (Hardest hit, Holding out).
+  'board.title': 'Countries compared'
 };
 
 // Strings only pathogen mode shows (no zombie surface carries them).
@@ -242,9 +255,33 @@ const PATHOGEN_ONLY = {
   'mode.help': 'The disease settings come from published estimates. Every run is an illustrative scenario for training and exercises.',
   'setup.advanced': 'More disease settings',
   'setup.sources': 'Sources: {list}.',
-  'setup.derived': 'Derived: latent {L} and infectious before symptoms {P}; ill in the community {D}; {hs} of those with symptoms become severe; case fatality {cfr} (Pandemic Severity Index category {psi}).',
-  'setup.orders.psi': 'Pre-selected: {level}, for a case fatality ratio of {cfr} (Pandemic Severity Index category {psi}, CDC 2007; this tool\'s mapping from the index to orders is a design choice). You can change it.',
-  'setup.orders.contact': 'Pre-selected: Never. This disease spreads by close, mostly sexual, contact; stay-at-home orders are not a measure for it. You can change it.',
+  // R-T step 9: the stage before symptoms carries θ of all spread (the "Spread before symptoms" setting), at weight ε; the
+  // line names that share and never calls the stage infectious on its own. hs is a share admitted (the SARS-like and
+  // mpox-like sources count admissions, not severity); Dh = onset to death less D is the model's mean stay for every
+  // admitted case, survivors too (no source reports a stay), so the line gives it as the model's rule (R-T's MF1).
+  // R-T step 9, round 3 (SHOULD): admitted patients are not infectious in the model (plan §3.3), so it has no spread inside
+  // hospitals; the line says so.
+  'setup.derived': 'Derived: latent {L}, then {P} before symptoms (carrying {theta} of all spread); ill in the community {D}; {hs} of those with symptoms are admitted to hospital, and the model keeps every admitted case there for {Dh} on average, survivors too (the time from symptom onset to death, less the days ill in the community); admitted patients pass nothing on in this model (no spread inside hospitals); case fatality {cfr} (Pandemic Severity Index category {psi}).',
+  'setup.orders.psi': 'Pre-selected: {level}, for a case fatality ratio of {cfr} (Pandemic Severity Index category {psi}, CDC 2007, superseded in 2017). The index rates severity only, not how or when a disease spreads; this tool\'s mapping from it to orders is a design choice. You can change it.',
+  // R-T step 9, round 3 (M5): governments still close flights and borders by the travel policy's rules, the same for every
+  // disease (the engine decides closures; no wording changes them), so the close-contact note says so.
+  'setup.orders.contact': 'Pre-selected: Never. This disease spreads by close, mostly sexual, contact; stay-at-home orders are not a measure for it. You can change it. Governments here still close flights and borders by the World response\'s travel policy, by the same rules for every disease; travel closures are not a recommended measure for a disease spread by close contact.',
+  // (the same line in an exercise brief that discloses a close-contact disease, and the travel policy's help)
+  'travel.contact': 'Governments in this simulation still close flights and borders by the same rules for every disease; travel closures are not a recommended measure for a disease spread by close contact.',
+  'resp.travel.same': 'Governments close flights and borders by the same rules for every disease, whatever its route of spread.',
+  // R-T step 9, round 3 (M4): a run's totals are the model's, not the outbreak a preset is modelled on: one sentence in the
+  // setup and on the end card, for every disease (it states no figure, country or date of any outbreak).
+  'caveat.totals': 'Its totals come from this model\'s simplifications (well-mixed populations, no limit on hospital beds, the same government rules for every disease), not from the outbreak it is modelled on.',
+  'caveat.totalsCustom': 'Its totals come from this model\'s simplifications (well-mixed populations, no limit on hospital beds, the same government rules for every disease), not from any real outbreak.',
+  // (S9: the engine's help for the setting, "become severely ill and need hospital care", reads 100% for a preset whose
+  // source counts every case admitted; the page words it as the model uses it, an admission share)
+  'help.ihr': 'The share of all infected people who are admitted to hospital.',
+  // (R-T step 9, round 4, SHOULD: the setting's label as the model uses it; the engine's "Severe or hospitalised per
+  // infection" stays in src/sim.js, which is frozen)
+  'label.ihr': 'Admitted to hospital per infection',
+  // (R-T step 9, round 4, SHOULD: the exercise desk's stay-at-home order, for a disclosed close-contact disease, repeats
+  // the setup's note)
+  'lock.contact': 'This disease spreads by close, mostly sexual, contact; stay-at-home orders are not a measure for it.',
   'setup.orders.changed': 'Your choice. Pre-selected for this disease: {level}.',
   'check.missing': 'Every disease setting is needed.',
   'check.range': '{label} is outside the range this tool offers.',
@@ -265,17 +302,30 @@ const PATHOGEN_ONLY = {
   'board.hold.fog': '{txt} not reported as cases',
   'tile.third.sub': '{hit} of {total} countries reached',
   'tile.third.subFog': '{hit} of {total} countries have reported cases',
-  'tile.title': '{deaths} deaths so far. {hit} of {total} countries reached. {hosp} people are in hospital.',
-  'tile.titleFog': 'Deaths as governments report them. Hospital figures are never published.',
+  // R-T step 9, round 3 (M3): the model's hospital figure counts everyone admitted, kept for the whole stay, with no limit
+  // on beds: "needing hospital care", and "(no limit on beds)" wherever a figure or a peak is shown. The fog title states
+  // this tool's choice, not a claim about governments (SHOULD).
+  'tile.title': '{deaths} deaths so far. {hit} of {total} countries reached. {hosp} people need hospital care (no limit on beds).',
+  'tile.titleFog': 'Deaths as governments report them. This tool\'s official figures carry no hospital numbers.',
   'legend.regions.title': 'Dots in the largest countries, shown when you zoom in or select the country: a plain dot is untouched, a red ring infected.',
   'tl.band.recovered': 'Recovered',
-  'tl.log.hospital': 'In hospital (log)',
+  'tl.log.hospital': 'Needing hospital care (log)',
   'tip.ill': 'Ill now',
   'tip.region.ill': 'Ill now',
-  'cp.hospital': 'In hospital',
+  'cp.hospital': 'Needing hospital care',
   'cp.chip.lifted': 'Order lifted',
   // ("Admitted" beside the hospital figures would read as a hospital admission: the government's announcement)
-  'cp.chip.admitted': 'Outbreak admitted',
+  // (R-T step 9, round 4, SHOULD: "announced", as the feed and the report word it, never "admitted")
+  'cp.chip.admitted': 'Outbreak announced',
+  // R-T step 9, round 4 (SHOULD): a government that has detected its outbreak and not yet announced it, in neutral words
+  // (the panel's and the tooltip's chip, the map legend, the tooltip's note and the leak dispatch), never "Denying"
+  'cp.chip.notAnnounced': 'Not announced',
+  'legend.denying': 'Not announced',
+  'legend.denying.title': 'Dash-dot outline: the government has detected its outbreak but not announced it. It may still have sealed its borders or grounded flights because of other countries\' news; the dash-dot then replaces the sealed-border dashes (the tooltip says which)',
+  'tip.denying': 'Detected on day {day}; not announced yet',
+  'ev.leak': 'Reports from hospitals in {country} spread online; the government announces its outbreak',
+  // (R-T step 9, round 3: an episode that ended, then returned, in disease words, not "Burned out")
+  'cp.chip.over': 'Outbreak over',
   'feed.lifted': '{n} countries lift their stay-at-home orders',
   'co.lifted': '{country} lifts its order',
   'rg.meta': '{n} ill',
@@ -287,11 +337,16 @@ const PATHOGEN_ONLY = {
   'why.head.down': 'Why it is shrinking',
   'why.head.knife': 'Why it hangs in the balance',
   'why.head.up': 'Why it is growing',
+  // (R-T round 2: a reached country with nobody infected on the view day, not yet declared clear; no "Still spreading")
+  'why.head.none': 'If it returns',
   'why.rt': 'Each infectious person here infects {rt} others (Rt).',
   'why.rt.clean': 'No cases yet. If it arrived today, each infectious person would infect {rt} others (Rt).',
   'why.rt.cleared': 'The outbreak is over. If it came back today, each infectious person would infect {rt} others (Rt).',
+  'why.rt.none': 'Nobody here is infected now; the outbreak is declared over after {n} days with no infection. If infection returned, each infectious person would infect {rt} others (Rt).',
   'why.down': 'The measures are working.',
   'why.downDepleted': 'Fewer people are left to catch it.',
+  // (R-T step 9, round 3: a disease that only part of the population can catch)
+  'why.downDepletedRisk': 'Fewer people in the at-risk group are left to catch it.',
   'why.knife': 'Balanced on a knife edge.',
   'why.up': 'Still spreading.',
   'why.orders': 'The stay-at-home order and guidance cut contacts by {pc}%',
@@ -299,18 +354,33 @@ const PATHOGEN_ONLY = {
   'why.fear': 'Fear cuts contacts by {pc}%',
   'why.cordon': 'Cordons cut contacts by {pc}%',
   'why.isolation': ' Isolation stops {a}% of the spread from people with symptoms, and tracing {b}% of the spread before symptoms.',
-  'why.denying': ' The government has known since day {day} but denies it.',
+  'why.denying': ' The government detected it on day {day} and has not announced it.',
+  // R-T step 9, round 3 (SHOULD): the engine's "confirms its first cases after N days of denial" and its cover-up dispatch,
+  // in neutral words in disease mode (the lesson is the late announcement, not an accusation of a named state); the end
+  // card's countries that never reported, with those that had detected it.
+  'ev.detectedLate.one': '{country} announces its first cases, {n} day after detecting them',
+  'ev.detectedLate.other': '{country} announces its first cases, {n} days after detecting them',
+  'ev.coverup': 'Reports of an unusual illness in {country}; no outbreak announced',
+  'co.detectedLate': '{country} announces its outbreak late',
+  'rv.never.one': '{n} country was reached but never reported a case',
+  'rv.never.other': '{n} countries were reached but never reported a case',
+  'rv.neverKnew': ' ({k} of them had detected it but not announced it)',
+  'rv.overImported': 'more reported than acquired there',
   'fear.title': 'How frightened people are of the disease (0 to 1), from the new cases of the last few weeks. Fear keeps people apart.',
   'ec.sub.never': 'The outbreak never left {country}.',
   'rv.cases.truth': 'infections in truth',
   'ec.deaths': 'Deaths',
-  'ec.hospital': 'Peak in hospital',
+  // R-T step 9, round 4: the label stays short enough for its column (white-space: nowrap); the rule goes in the value
+  // ("Peak needing hospital care (no limit on beds)" took the whole card and squeezed every figure to 0 px)
+  'ec.hospital': 'Peak needing hospital care',
+  'ec.atDayBeds': '{n} on day {day} (no limit on beds)',
   'ec.atDay': '{n} on day {day}',
   'ec.share': '{n} ({pct})',
   'ec.reached': '{n} of {total}',
   'ec.hardest': '{country}: {x} deaths per 100,000',
   'ec.none': 'None',
-  'odds.text': 'In {total} replays: over by the end {c}%, still spreading {b}%. Median share ever infected {m}%.',
+  // (R-T step 9, round 3: the median in the end card's share format, "<0.1%" rather than "0%" for a small outbreak)
+  'odds.text': 'In {total} replays: over by the end {c}%, still spreading {b}%. Median share ever infected {m}.',
   'odds.seg.over': 'Over',
   'odds.seg.spreading': 'Still spreading',
   'odds.verb.over': 'were over by the end',

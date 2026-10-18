@@ -316,6 +316,9 @@
   const PGMODE = 'pathogen', T = (k, p) => ZT.t(PGMODE, k, p);
   const isPgParams = (p) => !!(PGE && p && (p.model === 'pathogen' || p.R0 != null));
   const isPgMeta = (m) => !!(m && PGM[m.key] === m);
+  // A disease setting's label as the page shows it (R-T step 9, round 4: the engine's "Severe or hospitalised per
+  // infection" is an admission share in the model; src/sim.js is frozen, so the page words it).
+  const pgLabel = (m) => (isPgMeta(m) && m.key === 'ihr' ? T('label.ihr') : m.label);
   // The mode's response levers and a parameter's meta (the run on screen's mode).
   const respMeta = () => (pg() ? PRESP_META : RESPONSE_META);
   const metaOf = (k) => (pg() && PGM[k]) || META_BY_KEY[k];
@@ -463,8 +466,37 @@
   const hiddenOf = (i, v) => (v.R ? +v.R[i] || 0 : 0);
   const humansOf = (i, v) => v.S[i] + v.E[i] + hiddenOf(i, v);
   // Package 11: people ever infected in country i on the view (pop0 − S − R, R being the people outside the chains of
-  // spread), or in fog its reported cases.
-  const pgEver = (i, v) => (v.official ? v.cases[i] : Math.max(0, pop0[i] - v.S[i] - hiddenOf(i, v)));
+  // spread), or in fog its reported cases. R-T step 9, round 4: the per-day history keeps S and R as Float32, whose spacing
+  // in a country of 233M is 16, so an untouched country read "Infections acquired here 8" (rounding, not infections): a
+  // country nothing has reached has none; on the live day the figure is the live state's (Float64, exact). R-T round 2:
+  // reading every residue within the Float32 rounding of an earlier day's row as none set reached countries to 0 (SARS-like
+  // from China scrubbed back to day 14: "Infections acquired here 0" in China beside "Infected so far 39"), so the page
+  // keeps the live state's Float64 figure per country and day for every disease run it steps (pgNote: stepLive, the
+  // run's day 0, and the exercise's runs through exNote) and reads it on an earlier day. Day 0 of a run the page did not
+  // begin (an exercise's, built before the page adopts it) is the people infected there: nobody has travelled yet.
+  const pgRec = new WeakMap();
+  function pgNote(s) {
+    if (!s || !s.hist || !s.state || !isPgParams(s.params)) return;
+    const T = (+s.params.maxDays || 730) + 1, d = s.day;
+    if (!(d >= 0 && d < T)) return;
+    let r = pgRec.get(s);
+    if (!r) { r = { v: new Float64Array(T * N), has: new Uint8Array(T) }; pgRec.set(s, r); }
+    const S = s.state.S, R = s.state.R, o = d * N;
+    for (let i = 0; i < N; i++) r.v[o + i] = pop0[i] ? Math.max(0, pop0[i] - S[i] - (R ? +R[i] || 0 : 0)) : 0;
+    r.has[d] = 1;
+  }
+  const pgEver = (i, v) => {
+    if (v.official) return v.cases[i];
+    if (v.status[i] === ST.CLEAN) return 0;
+    const live = sim && !scrubbing() && sim.state && sim.state.S instanceof Float64Array ? sim.state : null;
+    if (live) return Math.max(0, pop0[i] - live.S[i] - (live.R ? +live.R[i] || 0 : 0));
+    const d = viewDay(), r = sim ? pgRec.get(sim) : null;
+    if (r && r.has[d]) return r.v[d * N + i];
+    if (d === 0) { const q = sim && sim.pathogenView ? sim.pathogenView(0) : null; return v.E[i] + v.Z[i] + v.D[i] + (q ? q.Q[i] : 0); }
+    return Math.max(0, pop0[i] - v.S[i] - hiddenOf(i, v));
+  };
+  // (R-T round 2, SHOULD: a figure that rounds to nobody reads "0 · 0%", never "0 · <0.1%" beside it)
+  const pgCountPct = (x, p) => `${fmtCount(x)} · ${fmtPct(x >= 0.5 && p > 0 ? x / p : 0, 1)}`;
 
   // Per-region zombies (Z) and people in the open (O = S + E1 + E2) on the view day: the history rows
   // (sim.hist.rZ / rO, via regionView), or the live region state. Null without regions.
@@ -518,6 +550,14 @@
     if (!(fd >= 0 && fd <= d)) return 1;
     const f = rv.O[r] / world.rPop0[r];
     return f > 1 - 1e-7 ? 1 : clamp01(f);
+  }
+  // Pathogen mode: region r's share of its people ill, recovered or dead on the view day, 1 − (O + R) / pop0 (O the people
+  // not ill, incubating included; R the people outside the chains of spread, constant), 0 before the region is reached.
+  function rPgFrac(r, rv, d) {
+    const fd = sim.rFirstDay[r];
+    if (!(fd >= 0 && fd <= d)) return 0;
+    const R = sim.rstate && sim.rstate.R ? +sim.rstate.R[r] || 0 : 0, g = 1 - (rv.O[r] + R) / world.rPop0[r];
+    return g < 1e-7 ? 0 : clamp01(g);
   }
   // Zombies walking between country i's regions on the view day: the country's zombies less its regions' (the walkers
   // count in the country's Z, in no region). Live without history: explain(key).walking.
@@ -1235,7 +1275,12 @@
       D.fogHide = false;
       if (!last.has(D.i)) last.set(D.i, rv ? lastFree(D.i, rv) : -1);
       let c = 'region rg-' + (rv ? rPhase(D.r, d) : 0);
-      if (metricHumans && rv) {
+      if (metricHumans && rv && pg()) {
+        // (pathogen mode, R-T round 2: the region's share ill, recovered or dead, the strongest shade the most, as its
+        // country's share ever infected; nobody is "in the open", and its people outside the chains of spread never are)
+        const g = rPgFrac(D.r, rv, d);
+        c += ' hum-' + (g >= 0.8 ? 5 : g >= 0.6 ? 4 : g >= 0.4 ? 3 : g >= 0.2 ? 2 : 1);
+      } else if (metricHumans && rv) {
         const f = rOpenFrac(D.r, rv, d);
         c += ' hum-' + (f >= 0.8 ? 5 : f >= 0.6 ? 4 : f >= 0.4 ? 3 : f >= 0.2 ? 2 : 1);
       }
@@ -1275,9 +1320,12 @@
     return f > 1 - 1e-7 ? 1 : clamp01(f);
   }
   // hum-5 = 80%+ still human … hum-1 = under 20%; hum-0 = uninhabited (see styles.css header).
+  // (pathogen mode, R-T round 2: the strongest shade is the most infected, hum-5 = 80%+ ever infected … hum-1 = under 20%;
+  // the zombie ramp's order read dark as least infected, beside a legend that named it the other way round)
   function humClass(i, v) {
     if (!world.inhabited[i] || !pop0[i]) return 'hum-0';
     const f = leftFrac(i, v);
+    if (pg()) { const g = 1 - f; return g >= 0.8 ? 'hum-5' : g >= 0.6 ? 'hum-4' : g >= 0.4 ? 'hum-3' : g >= 0.2 ? 'hum-2' : 'hum-1'; }
     return f >= 0.8 ? 'hum-5' : f >= 0.6 ? 'hum-4' : f >= 0.4 ? 'hum-3' : f >= 0.2 ? 'hum-2' : 'hum-1';
   }
 
@@ -1488,9 +1536,9 @@
   }
   // Fog of war: the stages are reported cases per person; "No reports" is the untouched swatch, and "No data" (an
   // announced country whose government is lost: the no-data fill under the collapse hatch) replaces "Collapsed".
-  // The humans colouring's five shades; in pathogen mode the share ever infected (the strongest shade: under 20%).
-  const humRows = () => (pg() ? [['hum-5', 'Under 20%'], ['hum-4', '20–40%'], ['hum-3', '40–60%'], ['hum-2', '60–80%'], ['hum-1', '80%+']]
-    : [['hum-5', '80%+'], ['hum-4', '60–80%'], ['hum-3', '40–60%'], ['hum-2', '20–40%'], ['hum-1', 'Under 20%']]);
+  // The humans colouring's five shades, the strongest first; in pathogen mode the share ever infected (R-T round 2: the
+  // strongest shade is 80%+ infected, as humClass gives it).
+  const humRows = () => [['hum-5', '80%+'], ['hum-4', '60–80%'], ['hum-3', '40–60%'], ['hum-2', '20–40%'], ['hum-1', 'Under 20%']];
   function fillLegendStagesFog(row) {
     hel('span', { class: 'legend-head' }, metricHumans ? (pg() ? T('legend.metric.fogHead') : 'Reported humans left') : 'Reported cases per person', row);
     // (in the humans colouring a country with no report shows all its people: the 80%+ shade)
@@ -1581,7 +1629,7 @@
     // Realism package 3: a government that knows but has not told anyone (dash-dot, apart from the dotted
     // undetected outline in pattern as well as hue).
     if (DENY && !fogOn) {
-      legendItem(row, 'Denying', 'Dash-dot outline: the government knows of its outbreak but denies it. It may still have sealed its borders or grounded flights because of other countries\' news; the dash-dot then replaces the sealed-border dashes (the tooltip says which)',
+      legendItem(row, pg() ? T('legend.denying') : 'Denying', pg() ? T('legend.denying.title') : 'Dash-dot outline: the government knows of its outbreak but denies it. It may still have sealed its borders or grounded flights because of other countries\' news; the dash-dot then replaces the sealed-border dashes (the tooltip says which)',
         (s) => sv('rect', Object.assign({ class: 'is-denying' }, SW_RECT), s));
     }
     if (!fogOn) legendItem(row, 'Infected flight', pg() ? T('legend.flight.title') : 'Arc: bitten travellers in the air',
@@ -1678,7 +1726,8 @@
   function chipOf(i, v) {
     if (v.official) { const o = v.ost[i]; return [OST_CHIP[o] || 'clean', ostLabel(o) || '']; }
     const st = v.status[i];
-    return isDenying(i, v) ? ['denying', 'Denying'] : [STATUS_KEYS[st], stLabel(st)];
+    // (R-T step 9, round 4: in disease mode "Not announced", never "Denying")
+    return isDenying(i, v) ? ['denying', pg() ? T('cp.chip.notAnnounced') : 'Denying'] : [STATUS_KEYS[st], stLabel(st)];
   }
   // The day a country's current denial began (its detection day): the first day of the run of DENYING history rows
   // that ends on day d, or -1 when it is not denying on day d.
@@ -1708,7 +1757,7 @@
     if (v.official) { renderTipFog(i, v, html); return; }
     if (ck === 'denying') {
       const since = denialStart(i, viewDay());
-      if (since >= 0) html += `<div class="tt-note">Officials have known since day ${since}</div>`;
+      if (since >= 0) html += `<div class="tt-note">${pg() ? esc(T('tip.denying', { day: since })) : `Officials have known since day ${since}`}</div>`;
       const shut = closedByOthers(i, v);
       if (shut) html += `<div class="tt-note">${esc(cap1(shut))} all the same, after other countries' news</div>`;
     }
@@ -1722,7 +1771,7 @@
       // Package 11: people ever infected (with their share of the country) and infected now, ill or not.
       const ev = pgEver(i, v);
       // (one decimal, as the panel's row: a share under 1% reads "<0.1%" or "0.4%", never "<1%" beside the panel's figure)
-      html += ttRow(T('tip.people'), `${fmtCount(ev)} · ${fmtPct(ev / pop0[i], 1)}`) + ttRow(T('tip.active'), fmtCount(v.E[i] + v.Z[i]));
+      html += ttRow(T('tip.people'), pgCountPct(ev, pop0[i])) + ttRow(T('tip.active'), fmtCount(v.E[i] + v.Z[i]));
     } else {
       html += ttRow('Humans left', `${fmtCount(H)} · ${fmtPct(leftFrac(i, v), 0)}`);
       if (R >= 0.5) html += ttRow('In hiding', fmtCount(R));
@@ -1862,6 +1911,7 @@
     const ok = s.step(1);
     noteArrivals(s);
     noteSea(s);
+    pgNote(s);      // (disease mode: the day's infections acquired per country, for a scrubbed day; nothing in zombie mode)
     fogSample(s);   // fog of war: the observer follows every live day (guarded; never stops the run)
     return ok;
   }
@@ -2465,7 +2515,8 @@
     setText($('tv-zombies'), fmtTile(a));
     let peak = 0, peakDay = 0;
     for (let t = 0; t <= d; t++) if (W.active[t] > peak) { peak = W.active[t]; peakDay = t; }
-    setText($('ts-zombies'), none ? FOG_EMPTY : `${fmtDelta(a - W.active[back])} this week` + (peak > 0 ? ` · reported peak ${fmtCount(peak)} on day ${peakDay}` : ''));
+    // (R-T round 2, SHOULD: no "reported peak 0" while the reported peak rounds to nobody)
+    setText($('ts-zombies'), none ? FOG_EMPTY : `${fmtDelta(a - W.active[back])} this week` + (peak >= 0.5 ? ` · reported peak ${fmtCount(peak)} on day ${peakDay}` : ''));
     let announced = 0;
     for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) announced++;
     setText($('tv-fallen'), fmtTile(de));
@@ -2869,12 +2920,15 @@
 
     const items = (tl.endItems || []).concat(tl.ghostItems || []);
     items.sort((a, b) => a.prio - b.prio);
-    const xMin = tl.m.l + 2, xMax = tl.w - 1, xAxis = tl.w - tl.m.r;
+    const xMin = tl.m.l + 2, xMax = tl.w - 1, xAxis = tl.w - tl.m.r, pgOn = pg();
     for (const it of items) {
       const len = textLen(it.el, it.est || 40), hh = it.hh;
       let best = null;
       for (const c of it.cands) {
         const x = clamp(c.x, xMin, Math.max(xMin, xMax - len));
+        // (pathogen mode, R-T step 9, round 4: a candidate right of the data's end that the clamp pulls back left would sit
+        // across the day's rule ("Incubating (log)" read "ncubating (log)" at the end of a 730-day run); it is not taken)
+        if (pgOn && x < c.x - 0.5) continue;
         // A label in the right axis's column reads as one of its ticks: only when nothing else fits.
         const pen = (c.pen || 0) + (x + len > xAxis + 2 ? 50 : 0);
         const forb = [];
@@ -3228,7 +3282,15 @@
         ? `Infection lands in ${nameIn(i)} as zombies walk off a flight from ${from}`
         : `${nameStart(i)} confirms its first cases as zombies walk off a flight from ${from}`;
     }
+    // (R-T step 9, round 4: in disease mode the leak's announcement, never an admission; src/sim.js is frozen)
+    if (pg() && e.key && e.data && e.type === 'detected' && e.data.leak && !e.data.flight) return T('ev.leak', { country: nameIn(world.indexOf(e.key)) });
     if (e.type === 'detected' && e.key && fogActive()) return fogDetectedText(e);
+    // Package 11 (R-T step 9, round 3): in disease mode the engine's "{X} confirms its first cases after N days of denial"
+    // and its cover-up dispatch read as the late announcement they are, never as an accusation of a named state.
+    if (pg() && e.key && e.data && e.type === 'detected' && e.data.denied >= 1 && !e.data.leak && !e.data.imported && !e.data.flight) {
+      return T('ev.detectedLate', { country: nameStart(world.indexOf(e.key)), n: e.data.denied });
+    }
+    if (pg() && e.key && e.type === 'coverup') return T('ev.coverup', { country: nameIn(world.indexOf(e.key)) });
     // Zombies walking off a plane gave the outbreak away the day it landed ("0 days after arrival" says it badly).
     if (e.type === 'detected' && e.key && e.data && e.data.flight && !e.data.leak && !e.data.lagDays) {
       return `${nameStart(world.indexOf(e.key))} confirms its first cases as zombies walk off a plane`;
@@ -3320,7 +3382,8 @@
       if (d.leak) return d.flight ? `${nameStart(i)}: zombies walk off a flight` : pg() ? T('co.leak', { country: nameStart(i) }) : `${nameStart(i)}: video leaks`;
       if (d.imported) return `${nameStart(i)}: imported case`;
       // (fog of war never says a denial ended: the end card reveals it)
-      return d.denied && !fogActive() ? `${nameStart(i)} admits its outbreak` : `${nameStart(i)} confirms cases`;
+      // (package 11, R-T step 9, round 3: in disease mode the late announcement, never an admission)
+      return d.denied && !fogActive() ? (pg() ? T('co.detectedLate', { country: nameStart(i) }) : `${nameStart(i)} admits its outbreak`) : `${nameStart(i)} confirms cases`;
     },
     airClosed: (i) => `${nameStart(i)} grounds flights`, borderClosed: (i) => `${nameStart(i)} seals borders`, lockdown: (i) => (pg() ? T('co.lockdown', { country: nameIn(i) }) : `Martial law in ${nameIn(i)}`),
     collapse: (i) => `${nameStart(i)}: government lost`, rebuilt: (i) => `${nameStart(i)} restores order`, fallen: (i) => `${nameStart(i)} falls`,
@@ -3629,6 +3692,9 @@
         rows.push({ i, left, lost: v.cases[i] / pop0[i], z: v.Z[i], nd: o === OST.NODATA });
         continue;
       }
+      // (disease mode, R-T round 2, SHOULD: Hardest hit ranks and prints the unsnapped share, which leftFrac rounds to
+      // none below 1e-7: "China 0% infected" beside "Infected so far 39"; a figure that rounds to nobody stays none)
+      if (pg()) { const ev = pgEver(i, v); rows.push({ i, left, lost: ev >= 0.5 ? ev / pop0[i] : 0, z: v.Z[i] }); continue; }
       rows.push({ i, left, lost: 1 - left, z: v.Z[i] });
     }
     const hit = board.tab === 'hit';
@@ -3645,7 +3711,9 @@
       let li = board.items.get(r.i);
       if (!li) { li = makeBoardRow(r.i); board.items.set(r.i, li); }
       const val = hit ? r.lost : r.left;
-      const txt = fogOn ? fmtPctFog(val, !hit) : fmtPct(val, 0);
+      // (R-T step 9, round 4: in disease mode the Hardest hit tab keeps two significant figures below 1%, as in fog, where
+      // "<1% infected" on every row ranked nothing)
+      const txt = fogOn || (hit && pg()) ? fmtPctFog(val, !hit) : fmtPct(val, 0);
       setText(li._rank, String(rank + 1));
       if (fogOn && pg()) {
         // (R-T: the reported figures say who was not reported as a case, never who is uninfected)
@@ -4001,7 +4069,7 @@
     const fogOn = !!v.official;
     if (fogOn) setText($('cp-asof'), inh && v.ost[i] !== OST.NONE && v.pub[i] >= 0 ? fogAsOf(i, v, d) : '');
     if (inh) {
-      if (pg()) { const ev = pgEver(i, v); setText($('cp-humans'), `${fmtCount(ev)} · ${fmtPct(ev / pop0[i], 1)}`); }
+      if (pg()) setText($('cp-humans'), pgCountPct(pgEver(i, v), pop0[i]));
       else setText($('cp-humans'), `${fmtCount(humansOf(i, v))} · ${fmtPct(leftFrac(i, v), 0)}`);
       setText($('cp-zombies'), fmtCount(v.Z[i]));
       setText($('cp-bitten'), fogOn ? '' : fmtCount(v.E[i]));
@@ -4016,7 +4084,7 @@
       const pv = inh && !fogOn ? sim.pathogenView(d) : null;
       setHidden(hidRow, !pv);
       setHidden($('cp-hosp-row'), !pv);
-      if (pv) { setText($('cp-hidden'), `${fmtCount(pv.Q[i])} · ${fmtPct(pv.Q[i] / pop0[i], 1)}`); setText($('cp-hosp'), fmtCount(pv.H[i])); }
+      if (pv) { setText($('cp-hidden'), pgCountPct(pv.Q[i], pop0[i])); setText($('cp-hosp'), fmtCount(pv.H[i])); }
     } else {
       // (the hospital row is pathogen mode's alone: a zombie run after a disease run never shows it)
       setHidden($('cp-hosp-row'), true);
@@ -4442,7 +4510,7 @@
     // burned out and came back reads as such, in a neutral chip.
     const ch = clearHistory(i, d), clearedNow = viewData().status[i] === ST.CLEARED;
     if (ch.first >= 0 && (!clearedNow || ch.back >= 0)) {
-      add('Burned out', ch.first, 'chip');
+      add(pg() ? T('cp.chip.over') : 'Burned out', ch.first, 'chip');
       add('Returned', ch.back, 'chip');
     }
     if (clearedNow) add('Cleared', ch.last, 'chip chip--cleared');
@@ -4567,14 +4635,18 @@
     if (b.cordon < 0.995) f.push(T('why.cordon', { pc: Math.round((1 - b.cordon) * 100) }));
     const fx = f.length ? ' ' + f.map((t, k) => (k ? t.charAt(0).toLowerCase() + t.slice(1) : t)).join('; ') + '.' : '';
     const iso = x.isolation > 0.005 || x.tracing > 0.005 ? T('why.isolation', { a: Math.round(x.isolation * 100), b: Math.round(x.tracing * 100) }) : '';
+    // (R-T round 2: the words follow the view day's status and people, the rates the live day's; a reached country, not
+    // yet declared clear, where nobody is infected on the view day reads as one the infection may return to, never "Why it
+    // is growing … Still spreading", which the trainer read as hidden local spread)
+    const v = viewData(), d = viewDay(), vs = v.status[i], none = Math.round(v.E[i] + v.Z[i]) === 0;
     let head, txt;
-    if (st === ST.CLEAN) { head = T('why.head.clean'); txt = T('why.rt.clean', { rt: rtS }) + fx; }
-    else if (st === ST.CLEARED) { head = T('why.head.cleared'); txt = T('why.rt.cleared', { rt: rtS }) + fx + iso; }
+    if (vs === ST.CLEAN) { head = T('why.head.clean'); txt = T('why.rt.clean', { rt: rtS }) + fx; }
+    else if (vs === ST.CLEARED) { head = T('why.head.cleared'); txt = T('why.rt.cleared', { rt: rtS }) + fx + iso; }
+    else if (none) { head = T('why.head.none'); txt = T('why.rt.none', { n: PGK.PG_CLEAR_DAYS, rt: rtS }) + fx + iso; }
     else {
       head = T(rt < 0.95 ? 'why.head.down' : knife ? 'why.head.knife' : 'why.head.up');
-      txt = T('why.rt', { rt: rtS }) + fx + ' ' + T(rt < 0.95 ? (x.susceptibleShare < 0.5 ? 'why.downDepleted' : 'why.down') : knife ? 'why.knife' : 'why.up') + iso;
+      txt = T('why.rt', { rt: rtS }) + fx + ' ' + T(rt < 0.95 ? (x.susceptibleShare < 0.5 ? (+sim.params.atRisk < 1 ? 'why.downDepletedRisk' : 'why.downDepleted') : 'why.down') : knife ? 'why.knife' : 'why.up') + iso;
     }
-    const v = viewData(), d = viewDay();
     if (isDenying(i, v)) {
       const since = denialStart(i, d), shut = closedByOthers(i, v);
       if (since >= 0) txt += T('why.denying', { day: since });
@@ -4747,7 +4819,10 @@
   function pgSliderHelp(meta, v) {
     const k = stepIndex(meta, v);
     if (meta.key === 'cordons') return `${meta.help} ${k === 1 ? T('resp.cordon.1') : CORDON_HELP[k] || ''}`.trim();
-    if (meta.key === 'travelPolicy') return (k === 0 ? T('resp.policy.0') : POLICY_HELP[k] || meta.help) + ' Closures already in force stay; pending ones are re-checked under the new policy.';
+    // (R-T step 9, round 3: the travel rules are the same for every disease, whatever its route of spread)
+    if (meta.key === 'travelPolicy') return (k === 0 ? T('resp.policy.0') : POLICY_HELP[k] || meta.help) + ' Closures already in force stay; pending ones are re-checked under the new policy. ' + T('resp.travel.same');
+    // (the engine's help says "severely ill"; the model's share is of people admitted to hospital)
+    if (meta.key === 'ihr') return T('help.ihr');
     if (meta.key === 'orders') return T('orders.help.' + k, { inv: k ? Math.round(1 / (PGK.ORDER_LEVELS[k] * KC.LOCK_Z)).toLocaleString('en-US') : '' }) + (k ? ' ' + T('orders.lift', { days: PGK.LIFT_DAYS }) : '');
     if (meta.key === 'surveillance' && fogActive()) return `${meta.help} Higher surveillance also raises the reported figures.`;
     return meta.help;
@@ -4757,7 +4832,7 @@
     px = px || '';
     const idx = stepIndex(meta, value);
     const row = hel('div', { class: 'slider-row', 'data-param': meta.key });
-    hel('label', { for: px + 'p-' + meta.key }, meta.label, row);
+    hel('label', { for: px + 'p-' + meta.key }, pgLabel(meta), row);
     const out = hel('output', { id: px + 'o-' + meta.key, for: px + 'p-' + meta.key }, fmtParam(meta, meta.steps[idx]), row);
     const inp = hel('input', {
       type: 'range', id: px + 'p-' + meta.key, min: 0, max: meta.steps.length - 1, step: 1, value: idx,
@@ -5068,7 +5143,7 @@
     $('strain-advanced').after(box);
     box.innerHTML = `<p class="pg-stamp-line">${esc(T('stamp'))}</p><p class="help">${esc(T('mode.help'))}</p>` +
       `<fieldset id="pg-preset-group"><legend>${esc(T('setup.preset'))}</legend><div id="pg-preset-options"></div></fieldset>` +
-      '<p id="pg-caveat" class="pg-caveat" hidden></p><p id="pg-sources" class="help"></p><div id="pg-sliders"></div>' +
+      '<p id="pg-caveat" class="pg-caveat" hidden></p><p id="pg-totals" class="help"></p><p id="pg-sources" class="help"></p><div id="pg-sliders"></div>' +
       `<details id="pg-advanced"><summary>${esc(T('setup.advanced'))}</summary><div id="pg-sliders-adv"></div></details>` +
       '<p id="pg-derived" class="help"></p><p id="pg-check" class="pg-check" hidden></p><div id="pg-orders"></div><p id="pg-orders-note" class="help"></p>';
     const po = $('pg-preset-options');
@@ -5124,20 +5199,27 @@
     setSlider('orders', setup.presp.orders, 's');
     setText($('pg-caveat'), P && P.caveat ? P.caveat : '');
     setHidden($('pg-caveat'), !(P && P.caveat));
+    setText($('pg-totals'), pgTotals(d));
     setText($('pg-sources'), P ? T('setup.sources', { list: P.sources.join('; ') }) : '');
     setHidden($('pg-sources'), !P);
     const days = (x) => `${+x.toFixed(1)} ${+x.toFixed(1) === 1 ? 'day' : 'days'}`;
     if (c.ok) {
       const D = PGE.derive(d);
-      setText($('pg-derived'), T('setup.derived', { L: days(D.L), P: days(D.P), D: days(D.D), hs: pgShare(D.hs), cfr: pgShare(D.cfr), psi: D.psi }));
+      setText($('pg-derived'), T('setup.derived', { L: days(D.L), P: days(D.P), theta: pgShare(d.presym), D: days(D.D), hs: pgShare(D.hs), Dh: days(D.Dh), cfr: pgShare(D.cfr), psi: D.psi }));
     }
     setHidden($('pg-derived'), !c.ok);
-    setText($('pg-check'), c.ok ? '' : T('check.off', { why: T('check.' + c.code, { label: PGM[c.key] ? PGM[c.key].label : c.key }) }));
+    setText($('pg-check'), c.ok ? '' : T('check.off', { why: T('check.' + c.code, { label: PGM[c.key] ? pgLabel(PGM[c.key]) : c.key }) }));
     setHidden($('pg-check'), c.ok);
     pgOrdersNote(P);
     const off = setup.mode === 'pathogen' && !c.ok;
     setDisabled($('btn-start'), off);
     if (off) $('btn-start').title = $('pg-check').textContent; else $('btn-start').removeAttribute('title');
+  }
+  // Package 11 (R-T step 9, round 3): a disease's totals are the model's, not those of the outbreak a preset is modelled
+  // on: the sentence for its preset (or a custom disease) and, with note, the preset's own caveat after it (the end card).
+  function pgTotals(p, note) {
+    const P = PGE.PRESETS[PGE.presetOf(p)] || null;
+    return T(P ? 'caveat.totals' : 'caveat.totalsCustom') + (note && P && P.caveat ? ' ' + P.caveat : '');
   }
   // The orders lever's note: the pre-selected level and why (the case fatality ratio's index, or the close-contact rule);
   // once the lever is set to another level by hand, that it is the visitor's choice and what was pre-selected.
@@ -5468,12 +5550,13 @@
       [T('ec.peak'), P.peakIll > 0 ? at(P.peakIll, P.peakIllDay) : T('ec.none')],
       [T('ec.lost'), T('ec.share', { n: fmtCount(P.everInfected || 0), pct: fmtPct((P.everInfected || 0) / W0) })],
       [T('ec.deaths'), fmtCount(s.dead)],
-      [T('ec.hospital'), P.peakHospital > 0 ? at(P.peakHospital, P.peakHospitalDay) : T('ec.none')],
+      // (R-T step 9, round 4: the rule in the value, so the label fits its nowrap column)
+      [T('ec.hospital'), P.peakHospital > 0 ? T('ec.atDayBeds', { n: fmtCount(P.peakHospital), day: P.peakHospitalDay }) : T('ec.none')],
       [T('ec.countries'), T('ec.reached', { n: s.countriesReached, total: inhab })],
       [T('ec.fastest'), hard >= 0 ? T('ec.hardest', { country: nameStart(hard), x: (+(hx * 1e5).toPrecision(3)).toLocaleString('en-US') }) : T('ec.none')],
     ];
     if (o.type === 'contained') { const lc = lastToClear(o); rows.push(['Last to clear', lc && lc.i >= 0 ? `${nameStart(lc.i)}, on day ${lc.day}` : 'None']); }
-    return { sub, rows };
+    return { sub, rows, note: pgTotals(sim.params, true) };
   }
   function showEndcard(trigger) {
     const o = sim && sim.outcome;
@@ -5544,6 +5627,10 @@
     const ls = s.lastStand;
     if (ls && ls.region >= 0 && regOn() && !E) rows.push(['Last stand', `${rNameStart(ls.region)}, ${nameOf(rCountryOf(ls.region))} (${fmtPct(clamp01(+ls.openFrac || 0), 0)} in the open)`, true]);
     setHTML($('ec-stats'), (E ? E.rows : rows).map(([k, v, reg]) => `<div${reg ? ' data-regional' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join(''));
+    // Package 11 (R-T step 9, round 3): under a disease run's totals, that they are the model's (and the preset's caveat)
+    let en = $('ec-pg-note');
+    if (!en && E) { en = hel('p', { id: 'ec-pg-note', class: 'pg-caveat' }); $('ec-stats').after(en); }
+    if (en) { setText(en, E ? E.note : ''); setHidden(en, !E); }
     // Package 11: the framing stamp closes a pathogen run's card.
     const es = E ? pgStampEl('ec-stamp', $('endcard'), $('endcard').querySelector('.actions')) : $('ec-stamp');
     if (es) setHidden(es, !E);
@@ -5580,7 +5667,7 @@
     for (const g of gaps) {
       const i = world.indexOf(g.key);
       if (i < 0) continue;
-      const ratio = g.ratio == null ? '' : g.cases > g.victims ? 'over-reported' : `${fogRatio(g.ratio)}×`;
+      const ratio = g.ratio == null ? '' : g.cases > g.victims ? (pg() ? T('rv.overImported') : 'over-reported') : `${fogRatio(g.ratio)}×`;
       items.push(`<li class="rv-gap">${esc(pg() ? T(g.ratio == null ? 'rv.firstOnly' : 'rv.gap', { country: nameStart(i), a: fmtCount(g.cases), b: fmtCount(g.victims), ratio })
         : g.ratio == null ? `${nameStart(i)}: only its first case reported, ${fmtCount(g.victims)} in truth`
           : `${nameStart(i)}: ${fmtCount(g.cases)} reported, ${fmtCount(g.victims)} in truth (${ratio})`)}</li>`);
@@ -5591,7 +5678,8 @@
     if (bi >= 0) items.push(`<li class="rv-coverup">${esc(pg() ? T('rv.coverup', { country: nameIn(bi), b: fmtCount(big.victims), n: big.days })
       : `The cover-up in ${nameIn(bi)} hid ${fmtCount(big.victims)} victims for ${big.days} ${big.days === 1 ? 'day' : 'days'}`)}</li>`);
     const S = R.silent || {};
-    if (S.count > 0) {
+    if (S.count > 0 && pg()) items.push(`<li class="rv-silent">${esc(T('rv.never', { n: S.count }) + (S.coveredUp > 0 ? T('rv.neverKnew', { k: S.coveredUp }) : ''))}</li>`);
+    else if (S.count > 0) {
       items.push(`<li class="rv-silent">${esc(`${S.count} ${S.count === 1 ? 'country was' : 'countries were'} hit but never reported a case` +
         (S.coveredUp > 0 ? ` (${S.coveredUp} of them knew and kept quiet)` : '') + (S.fell > 0 ? `; ${S.fell} of them fell` : ''))}</li>`);
     }
@@ -5766,7 +5854,7 @@
     fitSegLabels();
     const txt = $('odds-text');
     txt.removeAttribute('aria-busy');
-    setText(txt, P ? T('odds.text', { total, c: pct(n.contained), b: pct(n.survived), m: Math.round(med * 100) })
+    setText(txt, P ? T('odds.text', { total, c: pct(n.contained), b: pct(n.survived), m: fmtPct(med) })
       : `In ${total} futures: fell ${pct(n.fell)}%, long night ${pct(n.survived)}%, contained ${pct(n.contained)}%. Median humans left ${Math.round(med * 100)}%.`);
     setOddsFigure({ n, total });
     setDisabled($('odds-run'), false);
@@ -6013,6 +6101,9 @@
     checkDomain(true);
     if (!tl.tween) { drawAreas(); drawStory(false); drawRules(); }
     if (sim.day % 10 === 0) updateMapAria();
+    // (R-T step 9, round 4: in disease mode a paused run's board is never left behind its tiles after a jump; playback keeps
+    // the throttle, as zombie mode does)
+    if (pg() && !playing) boardT(true);
     if (sim.outcome) onOutcome();
   }
 
@@ -6036,7 +6127,7 @@
     drawRules();
     panelT(true);
     if (tip.idx >= 0) tipT(true);
-    if (!now) boardT(true);
+    if (!now || pg()) boardT(true);
     fxRender(performance.now());
   }
 
@@ -6060,6 +6151,7 @@
       } else {
         s = ZSim.createSim(world, cfg.params, cfg.seed >>> 0, { history: true });
         s.seedOutbreak(cfg.pz, cfg.seedCount || 5, seedOpts(cfg.pz, cfg.region));
+        pgNote(s);
         // Fog of war: a fresh observer follows every live run from before its first stepped day (guarded).
         fogAttach(s);
         while (s.day < (cfg.preDays || 0) && !s.outcome) { if (!stepLive(s)) break; }
@@ -6413,7 +6505,7 @@
       const sf = $('standfirst-n');
       modeTexts = [[sf.previousSibling, null, 'mast.standfirst', 0], [sf.nextSibling, null, 'mast.standfirst', 1], [$('btn-metric'), null, 'map.metric'],
         [$('cp-bitten').previousElementSibling, null, 'cp.exposed'], [$('cp-hidden-row').querySelector('dt'), null, 'cp.fifth'],
-        [$('cp-route-title'), null, 'cp.route'], [$('cp-why-title'), null, 'cp.why']];
+        [$('cp-route-title'), null, 'cp.route'], [$('cp-why-title'), null, 'cp.why'], [$('board-title'), null, 'board.title']];
       for (const m of modeTexts) m[1] = m[0].textContent;
     }
     for (const [el, z, key, part] of modeTexts) {
@@ -7262,8 +7354,8 @@
       `<p>Choosing a disease pre-selects the lever from its case fatality ratio, through the Pandemic Severity Index of CDC's 2007 pandemic influenza planning guidance: under ${gv('PG.CONSTANTS.PSI_CFR.0', 'pct')} (category 1) ${esc(O[0])}, from ${gv('PG.CONSTANTS.PSI_CFR.0', 'pct')} to under ${gv('PG.CONSTANTS.PSI_CFR.2', 'pct')} (categories 2 and 3) ${esc(O[1])}, and ${gv('PG.CONSTANTS.PSI_CFR.2', 'pct')} or more (categories 4 and 5) ${esc(O[2])}. That index concerns school closures and distancing for influenza, and was superseded in 2017: mapping it to stay-at-home orders is this tool's design choice. A disease spread by close, mostly sexual, contact (the mpox-like preset) pre-selects ${esc(O[0])}, because stay-at-home orders are not a measure for it. A facilitator or player can always change the pre-selection.</p>`);
     r += gRule('Noticing, telling and covering up', '<ul class="g-list">' +
       '<li><strong>Noticing.</strong> An outbreak is noticed through its severe cases: by chance each day, sooner with more people in hospital, a stronger health system, wider surveillance and the readiness a global alert brings. A country whose ill have not yet reached hospital cannot notice by itself; imported cases and other countries\' news still reach it. Each severe case is assumed to be as noticeable as one case in the tool\'s other outbreak mode; that is an assumption, not a measured value.</li>' +
-      `<li><strong>Noticing is not telling.</strong> A government that notices its outbreak waits a random delay with a mean of ${K_('ANN_MEAN')} × (1 − government effectiveness) days before announcing it, and meanwhile denies it: the map gives it a dash-dot outline and a ${gChip('denying', 'Denying')} chip.</li>` +
-      `<li><strong>Leaks.</strong> Each day of denial, reports from hospitals can leak and force the announcement: a ${K_('LEAK_BASE', 'pct')} chance a day, more with more people in hospital.</li>` +
+      `<li><strong>Noticing is not telling.</strong> A government that notices its outbreak waits a random delay with a mean of ${K_('ANN_MEAN')} × (1 − government effectiveness) days before announcing it, and meanwhile has not announced it: the map gives it a dash-dot outline and a ${gChip('denying', T('cp.chip.notAnnounced'))} chip.</li>` +
+      `<li><strong>Leaks.</strong> Each day before the announcement, reports from hospitals can leak and force the announcement: a ${K_('LEAK_BASE', 'pct')} chance a day, more with more people in hospital.</li>` +
       '<li><strong>What cannot be hidden.</strong> A stay-at-home order forces the announcement at once.</li>' +
       '<li><strong>What a government knows.</strong> From the day it notices, a government counts its outbreak the way it would report it, and orders people to stay at home on that count.</li>' +
       `<li><strong>Imported cases.</strong> An infected traveller who lands can be confirmed by doctors: a ${K_('IMPORT_P', 'pct')} chance per traveller, scaled by the health system, the share of infections without symptoms and surveillance. Airport screening turns some infected travellers back before they enter, and alerts no one.</li>` +
@@ -7272,7 +7364,7 @@
     r += gRule('The government ladder', '<ul class="g-ladder">' +
       `<li>${gChip('clean', S[0])} No infection yet.</li>` +
       `<li>${gChip('hidden', S[1])} Infected, and nobody has noticed.</li>` +
-      `<li>${gChip('detected', S[2])} The government knows. While it keeps quiet the chip reads ${gChip('denying', 'Denying')}.</li>` +
+      `<li>${gChip('detected', S[2])} The government knows. Until it announces, the chip reads ${gChip('denying', T('cp.chip.notAnnounced'))}.</li>` +
       `<li>${gChip('lockdown', S[3])} The government has ordered people to stay at home (above). When the order lifts it is back to ${esc(S[2])}.</li>` +
       `<li>${gChip('cleared', S[6])} After ${G('PG_CLEAR_DAYS')} days with no infection, twice the ${D('halfClear')}-day longest incubation usually assumed for COVID-19 (WHO's rule of thumb): a value derived from COVID-19 and applied to every disease. A government that knows its outbreak also waits for a report covering those days that shows none.</li></ul>` +
       '<p>No government collapses and no country falls in this mode.</p>');
@@ -7292,9 +7384,9 @@
     // The diseases: the presets' nine settings and what derive() makes of them, their blurbs, sources and caveat.
     const sh = (m) => (m.unit === 'share' ? 'share' : 'n');
     let rowsS = '';
-    for (const m of DIS_META) rowsS += `<tr><th scope="row">${esc(m.label)}<span class="g-unit">${esc(m.unit === 'share' ? '%' : m.unit === 'people' ? '' : m.unit)}</span></th>` + ids.map((id) => `<td>${gv('PG.PRESETS.' + id + '.params.' + m.key, sh(m))}</td>`).join('') + '</tr>';
+    for (const m of DIS_META) rowsS += `<tr><th scope="row">${esc(pgLabel(m))}<span class="g-unit">${esc(m.unit === 'share' ? '%' : m.unit === 'people' ? '' : m.unit)}</span></th>` + ids.map((id) => `<td>${gv('PG.PRESETS.' + id + '.params.' + m.key, sh(m))}</td>`).join('') + '</tr>';
     const dv = [['L', 'Not yet infectious', 'days', 'd1'], ['P', 'Infectious before symptoms', 'days', 'd1'], ['D', 'Ill in the community', 'days', 'd1'], ['Dh', 'In hospital (every admission)', 'days', 'd1'],
-      ['eps', 'Weight before symptoms', '', 'd3'], ['beta', 'Contacts that infect', 'per day', 'd3'], ['hs', 'Severe share of those with symptoms', '%', 'share'], ['fc', 'Deaths among the severe', '%', 'share'],
+      ['eps', 'Weight before symptoms', '', 'd3'], ['beta', 'Contacts that infect', 'per day', 'd3'], ['hs', 'Admitted to hospital, of those with symptoms', '%', 'share'], ['fc', 'Deaths among those admitted', '%', 'share'],
       ['cfr', 'Case fatality ratio', '%', 'share'], ['psi', 'Pandemic Severity Index category', '', 'n']];
     let rowsD = dv.map(([k, l, u, f]) => `<tr><th scope="row">${esc(l)}<span class="g-unit">${esc(u)}</span></th>` + ids.map((id) => `<td>${gv('PG.derive.' + id + '.' + k, f)}</td>`).join('') + '</tr>').join('');
     rowsD += '<tr><th scope="row">Stay-at-home orders, pre-selected</th>' + ids.map((id) => `<td>${esc(O[PGE.ordersFor(PGE.PRESETS[id].params).level])}</td>`).join('') + '</tr>';
@@ -7622,7 +7714,10 @@
     ex.fmt = {
       locale: ex.locale, mode, name: (k) => nameIn(ix(k)), nameStart: (k) => nameStart(ix(k)), bare: (k) => nameOf(ix(k)),
       count: (x) => (x < 0 ? MINUS + fmtCount(-x) : fmtCount(x)), address: (r) => rAddress(r), strain: (p) => strainName(p),
-      strainBlurb: (p) => { const B = isPgParams(p) ? PGE.PRESETS[PGE.presetOf(p)] : ZSim.PRESETS[ZSim.strainOf(p)]; return B && B.blurb ? B.blurb : ''; },
+      // (R-T step 9: a disclosed disease's blurb carries its preset's caveat, as the setup and the guide show it; only the
+      // mpox-like preset has one, so the zombie strains and the other diseases read as before. Round 3: a close-contact
+      // disease's blurb then says that governments still close travel by the same rules for every disease.)
+      strainBlurb: (p) => { const B = isPgParams(p) ? PGE.PRESETS[PGE.presetOf(p)] : ZSim.PRESETS[ZSim.strainOf(p)]; return B && B.blurb ? B.blurb + (B.caveat ? ' ' + B.caveat : '') + (isPgParams(p) && B.route === 'contact' ? ' ' + T('travel.contact') : '') : ''; },
       ostatus: (c) => (P && c === OST.LOCKDOWN ? T('ost.lockdown') : OST_LABEL[c] || ''), status: (c) => (P ? PGE.STATUS_LABEL : STATUS_LABEL)[c] || '',
       param: (k, v) => (exMetaOf(k) ? fmtParam(exMetaOf(k), v) : String(v)),
     };
@@ -7659,7 +7754,7 @@
     rvcache.sim = null;
   }
   // The page's read-only logs follow every day the exercise's run takes (its replays included).
-  function exNote(s) { noteArrivals(s); noteSea(s); }
+  function exNote(s) { noteArrivals(s); noteSea(s); pgNote(s); }
 
   // ---- two-press controls (plan section 3.17): the first press says what the next does; armed until blur or Esc, no time limit
   function exTwo(btn, label, act) {
@@ -8346,6 +8441,12 @@
       `<div id="ex-f-fields">${exFieldsHTML(role, kind, pre)}</div></fieldset>` +
       `<p id="ex-f-why" class="ex-why" hidden></p><button type="button" id="ex-f-stage">${exT('desk.stage')}</button></form>`;
   }
+  // The plan tells the room the disease, and it is a close-contact preset (its brief carries the same travel note).
+  const exContactDisclosed = () => {
+    if (!ex.rec || !ex.rec.plan.disclose || !ex.rec.plan.disclose.strain || !sim || !isPgParams(sim.params)) return false;
+    const B = PGE.PRESETS[PGE.presetOf(sim.params)];
+    return !!(B && B.route === 'contact');
+  };
   function exEffKey(kind) {
     const d = exDec(kind), e = d ? d.effect : 'recorded';
     return e === 'engine' ? 'desk.yourOrder' : e === 'request' ? 'desk.request' : 'desk.recordedOnly';
@@ -8354,6 +8455,9 @@
     const l = exLever(role, kind), p = pre || {}, chips = new Set(p.chips || []), L = ZX.LIMITS;
     if (!l) return '';
     let h = `<p class="ex-help"><span class="ex-chip">${exT(exEffKey(kind))}</span> ${exT(l.helpKey)}</p>`;
+    // (R-T step 9, round 4: for a disclosed close-contact disease the home's stay-at-home order repeats the setup's note;
+    // under the lock, with the disease not disclosed, nothing of it shows)
+    if (kind === 'lock' && exContactDisclosed()) h += `<p class="ex-note">${esc(T('lock.contact'))}</p>`;
     if (l.target === 'other') h += exFld(xt('desk.target'), `<select id="ex-f-key">${exCountryOpts(p.key, exHome())}</select>`);
     if (l.values) {
       const cur = p.value !== undefined ? p.value : l.param ? sim.params[l.param] : (kind === 'air' || kind === 'border') ? 'closed' : l.values[0].value;

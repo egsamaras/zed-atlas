@@ -2310,7 +2310,13 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
     assert.deepEqual(lines.slice(4, 7), [X.USE, NOTE, ""], "the report's text: the statement, then disease mode's sentence");
     assert.ok(txt.trimEnd().endsWith(X.USE + "\n" + NOTE), "and the footer ends with both");
     assert.equal(html.split('<p class="ex-use">' + X.USE + '</p><p class="ex-use">' + NOTE + "</p>").length - 1, 2, "the report's page: both, in its header and its footer");
-    assert.ok(txt.includes("In hospital at the peak: "), "the hospital peak");
+    assert.ok(txt.includes("Needing hospital care at the peak (no limit on beds): "), "the hospital peak");
+    // R-T step 9, round 3: the reveal's gaps name imported cases and infections acquired there, under a heading that
+    // claims no gap, with no count beside a plural noun; no line of the report says "1 cases", "1 people" or "1 deaths"
+    const gl = lines.filter((l) => l.includes("reported cases, imported ones included: "));
+    assert.ok(gl.length > 0 && lines.includes("Reported cases against infections acquired there, by country") && !lines.includes("The largest gaps"), "the gaps");
+    assert.ok(gl.every((l) => /^.+: reported cases, imported ones included: [^;]+; infections acquired there, in truth: \S+$/.test(l)), "each gap: " + gl[0]);
+    assert.ok(!/\b1 (cases|people|deaths|active cases|countries)\b/.test(txt), "a count of 1 beside a plural noun");
     assert.ok(!txt.includes("Countries fallen"), "no fallen line in pathogen mode");
     assert.deepEqual(X.encode(rec).split("\n").slice(1, 4), [X.USE, NOTE, X.STAMP], "the record's text: the statement, disease mode's sentence and the stamp");
   }
@@ -2330,8 +2336,8 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
       assert.equal(X.aarHTML(fromRec, fmtP, { standalone: true }), html, label + ": the record's page");
       for (const x of [txt, html, X.aarHTML(rep, fmtP)]) {
         assert.ok(!/\bday (never|-1)\b/.test(x) && !x.includes("day -1"), label + ": a day that never came is never a day");
-        assert.ok(x.includes(`Nobody was in hospital by day ${E}.`), label + ": the hospital line names the end day");
-        assert.ok(!x.includes("In hospital at the peak"), label + ": no peak");
+        assert.ok(x.includes(`Nobody needed hospital care by day ${E}.`), label + ": the hospital line names the end day");
+        assert.ok(!x.includes("hospital care at the peak"), label + ": no peak");
       }
       shown.push(txt, html.replace(/<[^>]*>/g, " "));
     }
@@ -2339,13 +2345,13 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
     const R1 = quiet(pgScen("covid", "156", 1), { kind: "international" }, 7), r1 = X.aar({ adapter: PX, record: R1.rec, exercise: R1.result() });
     assert.deepEqual(r1.reveal.hospital, { n: 1, day: 8 });
     const t1 = X.aarText(r1, fmtP);
-    assert.ok(t1.includes("In hospital at the peak: 1 person, on day 8") && !/\b1 people\b/.test(t1), "one person");
+    assert.ok(t1.includes("Needing hospital care at the peak (no limit on beds): 1 person, on day 8") && !/\b1 people\b/.test(t1), "one person");
     // the line from the report's data alone: a peak that rounds to nobody, and many people (the page's count format)
     const lineOf = (hp, f = fmtP) => X.aarText({ ...r1, reveal: { ...r1.reveal, hospital: hp } }, f).split("\n").find((l) => /hospital/.test(l));
-    assert.equal(lineOf({ n: 0, day: 14 }), `Nobody was in hospital by day ${r1.header.end}.`);
-    assert.equal(lineOf({ n: 12345, day: 120 }), "In hospital at the peak: 12345 people, on day 120");
-    assert.equal(lineOf({ n: 12345, day: 120 }, { ...fmtP, count: (x) => Math.round(x).toLocaleString("en") }), "In hospital at the peak: 12,345 people, on day 120");
-    assert.equal(lineOf({ n: 2, day: 9 }), "In hospital at the peak: 2 people, on day 9");
+    assert.equal(lineOf({ n: 0, day: 14 }), `Nobody needed hospital care by day ${r1.header.end}.`);
+    assert.equal(lineOf({ n: 12345, day: 120 }), "Needing hospital care at the peak (no limit on beds): 12345 people, on day 120");
+    assert.equal(lineOf({ n: 12345, day: 120 }, { ...fmtP, count: (x) => Math.round(x).toLocaleString("en") }), "Needing hospital care at the peak (no limit on beds): 12,345 people, on day 120");
+    assert.equal(lineOf({ n: 2, day: 9 }), "Needing hospital care at the peak (no limit on beds): 2 people, on day 9");
   }
   const f = X.rehearse(PX, world, plan);
   for (const w of f.warnings.concat(f.refused, f.unsupported.map((u) => ({ key: u.reasonKey })))) shown.push(X.say(w, fmtP));
@@ -2360,7 +2366,7 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
   assert.equal(zpub.mode, undefined);
   assert.equal(X.brief(zpub, { role: "health", items: [], fmt }).stamp, undefined);
   const zt = X.aarText(X.aar({ adapter: A, record: ZS.rec, exercise: ZS.result() }), fmt);
-  assert.ok(!zt.includes(X.STAMP) && zt.includes("Countries fallen") && !zt.includes("In hospital"));
+  assert.ok(!zt.includes(X.STAMP) && zt.includes("Countries fallen") && !zt.includes("In hospital") && !zt.includes("hospital care"));
   assert.ok(!X.encode(ZS.rec).includes(X.STAMP));
   const zNote = X.t("use.disease");
   assert.ok(!zt.includes(zNote) && !X.encode(ZS.rec).includes(zNote) && !X.aarHTML(X.aar({ adapter: A, record: ZS.rec, exercise: ZS.result() }), fmt).includes(zNote),
@@ -2398,6 +2404,106 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
   assert.deepEqual(PX.now({ day: 3, params: { maxDays: 730 }, outcome: null }), { day: 3, outcome: null, maxDays: 730 }, "a run going on");
   // the words come from STRINGS (pathogen-only keys of STRINGS.en, as rv.hospital is), and say no banned word
   assert.deepEqual(["aar.next.spreading", "aar.next.contained", "aar.next.over"].map((k) => T.t(k)), ["still spreading", "contained", "the epidemic is over"]);
+});
+
+// ------------------------------------------------------------------ P11-X4 (R-T step 9, round 3)
+// R-T's third walk-through (plan step 9) on the report's and the decisions' words in disease mode, wording only (STRINGS'
+// pathogen overrides; zombie mode's table unchanged): the hospital peak "needing hospital care (no limit on beds)"; the
+// gaps naming imported cases and infections acquired there, under a heading that claims no gap; the late announcements
+// as the delay they were ("announced its outbreak N days after detecting it", never "denied"); no count beside a plural
+// noun ("1 cases", "1 people", "1 active cases", "1 countries"); the intended-use sentence that follows package 10's
+// statement opening "Unlike the fictional virus above".
+test("P11-X4 (R-T step 9, round 3). the pathogen report's and decisions' wording: hospital care with no limit on beds, gaps of imported cases against infections acquired there, late announcements without accusation, no count beside a plural noun, and the intended-use sentence after the statement", () => {
+  const T = (k, p) => X.t(k, p, "en", "pathogen");
+  assert.equal(T("rv.hospital", { n: 1, count: "1", day: 8 }), "Needing hospital care at the peak (no limit on beds): 1 person, on day 8");
+  assert.equal(T("rv.hospital", { n: 6980, count: "6.98K", day: 120 }), "Needing hospital care at the peak (no limit on beds): 6.98K people, on day 120");
+  assert.equal(T("rv.hospitalNone", { day: 101 }), "Nobody needed hospital care by day 101.");
+  assert.equal(T("rv.gaps"), "Reported cases against infections acquired there, by country");
+  assert.equal(T("rv.gap", { Country: "Hong Kong", rep: "1", tru: "0" }), "Hong Kong: reported cases, imported ones included: 1; infections acquired there, in truth: 0");
+  assert.equal(T("rv.homeCases", { rep: "12", day: 98, tru: "1" }), "Cases reported as of day 98, imported ones included: 12; infections acquired there, in truth: 1");
+  assert.equal(T("rv.homeCasesNone", { tru: "1" }), "Cases: no report yet; infections acquired there, in truth: 1");
+  // (R-T round 2: the silent countries' figure is the infections acquired in them; P11-X4c)
+  assert.equal(T("rv.silent", { n: 3, v: "1" }), "Countries that never announced: 3; infections acquired in them: 1");
+  assert.equal(T("rv.coverups"), "Outbreaks announced after detection");
+  assert.equal(T("rv.coverup", { Country: "China", n: 4 }), "China announced its outbreak 4 days after detecting it");
+  assert.equal(T("rv.coverup", { Country: "China", n: 1 }), "China announced its outbreak 1 day after detecting it");
+  assert.equal(T("aar.dec.seen", { rep: "0", asOf: 92, act: "1" }), "Seen: reported active cases as of day 92: 0. Active cases in truth that day: 1.");
+  assert.equal(T("aar.dec.seenNone", { act: "1" }), "Seen: no report yet. Active cases in truth that day: 1.");
+  assert.equal(T("aar.dec.seenIn", { country: "Spain", rep: "0", asOf: 92, act: "1" }), "Seen in Spain: reported active cases as of day 92: 0. Active cases in truth that day: 1.");
+  assert.equal(T("aar.dec.seenNoneIn", { country: "Spain", act: "1" }), "Seen in Spain: no report yet. Active cases in truth that day: 1.");
+  assert.equal(T("aar.dec.seenWorld", { rep: "1", victims: "5" }), "Seen: reported cases worldwide: 1. People infected in truth that day: 5.");
+  assert.equal(T("prompt.world", { n: 1 }), "Countries that never announced their outbreaks, worldwide: 1. What could the room have known about them, and when?");
+  // no pathogen template of these puts a count beside a plural noun, or accuses a named state
+  for (const k of ["rv.hospital.other", "rv.hospitalNone", "rv.gaps", "rv.gap", "rv.homeCases", "rv.homeCasesNone", "rv.silent", "rv.coverups", "rv.coverup.one", "rv.coverup.other",
+    "aar.dec.seen", "aar.dec.seenNone", "aar.dec.seenIn", "aar.dec.seenNoneIn", "aar.dec.seenWorld", "prompt.world"]) {
+    const v = X.STRINGS.pathogen.en[k];
+    assert.ok(typeof v === "string", k + " has a pathogen value");
+    assert.ok(!/\{(rep|tru|act|n|v|victims)\} (cases|people|active|countries|deaths|infections)\b/.test(v), k + ": " + v);
+    assert.ok(!/\b(den(y|ies|ied|ial)|cover-up|in hospital)\b/i.test(v), k + ": " + v);
+  }
+  // zombie mode's words are package 10's
+  assert.equal(X.t("rv.coverup", { Country: "China", n: 4 }), "China denied for 4 days");
+  assert.equal(X.t("rv.gaps"), "The largest gaps");
+  assert.equal(X.t("aar.dec.seen", { rep: "0", asOf: 92, act: "1" }), "Seen: 0 reported active cases as of day 92. True that day: 1 active cases.");
+  // the sentence after the intended-use statement says the disease, unlike the statement's virus, is modelled on a real one
+  assert.equal(X.t("use.disease"), "Unlike the fictional virus above, the disease in disease mode is modelled on published estimates for a real disease; its values are illustrative, and a run is a scenario, not a forecast of that disease.");
+  assert.ok(X.USE.includes("Its virus is fictional"), "package 10's statement is unchanged");
+});
+
+// ------------------------------------------------------------------ P11-X4b (R-T step 9, round 4)
+// R-T's fourth walk-through: the report's week-by-week table set "True active" (imported cases included) beside "People
+// infected (true)" (those who caught it in the country, V = pop0 - S - R), so the SARS-like report's Singapore cell read
+// "True active 1 | People infected (true) 0" and the mpox-like one's Spain cell "1 | 0". The country's figure is named for
+// what it counts wherever the report gives it (the column, the decision's leave-one-out, the baseline, what happened
+// next); the world's figures, which have no imports, keep "people infected". Zombie mode's words are package 10's.
+test("P11-X4b (R-T step 9, round 4). the pathogen report names a country's infected in truth as infections acquired there (column, leave-one-out, baseline, what happened next); the world's keep people infected; zombie mode unchanged", () => {
+  const T = (k, p) => X.t(k, p, "en", "pathogen");
+  assert.equal(T("aar.col.victims"), "Infections acquired there (true)");
+  assert.equal(T("aar.col.act"), "True active", "the active column beside it is the desk's (imports included)");
+  assert.equal(T("aar.dec.loo", { country: "Singapore", v: "40", day: 70, w: "12" }),
+    "In this run, without this order, Singapore would have had 40 infections acquired there by day 70 instead of 12. Decisions interact; this is one run, not a forecast.");
+  assert.equal(T("aar.base.victims", { country: "Spain", day: 98, a: "3", b: "1" }), "Infections acquired in Spain by day 98: 3 in the baseline, 1 in this exercise.");
+  assert.equal(T("aar.next.home", { Country: "Spain", n: "7" }), "Spain had 7 infections acquired there.");
+  // the world's (no imports at the world's scale) keep "people infected"
+  assert.equal(T("aar.col.worldVictims"), "World people infected (true)");
+  assert.equal(T("aar.base.world", { day: 98, a: "3", b: "1" }), "People infected worldwide by day 98: 3 in the baseline, 1 in this exercise.");
+  assert.equal(T("aar.next.world", { n: "7" }), "The world had 7 people infected.");
+  // the same placeholders as STRINGS.en's, no banned word, no count beside a plural noun
+  for (const k of ["aar.col.victims", "aar.dec.loo", "aar.base.victims", "aar.next.home"]) {
+    const v = X.STRINGS.pathogen.en[k], z = X.STRINGS.en[k];
+    assert.deepEqual([...v.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]).sort(), [...z.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]).sort(), k);
+    for (const w of X.BAN.pathogen) assert.ok(!new RegExp("\\b" + w.replace(/ /g, "\\s+"), "i").test(v), k + " says " + w);
+    assert.ok(!/\bpeople infected\b/.test(v), k + ": " + v);
+  }
+  // zombie mode's words are package 10's
+  assert.equal(X.t("aar.col.victims"), "True victims");
+  assert.equal(X.t("aar.base.victims", { country: "Spain", day: 98, a: "3", b: "1" }), "Victims in Spain by day 98: 3 in the baseline, 1 in this exercise.");
+  assert.equal(X.t("aar.dec.loo", { country: "Spain", v: "40", day: 70, w: "12" }), "In this run, without this order, Spain would have had 40 victims by day 70 instead of 12. Decisions interact; this is one run, not a forecast.");
+});
+
+// ------------------------------------------------------------------ P11-X4c (R-T round 2)
+// R-T's round-2 walk-through: two report lines still set a country's imported cases against the infections acquired there.
+// The SARS-like reveal's "Countries that never announced: 1; people infected in them: 0" sat below "Singapore … Active
+// cases: 0 reported, 1 true" (the silent country's figure is V, the infections acquired there, and Singapore's one case was
+// imported); the mpox-like baseline's "First true infection in Spain: day 35 in the baseline, day 35 in this exercise."
+// sat above "Infections acquired in Spain by day 55: 0 in the baseline, 0 in this exercise." (day 35 is when an infected
+// traveller arrived). Each line now names what it counts; zombie mode's words are package 10's.
+test("P11-X4c (R-T round 2). the pathogen report's silent countries count the infections acquired in them, and a country's first day is when infection first reached it, an imported case or not; zombie mode unchanged", () => {
+  const T = (k, p) => X.t(k, p, "en", "pathogen");
+  assert.equal(T("rv.silent", { n: 1, v: "0" }), "Countries that never announced: 1; infections acquired in them: 0");
+  assert.equal(T("aar.base.first", { country: "Spain", a: "day 35", b: "day 35" }), "Infection first reached Spain (an imported case or not): day 35 in the baseline, day 35 in this exercise.");
+  assert.equal(T("fact.homeFirst", { country: "Spain", day: 35 }), "Infection first reached Spain: day 35");
+  for (const k of ["rv.silent", "aar.base.first", "fact.homeFirst"]) {
+    const v = X.STRINGS.pathogen.en[k], z = X.STRINGS.en[k];
+    assert.ok(typeof v === "string", k + " has a pathogen value");
+    assert.deepEqual([...v.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]).sort(), [...z.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]).sort(), k);
+    for (const w of X.BAN.pathogen) assert.ok(!new RegExp("\\b" + w.replace(/ /g, "\\s+"), "i").test(v), k + " says " + w);
+    assert.ok(!/\b(people infected|first true infection)\b/i.test(v), k + ": " + v);
+  }
+  // zombie mode's words are package 10's
+  assert.equal(X.t("rv.silent", { n: 1, v: "0" }), "Countries that never announced: 1, with 0 victims");
+  assert.equal(X.t("aar.base.first", { country: "Spain", a: "day 35", b: "day 35" }), "First true infection in Spain: day 35 in the baseline, day 35 in this exercise.");
+  assert.equal(X.t("fact.homeFirst", { country: "Spain", day: 35 }), "First true infection in Spain: day 35");
 });
 
 // ------------------------------------------------------------------ P11-X5
