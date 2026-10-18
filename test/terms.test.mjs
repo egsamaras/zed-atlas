@@ -557,7 +557,7 @@ test('P11-T (R-T round 2): a reached country with nobody infected on the view da
   const Z = await load(), P = Z.PATHOGEN;
   assert.equal(P['why.head.none'], 'If it returns');
   assert.equal(Z.t('pathogen', 'why.rt.none', { n: 28, rt: '1.7' }),
-    'Nobody here is infected now; the outbreak is declared over after 28 days with no infection. If infection returned, each infectious person would infect 1.7 others (Rt).');
+    'Nobody here is infected now; the outbreak ends after 28 days with no infection. If infection returned, each infectious person would infect 1.7 others (Rt).');
   assert.doesNotMatch(P['why.head.none'] + ' ' + P['why.rt.none'], /spreading|growing|shrinking|working|balance/i);
   const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
   const src = /\n  (function renderWhyPg\(i, x\) \{[\s\S]*?\n  \})\n/.exec(app);
@@ -581,7 +581,8 @@ test('P11-T (R-T round 2): a reached country with nobody infected on the view da
   scrub = true;
   const [h1, t1] = run(ST.CLEAN, 0, 0);
   assert.equal(h1, 'If it arrives');
-  assert.ok(t1.endsWith(' (Rates as of day 200.)'), t1);
+  // (R-T round 3: the sentence names the live day its rates are from, so no trailing "(Rates as of day N.)")
+  assert.ok(t1.startsWith('No cases yet. If it arrived on day 200, ') && !t1.includes('(Rates as of day'), t1);
 });
 
 // R-T round 2: the "Show share ever infected" map reused the zombie ramp with its legend relabelled, so the strongest
@@ -635,7 +636,8 @@ test('P11-T (R-T round 2, SHOULDs): the Hardest hit tab\'s unsnapped share, a co
   for (const k of ["setText($('cp-humans'), pgCountPct(pgEver(i, v), pop0[i]));", "html += ttRow(T('tip.people'), pgCountPct(ev, pop0[i]))", "setText($('cp-hidden'), pgCountPct(pv.Q[i], pop0[i]));"]) assert.ok(app.includes(k), k);
   assert.ok(!app.includes('`${fmtCount(ev)} · ${fmtPct(ev / pop0[i], 1)}`'), 'no count and share apart');
   // the board: in disease mode (fog off) the share is pgEver's, unsnapped (zombie mode and fog keep theirs)
-  assert.ok(app.includes("      if (pg()) { const ev = pgEver(i, v); rows.push({ i, left, lost: ev >= 0.5 ? ev / pop0[i] : 0, z: v.Z[i] }); continue; }\n      rows.push({ i, left, lost: 1 - left, z: v.Z[i] });"), 'renderBoard');
+  // (R-T round 3, SHOULD: the Hardest hit tab leaves out a country with no infection acquired there)
+  assert.ok(app.includes("      if (pg()) { const ev = pgEver(i, v); if (board.tab === 'hit' && !(ev >= 0.5)) continue; rows.push({ i, left, lost: ev >= 0.5 ? ev / pop0[i] : 0, z: v.Z[i] }); continue; }\n      rows.push({ i, left, lost: 1 - left, z: v.Z[i] });"), 'renderBoard');
   assert.equal(fmtPctFog(39 / 1.4e9, false), '<0.00001%', 'China, 39 of 1.4B');
   assert.equal(fmtPctFog(0, false), '0%', 'what the snapped share printed');
   // the fog tile: the reported peak only once it rounds to someone, in disease mode; zombie mode's clause unchanged
@@ -643,4 +645,136 @@ test('P11-T (R-T round 2, SHOULDs): the Hardest hit tab\'s unsnapped share, a co
   assert.ok(fogPg.includes("(peak >= 0.5 ? ` · reported peak ${fmtCount(peak)} on day ${peakDay}` : '')"), 'renderTilesFogPg');
   const fogZ = app.slice(app.indexOf('  function renderTilesFog() {'), app.indexOf('  function renderTilesFogPg('));
   assert.ok(fogZ.includes("setText($('ts-zombies'), none ? FOG_EMPTY : `${fmtDelta(z - W.active[back])} this week` + (peak > 0 ? ` · reported peak ${fmtCount(peak)} on day ${peakDay}` : ''));"), 'renderTilesFog');
+});
+
+// ---- R-T's round-3 walk-through after the measurement (plan step 9; every verified finding on the SARS-like and mpox-like
+// presets, and the cheap SHOULDs). Wording and page display only: the engine, the presets, the observer, the harness and
+// the held-out dependency set are unchanged (H10). The tests below run on stand-ins and on the page's sources; the smoke
+// reproduces each case on the in-sample presets (EF-18).
+
+// NEW 1: on a day scrubbed back to, the Why box's heading and verdict came from the live day's rates, susceptible share and
+// orders while the figures above them were the view day's (SARS-like from China, seed 1, run to day 600 and scrubbed back to
+// day 300: Ethiopia, growing at 2.3 with no order on day 300, read "Why it is shrinking … The stay-at-home order and guidance
+// cut contacts by 29%. Fewer people are left to catch it."). Scrubbed, a country with people infected reads "Rates on day
+// {live day}" with that day's rates and no verdict; every other sentence names the day its rates are from.
+test('P11-T (R-T round 3): scrubbed back, the Why box names the live day its rates are from and draws no verdict from them', async () => {
+  const Z = await load(), P = Z.PATHOGEN;
+  assert.equal(Z.t('pathogen', 'why.head.rates', { day: 600 }), 'Rates on day 600');
+  assert.equal(Z.t('pathogen', 'why.rt.on', { day: 600, rt: '0.1' }), 'On day 600, each infectious person here infects 0.1 others (Rt).');
+  assert.equal(Z.t('pathogen', 'why.rt.clearedOn', { day: 600, rt: '0.8' }), 'The outbreak is over. If it came back on day 600, each infectious person would infect 0.8 others (Rt).');
+  assert.equal(Z.t('pathogen', 'why.rt.cleanOn', { day: 600, rt: '2.1' }), 'No cases yet. If it arrived on day 600, each infectious person would infect 2.1 others (Rt).');
+  assert.equal(Z.t('pathogen', 'why.rt.noneOn', { vday: 300, n: 28, day: 600, rt: '1.7' }),
+    'Nobody here is infected on day 300; the outbreak ends after 28 days with no infection. If infection returned on day 600, each infectious person would infect 1.7 others (Rt).');
+  for (const k of ['why.head.rates', 'why.rt.on', 'why.rt.clearedOn', 'why.rt.cleanOn', 'why.rt.noneOn']) assert.doesNotMatch(P[k], /grow|shrink|balance|working|spreading|fewer people/i, k);
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  const src = /\n  (function renderWhyPg\(i, x\) \{[\s\S]*?\n  \})\n/.exec(app);
+  assert.ok(src, 'renderWhyPg');
+  const ST = { CLEAN: 0, HIDDEN: 1, DETECTED: 2, LOCKDOWN: 3, COLLAPSED: 4, FALLEN: 5, CLEARED: 6 }, PGK = { PG_CLEAR_DAYS: 28 };
+  const T = (k, p) => Z.t('pathogen', k, p), els = { 'cp-why-title': {}, 'cp-why-text': {} }, $ = (id) => els[id], setText = (el, t) => { el.t = t; };
+  const isDenying = () => false, annInfo = () => null, denialStart = () => -1, closedByOthers = () => '';
+  let view = null, scrub = false;
+  const viewData = () => view, viewDay = () => 300, scrubbing = () => scrub;
+  // the live day 600: under a stay-at-home order, few left to catch it (the trainer's Ethiopia)
+  const sim = { day: 600, state: { status: [ST.LOCKDOWN] }, params: { atRisk: 1 } };
+  const renderWhyPg = eval('(' + src[1] + ')');
+  const VERDICT = [P['why.up'], P['why.down'], P['why.downDepleted'], P['why.downDepletedRisk'], P['why.knife']];
+  const run = (x, status, E, Zi) => { view = { status: [status], E: [E], Z: [Zi] }; renderWhyPg(0, x); return [els['cp-why-title'].t, els['cp-why-text'].t]; };
+  const down = { Rt: 0.1, beta: { cut: 0.29, fear: 0, pi: 0.11, orders: 0.2, cordon: 1 }, isolation: 0.3, tracing: 0.2, susceptibleShare: 0.2 };
+  // live: the verdict of the live day's rates, as before
+  assert.deepEqual(run(down, ST.DETECTED, 532, 517), ['Why it is shrinking',
+    'Each infectious person here infects 0.1 others (Rt). The stay-at-home order and guidance cut contacts by 29%. Fewer people are left to catch it. Isolation stops 30% of the spread from people with symptoms, and tracing 20% of the spread before symptoms.']);
+  // scrubbed back to day 300: the rates named as day 600's, the factors and isolation kept, no verdict, no trailing note
+  scrub = true;
+  const [h, t] = run(down, ST.DETECTED, 532, 517);
+  assert.equal(h, 'Rates on day 600');
+  assert.equal(t, 'On day 600, each infectious person here infects 0.1 others (Rt). The stay-at-home order and guidance cut contacts by 29%. Isolation stops 30% of the spread from people with symptoms, and tracing 20% of the spread before symptoms.');
+  assert.ok(!/shrinking|Fewer people/.test(h + ' ' + t), 'neither "shrinking" nor "Fewer people" (the smoke\'s case)');
+  // growing and on a knife edge: the same heading, no verdict either
+  for (const rt of [2.3, 1.0]) {
+    const [h2, t2] = run({ ...down, Rt: rt, susceptibleShare: 0.99 }, ST.DETECTED, 5, 5);
+    assert.equal(h2, 'Rates on day 600');
+    assert.ok(t2.startsWith(`On day 600, each infectious person here infects ${rt === 1 ? '1.00' : '2.3'} others (Rt).`) && VERDICT.every((w) => !t2.includes(w)), t2);
+  }
+  // the view day's other words name the live day too, with no "today" and no trailing note
+  const [hc, tc] = run(down, ST.CLEARED, 0, 0), [hn, tn] = run(down, ST.DETECTED, 0, 0), [hz, tz] = run(down, ST.CLEAN, 0, 0);
+  assert.equal(hc, 'Why it is over'); assert.ok(tc.startsWith(T('why.rt.clearedOn', { day: 600, rt: '0.1' })), tc);
+  assert.equal(hn, 'If it returns'); assert.ok(tn.startsWith(T('why.rt.noneOn', { vday: 300, n: 28, day: 600, rt: '0.1' })), tn);
+  assert.equal(hz, 'If it arrives'); assert.ok(tz.startsWith(T('why.rt.cleanOn', { day: 600, rt: '0.1' })), tz);
+  for (const x of [t, tc, tn, tz]) assert.ok(!/\btoday\b|\(Rates as of day/.test(x), x);
+});
+
+// NEW 2: in fog the reported active cases often exceeded the reported cases (SARS-like, day 30: 21 cases, 26 active): each
+// report re-estimates the people infected now at its day's rate of counting, while the reported cases add up each report's
+// new cases at the rate of its own day (src/official.js, frozen). The figure is named as the estimate it is on the tile, the
+// panel, the table, the tooltip and the timeline, and the tile and the panel's row say why in their title; never clamped.
+test('P11-T (R-T round 3): the reported active cases are named "(reported estimate)" wherever fog shows them, and the tile and panel row say why', async () => {
+  const Z = await load(), S = Z.STRINGS.pathogen, P = Z.PATHOGEN;
+  for (const k of ['tile.active.fog', 'cp.active.fog', 'tbl.active.fog', 'tl.off.1', 'tip.active.fog']) assert.equal(S[k], 'Active cases (reported estimate)', k);
+  assert.equal(Z.t('pathogen', 'tl.valuetext.fog', { day: 30, a: '21', b: '26' }), 'Day 30: 21 cases reported, 26 active cases (reported estimate)');
+  assert.equal(P['active.fogTitle'], 'Each report re-estimates the people infected now at the government\'s current rate of counting, while reported cases add up each report\'s new cases at the rate of its day; as counting improves, the estimate can exceed the reported cases.');
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  assert.ok(app.includes("    if (PGE) for (const el of [$('tile-zombies'), $('cp-zombies').previousElementSibling]) { if (on && pg()) setAttr(el, 'title', T('active.fogTitle')); else el.removeAttribute('title'); }"), 'fogModeSync: the title in pathogen fog only');
+  // the label wraps to more lines than its neighbours' on a narrow tile: in pathogen mode the tiles of a row share their label,
+  // value and sub-line tracks, so the figures line up (zombie mode's tiles are unchanged)
+  const css = await readFile(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+  assert.ok(css.includes('body.is-pathogen .tile { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 1px; }\nbody.is-pathogen .tile-label { align-self: start; }'), 'the tiles\' subgrid');
+  // zombie mode keeps its labels (the frozen fixture) and no title on the tile
+  assert.equal(Z.t('zombie', 'tile.active.fog'), 'Zombies (reported)');
+  assert.doesNotMatch(await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8'), /id="tile-zombies"[^>]*title=/);
+});
+
+// NEW 3: the panel's "Infections acquired here" leaves imported cases out while ill, incubating, deaths and recovered beside
+// it count them (mpox-like, day 180: the United States 29 acquired, 34 recovered). Under a reached country's figures in the
+// truth view one line says so; the tooltip says it of infected now when that figure is above the infections acquired there.
+test('P11-T (R-T round 3): the panel and the tooltip say that only "Infections acquired here" leaves imported cases out', async () => {
+  const Z = await load(), P = Z.PATHOGEN;
+  assert.equal(P['cp.imported'], 'Ill now, incubating, deaths and recovered count everyone here, imported cases included; infections acquired here do not.');
+  assert.equal(P['tip.imported'], 'Infected now counts imported cases; infections acquired here do not.');
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  assert.ok(app.includes("    if (PGE) document.querySelector('#country .cp-stats').after(hel('p', { id: 'cp-imp', class: 'cp-note cp-imp', hidden: true }));"), 'the line, made once under the figures');
+  assert.ok(app.includes("      const imp = !!pv && v.status[i] !== ST.CLEAN;\n      setText($('cp-imp'), imp ? T('cp.imported') : '');\n      setHidden($('cp-imp'), !imp);"), 'renderPanel: a reached country in the truth view');
+  assert.ok(app.includes("      if ($('cp-imp')) { setText($('cp-imp'), ''); setHidden($('cp-imp'), true); }"), 'renderPanel: zombie mode keeps it hidden and empty');
+  assert.ok(app.includes("      if (Math.round(v.E[i] + v.Z[i]) > Math.round(ev)) html += `<div class=\"tt-note tt-imp\">${esc(T('tip.imported'))}</div>`;"), 'renderTip');
+});
+
+// NEW 4: the truth view's feed said a country "reports cases across the {X} border" on the day an infection crossed its land
+// border unseen (SARS-like, day 179: Spain, undetected); the engine's text is zombie mode's (src/sim.js, frozen). In disease
+// mode the page words a land arrival as the other arrivals are worded; zombie mode keeps the engine's text.
+test('P11-T (R-T round 3): in disease mode a land arrival reads "Infection crosses into {X} over land from {Y}", never "reports cases across"', async () => {
+  const Z = await load();
+  assert.equal(Z.t('pathogen', 'ev.landArrival', { country: 'Spain', from: 'France' }), 'Infection crosses into Spain over land from France');
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  const src = /\n  (function evText\(e\) \{[\s\S]*?\n  \})\n/.exec(app);
+  assert.ok(src, 'evText');
+  let mode = 'pathogen';
+  const pg = () => mode === 'pathogen', sim = null, T = (k, p) => Z.t('pathogen', k, p), names = { 250: 'France', 724: 'Spain', 826: 'the United Kingdom', 372: 'Ireland' };
+  const world = { indexOf: (k) => (names[k] ? +k : -1) }, nameIn = (i) => names[i], nameStart = (i) => names[i].charAt(0).toUpperCase() + names[i].slice(1);
+  const exSeedEv = () => false, zfHost = () => null, fogActive = () => false, xt = (k) => k, flightFrom = () => '', endTitle = () => '', fogDetectedText = (e) => e.text;
+  const evText = eval('(' + src[1] + ')');
+  const land = (to, from, text) => ({ type: 'arrival', key: to, day: 179, pri: 20, text, data: { from, via: 'land', n: 1 } });
+  assert.equal(evText(land('724', '250', 'Spain reports cases across the France border')), 'Infection crosses into Spain over land from France');
+  assert.equal(evText(land('372', '826', 'Ireland reports cases across the United Kingdom border')), 'Infection crosses into Ireland over land from the United Kingdom');
+  const air = { type: 'arrival', key: '724', day: 10, text: 'Infection lands in Spain on a flight from Paris (CDG)', data: { from: '250', via: 'air' } };
+  assert.equal(evText(air), air.text, 'the other arrivals keep their own words');
+  mode = 'zombie';
+  assert.equal(evText(land('724', '250', 'Spain reports cases across the France border')), 'Spain reports cases across the France border', 'zombie mode unchanged');
+});
+
+// SHOULDs: "If it returns" said "the outbreak is declared over after 28 days" for countries whose government never detected
+// it (the feed calls them "An unnoticed outbreak … burns out"), and the map's key "Outbreak declared over"; the share map's
+// key had no head in the truth view, and for the at-risk mpox-like preset every country stays in the palest shade with no
+// word of why; the Hardest hit tab ranked countries reached by imported cases only at "0% infected" (asserted with the
+// board's source above).
+test('P11-T (R-T round 3, SHOULDs): nobody is said to declare an outbreak over, the share map\'s key has a head and the at-risk line, the Hardest hit tab leaves out countries with no infection acquired there', async () => {
+  const Z = await load(), S = Z.STRINGS.pathogen, P = Z.PATHOGEN;
+  for (const [k, v] of [['why.rt.none', P['why.rt.none']], ['why.rt.noneOn', P['why.rt.noneOn']], ['legend.cleared.title', S['legend.cleared.title']]]) assert.doesNotMatch(v, /\bdeclare/i, k);
+  assert.equal(S['legend.cleared.title'], 'Outbreak over after it arrived');
+  assert.equal(P['legend.metric.head'], 'Share ever infected');
+  assert.equal(Z.t('pathogen', 'legend.metric.atRisk', { pct: '1.3%' }), 'Only 1.3% of people can catch this disease, so every country stays in the palest shade.');
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  assert.ok(app.includes("      if (pg()) hel('span', { class: 'legend-head' }, T('legend.metric.head'), row);\n      humRows().forEach"), 'the head before the shades, pathogen mode only');
+  assert.ok(app.includes("      const risk = pg() && sim ? +sim.params.atRisk : 1;\n      if (risk < 0.2) hel('span', { class: 'legend-note' }, T('legend.metric.atRisk', { pct: fmtPct(risk, Math.abs(risk * 100 - Math.round(risk * 100)) < 1e-9 ? 0 : 1) }), row);"), 'the at-risk line');
+  assert.ok(app.includes("    fogModeSync();\n    // (pathogen mode: the share map's key follows the run's disease, R-T round 3)\n    if (pg()) fillLegendStages();"), 'the key follows each disease run');
+  const css = await readFile(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+  assert.ok(css.includes('.legend-note { grid-column: 1 / -1; width: 0; min-width: 100%; white-space: normal; color: var(--ink-2); }'), 'the line adds no width to the key');
 });

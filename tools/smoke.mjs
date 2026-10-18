@@ -6644,8 +6644,37 @@ async function p11RunChecks(ctx) {
         D.select(W.countries[i].key); await tick();
         const h = document.getElementById('cp-why-title').textContent, t = document.getElementById('cp-why-text').textContent;
         o.why.push(W.countries[i].key);
-        if (h !== PT['why.head.none'] || t.includes(PT['why.up']) || !t.startsWith(window.ZTerms.t('pathogen', 'why.rt.none', { n: window.ZSim.PATHOGEN.CONSTANTS.PG_CLEAR_DAYS }).split(' If ')[0])) o.whyBad.push(`day ${d} ${W.countries[i].name}: ${h} | ${t.slice(0, 80)}`);
+        // (R-T round 3: scrubbed back, the sentence names the view day and the live day the rates are from)
+        const want = d === s.day ? window.ZTerms.t('pathogen', 'why.rt.none', { n: window.ZSim.PATHOGEN.CONSTANTS.PG_CLEAR_DAYS })
+          : window.ZTerms.t('pathogen', 'why.rt.noneOn', { vday: d, day: s.day, n: window.ZSim.PATHOGEN.CONSTANTS.PG_CLEAR_DAYS });
+        if (h !== PT['why.head.none'] || t.includes(PT['why.up']) || !t.startsWith(want.split(' If ')[0])) o.whyBad.push(`day ${d} ${W.countries[i].name}: ${h} | ${t.slice(0, 80)}`);
       }
+    }
+    // R-T round 3: scrubbed back to day 150 from the live day, a reached country with people infected that day reads "Rates
+    // on day {live day}" with the live day's rates and no verdict (growing, shrinking, the depleted pool, the knife edge),
+    // never "Why it is shrinking … Fewer people are left to catch it" over a day it was growing; live, the same countries keep
+    // the live day's heading; no sentence ends "(Rates as of day N.)"
+    o.rates = { n: 0, bad: [], live: 0, liveBad: [] };
+    const VERD = [PT['why.up'], PT['why.down'], PT['why.downDepleted'], PT['why.downDepletedRisk'], PT['why.knife']], rk = [];
+    D.view(150); await tick();
+    const v150 = s.dayView(150);
+    for (let i = 0; i < W.countries.length; i++) {
+      const vs = v150.status[i];
+      if (!W.inhabited[i] || vs === ST.CLEAN || vs === ST.CLEARED || Math.round(v150.E[i] + v150.Z[i]) === 0) continue;
+      D.select(W.countries[i].key); await tick();
+      const h = document.getElementById('cp-why-title').textContent, t = document.getElementById('cp-why-text').textContent;
+      o.rates.n++; rk.push(W.countries[i].key);
+      if (h !== window.ZTerms.t('pathogen', 'why.head.rates', { day: s.day }) || !t.startsWith(`On day ${s.day}, each infectious person here infects `) || VERD.some((w) => t.includes(w)) || /\(Rates as of day/.test(t)) o.rates.bad.push(`${W.countries[i].name}: ${h} | ${t.slice(0, 90)}`);
+    }
+    D.view(s.day); await tick();
+    const vl = s.dayView(s.day);
+    for (const k of rk) {
+      const i = W.indexOf(k);
+      if (vl.status[i] === ST.CLEARED || Math.round(vl.E[i] + vl.Z[i]) === 0) continue;
+      D.select(k); await tick();
+      const h = document.getElementById('cp-why-title').textContent;
+      o.rates.live++;
+      if (![PT['why.head.up'], PT['why.head.down'], PT['why.head.knife']].includes(h)) o.rates.liveBad.push(`${W.countries[i].name}: ${h}`);
     }
     D.view(s.day); await tick();
     D.select('156'); await tick();
@@ -6663,9 +6692,60 @@ async function p11RunChecks(ctx) {
       o.dots.push((x.cls.match(/hum-\d/) || [''])[0] === band(g < 1e-7 ? 0 : g));
     }
     o.legend = [...document.querySelectorAll('#legend .legend-item')].slice(0, 5).map((e) => (e.querySelector('rect') || { getAttribute: () => '' }).getAttribute('class') + ' ' + e.textContent.trim());
+    // (R-T round 3, SHOULD: the share map's key has a head in the truth view, as fog's has; no at-risk line here)
+    o.legendHead = [...document.querySelectorAll('#legend .legend-head')].map((e) => e.textContent).join(' | ');
+    o.legendNote = document.querySelectorAll('#legend .legend-note').length;
+    o.legendW = Math.round(document.getElementById('legend').getBoundingClientRect().width);
     document.getElementById('btn-metric').click(); await tick();
     return o;
   }, phantom.reached);
+  // R-T round 3: (a) under a reached country's figures, in the truth view, one line says that only "Infections acquired
+  // here" leaves imported cases out (an untouched country's panel has none); the tooltip says it of infected now where that
+  // figure is above the infections acquired there, and not where it is not; (b) the Hardest hit tab leaves out countries of
+  // 1M+ people reached with no infection acquired there (an imported case alone had put them among the hardest hit at "0%
+  // infected")
+  const r3 = await page.evaluate(async () => {
+    const D = window.ZedDebug, s = D.sim, W = s.world, ST = window.ZSim.STATUS, T = (k, p) => window.ZTerms.t('pathogen', k, p);
+    const tick = () => new Promise((r) => setTimeout(r, 0)), o = { imp: 0, impBad: [], over: null, board: [], excluded: 0, boardBad: [] };
+    for (const d of [30, 45, 65, 90]) {
+      D.view(d); await tick();
+      const v = s.dayView(d), acq0 = new Set();
+      for (let i = 0; i < W.countries.length; i++) {
+        if (!W.inhabited[i]) continue;
+        const reached = v.status[i] !== ST.CLEAN;
+        if (!reached && i % 25) continue;   // (a sample of the untouched)
+        D.select(W.countries[i].key); await tick();
+        const el = document.getElementById('cp-imp'), shown = !!el && !el.hidden && el.getClientRects().length > 0;
+        if (reached) o.imp++;
+        if (shown !== reached || (shown && el.textContent !== T('cp.imported'))) o.impBad.push(`day ${d} ${W.countries[i].name}: ${reached ? 'reached' : 'untouched'}, line ${shown}`);
+        const acq = document.getElementById('cp-humans').textContent;
+        if (reached && /^0 · /.test(acq) && W.pop0[i] >= 1e6) acq0.add(W.countries[i].key);
+        // (a country drawn as a shape, which the pointer can find)
+        if (reached && !o.over && Math.round(v.E[i] + v.Z[i]) > 0 && /^0 · /.test(acq) && document.querySelector(`#map path.country[data-key="${W.countries[i].key}"]`)) o.over = { key: W.countries[i].key, day: d, name: W.countries[i].name };
+      }
+      document.getElementById('board-tab-hit').click(); await tick();
+      const rows = [...document.querySelectorAll('#board-list li button')].map((b) => ({ key: b.getAttribute('data-key'), val: b.querySelector('.val').textContent }));
+      o.excluded += acq0.size;
+      o.board.push(`day ${d}: ${rows.length} rows, ${acq0.size} reached with none acquired`);
+      for (const x of rows) if (acq0.has(x.key) || /^0% /.test(x.val)) o.boardBad.push(`day ${d} ${x.key} ${x.val}`);
+    }
+    document.getElementById('cp-close').click();
+    return o;
+  });
+  const tipImp = async (key, day) => {
+    await page.evaluate((d) => window.ZedDebug.view(d), day);
+    await page.mouse.move(5, 5);
+    const pt = await countryPoint(page, key);
+    if (pt) await page.mouse.move(pt.x, pt.y);
+    await waitFor(page, (k) => !document.getElementById('tooltip').hidden && !!document.querySelector('#tooltip .tt-row'), key);
+    const t = await page.evaluate(() => { const n = document.querySelector('#tooltip .tt-imp'); return { name: (document.querySelector('#tooltip .tt-name') || {}).textContent, note: n ? n.textContent : null }; });
+    await page.mouse.move(5, 5);
+    return t;
+  };
+  const impTip = r3.over ? await tipImp(r3.over.key, r3.over.day) : null, chinaTip = r3.over ? await tipImp('156', r3.over.day) : null;
+  await page.evaluate(() => { window.ZedDebug.view(window.ZedDebug.sim.day); window.ZedDebug.select('156'); });
+  const r3Ok = r3.imp > 0 && r3.impBad.length === 0 && !!r3.over && !!impTip && impTip.note === (await page.evaluate(() => window.ZTerms.t('pathogen', 'tip.imported'))) && !!chinaTip && chinaTip.note === null &&
+    r3.excluded > 0 && r3.boardBad.length === 0;
   await sleep(300);
   const ph1 = await oddsPh();
   const r = await page.evaluate(() => {
@@ -6701,7 +6781,13 @@ async function p11RunChecks(ctx) {
   const f = await page.evaluate(() => {
     const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0, hosp = document.querySelector('#timeline-svg path.line-hosp-log');
     return { active: window.ZedDebug.fog.active, hosp: !!(hosp && hosp.getAttribute('d')), hospRow: vis(document.getElementById('cp-hosp-row')), recRow: vis(document.getElementById('cp-hidden-row')),
-      offLines: [...document.querySelectorAll('#cp-chart path[class^="line-off"]')].filter((p) => p.getAttribute('d')).length };
+      offLines: [...document.querySelectorAll('#cp-chart path[class^="line-off"]')].filter((p) => p.getAttribute('d')).length,
+      // (R-T round 3: the reported active cases named as an estimate, with the reason in the tile's and the row's title;
+      // the imported-cases line is the truth view's only)
+      est: document.querySelector('#tile-zombies .tile-label').textContent === window.ZTerms.t('pathogen', 'tile.active.fog') && window.ZTerms.t('pathogen', 'tile.active.fog') === 'Active cases (reported estimate)' &&
+        document.getElementById('cp-zombies').previousElementSibling.textContent === 'Active cases (reported estimate)' &&
+        [document.getElementById('tile-zombies'), document.getElementById('cp-zombies').previousElementSibling].every((el) => el.getAttribute('title') === window.ZTerms.t('pathogen', 'active.fogTitle')),
+      imp: vis(document.getElementById('cp-imp')) };
   });
   // fog off again (R-P round 3): the truth view shows no reported line, on the panel's chart or the timeline, and the
   // hospital and recovered rows are back
@@ -6710,7 +6796,9 @@ async function p11RunChecks(ctx) {
   const t = await page.evaluate(() => {
     const vis = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0, drawn = (sel) => [...document.querySelectorAll(sel)].filter((p) => p.getAttribute('d')).length;
     return { active: window.ZedDebug.fog.active, cp: drawn('#cp-chart path[class^="line-off"]'), tl: drawn('#timeline-svg path[class^="line-off"]'),
-      hospRow: vis(document.getElementById('cp-hosp-row')), recRow: vis(document.getElementById('cp-hidden-row')) };
+      hospRow: vis(document.getElementById('cp-hosp-row')), recRow: vis(document.getElementById('cp-hidden-row')),
+      noTitle: !document.getElementById('tile-zombies').hasAttribute('title') && !document.getElementById('cp-zombies').previousElementSibling.hasAttribute('title'),
+      imp: vis(document.getElementById('cp-imp')) && document.getElementById('cp-imp').textContent === window.ZTerms.t('pathogen', 'cp.imported') };
   });
   const legendOk = /Widespread/.test(r.legend) && !/Overrun|Collapsed|Fallen|Zombies walk off|Held on landing/.test(r.legend);
   const bandsOk = ['Not infected', 'Incubating', 'Ill', 'Died', 'Recovered'].every((b) => r.bands.includes(b)) && r.bands.length === 5;
@@ -6721,8 +6809,24 @@ async function p11RunChecks(ctx) {
   const board1Ok = phantom.tile1 !== '0' && phantom.board1.length > 0 && phantom.board1.every((x) => x !== '0% infected');
   const legendHum = JSON.stringify(r2.legend) === JSON.stringify(['hum-5 80%+', 'hum-4 60–80%', 'hum-3 40–60%', 'hum-2 20–40%', 'hum-1 Under 20%']);
   const r2Ok = r2.mism.length === 0 && r2.zero.length === 0 && chinaOk && board1Ok && r2.why.length > 0 && r2.whyBad.length === 0 && r2.cls.length === 0 && r2.dots.length > 0 && r2.dots.every(Boolean) && legendHum;
-  check('[p11-run] U11-3: a COVID-19-like run from China shows its tiles, five bands, legend, feed and stamp, no zombie word (nor a zombie outcome) in any text, title, aria-label or CSS generated text, the odds\' empty bar naming the pathogen segments, and the hospital line and rows only with fog off (as hospital care with no limit on beds); the travel policy\'s help says its rules are the same for every disease; the tooltip\'s people ever infected read as the panel\'s; fog off again leaves no reported line on the panel\'s chart or the timeline; on day 1 no untouched country reads an infection acquired there; the bands say "Not infected", and the Hardest hit tab never "<1% infected" (nor on day 1 "0% infected"); scrubbed back to days 1, 14 and 60, every reached country reads the infections acquired there as it did live (China\'s above 0), and no count of nobody sits beside a share above 0; a reached country with nobody infected, not yet declared clear, reads "If it returns", never "Still spreading"; the share-ever-infected map\'s strongest shade is the most infected (countries, region dots, legend)',
-    phantom.n > 0 && phantom.out.length === 0 && boardOk && r2Ok && JSON.stringify(r.tiles) === JSON.stringify(['Day', 'Infected so far', 'Infected now', 'Deaths']) && r.strip && bandsOk && r.rec && r.hosp && legendOk && r.feed > 5 && r.stamp && r.sf &&
+  // (R-T round 3)
+  const ratesOk = r2.rates.n > 0 && r2.rates.bad.length === 0 && r2.rates.live > 0 && r2.rates.liveBad.length === 0;
+  const legendHeadOk = r2.legendHead === (await page.evaluate(() => window.ZTerms.t('pathogen', 'legend.metric.head'))) && r2.legendNote === 0;
+  // R-T round 3, SHOULD: a disease only part of the population can catch (a COVID-19-like disease with 10% at risk: a custom
+  // disease, not a preset) shows the at-risk line in the share map's key, inside the key and adding no width to it
+  await p11Load(page, await p11Code(page, 'covid', '156', 2, { atRisk: 0.1 }));
+  const risk = await page.evaluate(async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 50)), L = document.getElementById('legend');
+    document.getElementById('btn-metric').click(); await tick();
+    const n = L.querySelector('.legend-note'), lr = L.getBoundingClientRect(), nr = n ? n.getBoundingClientRect() : null;
+    const out = { text: n ? n.textContent : '', want: window.ZTerms.t('pathogen', 'legend.metric.atRisk', { pct: '10%' }), inside: !!nr && nr.width > 0 && nr.left >= lr.left - 0.5 && nr.right <= lr.right + 0.5, w: Math.round(lr.width),
+      head: [...L.querySelectorAll('.legend-head')].map((e) => e.textContent).join(' | ') };
+    document.getElementById('btn-metric').click(); await tick();
+    return out;
+  });
+  const riskOk = risk.text === risk.want && risk.inside && Math.abs(risk.w - r2.legendW) <= 1 && risk.head === r2.legendHead;
+  check('[p11-run] U11-3: a COVID-19-like run from China shows its tiles, five bands, legend, feed and stamp, no zombie word (nor a zombie outcome) in any text, title, aria-label or CSS generated text, the odds\' empty bar naming the pathogen segments, and the hospital line and rows only with fog off (as hospital care with no limit on beds); the travel policy\'s help says its rules are the same for every disease; the tooltip\'s people ever infected read as the panel\'s; fog off again leaves no reported line on the panel\'s chart or the timeline; on day 1 no untouched country reads an infection acquired there; the bands say "Not infected", and the Hardest hit tab never "<1% infected" (nor on day 1 "0% infected"); scrubbed back to days 1, 14 and 60, every reached country reads the infections acquired there as it did live (China\'s above 0), and no count of nobody sits beside a share above 0; a reached country with nobody infected, not yet declared clear, reads "If it returns", never "Still spreading"; the share-ever-infected map\'s strongest shade is the most infected (countries, region dots, legend); R-T round 3: scrubbed back, a country with people infected reads "Rates on day N" with no verdict; a reached country\'s panel says that only its infections acquired there leave imported cases out, and the tooltip says it where infected now is above them; the Hardest hit tab leaves out countries with no infection acquired there; in fog the reported active cases are named as an estimate, with the reason in their title; the share map\'s key has a head, and the at-risk line for a disease only part of the population can catch',
+    phantom.n > 0 && phantom.out.length === 0 && boardOk && r2Ok && ratesOk && legendHeadOk && r3Ok && riskOk && f.est && !f.imp && t.noTitle && t.imp && JSON.stringify(r.tiles) === JSON.stringify(['Day', 'Infected so far', 'Infected now', 'Deaths']) && r.strip && bandsOk && r.rec && r.hosp && legendOk && r.feed > 5 && r.stamp && r.sf &&
     r.hospRow && r.recRow === 'Recovered' && r.hospWords && r.travel.endsWith(' ' + r.travelWant) && banned.length === 0 && phOk && f.active && !f.hosp && !f.hospRow && !f.recRow && f.offLines >= 2 && !!tip.tip && tip.tip === tip.panel &&
     !t.active && t.cp === 0 && t.tl === 0 && t.hospRow && t.recRow && page._log.errors.length === 0,
     `tiles ${r.tiles.join(' · ')}; bands ${r.bands.join(', ')}; legend ok ${legendOk}; feed ${r.feed}; hospital words ${r.hospWords}; travel help "${r.travel.slice(-60)}"; banned ${banned.slice(0, 3).join(' | ') || 'none'} (${texts.length} texts); ` +
@@ -6731,7 +6835,11 @@ async function p11RunChecks(ctx) {
     `Hardest hit ${r.hitTab === 'true' ? 'tab' : 'not shown'}: ${r.board.slice(0, 3).join(' | ')}; day 1 board ${phantom.board1.slice(0, 2).join(' | ')} (tile ${phantom.tile1}); ` +
     `scrubbed against live: ${r2.mism.length} differ${r2.mism.length ? ' (' + r2.mism.slice(0, 3).join('; ') + ')' : ''} of ${[1, 14, 60].map((d) => Object.keys(phantom.reached[d].m).length).join(' + ')} reached, China ${JSON.stringify(r2.china)}; ` +
     `count 0 beside a share: ${r2.zero.length}${r2.zero.length ? ' (' + r2.zero.slice(0, 2).join('; ') + ')' : ''}; nobody infected, not clear: ${r2.why.length}, wrong words ${r2.whyBad.length}${r2.whyBad.length ? ' (' + r2.whyBad.slice(0, 2).join('; ') + ')' : ''}; ` +
-    `map classes off their share: ${r2.cls.length}${r2.cls.length ? ' (' + r2.cls.slice(0, 3).join('; ') + ')' : ''}; China's dots ${r2.dots.filter(Boolean).length}/${r2.dots.length}; legend ${r2.legend.join(', ')}${p11Errs(page)}`);
+    `map classes off their share: ${r2.cls.length}${r2.cls.length ? ' (' + r2.cls.slice(0, 3).join('; ') + ')' : ''}; China's dots ${r2.dots.filter(Boolean).length}/${r2.dots.length}; legend ${r2.legend.join(', ')}; ` +
+    `round 3: scrubbed to day 150, ${r2.rates.n} countries with people infected read "Rates on day 200"${r2.rates.bad.length ? ', wrong ' + r2.rates.bad.slice(0, 2).join('; ') : ''} (live: ${r2.rates.live}, headings ${r2.rates.liveBad.length ? 'wrong ' + r2.rates.liveBad.slice(0, 2).join('; ') : 'the live verdict'}); ` +
+    `the imported line in ${r3.imp} reached panels${r3.impBad.length ? ', wrong ' + r3.impBad.slice(0, 2).join('; ') : ''}, in fog ${f.imp ? 'shown' : 'hidden'}; tooltip ${r3.over ? `${r3.over.name} day ${r3.over.day}: "${impTip && impTip.note}", China: ${chinaTip && chinaTip.note === null ? 'no note' : JSON.stringify(chinaTip)}` : 'no country with infected now above its acquired'}; ` +
+    `Hardest hit ${r3.board.join(', ')}${r3.boardBad.length ? ', ranked ' + r3.boardBad.slice(0, 3).join('; ') : ''}; fog's estimate labels and titles ${f.est}, none with fog off ${t.noTitle}; ` +
+    `key head "${r2.legendHead}" (no at-risk line: ${r2.legendNote === 0}), at 10% at risk "${risk.text}" inside ${risk.inside}, width ${risk.w} against ${r2.legendW}${p11Errs(page)}`);
   await page.close();
 }
 
@@ -6786,15 +6894,22 @@ async function p11FogChecks(ctx) {
     let lock = null;
     for (let i = 0; i < w.n && !lock; i++) if (v.status[i] === O.LOCKDOWN) lock = w.countries[i].key;
     const fe = D.fogEvents(d), lifted = s.events.filter((e) => e.type === 'lifted' && e.day <= d);
+    // (R-T round 3: the reported active cases named as an estimate on the tile, the timeline's label and the scrubber's
+    // value text, with the tile's title saying why)
+    const tl = [...document.querySelectorAll('#timeline-svg text.log-label--zombies')].find((e) => /reported/.test(e.textContent)), sc = document.getElementById('scrubber');
     return { active: D.fog.active, d, tiles: [...document.querySelectorAll('#tiles .tile-label')].map((e) => e.textContent),
-      miles: fe.filter((e) => e.type === 'officialMilestone').map((e) => e.text), lifted: lifted.length, fogLifted: fe.filter((e) => e.type === 'lifted').length, lock };
+      miles: fe.filter((e) => e.type === 'officialMilestone').map((e) => e.text), lifted: lifted.length, fogLifted: fe.filter((e) => e.type === 'lifted').length, lock,
+      est: { title: document.getElementById('tile-zombies').getAttribute('title') === window.ZTerms.t('pathogen', 'active.fogTitle'), tl: tl ? tl.textContent : null,
+        vt: sc ? sc.getAttribute('aria-valuetext') : null } };
   });
   let chip = '', rows = null;
   if (r.lock) {
     await page.evaluate((k) => window.ZedDebug.select(k), r.lock);
     await sleep(400);
     chip = await page.evaluate(() => document.getElementById('cp-status').textContent);
-    rows = await page.evaluate(() => ({ hosp: !document.getElementById('cp-hosp-row').hidden, rec: !document.getElementById('cp-hidden-row').hidden }));
+    rows = await page.evaluate(() => ({ hosp: !document.getElementById('cp-hosp-row').hidden, rec: !document.getElementById('cp-hidden-row').hidden,
+      est: document.getElementById('cp-zombies').previousElementSibling.textContent === 'Active cases (reported estimate)' && document.getElementById('cp-zombies').previousElementSibling.getAttribute('title') === window.ZTerms.t('pathogen', 'active.fogTitle'),
+      imp: !!document.getElementById('cp-imp') && !document.getElementById('cp-imp').hidden }));
   }
   // the leak scan: the truth that fog never shows (people in hospital and recovered, worldwide and in the open panel's
   // country; people ever infected, ill now and incubating there), in the page's own number formats
@@ -6835,11 +6950,12 @@ async function p11FogChecks(ctx) {
       note: !!note && !note.hidden && note.getClientRects().length > 0 && note.textContent === T('caveat.totals') && note.previousElementSibling === document.getElementById('ec-stats'),
       hosp: [...document.querySelectorAll('#ec-stats dt')].some((dt) => dt.textContent === T('ec.hospital')) };
   });
-  check('[p11-fog] U11-4: fog on in a COVID-19-like run: the reported labels, "Stay at home" for a country under an order, the official milestone in pathogen words, every lifted order visible, and no figure of the hospital, the recovered or any other truth-only count in the page; the headline with no news claims no detection before a government announces (in fog and in the truth view), and the Holding out tab says "not reported as cases", never uninfected; at the end the reveal sets reported cases against infections in truth (each country\'s gap naming imported cases and infections acquired there, late announcements without accusation) and the end card says its totals are the model\'s; on a paused run the board shows a jump\'s day at once',
-    freshOk && r.active && JSON.stringify(r.tiles) === JSON.stringify(['Day', 'Cases (reported)', 'Active cases (reported)', 'Deaths (reported)']) && r.miles.length > 0 &&
+  check('[p11-fog] U11-4: fog on in a COVID-19-like run: the reported labels (the active cases named as a reported estimate, with the reason in their title: R-T round 3), "Stay at home" for a country under an order, the official milestone in pathogen words, every lifted order visible, and no figure of the hospital, the recovered or any other truth-only count in the page; the headline with no news claims no detection before a government announces (in fog and in the truth view), and the Holding out tab says "not reported as cases", never uninfected; at the end the reveal sets reported cases against infections in truth (each country\'s gap naming imported cases and infections acquired there, late announcements without accusation) and the end card says its totals are the model\'s; on a paused run the board shows a jump\'s day at once',
+    freshOk && r.active && JSON.stringify(r.tiles) === JSON.stringify(['Day', 'Cases (reported)', 'Active cases (reported estimate)', 'Deaths (reported)']) && r.miles.length > 0 &&
+    r.est.title && r.est.tl === 'Active cases (reported estimate)' && / active cases \(reported estimate\)(\. Orders: .*)?$/.test(r.est.vt || '') && rows && rows.est && !rows.imp &&
     r.miles.every((t) => /^Reported active cases pass /.test(t)) && r.lifted > 0 && r.fogLifted === r.lifted && !!r.lock && chip === 'Stay at home' && rows && !rows.hosp && !rows.rec &&
     leaks.length === 0 && hlOk && hold.ok && uninf.length === 0 && rv.ok && rv.gaps > 0 && rv.gapsOk && rv.restOk && rv.note && rv.hosp && page._log.errors.length === 0,
-    `day ${r.d}; tiles ${r.tiles.join(' · ')}; milestones ${r.miles.join(' | ')}; lifted ${r.fogLifted}/${r.lifted}; ${r.lock || 'no country'} under an order: "${chip}"; leaks ${leaks.join(', ') || 'none'} of ${leak.length} figures; ` +
+    `day ${r.d}; tiles ${r.tiles.join(' · ')} (the estimate's title ${r.est.title}, timeline "${r.est.tl}", scrubber "${r.est.vt}", panel row ${rows && rows.est}, imported line ${rows && rows.imp ? 'shown' : 'hidden'}); milestones ${r.miles.join(' | ')}; lifted ${r.fogLifted}/${r.lifted}; ${r.lock || 'no country'} under an order: "${chip}"; leaks ${leaks.join(', ') || 'none'} of ${leak.length} figures; ` +
     `headline with no news: "${hl.none}" ${hlN(true, hl.none)}/${hlN(false, hl.none)} and "${hl.quiet}" ${hlN(true, hl.quiet)}/${hlN(false, hl.quiet)} of ${hl.out.length / 2} days (fog/truth)` +
     `${hlBad.length ? `, wrong ${hlBad.slice(0, 3).join(' | ')}` : ''}${hl.quiet === hl.desk ? '' : ` (the desk says "${hl.desk}")`}; ` +
     `Holding out in fog: ${hold.rows.length} rows${hold.rows[0] ? ` ("${hold.rows[0].val}" · "${hold.rows[0].aria}")` : ''}${hold.ok ? '' : ` not all "… ${hold.unit}"`}; uninfected ${uninf.slice(0, 2).join(' | ') || 'nowhere'}; ` +
@@ -6892,6 +7008,25 @@ async function p11ClassChecks(ctx) {
     return out;
   });
   const lateOk = late.every((x) => x.none || (x.found && x.accuse === 0)) && late.some((x) => x.kind === 'late' && !x.none);
+  // R-T round 3: in the truth view a land arrival is an infection crossing unseen, "Infection crosses into {X} over land from
+  // {Y}" (in the feed's line or a group member's title), and no feed, story or headline text says a country "reports cases
+  // across the {Y} border" (the engine's text, zombie mode's)
+  const land = await page.evaluate(async () => {
+    const D = window.ZedDebug, s = D.sim, W = s.world, T = (k, p) => window.ZTerms.t('pathogen', k, p), out = { n: 0, found: 0, miss: [], says: [] };
+    for (const e of s.events.filter((x) => x.type === 'arrival' && x.key && x.data && x.data.via === 'land').slice(0, 10)) {
+      out.n++;
+      D.view(e.day); await new Promise((r) => setTimeout(r, 0));
+      const want = T('ev.landArrival', { country: window.ZSim.nameOf(W, W.indexOf(e.key)), from: window.ZSim.nameOf(W, W.indexOf(e.data.from)) });
+      const lines = [...document.querySelectorAll('#feed li:not(.is-group) .dispatch-text')].map((x) => x.textContent).concat([...document.querySelectorAll('#feed li [title]')].map((b) => b.getAttribute('title')));
+      const all = lines.concat([...document.querySelectorAll('#feed li')].map((li) => li.textContent), [...document.querySelectorAll('.story-marker')].map((b) => b.getAttribute('aria-label') || ''),
+        [document.getElementById('headline').textContent, document.getElementById('story-tip') ? document.getElementById('story-tip').textContent : '']);
+      if (lines.includes(want)) out.found++; else out.miss.push(`day ${e.day}: ${want}`);
+      for (const x of all) if (/reports cases across/.test(x)) out.says.push(x);
+    }
+    D.view(s.day);
+    return out;
+  });
+  const landOk = land.n > 0 && land.found === land.n && land.says.length === 0;
   // R-T step 9, round 4 (SHOULD): the day before that late announcement the country's panel chip and the map legend say
   // "Not announced", and from that day its panel's chip "Outbreak announced", never "Denying" or "admitted"; a leak
   // dispatch says the government announces its outbreak (the engine's text says "admits"), in the truth view and in fog
@@ -6922,11 +7057,12 @@ async function p11ClassChecks(ctx) {
   });
   const denOk = !!den.before && den.before.chip === 'Not announced' && den.before.cls && /Not announced/.test(den.before.legend) && !/Denying|denies/.test(den.before.legend) &&
     den.after.some((x) => /^Outbreak announced/.test(x)) && !den.after.some((x) => /admitted|Denying/i.test(x)) && (!den.leak || ['truth', 'fog'].every((k) => den.leak[k].found && den.leak[k].admits === 0));
-  check('[p11-class] U11-5: every type a 400-day COVID-19-like run emits has a callout and a feed group, and the page\'s fog rule and ZExercise.visibleEvents agree that a lifted order is public (same dispatches, same words); the feed words a late announcement and a cover-up dispatch without accusation; a country that has not announced reads "Not announced" on its chip and the legend, then "Outbreak announced", and a leak dispatch announces',
-    denOk && r.bad.length === 0 && r.types.includes('lifted') && r.page === 'visible' && r.ex === 'visible' && r.lifted > 0 && r.fog === r.lifted && r.same && lateOk && page._log.errors.length === 0,
+  check('[p11-class] U11-5: every type a 400-day COVID-19-like run emits has a callout and a feed group, and the page\'s fog rule and ZExercise.visibleEvents agree that a lifted order is public (same dispatches, same words); the feed words a late announcement and a cover-up dispatch without accusation; a country that has not announced reads "Not announced" on its chip and the legend, then "Outbreak announced", and a leak dispatch announces; a land arrival reads as an infection crossing the border unseen, never a country that "reports cases across" it (R-T round 3)',
+    denOk && landOk && r.bad.length === 0 && r.types.includes('lifted') && r.page === 'visible' && r.ex === 'visible' && r.lifted > 0 && r.fog === r.lifted && r.same && lateOk && page._log.errors.length === 0,
     `${r.types.length} types (${r.types.join(', ')}); ${r.bad.join('; ') || 'all classified'}; lifted ${r.lifted}: page ${r.fog} (${r.page}), visibleEvents ${r.vis} (${r.ex}); ` +
     `late announcements ${late.map((x) => x.none ? `${x.kind} none` : `${x.kind} day ${x.day}: found ${x.found}, accusing ${x.accuse}`).join(', ')}; ` +
-    `not announced: chip "${den.before ? den.before.chip : 'none'}", legend ${den.before ? /Not announced/.test(den.before.legend) : 'none'}, then ${den.after ? den.after.filter((x) => /announced|admitted/i.test(x)).join(' | ') : 'none'}; leak ${den.leak ? JSON.stringify(den.leak) : 'none'}${p11Errs(page)}`);
+    `not announced: chip "${den.before ? den.before.chip : 'none'}", legend ${den.before ? /Not announced/.test(den.before.legend) : 'none'}, then ${den.after ? den.after.filter((x) => /announced|admitted/i.test(x)).join(' | ') : 'none'}; leak ${den.leak ? JSON.stringify(den.leak) : 'none'}; ` +
+    `land arrivals ${land.found}/${land.n} worded as crossings${land.miss.length ? ' (missing ' + land.miss.slice(0, 2).join('; ') + ')' : ''}, "reports cases across" ${land.says.length ? [...new Set(land.says)].slice(0, 2).join(' | ') : 'nowhere'}${p11Errs(page)}`);
   await page.close();
 }
 
@@ -7222,6 +7358,14 @@ async function p11ExerciseChecks(ctx) {
   const turn1 = await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide', null, 30000);
   const orders = await page.evaluate(() => window.ZedDebug.sim.params.orders);
   await scan('week 2');
+  // R-T round 3: the exercise's tile (fog is locked on) and the desk name the reported active cases as the estimate they are,
+  // the tile's title says why, and the desk never says "Reported active cases"
+  const est = await page.evaluate(() => {
+    const T = (k) => window.ZTerms.t('pathogen', k), desk = document.getElementById('ex-desk').textContent;
+    return { tile: document.querySelector('#tile-zombies .tile-label').textContent, title: document.getElementById('tile-zombies').getAttribute('title') === T('active.fogTitle'),
+      deskEst: (desk.match(/active cases \(reported estimates?\)/gi) || []).length, deskOld: /Reported active cases|Most reported active/.test(desk) };
+  });
+  const estOk = est.tile === 'Active cases (reported estimate)' && est.title && !est.deskOld;
   // the import's wording, on the facilitator's live inject form
   const imp = await page.evaluate(() => {
     window.ZedDebug.exercise.sheet('inject');
@@ -7279,12 +7423,13 @@ async function p11ExerciseChecks(ctx) {
   const errs = page._log.errors.length, errText = p11Errs(page);
   await page.close();
   const routes = await p11ExerciseRoutes(ctx).catch((e) => ({ ok: false, detail: 'routes threw: ' + (e && e.message ? e.message.split('\n')[0] : e) }));
-  check('[p11-ex] U11-10: a 2-turn COVID-19-like exercise: the desk\'s strings pass the ban list and, under the strain lock, the extended leak scan (no preset or disease named) with no PSI note, derived values, caveat or totals sentence; "Stay-at-home policy" is offered and applied; imports enter as infected people; the record\'s engine block is pathogen mode\'s, stamped, its intended-use statement followed by disease mode\'s sentence, and replays exactly; Leave restores zombie mode; and started from the planner, replaced by its pasted record and resumed from one, the exercise keeps the pathogen adapter, its sheets carry the stamp, a zombie record is refused as the other mode\'s, and #live keeps no zombie text after the resume; the planner changes mode with a pasted code, redrawn whole with or without the stamp; the planner (in pathogen mode only) and briefing card 1 follow the intended-use statement with disease mode\'s sentence; a disclosed close-contact disease\'s brief says governments close travel by the same rules for every disease; revealed, on the true map scrubbed back to days 0 to 40, the run\'s infections acquired in China read a plain run\'s',
+  check('[p11-ex] U11-10: a 2-turn COVID-19-like exercise: the desk\'s strings pass the ban list and, under the strain lock, the extended leak scan (no preset or disease named) with no PSI note, derived values, caveat or totals sentence; "Stay-at-home policy" is offered and applied; imports enter as infected people; the record\'s engine block is pathogen mode\'s, stamped, its intended-use statement followed by disease mode\'s sentence, and replays exactly; Leave restores zombie mode; and started from the planner, replaced by its pasted record and resumed from one, the exercise keeps the pathogen adapter, its sheets carry the stamp, a zombie record is refused as the other mode\'s, and #live keeps no zombie text after the resume; the planner changes mode with a pasted code, redrawn whole with or without the stamp; the planner (in pathogen mode only) and briefing card 1 follow the intended-use statement with disease mode\'s sentence; a disclosed close-contact disease\'s brief says governments close travel by the same rules for every disease; revealed, on the true map scrubbed back to days 0 to 40, the run\'s infections acquired in China read a plain run\'s; the tile and the desk name the reported active cases as an estimate (R-T round 3)',
     routes.ok && r0 && r0.ok && lock && bad.length === 0 && lockOk && blurb.contact && blurb.other && desk.offered && desk.label === 'Stay-at-home policy' && st1 && st1.ok && turn1 && orders === 3 && /imported cases enter as infected people/.test(imp) &&
     turn2 && engOk && rec.stamp && rec.use && rec.decoded && rec.replayed && rec.same && /^P[12]-/.test(rec.code) && rec.zombieRefuses && left && !after.model && !after.stamp &&
-    /zombie/.test(after.sf) && exScrubOk && errs === 0,
+    /zombie/.test(after.sf) && exScrubOk && estOk && errs === 0,
     `start ${JSON.stringify(r0)}; leak ${bad.slice(0, 3).join(' | ') || 'clean'}; lock ${lockOk}; a close-contact disease's brief names the travel rules ${blurb.contact}, others not ${blurb.other}; desk "${desk.label}", staged ${st1 && st1.ok}, orders ${orders}; import "${imp.slice(0, 80)}"; ` +
-    `engine ${JSON.stringify(rec.engine)}; stamp ${rec.stamp}; statement and disease sentence ${rec.use}; replay ${rec.replayed}/${rec.same} at day ${rec.day}; zombie adapter refuses ${rec.zombieRefuses}; left ${left}; true map ${exScrub.trueMap}, China scrubbed ${exScrub.out.map((x) => `day ${x.d} "${x.panel}" (plain run ${x.want})`).join(', ')}${errText}; ${routes.detail}`);
+    `engine ${JSON.stringify(rec.engine)}; stamp ${rec.stamp}; statement and disease sentence ${rec.use}; replay ${rec.replayed}/${rec.same} at day ${rec.day}; zombie adapter refuses ${rec.zombieRefuses}; left ${left}; true map ${exScrub.trueMap}, China scrubbed ${exScrub.out.map((x) => `day ${x.d} "${x.panel}" (plain run ${x.want})`).join(', ')}; ` +
+    `the estimate: tile "${est.tile}" (title ${est.title}), desk ${est.deskEst} label(s) as an estimate, the old words ${est.deskOld ? 'present' : 'absent'}${errText}; ${routes.detail}`);
 }
 
 // U11-10's second part, the visitor's routes (in a page of its own, after the first part's): a COVID-19-like exercise
@@ -7491,6 +7636,24 @@ async function p11LayoutChecks(ctx) {
       });
       if (m.sw > m.iw) bad.push(`${w}${dark ? ' dark' : ''}: page ${m.sw}/${m.iw}`);
       if (!m.stamp) bad.push(`${w}${dark ? ' dark' : ''}: stamp outside`);
+      // R-T round 3: in fog the tile's "Active cases (reported estimate)" wraps to more lines than its neighbours' labels;
+      // the tiles of a row still set their figures on one line (in fog and in the truth view), with no horizontal scroll
+      if (!dark) {
+        for (const fogOn of [true, false]) {
+          const a = await page.evaluate(async (f) => {
+            window.ZedDebug.setFog(f); await new Promise((r) => setTimeout(r, 250));
+            const rows = new Map();
+            for (const t of document.querySelectorAll('#tiles .tile')) {
+              const k = Math.round(t.getBoundingClientRect().top), v = Math.round(t.querySelector('.tile-value').getBoundingClientRect().top);
+              rows.set(k, (rows.get(k) || []).concat(v));
+            }
+            return { off: [...rows.values()].filter((vs) => Math.max(...vs) - Math.min(...vs) > 1).map((vs) => vs.join('/')), sw: document.documentElement.scrollWidth, iw: window.innerWidth,
+              label: document.querySelector('#tile-zombies .tile-label').textContent };
+          }, fogOn);
+          if (a.off.length || a.sw > a.iw) bad.push(`${w} ${fogOn ? 'fog' : 'truth'}: the tiles' figures at ${a.off.join(', ') || 'one height'}, page ${a.sw}/${a.iw}`);
+          if (fogOn) seen.push(`tiles at ${w} in fog ("${a.label}"): figures ${a.off.length ? 'apart' : 'in line'}`);
+        }
+      }
       if (w === 390 || w === 1440) await shot(page, `pathogen-${w}-${dark ? 'dark' : 'light'}`);
       await page.click('#btn-setup');
       await waitFor(page, () => !document.getElementById('setup').hidden);
@@ -7586,7 +7749,7 @@ async function p11LayoutChecks(ctx) {
       await page.close();
     }
   }
-  check('[p11-layout] U11-11: a COVID-19-like run at 1,440, 1,024, 390 and 320 px, light and dark: no horizontal scroll, the stamp inside the window, and with the setup\'s disease block open (every setting shown) no horizontal scroll and nothing of it past the drawer; on a phone the end card\'s title clear of its ×; at every width the end card\'s figures readable (each at least 60 px wide) and the timeline\'s end labels off the day\'s rule; the leaderboard\'s Holding out values inside their rows, in the truth view and in fog, with no horizontal scroll, and on a phone its country names readable (each at least 120 px wide, none cut short)',
+  check('[p11-layout] U11-11: a COVID-19-like run at 1,440, 1,024, 390 and 320 px, light and dark: no horizontal scroll, the stamp inside the window, and with the setup\'s disease block open (every setting shown) no horizontal scroll and nothing of it past the drawer; on a phone the end card\'s title clear of its ×; at every width the end card\'s figures readable (each at least 60 px wide) and the timeline\'s end labels off the day\'s rule; the leaderboard\'s Holding out values inside their rows, in the truth view and in fog, with no horizontal scroll, and on a phone its country names readable (each at least 120 px wide, none cut short); the tiles of a row set their figures on one line, in fog (where "Active cases (reported estimate)" wraps) and in the truth view (R-T round 3)',
     bad.length === 0 && errs === 0, bad.slice(0, 4).join('; ') || seen.join(', '));
 }
 

@@ -487,6 +487,11 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
 .tile-sub .delta { color: var(--ink); font-weight: 600; }
 .tile-sub .hid { color: var(--human-text); }
 .tile-sub .nw { white-space: nowrap; }
+/* Package 11 (R-T round 3): in pathogen mode a tile's label can wrap to more lines than its neighbours' ("Active cases
+   (reported estimate)" in fog): each row of tiles shares its label, value and sub-line tracks (subgrid), so the values line
+   up. Zombie mode's tiles are unchanged. */
+body.is-pathogen .tile { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 1px; }
+body.is-pathogen .tile-label { align-self: start; }
 #fallen-strip { display: block; width: 100%; height: 8px; margin: 4px 0 3px; overflow: visible; }
 #fallen-strip .cell { fill: var(--land); }
 #fallen-strip .cell.fallen { fill: var(--st-5); }
@@ -764,6 +769,9 @@ svg.tt-spark { display: block; width: 200px; max-width: 100%; height: 44px; marg
 /* A region dot's tooltip: one line of facts under the phase chip. */
 .tt-line { margin-bottom: 4px; color: var(--ink-2); }
 #tooltip .tt-note + .tt-note { margin-top: 0; }
+/* Package 11 (R-T round 3): pathogen mode's notes that infected now, ill, incubating, deaths and recovered count imported
+   cases while infections acquired here do not (the tooltip's, after its rows; the panel's, under its figures). */
+#tooltip .tt-note.tt-imp { margin: 3px 0 2px; font-weight: 500; line-height: 1.3; color: var(--ink-2); }
 
 /* Callout (desktop ≥ 1100 only). app.js sets left/top to the centroid in px;
    CSS lifts the label up-right and draws the hairline leader to the anchor. */
@@ -1346,6 +1354,7 @@ svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: current
 .cp-lead #cp-start { margin-left: 0; }
 .cp-lead #cp-strain { font-size: 13px; color: var(--ink-2); }
 .cp-note { margin-top: 8px; font-size: 12.5px; color: var(--ink-2); }
+.cp-note.cp-imp { margin: -4px 0 10px; font-size: 12px; line-height: 1.35; }
 .resp-result { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); font-family: var(--font-news); font-size: 14px; line-height: 1.35; }
 #cp-origin { margin-bottom: 6px; font-family: var(--font-news); font-size: 14px; line-height: 1.4; }
 #cp-origin:empty { display: none; }
@@ -1813,6 +1822,9 @@ body.metric-humans #tile-humans .tile-label::before { box-shadow: 0 0 0 2px var(
 /* A country with no report shows no region dots. */
 #map circle.region.rg-none, #map circle.rg-halo.rg-none { display: none; }
 .legend-head { font-weight: 700; color: var(--ink); white-space: nowrap; }
+/* Package 11 (R-T round 3, SHOULD): the share map's line for a disease only part of the population can catch. It spans the
+   key and wraps inside it, adding nothing to the width of the key's columns (width 0, min-width 100%). */
+.legend-note { grid-column: 1 / -1; width: 0; min-width: 100%; white-space: normal; color: var(--ink-2); }
 #legend-nodata:not([hidden]) { display: inline-flex; }
 /* The timeline and the charts: the reported humans share (a solid step line), reported zombies (solid) and reported
    cases (dashed) on the log axis. The truth areas come back under them at the end, fading in. */

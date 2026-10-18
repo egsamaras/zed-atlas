@@ -716,6 +716,11 @@ const PG_EN = {
   "inj.coverup.neutral": "Reports of an unreported outbreak in {country}; the government denies them",
   "bf.dead": "Reported deaths",
   "bf.worldDead": "Reported deaths worldwide",
+  // R-T round 3: each report re-estimates the people infected now at its day's rate of counting, while the reported cases
+  // add up each report's new cases at the rate of its own day, so the reported active cases can exceed the reported cases
+  // (src/official.js, frozen): the figure is named as the estimate it is, on the desk and in the report, never clamped
+  "bf.active": "Active cases (reported estimate)",
+  "bf.top": "Most active cases (reported estimates)",
   "fact.homeFirst": "Infection first reached {country}: day {day}",
   "tn.victims": "People infected: {n}",
   "tn.dead": "Deaths: {n}",
@@ -746,6 +751,7 @@ const PG_EN = {
   // active cases include imported ones, so "True active 1 | People infected (true) 0" read as more active cases than people
   // ever infected: the country's figure is named for what it counts (the world's, which has no imports, stays)
   "aar.col.victims": "Infections acquired there (true)",
+  "aar.col.rep": "Reported active (estimate)",
   "aar.col.worldVictims": "World people infected (true)",
   "aar.chartWorld": "The world: reported cases and people infected in truth by week. The table above gives the same figures.",
   "aar.series.worldVictims": "People infected (true)",
@@ -765,7 +771,7 @@ const PG_EN = {
   "aar.cmp.endVictims": "People infected by the end: {n}",
   "aar.next.home": "{Country} had {n} infections acquired there.",
   "aar.next.world": "The world had {n} people infected.",
-  "vocab.active": "Active cases are people infected now, ill or not.",
+  "vocab.active": "Active cases are people infected now, ill or not. Each report re-estimates them at the government's current rate of counting, so the reported active cases can exceed the reported cases.",
   "word.activeHelp": "people infected now, ill or not",
   "word.victims": "people infected",
   "word.strain": "disease",

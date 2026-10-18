@@ -1602,9 +1602,14 @@
     };
     // (pathogen mode: no Collapsed or Fallen keys, which never occur)
     if (metricHumans) {
+      // (pathogen mode, R-T round 3, SHOULDs: a head as fog's key has, and for a disease that only part of the population can
+      // catch, under a fifth of it, the line that every country stays in the palest shade)
+      if (pg()) hel('span', { class: 'legend-head' }, T('legend.metric.head'), row);
       humRows().forEach(([c, l]) =>
         legendItem(row, l, pg() ? T('legend.metric.title') : 'Share of the starting population still human', (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
       if (!pg()) hatchItems('hum-3', 'hum-1');
+      const risk = pg() && sim ? +sim.params.atRisk : 1;
+      if (risk < 0.2) hel('span', { class: 'legend-note' }, T('legend.metric.atRisk', { pct: fmtPct(risk, Math.abs(risk * 100 - Math.round(risk * 100)) < 1e-9 ? 0 : 1) }), row);
       return;
     }
     [['st-1', 'Trace', pg() ? T('legend.st1.title') : 'Under 1 in a million people infected'],
@@ -1772,6 +1777,8 @@
       const ev = pgEver(i, v);
       // (one decimal, as the panel's row: a share under 1% reads "<0.1%" or "0.4%", never "<1%" beside the panel's figure)
       html += ttRow(T('tip.people'), pgCountPct(ev, pop0[i])) + ttRow(T('tip.active'), fmtCount(v.E[i] + v.Z[i]));
+      // (R-T round 3: infected now above the infections acquired here is imported cases, and the tooltip says so)
+      if (Math.round(v.E[i] + v.Z[i]) > Math.round(ev)) html += `<div class="tt-note tt-imp">${esc(T('tip.imported'))}</div>`;
     } else {
       html += ttRow('Humans left', `${fmtCount(H)} · ${fmtPct(leftFrac(i, v), 0)}`);
       if (R >= 0.5) html += ttRow('In hiding', fmtCount(R));
@@ -3275,6 +3282,11 @@
   function evText(e) {
     if (e.type === 'outcome' && sim && sim.outcome) return endTitle(sim.outcome);
     if (exSeedEv(e)) return xt('origin.seeded', { day: e.day }) + e.text.slice(e.text.indexOf(':'));
+    // (package 11, R-T round 3: in disease mode a land arrival is an infection crossing unseen, never a country that
+    // "reports cases across the border"; src/sim.js is frozen and its text is zombie mode's)
+    if (pg() && e.type === 'arrival' && e.key && e.data && e.data.via === 'land' && world.indexOf(e.data.from) >= 0) {
+      return T('ev.landArrival', { country: nameIn(world.indexOf(e.key)), from: nameIn(world.indexOf(e.data.from)) });
+    }
     const h = e.key ? zfHost(e) : null;
     if (h) {
       const i = world.indexOf(e.key), from = flightFrom(h.zf);
@@ -3694,7 +3706,9 @@
       }
       // (disease mode, R-T round 2, SHOULD: Hardest hit ranks and prints the unsnapped share, which leftFrac rounds to
       // none below 1e-7: "China 0% infected" beside "Infected so far 39"; a figure that rounds to nobody stays none)
-      if (pg()) { const ev = pgEver(i, v); rows.push({ i, left, lost: ev >= 0.5 ? ev / pop0[i] : 0, z: v.Z[i] }); continue; }
+      // (R-T round 3, SHOULD: the Hardest hit tab leaves out a country with no infection acquired there, which an imported
+      // case alone had put among the "hardest hit" at "0% infected")
+      if (pg()) { const ev = pgEver(i, v); if (board.tab === 'hit' && !(ev >= 0.5)) continue; rows.push({ i, left, lost: ev >= 0.5 ? ev / pop0[i] : 0, z: v.Z[i] }); continue; }
       rows.push({ i, left, lost: 1 - left, z: v.Z[i] });
     }
     const hit = board.tab === 'hit';
@@ -3895,6 +3909,9 @@
 
     // Package 11: the people in hospital (pathogen mode, the truth view only), a row of its own, hidden otherwise.
     if (PGE) { const r = hel('div', { id: 'cp-hosp-row', hidden: true }, null, document.querySelector('#country .cp-stats')); hel('dt', null, T('cp.hospital'), r); hel('dd', { id: 'cp-hosp' }, null, r); }
+    // (R-T round 3: under the figures of a reached country, in the truth view, that only "Infections acquired here" leaves
+    // imported cases out; pathogen mode only, hidden and empty otherwise)
+    if (PGE) document.querySelector('#country .cp-stats').after(hel('p', { id: 'cp-imp', class: 'cp-note cp-imp', hidden: true }));
     $('cp-close').addEventListener('click', () => closePanel());
     $('cp-name').setAttribute('tabindex', '-1');
     $('cp-why-text').after(hel('p', { id: 'cp-basis', class: 'cp-note', style: 'margin:0 0 10px', hidden: true }));
@@ -4085,9 +4102,13 @@
       setHidden(hidRow, !pv);
       setHidden($('cp-hosp-row'), !pv);
       if (pv) { setText($('cp-hidden'), pgCountPct(pv.Q[i], pop0[i])); setText($('cp-hosp'), fmtCount(pv.H[i])); }
+      const imp = !!pv && v.status[i] !== ST.CLEAN;
+      setText($('cp-imp'), imp ? T('cp.imported') : '');
+      setHidden($('cp-imp'), !imp);
     } else {
       // (the hospital row is pathogen mode's alone: a zombie run after a disease run never shows it)
       setHidden($('cp-hosp-row'), true);
+      if ($('cp-imp')) { setText($('cp-imp'), ''); setHidden($('cp-imp'), true); }
       if (hidRow) {
         setHidden(hidRow, !(R > 0));
         if (R > 0) setText($('cp-hidden'), `${fmtCount(R)} · ${fmtPct(R / pop0[i], 1)}`);
@@ -4639,10 +4660,14 @@
     // yet declared clear, where nobody is infected on the view day reads as one the infection may return to, never "Why it
     // is growing … Still spreading", which the trainer read as hidden local spread)
     const v = viewData(), d = viewDay(), vs = v.status[i], none = Math.round(v.E[i] + v.Z[i]) === 0;
+    // (R-T round 3: on a day scrubbed back to, the rates are the live day's: each sentence names that day, the heading of a
+    // country with people infected says "Rates on day N", and no verdict is drawn from them; no trailing note is needed)
+    const sc = scrubbing(), on = { day: sim.day, vday: d, rt: rtS, n: PGK.PG_CLEAR_DAYS };
     let head, txt;
-    if (vs === ST.CLEAN) { head = T('why.head.clean'); txt = T('why.rt.clean', { rt: rtS }) + fx; }
-    else if (vs === ST.CLEARED) { head = T('why.head.cleared'); txt = T('why.rt.cleared', { rt: rtS }) + fx + iso; }
-    else if (none) { head = T('why.head.none'); txt = T('why.rt.none', { n: PGK.PG_CLEAR_DAYS, rt: rtS }) + fx + iso; }
+    if (vs === ST.CLEAN) { head = T('why.head.clean'); txt = T(sc ? 'why.rt.cleanOn' : 'why.rt.clean', on) + fx; }
+    else if (vs === ST.CLEARED) { head = T('why.head.cleared'); txt = T(sc ? 'why.rt.clearedOn' : 'why.rt.cleared', on) + fx + iso; }
+    else if (none) { head = T('why.head.none'); txt = T(sc ? 'why.rt.noneOn' : 'why.rt.none', on) + fx + iso; }
+    else if (sc) { head = T('why.head.rates', on); txt = T('why.rt.on', on) + fx + iso; }
     else {
       head = T(rt < 0.95 ? 'why.head.down' : knife ? 'why.head.knife' : 'why.head.up');
       txt = T('why.rt', { rt: rtS }) + fx + ' ' + T(rt < 0.95 ? (x.susceptibleShare < 0.5 ? (+sim.params.atRisk < 1 ? 'why.downDepletedRisk' : 'why.downDepleted') : 'why.down') : knife ? 'why.knife' : 'why.up') + iso;
@@ -4655,7 +4680,6 @@
       const ann = annInfo(i);
       if (ann && ann.day <= d && ann.ev && ann.ev.data && ann.ev.data.leak) txt += T('why.leak', { day: ann.day });
     }
-    if (scrubbing()) txt += ` (Rates as of day ${sim.day}.)`;
     setText($('cp-why-title'), head);
     setText($('cp-why-text'), txt);
   }
@@ -6172,6 +6196,8 @@
     respText = '';
     setHidden($('resp-result'), true); setText($('resp-result'), '');
     fogModeSync();
+    // (pathogen mode: the share map's key follows the run's disease, R-T round 3)
+    if (pg()) fillLegendStages();
     demoMode = run.demo;
     bodyClass('is-demo', demoMode);
     setHidden($('demo-banner'), !demoMode || store.get('zed.demoDismissed') === '1');
@@ -6566,6 +6592,9 @@
     if (on === fogShown) return;
     fogShown = on;
     for (const [el, off, onText] of fogLabelEls()) if (el) setText(el, on ? onText : off);
+    // (pathogen mode in fog, R-T round 3: the reported active cases are a re-estimate at the day's rate of counting, which
+    // can exceed the reported cases; the tile and the panel's row say why. No title otherwise, as zombie mode has none)
+    if (PGE) for (const el of [$('tile-zombies'), $('cp-zombies').previousElementSibling]) { if (on && pg()) setAttr(el, 'title', T('active.fogTitle')); else el.removeAttribute('title'); }
     setHidden($('cp-bitten').parentNode, on);
     setHidden($('cp-asof'), !on);
     if (on && table.sort === 'first') table.sort = 'last';

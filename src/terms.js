@@ -135,7 +135,10 @@ const PATHOGEN_SHARED = {
   'tile.people.fog': 'Cases (reported)',
   'tile.people.share': '{pct} of the world',
   'tile.active': 'Infected now',
-  'tile.active.fog': 'Active cases (reported)',
+  // R-T round 3: each report re-estimates the people infected now at its day's rate of counting (src/official.js, frozen),
+  // while the reported cases add up each report's new cases at the rate of its own day, so the reported active cases can
+  // exceed the reported cases: the figure is named as the estimate it is (and its title says why), never clamped
+  'tile.active.fog': 'Active cases (reported estimate)',
   'tile.third': 'Deaths',
   'tile.third.fog': 'Deaths (reported)',
   'map.metric': 'Show share ever infected',
@@ -144,7 +147,8 @@ const PATHOGEN_SHARED = {
   'legend.metric.title': 'Share of the population ever infected',
   'legend.metric.fogTitle': 'Share of the population reported as cases',
   'legend.metric.fogHead': 'Reported cases, share of people',
-  'legend.cleared.title': 'Outbreak declared over after it arrived',
+  // (R-T round 3, SHOULD: an outbreak no government noticed ends too; nobody is said to declare it)
+  'legend.cleared.title': 'Outbreak over after it arrived',
   'legend.flight.title': 'Arc: infected travellers in the air',
   'legend.sea.title': 'Dashed curve: infected people crossing by ferry or boat',
   'legend.regions': 'Regions: untouched, infected',
@@ -156,9 +160,9 @@ const PATHOGEN_SHARED = {
   'tl.band.3': 'Died',
   'tl.log.0': 'Ill (log)',
   'tl.log.1': 'Incubating (log)',
-  'tl.off.1': 'Active cases (reported)',
+  'tl.off.1': 'Active cases (reported estimate)',
   'tl.valuetext': 'Day {day}: {a} infected so far, {b} infected now',
-  'tl.valuetext.fog': 'Day {day}: {a} cases reported, {b} active cases reported',
+  'tl.valuetext.fog': 'Day {day}: {a} cases reported, {b} active cases (reported estimate)',
   'ghost.label': 'Without {what}: {pct} infected',
   'ghost.kept': '{kept}: {pct} infected',
   'ghost.sentence': '{what}: {pct} of people infected by day {day}, against {was} {kept} ({diff}).',
@@ -179,7 +183,7 @@ const PATHOGEN_SHARED = {
   'co.coverup': '{country} has not announced its outbreak',
   'tip.people': 'Infections acquired here',
   'tip.active': 'Infected now',
-  'tip.active.fog': 'Reported active cases',
+  'tip.active.fog': 'Active cases (reported estimate)',
   'tip.dead.fog': 'Reported deaths',
   'tip.origin': 'The first infections were here',
   'first.origin': '{day}, first infections',
@@ -187,7 +191,7 @@ const PATHOGEN_SHARED = {
   'cp.people': 'Infections acquired here',
   'cp.people.fog': 'Cases (reported)',
   'cp.active': 'Ill now',
-  'cp.active.fog': 'Active cases (reported)',
+  'cp.active.fog': 'Active cases (reported estimate)',
   'cp.exposed': 'Incubating',
   'cp.dead': 'Deaths',
   'cp.dead.fog': 'Deaths (reported)',
@@ -244,7 +248,7 @@ const PATHOGEN_SHARED = {
   'tbl.people': 'Ever infected %',
   'tbl.active': 'Infected now',
   'tbl.people.fog': 'Cases % (reported)',
-  'tbl.active.fog': 'Reported active cases',
+  'tbl.active.fog': 'Active cases (reported estimate)',
   // R-T step 9: no "Leaderboard" over rankings of the infected; one heading for both tabs (Hardest hit, Holding out).
   'board.title': 'Countries compared'
 };
@@ -307,6 +311,19 @@ const PATHOGEN_ONLY = {
   // this tool's choice, not a claim about governments (SHOULD).
   'tile.title': '{deaths} deaths so far. {hit} of {total} countries reached. {hosp} people need hospital care (no limit on beds).',
   'tile.titleFog': 'Deaths as governments report them. This tool\'s official figures carry no hospital numbers.',
+  // (R-T round 3: the title of the reported active cases, on the tile and the panel's row, in fog)
+  'active.fogTitle': 'Each report re-estimates the people infected now at the government\'s current rate of counting, while reported cases add up each report\'s new cases at the rate of its day; as counting improves, the estimate can exceed the reported cases.',
+  // R-T round 3: "Infections acquired here" leaves imported cases out, while the panel's other figures count everyone in
+  // the country (an imported case is ill, recovers or dies there), so a country read 34 recovered from 29 infections
+  'cp.imported': 'Ill now, incubating, deaths and recovered count everyone here, imported cases included; infections acquired here do not.',
+  'tip.imported': 'Infected now counts imported cases; infections acquired here do not.',
+  // R-T round 3: the engine's land arrival says the country "reports cases across the {X} border" on the day an infection
+  // crosses unseen (src/sim.js, frozen and shared with zombie mode); in disease mode it is worded as the other arrivals
+  'ev.landArrival': 'Infection crosses into {country} over land from {from}',
+  // R-T round 3, SHOULDs: the share map's legend head in the truth view (fog's has one), and, for a disease only part of
+  // the population can catch, why every country stays in the palest shade
+  'legend.metric.head': 'Share ever infected',
+  'legend.metric.atRisk': 'Only {pct} of people can catch this disease, so every country stays in the palest shade.',
   'legend.regions.title': 'Dots in the largest countries, shown when you zoom in or select the country: a plain dot is untouched, a red ring infected.',
   'tl.band.recovered': 'Recovered',
   'tl.log.hospital': 'Needing hospital care (log)',
@@ -342,7 +359,16 @@ const PATHOGEN_ONLY = {
   'why.rt': 'Each infectious person here infects {rt} others (Rt).',
   'why.rt.clean': 'No cases yet. If it arrived today, each infectious person would infect {rt} others (Rt).',
   'why.rt.cleared': 'The outbreak is over. If it came back today, each infectious person would infect {rt} others (Rt).',
-  'why.rt.none': 'Nobody here is infected now; the outbreak is declared over after {n} days with no infection. If infection returned, each infectious person would infect {rt} others (Rt).',
+  // (R-T round 3, SHOULD: a government that never detected its outbreak declares nothing; the clearing rule ends it)
+  'why.rt.none': 'Nobody here is infected now; the outbreak ends after {n} days with no infection. If infection returned, each infectious person would infect {rt} others (Rt).',
+  // R-T round 3: on a day scrubbed back to, the rates are still the live day's (explainP, the latest step), so the box
+  // names that day and gives no verdict ("Why it is shrinking … Fewer people are left to catch it" over a day when the
+  // country was growing); the view day's words (untouched, over, nobody infected) say which day the rates are from
+  'why.head.rates': 'Rates on day {day}',
+  'why.rt.on': 'On day {day}, each infectious person here infects {rt} others (Rt).',
+  'why.rt.cleanOn': 'No cases yet. If it arrived on day {day}, each infectious person would infect {rt} others (Rt).',
+  'why.rt.clearedOn': 'The outbreak is over. If it came back on day {day}, each infectious person would infect {rt} others (Rt).',
+  'why.rt.noneOn': 'Nobody here is infected on day {vday}; the outbreak ends after {n} days with no infection. If infection returned on day {day}, each infectious person would infect {rt} others (Rt).',
   'why.down': 'The measures are working.',
   'why.downDepleted': 'Fewer people are left to catch it.',
   // (R-T step 9, round 3: a disease that only part of the population can catch)

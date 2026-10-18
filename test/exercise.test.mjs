@@ -2506,6 +2506,43 @@ test("P11-X4c (R-T round 2). the pathogen report's silent countries count the in
   assert.equal(X.t("fact.homeFirst", { country: "Spain", day: 35 }), "First true infection in Spain: day 35");
 });
 
+// ------------------------------------------------------------------ P11-X4d (R-T round 3)
+// R-T's round-3 walk-through: the desk read "Cases (reported) 1.05K · Active cases (reported) 1.08K" (SARS-like exercise,
+// Singapore cell, week 1), more active cases than cases ever reported, while the vocabulary says "Active cases are people
+// infected now, ill or not". Each report re-estimates the people infected now at its day's rate of counting, while the
+// reported cases add up each report's new cases at the rate of its own day (src/official.js, frozen): the desk's and the
+// report's figure is named as the estimate it is, the vocabulary says why, and nothing is clamped (the record and the
+// report compare it). Zombie mode's words are package 10's.
+test("P11-X4d (R-T round 3). the desk's and the report's reported active cases are named as the estimate they are, and the vocabulary says why; zombie mode unchanged", () => {
+  const T = (k, p) => X.t(k, p, "en", "pathogen");
+  assert.equal(T("bf.active"), "Active cases (reported estimate)");
+  assert.equal(T("bf.top"), "Most active cases (reported estimates)");
+  assert.equal(T("aar.col.rep"), "Reported active (estimate)");
+  assert.equal(T("vocab.active"), "Active cases are people infected now, ill or not. Each report re-estimates them at the government's current rate of counting, so the reported active cases can exceed the reported cases.");
+  for (const k of ["bf.active", "bf.top", "aar.col.rep", "vocab.active"]) {
+    const v = X.STRINGS.pathogen.en[k], z = X.STRINGS.en[k];
+    assert.deepEqual([...v.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]).sort(), [...z.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]).sort(), k);
+    for (const w of X.BAN.pathogen) assert.ok(!new RegExp("\\b" + w.replace(/ /g, "\\s+"), "i").test(v), k + " says " + w);
+  }
+  // the desk: a Country cell's own figures and an International cell's list (COVID-like from China, seed 1, day 60)
+  const r = plainP(pgScen("covid", "156", 1)).to(60);
+  const home = X.brief(PX.pub(r.sim, r.obs, 60, { cell: { kind: "country", home: "156" }, fmt: fmtP }), { role: "health", items: [], fmt: fmtP });
+  const labels = home.sections.flatMap((sec) => (sec.rows || []).map((x) => x.label));
+  assert.ok(labels.includes("Active cases (reported estimate)") && !labels.includes("Reported active cases"), labels.join(" | "));
+  const intl = X.brief(PX.pub(r.sim, r.obs, 60, { cell: { kind: "international" }, fmt: fmtP }), { role: "emergencies", items: [], fmt: fmtP });
+  const top = intl.sections.find((sec) => sec.id === "top");
+  assert.ok(!top || top.heading === "Most active cases (reported estimates)", top && top.heading);
+  // the report's week-by-week column
+  const P = pgShort(), txt = X.aarText(X.aar({ adapter: PX, record: P.rec, exercise: P.result() }), fmtP);
+  assert.ok(txt.includes("Reported active (estimate)"), "the report's column");
+  assert.ok(!/Reported active(?! \(estimate\))/.test(txt), "no other wording of the column");
+  // zombie mode's words are package 10's
+  assert.equal(X.t("bf.active"), "Reported active cases");
+  assert.equal(X.t("bf.top"), "Most reported active cases");
+  assert.equal(X.t("aar.col.rep"), "Reported active");
+  assert.equal(X.t("vocab.active"), "In this mode the active cases are the infected at large and the bitten under watch.");
+});
+
 // ------------------------------------------------------------------ P11-X5
 test("P11-X5. visibleEvents classifies `lifted` as visible: a lifted order is in the room's news whether or not its government is in the deny-lists' announced set, as the page's rule (a deny-list) has it; the brief shows it", () => {
   // the deny-lists name `lifted` nowhere, so it is visible by construction (plan §6.6, J27)
