@@ -1,4 +1,4 @@
-/* Zed Atlas · terms.js (package 11, docs/package-11-plan.md §6.2; SPEC §3.10): ZTerms. UMD, no DOM, no engine.
+/* Zed Atlas · terms.js (package 11, docs/package-11-plan.md section 6.2; SPEC §3.10): ZTerms. UMD, no DOM, no engine.
  *
  * The page's mode-dependent strings, keyed per engine mode (D-U2): STRINGS.zombie and STRINGS.pathogen have the same keys
  * and the same named {placeholders} (plurals as key.one / key.other, as ZExercise.STRINGS). The zombie values are the

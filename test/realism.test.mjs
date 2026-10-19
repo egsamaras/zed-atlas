@@ -1199,7 +1199,7 @@ test("H-12 --baseline-v8 names tools/baseline-v8/, the engine and ZDATA that too
   tailShape(rows.find((r) => r.id === "tail.brazil"));
 });
 
-// ------------------------------------------------------------------ package 11 (H-13 to H-17: pathogen mode, plan §5.5, §5.7, §5.8, §9)
+// ------------------------------------------------------------------ package 11 (H-13 to H-17: pathogen mode, plan §5.5, §5.7, §5.8, plan section 9)
 // docs/package-11-plan.md. H-13: a 2-seed --only pathogen run (in a child under tools/heldout-guard.mjs) gives the
 // in-sample rows and the pass-line rows with their ids; no value is pinned. H-14: the pathogen held-out rows on a synthetic
 // in-memory reference (made-up countries and dates; plan H7), with the COVID-19-like and H1N1-like presets in place of

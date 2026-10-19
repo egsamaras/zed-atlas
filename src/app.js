@@ -5184,7 +5184,7 @@
     syncSetupForm();
   }
 
-  // Package 11 (plan §6.1): the "Outbreak" choice (#outbreak-group, shown when pathogen mode is offered) and the disease
+  // Package 11 (plan section 6.1): the "Outbreak" choice (#outbreak-group, shown when pathogen mode is offered) and the disease
   // block (#pg-setup, built here): the framing stamp; the four presets, their blurbs and sources and the mpox-like caveat;
   // the nine disease settings; the derived values; why the engine refuses an infeasible disease (Start is then off); the
   // orders lever, pre-selected from the case fatality ratio's Pandemic Severity Index (or Never for a close-contact
@@ -7370,7 +7370,7 @@
   }
 
 
-  // Package 11 (plan §6.5): the guide in pathogen mode, the same nine sections with pathogen bodies. Its numbers come from
+  // Package 11 (plan section 6.5): the guide in pathogen mode, the same nine sections with pathogen bodies. Its numbers come from
   // PATHOGEN.CONSTANTS, the presets, derive() and ZSim.CONSTANTS through gv() (never literals). It names what was checked
   // and how, never a score: the results are in the README (J29). It states no held-out fact.
   function guideHTMLPg() {

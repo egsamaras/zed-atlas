@@ -1,4 +1,4 @@
-// Package 11 (pathogen mode, docs/package-11-plan.md §6.2 and §9; SPEC §3.10): ZTerms, the page's keyed per-mode strings
+// Package 11 (pathogen mode, docs/package-11-plan.md section 6.2 and plan section 9; SPEC §3.10): ZTerms, the page's keyed per-mode strings
 // (src/terms.js, Builder P). It loads with no DOM; its tables are frozen; both modes have the same keys and the same
 // named placeholders; the zombie values are package 10's literals (a frozen fixture, and each still among the page's own
 // sources, where zombie mode renders them from); no pathogen string says a banned word, and none but the stamp the
@@ -280,7 +280,7 @@ test('P11-T (R-T, step 9): the guide\'s derived table names hs and fc by admissi
   assert.doesNotMatch(app, /'Severe share of those with symptoms'|'Deaths among the severe'/);
 });
 
-// R-T step 9: the orders note names the 2007 index as superseded (plan §12's known limit) and says it rates severity only,
+// R-T step 9: the orders note names the 2007 index as superseded (plan section 12's known limit) and says it rates severity only,
 // so a pre-selection for a disease that spreads mostly after symptoms is read as the design choice it is.
 test('P11-T (R-T, step 9): the orders pre-selection note says CDC\'s 2007 index was superseded in 2017 and rates severity only', async () => {
   const Z = await load(), v = Z.PATHOGEN['setup.orders.psi'];

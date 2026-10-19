@@ -1,12 +1,12 @@
-// SPEC §7.1 (package 11, pathogen mode; docs/package-11-plan.md §3, §4, §5.2, §5.3 and §9; owner E): the engine's pathogen
+// SPEC §7.1 (package 11, pathogen mode; docs/package-11-plan.md §3, §4, §5.2, §5.3 and plan section 9; owner E): the engine's pathogen
 // mode (src/sim.js, ZSim.PATHOGEN) and the zombie engine left as it was.
 //  - L0, identity. P11-0 runs in a child process under V8's --no-maglev-escape-analysis (SPEC Appendix A24) and
 //    tools/heldout-guard.mjs, which states its flags on its first line as P5-1's child does: zombie params, with no
 //    `model` key and no hook, give tools/baseline-v8/sim.js's results bit for bit, and a zombie simulation has v8's own
 //    keys before and after a clone. P11-0b repeats its Shambler and Lurker runs in this process at V8's defaults: a
 //    difference only here is the A24 fault reaching the shipped engine, to be stopped and reported, never masked with the
-//    flag. P11-1 (statics), P11-S (the edit manifest of plan §3.14, frozen below), P11-D4 (one world, two modes).
-//  - The presets and derive(): P11-D1 … D5 (the plan's id P11-D4 names both §9's step check and §4's L0e; both run).
+//    flag. P11-1 (statics), P11-S (the edit manifest of plan section 3.14, frozen below), P11-D4 (one world, two modes).
+//  - The presets and derive(): P11-D1 … D5 (the plan's id P11-D4 names both plan section 9's step check and §4's L0e; both run).
 //    Determinism: P11-C. The observer contract: P11-O. Event texts and types: P11-T1, T2. Kernel checks K1-K9 (plan §5.2)
 //    and mechanisms M1-M10 (§5.3); P11-A pins the awareness rule (J12, in the held-out dependency set of §5.7). Cost:
 //    P11-perf. P11-F (the freeze, plan §5.8 step 1): the files the measurement depends on equal tools/pathogen-freeze.json.
@@ -123,7 +123,7 @@ async function childMain() {
   console.log(JSON.stringify(zombieIdentity(ZSim, V8E, ZSim.PRESET_ORDER)));
 }
 
-// The edit manifest of plan §3.14 (P11-S): every hunk of the line diff outside the marked pathogen block, old text then new,
+// The edit manifest of plan section 3.14 (P11-S): every hunk of the line diff outside the marked pathogen block, old text then new,
 // with its row of the plan's table. Frozen at G1; an amendment is recorded in A35 and re-reviewed by R-O.
 const MANIFEST = [
   {"item":1,"at":1731,"old":["  s.params = clampParams(params);"],"new":["  s.params = params && params.model === \"pathogen\" ? PATHOGEN.clamp(params) : clampParams(params);"]},
@@ -220,7 +220,7 @@ async function registerTests(test) {
     console.log(`# P11-0b: ${r.runs} runs and ${r.headless} runHeadless at V8's defaults, ${r.diffs.length} differences`);
     assert.equal(r.runs, 12);
     assert.equal(r.headless, 4);
-    assert.deepEqual(r.diffs, [], "a difference at V8's defaults only: stop and report (plan §11.2), never mask it with the flag");
+    assert.deepEqual(r.diffs, [], "a difference at V8's defaults only: stop and report (plan section 11.2), never mask it with the flag");
     assert.deepEqual(r.keys, []);
   });
 
@@ -258,7 +258,7 @@ async function registerTests(test) {
 
   // ---------------------------------------------------------------- P11-S: the edit manifest
   // A line diff (Myers) of src/sim.js, its marked pathogen block removed, against tools/baseline-v8/sim.js: the hunks
-  // must be exactly MANIFEST's (old and new text frozen here; `at` is the old line number; `item` plan §3.14's row).
+  // must be exactly MANIFEST's (old and new text frozen here; `at` is the old line number; `item` plan section 3.14's row).
   const MARK_START = "// ---------------------------------------------------------------- pathogen mode (package 11, SPEC §2.14)";
   const MARK_END = "// ---------------------------------------------------------------- end of pathogen mode (package 11)";
   function lineDiff(a, b) {
@@ -296,11 +296,11 @@ async function registerTests(test) {
     }
     return hunks;
   }
-  // The freeze's header record (plan §5.10 step 4 and §10 step 7, added at the freeze; recorded in A35): comment lines
+  // The freeze's header record (plan §5.10 step 4 and plan section 10 step 7, added at the freeze; recorded in A35): comment lines
   // appended at the end of the header comment, before its closing " */", as package 9's record was. They are checked
   // here as comment lines only, and the diff below runs with v8's header in their place, so the manifest is unchanged.
   const HEADER_END = " */";
-  test("P11-S. the edit manifest (L0d): outside the marked pathogen block, src/sim.js differs from tools/baseline-v8/sim.js by exactly plan §3.14's edits (old and new text frozen in this test)", () => {
+  test("P11-S. the edit manifest (L0d): outside the marked pathogen block, src/sim.js differs from tools/baseline-v8/sim.js by exactly plan section 3.14's edits (old and new text frozen in this test)", () => {
     const a = readFileSync(resolve(root, "tools/baseline-v8/sim.js"), "utf8").split("\n");
     const bH = readFileSync(resolve(root, "src/sim.js"), "utf8").split("\n");
     const hA = a.indexOf(HEADER_END), hB = bH.indexOf(HEADER_END);
@@ -317,7 +317,7 @@ async function registerTests(test) {
     console.log(`# P11-S: ${hunks.length} hunks, ${hunks.reduce((t, h) => t + h.old.length, 0)} lines changed, ${hunks.reduce((t, h) => t + h.new.length - h.old.length, 0)} added outside the block (${s1 - s0 + 2} lines in it); the header record ${record.length} comment lines`);
     assert.deepEqual(hunks, MANIFEST.map(({ item, ...h }) => h));
     assert.deepEqual([...new Set(MANIFEST.map((h) => h.item))].sort((p, q) => p - q), Array.from({ length: 28 }, (_, k) => k + 1),
-      "every row of plan §3.14 has its hunks");
+      "every row of plan section 3.14 has its hunks");
   });
 
   // ---------------------------------------------------------------- the presets and derive()
@@ -401,9 +401,9 @@ async function registerTests(test) {
     assert.equal(PG.derive({ ...PG.PRESETS.covid.params, substeps: 16 }).nSub, 16, "the substeps hook");
   });
 
-  // The plan gives the id P11-D4 two meanings: §9 and §3.12's "every preset value is a step of its key" (this test) and §4's
+  // The plan gives the id P11-D4 two meanings: plan section 9 and plan section 3.12's "every preset value is a step of its key" (this test) and §4's
   // L0e, one world and two modes (the next). Both run under it.
-  test("P11-D4 (plan §9, §3.12). every preset value is a step of its key (the four presets × the nine disease keys, value-free labels); every key of PATHOGEN.DEFAULT_PARAMS in PARAM_META is a step", () => {
+  test("P11-D4 (plan section 9, plan section 3.12). every preset value is a step of its key (the four presets × the nine disease keys, value-free labels); every key of PATHOGEN.DEFAULT_PARAMS in PARAM_META is a step", () => {
     const meta = Object.fromEntries(PG.PARAM_META.map((m) => [m.key, m]));
     let checked = 0;
     for (const id of PG.PRESET_ORDER) for (const k of DKEYS) {
@@ -581,7 +581,7 @@ async function registerTests(test) {
         countriesReachedRule: o2.summary.countriesReachedRule, countriesFallenRule: o2.summary.countriesFallenRule, regionsOverrun: rO, regionsFallen: rF });
       assert.deepEqual(Object.keys(o2.summary.pathogen), ["everInfected", "deaths", "peakIll", "peakIllDay", "peakHospital", "peakHospitalDay"]);
     }
-    // P1 and P2 codes (§3.12)
+    // P1 and P2 codes (plan section 3.12)
     const cn = idx("156"), def = ZSim.defaultRegion(world, "156");
     const scn = { patientZero: "156", seed: 77, params: PP("covid", { orders: 3, surveillance: 1.4, cordons: 1, startMonth: 12 }) };
     const p1 = PG.encode(scn, world), p2 = PG.encode({ ...scn, region: def === 0 ? 1 : 0 }, world);
@@ -668,7 +668,7 @@ async function registerTests(test) {
     worldRunsMemo = runs;
     return runs;
   }
-  test("P11-O. the observer contract (§3.13, L2): every member present with its type and length; the observer's V, Dt and A equal the engine's running maxima of pop0 − S − R and C + X and E1 + E2 + Z on every sample; 0 invariant violations; codes equal ZOfficial._internal's (COVID-like and H1N1-like from China and Mexico, seeds 1-2, 400 days)", () => {
+  test("P11-O. the observer contract (plan section 3.13, L2): every member present with its type and length; the observer's V, Dt and A equal the engine's running maxima of pop0 − S − R and C + X and E1 + E2 + Z on every sample; 0 invariant violations; codes equal ZOfficial._internal's (COVID-like and H1N1-like from China and Mexico, seeds 1-2, 400 days)", () => {
     const n = world.n;
     for (const f of worldRuns()) {
       const s = f.s, st = s.state, T = s.params.maxDays + 1;
@@ -854,14 +854,14 @@ async function registerTests(test) {
   // M1 as the plan words it (responses at full strength: hand-set detection, health 1, gov 1, and no other condition) FAILS
   // with a correct kernel: with the tracers unsaturated the ordering reverses. At a fixed generation interval a low θ gives a
   // short D (3.16 d against 5.45 d), so isolation after a 2.7-day delay removes less of it (qZ 0.539 against 0.669), while the
-  // tracers quarantine about half of the presymptomatic people either way. That is plan §11.2's stop "M1 fails with a correct
+  // tracers quarantine about half of the presymptomatic people either way. That is plan section 11.2's stop "M1 fails with a correct
   // kernel", resolved by its bracket: recorded in A35 and B.1 (isolation with ISO_DELAY 2.7 d does not reproduce Fraser's
   // ordering under full responses), the constants kept, and the guide does not claim the ordering. The test pins qZ =
   // σ/(σ + 1/D); each run's Rt equal to the plan's formula R0(1 − π)(θ(1 − qE) + (1 − θ)(1 − qZ))·S/N with π, κ, Zcap, qE and
   // qZ computed here from §3.6, not read back from explainP (so the reversal is derive()'s arithmetic, not a kernel fault);
   // the reversal itself (the record); and, as an extra check, the ordering with the tracers saturated (1,000,000 community
   // cases hand-set on day 0 beside the 1,000 seeded overwhelm them, κ_eff → 0), which J7's anchor assumes.
-  test("M1. Fraser's ordering (J6): synthetic diseases R0 2.5, I 5, G 8, a 0, θ 0.05 or 0.45 on one pool, responses at full strength (hand-set detection, health 1, gov 1): qZ = σ/(σ + 1/D) and Rt equal the plan's formulas; as worded the ordering fails with a correct kernel (plan §11.2's stop, recorded); with the tracers saturated the post-onset disease has the lower Rt and final attack", () => {
+  test("M1. Fraser's ordering (J6): synthetic diseases R0 2.5, I 5, G 8, a 0, θ 0.05 or 0.45 on one pool, responses at full strength (hand-set detection, health 1, gov 1): qZ = σ/(σ + 1/D) and Rt equal the plan's formulas; as worded the ordering fails with a correct kernel (plan section 11.2's stop, recorded); with the tracers saturated the post-onset disease has the lower Rt and final attack", () => {
     const wM = newWorld(), fr = wM.indexOf("250");
     wM.health[fr] = 1; wM.gov[fr] = 1;
     const out = {};
@@ -885,7 +885,7 @@ async function registerTests(test) {
       out[`${big ? "big" : "small"} ${th}`] = { Rt: e.Rt, qE: e.tracing, attack: (wM.pop0[fr] - s.state.S[fr] - s.state.R[fr]) / wM.pop0[fr], qZ: e.isolation };
     }
     const f = (k) => `Rt ${out[k].Rt.toFixed(3)} (qZ ${out[k].qZ.toFixed(3)}, qE ${out[k].qE.toFixed(3)}), attack ${out[k].attack.toPrecision(4)}`;
-    console.log(`# M1 as worded (tracers unsaturated): θ 0.05: ${f("small 0.05")}; θ 0.45: ${f("small 0.45")}: the ordering fails (plan §11.2, recorded in A35 and B.1)`);
+    console.log(`# M1 as worded (tracers unsaturated): θ 0.05: ${f("small 0.05")}; θ 0.45: ${f("small 0.45")}: the ordering fails (plan section 11.2, recorded in A35 and B.1)`);
     console.log(`# M1, extra check (tracers saturated): θ 0.05: ${f("big 0.05")}; θ 0.45: ${f("big 0.45")}`);
     assert.ok(out["small 0.05"].qE > 0.4 && out["small 0.45"].qE > 0.4, "as worded: the tracers are not saturated");
     assert.ok(out["small 0.05"].Rt > out["small 0.45"].Rt && out["small 0.05"].attack > out["small 0.45"].attack,
@@ -1070,7 +1070,7 @@ async function registerTests(test) {
       s.step(1);
       assert.equal(s._lockAt[fr] >= 0, want, `own count ${kn}, true count ${z} × the threshold: ${want ? "an order" : "no order"}`);
     }
-    // pgSetParams (§3.14): response keys only; a lower travel policy cancels pending closures, as in zombie mode
+    // pgSetParams (plan section 3.14): response keys only; a lower travel policy cancels pending closures, as in zombie mode
     const sp = ZSim.createSim(world, PP("covid"), 1, { history: false });
     sp.seedOutbreak("156", 5);
     sp.step(5);
@@ -1282,7 +1282,7 @@ async function registerTests(test) {
     assert.ok(head.ms <= 300, `runHeadless ${head.ms} ms`);
   });
 
-  // ---------------------------------------------------------------- P11-F: the freeze (plan §5.8 step 1, §10 step 7)
+  // ---------------------------------------------------------------- P11-F: the freeze (plan §5.8 step 1, plan section 10 step 7)
   // tools/pathogen-freeze.json holds the sha256 of the files the held-out measurement depends on, written at the freeze.
   // The two held-out references of DATA_FILES are not read here (plan H1): their freeze is D-6d's (tools/heldout-ladder.json,
   // without their exposure logs), which the measurement wrapper runs beside this test. The wrapper's text lives outside

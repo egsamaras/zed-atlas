@@ -1,7 +1,7 @@
 // SPEC §3.9 and §5.10 (package 10, exercise mode): src/exercise.js, ZExercise (owner X). Tests P10-1 … P10-10 of the
 // package-10 plan (docs/package-10-plan.md section 4.1). The world is built once with buildZData; every run is short.
-// Package 11 (pathogen mode, docs/package-11-plan.md §6.7, J22, J28 and §9) adds P11-X1 … P11-X6 at the end; P10-1 …
-// P10-10 are unchanged except P10-7's member list (the engine contract's amendment, §6.7). Pathogen exercises here use
+// Package 11 (pathogen mode, docs/package-11-plan.md section 6.7, J22, J28 and plan section 9) adds P11-X1 … P11-X6 at the end; P10-1 …
+// P10-10 are unchanged except P10-7's member list (the engine contract's amendment, plan section 6.7). Pathogen exercises here use
 // the in-sample presets only (COVID-like and H1N1-like, EF-18): no other preset's world is ever run.
 //
 // P10-9 reads README.md and SPEC.md in memory and counts substrings only: no assertion prints their text (README lines
@@ -1113,7 +1113,7 @@ function pageFog(sim, obs, upto, textOf, batch) {
 }
 
 // ------------------------------------------------------------------ P10-7
-// The engine contract, quoted once (plan section 3.2; amended by package 11, docs/package-11-plan.md §6.7: item 1 gains
+// The engine contract, quoted once (plan section 3.2; amended by package 11, docs/package-11-plan.md section 6.7: item 1 gains
 // ZSim.PATHOGEN with its PARAM_META, encode, decode and VERSION, item 4 pathogenView and pathogenSeries): the members the
 // adapter may touch.
 const CONTRACT = {
@@ -1539,7 +1539,7 @@ test("P10-10. rehearsal and start: the start rule equals a hand computation; a p
 });
 
 // ================================================================== package 11: pathogen mode (P11-X1 … P11-X6)
-// docs/package-11-plan.md §6.7, J22, J28 and §9: the exercise adapter for engine mode "pathogen", its records and its words.
+// docs/package-11-plan.md section 6.7, J22, J28 and plan section 9: the exercise adapter for engine mode "pathogen", its records and its words.
 // EF-18: only the in-sample presets (COVID-like and H1N1-like) are run here; pgParams refuses any other.
 const PG = ZSim.PATHOGEN;
 const PX = X.adapter(ZSim, ZOfficial, { mode: "pathogen" });
@@ -1584,7 +1584,7 @@ function plainP(scenario) {
   r.to = (d) => { while (r.sim.day < d && !r.sim.outcome) PX.step(r.sim, r.obs); return r; };
   return r;
 }
-// The page's formatters in pathogen mode (plan §6.3): the disease's preset label, PATHOGEN.STATUS_LABEL, and the official
+// The page's formatters in pathogen mode (plan section 6.3): the disease's preset label, PATHOGEN.STATUS_LABEL, and the official
 // labels with the mode's word for the lockdown status, never ZOfficial's "Martial law".
 const OST_P = ZOfficial.OSTATUS_LABEL.map((l, c) => (c === ZOfficial.OSTATUS.LOCKDOWN ? PX.terms.words.lockdown : l));
 const fmtP = { ...fmt, mode: "pathogen", strain: (p) => { const id = PG.presetOf(p); return id === "custom" ? "Custom disease" : PG.PRESETS[id].label; },
@@ -1638,8 +1638,8 @@ function oracleP(rec) {
   }
   return { sim, obs };
 }
-// The page's fog rule in pathogen mode (plan §6.6: the deny-lists of src/app.js unchanged, so `lifted` is visible; the
-// official milestone "Reported active cases pass {label}", §6.3), restated from the engine's announceDay and the
+// The page's fog rule in pathogen mode (plan section 6.6: the deny-lists of src/app.js unchanged, so `lifted` is visible; the
+// official milestone "Reported active cases pass {label}", plan section 6.3), restated from the engine's announceDay and the
 // observer's reports, with the exercise's rule that `outbreak` is never visible: [type, key, day, text].
 function pageFogP(sim, obs, upto, batch) {
   const NEVER = new Set(["arrival", "fizzled", "coverup", "hideout", "milestone", "hiding", "crossover", "outbreak"]);
@@ -1667,12 +1667,12 @@ function pageFogP(sim, obs, upto, batch) {
 }
 const viewP = (r, batch) => ({ reports: (k) => r.obs.reports(k), active: r.obs.world.active, last: r.obs.lastDay, nameStart: fmtP.nameStart, address: fmtP.address,
   rules: PX.fog.rules, texts: PX.fog.texts, batch });
-// The words no string of a pathogen session may say (§6.7), matched from a word start; place names in filled texts may
+// The words no string of a pathogen session may say (plan section 6.7), matched from a word start; place names in filled texts may
 // say "region" (a region's own name), so filled texts are scanned without it.
 const banHits = (text, words) => words.filter((w) => new RegExp("\\b" + w.replace(/ /g, "\\s+"), "i").test(text));
 const stripPh = (s) => s.replace(/\{[A-Za-z][A-Za-z0-9]*\}/g, " ");
 // "What happened next" in pathogen mode (R-X's M1): the report words the continuation's end as the engine's own outcome
-// text does (plan §3.11 and §6.3: Still spreading · Contained · The epidemic is over), never by the engine's outcome type
+// text does (plan section 3.11 and plan section 6.3: Still spreading · Contained · The epidemic is over), never by the engine's outcome type
 // ("survived" at the day limit; "contained" for an epidemic that burnt out). The engine's text is the authority; returns
 // the end's word, which report.next carries beside the engine's type.
 const NEXT_WORD_P = { "Still spreading": "spreading", Contained: "contained", "The epidemic is over": "over" };
@@ -1823,7 +1823,7 @@ test("P11-X1. the pathogen adapter has package 10's shape (mode, versions 5/P1, 
   assert.deepEqual([...PX.responseKeys], ["surveillance", "military", "travelPolicy", "cordons", "orders"]);
   assert.equal(PX.cadence, A.cadence);
   assert.equal(PX.codes, A.codes);
-  assert.equal(PX.fog.rules, A.fog.rules, "the same deny-lists (plan §6.6)");
+  assert.equal(PX.fog.rules, A.fog.rules, "the same deny-lists (plan section 6.6)");
   assert.notEqual(PX.fog.texts, A.fog.texts);
   assert.throws(() => X.adapter(ZSim, ZOfficial, { mode: "flu" }), /unknown engine mode/);
   assert.throws(() => X.adapter({ ...ZSim, PATHOGEN: undefined }, ZOfficial, { mode: "pathogen" }), /no pathogen mode/);
@@ -2232,7 +2232,7 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
   for (const [k, v] of Object.entries(W)) scanTemplate("words." + k, v);
   scanTemplate("STAMP", X.STAMP);
   scanTemplate("USE", X.USE);
-  // the inject wording (§6.7)
+  // the inject wording (plan section 6.7)
   const P = pgShort(), cell = P.rec.plan.cell;
   const say1 = (act) => X.actText(act, { plan: P.rec.plan, fmt: fmtP }).text;
   assert.equal(say1({ t: "inject", kind: "leak", key: "076", live: true, announced: true, out: { fig: 1200, asOf: 40, src: "field" } }), `Aid workers in ${fmt.name("076")} estimate about 1200 people infected`);
@@ -2600,7 +2600,7 @@ test("P11-X4e (R-T round 4). the reveal and the report name the home's reported 
 
 // ------------------------------------------------------------------ P11-X5
 test("P11-X5. visibleEvents classifies `lifted` as visible: a lifted order is in the room's news whether or not its government is in the deny-lists' announced set, as the page's rule (a deny-list) has it; the brief shows it", () => {
-  // the deny-lists name `lifted` nowhere, so it is visible by construction (plan §6.6, J27)
+  // the deny-lists name `lifted` nowhere, so it is visible by construction (plan section 6.6, J27)
   const R = PX.fog.rules;
   for (const list of [R.never, R.ifAnnounced, R.regional]) assert.ok(!list.includes("lifted"));
   // COVID-like from China, seed 2: orders declared and lifted by the standing rules; and, in another run of it, an order

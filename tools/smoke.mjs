@@ -6316,7 +6316,7 @@ async function p10Main(browser) {
 }
 
 // ---------------------------------------------------------------- package 11: pathogen mode (U11-1 … U11-11)
-// Package 11 (SPEC §5.11, §7.6; docs/package-11-plan.md §9): pathogen mode in the page, after the package-10 checks and
+// Package 11 (SPEC §5.11, §7.6; docs/package-11-plan.md section 9): pathogen mode in the page, after the package-10 checks and
 // before the fog checks (or alone with --pathogen-only), each in a browser context of its own and failing on page
 // errors. Only the in-sample presets ever run (EF-18): COVID-19-like and 2009 H1N1-like. The SARS-like and mpox-like
 // presets are only selected in the setup (U11-2), never started, and nothing of theirs is printed. No screenshot shows

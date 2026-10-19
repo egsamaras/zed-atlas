@@ -233,13 +233,13 @@ export const README_CHOICES = Object.freeze(["default start region", "instrument
 export const EXTRA_CHOICES = Object.freeze(["flip"]);
 // Appendices C and D, moved out of SPEC.md by package 7 (Appendix A25); SPEC.md keeps both headings as stubs.
 export const MAP_FILE = "SPEC-MAP.md";
-// Item 8: the only citations exempt from resolving (SPEC Appendix A22, the user's decision of 2026-10-11): the 20 old
-// section numbers that sit in strings the tools write into frozen data files (rebuilt byte for byte by D-7c, B10 and
-// R-6) or in the two region scripts whose sha256 data/raw/regions/regions-geo.json pins. Each entry is [file, line,
-// column, the old section number it cites, the first 12 hex digits of the sha256 of that whole line] (the number is
-// written bare so that this list holds no citation itself); it exempts that one citation on that unchanged line only,
-// so an edited or moved line, and any other citation, is checked as usual. An entry that matches no unresolved
-// citation fails item 8. The list is enumerated, never a pattern; changing it needs a new decision record.
+// Item 8: the only citations exempt from resolving, 24: SPEC Appendix A22's 20 (the user's decision of 2026-10-11),
+// the old section numbers in strings the tools write into frozen data files (rebuilt byte for byte by D-7c, B10 and
+// R-6) or in the two region scripts whose sha256 data/raw/regions/regions-geo.json pins, and Appendix A35's 4 (below).
+// Each entry is [file, line, column, the old section number it cites, the first 12 hex digits of the sha256 of that
+// whole line] (the number is written bare so that this list holds no citation itself); it exempts that one citation
+// on that unchanged line only, so an edited or moved line, and any other citation, is checked as usual. An entry that
+// matches no unresolved citation fails item 8. The list is enumerated, never a pattern; a change needs a new record.
 export const FROZEN_CITATIONS = Object.freeze([
   ["tools/borders.mjs", 216, 58, "10.4.1", "c36b086dad6c"],
   ["tools/heldout-refs.mjs", 45, 56, "11.5.5", "a627e514ac93"],
@@ -261,8 +261,15 @@ export const FROZEN_CITATIONS = Object.freeze([
   ["tools/regions/build.py", 19, 8, "12.2.1", "a78af8a67e72"],
   ["tools/regions/build.py", 371, 22, "12.2.2", "033dc5681b4f"],
   ["tools/regions/grid.py", 4, 1, "12.2.2", "51945f1ff792"],
+  // Package 11 (Appendix A35; added on the user's instruction of 2026-10-19): four citations of the package 11 plan's section
+  // numbers in the frozen engine (src/sim.js equals tools/baseline-v9/sim.js and tools/pathogen-freeze.json; after the held-out
+  // measurement nothing in it may change, H10).
+  ["src/sim.js", 456, 84, "11.2", "66a37156e06b"],
+  ["src/sim.js", 4540, 27, "3.14", "755d0f8d5dca"],
+  ["src/sim.js", 4703, 21, "3.12", "3d4f0309b931"],
+  ["src/sim.js", 5034, 52, "3.11", "11bbd03aa8e4"],
 ].map((e) => Object.freeze(e)));
-export const FROZEN_CITATIONS_COUNT = 20; // Appendix A22 enumerates 20
+export const FROZEN_CITATIONS_COUNT = 24; // Appendix A22 enumerates 20; Appendix A35 adds the 4 in the frozen src/sim.js
 export const FROZEN_CITATIONS_RECORD = "A22";
 const lineSha = (line) => createHash("sha256").update(line).digest("hex").slice(0, 12);
 
@@ -425,14 +432,14 @@ export async function runItems({ only = null, root = ROOT } = {}) {
     return { missing: miss, note: `${old.length} old headings, ${rows.length} rows` };
   });
 
-  await item(8, "maintained citations resolve (but the 20 enumerated exemptions of Appendix A22); the citation ledger points to mapped targets", () => {
+  await item(8, "maintained citations resolve (but the 24 enumerated exemptions: Appendix A22's 20 and Appendix A35's 4); the citation ledger points to mapped targets", () => {
     const histHeads = headings(readFileSync(join(root, HISTORY_FILE), "utf8"));
     const miss = [];
     let n = 0;
     // the exemptions (FROZEN_CITATIONS): each matches one unresolved citation exactly, or the item fails
     const exempt = new Map(FROZEN_CITATIONS.map((e) => [e.join(" "), e])), used = new Set();
     if (FROZEN_CITATIONS.length !== FROZEN_CITATIONS_COUNT || exempt.size !== FROZEN_CITATIONS_COUNT)
-      miss.push(`the exemption list has ${exempt.size} distinct entries; Appendix ${FROZEN_CITATIONS_RECORD} enumerates ${FROZEN_CITATIONS_COUNT}`);
+      miss.push(`the exemption list has ${exempt.size} distinct entries; Appendices ${FROZEN_CITATIONS_RECORD} and A35 enumerate ${FROZEN_CITATIONS_COUNT}`);
     if (!specHeads.some((h) => h.key === FROZEN_CITATIONS_RECORD)) miss.push(`no Appendix ${FROZEN_CITATIONS_RECORD}: the exemptions have no decision record`);
     for (const f of maintainedFiles(root)) {
       const text = readFileSync(join(root, f), "utf8"), lines = text.split("\n");
@@ -446,7 +453,7 @@ export async function runItems({ only = null, root = ROOT } = {}) {
         miss.push(`${f}:${c.line} ${c.raw}`);
       }
     }
-    for (const [key, e] of exempt) if (!used.has(key)) miss.push(`exemption ${e[0]}:${e[1]}:${e[2]} (old number ${e[3]}) matches no unresolved citation on an unchanged line (Appendix ${FROZEN_CITATIONS_RECORD})`);
+    for (const [key, e] of exempt) if (!used.has(key)) miss.push(`exemption ${e[0]}:${e[1]}:${e[2]} (old number ${e[3]}) matches no unresolved citation on an unchanged line (Appendices ${FROZEN_CITATIONS_RECORD} and A35)`);
     if (!exists(CITE_LEDGER_FILE)) miss.push(`${CITE_LEDGER_FILE} is missing (written by tools/spec-cite.mjs --write, step 3a)`);
     else {
       if (mapText === null) miss.push(`${MAP_FILE} is missing: the ledger's targets cannot be checked against Appendix C`);
@@ -464,7 +471,7 @@ export async function runItems({ only = null, root = ROOT } = {}) {
         if (!lines || !(lines[e.line - 1] || "").includes(e.new)) miss.push(`ledger ${e.file}:${e.line} no longer carries ${e.new}`);
       }
     }
-    return { missing: miss, note: `${n} citations in ${maintainedFiles(root).length} files; ${used.size} exempt (Appendix ${FROZEN_CITATIONS_RECORD})` };
+    return { missing: miss, note: `${n} citations in ${maintainedFiles(root).length} files; ${used.size} exempt (Appendices ${FROZEN_CITATIONS_RECORD} and A35)` };
   });
 
   await item(9, "event types in §2.9", () => {

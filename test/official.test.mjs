@@ -2,7 +2,7 @@
 // Tests P6-0 … P6-13 and P6-2b of the package-6 plan (docs/package-6-plan.md, section 9). The world is built once with buildZData.
 //
 // P6-0 pinned the engine for package 6 (src/sim.js byte-identical to tools/baseline-v7/sim.js); package 9 re-pointed it to
-// tools/baseline-v8/ and package 11 at its freeze (docs/package-11-plan.md §4 L0f, §10 step 7): src/sim.js is byte-identical
+// tools/baseline-v8/ and package 11 at its freeze (docs/package-11-plan.md §4 L0f, plan section 10 step 7): src/sim.js is byte-identical
 // to tools/baseline-v9/sim.js and the ZDATA hash is tools/baseline-v9/zdata.json's. It stays as a regression check; a later
 // package that intends to change src/sim.js re-points or retires P6-0, with its own approval, as P5-1's header says.
 //

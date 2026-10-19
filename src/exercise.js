@@ -10,7 +10,7 @@
  * logEntries); the after-action report (aar, aarText, aarHTML, aarChart, prompts, continuation) and comparison
  * (compare). The page (src/app.js, section 27) renders it and steps its live run through stepLive.
  *
- * The engine contract (plan section 3.2; SPEC §3.7 and §3.9; amended by package 11, docs/package-11-plan.md §6.7). The
+ * The engine contract (plan section 3.2; SPEC §3.7 and §3.9; amended by package 11, docs/package-11-plan.md section 6.7). The
  * adapter, and nothing else in ZExercise, touches only these:
  *   1. Static: ZSim.createSim, ZSim.encode, ZSim.VERSION, ZSim.PARAM_META; ZSim.PATHOGEN (PARAM_META, encode, decode,
  *      VERSION); ZOfficial.observe, ZOfficial.CONSTANTS, ZOfficial.VERSION.
@@ -37,7 +37,7 @@
 'use strict';
 
 const VERSION = '1';
-// The pathogen mode's stamp (package 11, J26 and §6.4): on every pathogen brief, report and copied or saved text.
+// The pathogen mode's stamp (package 11, J26 and plan section 6.4): on every pathogen brief, report and copied or saved text.
 const STAMP = 'Illustrative scenario: not a forecast';
 const USE = 'Zed Atlas is for training, tabletop exercises and public communication: practising decisions made on late, incomplete and sometimes withheld official figures, and showing why acting on imperfect information matters. It is not a forecasting tool. Its virus is fictional and its settings are illustrative; it does not predict any real outbreak and must not be used to plan, predict or justify real decisions or live responses.';
 const HEADER = 'ZED-EXERCISE 1';
@@ -905,7 +905,7 @@ const PHASE_LABEL = deepFreeze({plan: 'phase.plan', brief: 'phase.brief', decide
 const END_WHY = ['planned', 'outcome', 'facilitator'];
 const WHY_LABEL = deepFreeze({planned: 'aar.why.planned', outcome: 'aar.why.outcome', facilitator: 'aar.why.facilitator'});
 const OUT_WHY = deepFreeze({ended: 'why.ended', announced: 'why.announced', noCases: 'why.noCases', home: 'why.home', empty: 'why.empty', cell: 'why.cell'});
-// A pathogen run's end in "What happened next" (package 11, plan §3.11 and §6.3; R-X's M1): adapter.now's word, worded
+// A pathogen run's end in "What happened next" (package 11, plan section 3.11 and plan section 6.3; R-X's M1): adapter.now's word, worded
 // as the engine's own outcome text (Still spreading · Contained · The epidemic is over), never by the engine's type.
 const NEXT_WORD = deepFreeze({spreading: 'aar.next.spreading', contained: 'aar.next.contained', over: 'aar.next.over'});
 const TRUTH_FLAGS = ['true', 'false', 'unknown'];
@@ -1411,7 +1411,7 @@ function toError(e) {
   return {code: 'schema', key: REFUSAL_KEY.schema, detail: String(e && e.message || e)};
 }
 // A pathogen record's text follows the statement with disease mode's sentence (use.disease: the statement says the virus
-// is fictional, and a disease's values are modelled on a real one's) and then the stamp (package 11, §6.4); decode reads
+// is fictional, and a disease's values are modelled on a real one's) and then the stamp (package 11, plan section 6.4); decode reads
 // only the JSON between the header and the CHECK line, so those lines are outside the record.
 function textOf(json, check, mode) {
   return HEADER + '\n' + USE + '\n' + (mode === 'pathogen' ? t('use.disease', null, 'en', mode) + '\n' + STAMP + '\n' : '') + wrapLines(json).join('\n') +
@@ -1596,8 +1596,8 @@ const ZOMBIE_TEXT = Object.freeze({
   abroad: 'abroad',
   confirms: (name) => `${name} confirms its first cases`
 });
-// Pathogen mode (package 11, §6.6): the same deny-lists (ZOMBIE_FOG; `lifted` is listed nowhere, so it is visible), and
-// the page's pathogen texts: the official milestone "Reported active cases pass {label}" (§6.3). Nobody flies ill (§3.8),
+// Pathogen mode (package 11, plan section 6.6): the same deny-lists (ZOMBIE_FOG; `lifted` is listed nowhere, so it is visible), and
+// the page's pathogen texts: the official milestone "Reported active cases pass {label}" (plan section 6.3). Nobody flies ill (§3.8),
 // so no zombieFlight dispatch or flight-caused detection occurs; their texts are the plain confirmation. R-T round 5: the
 // page's words for two engine dispatches (ZTerms' ev.airClosed and ev.reinfectedFog): a grounding cuts most flights, never
 // all of them, and a return of infection, news on its true day, says the country's figures follow.
@@ -1893,7 +1893,7 @@ function adapter(ZSim, ZOfficial, opts) {
     },
     // One day, as the page's stepLive: step(1), then the observer samples.
     step(sim, obs) { const ok = sim.step(1); if (obs) obs.sample(); return ok; },
-    // {day, outcome: {type, day} | null, maxDays}; in pathogen mode the outcome also carries its word (plan §3.11, the
+    // {day, outcome: {type, day} | null, maxDays}; in pathogen mode the outcome also carries its word (plan section 3.11, the
     // engine's pgOutcomeText): "contained" when at most PG_CONTAINED_FRAC of W0 were ever infected, "over" when more,
     // "spreading" for any other type.
     now(sim) {
@@ -2070,7 +2070,7 @@ function adapter(ZSim, ZOfficial, opts) {
         airDay: st.airDay[i], borderDay: st.borderDay[i], via: st.via[i], plannedDay: cur ? sim._annAt[i] : -1,
         orders: {air: ov ? ov.air : 'auto', border: ov ? ov.border : 'auto'}};
       if (pg) {
-        // pathogen mode (package 11, §6.8): the home's stay-at-home override, and the truth view's hospital and recovered
+        // pathogen mode (package 11, plan section 6.8): the home's stay-at-home override, and the truth view's hospital and recovered
         // people (pathogenView: the day's history row), facilitator and report only
         out.orders.lock = ov && ov.lock ? ov.lock : 'auto';
         const pv = sim.pathogenView(cur ? sim.day : day);
@@ -2079,7 +2079,7 @@ function adapter(ZSim, ZOfficial, opts) {
       }
       return out;
     },
-    // The world's hospital peak to today (pathogen mode, the after-action report's reveal; package 11 §6.7): {n, day}, or
+    // The world's hospital peak to today (pathogen mode, the after-action report's reveal; package 11 plan section 6.7): {n, day}, or
     // null in zombie mode (which reads nothing).
     hospital(sim) {
       if (!pg) return null;
