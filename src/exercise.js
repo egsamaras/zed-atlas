@@ -260,7 +260,7 @@ const EN = {
   "dec.public.noCases": "Your ministry has confirmed no cases.",
   "dec.public.announced": "Your government has already announced.",
   "dec.lock": "Home stay-at-home order",
-  "dec.lock.help": "From the next day. Standing policy: your government orders people to stay at home, and lifts the order, by its own count. Order now: once your government has detected the outbreak, it orders people to stay at home, which also announces the outbreak and seals its borders, and its count never lifts the order. Bar orders: no order is declared, and one in force is lifted.",
+  "dec.lock.help": "From the next day. Standing policy: your government follows the world's stay-at-home policy, ordering people to stay at home and lifting the order by its own count; under a policy of Never it orders none. Order now: once your government has detected the outbreak, it orders people to stay at home, which also announces the outbreak and seals its borders, and its count never lifts the order. Bar orders: no order is declared, and one in force is lifted.",
   "dec.hm.surveillance": "National surveillance and testing",
   "dec.hm.cordons": "National cordons",
   "dec.hm.hospitals": "Hospitals and isolation",
@@ -635,6 +635,8 @@ const EN = {
   "aar.inj.unplayed.other": "{n} scheduled injects were never issued.",
   "state.clean": "untouched",
   "state.unaware": "infected, and its government did not know",
+  // (pathogen mode only, final review: a reached country with nobody infected that day, still Undetected, never "infected")
+  "state.unawareNone": "reached earlier, nobody infected that day; its government had not noticed",
   "state.denying": "denying since day {day}",
   "state.announced": "announced on day {day}",
   "state.known": "its government knew",
@@ -651,6 +653,8 @@ const EN = {
   "aar.cmp.cell": "Cell {i}: {title}",
   "aar.cmp.this": "This cell",
   "aar.cmp.endVictims": "Victims at the end: {n}",
+  // (pathogen mode only, final review: a Country cell's figure named for its country and for what it counts)
+  "aar.cmp.endHome": "{Country}: infections acquired there by the end: {n}",
   "aar.cmp.closures": "Airports closed: {air}; borders closed: {border}",
   "aar.cmp.public": "Went public: {day}",
   "aar.cmp.decisions": "Decisions: {list}",
@@ -736,7 +740,10 @@ const PG_EN = {
   "bf.own": "Your ministry's own count of active cases (an estimate)",
   "bf.ownAsOf": "As of day {day} (counted on day {pub}); a later count can re-estimate the same day",
   "fact.homeFirst": "Infection first reached {country}: day {day}",
-  "tn.victims": "People infected: {n}",
+  // (final review: Truth now names each figure for what it counts, as the report does since R-T rounds 2 and 4: a country
+  // with only imported cases shows active cases above the infections acquired there, and a day infection first reached it)
+  "tn.victims": "Infections acquired there: {n}",
+  "tn.first": "Infection first reached it: day {day}",
   "tn.dead": "Deaths: {n}",
   "rv.cases": "Cases: {rep} reported, {tru} people infected in truth",
   "rv.dead": "Deaths: {rep} reported, {tru} true",
@@ -759,12 +766,13 @@ const PG_EN = {
   "rv.coverup.one": "{Country} announced its outbreak 1 day after detecting it",
   "rv.coverup.other": "{Country} announced its outbreak {n} days after detecting it",
   // R-T step 9, round 3: the hospital figure counts everyone admitted, kept for the whole stay, with no limit on beds
-  "rv.hospital.one": "Needing hospital care at the peak (no limit on beds): 1 person, on day {day}",
-  "rv.hospital.other": "Needing hospital care at the peak (no limit on beds): {count} people, on day {day}",
-  "rv.hospitalNone": "Nobody needed hospital care by day {day}.",
+  // (final review, SHOULD: the figure is the world's, which the line says, since it sits above the home's block)
+  "rv.hospital.one": "Needing hospital care worldwide at the peak (no limit on beds): 1 person, on day {day}",
+  "rv.hospital.other": "Needing hospital care worldwide at the peak (no limit on beds): {count} people, on day {day}",
+  "rv.hospitalNone": "Nobody worldwide needed hospital care by day {day}.",
   // (R-T round 5, SHOULD: a figure still rising on the last day played is the highest so far, never "at the peak")
-  "rv.hospitalRising.one": "Needing hospital care on day {day}, the last day played (no limit on beds): 1 person, the highest so far and still rising",
-  "rv.hospitalRising.other": "Needing hospital care on day {day}, the last day played (no limit on beds): {count} people, the highest so far and still rising",
+  "rv.hospitalRising.one": "Needing hospital care worldwide on day {day}, the last day played (no limit on beds): 1 person, the highest so far and still rising",
+  "rv.hospitalRising.other": "Needing hospital care worldwide on day {day}, the last day played (no limit on beds): {count} people, the highest so far and still rising",
   "rv.strain": "The disease: {strain}",
   "aar.scenario": "Scenario {code}: {strain}, beginning in {country}.",
   // R-T step 9, round 4: a country's infected in truth are those who caught it there (V = pop0 − S − R), while its true
@@ -783,7 +791,9 @@ const PG_EN = {
   "aar.dec.seenNone": "Seen: no report yet. Active cases in truth that day: {act}.",
   "aar.dec.seenIn": "Seen in {country}: active cases as of day {asOf} (reported estimate): {rep}. Active cases in truth that day: {act}.",
   "aar.dec.seenNoneIn": "Seen in {country}: no report yet. Active cases in truth that day: {act}.",
-  "aar.dec.seenWorld": "Seen: reported cases worldwide: {rep}. People infected in truth that day: {victims}.",
+  // (final review: the figure is the world's people ever infected, Σ(pop0 − S − R), so "by that day", never "that day",
+  // which reads as the people infected now)
+  "aar.dec.seenWorld": "Seen: reported cases worldwide: {rep}. People infected in truth by that day: {victims}.",
   "aar.dec.loo": "In this run, without this order, {country} would have had {v} infections acquired there by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
   "aar.dec.looWorld": "In this run, without this order, the world would have had {v} people infected by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
   // (R-T round 2: the first day is when infection first reached the country, an imported case included, so "First true
@@ -801,11 +811,15 @@ const PG_EN = {
   "word.patientZero": "first infections",
   "word.lockdown": "Stay at home",
   "word.imports": "imported cases enter as infected people",
-  "prompt.gap": "At the end, the official figures showed {rep} cases against {tru} people infected in truth. Which decisions depended on the gap?",
+  // (final review, SHOULD: the world's figures, which a Country cell could read as its own)
+  "prompt.gap": "At the end, the official figures worldwide showed {rep} cases against {tru} people infected in truth. Which decisions depended on the gap?",
   // (R-T round 5, SHOULD: a late announcement that fell between two turns was the standing rules', never a silence the room
-  // kept)
-  "prompt.silenceBetween.one": "Your government's standing rules announced the outbreak 1 day after detection, between turns. What would the room have done?",
-  "prompt.silenceBetween.other": "Your government's standing rules announced the outbreak {n} days after detection, between turns. What would the room have done?",
+  // kept; final review: with no turn from the detection to the day before the announcement, which also covers an
+  // announcement made before the exercise's first turn, so the line never says "between turns")
+  "prompt.silenceBetween.one": "Your government's standing rules announced the outbreak 1 day after detection, before the room had a turn in which to act on it. What would the room have done?",
+  "prompt.silenceBetween.other": "Your government's standing rules announced the outbreak {n} days after detection, before the room had a turn in which to act on it. What would the room have done?",
+  // (final review, SHOULD: an announcement, never an admission)
+  "injk.coverup.help": "If the country is hiding an outbreak, its government announces it; otherwise the room hears a report that the government denies.",
   "prompt.world": "Countries that never announced their outbreaks, worldwide: {n}. What could the room have known about them, and when?",
   "news.video": "An unverified video from {country} shows crowded hospital wards"
 };
@@ -1730,6 +1744,17 @@ function adapter(ZSim, ZOfficial, opts) {
   PM.forEach((m) => { META[m.key] = m; });
   const CAD = ZOfficial.CONSTANTS.CADENCE;
   const ids = new WeakMap();
+  // Pathogen mode (final review): the facilitator's imported cases of each run, [{i, day, k}] (the k people the engine
+  // moved from S to E1 in country i on that day), kept beside the run (the engine is never written) and copied by clone():
+  // a country's infections acquired there (pop0 − S − R) leave them out, as they leave out arrivals by travel, in truth(),
+  // snap() and reveal(). Zombie mode keeps none, so its figures are package 10's.
+  const seeded = new WeakMap();
+  function importedTo(sim, i, day) {
+    const a = seeded.get(sim);
+    let k = 0;
+    if (a) for (const x of a) if (x.i === i && x.day <= day) k += x.k;
+    return k;
+  }
 
   // ------------------------------------------------ world helpers (world reads only)
   const idxOf = (world, key) => { const j = world.keyToIndex.get(key); return j == null ? -1 : j; };
@@ -1903,7 +1928,7 @@ function adapter(ZSim, ZOfficial, opts) {
       if (pg) out.word = o.type !== 'contained' ? 'spreading' : o.summary.pathogen.everInfected <= PG_CONTAINED_FRAC * sim.world.W0 ? 'contained' : 'over';
       return {day: sim.day, outcome: out, maxDays: sim.params.maxDays};
     },
-    clone(sim, obs) { const s2 = sim.clone(); return {sim: s2, obs: obs ? obs.clone(s2) : null}; },
+    clone(sim, obs) { const s2 = sim.clone(); if (pg && seeded.has(sim)) seeded.set(s2, seeded.get(sim).slice()); return {sim: s2, obs: obs ? obs.clone(s2) : null}; },
 
     // Applies one act (plan sections 3.6–3.8) at the boundary, after the day's step and sample;
     apply(sim, obs, act, ctx) {
@@ -1974,10 +1999,14 @@ function adapter(ZSim, ZOfficial, opts) {
         }
         case 'import': {
           if (sim.outcome) return unapplied('ended');
-          mustIdx(world, act.key);
+          const ii = mustIdx(world, act.key), s0 = pg ? sim.state.S[ii] : 0;
           const before = sim.events.length;
           sim.seedOutbreak(act.key, act.n);
           const ev = sim.events, applied = ev.length > before && ev[ev.length - 1].type === 'outbreak';
+          if (applied && pg && s0 - sim.state.S[ii] > 0) {
+            if (!seeded.has(sim)) seeded.set(sim, []);
+            seeded.get(sim).push({i: ii, day: sim.day, k: s0 - sim.state.S[ii]});
+          }
           if (applied && obs) obs.sample();
           return applied ? {applied: true} : unapplied('empty');
         }
@@ -2064,6 +2093,7 @@ function adapter(ZSim, ZOfficial, opts) {
         const v = sim.dayView(day);
         status = v.status[i]; flags = v.flags[i]; act = v.E[i] + v.Z[i]; victims = world.pop0[i] - v.S[i] - v.R[i]; dead = v.D[i];
       }
+      if (pg) victims -= importedTo(sim, i, cur ? sim.day : day); // infections acquired there (final review)
       const ov = sim.overrides.get(key);
       const out = {key, day: cur ? sim.day : day, status, denying: (flags & F_DENYING) !== 0, act: Math.round(act), victims: Math.round(Math.max(0, victims)),
         dead: Math.round(dead), firstDay: st.firstDay[i], detectDay: st.detectDay[i], announceDay: st.announceDay[i], fallDay: st.fallDay[i],
@@ -2120,7 +2150,7 @@ function adapter(ZSim, ZOfficial, opts) {
         const h = {rep: Math.round(v.active[i]), asOf: v.asOf[i]};
         if (sim._knPub && sim._knPub[i] >= 0) { h.own = Math.round(sim._knAct[i]); h.ownAsOf = sim._knAsOf[i]; }
         h.act = Math.round(st.E1[i] + st.E2[i] + st.Z[i]);
-        h.victims = Math.round(Math.max(0, world.pop0[i] - st.S[i] - st.R[i]));
+        h.victims = Math.round(Math.max(0, world.pop0[i] - st.S[i] - st.R[i] - (pg ? importedTo(sim, i, d) : 0)));
         h.status = v.status[i];
         h.tstatus = st.status[i];
         row.home = h;
@@ -2148,7 +2178,23 @@ function adapter(ZSim, ZOfficial, opts) {
       }
       return out;
     },
-    reveal(sim, obs) { return obs.reveal(); },
+    // obs.reveal(); in pathogen mode (final review) a country's figure in the gaps and the silent countries' total leave the
+    // facilitator's imported cases out, as truth() does (the observer's V counts them: they leave S); its selection is kept.
+    reveal(sim, obs) {
+      const r = obs.reveal();
+      if (!pg || !seeded.has(sim)) return r;
+      const st = sim.state, E = r.day, kx = sim.world.keyToIndex;
+      const gaps = r.gaps.map((g) => {
+        const k = importedTo(sim, kx.get(g.key), E);
+        return k > 0 ? Object.assign({}, g, {victims: Math.max(0, g.victims - k), ratio: g.ratio === null ? null : Math.max(0, g.victims - k) / g.cases}) : g;
+      });
+      let sub = 0;
+      for (const i of new Set(seeded.get(sim).map((x) => x.i))) {
+        const a = st.announceDay[i], f0 = st.firstDay[i];
+        if (!(a >= 0 && a <= E) && f0 >= 0 && f0 <= E) sub += importedTo(sim, i, E);
+      }
+      return Object.assign({}, r, {gaps, silent: Object.assign({}, r.silent, {victims: Math.max(0, r.silent.victims - sub)})});
+    },
     // The home's 10 busiest air partners (both directions), then its land and link neighbours, then its sea neighbours.
     partners(world, key) {
       const i = mustIdx(world, key), out = [], vol = new Map();
@@ -2818,11 +2864,13 @@ function say(item, fmt) {
 
 // --- the after-action report (plan section 3.12)
 // The state of a country at an act on `day` (tr: adapter.truth on that day, after the boundary's acts);
-function stateOf(tr, day, later) {
+// pg: pathogen mode, where an Undetected country with nobody infected that day (reached earlier: an imported case that
+// recovered, up to 28 days before it is clear) is never said to be "infected" (final review; zombie mode as package 10).
+function stateOf(tr, day, later, pg) {
   if (later) return {key: 'state.denying', params: {day: tr.detectDay}};
   if (tr.announceDay >= 0 && tr.announceDay <= day) return {key: 'state.announced', params: {day: tr.announceDay}};
   if (tr.status === ST_CLEAN || (tr.status === ST_CLEARED && tr.detectDay < 0)) return {key: 'state.clean', params: {}};
-  if (tr.status === ST_HIDDEN) return {key: 'state.unaware', params: {}};
+  if (tr.status === ST_HIDDEN) return {key: pg && tr.act === 0 ? 'state.unawareNone' : 'state.unaware', params: {}};
   if (tr.denying || tr.status === ST_DETECTED) return {key: 'state.denying', params: {day: tr.detectDay}};
   return {key: 'state.known', params: {}};
 }
@@ -2906,7 +2954,7 @@ function aar(input) {
       x.tru = {act: tt.act, status: tt.status};
       if (a.kind === 'coverup' && a.out.branch === 'admitted') x.tru.state = {key: 'state.denying', params: {day: tt.detectDay}};
       else if (a.kind === 'coverup' && a.out.branch === 'announced') x.tru.state = {key: 'state.announced', params: {day: tt.announceDay}};
-      else x.tru.state = stateOf(tt, tn.day, announcedAfter(tn, a.seq, a.key));
+      else x.tru.state = stateOf(tt, tn.day, announcedAfter(tn, a.seq, a.key), A.mode === 'pathogen');
     }
     return x;
   });
@@ -2919,7 +2967,7 @@ function aar(input) {
     if (r.answer) {
       const at = ses.turns.find((tn) => tn.acts.indexOf(r.answer) >= 0);
       x.answer = {seq: r.answer.seq, t: r.answer.t, kind: r.answer.kind, out: r.answer.out, k: at ? at.k : null};
-      if (q.kind === 'req.share' && at) x.tru = stateOf(tr(ex, q.key, at.day), at.day, announcedAfter(at, r.answer.seq, q.key));
+      if (q.kind === 'req.share' && at) x.tru = stateOf(tr(ex, q.key, at.day), at.day, announcedAfter(at, r.answer.seq, q.key), A.mode === 'pathogen');
     }
     return x;
   });
@@ -3079,7 +3127,9 @@ function aarBlocks(report, fmt) {
   }
   if (rv.gaps.length) { rl.push(T('rv.gaps')); for (const g of rv.gaps) rl.push(T('rv.gap', {Country: N(g.key), rep: c(g.cases), tru: c(g.victims)})); }
   if (rv.coverups.length) { rl.push(T('rv.coverups')); for (const x of rv.coverups.slice(0, 8)) rl.push(T('rv.coverup', {Country: N(x.key), n: x.days})); }
-  rl.push(T('rv.silent', {n: rv.silent.count, v: c(rv.silent.victims)}), T('rv.frozen', {n: rv.frozen.count}));
+  // (pathogen mode, final review: no figures freeze, collapse being off (plan section 3.9), so no line on them)
+  rl.push(T('rv.silent', {n: rv.silent.count, v: c(rv.silent.victims)}));
+  if (!pg) rl.push(T('rv.frozen', {n: rv.frozen.count}));
   rl.push(T('rv.strain', {strain: f.strain(h.params)}), T('rv.origin', {country: n(h.pz)}));
   blocks.push({id: 'reveal', heading: T('aar.s.reveal'), lines: rl});
   // 3. week by week
@@ -3184,7 +3234,8 @@ function aarBlocks(report, fmt) {
       if (x.notLike) cl.push(T('aar.cmp.notLike'));
       if (x.verified != null) cl.push(T(x.verified ? 'aar.cmp.verified' : 'aar.cmp.notVerifiable') + (x.verified === false && x.otherBrowser ? ' · ' + T('aar.cmp.otherBrowser', {family: x.browser}) : ''));
       const e = x.summary.end;
-      cl.push(T('aar.cmp.endVictims', {n: c(e.home ? e.home.victims : e.world.victims)}));
+      // (pathogen mode, final review: a Country cell's figure is its home's infections acquired there, named as such)
+      cl.push(pg && e.home ? T('aar.cmp.endHome', {Country: N(home), n: c(e.home.victims)}) : T('aar.cmp.endVictims', {n: c(e.home ? e.home.victims : e.world.victims)}));
       if (e.home) { cl.push(T('aar.cmp.closures', {air: dayOr(e.home.airDay), border: dayOr(e.home.borderDay)})); cl.push(T('aar.cmp.public', {day: dayOr(e.home.publicDay)})); }
       cl.push(T('aar.cmp.decisions', {list: x.decisions.map((d) => T('aar.col.week') + ' ' + d.k + ': ' + decTarget(d)).join('; ') || dash}));
     }
@@ -3280,7 +3331,7 @@ const ZExercise = {
   SKIP_BASELINE, skipOne,
   // exposed for tests (P10-x): the schema, the line breaker and the formatter defaults
   _internal: {SCHEMA, MODES, wrapLines, stripLine, utf8Length, sig2, CODES, WORLD_ARRAYS, ZOMBIE_FOG, summaryOf, entriesOf, textBytes, roomOf, ROOM,
-    ZOMBIE_TEXT, PATHOGEN_TEXT, MODE_EN, simFormOk, PG_CONTAINED_FRAC}
+    ZOMBIE_TEXT, PATHOGEN_TEXT, MODE_EN, simFormOk, PG_CONTAINED_FRAC, stateOf}
 };
 return deepFreeze(ZExercise);
 });

@@ -4813,7 +4813,7 @@
     const nm = /s$/.test(base) && /^the /.test(base) ? base + "'" : base + "'s";
     const ov = (sim.overrides && sim.overrides.get(key)) || {};
     const next = ov[kind] === 'closed' ? 'auto' : 'closed';
-    const what = kind === 'air' ? 'flight ban' : 'sealed borders';
+    const what = kind === 'air' ? (pg() ? T('ghost.air') : 'flight ban') : 'sealed borders'; // (disease mode: most flights, never all)
     const label = next === 'closed' ? `${nm} ${what}` : `lifting ${nm} ${what}`;
     intervene(label, () => sim.setOverride(key, { [kind]: next }));
     renderPanel(false);
@@ -5572,7 +5572,7 @@
   function endTitle(o) {
     const s = o.summary || {};
     // (package 11: the engine's own words, Contained only when people ever infected stay within CONTAINED_FRAC of the world)
-    if (pg()) return T(o.type !== 'contained' ? 'ec.title.night' : s.pathogen && s.pathogen.everInfected <= PGK.CONTAINED_FRAC * world.W0 ? 'ec.title.contained' : 'ec.title.big', { day: o.day });
+    if (pg()) return T(o.type === 'fell' ? 'ec.title.fell' : o.type !== 'contained' ? 'ec.title.night' : s.pathogen && s.pathogen.everInfected <= PGK.CONTAINED_FRAC * world.W0 ? 'ec.title.contained' : 'ec.title.big', { day: o.day });
     if (o.type === 'fell') return `The world fell. Day ${o.day}.`;
     if (o.type === 'contained') return s.humansLeftFrac > 0.99 ? `Contained. Day ${o.day}.` : `The dead are gone. Day ${o.day}.`;
     return `The long night. Day ${o.day}.`;
@@ -5597,7 +5597,7 @@
     // (R-T round 5, SHOULD: a peak on the run's last day is the highest so far, still rising at the end)
     const now = H.bitten[d] + H.zombies[d], never = Math.max(0, W0 - (P.everInfected || 0)), at = (n, day) => T(day === d ? 'ec.atDayRising' : 'ec.atDay', { n: fmtCount(n), day });
     let sub;
-    if (o.type !== 'contained') sub = T('ec.sub.night', { active: cap1(fmtPop(now)), humans: fmtPop(never) });
+    if (o.type !== 'contained') sub = T(o.type === 'fell' ? 'ec.sub.fell' : 'ec.sub.night', { active: cap1(fmtPop(now)), humans: fmtPop(never) }); // (fell: the world-falls rule stopped it)
     else if (P.everInfected > PGK.CONTAINED_FRAC * W0) sub = T('ec.sub.big', { day: d, deaths: fmtPop(s.dead) });
     else if (s.countriesReached === 1) sub = T('ec.sub.never', { country: nameIn(pzI) });
     else sub = T('ec.sub.contained', { n: s.countriesReached, deaths: fmtPop(s.dead) });
@@ -7380,7 +7380,7 @@
     let h = `<p class="pg-stamp-line">${esc(ZT.STAMP)}</p><p class="g-lede">Figures <span class="gv-sample">set like this</span> are read from the running simulation, so this page cannot drift from it.</p>`;
 
     h += gSec('g-what', T('guide.toc.g-what'),
-      `<p>Pathogen mode runs an illustrative infectious disease through the tool's model world: ${gv('world.inhabitedCount', 'int')} countries, ${gv('world.ruleCount', 'int')} drawn as shapes on the map and ${gv('world.points', 'int')} small countries drawn as dots` +
+      `<p>Disease mode runs an illustrative infectious disease through the tool's model world: ${gv('world.inhabitedCount', 'int')} countries, ${gv('world.ruleCount', 'int')} drawn as shapes on the map and ${gv('world.points', 'int')} small countries drawn as dots` +
       (NR > 0 ? gReg(`, the ${gv('world.splitCount', 'int')} largest split into ${gv('world.nR', 'int')} regions`) : '') + '. The same governments notice, deny, announce, close airports and borders and order people to stay at home, and the same model of official figures publishes what they report.</p>' +
       '<p>A disease is nine settings taken from published estimates. Four presets are modelled on COVID-19 in early 2020, the 2009 H1N1 influenza pandemic, SARS in 2003 and mpox in 2022, and every setting can be changed. The values are illustrative: every run is a scenario for training and tabletop exercises, never a statement about a real outbreak.</p>' +
       '<p>The randomness is seeded: the same seed and settings replay exactly, and a scenario code (beginning P1 or P2) stores both.</p>' +
@@ -7490,7 +7490,7 @@
 
     h += gSec('g-unreal', 'What is deliberately unrealistic', '<ul class="g-list">' +
       '<li>Disease settings are illustrative values from published estimates; a run is a training scenario, not a statement about any real outbreak.</li>' +
-      '<li>Everyone in a country or region mixes evenly. There are no age groups, households or contact patterns, and nobody starts immune, so a mild influenza-like disease infects far more people than serology found in 2009.</li>' +
+      '<li>Everyone in a country or region mixes evenly. There are no age groups, households or contact patterns, and nobody starts immune, so with responses off a mild influenza-like disease infects far more people than serology found in 2009 (with the default responses, about as many).</li>' +
       '<li>Deaths per infection are the same everywhere, whatever a country\'s age profile, so death rates in young countries run high.</li>' +
       '<li>Each stage ends at a constant rate, so early growth is faster than the sources\' own doubling times; the stage before symptoms is half the incubation period for every disease.</li>' +
       '<li>Isolation and tracing stop shares of spread; nobody is moved into isolation.</li>' +
@@ -9437,7 +9437,7 @@
   }
   // reveal: the truth beside what the room saw, on the end day (obs.reveal)
   function exRevealHTML() {
-    const r = fogCall((o) => o.reveal(), null), p = exPlan(), f = exFmt(), c = (x) => fmtCount(Math.round(x));
+    const r = fogCall((o) => ex.A.reveal(ex.S.sim, o), null), p = exPlan(), f = exFmt(), c = (x) => fmtCount(Math.round(x)); // (the adapter's: in disease mode its figures leave the facilitator's imports out)
     if (!r) return '';
     const li = (s) => `<li>${esc(s)}</li>`, sec = (h, body) => exCard(h, exList(body));
     // (package 11: no country falls in pathogen mode, so no line on fallen countries)
@@ -9451,7 +9451,7 @@
     }
     if (r.gaps.length) h += sec(xt('rv.gaps'), r.gaps.map((g) => li(xt('rv.gap', { Country: f.nameStart(g.key), rep: c(g.cases), tru: c(g.victims) }))).join(''));
     if (r.coverups.length) h += sec(xt('rv.coverups'), r.coverups.slice(0, 5).map((g) => li(xt('rv.coverup', { Country: f.nameStart(g.key), n: g.days }))).join(''));
-    h += sec(xt('rv.silent', { n: r.silent.count, v: c(r.silent.victims) }), li(xt('rv.frozen', { n: r.frozen.count })) +
+    h += sec(xt('rv.silent', { n: r.silent.count, v: c(r.silent.victims) }), (exPg() ? '' : li(xt('rv.frozen', { n: r.frozen.count }))) +
       li(xt('rv.strain', { strain: strainName(p.scenario.params) })) + li(xt('rv.origin', { country: f.name(p.scenario.pz) })));
     return h + `<div class="actions">${exB('ex-rv-map', fog.trueMap ? 'rv.hideMap' : 'rv.trueMap')}${exP('ex-rv-aar', 'rv.openAar')}</div>`;
   }

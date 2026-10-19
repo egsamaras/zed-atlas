@@ -597,7 +597,7 @@ export async function runItems({ only = null, root = ROOT } = {}) {
         if (!r.heldOut) continue;
         const d = typeof r.display === "string" ? r.display : "";
         const rho = (d.match(/-?\d+\.\d{3}/) || [])[0];
-        if ((d && specAndMap.includes(d)) || (rho && (specAndMap.includes(`${rho} [`) || specAndMap.includes(`ρ ${rho}`)))) miss.push(`${file}: ${r.id}`);
+        if ((d && specAndMap.includes(d)) || (rho && (specAndMap.includes(`${rho} [`) || specAndMap.includes(`ρ ${rho}`) || specAndMap.includes(`ρ = ${rho}`)))) miss.push(`${file}: ${r.id}`); // (ρ = …: A35's in-sample form, final review)
       }
     };
     check(realismFile());

@@ -2223,6 +2223,9 @@ body.is-pathogen .board-row .val { white-space: normal; line-height: 1.2; overfl
   body.is-pathogen .board-row .val { grid-column: 2 / -1; text-align: left; }
 }
 @media (max-width: 360px) { .mode-options, #pg-preset-options { grid-template-columns: minmax(0, 1fr); } }
+/* Final review: the search never narrows below its label, gap and input's least width (about 189 px), so "Find country"
+   cannot slide left over the region chips at 1,440 px and wider; the view tools wrap instead. Zombie mode untouched. */
+body.is-pathogen .search { min-width: 190px; }
 
 /* ---------- 23. Exercise mode (package 10, SPEC §5.10) ----------
    Appended last, so no earlier rule moves. Every selector is scoped to #ex-*, #setup-ex, .ex-* or body.is-exercise

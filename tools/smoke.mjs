@@ -7658,8 +7658,8 @@ async function p11ExerciseHome(ctx) {
         const hl = lines.find((l) => /^Needing hospital care/.test(l)) || '', end = +((/ to day (\d+);/.exec(a.text) || [])[1]), H = window.ZedDebug.sim.pathogenSeries().hospital;
         let n = 0, day = -1;
         for (let d = 0; d <= end && d < H.length; d++) if (H[d] > n) { n = H[d]; day = d; }
-        const rising = new RegExp('^Needing hospital care on day ' + end + ', the last day played \\(no limit on beds\\): [\\d.,]+[KMBT]? (person|people), the highest so far and still rising$').test(hl);
-        const atPeak = new RegExp('^Needing hospital care at the peak \\(no limit on beds\\): [\\d.,]+[KMBT]? (person|people), on day ' + day + '$').test(hl);
+        const rising = new RegExp('^Needing hospital care worldwide on day ' + end + ', the last day played \\(no limit on beds\\): [\\d.,]+[KMBT]? (person|people), the highest so far and still rising$').test(hl);
+        const atPeak = new RegExp('^Needing hospital care worldwide at the peak \\(no limit on beds\\): [\\d.,]+[KMBT]? (person|people), on day ' + day + '$').test(hl);
         return { line: hl, end, day, ok: day === end ? rising : atPeak };
       })() };
   });
@@ -7876,6 +7876,27 @@ async function p11LayoutChecks(ctx) {
       });
       if (m.sw > m.iw) bad.push(`${w}${dark ? ' dark' : ''}: page ${m.sw}/${m.iw}`);
       if (!m.stamp) bad.push(`${w}${dark ? ' dark' : ''}: stamp outside`);
+      // (final review: from 1,440 px the metric button's longer label squeezed the search until "Find country" slid left
+      // over the Oceania chip, 3 px; the label stays clear of the region chips whenever they share a row, here and across the
+      // desktop widths from 1,366 to 1,920 px)
+      if (w === 1440 && !dark) {
+        const gapOf = () => page.evaluate(() => {
+          const lab = document.querySelector('#map-tools .search > span').getBoundingClientRect(), ch = document.getElementById('region-chips').getBoundingClientRect();
+          const same = lab.top < ch.bottom && lab.bottom > ch.top;
+          return { same, gap: Math.round((lab.left - ch.right) * 10) / 10, input: Math.round(document.getElementById('country-search').getBoundingClientRect().width) };
+        });
+        const gs = [];
+        for (const vw of [1366, 1400, 1405, 1410, 1415, 1420, 1440, 1600, 1920]) {
+          await page.setViewport({ width: vw, height: h, deviceScaleFactor: 1 });
+          await sleep(120);
+          gs.push([vw, await gapOf()]);
+        }
+        await page.setViewport(view);
+        await sleep(150);
+        const over = gs.filter(([, g]) => g.same && g.gap < 0);
+        if (over.length) bad.push(`map tools: "Find country" over the region chips at ${over.map(([vw, g]) => `${vw} (${g.gap} px)`).join(', ')}`);
+        seen.push(`"Find country" clear of the chips: ${gs.map(([vw, g]) => `${vw} ${g.same ? g.gap + ' px' : 'next row'}`).join(', ')}`);
+      }
       // R-T round 3: in fog the tile's "Active cases (reported estimate)" wraps to more lines than its neighbours' labels;
       // the tiles of a row still set their figures on one line (in fog and in the truth view), with no horizontal scroll
       if (!dark) {
@@ -7989,7 +8010,7 @@ async function p11LayoutChecks(ctx) {
       await page.close();
     }
   }
-  check('[p11-layout] U11-11: a COVID-19-like run at 1,440, 1,024, 390 and 320 px, light and dark: no horizontal scroll, the stamp inside the window, and with the setup\'s disease block open (every setting shown) no horizontal scroll and nothing of it past the drawer; on a phone the end card\'s title clear of its ×; at every width the end card\'s figures readable (each at least 60 px wide) and the timeline\'s end labels off the day\'s rule; the leaderboard\'s Holding out values inside their rows, in the truth view and in fog, with no horizontal scroll, and on a phone its country names readable (each at least 120 px wide, none cut short); the tiles of a row set their figures on one line, in fog (where "Active cases (reported estimate)" wraps) and in the truth view (R-T round 3)',
+  check('[p11-layout] U11-11: a COVID-19-like run at 1,440, 1,024, 390 and 320 px, light and dark: no horizontal scroll, the stamp inside the window, the map tools\' "Find country" clear of the region chips from 1,366 to 1,920 px, and with the setup\'s disease block open (every setting shown) no horizontal scroll and nothing of it past the drawer; on a phone the end card\'s title clear of its ×; at every width the end card\'s figures readable (each at least 60 px wide) and the timeline\'s end labels off the day\'s rule; the leaderboard\'s Holding out values inside their rows, in the truth view and in fog, with no horizontal scroll, and on a phone its country names readable (each at least 120 px wide, none cut short); the tiles of a row set their figures on one line, in fog (where "Active cases (reported estimate)" wraps) and in the truth view (R-T round 3)',
     bad.length === 0 && errs === 0, bad.slice(0, 4).join('; ') || seen.join(', '));
 }
 

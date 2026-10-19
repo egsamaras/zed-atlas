@@ -1115,3 +1115,39 @@ test('P11-T (R-T round 5, SHOULDs): the table\'s share column keeps two signific
   const over = card({ type: 'contained', day: 300 }, 120);
   assert.equal(over[3][1], '237K on day 120 (no limit on beds)');
 });
+
+// Final review (package 11, A35 "Final review"): a run the engine's world-falls rule stopped says so on the end card (the
+// engine's own outcome text stays "Still spreading", frozen); each orders level's help reads whole alone; the setup's
+// intro holds for a custom disease; the metric button's label is short enough for the map tools at 1440 px; the ghost
+// run's label says a grounding, never a ban; the guide's immunity sentence names its condition, and its first section the
+// page's own name for the mode. Zombie values unchanged (the fixture above).
+test('P11-T (final review): the end card of a stopped run, whole orders helps, the custom-safe intro, the short metric label, the ghost grounding, the guide\'s immunity sentence', async () => {
+  const Z = await load(), P = Z.PATHOGEN, S = Z.STRINGS.pathogen;
+  const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  // (a) the end card: title and sub-line of a run the world-falls rule stopped; the others unchanged
+  const pg = () => true, T = (k, p) => Z.t('pathogen', k, p), PGK = { CONTAINED_FRAC: 0.01 }, world = { W0: 8e9 };
+  const et = fnSrc(app, 'endTitle');
+  assert.ok(et, 'endTitle');
+  const endTitle = eval('(' + et + ')');
+  assert.equal(endTitle({ type: 'fell', day: 18, summary: { pathogen: { everInfected: 7.6e9 } } }), 'Run stopped. Day 18.');
+  assert.equal(endTitle({ type: 'survived', day: 730, summary: { pathogen: { everInfected: 4e9 } } }), 'Still spreading. Day 730.');
+  assert.equal(endTitle({ type: 'contained', day: 300, summary: { pathogen: { everInfected: 4e9 } } }), 'The epidemic is over. Day 300.');
+  assert.equal(T('ec.sub.fell', { active: '7.4B', humans: '120M' }), 'The model stops a run once the ill and the dead pass 90% of the world\'s people: 7.4B people are infected now; 120M were never infected.');
+  assert.ok(app.includes("sub = T(o.type === 'fell' ? 'ec.sub.fell' : 'ec.sub.night', { active: cap1(fmtPop(now)), humans: fmtPop(never) });"), 'endcardPg words a stopped run');
+  // (b) each orders level's help is a whole sentence
+  for (const k of [1, 2, 3]) assert.match(T('orders.help.' + k, { inv: '100,000' }), /^(Late|On the count|Early): a government orders people to stay at home once its own count of active cases passes 1 in 100,000 people\.$/, 'orders.help.' + k);
+  // (c) the setup's intro: true for a preset and for a custom disease
+  assert.equal(P['mode.help'], 'The presets\' disease settings come from published estimates; changed settings make a custom disease. Every run is an illustrative scenario for training and exercises.');
+  // (d) the metric button's label: no longer than "Show humans left" by more than two characters (the map tools' room at 1440 px)
+  assert.equal(S['map.metric'], 'Show ever infected');
+  assert.ok(S['map.metric'].length <= Z.STRINGS.zombie['map.metric'].length + 2);
+  // (e) the ghost run's label in disease mode
+  assert.equal(P['ghost.air'], 'grounding of most flights');
+  assert.ok(app.includes("const what = kind === 'air' ? (pg() ? T('ghost.air') : 'flight ban') : 'sealed borders';"));
+  // (f) the guide (outside its realism and "What was checked" sections, which no check here reads): the immunity sentence
+  // names its condition (with the default responses the 2009 H1N1-like preset infects about 22%, serology 24%), and the
+  // first section says "Disease mode"
+  assert.ok(app.includes('nobody starts immune, so with responses off a mild influenza-like disease infects far more people than serology found in 2009 (with the default responses, about as many).'));
+  assert.ok(!app.includes('nobody starts immune, so a mild influenza-like disease infects far more people than serology found in 2009.'));
+  assert.ok(app.includes('`<p>Disease mode runs an illustrative infectious disease through the tool\'s model world:'));
+});

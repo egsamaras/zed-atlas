@@ -2313,7 +2313,7 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
     // (R-T round 5, SHOULD: on the last day played the figure is the highest so far and still rising, never "at the peak";
     // P11-X4f)
     const hp = rep.reveal.hospital;
-    assert.ok(hp && hp.n > 0 && txt.includes(hp.day === rep.header.end ? `Needing hospital care on day ${hp.day}, the last day played (no limit on beds): ` : "Needing hospital care at the peak (no limit on beds): "), "the hospital peak");
+    assert.ok(hp && hp.n > 0 && txt.includes(hp.day === rep.header.end ? `Needing hospital care worldwide on day ${hp.day}, the last day played (no limit on beds): ` : "Needing hospital care worldwide at the peak (no limit on beds): "), "the hospital peak");
     // R-T step 9, round 3: the reveal's gaps name imported cases and infections acquired there, under a heading that
     // claims no gap, with no count beside a plural noun; no line of the report says "1 cases", "1 people" or "1 deaths"
     const gl = lines.filter((l) => l.includes("reported cases, imported ones included: "));
@@ -2339,7 +2339,7 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
       assert.equal(X.aarHTML(fromRec, fmtP, { standalone: true }), html, label + ": the record's page");
       for (const x of [txt, html, X.aarHTML(rep, fmtP)]) {
         assert.ok(!/\bday (never|-1)\b/.test(x) && !x.includes("day -1"), label + ": a day that never came is never a day");
-        assert.ok(x.includes(`Nobody needed hospital care by day ${E}.`), label + ": the hospital line names the end day");
+        assert.ok(x.includes(`Nobody worldwide needed hospital care by day ${E}.`), label + ": the hospital line names the end day");
         assert.ok(!x.includes("hospital care at the peak"), label + ": no peak");
       }
       shown.push(txt, html.replace(/<[^>]*>/g, " "));
@@ -2348,13 +2348,13 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
     const R1 = quiet(pgScen("covid", "156", 1), { kind: "international" }, 7), r1 = X.aar({ adapter: PX, record: R1.rec, exercise: R1.result() });
     assert.deepEqual(r1.reveal.hospital, { n: 1, day: 8 });
     const t1 = X.aarText(r1, fmtP);
-    assert.ok(t1.includes("Needing hospital care at the peak (no limit on beds): 1 person, on day 8") && !/\b1 people\b/.test(t1), "one person");
+    assert.ok(t1.includes("Needing hospital care worldwide at the peak (no limit on beds): 1 person, on day 8") && !/\b1 people\b/.test(t1), "one person");
     // the line from the report's data alone: a peak that rounds to nobody, and many people (the page's count format)
     const lineOf = (hp, f = fmtP) => X.aarText({ ...r1, reveal: { ...r1.reveal, hospital: hp } }, f).split("\n").find((l) => /hospital/.test(l));
-    assert.equal(lineOf({ n: 0, day: 14 }), `Nobody needed hospital care by day ${r1.header.end}.`);
-    assert.equal(lineOf({ n: 12345, day: 120 }), "Needing hospital care at the peak (no limit on beds): 12345 people, on day 120");
-    assert.equal(lineOf({ n: 12345, day: 120 }, { ...fmtP, count: (x) => Math.round(x).toLocaleString("en") }), "Needing hospital care at the peak (no limit on beds): 12,345 people, on day 120");
-    assert.equal(lineOf({ n: 2, day: 9 }), "Needing hospital care at the peak (no limit on beds): 2 people, on day 9");
+    assert.equal(lineOf({ n: 0, day: 14 }), `Nobody worldwide needed hospital care by day ${r1.header.end}.`);
+    assert.equal(lineOf({ n: 12345, day: 120 }), "Needing hospital care worldwide at the peak (no limit on beds): 12345 people, on day 120");
+    assert.equal(lineOf({ n: 12345, day: 120 }, { ...fmtP, count: (x) => Math.round(x).toLocaleString("en") }), "Needing hospital care worldwide at the peak (no limit on beds): 12,345 people, on day 120");
+    assert.equal(lineOf({ n: 2, day: 9 }), "Needing hospital care worldwide at the peak (no limit on beds): 2 people, on day 9");
   }
   const f = X.rehearse(PX, world, plan);
   for (const w of f.warnings.concat(f.refused, f.unsupported.map((u) => ({ key: u.reasonKey })))) shown.push(X.say(w, fmtP));
@@ -2418,9 +2418,9 @@ test("P11-X4. adapter.terms and the extended ban list: the pathogen wording from
 // statement opening "Unlike the fictional virus above".
 test("P11-X4 (R-T step 9, round 3). the pathogen report's and decisions' wording: hospital care with no limit on beds, gaps of imported cases against infections acquired there, late announcements without accusation, no count beside a plural noun, and the intended-use sentence after the statement", () => {
   const T = (k, p) => X.t(k, p, "en", "pathogen");
-  assert.equal(T("rv.hospital", { n: 1, count: "1", day: 8 }), "Needing hospital care at the peak (no limit on beds): 1 person, on day 8");
-  assert.equal(T("rv.hospital", { n: 6980, count: "6.98K", day: 120 }), "Needing hospital care at the peak (no limit on beds): 6.98K people, on day 120");
-  assert.equal(T("rv.hospitalNone", { day: 101 }), "Nobody needed hospital care by day 101.");
+  assert.equal(T("rv.hospital", { n: 1, count: "1", day: 8 }), "Needing hospital care worldwide at the peak (no limit on beds): 1 person, on day 8");
+  assert.equal(T("rv.hospital", { n: 6980, count: "6.98K", day: 120 }), "Needing hospital care worldwide at the peak (no limit on beds): 6.98K people, on day 120");
+  assert.equal(T("rv.hospitalNone", { day: 101 }), "Nobody worldwide needed hospital care by day 101.");
   assert.equal(T("rv.gaps"), "Reported cases against infections acquired there, by country");
   assert.equal(T("rv.gap", { Country: "Hong Kong", rep: "1", tru: "0" }), "Hong Kong: reported cases, imported ones included: 1; infections acquired there, in truth: 0");
   assert.equal(T("rv.homeCases", { rep: "12", day: 98, tru: "1" }), "Cases reported as of day 98, imported ones included: 12; infections acquired there, in truth: 1");
@@ -2435,7 +2435,7 @@ test("P11-X4 (R-T step 9, round 3). the pathogen report's and decisions' wording
   assert.equal(T("aar.dec.seenNone", { act: "1" }), "Seen: no report yet. Active cases in truth that day: 1.");
   assert.equal(T("aar.dec.seenIn", { country: "Spain", rep: "0", asOf: 92, act: "1" }), "Seen in Spain: active cases as of day 92 (reported estimate): 0. Active cases in truth that day: 1.");
   assert.equal(T("aar.dec.seenNoneIn", { country: "Spain", act: "1" }), "Seen in Spain: no report yet. Active cases in truth that day: 1.");
-  assert.equal(T("aar.dec.seenWorld", { rep: "1", victims: "5" }), "Seen: reported cases worldwide: 1. People infected in truth that day: 5.");
+  assert.equal(T("aar.dec.seenWorld", { rep: "1", victims: "5" }), "Seen: reported cases worldwide: 1. People infected in truth by that day: 5."); // (final review: "by that day")
   assert.equal(T("prompt.world", { n: 1 }), "Countries that never announced their outbreaks, worldwide: 1. What could the room have known about them, and when?");
   // no pathogen template of these puts a count beside a plural noun, or accuses a named state
   for (const k of ["rv.hospital.other", "rv.hospitalNone", "rv.gaps", "rv.gap", "rv.homeCases", "rv.homeCasesNone", "rv.silent", "rv.coverups", "rv.coverup.one", "rv.coverup.other",
@@ -2788,12 +2788,12 @@ test("P11-X4f (R-T round 5). pathogen mode's news, helps and partners say a grou
   assert.deepEqual(X.visibleEvents([back], { ...view, texts: Pt }, 365).map((x) => [x.text, x.raw]), [[`${fmtP.nameStart("056")}: infection returns; its official figures may show it only later`, back.text]]);
   assert.deepEqual(X.visibleEvents([back], { ...view, texts: Zt }, 365).map((x) => x.text), [back.text], "zombie mode");
   // the reveal's hospital figure: "at the peak" before the last day played; on it, the highest so far and still rising
-  assert.equal(T("rv.hospitalRising", { n: 26300, count: "26.3K", day: 126 }), "Needing hospital care on day 126, the last day played (no limit on beds): 26.3K people, the highest so far and still rising");
-  assert.equal(T("rv.hospitalRising", { n: 1, count: "1", day: 126 }), "Needing hospital care on day 126, the last day played (no limit on beds): 1 person, the highest so far and still rising");
+  assert.equal(T("rv.hospitalRising", { n: 26300, count: "26.3K", day: 126 }), "Needing hospital care worldwide on day 126, the last day played (no limit on beds): 26.3K people, the highest so far and still rising");
+  assert.equal(T("rv.hospitalRising", { n: 1, count: "1", day: 126 }), "Needing hospital care worldwide on day 126, the last day played (no limit on beds): 1 person, the highest so far and still rising");
   const P = pgShort(), rep = X.aar({ adapter: PX, record: P.rec, exercise: P.result() }), end = rep.header.end;
   const withPeak = (day) => { const c = JSON.parse(JSON.stringify(rep)); c.reveal.hospital = { n: 26300, day }; return X.aarText(c, fmtP); };
-  assert.ok(withPeak(end).includes(`\nNeeding hospital care on day ${end}, the last day played (no limit on beds): 26300 people, the highest so far and still rising\n`), "on the last day");
-  assert.ok(withPeak(end - 3).includes(`\nNeeding hospital care at the peak (no limit on beds): 26300 people, on day ${end - 3}\n`) && !withPeak(end - 3).includes("still rising"), "before it");
+  assert.ok(withPeak(end).includes(`\nNeeding hospital care worldwide on day ${end}, the last day played (no limit on beds): 26300 people, the highest so far and still rising\n`), "on the last day");
+  assert.ok(withPeak(end - 3).includes(`\nNeeding hospital care worldwide at the peak (no limit on beds): 26300 people, on day ${end - 3}\n`) && !withPeak(end - 3).includes("still rising"), "before it");
   // the debrief prompt on the home's late announcement: a turn between detection and the announcement, or none
   const base = (mode, days) => ({ header: { cell: { home: "702" }, versions: { mode } }, decisions: [], injects: [], requests: [], weeks: days.map((day, k) => ({ k: k + 1, day })),
     reveal: { home: { key: "702" }, coverups: [{ key: "702", days: 2, detectDay: 114, announceDay: 116 }], world: { cases: [5, 23] }, silent: { count: 0 } } });
@@ -2802,8 +2802,9 @@ test("P11-X4f (R-T round 5). pathogen mode's news, helps and partners say a grou
   assert.deepEqual(keyOf(base("pathogen", [105, 112, 115, 119])), { key: "prompt.silence", params: { n: 2 } }, "a turn on day 115: the room could have gone public");
   assert.deepEqual(keyOf(base("pathogen", [105, 114, 121])), { key: "prompt.silence", params: { n: 2 } }, "a turn on the detection day");
   assert.deepEqual(keyOf(base("zombie", [105, 112, 119])), { key: "prompt.silence", params: { n: 2 } }, "zombie mode: package 10's prompt");
-  assert.equal(T("prompt.silenceBetween", { n: 2 }), "Your government's standing rules announced the outbreak 2 days after detection, between turns. What would the room have done?");
-  assert.equal(T("prompt.silenceBetween", { n: 1 }), "Your government's standing rules announced the outbreak 1 day after detection, between turns. What would the room have done?");
+  // (final review: worded so that it also holds for an announcement before the exercise's first turn; P11-X4g)
+  assert.equal(T("prompt.silenceBetween", { n: 2 }), "Your government's standing rules announced the outbreak 2 days after detection, before the room had a turn in which to act on it. What would the room have done?");
+  assert.equal(T("prompt.silenceBetween", { n: 1 }), "Your government's standing rules announced the outbreak 1 day after detection, before the room had a turn in which to act on it. What would the room have done?");
   for (const k of ["dec.air.help", "dec.world.travelPolicy.help", "bf.flagsAir", "rv.hospitalRising.one", "rv.hospitalRising.other", "prompt.silenceBetween.one", "prompt.silenceBetween.other"])
     for (const w of X.BAN.pathogen) assert.ok(!new RegExp("\\b" + w.replace(/ /g, "\\s+"), "i").test(T(k)), k + " says " + w);
   // zombie mode's words are package 10's
@@ -2811,4 +2812,99 @@ test("P11-X4f (R-T round 5). pathogen mode's news, helps and partners say a grou
   assert.equal(X.t("dec.world.travelPolicy.help"), "In this simulation every government follows it. Lowering it cancels closures that are ordered but not yet in force.");
   assert.equal(X.t("bf.flagsAir"), "flights grounded");
   assert.equal(X.t("prompt.silence", { n: 2 }), "Your government stayed silent for 2 days. What did that cost, and who knew?");
+});
+
+// ------------------------------------------------------------------ P11-X4g (final review)
+// The final review's exercise findings (package 11, A35 "Final review"): the facilitator's imported cases are not
+// infections acquired there (truth, the week's row, the reveal, the end facts; zombie mode counts them as package 10 did);
+// Truth now and the report name each figure for what it counts (an Undetected country with nobody infected that day,
+// the comparison's home line, the world's figure "by that day"); the late-announcement prompt holds when the announcement
+// came before the exercise's first turn; no frozen-figures line in disease mode; the helps say what the levers do.
+test("P11-X4g (final review). imported cases are not infections acquired there; Truth now, the comparison and the report name each figure for what it counts; the late-announcement prompt before turn 1; no frozen-figures line in disease mode; zombie mode unchanged", () => {
+  const T = PX.terms.t;
+  // (1) the facilitator's imported cases: a home not yet reached on the start day, 40 imported in week 1
+  const pscen = pgScen("covid", "156", 1), START = 46;
+  const probe = plainP(pscen).to(START);
+  const home = ["380", "724", "250", "276", "826", "036", "076"].find((k) => probe.sim.state.firstDay[world.keyToIndex.get(k)] < 0);
+  assert.ok(home, "a home not yet reached on day " + START);
+  const hi = world.keyToIndex.get(home), raw = (sim) => world.pop0[hi] - sim.state.S[hi] - sim.state.R[hi];
+  const plan = planOfP({ scenario: pscen, cell: { kind: "country", home }, start: { rule: "chosen", day: START }, weeks: 2,
+    injects: [{ week: 1, kind: "import", key: home, n: 40 }] });
+  let at = null;
+  const S = driveP(plan, (S2, k) => {
+    for (const d of S2.due()) S2.issue(d.id);
+    if (k === 1) {
+      const tr = PX.truth(S2.sim, S2.obs, home), sn = PX.snap(S2.sim, S2.obs, plan.cell), cl = PX.clone(S2.sim, S2.obs);
+      at = { day: S2.sim.day, tr, sn, raw: raw(S2.sim), cloned: PX.truth(cl.sim, cl.obs, home), past: PX.truth(S2.sim, S2.obs, home, S2.sim.day - 1) };
+    }
+    return 1;
+  });
+  assert.ok(at && at.raw >= 40, "the import applied (" + (at && at.raw) + ")");
+  assert.ok(at.tr.act >= 40, "the imported people are active cases there: " + at.tr.act);
+  assert.equal(at.tr.victims, Math.round(at.raw - 40), "Truth now's infections acquired there leave the 40 imported out");
+  assert.equal(at.tr.victims, 0, "nobody had caught it there yet");
+  assert.equal(at.sn.home.victims, at.tr.victims, "the week's row: the same figure");
+  assert.equal(at.cloned.victims, at.tr.victims, "a clone keeps the run's imports");
+  assert.equal(at.past.victims, 0, "a day before the import");
+  const rep = X.aar({ adapter: PX, record: S.rec, exercise: S.result() }), E = rep.header.end;
+  const exp = Math.round(Math.max(0, raw(S.sim) - 40));
+  assert.equal(rep.reveal.home.truth.victims, exp, "the reveal's home figure");
+  assert.equal(S.rec.session.summary.end.home.victims, exp, "the end facts (the summary, the comparison and the end card)");
+  const w1 = rep.weeks.find((w) => w.row && w.row.home && w.day >= at.day);
+  assert.ok(w1 && w1.row.home.victims <= exp, "the week-by-week column");
+  // the adapter's reveal: the gaps and the silent countries' total leave the imports out; nothing else changes
+  const r0 = S.obs.reveal(), r1 = PX.reveal(S.sim, S.obs);
+  assert.deepEqual(r1.gaps.map((g) => g.key), r0.gaps.map((g) => g.key), "the observer's selection kept");
+  r0.gaps.forEach((g, k) => assert.equal(r1.gaps[k].victims, g.key === home ? Math.max(0, g.victims - 40) : g.victims, g.key));
+  const ann = S.sim.state.announceDay[hi], silentHome = !(ann >= 0 && ann <= r0.day) && S.sim.state.firstDay[hi] >= 0;
+  assert.equal(r1.silent.victims, r0.silent.victims - (silentHome ? 40 : 0), "the silent countries' infections acquired in them");
+  assert.deepEqual([r1.world, r1.coverups, r1.frozen, r1.day], [r0.world, r0.coverups, r0.frozen, r0.day]);
+  // a replay of the record and its summary agree (the imports are kept beside the replayed run too)
+  const v = X.verify(PX, world, S.rec);
+  assert.ok(v.ok, "the record verifies: " + JSON.stringify(v.divergence));
+  // zombie mode: package 10's count (the imported people are victims there)
+  const zs = A.start(world, scen("shambler", "156", 1));
+  while (zs.sim.day < START) A.step(zs.sim, zs.obs);
+  const zi = world.keyToIndex.get(home), z0 = world.pop0[zi] - zs.sim.state.S[zi] - zs.sim.state.R[zi];
+  assert.ok(A.apply(zs.sim, zs.obs, { t: "inject", kind: "import", key: home, n: 40 }, { cell: {} }).applied);
+  assert.equal(A.truth(zs.sim, zs.obs, home).victims, Math.round(Math.max(0, z0 + 40)), "zombie mode counts them");
+  // (2) Truth now in disease mode names its figures; zombie mode's words are package 10's
+  assert.equal(T("tn.victims", { n: "0" }), "Infections acquired there: 0");
+  assert.equal(T("tn.first", { day: 94 }), "Infection first reached it: day 94");
+  assert.equal(X.t("tn.victims", { n: "3" }), "Victims: 3");
+  assert.equal(X.t("tn.first", { day: 94 }), "First infection: day 94");
+  // (3) an Undetected country with nobody infected that day is not "infected" in disease mode
+  const so = X._internal.stateOf, hid = { status: ZSim.STATUS.HIDDEN, announceDay: -1, detectDay: -1 };
+  assert.deepEqual(so({ ...hid, act: 0 }, 30, false, true), { key: "state.unawareNone", params: {} });
+  assert.deepEqual(so({ ...hid, act: 1 }, 30, false, true), { key: "state.unaware", params: {} });
+  assert.deepEqual(so({ ...hid, act: 0 }, 30, false, false), { key: "state.unaware", params: {} }, "zombie mode: package 10's");
+  assert.equal(T("state.unawareNone"), "reached earlier, nobody infected that day; its government had not noticed");
+  // (4) the comparison names the home's figure (pathogen Country cell); the world's figure keeps its line
+  const txt = (r) => X.aarText(r, fmtP);
+  const withCmp = (h) => { const c = JSON.parse(JSON.stringify(rep)); c.compare = { planHash: rep.header.planHash, cells: [{ index: 0, title: "Cell", ok: true, notLike: false, verified: true, browser: null, otherBrowser: false, decisions: [],
+    summary: { turns: [], end: h ? { home: { victims: 100, status: 1, airDay: -1, borderDay: -1, publicDay: -1 }, world: { victims: 5000 } } : { world: { victims: 5000 } } } }] }; return c; };
+  const cHome = txt(withCmp(true)), cWorld = txt(withCmp(false));
+  assert.ok(cHome.includes(`\n${fmtP.nameStart(home)}: infections acquired there by the end: 100\n`), "the home's line names it");
+  assert.ok(!cHome.includes("People infected by the end") && cWorld.includes("\nPeople infected by the end: 5000\n"));
+  // (5) the world's figure in "Seen" is the people ever infected, by that day
+  assert.equal(T("aar.dec.seenWorld", { rep: "1", victims: "5" }), "Seen: reported cases worldwide: 1. People infected in truth by that day: 5.");
+  // (6) no frozen-figures line in disease mode (collapse is off), zombie mode keeps it (P10-8)
+  assert.ok(!txt(rep).includes("Countries whose figures froze"));
+  // (7) the late-announcement prompt when the announcement came before the exercise's first turn (the planner's auto
+  // start with the home as the origin), or on it: never "between turns"
+  const base = (days) => ({ header: { cell: { home: "702" }, versions: { mode: "pathogen" } }, decisions: [], injects: [], requests: [], weeks: days.map((day, k) => ({ k: k + 1, day })),
+    reveal: { home: { key: "702" }, coverups: [{ key: "702", days: 5, detectDay: 44, announceDay: 49 }], world: { cases: [5, 23] }, silent: { count: 0 } } });
+  const keyOf = (rp) => X.prompts(rp).find((p) => /^prompt\.silence/.test(p.key));
+  for (const days of [[49, 56], [59, 66], [30, 37, 51]]) assert.deepEqual(keyOf(base(days)), { key: "prompt.silenceBetween", params: { n: 5 } }, days.join(","));
+  assert.deepEqual(keyOf(base([44, 51])), { key: "prompt.silence", params: { n: 5 } }, "a turn on the detection day");
+  for (const n of [1, 5]) {
+    const s = T("prompt.silenceBetween", { n });
+    assert.ok(s.includes("after detection, before the room had a turn in which to act on it") && !/between turns/.test(s), s);
+  }
+  // (8) the helps: Standing policy follows the world's policy, which may order none; a cover-up exposed is announced
+  assert.ok(/follows the world's stay-at-home policy/.test(T("dec.lock.help")) && /Never it orders none/.test(T("dec.lock.help")));
+  assert.ok(!/admit/i.test(T("injk.coverup.help")) && /admit/.test(X.t("injk.coverup.help")), "zombie mode's help is package 10's");
+  // (9) the world's figures say so: the gap prompt and the hospital line
+  assert.ok(T("prompt.gap", { rep: "5", tru: "23" }).includes("the official figures worldwide showed 5 cases"));
+  assert.ok(T("rv.hospital", { n: 2, count: "2", day: 9 }).startsWith("Needing hospital care worldwide"));
 });

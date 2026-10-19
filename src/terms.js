@@ -141,7 +141,9 @@ const PATHOGEN_SHARED = {
   'tile.active.fog': 'Active cases (reported estimate)',
   'tile.third': 'Deaths',
   'tile.third.fog': 'Deaths (reported)',
-  'map.metric': 'Show share ever infected',
+  // (final review: shorter than "Show share ever infected", which widened the view tools at 1440 px and wider until the
+  // "Find country" label overlapped the Oceania chip; the legend still names the share)
+  'map.metric': 'Show ever infected',
   'legend.st4': 'Widespread',
   'legend.st1.title': 'Under 1 in a million people infected now',
   'legend.metric.title': 'Share of the population ever infected',
@@ -258,7 +260,8 @@ const PATHOGEN_SHARED = {
 // Strings only pathogen mode shows (no zombie surface carries them).
 const PATHOGEN_ONLY = {
   'stamp': STAMP,
-  'mode.help': 'The disease settings come from published estimates. Every run is an illustrative scenario for training and exercises.',
+  // (final review, SHOULD: true for a custom disease too, beside its own caveat)
+  'mode.help': 'The presets\' disease settings come from published estimates; changed settings make a custom disease. Every run is an illustrative scenario for training and exercises.',
   'setup.advanced': 'More disease settings',
   'setup.sources': 'Sources: {list}.',
   // R-T step 9: the stage before symptoms carries θ of all spread (the "Spread before symptoms" setting), at weight ε; the
@@ -298,8 +301,9 @@ const PATHOGEN_ONLY = {
   'check.off': 'This disease cannot be run: {why}',
   'orders.help.0': 'Never: no government orders people to stay at home, and orders in force are lifted.',
   'orders.help.1': 'Late: a government orders people to stay at home once its own count of active cases passes 1 in {inv} people.',
-  'orders.help.2': 'On the count: once its own count of active cases passes 1 in {inv} people.',
-  'orders.help.3': 'Early: once its own count of active cases passes 1 in {inv} people.',
+  // (final review, SHOULD: each level's help reads whole when shown alone, as for the preset's pre-selection)
+  'orders.help.2': 'On the count: a government orders people to stay at home once its own count of active cases passes 1 in {inv} people.',
+  'orders.help.3': 'Early: a government orders people to stay at home once its own count of active cases passes 1 in {inv} people.',
   'orders.lift': 'An order lifts after {days} days in a row below a quarter of that line.',
   // The headline with no news once a government has announced (before that, headline.none claims no detection): the
   // exercise desk's own words (ZExercise's headline.none).
@@ -422,6 +426,12 @@ const PATHOGEN_ONLY = {
   'rv.overImported': 'more reported than acquired there',
   'fear.title': 'How frightened people are of the disease (0 to 1), from the new cases of the last few weeks. Fear keeps people apart.',
   'ec.sub.never': 'The outbreak never left {country}.',
+  // (final review, SHOULD: the engine's world-falls rule, unguarded in disease mode, can end an extreme custom disease's run
+  // early; the engine's outcome text then says "Still spreading", and the end card says why the run stopped)
+  'ec.title.fell': 'Run stopped. Day {day}.',
+  'ec.sub.fell': 'The model stops a run once the ill and the dead pass 90% of the world\'s people: {active} people are infected now; {humans} were never infected.',
+  // (final review, SHOULD: a grounding cuts most flights, never all, so the ghost run's label does not say "flight ban")
+  'ghost.air': 'grounding of most flights',
   'rv.cases.truth': 'infections in truth',
   'ec.deaths': 'Deaths',
   // R-T step 9, round 4: the label stays short enough for its column (white-space: nowrap); the rule goes in the value
