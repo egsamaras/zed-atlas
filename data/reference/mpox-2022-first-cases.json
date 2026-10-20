@@ -681,6 +681,16 @@
     "README.md (held-out results subsection)"
    ],
    "note": "Logged by the orchestrator at package 11's acceptance. No pathogen held-out value has been printed in any agent's output; the user reads the results at the end review."
+  },
+  {
+   "stage": "package-12: planning (the first draft of 2026-10-16: four mappers, two designers, a judge, a planner, two critics, a finaliser; the revision of 2026-10-18 after the user dropped Arabic and French: a planner, two critics, a finaliser), before the plan commit",
+   "date": "2026-10-20",
+   "configs": [
+    "No held-out score was computed and neither held-out reference file, tools/heldout-refs.mjs nor any tools/realism-v<N>.json with N >= 5 was opened; no tools/realism.mjs run; no SARS-like or mpox-like world run. The mappers' and designers' scratch builds embedded window.ZREALISM in memory, never printed; a probe ran headless pages from file://.",
+    "Printed: plan text naming the held-out files, the protected ranges and package 11's held-out preset surfaces (no values); build.mjs's REALISM_FILE name and loader code; token-only greps locating the guide's realism builders in src/app.js (line numbers only); git commit subjects and some package 7-11 commit-body lines matching page sizes (no held-out value). Web reads of WHO, EU and W3C documentation; two official PDFs (an EU Council text of the IHR amendments and WHO's Arabic IHR text) were saved automatically by the web tool and not opened afterwards. Details: docs/package-12-plan.md sections 12.2-12.4."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator from the plan's record. Package 12 changes the page and the build only; src/sim.js, src/official.js and the held-out dependency set of package 11 do not change."
   }
  ],
  "window": [
