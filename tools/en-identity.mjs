@@ -22,6 +22,11 @@
 // held-out-name scan (/sars|mpox|held/i) is stored as a sha256 only. Hashes are computed in the page; no such text is
 // returned to this process or printed. No SARS-like or mpox-like world is ever run: only the COVID-like and H1N1-like
 // presets are loaded or selected.
+// Network (U12-2, plan §8 "request interception on every page of every run"; review round 1): every session's page
+// intercepts its requests and build.mjs's netVerdict decides by the page under test: the offline file may reach nothing, the
+// fragment only the two pinned CDN scripts and Google Fonts; anything else is aborted and counted. Each run prints one line
+// (netLine) with the count, every refused request is a difference, and tools/smoke.mjs fails U12-1 without that line or on
+// any refused request.
 // Determinism: Math.random is replaced by a seeded generator before the page's scripts run (the same seed in every
 // run), the demo is paused before its first frame, and every state is read three times (twice in the light theme, 400 ms
 // apart, and once in the dark); an entry that differs between the reads, or a timing-driven surface (VOLATILE: a ticking
@@ -42,6 +47,7 @@ import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { netVerdict } from '../build.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const FIXTURE = 'test/fixtures/en-identity.json';
@@ -305,14 +311,45 @@ export function templateElements(root = ROOT) {
   return els.filter((e) => e.text).map((e) => keyOf(e));
 }
 
+// ---- the network (U12-2 on every page of a run) ------------------------------------------------------------------------
+// The run's count over every session's page; refused holds one line per aborted request.
+export const NET = { pages: 0, requests: 0, external: 0, refused: [] };
+/** The run's interception line, which tools/smoke.mjs reads (parseNetLine). */
+export const netLine = (run) => `en-identity ${run === 'capture' ? 'capture' : `run (${run})`}: request interception on ${NET.pages} page${NET.pages === 1 ? '' : 's'}: ` +
+  `${NET.requests} request${NET.requests === 1 ? '' : 's'}, ${NET.external} to the CDNs and Google Fonts, ${NET.refused.length} refused`;
+/** netLine's numbers from a run's output, or null when it has no such line. */
+export function parseNetLine(text) {
+  const m = /^en-identity run \(([abc])\): request interception on (\d+) pages?: (\d+) requests?, (\d+) to the CDNs and Google Fonts, (\d+) refused$/m.exec(String(text));
+  return m ? { run: m[1], pages: Number(m[2]), requests: Number(m[3]), external: Number(m[4]), refused: Number(m[5]) } : null;
+}
+
 // ---- sessions ----------------------------------------------------------------------------------------------------
 export async function openSession(browser, { pageFile, framed, width, halt }) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
-  const log = { errors: [], requests: [] };
+  const log = { errors: [], requests: [], refused: [] };
+  // U12-2: interception is on before anything loads; the verdict follows the page under test (the wrapper of run (a) is
+  // a local file, and the fragment inside it is the page under test)
+  const underTest = pathToFileURL(pageFile).href;
+  NET.pages++;
+  await page.setRequestInterception(true);
+  page.on('request', (r) => {
+    const u = r.url();
+    if (/^https?:/.test(u)) log.requests.push(u);
+    NET.requests++;
+    const v = netVerdict(u, { doc: underTest });
+    if (v === 'local' || v === 'allowed') {
+      if (v === 'allowed') NET.external++;
+      r.continue().catch(() => {});
+      return;
+    }
+    const what = `${path.basename(pageFile)} ${framed ? 'framed' : 'top level'} ${width}: ${u.slice(0, 120)}`;
+    log.refused.push(what);
+    NET.refused.push(what);
+    r.abort().catch(() => {});
+  });
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(`console.error: ${m.text().slice(0, 200)}`); });
   page.on('pageerror', (e) => log.errors.push(`pageerror: ${String(e.message).slice(0, 200)}`));
-  page.on('request', (r) => { const u = r.url(); if (/^https?:/.test(u)) log.requests.push(u); });
   await page.evaluateOnNewDocument(seedRandom);
   await page.evaluateOnNewDocument(pauseAtBoot);
   if (halt) await page.evaluateOnNewDocument(haltInit);
@@ -666,7 +703,7 @@ export async function captureAll(browser, pageFile, framed, only, onState, pick 
           if (onState) onState(k, c, null);
         };
         await runStates(s, sess, visit, only);
-        out[`${width}/${sess.id}/_log`] = { errors: s.log.errors.slice(0, 20), requests: [...new Set(s.log.requests.map((u) => u.replace(/\?.*$/, '')))].sort() };
+        out[`${width}/${sess.id}/_log`] = { errors: s.log.errors.slice(0, 20), requests: [...new Set(s.log.requests.map((u) => u.replace(/\?.*$/, '')))].sort(), refused: s.log.refused.slice(0, 20) };
       } finally {
         await s.close();
       }
@@ -780,6 +817,9 @@ if (invokedDirectly) {
       console.log(`pseudo-locale cross-check: ${pseudoMissing.length} bracketed node${pseudoMissing.length === 1 ? '' : 's'} outside every captured state${pseudoMissing.length ? ': ' + pseudoMissing.slice(0, 30).join(' ; ') : ''}`);
       if (unexplained.length || pseudoMissing.length) code = 1;
       if (errs.length) { console.log(`states that failed: ${errs.length}`); for (const e of errs) console.log('  ' + e); code = 1; }
+      for (const x of NET.refused) console.log(`request refused (U12-2): ${x}`);
+      console.log(netLine('capture'));
+      if (NET.refused.length) code = 1;
     } else {
       const fx = JSON.parse(await readFile(opt.fixture, 'utf8'));
       const base = opt.compare === 'a' ? 'framed' : 'top';
@@ -802,6 +842,9 @@ if (invokedDirectly) {
       const seenNow = new Set(r.seenEls), notSeenNow = r.tmpl.filter((q) => !seenNow.has(q) && !(fx.notShown && fx.notShown[q]));
       for (const q of notSeenNow) { n++; console.log(`DIFF template element not shown in any state and not listed in the fixture: ${q}`); }
       for (const m of r.pseudoMissing) { n++; console.log(`DIFF pseudo-locale cross-check: ${m}`); }
+      // U12-2: a refused request is a difference (never allow-listed)
+      for (const x of NET.refused) { n++; console.log(`DIFF request refused (U12-2): ${x}`); }
+      console.log(netLine(opt.compare));
       console.log(`en-identity run (${opt.compare}): ${n} difference${n === 1 ? '' : 's'} outside the allow-list, ${allowedN} allowed`);
       code = n ? 1 : 0;
     }

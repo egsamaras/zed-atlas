@@ -9,11 +9,20 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build, CDN_SCRIPTS, PREVIEW_HEAD, PREVIEW_TAIL, MAX_BYTES, TITLE, INLINE_SCRIPTS, PLACEHOLDERS, ZREALISM_ROWS, REALISM_MAX_BYTES, REALISM_FILE } from '../build.mjs';
 import { buildZData, zdataHash } from '../tools/zdata.mjs';
+// Package 12 (plan §8, builder V): the two outputs.
+import { cp, readdir } from 'node:fs/promises';
+import { OFFLINE_MAX_BYTES, OUTPUTS, OFFLINE_FILES, FONT_LINKS, HOST_RESET, NOTICES, NOTICE_CSS, ZDATA_BUILT_AT, builtAtFrom, cspFor, offlineBanList, BANNED_IN_SCRIPTS } from '../build.mjs';
+import { verifyOffline } from '../tools/vendor-verify.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FONT_URL =
   'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400&display=swap';
 const LS = String.fromCharCode(0x2028);
+// Package 12 (K16, B12-5): S11, the fragment's size at package 11's accepted head, measured at G0 (a scratch build of
+// de01824, whose sources equal 89d2ead); the fragment's bound; the offline file's package bound.
+const S11 = 1513119;
+const FRAGMENT_BOUND = Math.min(S11 + 40000, 1560000);
+const OFFLINE_BOUND = 2200000;
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 /** Inline (src-less) script bodies, in document order. */
@@ -46,7 +55,7 @@ test('real build: fragment, preview and contract', async (t) => {
   await t.test('no stray </script inside inlined content', () => {
     // 2 CDN scripts + ZDATA + REALISM + SIM + OFFICIAL + TERMS + EXERCISE + APP, and not one more closing tag.
     assert.equal(INLINE_SCRIPTS, 7);
-    assert.deepEqual([...PLACEHOLDERS], ['STYLES', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'TERMS', 'EXERCISE', 'APP']);
+    assert.deepEqual([...PLACEHOLDERS], ['FONTS', 'STYLES', 'VENDOR', 'ZDATA', 'REALISM', 'SIM', 'OFFICIAL', 'TERMS', 'EXERCISE', 'APP']);   // package 12: FONTS, VENDOR
     assert.equal((html.match(/<\/script/gi) || []).length, CDN_SCRIPTS.length + INLINE_SCRIPTS);
     const bodies = inlineScripts(html);
     assert.equal(bodies.length, INLINE_SCRIPTS);
@@ -387,6 +396,164 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.ok(preview.startsWith('<!doctype html><html lang="en"><head><meta charset="utf-8">'));
     assert.ok(preview.includes('viewport-fit=cover'));
     assert.equal(preview, PREVIEW_HEAD + html + PREVIEW_TAIL);
+  });
+
+  // ---- package 12 (plan §8, builder V): the two outputs of this real build ----------------------------------------------
+  const outDir = path.join(dir, 'out');
+  const off = await readFile(path.join(outDir, OFFLINE_FILES.html), 'utf8');
+
+  await t.test('B12-1: both outputs; FONTS and VENDOR placeholders; the fragment 2 CDN + 7 inline scripts, the offline file 10 inline and none external', () => {
+    assert.ok(res.offline && res.offline.file === path.join(outDir, OFFLINE_FILES.html), 'build() reports the offline file');
+    assert.deepEqual(Object.keys(OUTPUTS), ['fragment', 'offline']);
+    assert.deepEqual({ ...OUTPUTS.fragment }, { vendor: 'cdn', fonts: 'link', doc: false, csp: false, prefix: null });
+    assert.deepEqual({ ...OUTPUTS.offline }, { vendor: 'inline', fonts: 'inline', doc: true, csp: true, prefix: 'zed-offline-12.' });
+    assert.ok(PLACEHOLDERS.includes('FONTS') && PLACEHOLDERS.includes('VENDOR'));
+    assert.equal(INLINE_SCRIPTS, 7);
+    assert.equal((html.match(/<script src=/g) || []).length, 2);
+    assert.equal(inlineScripts(html).length, 7);
+    assert.equal((off.match(/<\/script/gi) || []).length, 10);
+    assert.equal(inlineScripts(off).length, 10);
+    assert.doesNotMatch(off, /<script\b[^>]*\bsrc\s*=/i);
+    for (const body of inlineScripts(off)) assert.doesNotThrow(() => new vm.Script(body), 'each inline script compiles');
+  });
+
+  await t.test('B12-2: body-equivalence: the outputs differ only where their configurations say', () => {
+    const firstStyleEnd = html.indexOf('</style>') + '</style>'.length;
+    assert.ok(html.startsWith(TITLE + '\n' + FONT_LINKS.join('\n') + '\n<style>'), 'the fragment opens with its title, FONTS and STYLES');
+    const restF = html.slice(firstStyleEnd).replace(CDN_SCRIPTS.join('\n'), '<!--@VENDOR-->');
+    const zd = off.indexOf('<div id="z-damaged"'), zdEnd = off.indexOf('</div>', zd) + '</div>'.length, notes = off.lastIndexOf('<!-- Third-party notices');
+    const vend = inlineScripts(off).slice(1, 3).map((b) => '<script>' + b + '</script>').join('\n');
+    const restO = off.slice(zdEnd, notes).replace(vend, '<!--@VENDOR-->');
+    assert.ok(restF.includes('<!--@VENDOR-->') && restO.includes('<!--@VENDOR-->'), 'each VENDOR expansion found');
+    assert.equal(restO.length, restF.length);
+    assert.ok(restO === restF, 'the two remainders are byte-identical');
+    assert.ok(restF.startsWith('\n<a class="skip-link"'), 'the remainder starts at the skip link');
+    const styleF = html.slice(html.indexOf('<style>'), firstStyleEnd);
+    assert.ok(off.includes('\n' + styleF + '\n</head>'), 'the offline head carries the same STYLES <style>, last');
+    assert.ok(off.endsWith('-->\n</body>\n</html>\n'));
+  });
+
+  await t.test('B12-3: the offline document: doctype, lang, charset, the CSP before any script with its hashes, ZBOOT first, the notices', () => {
+    assert.ok(off.startsWith('<!doctype html>\n<html lang="en">\n<head>\n'));
+    assert.equal((off.match(/<html\b/g) || []).length, 1);
+    const cs = off.indexOf('<meta charset="utf-8">');
+    assert.ok(cs >= 0 && cs + '<meta charset="utf-8">'.length <= 1024, 'charset within the first 1,024 bytes');
+    const m = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(off);
+    assert.ok(m && m.index < off.indexOf('<script>'), 'the CSP meta comes before any script');
+    const csp = m[1];
+    assert.equal(csp, res.offline.csp);
+    const hashes = [...csp.matchAll(/'sha256-([A-Za-z0-9+/=]+)'/g)].map((x) => x[1]);
+    assert.deepEqual(hashes, inlineScripts(off).map((b) => createHash('sha256').update(b, 'utf8').digest('base64')), 'one hash per inline script, in order');
+    assert.equal(csp, cspFor(hashes));
+    assert.equal(csp, "default-src 'none'; script-src " + hashes.map((x) => `'sha256-${x}'`).join(' ') +
+      "; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'");
+    assert.doesNotMatch(csp, /unsafe-eval|https?:/);
+    assert.doesNotMatch(csp.split(';')[1], /unsafe-inline/, 'script-src has no unsafe-inline');
+    assert.ok(/script-src(?: 'sha256-[^']+')+;/.test(csp), 'script-src holds hashes only');
+    const scripts = inlineScripts(off);
+    assert.ok(scripts[0].startsWith('(function(){var d=document,h=d.documentElement;'), 'ZBOOT is the first script');
+    assert.ok(scripts[0].includes('window.ZBOOT={"out":"offline","ver":"12","prefix":"zed-offline-12."}'));
+    assert.doesNotMatch(scripts[0], /=>|\blet\b|\bconst\b|`/, 'ZBOOT is ES5');
+    assert.ok(off.indexOf('<title>Zed Atlas</title>') < off.indexOf('<script>'));
+    assert.ok(off.includes('\n<style>' + HOST_RESET + NOTICE_CSS + '</style>\n'), 'the host reset and the notices\' rules');
+    for (const r of ['#z-damaged{display:none}', 'html:not(.zboot) #z-damaged{display:block}', 'html.zdamaged #z-damaged{display:block}',
+      '@supports (color: color-mix(in srgb, red 50%, blue)) and selector(:has(a)){#z-legacy{display:none}}']) assert.ok(NOTICE_CSS.includes(r), r);
+    assert.ok(off.indexOf('<noscript><style>#z-damaged{display:none!important}</style></noscript>') < off.indexOf('</head>'), 'the head\'s <noscript> style');
+    const bodyAt = off.indexOf('<body>');
+    assert.ok(off.indexOf(`<div id="z-legacy" class="z-notice">${NOTICES.legacy}</div>`) > bodyAt);
+    assert.ok(off.indexOf(`<noscript><div id="z-noscript" class="z-notice">${NOTICES.noscript}</div></noscript>`) > bodyAt);
+    assert.ok(off.indexOf(`<div id="z-damaged" class="z-notice" role="alert">${NOTICES.damaged}</div>`) > bodyAt);
+    assert.doesNotMatch(off.slice(off.indexOf('<div id="z-damaged"'), off.indexOf('>', off.indexOf('<div id="z-damaged"'))), /hidden/, '#z-damaged has no hidden attribute');
+    assert.equal(NOTICES.legacy, 'This page needs Microsoft Edge or Google Chrome, version 111 or later.');
+    assert.match(NOTICES.noscript, /^Zed Atlas needs JavaScript\. If your organisation blocks scripts in local files, ask IT to allow this file, or to serve it from an intranet web server/);
+    assert.match(NOTICES.damaged, /^This file is incomplete or damaged, or its scripts were blocked\. Download it again and compare its SHA-256/);
+  });
+
+  await t.test('B12-4: the ban list (plan §3.9) on the offline file', () => {
+    assert.deepEqual(offlineBanList(off), []);
+    // An independent scan: markup outside scripts and comments (style bodies apart), every tag's attributes.
+    const outside = off.replace(/<script>[\s\S]*?<\/script>/g, '<script></script>').replace(/<!--[\s\S]*?-->/g, '');
+    const styles = [...outside.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((x) => x[1]).join('\n');
+    const markup = outside.replace(/<style>[\s\S]*?<\/style>/g, '<style></style>');
+    assert.doesNotMatch(styles, /@import|url\(\s*["']?\s*https?:/i);
+    assert.doesNotMatch(markup, /<(link|iframe|object|embed|img|audio|video)\b/i);
+    assert.doesNotMatch(markup, /https?:/i, 'no http: or https: in any attribute or text outside scripts and comments');
+    assert.doesNotMatch(markup, /\s(src|srcset|href)\s*=\s*["']?\s*([a-z][a-z0-9+.-]*:|\/\/)/i);
+    const own = inlineScripts(off).filter((b, k) => k === 0 || k > 4);   // ZBOOT, then SIM … APP
+    assert.equal(own.length, 6);
+    for (const b of own) for (const w of BANNED_IN_SCRIPTS) assert.ok(!b.includes(w), `a page script holds ${w}`);
+    // The list catches what it bans.
+    const planted = off.replace('<a class="skip-link" href="#main">', '<img src="https://x.test/a.png"><a class="skip-link" href="https://x.test/">')
+      .replace('</style>\n</head>', '@import url(http://x.test/a.css);</style>\n</head>');
+    const found = offlineBanList(planted).join(' | ');
+    for (const w of ['<img', 'src="https://x.test', 'href="https://x.test', '@import', 'url(http']) assert.ok(found.includes(w), `${w} in ${found}`);
+    assert.ok(offlineBanList(off.replace(/(<script>)(\(function\(\)\{var d=document)/, '$1fetch("x");$2')).includes('script: fetch('), 'a banned call in ZBOOT');
+  });
+
+  await t.test('B12-5: sizes: the fragment within the bound recorded at G0, the offline file within 2,200,000 bytes and its 3 MiB limit', () => {
+    assert.ok(bytes <= FRAGMENT_BOUND, `${bytes} bytes, bound ${FRAGMENT_BOUND} (S11 ${S11} + 40,000, at most 1,560,000)`);
+    assert.equal(FRAGMENT_BOUND, 1553119);
+    const ob = Buffer.byteLength(off, 'utf8');
+    assert.equal(res.offline.bytes, ob);
+    assert.ok(ob <= OFFLINE_BOUND, `${ob} bytes, package bound ${OFFLINE_BOUND}`);
+    assert.equal(OFFLINE_MAX_BYTES, 3 * 1024 * 1024);
+    assert.ok(ob < OFFLINE_MAX_BYTES);
+  });
+
+  await t.test('B12-6: SHA256SUMS lists the four files with their hashes; the headers file\'s policy is the meta\'s plus frame-ancestors', async () => {
+    const sums = await readFile(path.join(outDir, OFFLINE_FILES.sums), 'utf8');
+    const lines = sums.trimEnd().split('\n');
+    assert.deepEqual(lines.map((l) => l.slice(66)), ['index.html', 'zed-atlas-offline.cdx.json', 'zed-atlas-offline.headers.txt', 'zed-atlas-offline.html']);
+    for (const l of lines) {
+      assert.match(l, /^[0-9a-f]{64} {2}\S+$/);
+      assert.equal(l.slice(0, 64), sha256(await readFile(path.join(outDir, l.slice(66)))), l.slice(66));
+    }
+    const headers = await readFile(path.join(outDir, OFFLINE_FILES.headers), 'utf8');
+    assert.equal(headers, `Content-Security-Policy: ${res.offline.csp}; frame-ancestors 'self'\nX-Content-Type-Options: nosniff\n`);
+    const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(off)[1];
+    assert.equal(headers.split('\n')[0], `Content-Security-Policy: ${meta}; frame-ancestors 'self'`);
+  });
+
+  await t.test('B12-7: two builds give the same bytes; ZDATA\'s builtAt is fixed (K21) and keeps its place', async () => {
+    const dir2 = await tempDir('real2');
+    try {
+      const out2 = path.join(dir2, 'out', 'index.html');
+      await build({ root: ROOT, outFile: out2, quiet: true });
+      for (const f of ['index.html', 'preview.html', ...Object.values(OFFLINE_FILES)]) {
+        assert.ok((await readFile(path.join(outDir, f))).equals(await readFile(path.join(dir2, 'out', f))), `${f} is byte-identical`);
+      }
+    } finally {
+      await rm(dir2, { recursive: true, force: true });
+    }
+    const z = JSON.parse(inlineScripts(html)[0].replace(/^window\.ZDATA=/, '').replace(/;$/, ''));
+    assert.equal(z.builtAt, builtAtFrom());
+    if (!process.env.SOURCE_DATE_EPOCH) assert.equal(z.builtAt, ZDATA_BUILT_AT);
+    assert.equal(ZDATA_BUILT_AT, '2026-10-20T00:01:36.000Z');
+    const fresh = await buildZData({ root: ROOT, quiet: true });
+    assert.deepEqual(Object.keys(z), Object.keys(fresh), 'the key order is unchanged');
+    assert.equal(zdataHash(z), zdataHash(fresh), 'the ZDATA hash ignores builtAt');
+  });
+
+  await t.test('B12-8: the fragment\'s CDN tags (today\'s, under K7\'s fallback) and its Google Fonts lines are exact', () => {
+    assert.deepEqual([...CDN_SCRIPTS], ['<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>',
+      '<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>']);
+    assert.deepEqual([...FONT_LINKS], ['<link rel="preconnect" href="https://fonts.googleapis.com">', '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
+      `<link rel="stylesheet" href="${FONT_URL}">`]);
+    assert.equal(html.split(CDN_SCRIPTS.join('\n')).length - 1, 1, 'the two tags, together, once');
+    assert.ok(html.includes('<div id="ex-status" hidden></div>\n' + CDN_SCRIPTS.join('\n') + '\n<script>window.ZDATA='), 'in their place');
+    assert.equal(html.split(FONT_LINKS.join('\n')).length - 1, 1);
+    assert.doesNotMatch(markupOnly(html), /\bintegrity=|crossorigin="anonymous"/, 'no SRI (K7 resolved by its fallback)');
+    assert.equal((markupOnly(html).match(/https?:\/\//g) || []).length, 5, 'the fragment\'s only external references');
+  });
+
+  await t.test('B12-10: each output holds only its configuration\'s parts', () => {
+    const d3Head = '// https://d3js.org v7.9.0';
+    assert.ok(off.includes(d3Head), 'the offline file inlines d3');
+    for (const [what, re] of [['ZBOOT', /window\.ZBOOT/], ['a data: font', /data:font/], ['an inline d3', new RegExp(d3Head.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'))],
+      ['a CSP meta', /http-equiv="Content-Security-Policy"/], ['a static notice', /id="z-(legacy|damaged|noscript)"/]]) assert.doesNotMatch(html, re, `the fragment has no ${what}`);
+    const outside = off.replace(/<script>[\s\S]*?<\/script>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+    for (const w of ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com', '<link']) assert.ok(!outside.includes(w), `the offline file has no ${w}`);
+    assert.equal((off.match(/@font-face\{/g) || []).length, 5);
   });
 });
 
@@ -736,3 +903,271 @@ test('package 10: trimScript keeps the code\'s tokens and line breaks; trimCss k
   assert.throws(() => trimScript('var x = `open', 'x.js'), /x\.js: an unterminated template literal/);
   assert.equal(trimCss('a { color: red; } /* x */\n\n  b  c {\n    d: "/* y */";\n  }\n'), 'a { color: red; }\nb  c {\nd: "/* y */";\n}');
 });
+
+// ---------------------------------------------------------------------------
+// 5. Package 12 (plan §8, builder V): the build's failures (B12-9), K21's SOURCE_DATE_EPOCH (B12-7) and the minimum
+//    browser (B12-11).
+// ---------------------------------------------------------------------------
+// A copy of vendor/ to tamper with (the real one is never changed).
+async function vendorCopy(t) {
+  const dir = await tempDir('vendor');
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await cp(path.join(ROOT, 'vendor'), path.join(dir, 'vendor'), { recursive: true });
+  return dir;
+}
+// Replace the vendored d3.min.js of a copy by `text`, with the manifest's hashes updated and `rewrites` recorded.
+async function fakeD3(vroot, text, rewrites) {
+  const mf = path.join(vroot, 'vendor', 'manifest.json'), m = JSON.parse(await readFile(mf, 'utf8')), e = m.files.find((f) => f.name === 'd3.min.js');
+  const b = Buffer.from(text, 'utf8');
+  await writeFile(path.join(vroot, 'vendor', e.path), b);
+  Object.assign(e, { size: b.length, sha256: sha256(b), sha384: createHash('sha384').update(b).digest('base64'), sha512: createHash('sha512').update(b).digest('base64'), escapeRewrites: rewrites });
+  await writeFile(mf, JSON.stringify(m, null, 2) + '\n');
+  return m;
+}
+
+test('B12-9: failures: FONTS or VENDOR out of order, a vendor hash mismatch, the offline output over its limit, an escaped vendored script that no longer parses', async (t) => {
+  const base = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8');
+  const fontsLate = base.replace('<!--@FONTS-->\n', '').replace('<!--@STYLES-->', '<!--@STYLES-->\n<!--@FONTS-->');
+  assert.ok(fontsLate.indexOf('<!--@STYLES-->') < fontsLate.indexOf('<!--@FONTS-->'), 'the fixture puts FONTS after STYLES');
+  await assert.rejects(build({ root: await fixtureRoot(t, { template: fontsLate }), zdata: {}, quiet: true }), /src\/index\.html: <!--@FONTS--> must come before <!--@STYLES-->/);
+  const vendorLate = base.replace('<!--@VENDOR-->\n', '').replace('<!--@ZDATA-->', '<!--@ZDATA-->\n<!--@VENDOR-->');
+  assert.ok(vendorLate.indexOf('<!--@ZDATA-->') < vendorLate.indexOf('<!--@VENDOR-->'), 'the fixture puts VENDOR after ZDATA');
+  await assert.rejects(build({ root: await fixtureRoot(t, { template: vendorLate }), zdata: {}, quiet: true }), /src\/index\.html: <!--@VENDOR--> must come after <!--@STYLES--> and before <!--@ZDATA-->/);
+  const vendorEarly = base.replace('<!--@VENDOR-->\n', '').replace('<!--@STYLES-->', '<!--@VENDOR-->\n<!--@STYLES-->');
+  await assert.rejects(build({ root: await fixtureRoot(t, { template: vendorEarly }), zdata: {}, quiet: true }), /src\/index\.html: only the title and <!--@FONTS--> may come before <!--@STYLES-->/);
+  const literal = base.replace('<a class="skip-link" href="#main">', '<a class="skip-link" href="https://example.test/">');
+  await assert.rejects(build({ root: await fixtureRoot(t, { template: literal }), zdata: {}, quiet: true }), /external references come only from <!--@FONTS--> and <!--@VENDOR-->/);
+  // a changed vendored byte
+  const tampered = await vendorCopy(t), d3 = path.join(tampered, 'vendor', 'd3', '7.9.0', 'd3.min.js'), b = await readFile(d3);
+  b[2000] ^= 1;
+  await writeFile(d3, b);
+  await assert.rejects(build({ root: await fixtureRoot(t), zdata: {}, quiet: true, vendorRoot: tampered }), /vendor hash mismatch: .*d3\.min\.js: sha256 differs from the manifest/);
+  // over the offline file's limit
+  await assert.rejects(build({ root: await fixtureRoot(t), zdata: {}, quiet: true, offlineMaxBytes: 100000 }), /offline output is [\d.]+ MB, over the 0\.10 MB limit/);
+  // a rewrite inside a regular expression literal: `<!--` becomes `<\!--`, an invalid escape under the u flag
+  const broken = await vendorCopy(t);
+  await fakeD3(broken, 'self.R=/<!--/u;', 1);
+  await assert.rejects(build({ root: await fixtureRoot(t), zdata: {}, quiet: true, vendorRoot: broken }), /d3\.min\.js: after 1 escape rewrite\(s\) the script no longer parses/);
+  // the manifest's count must be the build's
+  await fakeD3(broken, 'self.S="</b>";', 0);
+  await assert.rejects(build({ root: await fixtureRoot(t), zdata: {}, quiet: true, vendorRoot: broken }), /escapeRewrites of d3\.min\.js is 0, the build counts 1/);
+  // a rewrite that still parses builds, and vendor-verify --offline reverses exactly it
+  const m = await fakeD3(broken, 'self.S="</b>";', 1);
+  const root = await fixtureRoot(t), outFile = path.join(root, 'dist', 'index.html');
+  const res = await build({ root, outFile, zdata: {}, quiet: true, vendorRoot: broken });
+  assert.equal(res.offline.escapeRewrites['d3.min.js'], 1);
+  const off = await readFile(res.offline.file, 'utf8');
+  assert.ok(off.includes('<script>self.S="<\\/b>";</script>'));
+  assert.deepEqual(verifyOffline(off, { manifest: m }).problems, []);
+});
+
+test('B12-7: builtAt follows SOURCE_DATE_EPOCH when it is set, in its place; data without the key is left alone', async (t) => {
+  const root = await fixtureRoot(t), outFile = path.join(root, 'dist', 'index.html');
+  const zOf = async () => JSON.parse(inlineScripts(await readFile(outFile, 'utf8'))[0].replace(/^window\.ZDATA=/, '').replace(/;$/, ''));
+  const was = process.env.SOURCE_DATE_EPOCH;
+  try {
+    process.env.SOURCE_DATE_EPOCH = '1700000000';
+    await build({ root, outFile, zdata: { version: 5, builtAt: '2001-01-01T00:00:00.000Z', countries: [] }, quiet: true });
+    const z = await zOf();
+    assert.deepEqual(Object.keys(z), ['version', 'builtAt', 'countries']);
+    assert.equal(z.builtAt, '2023-11-14T22:13:20.000Z');
+    process.env.SOURCE_DATE_EPOCH = 'soon';
+    await assert.rejects(build({ root, outFile, zdata: { builtAt: 'x' }, quiet: true }), /SOURCE_DATE_EPOCH must be whole seconds/);
+    delete process.env.SOURCE_DATE_EPOCH;
+    await build({ root, outFile, zdata: { builtAt: 'x', a: 1 }, quiet: true });
+    assert.deepEqual(await zOf(), { builtAt: ZDATA_BUILT_AT, a: 1 });
+    await build({ root, outFile, zdata: { a: 1 }, quiet: true });
+    assert.deepEqual(await zOf(), { a: 1 });
+  } finally {
+    if (was === undefined) delete process.env.SOURCE_DATE_EPOCH; else process.env.SOURCE_DATE_EPOCH = was;
+  }
+});
+
+// B12-11 (K13): features newer than Chromium 111, by a deny-list scan of the page's sources. Each entry names the
+// Chromium version that shipped it. Comments are left out of the CSS scan; nothing is printed but feature and file names.
+const DENY_JS = [
+  ['Object.groupBy (117)', /\bObject\.groupBy\b/], ['Map.groupBy (117)', /\bMap\.groupBy\b/], ['Promise.withResolvers (119)', /\bPromise\.withResolvers\b/],
+  ['Array.fromAsync (121)', /\bArray\.fromAsync\b/], ['URL.canParse (120)', /\bURL\.canParse\b/], ['URL.parse (126)', /\bURL\.parse\(/],
+  ['Set methods (122)', /(?<!\bd3)\.(?:union|intersection|difference|symmetricDifference|isSubsetOf|isSupersetOf|isDisjointFrom)\(/],
+  ['iterator helpers (122)', /\bIterator\.(?:from|prototype)\b|\.(?:values|keys|entries)\(\)\.(?:map|filter|take|drop|flatMap|reduce|toArray|forEach|some|every|find)\(/],
+  ['Promise.try (128)', /\bPromise\.try\b/], ['RegExp.escape (136)', /\bRegExp\.escape\b/], ['Uint8Array base64 (140)', /\bUint8Array\.from(?:Base64|Hex)\b|\.toBase64\(/],
+  ['Error.isError (134)', /\bError\.isError\b/], ['Float16Array (135)', /\bFloat16Array\b/], ['Intl.DurationFormat (129)', /\bIntl\.DurationFormat\b/],
+  ['scheduler.yield (129)', /\bscheduler\.yield\b/], ['the popover API (114)', /\b(?:show|hide|toggle)Popover\(|setAttribute\(\s*['"]popover/],
+  ['moveBefore (133)', /\.moveBefore\(/], ['setHTMLUnsafe (124)', /\bsetHTMLUnsafe\b/], ['AbortSignal.any (116)', /\bAbortSignal\.any\b/],
+];
+const DENY_HTML = [
+  ['the popover attribute (114)', /<[^>]*\spopover(?:target(?:action)?)?(?=[\s=>])/i], ['<search> (118)', /<search\b/i],
+  ['commandfor and command (135)', /\scommand(?:for)?\s*=/i], ['closedby (134)', /\sclosedby\s*=/i], ['interestfor (142)', /\sinterestfor\s*=/i],
+];
+const DENY_CSS = [
+  ['@scope (118)', /@scope\b/], [':dir() (120)', /:dir\(/], ['light-dark() (123)', /\blight-dark\(/],
+  ['anchor positioning (125)', /(?<![\w-])anchor\(|\bposition-anchor\b|\banchor-name\b|@position-try\b|\bposition-try\b/],
+  ['field-sizing (123)', /\bfield-sizing\b/], ['interpolate-size and calc-size() (129)', /\binterpolate-size\b|\bcalc-size\(/],
+  ['text-box-trim (133)', /\btext-box(?:-trim|-edge)?\s*:/], ['round(), mod() and rem() (125)', /(?<![\w-])(?:round|mod|rem)\(/],
+  [':user-valid and :user-invalid (119)', /:user-(?:valid|invalid)\b/], [':popover-open (114)', /:popover-open\b/], [':state() (125)', /:state\(/],
+  ['relative colour syntax (119)', /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(\s*from\s/], ['the cap unit (118)', /\d(?:r?cap)\b/],
+  ['transition-behavior (117)', /\btransition-behavior\b|\ballow-discrete\b/], ['the overlay property (117)', /(?<![\w-])overlay\s*:/],
+  ['scroll-driven animations (115)', /\banimation-timeline\b|\bscroll-timeline\b|\bview-timeline\b/], ['scroll-state() (133)', /\bscroll-state\(/],
+  ['view-transition-class and @view-transition (125)', /\bview-transition-class\b|@view-transition\b/], ['sibling-index() (138)', /\bsibling-(?:index|count)\(/],
+  ['if() (137)', /(?<![\w-])if\(/], ['reading-flow (137)', /\breading-flow\b/], ['shape() (135)', /(?<![\w-])shape\(/], ['corner-shape (139)', /\bcorner-shape\b/],
+  ['progress() (138)', /(?<![\w-])progress\(/], ['text-autospace (140)', /\btext-autospace\b/],
+];
+// Newer features that degrade safely below their version (allowed, with the reason; K13).
+const ALLOWED_NEWER = {
+  '@starting-style (117)': [/@starting-style\b/, 'an entry transition; without it the element simply appears'],
+  'text-wrap (114)': [/\btext-wrap(?:-style)?\s*:/, 'line balancing only; text wraps normally without it'],
+  'grid-template-rows: subgrid (117)': [/\bsubgrid\b/, "package 11's pathogen tiles; R-P checks them with subgrid disabled (K13)"],
+  'scrollbar-width and scrollbar-color (121)': [/\bscrollbar-(?:width|color)\b/, 'thin scrollbars; the default ones show without them'],
+};
+// Style rules inside style rules (CSS nesting, 112 and 120), by a brace walk outside comments and strings.
+function cssNesting(css) {
+  const s = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+  const GROUP = /^@(?:media|supports|container|layer|scope|document|starting-style|keyframes|-webkit-keyframes)\b/;
+  const stack = [];
+  let pre = '', nested = 0;
+  for (const ch of s) {
+    if (ch === '{') { if (stack[stack.length - 1] === 'decl') nested++; stack.push(GROUP.test(pre.trim()) ? 'group' : 'decl'); pre = ''; }
+    else if (ch === '}') { stack.pop(); pre = ''; }
+    else if (ch === ';') pre = '';
+    else pre += ch;
+  }
+  return { nested, balanced: stack.length === 0 };
+}
+
+test('B12-11: the minimum browser (K13): no feature newer than Chromium 111 in the page\'s sources, except those that degrade safely', async (t) => {
+  const js = (await readdir(path.join(ROOT, 'src'))).filter((f) => f.endsWith('.js')).sort();
+  assert.ok(['app.js', 'exercise.js', 'official.js', 'sim.js', 'terms.js'].every((f) => js.includes(f)), js.join(', '));
+  const hits = [], allowed = [];
+  for (const f of js) {
+    const text = await readFile(path.join(ROOT, 'src', f), 'utf8');
+    for (const [name, re] of DENY_JS) if (re.test(text)) hits.push(`${name} in src/${f}`);
+  }
+  const html = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8');
+  for (const [name, re] of DENY_HTML) if (re.test(html)) hits.push(`${name} in src/index.html`);
+  const css = (await readFile(path.join(ROOT, 'src', 'styles.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [name, re] of DENY_CSS) if (re.test(css)) hits.push(`${name} in src/styles.css`);
+  const n = cssNesting(css);
+  assert.ok(n.balanced, 'the stylesheet\'s braces balance');
+  if (n.nested) hits.push(`CSS nesting (112) in src/styles.css (${n.nested} nested rule${n.nested === 1 ? '' : 's'})`);
+  for (const [name, [re, why]] of Object.entries(ALLOWED_NEWER)) if (re.test(css)) allowed.push(`${name}: ${why}`);
+  t.diagnostic(`allowed, degrading safely: ${allowed.join('; ') || 'none'}`);
+  assert.deepEqual(hits, [], 'features newer than Chromium 111');
+  // The scan finds what it bans.
+  assert.equal(cssNesting('a{color:red;b{color:blue}}').nested, 1);
+  assert.equal(cssNesting('@media (x){a{color:red}}@keyframes k{from{opacity:0}to{opacity:1}}').nested, 0);
+  assert.ok(DENY_JS.find(([nm]) => nm.startsWith('Set methods'))[1].test('a.union(b)') && !DENY_JS.find(([nm]) => nm.startsWith('Set methods'))[1].test('d3.union(b)'));
+  assert.ok(DENY_HTML[0][1].test('<div popover>') && !DENY_HTML[0][1].test('<div class="popover">'));
+});
+
+// ---- U12-2's allow-list (package 12, review round 1): one rule per output, in build.mjs beside the outputs'
+// configurations, used by tools/smoke.mjs's request interception and by tools/en-identity.mjs's sessions (U12-1's runs).
+const CDN_URLS = CDN_SCRIPTS.map((t) => /src="([^"]+)"/.exec(t)[1]);
+
+test('U12-2 allow-list: a page of the fragment reaches only the two pinned CDN scripts and Google Fonts (over http, also its own origin); the offline file nothing', async () => {
+  const B = await import('../build.mjs');
+  assert.equal(typeof B.netVerdict, 'function', 'build.mjs exports netVerdict');
+  assert.equal(typeof B.isOfflineDoc, 'function', 'build.mjs exports isOfflineDoc');
+  const frag = 'file:///x/dist/preview.html', off = 'file:///x/dist/zed-atlas-offline.html';
+  assert.equal(CDN_URLS.length, 2);
+  for (const u of [...CDN_URLS, FONT_URL, 'https://fonts.gstatic.com/s/archivo/v25/x.woff2']) {
+    assert.equal(B.netVerdict(u, { doc: frag }), 'allowed', u);
+    assert.equal(B.netVerdict(u, { doc: off }), 'refused', `the offline file: ${u}`);
+  }
+  for (const u of ['file:///x/a.js', 'data:text/plain,x', 'blob:null/1', 'about:blank']) assert.equal(B.netVerdict(u, { doc: off }), 'local', u);
+  for (const u of ['https://example.invalid/x', 'http://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js',
+    'https://fonts.googleapis.com/css?family=Archivo', 'https://fonts.gstatic.com.evil.example/x', 'ws://127.0.0.1:1/']) assert.equal(B.netVerdict(u, { doc: frag }), 'refused', u);
+  // the frame's document or the page's: the offline rule holds if either is the offline file
+  assert.equal(B.netVerdict(CDN_URLS[0], { doc: [frag, off] }), 'refused');
+  assert.equal(B.netVerdict(CDN_URLS[0], { doc: [frag, 'about:blank'] }), 'allowed');
+  for (const [u, want] of [['file:///x/zed-atlas-offline.html', true], ['file:///x/zed-atlas-offline-altered-app.html', true], ['http://h/d/zed-atlas-offline.html?x#y', true],
+    ['file:///x/preview.html', false], ['file:///x/framed.html', false], ['about:blank', false], ['', false]]) assert.equal(B.isOfflineDoc(u), want, u);
+  // tools/smoke.mjs --url http://host/preview.html: a page of the fragment may also reach its own origin (its document,
+  // first loaded from about:blank, then anything from that host); the offline file served there reaches nothing but a
+  // reload of its own document; another origin stays refused
+  const o = 'http://127.0.0.1:8765';
+  assert.equal(B.netVerdict(o + '/preview.html', { doc: 'about:blank', origin: o, navigation: true }), 'own-origin');
+  assert.equal(B.netVerdict(o + '/favicon.ico', { doc: o + '/preview.html', origin: o }), 'own-origin');
+  assert.equal(B.netVerdict('http://127.0.0.1:9999/x', { doc: o + '/preview.html', origin: o }), 'refused');
+  assert.equal(B.netVerdict('https://127.0.0.1:8765/x', { doc: o + '/preview.html', origin: o }), 'refused', 'another scheme is another origin');
+  assert.equal(B.netVerdict(o + '/x.json', { doc: o + '/zed-atlas-offline.html', origin: o }), 'refused');
+  assert.equal(B.netVerdict(o + '/zed-atlas-offline.html', { doc: o + '/zed-atlas-offline.html', origin: o, navigation: true }), 'own-origin', 'a reload of the offline document itself');
+  assert.equal(B.netVerdict(o + '/other.html', { doc: o + '/zed-atlas-offline.html', origin: o, navigation: true }), 'refused');
+  assert.equal(B.netVerdict(o + '/preview.html', { doc: 'about:blank' }), 'refused', 'no origin given (a file: --url): an http request is refused');
+});
+
+// A stand-in for puppeteer's browser: enough for openSession, recording what each request handler did.
+function standInBrowser() {
+  const pages = [];
+  const browser = {
+    async createBrowserContext() {
+      return {
+        async newPage() {
+          const handlers = {}, calls = [];
+          const page = {
+            calls, url: () => page._url || 'about:blank', _intercept: false,
+            on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return page; },
+            async setRequestInterception(v) { page._intercept = v; calls.push(['intercept', v]); },
+            async evaluateOnNewDocument() {}, async setViewport() {}, async emulateMediaFeatures() {},
+            async goto(u) { calls.push(['goto', u]); page.emit(u, u, true); page._url = u; },
+            async waitForFunction() { return true; },
+            frames: () => [], mainFrame: () => ({}),
+            // a request of the page: its URL, its frame's document and whether it is a navigation
+            emit(u, doc = page.url(), nav = false) {
+              const r = {
+                url: () => u, frame: () => ({ url: () => doc }), isNavigationRequest: () => nav,
+                continue: () => { calls.push(['continue', u]); return Promise.resolve(); },
+                abort: () => { calls.push(['abort', u]); return Promise.resolve(); },
+              };
+              for (const fn of handlers.request || []) fn(r);
+            },
+          };
+          pages.push(page);
+          return page;
+        },
+        async close() {},
+      };
+    },
+  };
+  return { browser, pages };
+}
+
+test('U12-2 on every page of U12-1\'s runs: tools/en-identity.mjs\'s sessions intercept their requests, continue the allowed ones and abort and count the rest', async () => {
+  const EI = await import('../tools/en-identity.mjs');
+  assert.equal(typeof EI.netLine, 'function', 'tools/en-identity.mjs exports netLine');
+  assert.equal(typeof EI.parseNetLine, 'function', 'tools/en-identity.mjs exports parseNetLine');
+  const before = { ...EI.NET, refused: EI.NET.refused.length };
+  const { browser, pages } = standInBrowser();
+  const dir = await tempDir('ei-net');
+  try {
+    const off = path.join(dir, 'zed-atlas-offline.html'), frag = path.join(dir, 'preview.html');
+    const so = await EI.openSession(browser, { pageFile: off, framed: false, width: 1440 });
+    const sf = await EI.openSession(browser, { pageFile: frag, framed: false, width: 1440 });
+    const [po, pf] = pages;
+    for (const p of [po, pf]) {
+      assert.deepEqual(p.calls[0], ['intercept', true], 'interception is on before the page loads');
+      assert.ok(p.calls.findIndex((c) => c[0] === 'goto') > 0);
+    }
+    for (const p of [po, pf]) for (const u of [...CDN_URLS, FONT_URL, 'https://example.invalid/x', 'data:text/plain,x']) p.emit(u);
+    const did = (p, verb) => p.calls.filter((c) => c[0] === verb).map((c) => c[1]);
+    assert.deepEqual(did(po, 'abort'), [...CDN_URLS, FONT_URL, 'https://example.invalid/x'], 'the offline file: every http(s) request aborted');
+    assert.deepEqual(did(po, 'continue'), [pathToFileURLHref(off), 'data:text/plain,x']);
+    assert.deepEqual(did(pf, 'abort'), ['https://example.invalid/x'], 'the fragment: only what is outside the allow-list');
+    assert.deepEqual(did(pf, 'continue'), [pathToFileURLHref(frag), ...CDN_URLS, FONT_URL, 'data:text/plain,x']);
+    assert.equal(so.log.refused.length, 4);
+    assert.equal(sf.log.refused.length, 1);
+    assert.equal(EI.NET.pages - before.pages, 2, 'both pages counted');
+    assert.equal(EI.NET.refused.length - before.refused, 5, 'every refused request counted for the run');
+    assert.ok(EI.NET.refused.slice(before.refused).every((x) => /example\.invalid|cdnjs|jsdelivr|fonts\.googleapis/.test(x)));
+    await so.close();
+    await sf.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  // The run's line, which tools/smoke.mjs reads (U12-1 fails on any refused request, or when the line is missing).
+  const line = EI.netLine('c');
+  assert.match(line, /^en-identity run \(c\): request interception on \d+ pages?: \d+ requests?, \d+ to the CDNs and Google Fonts, \d+ refused$/);
+  assert.deepEqual(EI.parseNetLine(`x\n${line}\ny`), { run: 'c', pages: EI.NET.pages, requests: EI.NET.requests, external: EI.NET.external, refused: EI.NET.refused.length });
+  assert.equal(EI.parseNetLine('en-identity run (c): 0 differences outside the allow-list, 0 allowed'), null);
+});
+import { pathToFileURL } from 'node:url';
+const pathToFileURLHref = (p) => pathToFileURL(p).href;

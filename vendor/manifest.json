@@ -1,0 +1,579 @@
+{
+  "about": "Package 12 (plan §2.2–§2.3): the vendored files and the scanner, as tools/vendor-fetch.mjs verified them. sha256 hex; sha384 and sha512 base64 (for SRI). Checked by tools/vendor-verify.mjs and test/vendor.test.mjs.",
+  "fetchedAt": "2026-10-20",
+  "minAgeDays": 14,
+  "registryKeys": [
+    {
+      "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+      "expires": "2025-01-29T00:00:00.000Z"
+    },
+    {
+      "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+      "expires": null
+    }
+  ],
+  "independence": "jsDelivr and cdnjs serve the same npm publication, so their agreement guards against tampering in transport or at a mirror, not against a malicious publish; the registry signature and the 14-day rule are the only guards against that.",
+  "files": [
+    {
+      "name": "d3.min.js",
+      "path": "d3/7.9.0/d3.min.js",
+      "package": "d3",
+      "version": "7.9.0",
+      "role": "page",
+      "source": [
+        "https://registry.npmjs.org/d3/-/d3-7.9.0.tgz#package/dist/d3.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"
+      ],
+      "npmIntegrity": "sha512-e1U46jVP+w7Iut8Jt8ri1YsPOvFpg46k+K8TpCb0P+zjCkjkPnV7WzfDJzMHy1LnA+wj5pLT1wjO901gLXeEhA==",
+      "sha256": "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539",
+      "sha384": "CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i",
+      "sha512": "vc58qvvBdrDR4etbxMdlTt4GBQk1qjvyORR2nrsPsFPyrs+/u5c3+1Ct6upOgdZoIl7eq6k3a1UPDSNAQi/32A==",
+      "size": 279706,
+      "published": [
+        {
+          "service": "npm",
+          "source": "registry.npmjs.org dist.integrity of d3-7.9.0.tgz (the file is taken from that tarball)",
+          "hash": "sha512-e1U46jVP+w7Iut8Jt8ri1YsPOvFpg46k+K8TpCb0P+zjCkjkPnV7WzfDJzMHy1LnA+wj5pLT1wjO901gLXeEhA==",
+          "match": true
+        },
+        {
+          "service": "jsdelivr",
+          "source": "data.jsdelivr.com d3@7.9.0 /dist/d3.min.js",
+          "hash": "sha256-8glLv2FBs1lyLE/kVOtsSw8OQswQzHr5IfwVj864ZTk=",
+          "match": true
+        },
+        {
+          "service": "cdnjs",
+          "source": "api.cdnjs.com sri of d3/7.9.0/d3.min.js",
+          "hash": "sha512-vc58qvvBdrDR4etbxMdlTt4GBQk1qjvyORR2nrsPsFPyrs+/u5c3+1Ct6upOgdZoIl7eq6k3a1UPDSNAQi/32A==",
+          "match": true
+        },
+        {
+          "service": "plan",
+          "source": "the plan's transcription (information only)",
+          "hash": "sha256-8glLv2FBs1lyLE/kVOtsSw8OQswQzHr5IfwVj864ZTk=",
+          "match": true
+        },
+        {
+          "service": "plan",
+          "source": "the plan's transcription (information only)",
+          "hash": "sha512-vc58qvvBdrDR4etbxMdlTt4GBQk1qjvyORR2nrsPsFPyrs+/u5c3+1Ct6upOgdZoIl7eq6k3a1UPDSNAQi/32A==",
+          "match": true
+        },
+        {
+          "service": "plan",
+          "source": "the plan's transcription of the npm integrity (information only)",
+          "hash": "sha512-e1U46jVP+w7Iut8Jt8ri1YsPOvFpg46k+K8TpCb0P+zjCkjkPnV7WzfDJzMHy1LnA+wj5pLT1wjO901gLXeEhA==",
+          "match": true
+        }
+      ],
+      "signature": {
+        "status": "signed",
+        "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+        "keyExpires": "2025-01-29T00:00:00.000Z"
+      },
+      "publishedAt": "2024-03-12T22:15:07.703Z",
+      "ageDaysAtFetch": 951,
+      "licence": "ISC",
+      "licenceFile": "d3/7.9.0/LICENSE",
+      "licenceSha256": "3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4",
+      "licenceSize": 731,
+      "fetchedAt": "2026-10-20",
+      "escapeRewrites": 0,
+      "cdnjsEqualsNpm": true,
+      "cdnjsLicence": "BSD-3-Clause",
+      "licenceDiscrepancy": "cdnjs's metadata says BSD-3-Clause; the tarball's LICENSE is ISC",
+      "notices": [
+        {
+          "module": "d3-ease",
+          "licence": "BSD-3-Clause",
+          "what": "the easing functions, including Robert Penner's easing equations",
+          "version": "d3's package.json asks for d3-ease 3; the bundle records no module versions",
+          "evidence": {
+            "file": "dist/d3.js",
+            "token": "function elasticInOut",
+            "found": true,
+            "line": 5196
+          }
+        },
+        {
+          "module": "d3-geo (GeographicLib)",
+          "licence": "MIT",
+          "what": "d3-geo's geodesic code, from GeographicLib",
+          "version": "d3's package.json asks for d3-geo 3; the bundle records no module versions",
+          "evidence": {
+            "file": "dist/d3.js",
+            "token": "exports.geoEqualEarth",
+            "found": true,
+            "line": 20214
+          }
+        },
+        {
+          "module": "internmap",
+          "licence": "ISC",
+          "what": "InternMap and InternSet (through d3-array)",
+          "version": "bundled through d3-array; d3's package.json asks for d3-array 3; the bundle records no module versions",
+          "evidence": {
+            "file": "dist/d3.js",
+            "token": "class InternMap",
+            "found": true,
+            "line": 410
+          }
+        },
+        {
+          "module": "delaunator",
+          "licence": "ISC",
+          "what": "the Delaunay triangulation (through d3-delaunay)",
+          "version": "bundled through d3-delaunay; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
+          "evidence": {
+            "file": "dist/d3.js",
+            "token": "class Delaunator",
+            "found": true,
+            "line": 7012
+          }
+        },
+        {
+          "module": "robust-predicates",
+          "licence": "Unlicense",
+          "what": "the robust geometric predicates (through delaunator)",
+          "version": "bundled through d3-delaunay > delaunator; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
+          "evidence": {
+            "file": "dist/d3.js",
+            "token": "function orient2d",
+            "found": true,
+            "line": 6840
+          }
+        },
+        {
+          "module": "quickselect",
+          "licence": "ISC",
+          "what": "d3-array's quickselect (behind quantile, median and quickselect), based on mourner/quickselect",
+          "version": "copied into d3-array's source; dist/d3.js says \"Based on https://github.com/mourner/quickselect\" and \"ISC license, Copyright 2018 Vladimir Agafonkin.\"; d3's package.json asks for d3-array 3; the bundle records no module versions",
+          "evidence": {
+            "file": "dist/d3.js",
+            "token": "function quickselect",
+            "found": true,
+            "line": 879
+          }
+        },
+        {
+          "module": "d3-scale-chromatic (ColorBrewer)",
+          "licence": "Apache-2.0",
+          "what": "the ColorBrewer colour schemes of d3-scale-chromatic (its categorical, diverging and sequential schemes)",
+          "version": "the notice is d3-scale-chromatic 3.1.0's LICENSE (the newest 3.x, published the day of d3 7.9.0; the bundle holds its schemeObservable10); d3's package.json asks for d3-scale-chromatic 3; the bundle records no module versions",
+          "evidence": {
+            "file": "dist/d3.js",
+            "token": "schemeBrBG",
+            "found": true,
+            "line": 20436
+          }
+        }
+      ],
+      "attributions": [
+        {
+          "line": 1,
+          "comment": "// https://d3js.org v7.9.0 Copyright 2010-2023 Mike Bostock",
+          "coveredBy": "d3"
+        },
+        {
+          "line": 877,
+          "comment": "// Based on https://github.com/mourner/quickselect",
+          "coveredBy": "quickselect"
+        },
+        {
+          "line": 878,
+          "comment": "// ISC license, Copyright 2018 Vladimir Agafonkin.",
+          "coveredBy": "quickselect"
+        },
+        {
+          "line": 6422,
+          "comment": "// Based on https://github.com/mbostock/shapefile/blob/v0.6.2/shp/polygon.js",
+          "coveredBy": "d3"
+        },
+        {
+          "line": 6453,
+          "comment": "// Based on https://github.com/topojson/topojson-client/blob/v3.0.0/src/stitch.js",
+          "coveredBy": "topojson-client"
+        }
+      ],
+      "noticesFile": "d3/7.9.0/THIRD-PARTY-NOTICES.txt",
+      "noticesSha256": "2b39f0e91db39539d9ab45c60f91212db70f5ad6ca05de8dccdb069758724dcb",
+      "noticesSize": 21456
+    },
+    {
+      "name": "topojson-client.min.js",
+      "path": "topojson-client/3.1.0/topojson-client.min.js",
+      "package": "topojson-client",
+      "version": "3.1.0",
+      "role": "page",
+      "source": [
+        "https://registry.npmjs.org/topojson-client/-/topojson-client-3.1.0.tgz#package/dist/topojson-client.min.js"
+      ],
+      "npmIntegrity": "sha512-605uxS6bcYxGXw9qi62XyrV6Q3xwbndjachmNxu8HWTtVPxZfEJN9fd/SZS1Q54Sn2y0TMyMxFj/cJINqGHrKw==",
+      "sha256": "25cd02ae486cc5063e0215a4e4cfb15de83700c87ac48bac4d57dc6aaf3ebb89",
+      "sha384": "Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67",
+      "sha512": "F6LRbyw1ZdEE2Lfw8JXPeqsPkl4gl3ZdjxfQ+TA9CwJuZTB+N5DANb0qQtENki+X3IMAVJnRsc3NTgBH3zcorA==",
+      "size": 7169,
+      "published": [
+        {
+          "service": "npm",
+          "source": "registry.npmjs.org dist.integrity of topojson-client-3.1.0.tgz (the file is taken from that tarball)",
+          "hash": "sha512-605uxS6bcYxGXw9qi62XyrV6Q3xwbndjachmNxu8HWTtVPxZfEJN9fd/SZS1Q54Sn2y0TMyMxFj/cJINqGHrKw==",
+          "match": true
+        },
+        {
+          "service": "jsdelivr",
+          "source": "data.jsdelivr.com topojson-client@3.1.0 /dist/topojson-client.min.js",
+          "hash": "sha256-Jc0CrkhsxQY+AhWk5M+xXeg3AMh6xIusTVfcaq8+u4k=",
+          "match": true
+        },
+        {
+          "service": "plan",
+          "source": "the plan's transcription (information only)",
+          "hash": "sha256-Jc0CrkhsxQY+AhWk5M+xXeg3AMh6xIusTVfcaq8+u4k=",
+          "match": true
+        },
+        {
+          "service": "plan",
+          "source": "the plan's transcription (information only)",
+          "hash": "sha384-Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67",
+          "match": true
+        },
+        {
+          "service": "plan",
+          "source": "the plan's transcription of the npm integrity (information only)",
+          "hash": "sha512-605uxS6bcYxGXw9qi62XyrV6Q3xwbndjachmNxu8HWTtVPxZfEJN9fd/SZS1Q54Sn2y0TMyMxFj/cJINqGHrKw==",
+          "match": true
+        }
+      ],
+      "signature": {
+        "status": "signed",
+        "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+        "keyExpires": "2025-01-29T00:00:00.000Z"
+      },
+      "publishedAt": "2019-11-06T03:44:54.022Z",
+      "ageDaysAtFetch": 2539,
+      "licence": "ISC",
+      "licenceFile": "topojson-client/3.1.0/LICENSE",
+      "licenceSha256": "4c4d15b635e04e691825a76db7d33f7f2033b55669a7430011694f31e6c65999",
+      "licenceSize": 734,
+      "fetchedAt": "2026-10-20",
+      "escapeRewrites": 0,
+      "localCopyMatches": true
+    },
+    {
+      "name": "archivo-latin-wdth-normal.woff2",
+      "path": "fonts/archivo/5.3.0/archivo-latin-wdth-normal.woff2",
+      "package": "@fontsource-variable/archivo",
+      "version": "5.3.0",
+      "role": "font",
+      "source": [
+        "https://registry.npmjs.org/@fontsource-variable/archivo/-/archivo-5.3.0.tgz#package/files/archivo-latin-wdth-normal.woff2"
+      ],
+      "npmIntegrity": "sha512-HogK8FJelrD1o7TlZlkIVtHgc20bO5PZRWE7mUeUTdMN055alznQV6/00J00IBeu8FQAH4s3zW9UJNvKExXf+g==",
+      "sha256": "e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e",
+      "sha384": "sK7ashXdZW3mDb/AnmaeAW2ca6Ig7x1yiYWcMVqZTrm8YaNjhveXUZmoaB0fWLCr",
+      "sha512": "yesMTOYGsNmYB4urtYkIR6ZfpIxEOpIUfgEBpLPBNsCRocO5mr/inQKPR/jbS+/cDqkmhXzP1Gz05tWH/wcRJw==",
+      "size": 90104,
+      "published": [
+        {
+          "service": "npm",
+          "source": "registry.npmjs.org dist.integrity of archivo-5.3.0.tgz (the file is taken from that tarball)",
+          "hash": "sha512-HogK8FJelrD1o7TlZlkIVtHgc20bO5PZRWE7mUeUTdMN055alznQV6/00J00IBeu8FQAH4s3zW9UJNvKExXf+g==",
+          "match": true
+        },
+        {
+          "service": "jsdelivr",
+          "source": "data.jsdelivr.com @fontsource-variable/archivo@5.3.0 /files/archivo-latin-wdth-normal.woff2",
+          "hash": "sha256-46KOreIakAxxVaJHdX9LKDTAe7fvB61++lXOuqwej14=",
+          "match": true
+        }
+      ],
+      "signature": {
+        "status": "signed",
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+        "keyExpires": null
+      },
+      "publishedAt": "2026-07-19T03:49:26.925Z",
+      "ageDaysAtFetch": 92,
+      "licence": "OFL-1.1",
+      "licenceFile": "fonts/archivo/5.3.0/OFL.txt",
+      "licenceSha256": "c3c8402eec0e31dc9a76851235b1c02a0bb821488b2db8e35bcc2ab60ca8fc2b",
+      "licenceSize": 4503,
+      "fetchedAt": "2026-10-20",
+      "fontFace": {
+        "family": "Archivo",
+        "style": "normal",
+        "weight": "400 800",
+        "stretch": "62% 125%",
+        "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+        "upstream": {
+          "family": "'Archivo Variable'",
+          "style": "normal",
+          "weight": "100 900",
+          "stretch": "62% 125%"
+        }
+      },
+      "copyright": "Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)"
+    },
+    {
+      "name": "newsreader-latin-400-normal.woff2",
+      "path": "fonts/newsreader/5.2.8/newsreader-latin-400-normal.woff2",
+      "package": "@fontsource/newsreader",
+      "version": "5.2.8",
+      "role": "font",
+      "source": [
+        "https://registry.npmjs.org/@fontsource/newsreader/-/newsreader-5.2.8.tgz#package/files/newsreader-latin-400-normal.woff2"
+      ],
+      "npmIntegrity": "sha512-ypQcHa0kpmO+U4NRf8L4g1ST9EeUsW7UU+Mgw+bFa/RwEInLJXRVZtEatohc+0nd3SClBgSM1FxlP298UjOABA==",
+      "sha256": "e66067814f1c672d33a457e4f4d102c818b481420e2234cf685ebdbf2f443904",
+      "sha384": "CUqile5Mkm1gQV31NNa6Z4A4vpTC4RWO1xMpTCmQ4oL6kUfRkamXTIM1sr6HccZB",
+      "sha512": "iZbRTR1T7BKFBB4I3eX43X6XWNWQHn3agXbWBCOWtNzWblAmt2dGLUxcVvAxoIMTR/eZYdmbzVV5uDRbPNnuCw==",
+      "size": 22480,
+      "published": [
+        {
+          "service": "npm",
+          "source": "registry.npmjs.org dist.integrity of newsreader-5.2.8.tgz (the file is taken from that tarball)",
+          "hash": "sha512-ypQcHa0kpmO+U4NRf8L4g1ST9EeUsW7UU+Mgw+bFa/RwEInLJXRVZtEatohc+0nd3SClBgSM1FxlP298UjOABA==",
+          "match": true
+        },
+        {
+          "service": "jsdelivr",
+          "source": "data.jsdelivr.com @fontsource/newsreader@5.2.8 /files/newsreader-latin-400-normal.woff2",
+          "hash": "sha256-5mBngU8cZy0zpFfk9NECyBi0gUIOIjTPaF69vy9EOQQ=",
+          "match": true
+        }
+      ],
+      "signature": {
+        "status": "signed",
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+        "keyExpires": null
+      },
+      "publishedAt": "2025-06-01T01:39:28.978Z",
+      "ageDaysAtFetch": 506,
+      "licence": "OFL-1.1",
+      "licenceFile": "fonts/newsreader/5.2.8/OFL.txt",
+      "licenceSha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
+      "licenceSize": 4314,
+      "fetchedAt": "2026-10-20",
+      "fontFace": {
+        "family": "Newsreader",
+        "style": "normal",
+        "weight": "400",
+        "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+        "upstream": {
+          "family": "'Newsreader'",
+          "style": "normal",
+          "weight": "400",
+          "stretch": null
+        }
+      },
+      "copyright": "Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)"
+    },
+    {
+      "name": "newsreader-latin-600-normal.woff2",
+      "path": "fonts/newsreader/5.2.8/newsreader-latin-600-normal.woff2",
+      "package": "@fontsource/newsreader",
+      "version": "5.2.8",
+      "role": "font",
+      "source": [
+        "https://registry.npmjs.org/@fontsource/newsreader/-/newsreader-5.2.8.tgz#package/files/newsreader-latin-600-normal.woff2"
+      ],
+      "npmIntegrity": "sha512-ypQcHa0kpmO+U4NRf8L4g1ST9EeUsW7UU+Mgw+bFa/RwEInLJXRVZtEatohc+0nd3SClBgSM1FxlP298UjOABA==",
+      "sha256": "05c91a26d19a61eafe7ce8e0b77eff3fd279ce994dc89f432f4cd06784935e84",
+      "sha384": "Ei2xI3lQlC8AzIqyEa92xo73K8zgBWvBZNSM/XnoHSo+Teq9d65RITFF1WgfE+M0",
+      "sha512": "SQ/z0F6a++/B2vn23XheV2DCI8vu4hWAChWEmJbH6Lh+HN3+nSgxr6qJQnOb9z8JB9pnSGlGSPuzmCBw5tnjAQ==",
+      "size": 23876,
+      "published": [
+        {
+          "service": "npm",
+          "source": "registry.npmjs.org dist.integrity of newsreader-5.2.8.tgz (the file is taken from that tarball)",
+          "hash": "sha512-ypQcHa0kpmO+U4NRf8L4g1ST9EeUsW7UU+Mgw+bFa/RwEInLJXRVZtEatohc+0nd3SClBgSM1FxlP298UjOABA==",
+          "match": true
+        },
+        {
+          "service": "jsdelivr",
+          "source": "data.jsdelivr.com @fontsource/newsreader@5.2.8 /files/newsreader-latin-600-normal.woff2",
+          "hash": "sha256-BckaJtGaYer+fOjgt37/P9J5zplNyJ9DL0zQZ4STXoQ=",
+          "match": true
+        }
+      ],
+      "signature": {
+        "status": "signed",
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+        "keyExpires": null
+      },
+      "publishedAt": "2025-06-01T01:39:28.978Z",
+      "ageDaysAtFetch": 506,
+      "licence": "OFL-1.1",
+      "licenceFile": "fonts/newsreader/5.2.8/OFL.txt",
+      "licenceSha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
+      "licenceSize": 4314,
+      "fetchedAt": "2026-10-20",
+      "fontFace": {
+        "family": "Newsreader",
+        "style": "normal",
+        "weight": "600",
+        "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+        "upstream": {
+          "family": "'Newsreader'",
+          "style": "normal",
+          "weight": "600",
+          "stretch": null
+        }
+      },
+      "copyright": "Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)"
+    },
+    {
+      "name": "newsreader-latin-700-normal.woff2",
+      "path": "fonts/newsreader/5.2.8/newsreader-latin-700-normal.woff2",
+      "package": "@fontsource/newsreader",
+      "version": "5.2.8",
+      "role": "font",
+      "source": [
+        "https://registry.npmjs.org/@fontsource/newsreader/-/newsreader-5.2.8.tgz#package/files/newsreader-latin-700-normal.woff2"
+      ],
+      "npmIntegrity": "sha512-ypQcHa0kpmO+U4NRf8L4g1ST9EeUsW7UU+Mgw+bFa/RwEInLJXRVZtEatohc+0nd3SClBgSM1FxlP298UjOABA==",
+      "sha256": "8b5c3b65cbda1d79ed371d23df3ef1fe194e590558965cf9942042441480ec61",
+      "sha384": "cAcYFP5cZam350Rk6J0rBueWkR70nMHSFSJfz1JwmSH+dguKWPdh8m2TDdCulDRm",
+      "sha512": "+kYeqWt2nvvq2F6mTJIJI55L/SH2K9wnbwlXolG9yywihvtVL6PrPe8l3adlMTLhd7kQiDXQY1CaC4uV67G5+A==",
+      "size": 23796,
+      "published": [
+        {
+          "service": "npm",
+          "source": "registry.npmjs.org dist.integrity of newsreader-5.2.8.tgz (the file is taken from that tarball)",
+          "hash": "sha512-ypQcHa0kpmO+U4NRf8L4g1ST9EeUsW7UU+Mgw+bFa/RwEInLJXRVZtEatohc+0nd3SClBgSM1FxlP298UjOABA==",
+          "match": true
+        },
+        {
+          "service": "jsdelivr",
+          "source": "data.jsdelivr.com @fontsource/newsreader@5.2.8 /files/newsreader-latin-700-normal.woff2",
+          "hash": "sha256-i1w7ZcvaHXntNx0j3z7x/hlOWQVYllz5lCBCRBSA7GE=",
+          "match": true
+        }
+      ],
+      "signature": {
+        "status": "signed",
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+        "keyExpires": null
+      },
+      "publishedAt": "2025-06-01T01:39:28.978Z",
+      "ageDaysAtFetch": 506,
+      "licence": "OFL-1.1",
+      "licenceFile": "fonts/newsreader/5.2.8/OFL.txt",
+      "licenceSha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
+      "licenceSize": 4314,
+      "fetchedAt": "2026-10-20",
+      "fontFace": {
+        "family": "Newsreader",
+        "style": "normal",
+        "weight": "700",
+        "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+        "upstream": {
+          "family": "'Newsreader'",
+          "style": "normal",
+          "weight": "700",
+          "stretch": null
+        }
+      },
+      "copyright": "Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)"
+    },
+    {
+      "name": "newsreader-latin-400-italic.woff2",
+      "path": "fonts/newsreader/5.2.8/newsreader-latin-400-italic.woff2",
+      "package": "@fontsource/newsreader",
+      "version": "5.2.8",
+      "role": "font",
+      "source": [
+        "https://registry.npmjs.org/@fontsource/newsreader/-/newsreader-5.2.8.tgz#package/files/newsreader-latin-400-italic.woff2"
+      ],
+      "npmIntegrity": "sha512-ypQcHa0kpmO+U4NRf8L4g1ST9EeUsW7UU+Mgw+bFa/RwEInLJXRVZtEatohc+0nd3SClBgSM1FxlP298UjOABA==",
+      "sha256": "fa9b900403949d9a723106752a5c8ad2797012a0c9057427b1da2db72d552148",
+      "sha384": "1txrZNw4gKIj1pLR6eN+gl6deXWwyoeMzqUpqp+qUlVTntGZq32NogkG/LOSbmmF",
+      "sha512": "r7ckAF0WBTqibLhP2lfLmvuV6+gWRxgthxupRkiv17PfutnvODp1eidUZDkw5U5qphx80QA6DMvX9Q6DVGC/cQ==",
+      "size": 24340,
+      "published": [
+        {
+          "service": "npm",
+          "source": "registry.npmjs.org dist.integrity of newsreader-5.2.8.tgz (the file is taken from that tarball)",
+          "hash": "sha512-ypQcHa0kpmO+U4NRf8L4g1ST9EeUsW7UU+Mgw+bFa/RwEInLJXRVZtEatohc+0nd3SClBgSM1FxlP298UjOABA==",
+          "match": true
+        },
+        {
+          "service": "jsdelivr",
+          "source": "data.jsdelivr.com @fontsource/newsreader@5.2.8 /files/newsreader-latin-400-italic.woff2",
+          "hash": "sha256-+puQBAOUnZpyMQZ1KlyK0nlwEqDJBXQnsdotty1VIUg=",
+          "match": true
+        }
+      ],
+      "signature": {
+        "status": "signed",
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+        "keyExpires": null
+      },
+      "publishedAt": "2025-06-01T01:39:28.978Z",
+      "ageDaysAtFetch": 506,
+      "licence": "OFL-1.1",
+      "licenceFile": "fonts/newsreader/5.2.8/OFL.txt",
+      "licenceSha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
+      "licenceSize": 4314,
+      "fetchedAt": "2026-10-20",
+      "fontFace": {
+        "family": "Newsreader",
+        "style": "italic",
+        "weight": "400",
+        "unicodeRange": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+        "upstream": {
+          "family": "'Newsreader'",
+          "style": "italic",
+          "weight": "400",
+          "stretch": null
+        }
+      },
+      "copyright": "Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)"
+    },
+    {
+      "name": "axe.min.js",
+      "path": null,
+      "installedAt": "node_modules/axe-core/axe.min.js",
+      "package": "axe-core",
+      "version": "4.13.0",
+      "role": "tool",
+      "source": [
+        "https://registry.npmjs.org/axe-core/-/axe-core-4.13.0.tgz#package/axe.min.js"
+      ],
+      "npmIntegrity": "sha512-UzGt8zg7Ny8djbYMhxl2zuEevVa7r2gJjYY5Lwr1xM7+XU2nd6CkIWFTVcCIbAP63vSz71NaVyyuSk9lHKcy0A==",
+      "sha256": "c24f097bd2f451d4f933e8bc7d8d539f8672a2ebcb5cc9f9f3eec8ca9470a0c1",
+      "sha384": "jzJDdyy7z7+/I7TeoAg0Gc8k9hD8b1xRN0W18hMptWJ0cdoiebywhPpCyP9eBOgn",
+      "sha512": "PNyzWUPjC/0f6drOx9VIObWARaGnTKgc1SUfbubAR5rMsS8DlwIcwYVFjidHDejFTPgGzNoYSSF2zhlsmxHObQ==",
+      "size": 580491,
+      "published": [
+        {
+          "service": "npm",
+          "source": "registry.npmjs.org dist.integrity of axe-core-4.13.0.tgz (the file is taken from that tarball)",
+          "hash": "sha512-UzGt8zg7Ny8djbYMhxl2zuEevVa7r2gJjYY5Lwr1xM7+XU2nd6CkIWFTVcCIbAP63vSz71NaVyyuSk9lHKcy0A==",
+          "match": true
+        },
+        {
+          "service": "jsdelivr",
+          "source": "data.jsdelivr.com axe-core@4.13.0 /axe.min.js",
+          "hash": "sha256-wk8Je9L0UdT5M+i8fY1Tn4ZyouvLXMn58+7IypRwoME=",
+          "match": true
+        }
+      ],
+      "signature": {
+        "status": "signed",
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+        "keyExpires": null
+      },
+      "publishedAt": "2026-08-05T16:53:07.262Z",
+      "ageDaysAtFetch": 75,
+      "licence": "MPL-2.0",
+      "licenceFile": null,
+      "licenceInstalledAt": "node_modules/axe-core/LICENSE",
+      "licenceSha256": "af175b9d96ee93c21a036152e1b905b0b95304d4ae8c2c921c7609100ba8df7e",
+      "licenceSize": 15921,
+      "fetchedAt": "2026-10-20"
+    }
+  ]
+}

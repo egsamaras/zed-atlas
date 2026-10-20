@@ -28,6 +28,11 @@
 // changed lines, after U8-1 to U8-3; the fog leak scan (U6-9) also counts each order's reported figure as true-only. Package 10 (SPEC §5.10): the exercise checks (U10-x) after U9-1 and U9-2, each in a browser context of its own; --exercise-only runs just these.
 // Package 11 (SPEC §5.11, §7.6): pathogen mode's checks (U11-1 … U11-11) after the exercise checks, each in a browser context
 // of its own; --pathogen-only runs just these. They run only the in-sample presets (COVID-19-like, 2009 H1N1-like).
+// Package 12 (plan §8): request interception on every page of every run (U12-2: a page of the fragment may reach only the
+// two pinned CDN scripts and Google Fonts, the offline file nothing; the run's last check counts what was refused), and
+// the package-12 checks after the package-11 checks: U12-2 per output, U12-3's static parts (the offline file booted from
+// file:// with the network aborted, its notices, its damaged-file notice) and U12-1's three English-identity runs;
+// --p12-only runs just these. The offline file is the zed-atlas-offline.html beside --url.
 //
 //   node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH]
 //
@@ -46,6 +51,13 @@ import { mkdir, mkdtemp, copyFile, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+// Package 12: U12-1's runs are child processes; U12-3's damaged copies are written to a temporary folder. The allow-list of
+// each output is build.mjs's (netVerdict), the same rule tools/en-identity.mjs's sessions apply; a U12-1 run reports its own
+// interception count on one line (parseNetLine).
+import { writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { NET_ALLOW, isOfflineDoc, netVerdict } from '../build.mjs';
+import { parseNetLine } from './en-identity.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -69,9 +81,9 @@ function parseArgs(argv) {
     } else if (a === '--compare') {
       o.compare = true;
       if (argv[k + 1] != null && !argv[k + 1].startsWith('--')) o.compareWith = argv[++k];
-    } else if (a === '--fog-only') o.fogOnly = true; else if (a === '--exercise-only') o.exOnly = true; else if (a === '--pathogen-only') o.pgOnly = true;
+    } else if (a === '--fog-only') o.fogOnly = true; else if (a === '--exercise-only') o.exOnly = true; else if (a === '--pathogen-only') o.pgOnly = true; else if (a === '--p12-only') o.p12Only = true;
     else if (a === '-h' || a === '--help') {
-      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful] [--fog-only] [--exercise-only] [--pathogen-only]\n' +
+      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful] [--fog-only] [--exercise-only] [--pathogen-only] [--p12-only]\n' +
         '       node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH] [--headful]');
       process.exit(0);
     } else { console.error('unknown argument: ' + a); process.exit(2); }
@@ -91,6 +103,52 @@ function check(name, ok, detail) {
 }
 async function attempt(name, fn) {
   try { await fn(); } catch (e) { check(name, false, 'threw: ' + (e && e.message ? e.message.split('\n')[0] : e)); }
+}
+
+// ---------------------------------------------------------------- package 12: request interception on every page (U12-2)
+// Every page of every run (each one a browser or a browser context opens) intercepts its requests (the one-page graft,
+// plan §8): file:, data:, blob: and about: go through; a page of the fragment may reach only the two pinned CDN scripts and
+// Google Fonts (fonts.googleapis.com/css2 and fonts.gstatic.com); the offline file (a document named
+// zed-atlas-offline*.html) may reach nothing. Anything else is aborted and counted, and the run's last check fails on it.
+// The rule is build.mjs's netVerdict. With an http(s) --url, a page of the fragment may also reach that page's own origin
+// (its own document first; counted apart), and the offline file served there only a reload of its own document (review
+// round 1: before, the document itself was aborted). U12-1's runs, child processes with browsers of their own, apply the
+// same rule and report their counts, which are added here. A check's own deliberate block (openPage's `block`) is aborted
+// and not counted.
+const NET = { pages: 0, requests: 0, external: 0, own: 0, refused: [] };
+const NET_ORIGIN = /^https?:\/\//i.test(opt.url) ? new URL(opt.url).origin : null;
+async function netGuard(page) {
+  NET.pages++;
+  await page.setRequestInterception(true);
+  page.on('request', (r) => {
+    const u = r.url();
+    NET.requests++;
+    if (/^(?:file|data|blob|about):/i.test(u)) { r.continue().catch(() => {}); return; }
+    if (page._block && u.includes(page._block)) { r.abort().catch(() => {}); return; }
+    let doc = page.url();
+    try { const fr = r.frame(); if (fr && fr.url()) doc = fr.url(); } catch (e) { /* a detached frame: the page's own URL */ }
+    let nav = false;
+    try { nav = r.isNavigationRequest(); } catch (e) { nav = false; }
+    const v = netVerdict(u, { doc: [doc, page.url()], origin: NET_ORIGIN, navigation: nav });
+    if (v === 'allowed' || v === 'own-origin' || v === 'local') {
+      if (v === 'allowed') NET.external++; else if (v === 'own-origin') NET.own++;
+      r.continue().catch(() => {});
+      return;
+    }
+    NET.refused.push(`${page._label || 'a page'}${isOfflineDoc(doc) || isOfflineDoc(page.url()) ? ' (the offline file)' : ''}: ${u.slice(0, 120)}`);
+    r.abort().catch(() => {});
+  });
+}
+function guardBrowser(browser) {
+  const wrap = (o) => { const np = o.newPage.bind(o); o.newPage = async (...a) => { const p = await np(...a); await netGuard(p); return p; }; return o; };
+  wrap(browser);
+  const cc = browser.createBrowserContext.bind(browser);
+  browser.createBrowserContext = async (...a) => wrap(await cc(...a));
+  return browser;
+}
+function netSummary() {
+  check('[p12-net] U12-2: request interception on every page of this run: the fragment reached only the two pinned CDN scripts and Google Fonts, the offline file nothing',
+    NET.refused.length === 0 && NET.pages > 0, `${NET.pages} pages, ${NET.requests} requests, ${NET.external} to the CDNs and Google Fonts${NET.own ? `, ${NET.own} to the page's own origin (${NET_ORIGIN})` : ''}${NET.refused.length ? `; ${NET.refused.length} refused: ${NET.refused.slice(0, 3).join(' | ')}` : ''}`);
 }
 
 // ---------------------------------------------------------------- pages
@@ -115,10 +173,7 @@ async function openPage(browser, label, { view = VIEW.desktop, dark = false, red
   if (instrument) await page.evaluateOnNewDocument(instrumentRaf);
   // Package 6: the viewer's fog-of-war choice before the page's first script (fog checks only, in their own context).
   if (fog != null) await page.evaluateOnNewDocument((v) => { try { localStorage.setItem('zed.fog', v); } catch (e) { /* ignore */ } }, fog ? '1' : '0');
-  if (block) {
-    await page.setRequestInterception(true);
-    page.on('request', (r) => (r.url().includes(block) ? r.abort() : r.continue()));
-  }
+  if (block) page._block = block;   // package 12: aborted by netGuard (every page intercepts its requests), not counted
   const log = { errors: [], failed: [] };
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(`console.error: ${m.text()}`); });
   page.on('pageerror', (e) => log.errors.push(`pageerror: ${e.message}`));
@@ -3192,6 +3247,7 @@ async function futuresMain() {
     headless: opt.headless,
     args: ['--no-first-run', '--no-default-browser-check', '--hide-scrollbars'],
   });
+  guardBrowser(browser);
   const pairs = [], problems = [];
   try {
     for (let k = 0; k < N; k++) {
@@ -3232,6 +3288,7 @@ async function futuresMain() {
   console.log(`  goal:  first click ≤ 3,000 ms (median ${Math.round(median(c1))}) ${met(median(c1) <= 3000)}, second batch ≤ 2,000 ms (median ${Math.round(median(c2))}) ${met(median(c2) <= 2000)}, ratios ≤ 0.70 ${met(r1 <= 0.7 && r2 <= 0.7)}`);
   console.log(`results: ${pairs.filter((p) => p.identical).length} of ${pairs.length} pairs identical${opt.compare ? ' (checked: --compare)' : ' (not checked without --compare)'}`);
   console.log(`load average at end ${load()}`);
+  if (NET.refused.length) problems.push(`requests outside the allow-list (U12-2): ${NET.refused.slice(0, 3).join(' | ')}`);
   if (problems.length) console.log(`\nFAILED: ${problems.join('; ')}`);
   process.exit(problems.length ? 1 : 0);
 }
@@ -3244,8 +3301,9 @@ async function main() {
     headless: opt.headless,
     args: ['--no-first-run', '--no-default-browser-check', '--hide-scrollbars'],
   });
+  guardBrowser(browser);
   try {
-    if (opt.fogOnly) { await fogMain(browser); return; } else if (opt.exOnly) { await p10Main(browser); return; } else if (opt.pgOnly) { await p11Main(browser); return; }
+    if (opt.fogOnly) { await fogMain(browser); return; } else if (opt.exOnly) { await p10Main(browser); return; } else if (opt.pgOnly) { await p11Main(browser); return; } else if (opt.p12Only) { await p12Main(browser); return; }
     // Desktop light: demo, fonts, overflow, screenshots, interactions, end card.
     const desk = await openPage(browser, 'desktop', { view: VIEW.desktop });
     await demoChecks(desk);
@@ -3746,14 +3804,16 @@ async function main() {
     await p9Main(browser);
     await p10Main(browser);
     await p11Main(browser);
+    await p12Main(browser);
 
     // Package 6: fog of war (U6-1 … U6-10), last and in a browser context of its own.
     await fogMain(browser);
   } finally {
+    netSummary();
     await browser.close();
     const fails = results.filter((x) => !x.ok);
-    if (opt.fogOnly || opt.exOnly || opt.pgOnly) console.log(`\n${results.length - fails.length}/${results.length} checks passed${fails.length ? '; FAILED: ' + fails.map((f) => f.name).join('; ') : ''}`);
-    if (opt.fogOnly || opt.exOnly || opt.pgOnly) process.exit(fails.length ? 1 : 0);
+    if (opt.fogOnly || opt.exOnly || opt.pgOnly || opt.p12Only) console.log(`\n${results.length - fails.length}/${results.length} checks passed${fails.length ? '; FAILED: ' + fails.map((f) => f.name).join('; ') : ''}`);
+    if (opt.fogOnly || opt.exOnly || opt.pgOnly || opt.p12Only) process.exit(fails.length ? 1 : 0);
   }
 
   const fails = results.filter((x) => !x.ok);
@@ -8031,6 +8091,222 @@ async function p11Main(browser) {
   await each('[p11-codes] U11-9 P codes', p11CodeChecks);
   await each('[p11-ex] U11-10 a COVID-19-like exercise', p11ExerciseChecks);
   await each('[p11-layout] U11-11 layout', p11LayoutChecks);
+}
+
+// ---------------------------------------------------------------- package 12 (plan §8: U12-1, U12-2, U12-3's static parts)
+// Builder V's parts, after the package-11 checks and before the fog checks (or alone with --p12-only), each in a browser
+// context of its own: the network of each output (U12-2; request interception itself runs on every page of every run,
+// netGuard above), the offline file's boot from file:// with every network request aborted, its static notices and its
+// damaged-file notice (U12-3's static parts), and U12-1's three English-identity runs (tools/en-identity.mjs's compare
+// mode, run as a child process with its own browser while this one waits). The offline file is the one beside --url
+// (zed-atlas-offline.html next to preview.html). Only the COVID-19-like preset is loaded here (K4); no screenshot is taken.
+const P12_OFFLINE = 'zed-atlas-offline.html';
+function p12Files() {
+  if (!/^file:/i.test(opt.url)) return null;
+  const preview = fileURLToPath(opt.url.replace(/[?#].*$/, ''));
+  return { preview, offline: path.join(path.dirname(preview), P12_OFFLINE) };
+}
+// A page of the run's own (request interception from netGuard), with a CSP-violation log installed before any script, its
+// http(s) requests recorded, and, unless `js` is false or `boot` is false, the page booted.
+async function p12Open(ctx, label, url, { js = true, boot = true, view = VIEW.desktop } = {}) {
+  const page = await ctx.newPage();
+  const log = { errors: [], failed: [], http: [], console: [] };
+  page.on('console', (m) => { log.console.push(m.text()); if (m.type() === 'error') log.errors.push(`console.error: ${m.text().slice(0, 160)}`); });
+  page.on('pageerror', (e) => log.errors.push(`pageerror: ${e.message.slice(0, 160)}`));
+  page.on('request', (r) => { if (/^https?:/i.test(r.url())) log.http.push(r.url()); });
+  page.on('requestfailed', (r) => log.failed.push(r.url().slice(0, 120)));
+  await page.evaluateOnNewDocument(() => {
+    window.__p12csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__p12csp.push(`${e.violatedDirective} ${e.blockedURI || ''}`.trim()));
+  });
+  if (!js) await page.setJavaScriptEnabled(false);
+  await page.setViewport(view);
+  page._label = label;
+  page._log = log;
+  await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+  if (js && boot) await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+  return page;
+}
+const p12Csp = (page) => page.evaluate(() => (window.__p12csp || []).slice()).then((v) => v.concat(page._log.console.filter((t) => /Content Security Policy/i.test(t))));
+const p12Refused = (from) => NET.refused.slice(from);
+
+// U12-2 for the fragment: at top level and framed in a local sandboxed wrapper, the only external requests are the two
+// pinned CDN scripts and Google Fonts.
+async function p12FragmentNet(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-net] U12-2: the fragment\'s requests (needs a file: --url)', false, opt.url); return; }
+  const url = pathToFileURL(f.preview).href;
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-p12-net-'));
+  try {
+    const wrap = path.join(dir, 'framed.html');
+    await writeFile(wrap, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>framed</title></head><body style="margin:0"><iframe id="f" sandbox="allow-scripts" src="${url}" style="width:1400px;height:900px;border:0"></iframe></body></html>`);
+    for (const [label, how] of [['at top level (preview.html)', 'top'], ['framed in a local <iframe sandbox="allow-scripts"> wrapper', 'framed']]) {
+      const from = NET.refused.length;
+      const page = await p12Open(ctx, `p12-net-${how}`, how === 'top' ? url : pathToFileURL(wrap).href, { boot: how === 'top' });
+      let booted = true;
+      if (how === 'framed') {
+        const fr = await (await page.$('#f')).contentFrame();
+        booted = await fr.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim && document.querySelectorAll('path.country').length === 176, { timeout: 30000 }).then(() => true, () => false);
+      }
+      await sleep(1500);   // the fonts' files
+      const http = [...new Set(page._log.http.map((u) => u.replace(/\?.*$/, '?…')))];
+      const outside = page._log.http.filter((u) => !NET_ALLOW.fragment.some((a) => (typeof a === 'string' ? u === a : a.test(u))));
+      const cdn = NET_ALLOW.fragment.filter((a) => typeof a === 'string').every((a) => page._log.http.includes(a));
+      const css2 = page._log.http.some((u) => /^https:\/\/fonts\.googleapis\.com\/css2\?/.test(u));
+      const refused = p12Refused(from);
+      check(`[p12-net] U12-2: the fragment ${label} requests only the two pinned CDN scripts and Google Fonts (fonts.googleapis.com/css2, fonts.gstatic.com)`,
+        booted && cdn && css2 && outside.length === 0 && refused.length === 0 && page._log.errors.length === 0,
+        `${http.length} external URLs: ${http.map((u) => u.replace(/^https:\/\//, '')).slice(0, 8).join(', ')}${outside.length ? '; OUTSIDE: ' + outside.slice(0, 3).join(', ') : ''}${refused.length ? '; refused: ' + refused.slice(0, 3).join(', ') : ''}${page._log.errors.length ? '; errors: ' + page._log.errors.slice(0, 2).join(' | ') : ''}`);
+      await page.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+// U12-3 (static parts) and U12-2 for the offline file: it boots from file:// with every network request aborted, and makes
+// no request through a COVID-19-like run, help, the Table and the guide (opened and closed, never read).
+async function p12OfflineBoot(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-offline] U12-3: the offline file (needs a file: --url)', false, opt.url); return; }
+  const from = NET.refused.length;
+  const page = await p12Open(ctx, 'p12-offline', pathToFileURL(f.offline).href);
+  const st = await page.evaluate(() => {
+    const disp = (id) => { const el = document.getElementById(id); return el ? getComputedStyle(el).display : 'absent'; };
+    return { paths: document.querySelectorAll('path.country').length, ex: typeof window.ZExercise, terms: typeof window.ZTerms,
+      zboot: window.ZBOOT ? `${window.ZBOOT.out} ${window.ZBOOT.ver} ${window.ZBOOT.prefix}` : 'none', cls: document.documentElement.className,
+      legacy: disp('z-legacy'), damaged: disp('z-damaged'), noscript: disp('z-noscript'), src: document.querySelectorAll('[src], [srcset]').length,
+      csp: !!document.querySelector('meta[http-equiv="Content-Security-Policy"]') };
+  });
+  const csp1 = await p12Csp(page);
+  check('[p12-offline] U12-3: the offline file boots from file:// with every network request aborted: 176 country paths, ZExercise, ZTerms and ZBOOT (offline, 12, zed-offline-12.), its CSP meta; no request, no console or page error, no CSP violation; the static notices hidden; no element with src or srcset',
+    st.paths === 176 && st.ex === 'object' && st.terms === 'object' && st.zboot === 'offline 12 zed-offline-12.' && st.csp && st.legacy === 'none' && st.damaged === 'none' &&
+      st.noscript === 'absent' && st.src === 0 && page._log.http.length === 0 && p12Refused(from).length === 0 && page._log.errors.length === 0 && csp1.length === 0,
+    `${JSON.stringify(st)}; ${page._log.http.length} requests; CSP violations ${csp1.length}${csp1.length ? ': ' + csp1.slice(0, 2).join(' | ') : ''}${page._log.errors.length ? '; errors: ' + page._log.errors.slice(0, 2).join(' | ') : ''}`);
+  const steps = [];
+  try {
+    await p11Load(page, await p11Code(page, 'covid', '156', 1));
+    steps.push('COVID-19-like code');
+    await page.evaluate(() => window.ZedDebug.runTo(60));
+    steps.push('day 60');
+    for (const [btn, panel] of [['#btn-help', 'help'], ['#btn-guide', 'guide']]) {
+      await page.click(btn);
+      await waitFor(page, (id) => !document.getElementById(id).hidden, panel);
+      await page.keyboard.press('Escape');
+      await waitFor(page, (id) => document.getElementById(id).hidden, panel);
+      steps.push(panel);
+    }
+    await page.click('#btn-table');
+    await sleep(300);
+    await page.click('#btn-table');
+    steps.push('Table');
+    await loadCode(page, 'Z2-GBR-6-I02130A2045102');
+    await page.evaluate(() => window.ZedDebug.runTo(30));
+    steps.push('a zombie code, day 30');
+  } catch (e) {
+    steps.push('threw: ' + (e && e.message ? e.message.split('\n')[0] : e));
+  }
+  await sleep(500);
+  const csp2 = await p12Csp(page);
+  check('[p12-net] U12-2: the offline file attempts no network request (every non-file:, data:, blob: request is aborted and counted) through a COVID-19-like run, help, the guide, the Table and a zombie run',
+    steps.length === 6 && page._log.http.length === 0 && p12Refused(from).length === 0 && csp2.length === 0 && page._log.errors.length === 0,
+    `${steps.join(', ')}; ${page._log.http.length} requests${page._log.http.length ? ': ' + page._log.http.slice(0, 3).join(', ') : ''}; CSP violations ${csp2.length}${page._log.errors.length ? '; errors: ' + page._log.errors.slice(0, 2).join(' | ') : ''}`);
+  await page.close();
+}
+
+// U12-3 (static parts): JavaScript off shows the <noscript> notice and not #z-damaged; #z-damaged shows, with no script
+// of the page needed, for a truncated copy and for copies with one altered script byte (in ZBOOT, which the CSP then
+// blocks, so the CSS rule shows it; in the app, which the CSP blocks, so ZBOOT flags it at load), and not for the file.
+async function p12OfflineNotices(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-offline] U12-3: the offline file\'s notices (needs a file: --url)', false, opt.url); return; }
+  const off = pathToFileURL(f.offline).href;
+  const ns = await p12Open(ctx, 'p12-noscript', off, { js: false });
+  const n = await ns.evaluate(() => {
+    const vis = (id) => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0; };
+    return { noscript: vis('z-noscript'), damaged: vis('z-damaged'), legacy: vis('z-legacy'), text: (document.getElementById('z-noscript') || {}).textContent || '' };
+  });
+  check('[p12-offline] U12-3: with JavaScript off, the <noscript> notice shows and #z-damaged (and #z-legacy) does not',
+    n.noscript && !n.damaged && !n.legacy && /^Zed Atlas needs JavaScript\./.test(n.text), JSON.stringify({ ...n, text: n.text.slice(0, 40) }));
+  await ns.close();
+  const html = await readFile(f.offline, 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const zb = scripts[0], app = scripts[scripts.length - 1];
+  const flipAt = (at) => { const c = html[at]; return html.slice(0, at) + (c === 'e' ? 'f' : 'e') + html.slice(at + 1); };
+  const zbAt = zb.index + '<script>'.length + zb[1].indexOf('documentElement') + 3;
+  let appAt = app.index + '<script>'.length + Math.floor(app[1].length / 2);
+  while (!/[A-Za-z]/.test(html[appAt])) appAt++;
+  const copies = { real: html, truncated: html.slice(0, app.index + '<script>'.length + Math.floor(app[1].length / 2)), 'altered-zboot': flipAt(zbAt), 'altered-app': flipAt(appAt) };
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-p12-dmg-'));
+  const got = {};
+  try {
+    for (const [k, text] of Object.entries(copies)) {
+      const file = path.join(dir, k === 'real' ? P12_OFFLINE : `zed-atlas-offline-${k}.html`);
+      await writeFile(file, text);
+      const p = await p12Open(ctx, `p12-damaged-${k}`, pathToFileURL(file).href, { boot: false });
+      await sleep(400);
+      const s = await p.evaluate(() => ({ shown: getComputedStyle(document.getElementById('z-damaged')).display !== 'none' && document.getElementById('z-damaged').getClientRects().length > 0,
+        cls: document.documentElement.className, app: !!window.ZedDebug }));
+      got[k] = { ...s, csp: (await p12Csp(p)).length, http: p._log.http.length };
+      await p.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  const ok = !got.real.shown && got.real.app && got.real.csp === 0 && got.truncated.shown && !got.truncated.app && got['altered-zboot'].shown && got['altered-zboot'].csp > 0 &&
+    !/zboot/.test(got['altered-zboot'].cls) && got['altered-app'].shown && !got['altered-app'].app && got['altered-app'].csp > 0 && Object.values(got).every((g) => g.http === 0);
+  check('[p12-offline] U12-3: #z-damaged shows for a truncated copy and for a copy with one altered script byte (in ZBOOT: no script of it runs, the CSS rule shows it; in the app: the CSP blocks it, ZBOOT flags it at load), and not for the real file; none of them makes a request',
+    ok, Object.entries(got).map(([k, g]) => `${k}: ${g.shown ? 'shown' : 'hidden'} (class "${g.cls}", app ${g.app ? 'ran' : 'did not run'}, ${g.csp} CSP violation${g.csp === 1 ? '' : 's'}, ${g.http} requests)`).join('; '));
+}
+
+// U12-1: the three English-identity runs against G0's baseline (test/fixtures/en-identity.json), each by
+// tools/en-identity.mjs --compare in a child process (about 7 minutes each). The child intercepts every request of its own
+// browser by the same rule (U12-2) and prints its count (parseNetLine): the check fails without that line or on any refused
+// request, and the counts join this run's (netSummary).
+async function p12Identity(run, file, label) {
+  const t0 = Date.now();
+  const r = await new Promise((resolve) => {
+    const ch = spawn(process.execPath, [path.join(ROOT, 'tools', 'en-identity.mjs'), '--compare', run, '--page', file], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    ch.stdout.on('data', (d) => { out += d; });
+    ch.stderr.on('data', (d) => { out += d; });
+    const timer = setTimeout(() => ch.kill('SIGTERM'), 45 * 60000);
+    ch.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, out: String(e) }); });
+    ch.on('close', (code) => { clearTimeout(timer); resolve({ code, out }); });
+  });
+  const sum = (r.out.match(/en-identity run \([abc]\): \d+ differences? outside the allow-list, \d+ allowed/) || [])[0];
+  const diffs = r.out.split('\n').filter((l) => l.startsWith('DIFF ')).slice(0, 3).map((l) => l.slice(0, 160));
+  const net = parseNetLine(r.out);
+  if (net && net.run === run) {
+    NET.pages += net.pages; NET.requests += net.requests; NET.external += net.external;
+    const lines = r.out.split('\n').filter((l) => l.startsWith('DIFF request refused (U12-2): ')).map((l) => `U12-1 (${run}) ${l.slice('DIFF request refused (U12-2): '.length)}`);
+    NET.refused.push(...lines);
+    for (let k = lines.length; k < net.refused; k++) NET.refused.push(`U12-1 (${run}): a refused request`);
+  }
+  const netOk = !!net && net.run === run && net.pages > 0 && net.refused === 0;
+  check(label, r.code === 0 && !!sum && /: 0 differences outside the allow-list/.test(sum) && netOk,
+    `${sum || `no summary (exit ${r.code}): ${r.out.trim().split('\n').slice(-2).join(' | ').slice(0, 200)}`}; ` +
+    `${net ? `request interception on ${net.pages} pages, ${net.external} requests to the CDNs and Google Fonts, ${net.refused} refused` : 'NO request-interception line from the run'}; ` +
+    `${Math.round((Date.now() - t0) / 1000)} s${diffs.length ? '; ' + diffs.join(' | ') : ''}`);
+}
+async function p12IdentityRuns() {
+  const f = p12Files();
+  if (!f) { check('[p12-identity] U12-1 (needs a file: --url)', false, opt.url); return; }
+  await p12Identity('a', f.preview, '[p12-identity] U12-1 (a): the fragment framed in a local <iframe sandbox="allow-scripts"> wrapper against baseline (a): no difference outside the allow-list');
+  await p12Identity('b', f.preview, '[p12-identity] U12-1 (b): preview.html at top level against baseline (b): no difference outside the allow-list');
+  await p12Identity('c', f.offline, '[p12-identity] U12-1 (c): the offline file at top level against baseline (b): no difference outside the allow-list');
+}
+
+// The package-12 checks, after the package-11 checks and before the fog checks (or alone with --p12-only).
+async function p12Main(browser) {
+  const each = async (name, fn) => {
+    const ctx = await browser.createBrowserContext();
+    try { await attempt(name, () => fn(ctx)); } finally { await ctx.close(); }
+  };
+  await each('[p12-net] U12-2 the fragment\'s network', p12FragmentNet);
+  await each('[p12-offline] U12-3 the offline file\'s boot and network', p12OfflineBoot);
+  await each('[p12-offline] U12-3 the offline file\'s notices', p12OfflineNotices);
+  await attempt('[p12-identity] U12-1 the English-identity runs', p12IdentityRuns);
 }
 
 (opt.futures ? futuresMain() : main()).catch((e) => { console.error('smoke: fatal', e); process.exit(1); });

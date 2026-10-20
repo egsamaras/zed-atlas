@@ -11,6 +11,7 @@
     "realism": "node tools/realism.mjs"
   },
   "devDependencies": {
+    "axe-core": "4.13.0",
     "d3-geo": "3.1.1",
     "puppeteer-core": "^23.11.1",
     "topojson-client": "3.1.0"

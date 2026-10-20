@@ -1,0 +1,7 @@
+# Package 12 (plan §1.1, K15): the tracked outputs and the vendored files are kept byte for byte on every checkout, so
+# Git for Windows (core.autocrlf=true by default) cannot rewrite their line endings and break dist/SHA256SUMS or
+# tools/vendor-verify.mjs.
+dist/index.html -text
+dist/zed-atlas-offline.* -text
+dist/SHA256SUMS -text
+vendor/** -text

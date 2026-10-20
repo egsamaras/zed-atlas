@@ -5,6 +5,8 @@ node_modules/
 data/raw/
 
 # build and test output (dist/index.html is tracked: it is the published page)
+# (package 12, K15: dist/zed-atlas-offline.html, dist/zed-atlas-offline.cdx.json, dist/zed-atlas-offline.headers.txt and
+# dist/SHA256SUMS are tracked too, and so is vendor/; .gitattributes keeps them byte for byte)
 dist/preview.html
 shots/
 
