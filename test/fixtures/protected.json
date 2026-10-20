@@ -1,0 +1,80 @@
+{
+  "about": "Package 12 (plan §4.6, §4.7; N-1): the protected ranges of src/app.js, defined by name and token and located on every call by tools/protected.mjs, with the sha256 of each range's lines; and package 11's held-out preset surfaces by name (K4). Names and sha256 values only: no line number, no source text. Recorded at G0 on package 11's accepted head (89d2ead; branch package-12 at de01824).",
+  "file": "src/app.js",
+  "ranges": [
+    {
+      "name": "guideRealism",
+      "definition": "from the line after gTable's closing line to the line before `function guideRegions` (src/app.js)",
+      "sha256": "fbd973a8d90f1309ba6da8648a4a155d17e54ee9659ce8239409e2c8c84b8b22"
+    },
+    {
+      "name": "guideHTML.g-real",
+      "definition": "the `gSec('g-real'` call in guideHTML, its whole lines (it calls guideRealism, inside the guideRealism range)",
+      "sha256": "22d810cb9634b499c198512edd67145a7ec94f791d1f49217f20f5712ca9bb48"
+    },
+    {
+      "name": "guideHTMLPg.g-real",
+      "definition": "the `gSec('g-real'` call in guideHTMLPg, its whole lines: package 11's pathogen \"what was checked\" body, written inline in the call (it names no top-level function but the shared gSec; located by token, K29)",
+      "sha256": "85068ba110496a5bfe2b97010ee6627e6a82273af2407f68a24cadceaa10291d"
+    }
+  ],
+  "firstDeclarationInGuideRealismRange": "dispText",
+  "pathogenBodyHelpers": [],
+  "outside": [
+    "gTable",
+    "gSec",
+    "GUIDE_SECTIONS_ALL"
+  ],
+  "heldOutPresets": {
+    "ids": [
+      "sars",
+      "mpox"
+    ],
+    "where": "ZSim.PATHOGEN.PRESETS (src/sim.js; data/pathogens.json marks both heldOut: true): their blurb, caveat and sources fields",
+    "surfaces": [
+      {
+        "selector": "#pg-preset-options label:has(input[value=\"sars\"]) .preset-blurb",
+        "what": "the setup's SARS-like preset blurb (rendered with the preset group whenever the setup's pathogen block is built)"
+      },
+      {
+        "selector": "#pg-preset-options label:has(input[value=\"mpox\"]) .preset-blurb",
+        "what": "the setup's mpox-like preset blurb (likewise)"
+      },
+      {
+        "selector": "#pg-caveat",
+        "what": "the selected preset's caveat (P.caveat; only the mpox-like preset has one): shown only when that preset is selected"
+      },
+      {
+        "selector": "#pg-sources",
+        "what": "the selected preset's sources (setup.sources with P.sources): held-out only when the SARS-like or mpox-like preset is selected"
+      },
+      {
+        "selector": "#pg-orders-note",
+        "what": "the orders pre-selection reason: setup.orders.contact (ZTerms) only for the close-contact (mpox-like) preset"
+      },
+      {
+        "selector": "#pg-totals, #ec-pg-note",
+        "what": "pgTotals(p, note): the totals sentence (caveat.totals, ordinary text for every preset); with a note (the end card's #ec-pg-note, class pg-caveat), the run preset's caveat is appended: held-out only in a mpox-like run, never made"
+      },
+      {
+        "selector": "#g-strains li (the SARS-like and mpox-like entries)",
+        "what": "guideHTMLPg's preset list (section #g-strains): each preset's label, blurb, caveat and sources; the SARS-like and mpox-like entries (li) and their sources lines (span.g-small) are marked and hashed whole"
+      },
+      {
+        "selector": "exercise strain card (exFmt.strainBlurb)",
+        "what": "an exercise's strain blurb with its caveat and travel.contact: only for an exercise of those presets, never made"
+      },
+      {
+        "selector": "ZTerms PATHOGEN travel.contact, lock.contact",
+        "what": "the close-contact route's response and lock sentences: only with the mpox-like preset selected or run"
+      }
+    ],
+    "matching": "tools/en-identity.mjs marks these in the page by the static selectors above and by text: any element whose text holds one of the two presets' blurb, caveat or sources (12 characters or more, and not also carried by the COVID-like or H1N1-like preset) or the setup.orders.contact sentence; marked elements are set to visibility: hidden and stored as a sha256 only",
+    "k29": {
+      "blurbsAndSources": "only in ZSim.PATHOGEN.PRESETS (src/sim.js): the page reads P.blurb and P.sources in initPgSetup/syncPgSetup, guideHTMLPg and exFmt.strainBlurb; src/terms.js holds no preset blurb or source",
+      "caveat": "a PATHOGEN.PRESETS field (P.caveat), not a ZTerms key",
+      "ordersReason": "ZTerms PATHOGEN key setup.orders.contact; the close-contact route's other sentences are travel.contact and lock.contact: no single key prefix (they share the .contact suffix)",
+      "pathogenWhatWasChecked": "written inline in guideHTMLPg's gSec('g-real' call: no function of its own (request (4) not adopted); protected as that call's lines"
+    }
+  }
+}
