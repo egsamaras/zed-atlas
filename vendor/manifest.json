@@ -121,6 +121,18 @@
           }
         },
         {
+          "module": "d3-delaunay",
+          "licence": "ISC",
+          "what": "d3-delaunay's Delaunay triangulation and Voronoi diagram (Delaunay, Voronoi, cellPolygon)",
+          "version": "the notice is d3-delaunay 6.0.4's LICENSE verbatim (the newest 6.x when d3 7.9.0 was published); d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
+          "evidence": {
+            "file": "dist/d3.js",
+            "token": "class Voronoi",
+            "found": true,
+            "line": 7543
+          }
+        },
+        {
           "module": "delaunator",
           "licence": "ISC",
           "what": "the Delaunay triangulation (through d3-delaunay)",
@@ -167,6 +179,18 @@
             "found": true,
             "line": 20436
           }
+        },
+        {
+          "module": "d3-array (CPython fsum)",
+          "licence": "PSF-2.0",
+          "what": "d3-array's Adder (exact floating-point summation, behind fsum and fcumsum and d3-geo's area, bounds, centroid, length and polygon containment, which geoContains uses), a port of CPython's math.fsum",
+          "version": "ported into d3-array's source; dist/d3.js names its source above class Adder, CPython's Modules/mathmodule.c at commit a74eea238f5baba15797e2e8b570d153bc8690a7 (math.fsum). The notice is PSF's notice of copyright and the PSF License Agreement, verbatim as Python 3.9.6's LICENSE holds it (whether a port of this size is a derivative version is a legal judgement; the notice is kept as the conservative reading); d3's package.json asks for d3-array 3; the bundle records no module versions",
+          "evidence": {
+            "file": "dist/d3.js",
+            "token": "class Adder",
+            "found": true,
+            "line": 341
+          }
         }
       ],
       "attributions": [
@@ -174,6 +198,11 @@
           "line": 1,
           "comment": "// https://d3js.org v7.9.0 Copyright 2010-2023 Mike Bostock",
           "coveredBy": "d3"
+        },
+        {
+          "line": 340,
+          "comment": "// https://github.com/python/cpython/blob/a74eea238f5baba15797e2e8b570d153bc8690a7/Modules/mathmodule.c#L1423",
+          "coveredBy": "d3-array (CPython fsum)"
         },
         {
           "line": 877,
@@ -196,9 +225,951 @@
           "coveredBy": "topojson-client"
         }
       ],
+      "moduleLicencesSource": "each bundled module's registry document and tarball, copied from the local npm cache by `node tools/vendor-fetch.mjs --modules-from-cache <dir>` with no download (each cached file checked against its cache index integrity; the versions named by D3_MODULE_VERSIONS); the tarball's sha512 is the document's integrity and its registry signature verifies (keys from the verified download) against a key valid at the version's publication time; the version is the newest in range when d3 was published unless `exact` is false",
+      "moduleLicences": [
+        {
+          "module": "d3-array",
+          "range": "3",
+          "via": "d3",
+          "version": "3.2.4",
+          "publishedAt": "2023-05-30T21:53:24.048Z",
+          "exact": true,
+          "integrity": "sha512-tdQAmyA18i4J7wprpYq8ClcxZy3SC31QMeByyCFyRt7BVHdREQZ5lpzoe5mFEYZUWe+oq8HBvk9JjpibyEV4Jg==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2023 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-axis",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.0",
+          "publishedAt": "2021-06-09T03:35:37.066Z",
+          "exact": true,
+          "integrity": "sha512-IH5tgjV4jE/GhHkRV0HiVYPDtvfjHQlQfJHs0usq7M30XcSBvOotpmH1IgkcXsO/5gEQZD43B//fc7SRT5S+xw==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-brush",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.0",
+          "publishedAt": "2021-06-10T00:04:10.328Z",
+          "exact": true,
+          "integrity": "sha512-ALnjWlVYkXsVIGlOsuWH1+3udkYFI48Ljihfnh8FZPF2QS9o+PzGLBslO0PjzVoHLZ2KCVgAM8NVkXPJB2aNnQ==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-chord",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:26:14.475Z",
+          "exact": true,
+          "integrity": "sha512-VE5S6TNa+j8msksl7HwjxMHDM2yNK3XCkusIlpX5kwauBfXuyLAtNg9jCp/iHH61tgI4sb6R/EIMWCqEIdjT/g==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-color",
+          "range": "3",
+          "via": "d3",
+          "version": "3.1.0",
+          "publishedAt": "2022-03-28T22:46:28.202Z",
+          "exact": true,
+          "integrity": "sha512-zg/chbXyeBtMQ1LbD/WSoW2DpC3I0mpmPdW+ynRTj/x2DAWYrIY7qeZIHidozwV24m4iavr15lNwIwLxRmOxhA==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2022 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-contour",
+          "range": "4",
+          "via": "d3",
+          "version": "4.0.2",
+          "publishedAt": "2023-01-11T16:36:10.656Z",
+          "exact": true,
+          "integrity": "sha512-4EzFTRIikzs47RGmdxbeUvLWtGedDUNkTcmzoeyg4sP/dvCexO47AaQL7VKy/gul85TOxw+IBgA8US2xwbToNA==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e51cba0e4fa1d8c078e15319868f2b90188f413f9ce9dac1043b62db32901e93",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2012-2023 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-delaunay",
+          "range": "6",
+          "via": "d3",
+          "version": "6.0.4",
+          "publishedAt": "2023-04-01T02:39:11.886Z",
+          "exact": true,
+          "integrity": "sha512-mdjtIZ1XLAM8bm/hx3WwjfHt6Sggek7qH043O8KEjDXN40xi3vx/6pYSVTwLjEgiXQTbvaouWKynLBiUZ6SK6A==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "582c3022bd01942336095f92b58a90b1be624dc547d987555c6c956512dd24c1",
+          "licenceSize": 757,
+          "copyright": [
+            "Copyright 2018-2021 Observable, Inc.",
+            "Copyright 2021 Mapbox"
+          ],
+          "holders": [
+            "Observable, Inc.",
+            "Mapbox"
+          ],
+          "foreign": [
+            "Observable, Inc.",
+            "Mapbox"
+          ],
+          "coveredBy": [
+            "d3-delaunay"
+          ],
+          "missing": []
+        },
+        {
+          "module": "d3-dispatch",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:30:49.693Z",
+          "exact": true,
+          "integrity": "sha512-rzUyPU/S7rwUflMyLc1ETDeBj0NRuHKKAcvukozwhshr6g6c5d8zh4c2gQjY2bZ0dXeGLWc1PF174P2tVvKhfg==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-drag",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.0",
+          "publishedAt": "2021-06-09T16:00:59.516Z",
+          "exact": true,
+          "integrity": "sha512-pWbUJLdETVA8lQNJecMxoXfH6x+mO2UQo8rSmZ+QqxcbyA3hfeprFgIT//HW2nlHChWeIIMwS2Fq+gEARkhTkg==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-dsv",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:32:05.522Z",
+          "exact": true,
+          "integrity": "sha512-UG6OvdI5afDIFP9w4G0mNq50dSOsXHJaRE8arAS5o9ApWnIElp8GZw1Dun8vP8OyHOZ/QJUKUJwxiiCCnUwm+Q==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "7842a82012622e5a37bfe4f6c1b67cd3bae6350716b5bf87f36cea0bdc1319dc",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2013-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-ease",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:33:15.216Z",
+          "exact": true,
+          "integrity": "sha512-wR/XK3D3XcLIZwpbvQwQ5fK+8Ykds1ip7A2Txe0yxncXSdq1L9skcG7blcedkOX+ZcgxGAmLX1FrRGbADwzi0w==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "BSD-3-Clause",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "b989d9085148d21ff64a75e14462aefa06b2589a55553b07b1460c70081c7d08",
+          "licenceSize": 1504,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock",
+            "Copyright 2001 Robert Penner"
+          ],
+          "holders": [
+            "Mike Bostock",
+            "Robert Penner"
+          ],
+          "foreign": [
+            "Robert Penner"
+          ],
+          "coveredBy": [
+            "d3-ease"
+          ],
+          "missing": []
+        },
+        {
+          "module": "d3-fetch",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:34:14.207Z",
+          "exact": true,
+          "integrity": "sha512-kpkQIM20n3oLVBKGg6oHrUchHM3xODkTzjMoj7aWQFq5QEM+R6E4WkzT5+tojDY7yjez8KgCBRoj4aEr99Fdqw==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "ffdc17dc9040006bddeb891c95bfbb492e86d6bc64a4a4233666febab1be35e0",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2016-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-force",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.0",
+          "publishedAt": "2021-06-05T19:11:01.836Z",
+          "exact": true,
+          "integrity": "sha512-zxV/SsA+U4yte8051P4ECydjD/S+qeYtnaIyAs9tgHCqfguma/aAQDjo85A9Z6EKhBirHRJHXIgJUlffT4wdLg==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-format",
+          "range": "3",
+          "via": "d3",
+          "version": "3.1.2",
+          "publishedAt": "2026-01-14T18:36:25.869Z",
+          "exact": false,
+          "integrity": "sha512-AJDdYOdnyRDV5b6ArilzCPPwc1ejkHcoyFarqlPqT7zRYjhavcT3uSrqcMvsgh2CgoPbK3RCwyHaVyxYcP2Arg==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+            "keyExpires": null
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2026 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": [],
+          "note": "3.1.0, the newest d3-format 3 when d3 7.9.0 was published, is not in the module directory; 3.1.2's LICENSE was read, so its holders' names are compared, not its years"
+        },
+        {
+          "module": "d3-geo",
+          "range": "3",
+          "via": "d3",
+          "version": "3.1.1",
+          "publishedAt": "2024-03-12T22:06:03.888Z",
+          "exact": true,
+          "integrity": "sha512-637ln3gXKXOwhalDzinUgY83KzNWZRKbYubaG+fGVuc/dxO64RRljtCTnf5ecMyE1RIdtqpkVcq0IbtU2S8j2Q==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "3e3edc1224eec9c39cd26491a21304a62883c1e5b6a65c5283ccc7a6cc94baee",
+          "licenceSize": 1857,
+          "copyright": [
+            "Copyright 2010-2024 Mike Bostock",
+            "Copyright 2008-2012 Charles Karney"
+          ],
+          "holders": [
+            "Mike Bostock",
+            "Charles Karney"
+          ],
+          "foreign": [
+            "Charles Karney"
+          ],
+          "coveredBy": [
+            "d3-geo (GeographicLib)"
+          ],
+          "missing": []
+        },
+        {
+          "module": "d3-hierarchy",
+          "range": "3",
+          "via": "d3",
+          "version": "3.1.2",
+          "publishedAt": "2022-04-02T22:20:25.115Z",
+          "exact": true,
+          "integrity": "sha512-FX/9frcub54beBdugHjDCdikxThEqjnR93Qt7PvQTOHxyiNCAlvMrHhclk3cD5VeAaq9fxmfRp+CnWw9rEMBuA==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-interpolate",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:38:34.549Z",
+          "exact": true,
+          "integrity": "sha512-3bYs1rOD33uo8aqJfKP3JWPAibgw8Zm2+L9vBKEHJ2Rg+viTR7o5Mmv5mZcieN+FRYaAOWX5SJATX6k1PWz72g==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-path",
+          "range": "3",
+          "via": "d3",
+          "version": "3.1.0",
+          "publishedAt": "2022-12-19T21:50:21.362Z",
+          "exact": true,
+          "integrity": "sha512-p3KP5HCf/bvjBSSKuXid6Zqijx7wIfNW+J/maPs+iwR35at5JCbLUT0LzF1cnjbCHWhqzQTIN2Jpe8pRebIEFQ==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "a09b0d6d76e768fca2085fad05743ee81ddd11946bcda160a3cf5e1081a479aa",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2015-2022 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-polygon",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:39:45.950Z",
+          "exact": true,
+          "integrity": "sha512-3vbA7vXYwfe1SYhED++fPUQlWSYTTGmFmQiany/gdbiWgU/iEyQzyymwL9SkJjFFuCS4902BSzewVGsHHmHtXg==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-quadtree",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:40:52.989Z",
+          "exact": true,
+          "integrity": "sha512-04xDrxQTDTCFwP5H6hRhsRcb9xxv2RzkcsygFzmkSIOJy3PeRJP7sNk3VRIbKXcog561P9oU0/rVH6vDROAgUw==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-random",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:41:51.228Z",
+          "exact": true,
+          "integrity": "sha512-FXMe9GfxTxqd5D6jFsQ+DJ8BJS4E/fT5mqqdjovykEB2oFbTMDVdg1MGFxfQW+FBOGoB++k8swBrgwSHT1cUXQ==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-scale",
+          "range": "4",
+          "via": "d3",
+          "version": "4.0.2",
+          "publishedAt": "2021-09-24T17:43:03.930Z",
+          "exact": true,
+          "integrity": "sha512-GZW464g1SH7ag3Y7hXjf8RoUuAFIqklOAq3MRl4OaWabTFJY9PN/E1YklhXLh+OQ3fM9yS2nOkCoS+WLZ6kvxQ==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-scale-chromatic",
+          "range": "3",
+          "via": "d3",
+          "version": "3.1.0",
+          "publishedAt": "2024-03-12T21:00:11.077Z",
+          "exact": true,
+          "integrity": "sha512-A3s5PWiZ9YCXFye1o246KoscMWqf8BsD9eRiJ3He7C9OBaxKhAd5TFCdEx/7VbKtxxTsu//1mMJFrEt572cEyQ==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "0986d93944902cca9af86824b6a641b4b7c2d10602fc510c433a8bcd443919fe",
+          "licenceSize": 1423,
+          "copyright": [
+            "Copyright 2010-2024 Mike Bostock",
+            "Copyright 2002 Cynthia Brewer, Mark Harrower, and The Pennsylvania State University"
+          ],
+          "holders": [
+            "Mike Bostock",
+            "Cynthia Brewer, Mark Harrower, and The Pennsylvania State University"
+          ],
+          "foreign": [
+            "Cynthia Brewer, Mark Harrower, and The Pennsylvania State University"
+          ],
+          "coveredBy": [
+            "d3-scale-chromatic (ColorBrewer)"
+          ],
+          "missing": []
+        },
+        {
+          "module": "d3-selection",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.0",
+          "publishedAt": "2021-06-07T17:40:48.511Z",
+          "exact": true,
+          "integrity": "sha512-fmTRWbNMmsmWq6xJV8D19U/gw/bwrHfNXxrIN+HfZgnzqTHp9jOmKMhsTUjXOJnZOdZY9Q28y4yebKzqDKlxlQ==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-shape",
+          "range": "3",
+          "via": "d3",
+          "version": "3.2.0",
+          "publishedAt": "2022-12-20T23:39:17.478Z",
+          "exact": true,
+          "integrity": "sha512-SaLBuwGm3MOViRq2ABk3eLoxwZELpH6zhl3FbAoJ7Vm1gofKx6El1Ib5z23NUEhF9AsGl7y+dzLe5Cw2AArGTA==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2022 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-time",
+          "range": "3",
+          "via": "d3",
+          "version": "3.1.0",
+          "publishedAt": "2022-12-02T23:58:08.483Z",
+          "exact": true,
+          "integrity": "sha512-VqKjzBLejbSMT4IgbmVgDjpkYrNWUYJnbCGo874u7MMKIWsILRX+OpX/gTk8MqjpT1A/c6HY2dCA77ZN0lkQ2Q==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2022 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-time-format",
+          "range": "4",
+          "via": "d3",
+          "version": "4.1.0",
+          "publishedAt": "2021-12-04T17:02:51.666Z",
+          "exact": true,
+          "integrity": "sha512-dJxPBlzC7NugB2PDLwo9Q8JiTR3M3e4/XANkreKSUxF8vvXKqm1Yfq4Q5dl8budlunRVlUUaDUgFt7eA8D6NLg==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-timer",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-05T18:43:06.805Z",
+          "exact": true,
+          "integrity": "sha512-ndfJ/JxxMd3nw31uyKoY2naivF+r29V+Lc0svZxe1JvvIRmi8hUsrMvdOwgS1o6uBHmiz91geQ0ylPP0aj1VUA==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-transition",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.1",
+          "publishedAt": "2021-06-09T23:50:41.294Z",
+          "exact": true,
+          "integrity": "sha512-ApKvfjsSR6tg06xrL434C0WydLr7JewBB3V+/39RMHsaXTOG0zmt/OAXeng5M5LBm0ojmxJrpomQVZ1aPvBL4w==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "d3-zoom",
+          "range": "3",
+          "via": "d3",
+          "version": "3.0.0",
+          "publishedAt": "2021-06-10T00:49:18.125Z",
+          "exact": true,
+          "integrity": "sha512-b8AmV3kfQaqWAuacbPuNbL6vahnOJflOhexLzMMNLga62+/nh0JzvJ0aO/5a5MVgUFGS7Hu1P9P03o3fJkDCyw==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+          "licenceSize": 731,
+          "copyright": [
+            "Copyright 2010-2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "internmap",
+          "range": "1 - 2",
+          "via": "d3-array",
+          "version": "2.0.3",
+          "publishedAt": "2021-09-20T03:11:43.688Z",
+          "exact": true,
+          "integrity": "sha512-5Hh7Y1wQbvY5ooGgPbDaL5iYLAPzMTUrjMulskHLH6wnv/A+1q5rgEaiuqEjB+oxGXIVZs1FF+R/KPN3ZSQYYg==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f",
+          "licenceSize": 726,
+          "copyright": [
+            "Copyright 2021 Mike Bostock"
+          ],
+          "holders": [
+            "Mike Bostock"
+          ],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": []
+        },
+        {
+          "module": "delaunator",
+          "range": "5",
+          "via": "d3-delaunay",
+          "version": "5.1.0",
+          "publishedAt": "2026-03-23T09:53:23.813Z",
+          "exact": false,
+          "integrity": "sha512-AGrQ4QSgssa1NGmWmLPqN5NY2KajF5MqxetNEO+o0n3ZwZZeTmt7bBnvzHWrmkZFxGgr4HdyFgelzgi06otLuQ==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+            "keyExpires": null
+          },
+          "licence": "ISC",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "0b348fff56384b43dbb37593906904e56d0f9deb51eae590d4dc6d427fbf1808",
+          "licenceSize": 738,
+          "copyright": [
+            "Copyright (c) 2026, Mapbox"
+          ],
+          "holders": [
+            "Mapbox"
+          ],
+          "foreign": [
+            "Mapbox"
+          ],
+          "coveredBy": [
+            "delaunator"
+          ],
+          "missing": [],
+          "note": "5.0.1, the newest delaunator 5 when d3 7.9.0 was published, is not in the module directory; 5.1.0's LICENSE was read, so its holders' names are compared, not its years"
+        },
+        {
+          "module": "robust-predicates",
+          "range": "^3.0.2",
+          "via": "d3-delaunay > delaunator",
+          "version": "3.0.3",
+          "publishedAt": "2026-03-22T10:28:19.122Z",
+          "exact": false,
+          "integrity": "sha512-NS3levdsRIUOmiJ8FZWCP7LG3QpJyrs/TE0Zpf1yvZu8cAJJ6QMW92H1c7kWpdIHo8RvmLxN/o2JXTKHp74lUA==",
+          "signature": {
+            "status": "signed",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+            "keyExpires": null
+          },
+          "licence": "Unlicense",
+          "licenceFile": "LICENSE",
+          "licenceSha256": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd",
+          "licenceSize": 1210,
+          "copyright": [],
+          "holders": [],
+          "foreign": [],
+          "coveredBy": [],
+          "missing": [],
+          "note": "3.0.2, the newest robust-predicates ^3.0.2 when d3 7.9.0 was published, is not in the module directory; 3.0.3's LICENSE was read, so its holders' names are compared, not its years"
+        }
+      ],
+      "notBundled": [
+        {
+          "module": "commander",
+          "range": "7",
+          "via": "d3-dsv",
+          "reason": "a dependency of d3-dsv's command-line tools (d3-dsv's package.json bin), not of its browser code; dist/d3.js has no require( and does not name it"
+        },
+        {
+          "module": "iconv-lite",
+          "range": "0.6",
+          "via": "d3-dsv",
+          "reason": "a dependency of d3-dsv's command-line tools (d3-dsv's package.json bin), not of its browser code; dist/d3.js has no require( and does not name it"
+        },
+        {
+          "module": "rw",
+          "range": "1",
+          "via": "d3-dsv",
+          "reason": "a dependency of d3-dsv's command-line tools (d3-dsv's package.json bin), not of its browser code; dist/d3.js has no require( and does not name it"
+        }
+      ],
       "noticesFile": "d3/7.9.0/THIRD-PARTY-NOTICES.txt",
-      "noticesSha256": "2b39f0e91db39539d9ab45c60f91212db70f5ad6ca05de8dccdb069758724dcb",
-      "noticesSize": 21456
+      "noticesSha256": "efd8ddd92faea970be217b67e6dab3082191471c7dccfca28b3894aa422edbd0",
+      "noticesSize": 26342
     },
     {
       "name": "topojson-client.min.js",

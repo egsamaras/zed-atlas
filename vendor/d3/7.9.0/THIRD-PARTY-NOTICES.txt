@@ -2,11 +2,15 @@ Third-party notices for d3 7.9.0 (vendor/d3/7.9.0/d3.min.js)
 
 d3 itself is under the ISC licence (LICENSE beside this file). Its bundle also carries code from the modules below,
 whose notices d3's LICENSE does not hold. Their licence texts follow: d3-geo's GeographicLib notice and internmap's
-licence as those packages' own LICENSE files hold them (d3-geo 3.1.1, internmap 2.0.3); d3-ease's, delaunator's and
-robust-predicates' as the standard licence texts with the holders those projects name (their own files are not among
-the pinned downloads); quickselect's as the standard ISC text with the holder that d3's unminified bundle names; and
+licence as those packages' own LICENSE files hold them (d3-geo 3.1.1, internmap 2.0.3); d3-delaunay 6.0.4's LICENSE
+verbatim (its holders Observable, Inc. and Mapbox); d3-ease's and robust-predicates' as their own LICENSE files hold
+them (d3-ease 3.0.1, robust-predicates 3.0.3); delaunator's as the standard ISC text with the holder its project names
+(Mapbox); quickselect's as the standard ISC text with the holder that d3's unminified bundle names;
 d3-scale-chromatic 3.1.0's LICENSE verbatim (its ISC licence and the ColorBrewer notice), followed by the full text of
-the Apache License, Version 2.0, that the ColorBrewer notice refers to.
+the Apache License, Version 2.0, that the ColorBrewer notice refers to; and, for d3-array's Adder, a port of CPython's
+math.fsum, PSF's notice of copyright and the PSF License Agreement, verbatim as Python 3.9.6's LICENSE holds them.
+Every other module the bundle carries names only d3's own holder in its LICENSE (each one compared:
+vendor/manifest.json, moduleLicences).
 
 ==== d3-ease: the easing functions, including Robert Penner's easing equations
 Licence: BSD-3-Clause
@@ -71,6 +75,25 @@ Licence: ISC
 Version: bundled through d3-array; d3's package.json asks for d3-array 3; the bundle records no module versions
 
 Copyright 2021 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+==== d3-delaunay: d3-delaunay's Delaunay triangulation and Voronoi diagram (Delaunay, Voronoi, cellPolygon)
+Licence: ISC
+Version: the notice is d3-delaunay 6.0.4's LICENSE verbatim (the newest 6.x when d3 7.9.0 was published); d3's package.json asks for d3-delaunay 6; the bundle records no module versions
+
+Copyright 2018-2021 Observable, Inc.
+Copyright 2021 Mapbox
 
 Permission to use, copy, modify, and/or distribute this software for any purpose
 with or without fee is hereby granted, provided that the above copyright notice
@@ -386,3 +409,58 @@ The Apache License, Version 2.0, that the ColorBrewer notice above refers to:
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+==== d3-array (CPython fsum): d3-array's Adder (exact floating-point summation, behind fsum and fcumsum and d3-geo's area, bounds, centroid, length and polygon containment, which geoContains uses), a port of CPython's math.fsum
+Licence: PSF-2.0
+Version: ported into d3-array's source; dist/d3.js names its source above class Adder, CPython's Modules/mathmodule.c at commit a74eea238f5baba15797e2e8b570d153bc8690a7 (math.fsum). The notice is PSF's notice of copyright and the PSF License Agreement, verbatim as Python 3.9.6's LICENSE holds it (whether a port of this size is a derivative version is a legal judgement; the notice is kept as the conservative reading); d3's package.json asks for d3-array 3; the bundle records no module versions
+
+Copyright (c) 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021 Python Software Foundation; All Rights Reserved
+
+PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2
+--------------------------------------------
+
+1. This LICENSE AGREEMENT is between the Python Software Foundation
+("PSF"), and the Individual or Organization ("Licensee") accessing and
+otherwise using this software ("Python") in source or binary form and
+its associated documentation.
+
+2. Subject to the terms and conditions of this License Agreement, PSF hereby
+grants Licensee a nonexclusive, royalty-free, world-wide license to reproduce,
+analyze, test, perform and/or display publicly, prepare derivative works,
+distribute, and otherwise use Python alone or in any derivative version,
+provided, however, that PSF's License Agreement and PSF's notice of copyright,
+i.e., "Copyright (c) 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010,
+2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021 Python Software Foundation;
+All Rights Reserved" are retained in Python alone or in any derivative version
+prepared by Licensee.
+
+3. In the event Licensee prepares a derivative work that is based on
+or incorporates Python or any part thereof, and wants to make
+the derivative work available to others as provided herein, then
+Licensee hereby agrees to include in any such work a brief summary of
+the changes made to Python.
+
+4. PSF is making Python available to Licensee on an "AS IS"
+basis.  PSF MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PSF MAKES NO AND
+DISCLAIMS ANY REPRESENTATION OR WARRANTY OF MERCHANTABILITY OR FITNESS
+FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF PYTHON WILL NOT
+INFRINGE ANY THIRD PARTY RIGHTS.
+
+5. PSF SHALL NOT BE LIABLE TO LICENSEE OR ANY OTHER USERS OF PYTHON
+FOR ANY INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES OR LOSS AS
+A RESULT OF MODIFYING, DISTRIBUTING, OR OTHERWISE USING PYTHON,
+OR ANY DERIVATIVE THEREOF, EVEN IF ADVISED OF THE POSSIBILITY THEREOF.
+
+6. This License Agreement will automatically terminate upon a material
+breach of its terms and conditions.
+
+7. Nothing in this License Agreement shall be deemed to create any
+relationship of agency, partnership, or joint venture between PSF and
+Licensee.  This License Agreement does not grant permission to use PSF
+trademarks or trade name in a trademark sense to endorse or promote
+products or services of Licensee, or any third party.
+
+8. By copying, installing or otherwise using Python, Licensee
+agrees to be bound by the terms and conditions of this License
+Agreement.

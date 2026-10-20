@@ -21,8 +21,10 @@ export function purlOf(pkg, version, subpath) {
 }
 // The bundled modules that are npm packages of their own get a purl (no version: the bundle records none). The others are
 // code inside a d3 module, not a package d3 depends on: d3-geo's GeographicLib code, d3-array's quickselect (copied from
-// mourner/quickselect) and d3-scale-chromatic's ColorBrewer schemes; their notices name them (review round 1).
-const NPM_OF = { 'd3-ease': 'd3-ease', internmap: 'internmap', delaunator: 'delaunator', 'robust-predicates': 'robust-predicates' };
+// mourner/quickselect) and d3-scale-chromatic's ColorBrewer schemes; their notices name them (review round 1). Review
+// round 2 added d3-delaunay. Review round 3 added d3-array's Adder, a port of CPython's math.fsum (PSF-2.0): code inside
+// d3-array, not a package, so its sub-component has no purl.
+const NPM_OF = { 'd3-ease': 'd3-ease', internmap: 'internmap', 'd3-delaunay': 'd3-delaunay', delaunator: 'delaunator', 'robust-predicates': 'robust-predicates' };
 
 /** The CycloneDX 1.5 document for a manifest (an object; serialise with JSON.stringify(x, null, 2) + "\n"). */
 export function sbomFor(manifest) {

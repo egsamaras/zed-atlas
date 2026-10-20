@@ -1102,12 +1102,14 @@ function standInBrowser() {
     async createBrowserContext() {
       return {
         async newPage() {
-          const handlers = {}, calls = [];
+          const handlers = {}, calls = [], exposed = {};
           const page = {
-            calls, url: () => page._url || 'about:blank', _intercept: false,
+            calls, exposed, url: () => page._url || 'about:blank', _intercept: false,
             on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return page; },
+            fire(ev, arg) { for (const fn of handlers[ev] || []) fn(arg); },
             async setRequestInterception(v) { page._intercept = v; calls.push(['intercept', v]); },
-            async evaluateOnNewDocument() {}, async setViewport() {}, async emulateMediaFeatures() {},
+            async exposeFunction(name, fn) { exposed[name] = fn; calls.push(['expose', name]); },
+            async evaluateOnNewDocument(fn, ...a) { calls.push(['newdoc', String(fn) + ' ' + JSON.stringify(a)]); }, async setViewport() {}, async emulateMediaFeatures() {},
             async goto(u) { calls.push(['goto', u]); page.emit(u, u, true); page._url = u; },
             async waitForFunction() { return true; },
             frames: () => [], mainFrame: () => ({}),
@@ -1168,6 +1170,53 @@ test('U12-2 on every page of U12-1\'s runs: tools/en-identity.mjs\'s sessions in
   assert.match(line, /^en-identity run \(c\): request interception on \d+ pages?: \d+ requests?, \d+ to the CDNs and Google Fonts, \d+ refused$/);
   assert.deepEqual(EI.parseNetLine(`x\n${line}\ny`), { run: 'c', pages: EI.NET.pages, requests: EI.NET.requests, external: EI.NET.external, refused: EI.NET.refused.length });
   assert.equal(EI.parseNetLine('en-identity run (c): 0 differences outside the allow-list, 0 allowed'), null);
+});
+
+// Review round 2: a load that the offline file's CSP blocks never reaches request interception, so U12-1 also fails on
+// every CSP violation, and on every console or page error that baseline's same session log does not hold.
+test('U12-1 fails on CSP violations and page errors: every session reports its CSP violations, and compare mode makes each one, and each console or page error the baseline\'s log does not hold, a difference', async () => {
+  const EI = await import('../tools/en-identity.mjs');
+  for (const f of ['logEntry', 'logDiffs', 'logLine', 'parseLogLine']) assert.equal(typeof EI[f], 'function', `tools/en-identity.mjs exports ${f}`);
+  assert.equal(typeof EI.CSP_BINDING, 'string');
+  const { browser, pages } = standInBrowser();
+  const dir = await tempDir('ei-csp');
+  try {
+    const s = await EI.openSession(browser, { pageFile: path.join(dir, 'zed-atlas-offline.html'), framed: false, width: 1440 });
+    const p = pages[0], at = (pred) => p.calls.findIndex(pred), go = at((c) => c[0] === 'goto');
+    assert.ok(at((c) => c[0] === 'expose' && c[1] === EI.CSP_BINDING) >= 0 && at((c) => c[0] === 'expose') < go, 'the report binding is exposed before the page loads');
+    assert.ok(at((c) => c[0] === 'newdoc' && /securitypolicyviolation/.test(c[1]) && c[1].includes(EI.CSP_BINDING)) >= 0 &&
+      at((c) => c[0] === 'newdoc' && /securitypolicyviolation/.test(c[1])) < go, 'a securitypolicyviolation listener is installed in every document before the page loads');
+    await p.exposed[EI.CSP_BINDING]('img-src https://example.invalid/x.png');
+    p.fire('console', { type: () => 'error', text: () => "Loading the image 'https://example.invalid/x.png' violates the following Content Security Policy directive: \"img-src data:\"." });
+    p.fire('console', { type: () => 'log', text: () => 'not an error' });
+    p.fire('pageerror', new Error('boom'));
+    const e = EI.logEntry(s.log);
+    assert.deepEqual(e.csp, ['img-src https://example.invalid/x.png'], 'the violation is in the session\'s stored log');
+    assert.deepEqual([e.errors.length, e.errorCount, e.cspCount], [2, 2, 1]);
+    assert.ok(/^console\.error: Loading the image/.test(e.errors[0]) && e.errors[1] === 'pageerror: boom');
+    await s.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  // compare: the G0 fixture's form of a log has no csp field; the halt cover's session holds two deliberate errors
+  const HALT = ['console.error: Zed Atlas: the official figures failed, so fog of war is off for this run. JSHandle@error', 'console.error: Zed Atlas: the exercise cannot continue. JSHandle@error'];
+  const base = { errors: HALT, requests: [], refused: [] }, clean = { errors: [], requests: [], refused: [] };
+  assert.deepEqual(EI.logDiffs(base, { errors: HALT, csp: [] }), [], "the halt cover's deliberate errors, as at G0, are no difference");
+  assert.deepEqual(EI.logDiffs(base, { errors: [HALT[1]], csp: [] }), [], 'fewer errors than the baseline is no difference');
+  assert.deepEqual(EI.logDiffs(base, { errors: [...HALT, HALT[0]], csp: [] }), [`console or page error not in the baseline: ${HALT[0]}`], 'each error is counted, not only matched');
+  const d = EI.logDiffs(clean, { errors: ['pageerror: boom', 'console.error: Loading the image x violates the following Content Security Policy directive'], csp: ['img-src https://example.invalid/x.png'] });
+  assert.deepEqual(d, ['CSP violation: img-src https://example.invalid/x.png', 'console or page error not in the baseline: pageerror: boom',
+    'console or page error not in the baseline: console.error: Loading the image x violates the following Content Security Policy directive']);
+  assert.deepEqual(EI.logDiffs(base, { errors: HALT, csp: ['script-src-elem inline'] }), ['CSP violation: script-src-elem inline'], 'a CSP violation is never in a baseline');
+  assert.deepEqual(EI.logDiffs(null, { errors: ['pageerror: x'], csp: [] }), ['console or page error not in the baseline: pageerror: x'], 'no baseline log (the pseudo-locale sessions): every error is a difference');
+  assert.equal(EI.logDiffs(clean, { errors: ['pageerror: a'], errorCount: 3, csp: ['c'], cspCount: 4 }).length, 7, 'the ones past the stored list are counted too');
+  assert.deepEqual(EI.logDiffs(clean, EI.logEntry({ errors: [], requests: [], refused: [], csp: [] })), []);
+  // the run's line, which tools/smoke.mjs reads (U12-1 fails without it, or when either count is above zero)
+  const line = EI.logLine('c', { csp: 1, errors: 2 });
+  assert.equal(line, 'en-identity run (c): 1 CSP violation and 2 console or page errors not in the baseline');
+  assert.deepEqual(EI.parseLogLine(`x\n${line}\ny`), { run: 'c', csp: 1, errors: 2 });
+  assert.deepEqual(EI.parseLogLine(EI.logLine('a', { csp: 0, errors: 1 })), { run: 'a', csp: 0, errors: 1 });
+  assert.equal(EI.parseLogLine(EI.netLine('c')), null);
 });
 import { pathToFileURL } from 'node:url';
 const pathToFileURLHref = (p) => pathToFileURL(p).href;

@@ -53,11 +53,12 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 // Package 12: U12-1's runs are child processes; U12-3's damaged copies are written to a temporary folder. The allow-list of
 // each output is build.mjs's (netVerdict), the same rule tools/en-identity.mjs's sessions apply; a U12-1 run reports its own
-// interception count on one line (parseNetLine).
+// interception count on one line (parseNetLine), and its CSP violations and its console and page errors outside the
+// baseline on another (parseLogLine; review round 2).
 import { writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { NET_ALLOW, isOfflineDoc, netVerdict } from '../build.mjs';
-import { parseNetLine } from './en-identity.mjs';
+import { parseNetLine, parseLogLine } from './en-identity.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -115,7 +116,7 @@ async function attempt(name, fn) {
 // round 1: before, the document itself was aborted). U12-1's runs, child processes with browsers of their own, apply the
 // same rule and report their counts, which are added here. A check's own deliberate block (openPage's `block`) is aborted
 // and not counted.
-const NET = { pages: 0, requests: 0, external: 0, own: 0, refused: [] };
+const NET = { pages: 0, requests: 0, external: 0, own: 0, refused: [], csp: 0 };
 const NET_ORIGIN = /^https?:\/\//i.test(opt.url) ? new URL(opt.url).origin : null;
 async function netGuard(page) {
   NET.pages++;
@@ -146,9 +147,11 @@ function guardBrowser(browser) {
   browser.createBrowserContext = async (...a) => wrap(await cc(...a));
   return browser;
 }
+// NET.csp: the CSP violations of U12-1's runs (review round 2: a load the offline file's CSP blocks never reaches the
+// interception, so those runs count them; U12-3's damaged copies, which must raise some, are checked on their own).
 function netSummary() {
   check('[p12-net] U12-2: request interception on every page of this run: the fragment reached only the two pinned CDN scripts and Google Fonts, the offline file nothing',
-    NET.refused.length === 0 && NET.pages > 0, `${NET.pages} pages, ${NET.requests} requests, ${NET.external} to the CDNs and Google Fonts${NET.own ? `, ${NET.own} to the page's own origin (${NET_ORIGIN})` : ''}${NET.refused.length ? `; ${NET.refused.length} refused: ${NET.refused.slice(0, 3).join(' | ')}` : ''}`);
+    NET.refused.length === 0 && NET.pages > 0 && NET.csp === 0, `${NET.pages} pages, ${NET.requests} requests, ${NET.external} to the CDNs and Google Fonts${NET.own ? `, ${NET.own} to the page's own origin (${NET_ORIGIN})` : ''}${NET.refused.length ? `; ${NET.refused.length} refused: ${NET.refused.slice(0, 3).join(' | ')}` : ''}; ${NET.csp} CSP violation${NET.csp === 1 ? '' : 's'} in U12-1's runs`);
 }
 
 // ---------------------------------------------------------------- pages
@@ -8262,7 +8265,9 @@ async function p12OfflineNotices(ctx) {
 // U12-1: the three English-identity runs against G0's baseline (test/fixtures/en-identity.json), each by
 // tools/en-identity.mjs --compare in a child process (about 7 minutes each). The child intercepts every request of its own
 // browser by the same rule (U12-2) and prints its count (parseNetLine): the check fails without that line or on any refused
-// request, and the counts join this run's (netSummary).
+// request, and the counts join this run's (netSummary). It also prints its CSP violations and its console and page errors
+// outside the baseline (parseLogLine; review round 2): the check fails without that line or when either count is above
+// zero ("Every check fails on page errors"), and the CSP count joins this run's.
 async function p12Identity(run, file, label) {
   const t0 = Date.now();
   const r = await new Promise((resolve) => {
@@ -8284,9 +8289,13 @@ async function p12Identity(run, file, label) {
     for (let k = lines.length; k < net.refused; k++) NET.refused.push(`U12-1 (${run}): a refused request`);
   }
   const netOk = !!net && net.run === run && net.pages > 0 && net.refused === 0;
-  check(label, r.code === 0 && !!sum && /: 0 differences outside the allow-list/.test(sum) && netOk,
+  const lg = parseLogLine(r.out);
+  if (lg && lg.run === run) NET.csp += lg.csp;
+  const logOk = !!lg && lg.run === run && lg.csp === 0 && lg.errors === 0;
+  check(label, r.code === 0 && !!sum && /: 0 differences outside the allow-list/.test(sum) && netOk && logOk,
     `${sum || `no summary (exit ${r.code}): ${r.out.trim().split('\n').slice(-2).join(' | ').slice(0, 200)}`}; ` +
     `${net ? `request interception on ${net.pages} pages, ${net.external} requests to the CDNs and Google Fonts, ${net.refused} refused` : 'NO request-interception line from the run'}; ` +
+    `${lg ? `${lg.csp} CSP violation${lg.csp === 1 ? '' : 's'}, ${lg.errors} console or page error${lg.errors === 1 ? '' : 's'} outside the baseline` : 'NO error line from the run'}; ` +
     `${Math.round((Date.now() - t0) / 1000)} s${diffs.length ? '; ' + diffs.join(' | ') : ''}`);
 }
 async function p12IdentityRuns() {

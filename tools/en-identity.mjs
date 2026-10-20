@@ -27,6 +27,14 @@
 // fragment only the two pinned CDN scripts and Google Fonts; anything else is aborted and counted. Each run prints one line
 // (netLine) with the count, every refused request is a difference, and tools/smoke.mjs fails U12-1 without that line or on
 // any refused request.
+// Errors and CSP violations (plan §8, "Every check fails on page errors"; review round 2): a load that the offline file's CSP
+// blocks never reaches request interception, so every document of every session (the frame's too) reports its
+// securitypolicyviolation events to this process through an exposed binding, before any of the page's scripts. Each
+// session's log (<width>/<session>/_log, and _plog for its pseudo-locale pass) keeps them with its console and page
+// errors. Compare mode makes every CSP violation a difference, and every console or page error that the baseline's log of
+// the same session does not hold (the halt cover's session holds two deliberate ones); the pseudo-locale logs have no
+// baseline, so each of their errors is one. Each run prints one more line (logLine) with the two counts, which
+// tools/smoke.mjs also requires.
 // Determinism: Math.random is replaced by a seeded generator before the page's scripts run (the same seed in every
 // run), the demo is paused before its first frame, and every state is read three times (twice in the light theme, 400 ms
 // apart, and once in the dark); an entry that differs between the reads, or a timing-driven surface (VOLATILE: a ticking
@@ -73,6 +81,10 @@ const PILL = 'shown only when the end card opens while it is scrolled out of vie
 export const NOT_SHOWN = Object.freeze({ '#final-pill': PILL, '#final-pill span.pill-arrow': PILL });
 // Only these pathogen presets are ever loaded, selected or run (K4; package 11's P11_RUN).
 const RUN_OK = new Set(['covid', 'h1n1']);
+// The binding each document reports its CSP violations through, and how many errors and violations a stored log keeps.
+export const CSP_BINDING = '__p12CspReport';
+const LOG_KEEP = 50;
+const isLog = (key) => /\/_p?log$/.test(key);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- in-page code (passed as strings into the page and its frame) ---------------------------------------------------
@@ -117,6 +129,13 @@ function pauseAtBoot() {
     real = v;
     queueMicrotask(() => { try { if (real && real.sim) real.pause(); } catch (e) { /* not ready */ } });
   } });
+}
+// Before the page's scripts, in every document (the frame's too): each CSP violation is reported to this process through
+// the exposed binding (review round 2).
+function cspReporter(binding) {
+  document.addEventListener('securitypolicyviolation', (e) => {
+    try { window[binding](`${e.violatedDirective} ${e.blockedURI || ''}`.trim()); } catch (x) { /* the binding is missing */ }
+  });
 }
 // The exercise halt cover's session (package 10's U10-11 injection): the observer fails after window.__failAfter.
 function haltInit() {
@@ -317,6 +336,38 @@ export const NET = { pages: 0, requests: 0, external: 0, refused: [] };
 /** The run's interception line, which tools/smoke.mjs reads (parseNetLine). */
 export const netLine = (run) => `en-identity ${run === 'capture' ? 'capture' : `run (${run})`}: request interception on ${NET.pages} page${NET.pages === 1 ? '' : 's'}: ` +
   `${NET.requests} request${NET.requests === 1 ? '' : 's'}, ${NET.external} to the CDNs and Google Fonts, ${NET.refused.length} refused`;
+/** A session's log as the fixture stores it: its console and page errors and its CSP violations (each the first LOG_KEEP,
+ * with their counts), its http(s) requests (no query) and its refused requests. */
+export function logEntry(log) {
+  const csp = log.csp || [];
+  return { errors: log.errors.slice(0, LOG_KEEP), errorCount: log.errors.length, csp: csp.slice(0, LOG_KEEP), cspCount: csp.length,
+    requests: [...new Set(log.requests.map((u) => u.replace(/\?.*$/, '')))].sort(), refused: log.refused.slice(0, 20) };
+}
+/** A run's session log against the baseline's log of the same session (null when it has none): one line per difference.
+ * Every CSP violation is one; a console or page error is one unless the baseline holds it (counted, so a second copy of a
+ * baseline error is one too). Fewer errors than the baseline is not a difference. */
+export function logDiffs(want, got) {
+  const out = [];
+  const csp = got.csp || [], cspN = Math.max(got.cspCount || 0, csp.length);
+  for (const v of csp) out.push(`CSP violation: ${v}`);
+  for (let k = csp.length; k < cspN; k++) out.push(`CSP violation (one of ${cspN - csp.length} past the stored list)`);
+  const left = new Map();
+  for (const e of (want && want.errors) || []) left.set(e, (left.get(e) || 0) + 1);
+  const errs = got.errors || [], errN = Math.max(got.errorCount || 0, errs.length);
+  for (const e of errs) {
+    const c = left.get(e) || 0;
+    if (c) left.set(e, c - 1); else out.push(`console or page error not in the baseline: ${e}`);
+  }
+  for (let k = errs.length; k < errN; k++) out.push(`console or page error (one of ${errN - errs.length} past the stored list)`);
+  return out;
+}
+/** The run's error line, which tools/smoke.mjs reads (parseLogLine). */
+export const logLine = (run, t) => `en-identity run (${run}): ${t.csp} CSP violation${t.csp === 1 ? '' : 's'} and ${t.errors} console or page error${t.errors === 1 ? '' : 's'} not in the baseline`;
+/** logLine's numbers from a run's output, or null when it has no such line. */
+export function parseLogLine(text) {
+  const m = /^en-identity run \(([abc])\): (\d+) CSP violations? and (\d+) console or page errors? not in the baseline$/m.exec(String(text));
+  return m ? { run: m[1], csp: Number(m[2]), errors: Number(m[3]) } : null;
+}
 /** netLine's numbers from a run's output, or null when it has no such line. */
 export function parseNetLine(text) {
   const m = /^en-identity run \(([abc])\): request interception on (\d+) pages?: (\d+) requests?, (\d+) to the CDNs and Google Fonts, (\d+) refused$/m.exec(String(text));
@@ -327,7 +378,7 @@ export function parseNetLine(text) {
 export async function openSession(browser, { pageFile, framed, width, halt }) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
-  const log = { errors: [], requests: [], refused: [] };
+  const log = { errors: [], requests: [], refused: [], csp: [] };
   // U12-2: interception is on before anything loads; the verdict follows the page under test (the wrapper of run (a) is
   // a local file, and the fragment inside it is the page under test)
   const underTest = pathToFileURL(pageFile).href;
@@ -350,6 +401,9 @@ export async function openSession(browser, { pageFile, framed, width, halt }) {
   });
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(`console.error: ${m.text().slice(0, 200)}`); });
   page.on('pageerror', (e) => log.errors.push(`pageerror: ${String(e.message).slice(0, 200)}`));
+  // review round 2: CSP violations, which request interception never sees, from every document of the session
+  await page.exposeFunction(CSP_BINDING, (v) => { log.csp.push(String(v).slice(0, 200)); });
+  await page.evaluateOnNewDocument(cspReporter, CSP_BINDING);
   await page.evaluateOnNewDocument(seedRandom);
   await page.evaluateOnNewDocument(pauseAtBoot);
   if (halt) await page.evaluateOnNewDocument(haltInit);
@@ -703,7 +757,7 @@ export async function captureAll(browser, pageFile, framed, only, onState, pick 
           if (onState) onState(k, c, null);
         };
         await runStates(s, sess, visit, only);
-        out[`${width}/${sess.id}/_log`] = { errors: s.log.errors.slice(0, 20), requests: [...new Set(s.log.requests.map((u) => u.replace(/\?.*$/, '')))].sort(), refused: s.log.refused.slice(0, 20) };
+        out[`${width}/${sess.id}/_log`] = logEntry(s.log);
       } finally {
         await s.close();
       }
@@ -720,6 +774,7 @@ export async function captureAll(browser, pageFile, framed, only, onState, pick 
           for (const p of got) if (!textPaths.has(p)) pseudoMissing.push(`${width}/${key}: ${p}`);
         };
         await runStates(q, sess, visit, only, { pseudo: true, exOnly: true });
+        out[`${width}/${sess.id}/_plog`] = logEntry(q.log);
       } finally {
         await q.close();
       }
@@ -737,7 +792,7 @@ function pack(runs) {
   for (const [run, states] of Object.entries(runs)) {
     out[run] = {};
     for (const [key, c] of Object.entries(states)) {
-      if (key.endsWith('/_log')) { out[run][key] = c; continue; }
+      if (isLog(key)) { out[run][key] = c; continue; }
       if (c.error) { out[run][key] = { error: c.error }; continue; }
       const vol = new Set(c.volatile);
       const light = c.light.map(([k, v]) => [k, vol.has(k) ? '\u0002volatile' : v]);
@@ -750,7 +805,7 @@ function pack(runs) {
 }
 export function unpack(fx, run, key) {
   const st = fx.runs[run] && fx.runs[run][key];
-  if (!st || st.error || key.endsWith('/_log')) return st || null;
+  if (!st || st.error || isLog(key)) return st || null;
   const dec = (a) => a.map((i) => { const s = fx.strings[i], j = s.indexOf('\u0001'); return [s.slice(0, j), s.slice(j + 1)]; });
   const light = dec(st.e);
   return { light, dark: st.dark === 'same' ? light : dec(st.dark) };
@@ -827,7 +882,7 @@ if (invokedDirectly) {
       const now = pack({ [base]: r.states });
       const fxNow = { strings: now.strings, runs: now.runs };
       let n = 0, allowedN = 0;
-      const keys = new Set([...Object.keys(fx.runs[base] || {}), ...Object.keys(fxNow.runs[base])].filter((k) => !k.endsWith('/_log') && (!opt.only || k.split('/').slice(1).join('/').startsWith(opt.only))));
+      const keys = new Set([...Object.keys(fx.runs[base] || {}), ...Object.keys(fxNow.runs[base])].filter((k) => !isLog(k) && (!opt.only || k.split('/').slice(1).join('/').startsWith(opt.only))));
       for (const key of [...keys].sort()) {
         const w = unpack(fx, base, key), g = unpack(fxNow, base, key);
         if (!w || !g || w.error || g.error) { console.log(`DIFF ${key}: state ${!w ? 'not in the fixture' : !g ? 'not captured' : w.error ? 'failed in the fixture' : 'failed: ' + g.error}`); n++; continue; }
@@ -844,7 +899,18 @@ if (invokedDirectly) {
       for (const m of r.pseudoMissing) { n++; console.log(`DIFF pseudo-locale cross-check: ${m}`); }
       // U12-2: a refused request is a difference (never allow-listed)
       for (const x of NET.refused) { n++; console.log(`DIFF request refused (U12-2): ${x}`); }
+      // review round 2: every session's CSP violations, and its console and page errors that the baseline's log of the same
+      // session does not hold (never allow-listed; every session that ran, whatever --only chose)
+      const tally = { csp: 0, errors: 0 };
+      for (const key of Object.keys(fxNow.runs[base]).filter(isLog).sort()) {
+        for (const d of logDiffs((fx.runs[base] || {})[key] || null, fxNow.runs[base][key])) {
+          n++;
+          if (d.startsWith('CSP violation')) tally.csp++; else tally.errors++;
+          console.log(`DIFF ${key}: ${d.slice(0, 240)}`);
+        }
+      }
       console.log(netLine(opt.compare));
+      console.log(logLine(opt.compare, tally));
       console.log(`en-identity run (${opt.compare}): ${n} difference${n === 1 ? '' : 's'} outside the allow-list, ${allowedN} allowed`);
       code = n ? 1 : 0;
     }
