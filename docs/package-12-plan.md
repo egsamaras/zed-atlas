@@ -415,6 +415,11 @@ description of `builtAt` gains a sentence (§7.1).
 
 Package 11 was accepted at `89d2ead` (2026-10-20); package 12 branches from that commit. Under package 10's D22 (a), package 12 is not merged, tagged or republished before the user's review.
 
+**Step 0's record items (added by the orchestrator in a follow-up commit, 2026-10-20, because the plan commit `0f3627e` preceded them; the plan's text is otherwise unchanged):**
+- **(i) The revival conditions.** The user's message of 2026-10-18 was "we should drop arabic and french for now", in reply to the orchestrator's recommendation, which proposed the conditions (Arabic as its own package once a partner commits to a pilot and can supply a native public-health reviewer; French likewise if a francophone partner appears). The user approved the drop; the user did not state the conditions. In B.2 they stay worded as "proposed, for the user's review".
+- **(ii) The first run's designers' reads.** Their journal results (workflow `wf_a698ea08-9c1`, `design:variants` and `design:one-page`) carry no read list, and their scratch folders were lost when the session's scratch folder was wiped on 2026-10-18, so their own reads cannot be confirmed beyond section 12.3's list; this is recorded in exposure entry 50.
+- **(iii) Section 12.4's two planning exposures** (a protected line of the guide's realism builder printed by critic C, and a 20-character fragment of another printed by the finaliser; no held-out value) are recorded in exposure entry 50, an addendum to the planning entry 49.
+
 ### 0.2 Old and new numbers, and what was removed (for the record)
 
 | First draft | This plan | What happened |

@@ -691,6 +691,16 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator from the plan's record. Package 12 changes the page and the build only; src/sim.js, src/official.js and the held-out dependency set of package 11 do not change."
+  },
+  {
+   "stage": "package-12: planning, addendum to entry 49 (step 0's record items, logged after the plan commit 0f3627e)",
+   "date": "2026-10-20",
+   "configs": [
+    "Two protected lines printed during the plan revision's review (docs/package-12-plan.md section 12.4): critic C's two-file grep printed src/app.js:7026 whole (as numbered then), a line of code in the guide's realism-section builder that names a default realism file name and the engine version; the finaliser's grep -n -o printed a sort-call fragment of about 20 characters from src/app.js:7083 in the same builder. No held-out value in either.",
+    "The first planning run's two designers (workflow wf_a698ea08-9c1) reported no read list, and their scratch folders were lost in the 2026-10-18 wipe of the session's scratch folder: their reads beyond section 12.3's account cannot be confirmed. Their reports name no held-out file and carry no held-out value."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator; plan section 0.1 records these items (follow-up commit)."
   }
  ],
  "window": [
