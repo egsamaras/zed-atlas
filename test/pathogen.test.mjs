@@ -9,7 +9,9 @@
 //  - The presets and derive(): P11-D1 … D5 (the plan's id P11-D4 names both plan section 9's step check and §4's L0e; both run).
 //    Determinism: P11-C. The observer contract: P11-O. Event texts and types: P11-T1, T2. Kernel checks K1-K9 (plan §5.2)
 //    and mechanisms M1-M10 (§5.3); P11-A pins the awareness rule (J12, in the held-out dependency set of §5.7). Cost:
-//    P11-perf. P11-F (the freeze, plan §5.8 step 1): the files the measurement depends on equal tools/pathogen-freeze.json.
+//    P11-perf, which npm test runs on its own after the rest of the suite, with test 12 and P6-12 (package.json
+//    "test:perf", one file at a time; A30's rule: in the parallel phase it read 342.6-434.8 ms under load at acceptance, alone 106.4-129.0 ms).
+//    P11-F (the freeze, plan §5.8 step 1): the files the measurement depends on equal tools/pathogen-freeze.json.
 //  - Held-out discipline (plan §5.7, H2 and EF-18): world runs use the COVID-like and H1N1-like presets and synthetic
 //    diseases only. The SARS-like and mpox-like presets appear only in D1-D5 and in K6's isolated-pool invariants (travel
 //    off), which assert with assert.ok and value-free labels and print nothing.
@@ -186,7 +188,22 @@ async function registerTests(test) {
   // isolated: one country as one pool with nothing moving (travel, international movement and regions off)
   const ISO = { travel: false, intl: false, regions: false };
 
-  // the child starts at once and runs beside the in-process tests
+  // the child starts at once, when P11-0 is selected (--test-name-pattern / --test-skip-pattern, as in
+  // test/realism.test.mjs), and runs beside the in-process tests; P11-0 awaits it (starting it then if it was not started).
+  // So `npm run test:perf`, which selects P11-perf alone, starts no child beside the timing (SPEC §7.2).
+  const P11_0 = "P11-0. zombie identity (L0a, under the V8 flag and the held-out guard): src/sim.js gives tools/baseline-v8/sim.js's results for every preset × Brazil, India, Nigeria × seeds 1-2 (flights every day, every own member, explain, massError) and 8 runHeadless; own keys equal v8's on day 0, at the end and after a clone; no own _pg";
+  const patterns = (flag) => {
+    const out = [], a = process.execArgv;
+    for (let k = 0; k < a.length; k++) {
+      if (a[k].startsWith(`${flag}=`)) out.push(a[k].slice(flag.length + 1));
+      else if (a[k] === flag && k + 1 < a.length) out.push(a[++k]);
+    }
+    return out.map((p) => { const m = /^\/(.*)\/([a-z]*)$/.exec(p); return m ? new RegExp(m[1], m[2]) : new RegExp(p); });
+  };
+  const selected = (title) => {
+    const want = patterns("--test-name-pattern"), skip = patterns("--test-skip-pattern");
+    return (!want.length || want.some((r) => r.test(title))) && !skip.some((r) => r.test(title));
+  };
   let childRun = null;
   const child = () => childRun || (childRun = new Promise((done) => {
     const env = { ...process.env, ZED_P11_CHILD: "1" };
@@ -195,10 +212,10 @@ async function registerTests(test) {
     execFile(process.execPath, args, { cwd: root, env, maxBuffer: 1 << 26, timeout: 300000 },
       (err, out, errOut) => done({ code: err ? (err.code ?? err.signal) : 0, stdout: out, stderr: errOut }));
   }));
-  child();
+  if (selected(P11_0)) child();
 
   // ---------------------------------------------------------------- L0: identity
-  test("P11-0. zombie identity (L0a, under the V8 flag and the held-out guard): src/sim.js gives tools/baseline-v8/sim.js's results for every preset × Brazil, India, Nigeria × seeds 1-2 (flights every day, every own member, explain, massError) and 8 runHeadless; own keys equal v8's on day 0, at the end and after a clone; no own _pg", async () => {
+  test(P11_0, async () => {
     const { code, stdout, stderr } = await child();
     const lines = stdout.trimEnd().split("\n");
     assert.match(lines[0] || "", /^pathogen: running under --no-maglev-escape-analysis \(process\.execArgv \[[^\]]*"--no-maglev-escape-analysis"[^\]]*"--import"/,

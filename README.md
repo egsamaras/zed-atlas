@@ -18,7 +18,7 @@ open dist/preview.html
 
 ```sh
 npm test             # node --test: engine, region, data, border-data, realism-harness, identity, survivor-tail, spec, build, (package 6) fog-of-war observer, (package 9) own-figures, (package 10) exercise and (package 11) pathogen-mode and terms tests in parallel (351 tests; 261 before package 11, 247 before package 10, 235 before package 9, 236 before P6-12 moved out, 235 before package 7, 216 before package 6), then the two timing tests (§7 test 12 and P6-12) on their own, one file at a time (see "Results of package 5" for the time; see "Results of realism package 4" for §7 test 8's surveillance check, judged on the §7 set since the user's decision)
-npm run test:perf    # the two timing tests alone (test 12 and P6-12)
+npm run test:perf    # the three timing tests alone (test 12, P6-12 and, since package 11, P11-perf)
 npm run smoke        # headless Chrome check of dist/preview.html (build first)
 node tools/smoke.mjs --shots shots   # same, with explicit options
 node tools/smoke.mjs --futures 10 --compare   # the page's paired futures timing against a page built from the v6 engine (§7.7)

@@ -664,6 +664,23 @@
     "tools/realism-v9.json"
    ],
    "note": "Gate G7 passed. From here H10 governs: nothing in the held-out dependency set (tools/pathogen-freeze.json heldOutDependencySet) changes in package 11, and there is no second pathogen held-out measurement."
+  },
+  {
+   "stage": "package-11: everything after the measurement (step 9 and the trainer's walk-throughs, the README and spec, the ledger, the final reviews, acceptance)",
+   "date": "2026-10-20",
+   "configs": [
+    "Standing kinds of read (many agents): scratch builds and every page load hold tools/realism-v9.json's zombie rows (held-out ones included) as window.ZREALISM in memory (no pathogen row, J29), never printed; test/build.test.mjs, P10-9 and spec-check read realism-v9/v6, README.md (lines 64-493 and the held-out results subsection 969-1009 included), SPEC-HISTORY.md and tools/heldout-refs.mjs in memory, printing names, counts and pass/fail; the smoke's guide checks read #g-real inside the page and count only; dep-check hashes the frozen files.",
+    "SARS-like and mpox-like WORLD RUNS after the measurement (allowed from step 9): the trainer R-T's six walk-throughs, their skeptics' reproductions, the builders' checks and the final page reviewer's probes ran those presets in the page and in scratch scripts; their reports quoted model figures from those runs (totals, deaths, reported-versus-true gaps), which the orchestrator also read. None is a reference arrival date or a held-out row; the earliest such run was 2026-10-17 22:45 UTC, after the measurement (22:11-22:17 UTC).",
+    "The README's held-out results subsection was written by an in-memory script from tools/realism-v9.json, printing only its line range and row count; one check script also printed counts of three verdict phrases in it (removed at once and not repeated). An earlier B.1 note read by the README builder held an approximate reported share from a SARS-like walk-through (adjacent to pathogen.rep.sars); the SARS row's threshold was fixed before the script read the file. A reviewer printed the start of A35's held-out-rows table row (prediction text, the result column cut off) and the wrapper record (no values).",
+    "The orchestrator's own reads since the measurement: the wrapper's identical/different lines; nearline.mjs's in-memory rewrite of README line 197 (in-sample ids, counts); the spec-check item 8 lists (file:line and section numbers); README lines 877, 906, 908 and 1084 (the new section, outside 969-1009); the reviewers' reports (no held-out value). The wrapper's five capture files were lost when the session's scratch folder was wiped on 2026-10-18, unread.",
+    "Acceptance (2026-10-19 21:56-23:47 UTC): npm test 9 times on the package and 6 on a temporary worktree of the plan commit 37edf92 (the standing Test suite exposure; the worktree checked out the held-out reference files with the repository and was removed); the build and three smoke runs (--no-shots). Builder S ran one recursive search over the session scratch folder that also swept that worktree (the held-out references, tools/heldout-refs.mjs, realism-v5+ files and SPEC-HISTORY.md among the files searched); its 3.5 MB output was saved by the harness, only a 2 KB preview (dist paths and the start of a ZDATA line) was seen, and the orchestrator deleted the file unread on 2026-10-20.",
+    "The full read list since 7d890c4, compiled by the held-out auditor (no held-out value in it), is kept at ~/Documents/zed-atlas-work-backup/p11f-heldout/reads-since-7d890c4.md, with the package 12 plan revision's reads (wf_6c1d38ef-0bd) and the final reviewers' own reports; A35 records the handling."
+   ],
+   "files": [
+    "tools/realism-v9.json",
+    "README.md (held-out results subsection)"
+   ],
+   "note": "Logged by the orchestrator at package 11's acceptance. No pathogen held-out value has been printed in any agent's output; the user reads the results at the end review."
   }
  ],
  "origin": "CHN",
