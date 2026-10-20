@@ -88,97 +88,215 @@
           "module": "d3-ease",
           "licence": "BSD-3-Clause",
           "what": "the easing functions, including Robert Penner's easing equations",
-          "version": "d3's package.json asks for d3-ease 3; the bundle records no module versions",
+          "version": "the notice is d3-ease 3.0.1's LICENSE verbatim (the newest 3.x when d3 7.9.0 was published), from its registry-signed tarball; d3's package.json asks for d3-ease 3; the bundle records no module versions",
           "evidence": {
             "file": "dist/d3.js",
             "token": "function elasticInOut",
             "found": true,
             "line": 5196
-          }
+          },
+          "wording": [
+            {
+              "part": "licence",
+              "module": "d3-ease",
+              "version": "3.0.1",
+              "file": "package/LICENSE",
+              "sha256": "b989d9085148d21ff64a75e14462aefa06b2589a55553b07b1460c70081c7d08",
+              "size": 1504,
+              "exact": true,
+              "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+              "verbatim": true
+            }
+          ]
         },
         {
           "module": "d3-geo (GeographicLib)",
           "licence": "MIT",
           "what": "d3-geo's geodesic code, from GeographicLib",
-          "version": "d3's package.json asks for d3-geo 3; the bundle records no module versions",
+          "version": "the notice is d3-geo 3.1.1's LICENSE verbatim (the newest 3.x when d3 7.9.0 was published), from its registry-signed tarball: d3-geo's own ISC licence, then GeographicLib's MIT notice, which this entry is for; d3's package.json asks for d3-geo 3; the bundle records no module versions",
           "evidence": {
             "file": "dist/d3.js",
             "token": "exports.geoEqualEarth",
             "found": true,
             "line": 20214
-          }
+          },
+          "wording": [
+            {
+              "part": "licence",
+              "module": "d3-geo",
+              "version": "3.1.1",
+              "file": "package/LICENSE",
+              "sha256": "3e3edc1224eec9c39cd26491a21304a62883c1e5b6a65c5283ccc7a6cc94baee",
+              "size": 1857,
+              "exact": true,
+              "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+              "verbatim": true
+            }
+          ]
         },
         {
           "module": "internmap",
           "licence": "ISC",
           "what": "InternMap and InternSet (through d3-array)",
-          "version": "bundled through d3-array; d3's package.json asks for d3-array 3; the bundle records no module versions",
+          "version": "the notice is internmap 2.0.3's LICENSE verbatim (the newest in d3-array's range 1 - 2 when d3 7.9.0 was published), from its registry-signed tarball; bundled through d3-array; d3's package.json asks for d3-array 3; the bundle records no module versions",
           "evidence": {
             "file": "dist/d3.js",
             "token": "class InternMap",
             "found": true,
             "line": 410
-          }
+          },
+          "wording": [
+            {
+              "part": "licence",
+              "module": "internmap",
+              "version": "2.0.3",
+              "file": "package/LICENSE",
+              "sha256": "9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f",
+              "size": 726,
+              "exact": true,
+              "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+              "verbatim": true
+            }
+          ]
         },
         {
           "module": "d3-delaunay",
           "licence": "ISC",
           "what": "d3-delaunay's Delaunay triangulation and Voronoi diagram (Delaunay, Voronoi, cellPolygon)",
-          "version": "the notice is d3-delaunay 6.0.4's LICENSE verbatim (the newest 6.x when d3 7.9.0 was published); d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
+          "version": "the notice is d3-delaunay 6.0.4's LICENSE verbatim (the newest 6.x when d3 7.9.0 was published), from its registry-signed tarball; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
           "evidence": {
             "file": "dist/d3.js",
             "token": "class Voronoi",
             "found": true,
             "line": 7543
-          }
+          },
+          "wording": [
+            {
+              "part": "licence",
+              "module": "d3-delaunay",
+              "version": "6.0.4",
+              "file": "package/LICENSE",
+              "sha256": "582c3022bd01942336095f92b58a90b1be624dc547d987555c6c956512dd24c1",
+              "size": 757,
+              "exact": true,
+              "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+              "verbatim": true
+            }
+          ]
         },
         {
           "module": "delaunator",
           "licence": "ISC",
           "what": "the Delaunay triangulation (through d3-delaunay)",
-          "version": "bundled through d3-delaunay; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
+          "version": "the notice is delaunator 5.0.1's LICENSE verbatim, from its registry-signed tarball: 5.0.1 is the newest in d3-delaunay 6.0.4's range 5 when d3 7.9.0 was published, and dist/d3.js's Delaunator class and helpers are 5.0.1's index.js (5.1.0's are not); bundled through d3-delaunay; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
           "evidence": {
             "file": "dist/d3.js",
             "token": "class Delaunator",
             "found": true,
             "line": 7012
-          }
+          },
+          "wording": [
+            {
+              "part": "licence",
+              "module": "delaunator",
+              "version": "5.0.1",
+              "file": "package/LICENSE",
+              "sha256": "b8878372a0d7d1c303f48659ddbd6881807cd2196e4af2f548d8da0c0f7c4d71",
+              "size": 738,
+              "exact": true,
+              "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+              "verbatim": true
+            }
+          ]
         },
         {
           "module": "robust-predicates",
           "licence": "Unlicense",
           "what": "the robust geometric predicates (through delaunator)",
-          "version": "bundled through d3-delaunay > delaunator; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
+          "version": "the notice is robust-predicates 3.0.2's LICENSE verbatim, from its registry-signed tarball: 3.0.2 is the newest in delaunator 5.0.1's range ^3.0.2 when d3 7.9.0 was published, and dist/d3.js's orient2d and the helpers it uses are 3.0.2's esm/orient2d.js and esm/util.js (3.0.3's are not); bundled through d3-delaunay > delaunator; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
           "evidence": {
             "file": "dist/d3.js",
             "token": "function orient2d",
             "found": true,
             "line": 6840
-          }
+          },
+          "wording": [
+            {
+              "part": "licence",
+              "module": "robust-predicates",
+              "version": "3.0.2",
+              "file": "package/LICENSE",
+              "sha256": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd",
+              "size": 1210,
+              "exact": true,
+              "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+              "verbatim": true
+            }
+          ]
         },
         {
           "module": "quickselect",
           "licence": "ISC",
           "what": "d3-array's quickselect (behind quantile, median and quickselect), based on mourner/quickselect",
-          "version": "copied into d3-array's source; dist/d3.js says \"Based on https://github.com/mourner/quickselect\" and \"ISC license, Copyright 2018 Vladimir Agafonkin.\"; d3's package.json asks for d3-array 3; the bundle records no module versions",
+          "version": "copied into d3-array's source; dist/d3.js says \"Based on https://github.com/mourner/quickselect\" and \"ISC license, Copyright 2018 Vladimir Agafonkin.\" The notice is that Copyright statement, verbatim from the bundle, with the ISC text of d3's own LICENSE; d3's package.json asks for d3-array 3; the bundle records no module versions",
           "evidence": {
             "file": "dist/d3.js",
             "token": "function quickselect",
             "found": true,
             "line": 879
-          }
+          },
+          "wording": [
+            {
+              "part": "bundle",
+              "text": "Copyright 2018 Vladimir Agafonkin",
+              "comment": "// ISC license, Copyright 2018 Vladimir Agafonkin.",
+              "line": 878
+            },
+            {
+              "part": "words",
+              "text": "\n\n"
+            },
+            {
+              "part": "d3-isc",
+              "source": "d3's LICENSE (the verified d3 tarball) after its Copyright line",
+              "sha256": "294f62211663b48298aeaeb57ab47c3f30329a8435d6d457204e3127fcbf6188"
+            }
+          ]
         },
         {
           "module": "d3-scale-chromatic (ColorBrewer)",
           "licence": "Apache-2.0",
           "what": "the ColorBrewer colour schemes of d3-scale-chromatic (its categorical, diverging and sequential schemes)",
-          "version": "the notice is d3-scale-chromatic 3.1.0's LICENSE (the newest 3.x, published the day of d3 7.9.0; the bundle holds its schemeObservable10); d3's package.json asks for d3-scale-chromatic 3; the bundle records no module versions",
+          "version": "the notice is d3-scale-chromatic 3.1.0's LICENSE verbatim (the newest 3.x, published the day of d3 7.9.0; the bundle holds its schemeObservable10), from its registry-signed tarball, then the Apache License 2.0 that it refers to, verbatim (chromium-bidi 0.11.0's registry-signed LICENSE, the Apache Software Foundation's text); d3's package.json asks for d3-scale-chromatic 3; the bundle records no module versions",
           "evidence": {
             "file": "dist/d3.js",
             "token": "schemeBrBG",
             "found": true,
             "line": 20436
-          }
+          },
+          "wording": [
+            {
+              "part": "licence",
+              "module": "d3-scale-chromatic",
+              "version": "3.1.0",
+              "file": "package/LICENSE",
+              "sha256": "0986d93944902cca9af86824b6a641b4b7c2d10602fc510c433a8bcd443919fe",
+              "size": 1423,
+              "exact": true,
+              "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+              "verbatim": true
+            },
+            {
+              "part": "words",
+              "text": "\n\nThe Apache License, Version 2.0, that the ColorBrewer notice above refers to:\n\n"
+            },
+            {
+              "part": "apache",
+              "source": "chromium-bidi 0.11.0's LICENSE (registry-signed tarball from the npm cache, review round 1), the Apache Software Foundation's LICENSE-2.0.txt",
+              "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+              "verbatim": true
+            }
+          ]
         },
         {
           "module": "d3-array (CPython fsum)",
@@ -190,7 +308,23 @@
             "token": "class Adder",
             "found": true,
             "line": 341
-          }
+          },
+          "wording": [
+            {
+              "part": "psf-copyright",
+              "source": "the notice of copyright that clause 2 of the PSF License Agreement quotes (its line breaks as spaces)"
+            },
+            {
+              "part": "words",
+              "text": "\n\n"
+            },
+            {
+              "part": "psf",
+              "source": "Python 3.9.6's LICENSE, lines 73-120 (Apple's Command Line Tools, sealed by its code signature, review round 3)",
+              "sha256": "83b042fc7d6aca0f10d68e45efa56b9bc0a1496608e7e7728fe09d1a534a054a",
+              "verbatim": true
+            }
+          ]
         }
       ],
       "attributions": [
@@ -225,7 +359,7 @@
           "coveredBy": "topojson-client"
         }
       ],
-      "moduleLicencesSource": "each bundled module's registry document and tarball, copied from the local npm cache by `node tools/vendor-fetch.mjs --modules-from-cache <dir>` with no download (each cached file checked against its cache index integrity; the versions named by D3_MODULE_VERSIONS); the tarball's sha512 is the document's integrity and its registry signature verifies (keys from the verified download) against a key valid at the version's publication time; the version is the newest in range when d3 was published unless `exact` is false",
+      "moduleLicencesSource": "each bundled module's registry document and tarball, from the module directory that `node tools/vendor-fetch.mjs --modules-fetch <dir>` made (review round 4: copied from the local npm cache, each cached file checked against its cache index integrity, and, for a version the cache did not hold, downloaded from its registry URL; each record's tarballFrom says which; the versions named by D3_MODULE_VERSIONS); the tarball's sha512 is the document's integrity and its registry signature verifies (keys from the verified download) against a key valid at the version's publication time; the version is the newest in range when d3 was published unless `exact` is false, and for the modules of D3_BUNDLED_CODE the bundle's code is that version's (bundledCode)",
       "moduleLicences": [
         {
           "module": "d3-array",
@@ -252,7 +386,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-axis",
@@ -279,7 +414,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-brush",
@@ -306,7 +442,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-chord",
@@ -333,7 +470,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-color",
@@ -360,7 +498,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-contour",
@@ -387,7 +526,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-delaunay",
@@ -421,7 +561,8 @@
           "coveredBy": [
             "d3-delaunay"
           ],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-dispatch",
@@ -448,7 +589,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-drag",
@@ -475,7 +617,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-dsv",
@@ -502,7 +645,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-ease",
@@ -535,7 +679,8 @@
           "coveredBy": [
             "d3-ease"
           ],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-fetch",
@@ -562,7 +707,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-force",
@@ -589,27 +735,28 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-format",
           "range": "3",
           "via": "d3",
-          "version": "3.1.2",
-          "publishedAt": "2026-01-14T18:36:25.869Z",
-          "exact": false,
-          "integrity": "sha512-AJDdYOdnyRDV5b6ArilzCPPwc1ejkHcoyFarqlPqT7zRYjhavcT3uSrqcMvsgh2CgoPbK3RCwyHaVyxYcP2Arg==",
+          "version": "3.1.0",
+          "publishedAt": "2021-12-04T16:58:28.909Z",
+          "exact": true,
+          "integrity": "sha512-YyUI6AEuY/Wpt8KWLgZHsIU86atmikuoOmCfommt0LYHiQSPjvX2AcFc38PX0CBpr2RCyZhjex+NS/LPOv6YqA==",
           "signature": {
             "status": "signed",
-            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
-            "keyExpires": null
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
           },
           "licence": "ISC",
           "licenceFile": "LICENSE",
-          "licenceSha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3",
+          "licenceSha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
           "licenceSize": 731,
           "copyright": [
-            "Copyright 2010-2026 Mike Bostock"
+            "Copyright 2010-2021 Mike Bostock"
           ],
           "holders": [
             "Mike Bostock"
@@ -617,7 +764,7 @@
           "foreign": [],
           "coveredBy": [],
           "missing": [],
-          "note": "3.1.0, the newest d3-format 3 when d3 7.9.0 was published, is not in the module directory; 3.1.2's LICENSE was read, so its holders' names are compared, not its years"
+          "tarballFrom": "downloaded from https://registry.npmjs.org/d3-format/-/d3-format-3.1.0.tgz on 2026-10-20"
         },
         {
           "module": "d3-geo",
@@ -650,7 +797,8 @@
           "coveredBy": [
             "d3-geo (GeographicLib)"
           ],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-hierarchy",
@@ -677,7 +825,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-interpolate",
@@ -704,7 +853,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-path",
@@ -731,7 +881,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-polygon",
@@ -758,7 +909,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-quadtree",
@@ -785,7 +937,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-random",
@@ -812,7 +965,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-scale",
@@ -839,7 +993,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-scale-chromatic",
@@ -872,7 +1027,8 @@
           "coveredBy": [
             "d3-scale-chromatic (ColorBrewer)"
           ],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-selection",
@@ -899,7 +1055,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-shape",
@@ -926,7 +1083,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-time",
@@ -953,7 +1111,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-time-format",
@@ -980,7 +1139,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-timer",
@@ -1007,7 +1167,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-transition",
@@ -1034,7 +1195,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "d3-zoom",
@@ -1061,7 +1223,8 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "internmap",
@@ -1088,27 +1251,28 @@
           ],
           "foreign": [],
           "coveredBy": [],
-          "missing": []
+          "missing": [],
+          "tarballFrom": "the local npm cache (cached 2026-10-02)"
         },
         {
           "module": "delaunator",
           "range": "5",
           "via": "d3-delaunay",
-          "version": "5.1.0",
-          "publishedAt": "2026-03-23T09:53:23.813Z",
-          "exact": false,
-          "integrity": "sha512-AGrQ4QSgssa1NGmWmLPqN5NY2KajF5MqxetNEO+o0n3ZwZZeTmt7bBnvzHWrmkZFxGgr4HdyFgelzgi06otLuQ==",
+          "version": "5.0.1",
+          "publishedAt": "2024-01-24T17:23:22.148Z",
+          "exact": true,
+          "integrity": "sha512-8nvh+XBe96aCESrGOqMp/84b13H9cdKbG5P2ejQCh4d4sK9RL4371qou9drQjMhvnPmhWl5hnmqbEE0fXr9Xnw==",
           "signature": {
             "status": "signed",
-            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
-            "keyExpires": null
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
           },
           "licence": "ISC",
           "licenceFile": "LICENSE",
-          "licenceSha256": "0b348fff56384b43dbb37593906904e56d0f9deb51eae590d4dc6d427fbf1808",
+          "licenceSha256": "b8878372a0d7d1c303f48659ddbd6881807cd2196e4af2f548d8da0c0f7c4d71",
           "licenceSize": 738,
           "copyright": [
-            "Copyright (c) 2026, Mapbox"
+            "Copyright (c) 2021, Mapbox"
           ],
           "holders": [
             "Mapbox"
@@ -1120,20 +1284,28 @@
             "delaunator"
           ],
           "missing": [],
-          "note": "5.0.1, the newest delaunator 5 when d3 7.9.0 was published, is not in the module directory; 5.1.0's LICENSE was read, so its holders' names are compared, not its years"
+          "bundledCode": {
+            "files": [
+              "package/index.js"
+            ],
+            "matched": 12,
+            "absent": [],
+            "differ": []
+          },
+          "tarballFrom": "downloaded from https://registry.npmjs.org/delaunator/-/delaunator-5.0.1.tgz on 2026-10-20"
         },
         {
           "module": "robust-predicates",
           "range": "^3.0.2",
           "via": "d3-delaunay > delaunator",
-          "version": "3.0.3",
-          "publishedAt": "2026-03-22T10:28:19.122Z",
-          "exact": false,
-          "integrity": "sha512-NS3levdsRIUOmiJ8FZWCP7LG3QpJyrs/TE0Zpf1yvZu8cAJJ6QMW92H1c7kWpdIHo8RvmLxN/o2JXTKHp74lUA==",
+          "version": "3.0.2",
+          "publishedAt": "2023-05-25T07:31:35.035Z",
+          "exact": true,
+          "integrity": "sha512-IXgzBWvWQwE6PrDI05OvmXUIruQTcoMDzRsOd5CDvHCVLcLHMTSYvOK5Cm46kWqlV3yAbuSpBZdJ5oP5OUoStg==",
           "signature": {
             "status": "signed",
-            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
-            "keyExpires": null
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+            "keyExpires": "2025-01-29T00:00:00.000Z"
           },
           "licence": "Unlicense",
           "licenceFile": "LICENSE",
@@ -1144,7 +1316,21 @@
           "foreign": [],
           "coveredBy": [],
           "missing": [],
-          "note": "3.0.2, the newest robust-predicates ^3.0.2 when d3 7.9.0 was published, is not in the module directory; 3.0.3's LICENSE was read, so its holders' names are compared, not its years"
+          "bundledCode": {
+            "files": [
+              "package/esm/util.js",
+              "package/esm/orient2d.js"
+            ],
+            "matched": 16,
+            "absent": [
+              "function sum_three(alen, a, blen, b, clen, c, tmp, out) {",
+              "function scale(elen, e, b, h) {",
+              "function negate(elen, e) {",
+              "function orient2dfast(ax, ay, bx, by, cx, cy) {"
+            ],
+            "differ": []
+          },
+          "tarballFrom": "downloaded from https://registry.npmjs.org/robust-predicates/-/robust-predicates-3.0.2.tgz on 2026-10-20"
         }
       ],
       "notBundled": [
@@ -1168,8 +1354,8 @@
         }
       ],
       "noticesFile": "d3/7.9.0/THIRD-PARTY-NOTICES.txt",
-      "noticesSha256": "efd8ddd92faea970be217b67e6dab3082191471c7dccfca28b3894aa422edbd0",
-      "noticesSize": 26342
+      "noticesSha256": "b54fc9cd26afbf599451ea1348367686dd57bc713c0e2e48f62554ed553a717a",
+      "noticesSize": 28524
     },
     {
       "name": "topojson-client.min.js",

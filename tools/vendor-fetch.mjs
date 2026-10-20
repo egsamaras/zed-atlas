@@ -9,7 +9,8 @@
 //       no network: verifies the downloads saved there and writes vendor/** and vendor/manifest.json. Nothing is written
 //       into vendor/ unless every file verifies.
 //   --modules: a directory of the d3 bundle's modules, <name>.json (the registry document) and <name>-<version>.tgz, for the
-//       bundle read's licence comparison (review round 2; the rule above D3_NOT_BUNDLED), made by --modules-from-cache.
+//       bundle read's licence comparison (review round 2; the rule above D3_NOT_BUNDLED), made by --modules-from-cache or
+//       --modules-fetch.
 //       Only their LICENSE and package.json are read, after the integrity and signature checks. Without it, the module
 //       records of the current vendor/manifest.json are carried forward for the same d3 tarball, marked as not re-read
 //       (`moduleLicencesCarried`), their holders compared again with the notices (review round 3).
@@ -17,6 +18,11 @@
 //       no network: copies, read only from the local npm cache (default ~/.npm/_cacache), the registry document and the
 //       tarball of each module version that the bundle read needs (D3_MODULE_VERSIONS), each checked against its cache
 //       index integrity; a missing one is reported, for every module at once, before anything is written (review round 3).
+//   node tools/vendor-fetch.mjs --modules-fetch <new empty directory> [--cache <npm cache _cacache directory>]
+//       the same, except that a version's tarball or full registry document that the cache does not hold is downloaded from
+//       its exact registry URL (review round 4: delaunator 5.0.1, robust-predicates 3.0.2 and d3-format 3.1.0, the bundle's
+//       versions, were not in the cache). The tarball's sha512 must be its document's integrity before anything is written;
+//       the read (--modules) then checks its registry signature, as for every module.
 //   node tools/vendor-fetch.mjs --check-install
 //       no network: after `npm install` of the scanner by registry version (plan §2.3), checks that package.json pins it
 //       exactly, that the lockfile's `resolved` is the registry URL and its `integrity` the verified one, and that
@@ -92,17 +98,19 @@ export const PINS = Object.freeze([
   },
 ]);
 
-// d3's bundle carries code from modules whose notices its own LICENSE does not hold (plan §2.2). The texts: d3-geo's
-// GeographicLib notice and internmap's licence as the local node_modules copies hold them (d3-geo 3.1.1, internmap 2.0.3);
-// d3-ease, delaunator and robust-predicates as their projects publish them (the standard texts with their holders; their
-// own files are not among the pinned downloads; review round 2's module read found d3-ease's equal to d3-ease 3.0.1's
-// LICENSE and robust-predicates' to 3.0.3's, and delaunator's holder, Mapbox, in delaunator 5.1.0's, a later version than
-// the bundle's). Review round 2 added d3-delaunay (its LICENSE verbatim, below). Review round 1 added two: d3-array's
-// quickselect (ISC; the holder as the verified tarball's unminified dist/d3.js names it, with the standard ISC text of d3's
-// own LICENSE) and the ColorBrewer schemes of d3-scale-chromatic (Apache-2.0; d3-scale-chromatic 3.1.0's LICENSE verbatim,
-// followed by the full Apache License 2.0, both from registry-signed tarballs, below). Review round 3 added d3-array's
-// Adder, a port of CPython's math.fsum (PSF's notice of copyright and the PSF License Agreement, PSF_2_0 below). Each entry
-// names a token (`evidence`) that must be in dist/d3.js, so a notice is kept only for a module the bundle holds.
+// d3's bundle carries code from modules whose notices its own LICENSE does not hold (plan §2.2). Review round 4: every
+// notice's wording is checked exactly against a verified source, by this tool when it runs and again by test V-2 from the
+// manifest (checkNoticeWording, below D3_NOTICES). A module's notice is that module's LICENSE verbatim, at the version the
+// bundle holds (the newest in its range when d3 7.9.0 was published, `exact` in the bundle read, whose tarball is
+// registry-signed): d3-ease 3.0.1, d3-geo 3.1.1 (its own ISC licence, then GeographicLib's MIT notice), internmap 2.0.3,
+// d3-delaunay 6.0.4 (review round 2), delaunator 5.0.1 and robust-predicates 3.0.2 (MODULE_LICENCE_TEXTS). Before round 4,
+// delaunator's notice was a hand-written ISC text that no verified source supported, and robust-predicates' was 3.0.3's
+// LICENSE, a later version than the bundle's. Review round 1 added two: d3-array's quickselect (ISC; the holder as the verified
+// tarball's unminified dist/d3.js names it, with the ISC text of d3's own LICENSE) and the ColorBrewer schemes of
+// d3-scale-chromatic (Apache-2.0; d3-scale-chromatic 3.1.0's LICENSE verbatim, followed by the full Apache License 2.0).
+// Review round 3 added d3-array's Adder, a port of CPython's math.fsum (PSF's notice of copyright and the PSF License
+// Agreement, PSF_2_0 below). Each entry names a token (`evidence`) that must be in dist/d3.js, so a notice is kept only for a
+// module the bundle holds.
 const ISC_BODY = `Permission to use, copy, modify, and/or distribute this software for any purpose
 with or without fee is hereby granted, provided that the above copyright notice
 and this permission notice appear in all copies.
@@ -375,6 +383,148 @@ OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
 TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 `;
+// d3-ease 3.0.1's LICENSE, verbatim (1,504 bytes, sha256 b989d908…7d08): BSD-3-Clause, with Robert Penner's notice. Read from
+// the local npm cache's copy of its registry-signed tarball (key SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA). 3.0.1 is
+// the newest in d3's range "3" when d3 7.9.0 was published.
+export const D3_EASE_LICENSE = `Copyright 2010-2021 Mike Bostock
+Copyright 2001 Robert Penner
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the author nor the names of contributors may be used to
+  endorse or promote products derived from this software without specific prior
+  written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+`;
+// d3-geo 3.1.1's LICENSE, verbatim (1,857 bytes, sha256 3e3edc12…baee): d3-geo's own ISC licence (Mike Bostock), then
+// GeographicLib's MIT notice (Charles Karney), the part that d3's LICENSE does not hold. Read from the local npm cache's copy
+// of its registry-signed tarball (key SHA256:jl3bwswu…). 3.1.1 is the newest in d3's range "3" when d3 7.9.0 was published.
+export const D3_GEO_LICENSE = `Copyright 2010-2024 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+This license applies to GeographicLib, versions 1.12 and later.
+
+Copyright 2008-2012 Charles Karney
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+`;
+// internmap 2.0.3's LICENSE, verbatim (726 bytes, sha256 9ea89039…bb1f): ISC. Read from the local npm cache's copy of its
+// registry-signed tarball (key SHA256:jl3bwswu…). 2.0.3 is the newest in d3-array 3.2.4's range "1 - 2" when d3 7.9.0 was
+// published.
+export const INTERNMAP_LICENSE = `Copyright 2021 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+`;
+// delaunator 5.0.1's LICENSE, verbatim (738 bytes, sha256 b8878372…4d71; review round 4): ISC, "Copyright (c) 2021,
+// Mapbox". Its tarball was downloaded by --modules-fetch (12,504 bytes; its sha512 is the registry document's integrity and its
+// registry signature verifies with key SHA256:jl3bwswu…, valid when 5.0.1 was published, 2024-01-24). 5.0.1 is the newest in
+// d3-delaunay 6.0.4's range "5" when d3 7.9.0 was published, and dist/d3.js's Delaunator is 5.0.1's index.js (D3_BUNDLED_CODE).
+export const DELAUNATOR_LICENSE = `ISC License
+
+Copyright (c) 2021, Mapbox
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+`;
+// robust-predicates 3.0.2's LICENSE, verbatim (1,210 bytes, sha256 88d9b4eb…9bcd; review round 4): the Unlicense, the same
+// bytes as 3.0.3's. Its tarball was downloaded by --modules-fetch (40,958 bytes; integrity and registry signature as above,
+// published 2023-05-25). 3.0.2 is the newest in delaunator 5.0.1's range "^3.0.2" when d3 7.9.0 was published, and
+// dist/d3.js's orient2d and the helpers it uses are 3.0.2's esm/orient2d.js and esm/util.js (D3_BUNDLED_CODE; 3.0.3 corrected
+// a comment that the bundle still carries).
+export const ROBUST_PREDICATES_LICENSE = `This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <http://unlicense.org>
+`;
+// The modules whose notice is their LICENSE verbatim, by module name (each checked against the bundle read's record).
+export const MODULE_LICENCE_TEXTS = Object.freeze({
+  'd3-ease': D3_EASE_LICENSE, 'd3-geo': D3_GEO_LICENSE, internmap: INTERNMAP_LICENSE, 'd3-delaunay': D3_DELAUNAY_LICENSE,
+  delaunator: DELAUNATOR_LICENSE, 'robust-predicates': ROBUST_PREDICATES_LICENSE, 'd3-scale-chromatic': D3_SCALE_CHROMATIC_LICENSE,
+});
 // The PSF License Agreement for Python (review round 3), verbatim (2,484 bytes, sha256 83b042fc…054a): the "PYTHON SOFTWARE
 // FOUNDATION LICENSE VERSION 2" section of Python 3.9.6's LICENSE, from its heading to the end of clause 8, read from the
 // local copy in Apple's Command Line Tools (no download; lib/python3.9/LICENSE.txt of
@@ -435,116 +585,115 @@ Agreement.
 `;
 // PSF's notice of copyright, as clause 2 of that text quotes it, on a line of its own.
 export const PSF_COPYRIGHT = 'Copyright (c) 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021 Python Software Foundation; All Rights Reserved';
+// The pinned hashes of the two texts that are not npm modules' LICENSE files (each read from its verified source by hand, in
+// the review round that added it; see the comments above APACHE_2_0 and PSF_2_0).
+export const APACHE_2_0_SHA256 = 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4';
+export const PSF_2_0_SHA256 = '83b042fc7d6aca0f10d68e45efa56b9bc0a1496608e7e7728fe09d1a534a054a';
+const APACHE_INTRO = '\n\nThe Apache License, Version 2.0, that the ColorBrewer notice above refers to:\n\n';
+// Each notice's text is its `parts`, joined; each part's wording is checked exactly against a verified source (review round 4;
+// checkNoticeWording):
+//   ['licence', m]        MODULE_LICENCE_TEXTS[m] (its final newline aside): byte for byte the LICENSE that the bundle read
+//                         found for m (the sha256 compared), at the bundle's version (`exact`), from a registry-signed tarball
+//   ['d3-isc']            ISC_BODY: d3's own LICENSE (the verified d3 tarball) after its Copyright line and the blank line
+//   ['bundle', s]         s, verbatim in an attribution comment of the verified tarball's dist/d3.js that this notice covers
+//   ['apache'], ['psf']   APACHE_2_0 and PSF_2_0, their sha256 the pinned hashes above
+//   ['psf-copyright']     PSF_COPYRIGHT: the notice of copyright that clause 2 of PSF_2_0 quotes, its line breaks as spaces
+//   ['words', s]          this tool's own words between two parts: a blank line, or the Apache text's one-line introduction
+const NOTICE_WORDS = Object.freeze(['\n\n', APACHE_INTRO]);
+const notice = (n) => Object.freeze({ ...n, text: n.parts.map(partText).join('') });
+function partText([kind, arg]) {
+  if (kind === 'licence') return MODULE_LICENCE_TEXTS[arg].trimEnd();
+  if (kind === 'd3-isc') return ISC_BODY;
+  if (kind === 'bundle' || kind === 'words') return arg;
+  if (kind === 'apache') return APACHE_2_0.trimEnd();
+  if (kind === 'psf') return PSF_2_0.trimEnd();
+  if (kind === 'psf-copyright') return PSF_COPYRIGHT;
+  throw new Error(`a notice part this script does not know: ${kind}`);
+}
 export const D3_NOTICES = Object.freeze([
-  { module: 'd3-ease', range: 'd3-ease', licence: 'BSD-3-Clause', what: "the easing functions, including Robert Penner's easing equations", evidence: 'function elasticInOut',
-    text: `Copyright 2010-2021 Mike Bostock
-Copyright 2001 Robert Penner
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification,
-are permitted provided that the following conditions are met:
-
-* Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-* Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-* Neither the name of the author nor the names of contributors may be used to
-  endorse or promote products derived from this software without specific prior
-  written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
-ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
-LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
-ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.` },
-  { module: 'd3-geo (GeographicLib)', range: 'd3-geo', licence: 'MIT', what: "d3-geo's geodesic code, from GeographicLib", evidence: 'exports.geoEqualEarth',
-    text: `This license applies to GeographicLib, versions 1.12 and later.
-
-Copyright 2008-2012 Charles Karney
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.` },
-  { module: 'internmap', range: 'd3-array > internmap', licence: 'ISC', what: 'InternMap and InternSet (through d3-array)', evidence: 'class InternMap',
-    text: `Copyright 2021 Mike Bostock\n\n${ISC_BODY}` },
-  { module: 'd3-delaunay', range: 'd3-delaunay', licence: 'ISC', evidence: 'class Voronoi',
+  notice({ module: 'd3-ease', range: 'd3-ease', licence: 'BSD-3-Clause', what: "the easing functions, including Robert Penner's easing equations", evidence: 'function elasticInOut',
+    how: "the notice is d3-ease 3.0.1's LICENSE verbatim (the newest 3.x when d3 7.9.0 was published), from its registry-signed tarball",
+    parts: [['licence', 'd3-ease']] }),
+  notice({ module: 'd3-geo (GeographicLib)', range: 'd3-geo', licence: 'MIT', what: "d3-geo's geodesic code, from GeographicLib", evidence: 'exports.geoEqualEarth',
+    how: "the notice is d3-geo 3.1.1's LICENSE verbatim (the newest 3.x when d3 7.9.0 was published), from its registry-signed tarball: d3-geo's own ISC licence, then GeographicLib's MIT notice, which this entry is for",
+    parts: [['licence', 'd3-geo']] }),
+  notice({ module: 'internmap', range: 'd3-array > internmap', licence: 'ISC', what: 'InternMap and InternSet (through d3-array)', evidence: 'class InternMap',
+    how: "the notice is internmap 2.0.3's LICENSE verbatim (the newest in d3-array's range 1 - 2 when d3 7.9.0 was published), from its registry-signed tarball",
+    parts: [['licence', 'internmap']] }),
+  notice({ module: 'd3-delaunay', range: 'd3-delaunay', licence: 'ISC', evidence: 'class Voronoi',
     what: "d3-delaunay's Delaunay triangulation and Voronoi diagram (Delaunay, Voronoi, cellPolygon)",
-    how: "the notice is d3-delaunay 6.0.4's LICENSE verbatim (the newest 6.x when d3 7.9.0 was published)",
-    text: D3_DELAUNAY_LICENSE.trimEnd() },
-  { module: 'delaunator', range: 'd3-delaunay > delaunator', licence: 'ISC', what: 'the Delaunay triangulation (through d3-delaunay)', evidence: 'class Delaunator',
-    text: `ISC License
-
-Copyright (c) 2021, Mapbox
-
-Permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright notice
-and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND ISC DISCLAIMS ALL WARRANTIES WITH REGARD TO
-THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.
-IN NO EVENT SHALL ISC BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
-CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA
-OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.` },
-  { module: 'robust-predicates', range: 'd3-delaunay > delaunator > robust-predicates', licence: 'Unlicense', what: 'the robust geometric predicates (through delaunator)', evidence: 'function orient2d',
-    text: `This is free and unencumbered software released into the public domain.
-
-Anyone is free to copy, modify, publish, use, compile, sell, or
-distribute this software, either in source code form or as a compiled
-binary, for any purpose, commercial or non-commercial, and by any
-means.
-
-In jurisdictions that recognize copyright laws, the author or authors
-of this software dedicate any and all copyright interest in the
-software to the public domain. We make this dedication for the benefit
-of the public at large and to the detriment of our heirs and
-successors. We intend this dedication to be an overt act of
-relinquishment in perpetuity of all present and future rights to this
-software under copyright law.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
-OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
-ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-OTHER DEALINGS IN THE SOFTWARE.
-
-For more information, please refer to <http://unlicense.org>` },
-  { module: 'quickselect', range: 'd3-array', licence: 'ISC', evidence: 'function quickselect',
+    how: "the notice is d3-delaunay 6.0.4's LICENSE verbatim (the newest 6.x when d3 7.9.0 was published), from its registry-signed tarball",
+    parts: [['licence', 'd3-delaunay']] }),
+  notice({ module: 'delaunator', range: 'd3-delaunay > delaunator', licence: 'ISC', what: 'the Delaunay triangulation (through d3-delaunay)', evidence: 'class Delaunator',
+    how: "the notice is delaunator 5.0.1's LICENSE verbatim, from its registry-signed tarball: 5.0.1 is the newest in d3-delaunay 6.0.4's range 5 when d3 7.9.0 was published, and dist/d3.js's Delaunator class and helpers are 5.0.1's index.js (5.1.0's are not)",
+    parts: [['licence', 'delaunator']] }),
+  notice({ module: 'robust-predicates', range: 'd3-delaunay > delaunator > robust-predicates', licence: 'Unlicense', what: 'the robust geometric predicates (through delaunator)', evidence: 'function orient2d',
+    how: "the notice is robust-predicates 3.0.2's LICENSE verbatim, from its registry-signed tarball: 3.0.2 is the newest in delaunator 5.0.1's range ^3.0.2 when d3 7.9.0 was published, and dist/d3.js's orient2d and the helpers it uses are 3.0.2's esm/orient2d.js and esm/util.js (3.0.3's are not)",
+    parts: [['licence', 'robust-predicates']] }),
+  notice({ module: 'quickselect', range: 'd3-array', licence: 'ISC', evidence: 'function quickselect',
     what: "d3-array's quickselect (behind quantile, median and quickselect), based on mourner/quickselect",
-    how: "copied into d3-array's source; dist/d3.js says \"Based on https://github.com/mourner/quickselect\" and \"ISC license, Copyright 2018 Vladimir Agafonkin.\"",
-    text: `Copyright 2018 Vladimir Agafonkin\n\n${ISC_BODY}` },
-  { module: 'd3-scale-chromatic (ColorBrewer)', range: 'd3-scale-chromatic', licence: 'Apache-2.0', evidence: 'schemeBrBG',
+    how: "copied into d3-array's source; dist/d3.js says \"Based on https://github.com/mourner/quickselect\" and \"ISC license, Copyright 2018 Vladimir Agafonkin.\" The notice is that Copyright statement, verbatim from the bundle, with the ISC text of d3's own LICENSE",
+    parts: [['bundle', 'Copyright 2018 Vladimir Agafonkin'], ['words', '\n\n'], ['d3-isc']] }),
+  notice({ module: 'd3-scale-chromatic (ColorBrewer)', range: 'd3-scale-chromatic', licence: 'Apache-2.0', evidence: 'schemeBrBG',
     what: "the ColorBrewer colour schemes of d3-scale-chromatic (its categorical, diverging and sequential schemes)",
-    how: "the notice is d3-scale-chromatic 3.1.0's LICENSE (the newest 3.x, published the day of d3 7.9.0; the bundle holds its schemeObservable10)",
-    text: `${D3_SCALE_CHROMATIC_LICENSE}\nThe Apache License, Version 2.0, that the ColorBrewer notice above refers to:\n\n${APACHE_2_0}`.trimEnd() },
-  { module: 'd3-array (CPython fsum)', range: 'd3-array', licence: 'PSF-2.0', evidence: 'class Adder',
+    how: "the notice is d3-scale-chromatic 3.1.0's LICENSE verbatim (the newest 3.x, published the day of d3 7.9.0; the bundle holds its schemeObservable10), from its registry-signed tarball, then the Apache License 2.0 that it refers to, verbatim (chromium-bidi 0.11.0's registry-signed LICENSE, the Apache Software Foundation's text)",
+    parts: [['licence', 'd3-scale-chromatic'], ['words', APACHE_INTRO], ['apache']] }),
+  notice({ module: 'd3-array (CPython fsum)', range: 'd3-array', licence: 'PSF-2.0', evidence: 'class Adder',
     what: "d3-array's Adder (exact floating-point summation, behind fsum and fcumsum and d3-geo's area, bounds, centroid, length and polygon containment, which geoContains uses), a port of CPython's math.fsum",
     how: "ported into d3-array's source; dist/d3.js names its source above class Adder, CPython's Modules/mathmodule.c at commit a74eea238f5baba15797e2e8b570d153bc8690a7 (math.fsum). The notice is PSF's notice of copyright and the PSF License Agreement, verbatim as Python 3.9.6's LICENSE holds it (whether a port of this size is a derivative version is a legal judgement; the notice is kept as the conservative reading)",
-    text: `${PSF_COPYRIGHT}\n\n${PSF_2_0}`.trimEnd() },
+    parts: [['psf-copyright'], ['words', '\n\n'], ['psf']] }),
 ]);
+
+/**
+ * A notice's wording, part by part, against its verified sources (review round 4): {text, wording, problems}. `records`: the
+ * bundle read's module records (licenceSha256, exact, signature); `d3Licence`: d3's LICENSE text; `attributions`: dist/d3.js's
+ * attribution comments ({comment, coveredBy, line}). `texts`: the module LICENSE texts (a test passes its own).
+ */
+export function checkNoticeWording(n, { records = [], d3Licence = '', attributions = [], texts = MODULE_LICENCE_TEXTS } = {}) {
+  const sha = (t) => digest('sha256', Buffer.from(t)).toString('hex');
+  const problems = [], wording = [];
+  let text = '';
+  for (const [kind, arg] of n.parts) {
+    if (kind === 'licence') {
+      const r = records.find((x) => x.module === arg), t = texts[arg];
+      if (typeof t !== 'string') problems.push(`no LICENSE text for ${arg}`);
+      if (!r) { problems.push(`the bundle read has no record for ${arg}`); continue; }
+      if (r.exact !== true) problems.push(`${arg}@${r.version} is not the bundle's version (exact is ${r.exact})`);
+      if (!r.signature || r.signature.status !== 'signed') problems.push(`${arg}@${r.version}'s tarball has no verified registry signature`);
+      if (typeof t === 'string' && (sha(t) !== r.licenceSha256 || Buffer.byteLength(t) !== r.licenceSize)) problems.push(`its text is not ${arg}@${r.version}'s ${r.licenceFile} byte for byte`);
+      wording.push({ part: 'licence', module: arg, version: r.version, file: `package/${r.licenceFile}`, sha256: r.licenceSha256, size: r.licenceSize, exact: r.exact,
+        keyid: r.signature && r.signature.keyid, verbatim: true });
+      text += typeof t === 'string' ? t.trimEnd() : '';
+    } else if (kind === 'd3-isc') {
+      const line = copyrightLines(d3Licence)[0];
+      if (!line || d3Licence !== `${line}\n\n${ISC_BODY}\n`) problems.push("the ISC text is not d3's LICENSE after its Copyright line");
+      wording.push({ part: 'd3-isc', source: "d3's LICENSE (the verified d3 tarball) after its Copyright line", sha256: sha(ISC_BODY) });
+      text += ISC_BODY;
+    } else if (kind === 'bundle') {
+      const a = attributions.find((x) => x.coveredBy === n.module && String(x.comment).includes(arg));
+      if (!a) problems.push(`"${arg}" is in no attribution comment of dist/d3.js that this notice covers`);
+      wording.push({ part: 'bundle', text: arg, comment: a ? a.comment : null, line: a ? a.line : null });
+      text += arg;
+    } else if (kind === 'apache' || kind === 'psf') {
+      const [t, want, source] = kind === 'apache' ? [APACHE_2_0, APACHE_2_0_SHA256, "chromium-bidi 0.11.0's LICENSE (registry-signed tarball from the npm cache, review round 1), the Apache Software Foundation's LICENSE-2.0.txt"]
+        : [PSF_2_0, PSF_2_0_SHA256, "Python 3.9.6's LICENSE, lines 73-120 (Apple's Command Line Tools, sealed by its code signature, review round 3)"];
+      if (sha(t) !== want) problems.push(`the ${kind === 'apache' ? 'Apache License 2.0' : 'PSF License Agreement'} text's sha256 is not ${want}`);
+      wording.push({ part: kind, source, sha256: want, verbatim: true });
+      text += t.trimEnd();
+    } else if (kind === 'psf-copyright') {
+      const m = /i\.e\., "([^"]+)" are retained/.exec(PSF_2_0);
+      if (!m || m[1].replace(/\s*\n\s*/g, ' ') !== PSF_COPYRIGHT) problems.push('the PSF notice of copyright is not the one that clause 2 of the PSF License Agreement quotes');
+      wording.push({ part: 'psf-copyright', source: 'the notice of copyright that clause 2 of the PSF License Agreement quotes (its line breaks as spaces)' });
+      text += PSF_COPYRIGHT;
+    } else if (kind === 'words') {
+      if (!NOTICE_WORDS.includes(arg)) problems.push(`words that are not a separator this script allows: ${JSON.stringify(arg)}`);
+      wording.push({ part: 'words', text: arg });
+      text += arg;
+    } else problems.push(`a notice part this script does not know: ${kind}`);
+  }
+  if (text !== n.text) problems.push('its text is not its parts, joined');
+  return { text, wording, problems };
+}
 
 // The G1 read of the bundle (review round 1): every attribution comment of the verified tarball's unminified dist/d3.js (a
 // comment that names a licence or a copyright, or says the code is based on, adapted or ported from another project's) must
@@ -600,33 +749,70 @@ export const attributionCover = (comment) => { const r = D3_ATTRIBUTIONS.find(([
 // Observable, Inc. and Mapbox). The comments of dist/d3.js cannot show a module-level holder that no comment names, so the
 // G1 read also compares the LICENSE of every package in d3's dependency closure (its package.json's dependencies, then
 // theirs) with d3's own. They are read from `--modules <dir>`: registry documents (<name>.json) and tarballs
-// (<name>-<version>.tgz) copied from the local npm cache, with no download. Each tarball's sha512 must be its document's
+// (<name>-<version>.tgz) copied from the local npm cache or, for a version the cache lacks, downloaded by --modules-fetch
+// (review round 4). Each tarball's sha512 must be its document's
 // integrity, its registry signature must verify by the pinned set's rule (with the keys of the verified download), and
 // its version must satisfy the range its dependent asks for. The version read is the newest in range when d3 was
 // published (the bundle records no versions), or, when that one is not in the directory, the newest in range that is:
 // then only the holders' names are compared, not the years (`exact` false, with a note). A holder that d3's LICENSE does
 // not name must be named, in a Copyright line, by a notice whose range ends at that module (for an exact version, the
 // LICENSE's own Copyright line, verbatim); otherwise the run stops.
-// The module directory is made by this script's own --modules-from-cache mode (review round 3), and the versions the read
-// needs are named here (D3_MODULE_VERSIONS): a missing one is reported up front, the read stops when its choice differs from
-// the list or its closure reaches a module the list does not name (or misses one it names), and a version's publication
-// time must be readable (an abbreviated registry document has none).
+// The module directory is made by this script's own --modules-from-cache mode (review round 3) or, where the npm cache lacks a
+// version, its --modules-fetch mode (review round 4), and the versions the read needs are named here (D3_MODULE_VERSIONS): a
+// missing one is reported up front, the read stops when its choice differs from the list or its closure reaches a module the
+// list does not name (or misses one it names), and a version's publication time must be readable (an abbreviated registry
+// document has none).
 // Not bundled: the dependencies of d3-dsv's command-line tools (d3-dsv's package.json `bin`), checked by their absence
 // from dist/d3.js, which has no require( and does not name them.
 const DSV_BIN = "a dependency of d3-dsv's command-line tools (d3-dsv's package.json bin), not of its browser code; dist/d3.js has no require( and does not name it";
 export const D3_NOT_BUNDLED = Object.freeze({ commander: { via: 'd3-dsv', reason: DSV_BIN }, 'iconv-lite': { via: 'd3-dsv', reason: DSV_BIN }, rw: { via: 'd3-dsv', reason: DSV_BIN } });
 // The exact module versions the read of d3 7.9.0's bundle needs: for each module of d3's dependency closure, the newest in
-// its range when d3 7.9.0 was published (2024-03-12), except three that the local npm cache holds only at a later version in
-// range, where the read compares the holders' names and not the years (`exact` false in the manifest): d3-format 3.1.2 (for
-// 3.1.0), delaunator 5.1.0 (for 5.0.1) and robust-predicates 3.0.3 (for 3.0.2).
+// its range when d3 7.9.0 was published (2024-03-12T22:15:07Z), so every record is `exact`. Review round 4: the three that
+// round 3 read at a later version, because the local npm cache held only that one, are now the bundle's own: d3-format 3.1.0
+// (3.1.1 and 3.1.2 were published in 2026), delaunator 5.0.1 (d3-delaunay 6.0.4 asks for "5"; 5.0.1 was published
+// 2024-01-24 and 5.1.0 in 2026) and robust-predicates 3.0.2 (delaunator 5.0.1 asks for "^3.0.2"; 3.0.3 was published in
+// 2026). Their tarballs were downloaded by --modules-fetch. The code agrees: dist/d3.js's Delaunator class and its helpers
+// are delaunator 5.0.1's index.js (D3_BUNDLED_CODE below), which 5.1.0's is not.
 export const D3_MODULE_VERSIONS = Object.freeze({
   'd3-array': '3.2.4', 'd3-axis': '3.0.0', 'd3-brush': '3.0.0', 'd3-chord': '3.0.1', 'd3-color': '3.1.0', 'd3-contour': '4.0.2', 'd3-delaunay': '6.0.4',
-  'd3-dispatch': '3.0.1', 'd3-drag': '3.0.0', 'd3-dsv': '3.0.1', 'd3-ease': '3.0.1', 'd3-fetch': '3.0.1', 'd3-force': '3.0.0', 'd3-format': '3.1.2',
+  'd3-dispatch': '3.0.1', 'd3-drag': '3.0.0', 'd3-dsv': '3.0.1', 'd3-ease': '3.0.1', 'd3-fetch': '3.0.1', 'd3-force': '3.0.0', 'd3-format': '3.1.0',
   'd3-geo': '3.1.1', 'd3-hierarchy': '3.1.2', 'd3-interpolate': '3.0.1', 'd3-path': '3.1.0', 'd3-polygon': '3.0.1', 'd3-quadtree': '3.0.1',
   'd3-random': '3.0.1', 'd3-scale': '4.0.2', 'd3-scale-chromatic': '3.1.0', 'd3-selection': '3.0.0', 'd3-shape': '3.2.0', 'd3-time': '3.1.0',
-  'd3-time-format': '4.1.0', 'd3-timer': '3.0.1', 'd3-transition': '3.0.1', 'd3-zoom': '3.0.0', internmap: '2.0.3', delaunator: '5.1.0',
-  'robust-predicates': '3.0.3',
+  'd3-time-format': '4.1.0', 'd3-timer': '3.0.1', 'd3-transition': '3.0.1', 'd3-zoom': '3.0.0', internmap: '2.0.3', delaunator: '5.0.1',
+  'robust-predicates': '3.0.2',
 });
+// The modules whose code the read compares with dist/d3.js (review round 4), so that the version is shown by the bundle's code
+// as well as by the range: the source files, and the declarations that must be in the bundle. Each top-level declaration of
+// the files (with the comment lines above it) must be in dist/d3.js verbatim, or absent (rollup leaves out what nothing
+// uses); the module syntax (import lines, `export`) and rollup's renames (a `$<n>` suffix) aside.
+export const D3_BUNDLED_CODE = Object.freeze({
+  delaunator: { files: ['index.js'], requires: ['class Delaunator {'] },
+  'robust-predicates': { files: ['esm/util.js', 'esm/orient2d.js'], requires: ['function orient2d(ax, ay, bx, by, cx, cy) {'] },
+});
+const DECL_START = /^(\/\/|const |let |var |function |class |async function )/;
+/** A module's source files against the bundle: {matched, absent, differ}, each a list of the declarations' first lines. */
+export function bundledCode(sources, bundle) {
+  const b = '\n' + String(bundle).replace(/\r\n/g, '\n').replace(/\b([A-Za-z_]\w*)\$\d+\b/g, '$1') + '\n';
+  const out = { matched: [], absent: [], differ: [] };
+  for (const src of sources) {
+    const lines = String(src).replace(/\r\n/g, '\n').split('\n').filter((l) => !/^import\s.*\sfrom\s+['"][^'"]+['"];?\s*$/.test(l))
+      .map((l) => l.replace(/^export default (class|function)\b/, '$1').replace(/^export (const|let|var|function|class|async function)\b/, '$1'));
+    const decls = [];
+    for (const l of lines) {
+      const prev = decls.length ? decls[decls.length - 1] : null;
+      if (DECL_START.test(l) && !(prev && /^\/\//.test(prev[prev.length - 1]) && !/^\/\//.test(l))) decls.push([l]);
+      else if (prev) prev.push(l);
+      else if (l.trim()) throw new Error(`code before the first declaration: ${l.slice(0, 80)}`);
+    }
+    for (const d of decls) {
+      const header = d.find((l) => !/^\/\//.test(l));
+      if (!header) continue;
+      if (!b.includes('\n' + header + '\n')) { out.absent.push(header); continue; }
+      (b.includes('\n' + d.join('\n').replace(/\s+$/, '') + '\n') ? out.matched : out.differ).push(header);
+    }
+  }
+  return out;
+}
 const COPYRIGHT_LINE = /^\s*copyright\s+(?:\(c\)\s*|©\s*)?\d{4}/i;
 /** A licence text's Copyright lines (a line that starts "Copyright <year>" or "Copyright (c) <year>"), trimmed. */
 export const copyrightLines = (text) => String(text).split('\n').filter((l) => COPYRIGHT_LINE.test(l)).map((l) => l.trim());
@@ -849,58 +1035,82 @@ async function cacheContent(cacheDir, integrity) {
  * <name>-<version>.tgz, with cache-index.json recording each file's cache key, cache time and integrity. Every module is
  * checked first: a missing or altered file, or a tarball whose sha512 is not its document's integrity, is reported for every
  * module at once and nothing is written. {code, problems, copied}.
+ * `download` (review round 4; the --modules-fetch mode): a function (url) => Buffer. A tarball, or a full registry document,
+ * that the cache does not hold is then downloaded from its exact registry URL (the document's tarball URL must be that URL)
+ * and held in memory; nothing is written unless every module checks, and the read (`--modules`) verifies each tarball's
+ * integrity and registry signature as for every module. cache-index.json records each downloaded file's URL and time.
  */
-export async function copyModulesFromCache({ cacheDir = defaultNpmCache(), outDir, want = D3_MODULE_VERSIONS, quiet = false } = {}) {
+export async function copyModulesFromCache({ cacheDir = defaultNpmCache(), outDir, want = D3_MODULE_VERSIONS, quiet = false, download = null } = {}) {
   const log = quiet ? () => {} : (s) => console.log(s);
+  const mode = download ? 'modules-fetch' : 'modules-from-cache';
   await mkdir(outDir, { recursive: true });
   if ((await readdir(outDir)).length) throw new Error(`${outDir} is not empty: the module directory goes in a new empty directory`);
   const problems = [], picked = [];
+  const fetched = async (url) => { const at = new Date().toISOString(); const bytes = await download(url); return { bytes, from: { url, downloadedAt: at, sha512: 'sha512-' + digest('sha512', bytes).toString('base64'), bytes: bytes.length } }; };
   for (const [name, version] of Object.entries(want)) {
     const tag = `${name}@${version}`;
     if (name.includes('/')) { problems.push(`${tag}: a scoped package is not read here`); continue; }
     const docUrl = regUrl(name), tgzUrl = `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`;
     const tgzEntries = await cacheEntries(cacheDir, CACHE_PREFIX + tgzUrl), docEntries = await cacheEntries(cacheDir, CACHE_PREFIX + docUrl);
     const miss = [];
-    if (!tgzEntries.length) miss.push(`no cached tarball (${tgzUrl})`);
-    if (!docEntries.length) miss.push(`no cached registry document (${docUrl})`);
+    if (!tgzEntries.length && !download) miss.push(`no cached tarball (${tgzUrl})`);
+    if (!docEntries.length && !download) miss.push(`no cached registry document (${docUrl})`);
     if (miss.length) { problems.push(`${tag}: ${miss.join(' and ')}`); continue; }
-    const t = await cacheContent(cacheDir, tgzEntries[0].integrity);
-    if (!t.bytes) { problems.push(`${tag}: the cached tarball ${t.missing ? 'has no content file' : 'does not match its index integrity'}`); continue; }
+    let tgz = null;
+    if (tgzEntries.length) {
+      const t = await cacheContent(cacheDir, tgzEntries[0].integrity);
+      if (!t.bytes) { problems.push(`${tag}: the cached tarball ${t.missing ? 'has no content file' : 'does not match its index integrity'}`); continue; }
+      tgz = { bytes: t.bytes, entry: tgzEntries[0] };
+    }
     let pick = null, bad = false;
     const why = [];
+    const usable = (bytes, when) => {
+      let j;
+      try { j = JSON.parse(bytes.toString('utf8')); } catch (err) { why.push(`the one ${when} is not JSON`); return null; }
+      const dist = j.versions && j.versions[version] && j.versions[version].dist;
+      if (!dist || !timeOf(j, version)) { why.push(`the one ${when} has no ${dist ? 'publication time' : 'entry'} for ${version}`); return null; }
+      return dist;
+    };
     for (const e of docEntries) {
       const c = await cacheContent(cacheDir, e.integrity);
       if (c.bad) { bad = true; break; }
       if (c.missing) { why.push(`the one cached ${iso(e.time)} has no content file`); continue; }
-      let j;
-      try { j = JSON.parse(c.bytes.toString('utf8')); } catch (err) { why.push(`the one cached ${iso(e.time)} is not JSON`); continue; }
-      const dist = j.versions && j.versions[version] && j.versions[version].dist;
-      if (!dist || !timeOf(j, version)) { why.push(`the one cached ${iso(e.time)} has no ${dist ? 'publication time' : 'entry'} for ${version}`); continue; }
-      pick = { entry: e, bytes: c.bytes, dist };
-      break;
+      const dist = usable(c.bytes, `cached ${iso(e.time)}`);
+      if (dist) { pick = { entry: e, bytes: c.bytes, dist }; break; }
     }
     if (bad) { problems.push(`${tag}: a cached registry document does not match its index integrity`); continue; }
-    if (!pick) { problems.push(`${tag}: no cached full registry document (${why.join('; ')})`); continue; }
-    if (pick.dist.integrity !== 'sha512-' + digest('sha512', t.bytes).toString('base64')) { problems.push(`${tag}: the cached tarball's sha512 is not its registry document's integrity`); continue; }
-    picked.push({ name, version, doc: pick.bytes, docEntry: pick.entry, tgz: t.bytes, tgzEntry: tgzEntries[0] });
+    try {
+      if (!pick && download) {
+        const d = await fetched(docUrl);
+        const dist = usable(d.bytes, `downloaded from ${docUrl}`);
+        if (dist) pick = { from: d.from, bytes: d.bytes, dist };
+      }
+      if (!pick) { problems.push(`${tag}: no ${download ? '' : 'cached '}full registry document (${why.join('; ')})`); continue; }
+      if (pick.dist.tarball !== tgzUrl) { problems.push(`${tag}: the registry document's tarball URL is ${pick.dist.tarball}, not ${tgzUrl}`); continue; }
+      if (!tgz) { const d = await fetched(tgzUrl); tgz = { bytes: d.bytes, from: d.from }; }
+    } catch (e) { problems.push(`${tag}: download failed (${e && e.message ? e.message : e})`); continue; }
+    if (pick.dist.integrity !== 'sha512-' + digest('sha512', tgz.bytes).toString('base64')) { problems.push(`${tag}: the ${tgz.from ? 'downloaded' : 'cached'} tarball's sha512 is not its registry document's integrity`); continue; }
+    picked.push({ name, version, doc: pick.bytes, docEntry: pick.entry, docFrom: pick.from, tgz: tgz.bytes, tgzEntry: tgz.entry, tgzFrom: tgz.from });
   }
   if (problems.length) {
     for (const p of problems) log(`MISSING OR BAD ${p}`);
-    log(`modules-from-cache: nothing written (${problems.length} of ${Object.keys(want).length} module${problems.length === 1 ? '' : 's'} missing or bad)`);
+    log(`${mode}: nothing written (${problems.length} of ${Object.keys(want).length} module${problems.length === 1 ? '' : 's'} missing or bad)`);
     return { code: 1, problems, copied: [] };
   }
   const copied = [];
+  const rec = (file, entry, from, bytes) => (from ? { file, source: 'download', url: from.url, downloadedAt: from.downloadedAt, integrity: from.sha512, bytes: bytes.length }
+    : { file, source: 'npm cache', key: entry.key, cachedAt: iso(entry.time), integrity: entry.integrity, bytes: bytes.length });
+  const said = (from, entry) => (from ? `downloaded ${from.downloadedAt}` : `cached ${iso(entry.time)}`);
   for (const x of picked) {
     await writeFile(path.join(outDir, `${x.name}.json`), x.doc);
     await writeFile(path.join(outDir, `${x.name}-${x.version}.tgz`), x.tgz);
-    copied.push({ module: x.name, version: x.version,
-      document: { file: `${x.name}.json`, key: x.docEntry.key, cachedAt: iso(x.docEntry.time), integrity: x.docEntry.integrity, bytes: x.doc.length },
-      tarball: { file: `${x.name}-${x.version}.tgz`, key: x.tgzEntry.key, cachedAt: iso(x.tgzEntry.time), integrity: x.tgzEntry.integrity, bytes: x.tgz.length } });
-    log(`${x.name}@${x.version}: registry document ${x.doc.length.toLocaleString('en-US')} bytes (cached ${iso(x.docEntry.time)}), tarball ${x.tgz.length.toLocaleString('en-US')} bytes (cached ${iso(x.tgzEntry.time)})`);
+    copied.push({ module: x.name, version: x.version, document: rec(`${x.name}.json`, x.docEntry, x.docFrom, x.doc), tarball: rec(`${x.name}-${x.version}.tgz`, x.tgzEntry, x.tgzFrom, x.tgz) });
+    log(`${x.name}@${x.version}: registry document ${x.doc.length.toLocaleString('en-US')} bytes (${said(x.docFrom, x.docEntry)}), tarball ${x.tgz.length.toLocaleString('en-US')} bytes (${said(x.tgzFrom, x.tgzEntry)})`);
   }
-  await writeFile(path.join(outDir, 'cache-index.json'), JSON.stringify({ about: 'tools/vendor-fetch.mjs --modules-from-cache: each file, copied from the npm cache with no download, and its cache index entry', modules: copied }, null, 2) + '\n');
-  const times = copied.flatMap((c) => [c.document.cachedAt, c.tarball.cachedAt]).sort();
-  log(`modules-from-cache: wrote ${copied.length} registry documents and ${copied.length} tarballs (cached ${times[0].slice(0, 10)} to ${times[times.length - 1].slice(0, 10)}; each checked against its index integrity)`);
+  await writeFile(path.join(outDir, 'cache-index.json'), JSON.stringify({ about: `tools/vendor-fetch.mjs --${mode}: each file, copied from the npm cache (checked against its cache index integrity)${download ? ' or, where the cache does not hold it, downloaded from its registry URL' : ' with no download'}`, modules: copied }, null, 2) + '\n');
+  const fromCache = copied.flatMap((c) => [c.document, c.tarball]).filter((f) => f.source === 'npm cache'), dl = copied.flatMap((c) => [c.document, c.tarball]).filter((f) => f.source === 'download');
+  const times = fromCache.map((f) => f.cachedAt).sort();
+  log(`${mode}: wrote ${copied.length} registry documents and ${copied.length} tarballs (${fromCache.length} from the npm cache${times.length ? `, cached ${times[0].slice(0, 10)} to ${times[times.length - 1].slice(0, 10)}, each checked against its index integrity` : ''}; ${dl.length} downloaded${dl.length ? ': ' + dl.map((f) => f.file).join(', ') : ''}; each tarball's sha512 is its registry document's integrity)`);
   return { code: 0, problems: [], copied };
 }
 
@@ -935,13 +1145,21 @@ export function registrySignature(name, version, dist, publishedAt, keys) {
 // `pins`: the versions the read needs (D3_MODULE_VERSIONS; a test passes its own).
 const timeOf = (doc, version) => { const t = doc && doc.time && doc.time[version]; return typeof t === 'string' && Number.isFinite(Date.parse(t)) ? t : null; };
 export async function readModuleLicences({ modulesDir, d3Pkg, d3Version, d3PublishedAt, d3Licence, d3Js, keys, keysUsed, stops, pins = D3_MODULE_VERSIONS }) {
-  if (!modulesDir) { stops.push('d3 bundle read: give --modules <dir>, the registry documents and tarballs of the bundled modules (made by --modules-from-cache <new empty dir>)'); return null; }
+  if (!modulesDir) { stops.push('d3 bundle read: give --modules <dir>, the registry documents and tarballs of the bundled modules (made by --modules-fetch <new empty dir>, or --modules-from-cache <new empty dir> when the npm cache holds every version)'); return null; }
   if (typeof d3PublishedAt !== 'string' || !Number.isFinite(Date.parse(d3PublishedAt))) { stops.push(`d3 bundle read: no readable publication time for d3 ${d3Version}, so no module version can be chosen by it`); return null; }
   const files = new Set(await readdir(modulesDir));
   // every version the read needs, up front
   const absent = Object.entries(pins).flatMap(([n, v]) => [`${n}.json`, `${n}-${v}.tgz`].filter((f) => !files.has(f)));
-  if (absent.length) { for (const f of absent) stops.push(`d3 bundle read: the module directory has no ${f} (make it with --modules-from-cache <new empty dir>)`); return null; }
+  if (absent.length) { for (const f of absent) stops.push(`d3 bundle read: the module directory has no ${f} (make it with --modules-fetch <new empty dir>, or --modules-from-cache <new empty dir> when the npm cache holds every version)`); return null; }
   const d3Holders = copyrightHolders(d3Licence);
+  // where each tarball came from, as the module directory's cache-index.json records it (the npm cache, or a download)
+  const from = {};
+  try {
+    for (const c of JSON.parse(await readFile(path.join(modulesDir, 'cache-index.json'), 'utf8')).modules || []) {
+      const t = c.tarball || {};
+      from[c.module] = t.source === 'download' ? `downloaded from ${t.url} on ${String(t.downloadedAt).slice(0, 10)}` : `the local npm cache (cached ${String(t.cachedAt).slice(0, 10)})`;
+    }
+  } catch (e) { /* a module directory made by hand has no index: nothing recorded */ }
   const queue = Object.entries(d3Pkg.dependencies || {}).map(([name, range]) => ({ name, range, via: 'd3' }));
   const records = [], notBundled = [], seen = new Set(), pkgs = new Map();
   while (queue.length) {
@@ -996,6 +1214,19 @@ export async function readModuleLicences({ modulesDir, d3Pkg, d3Version, d3Publi
     const cov = licenceCoverage({ module: name, copyright, exact }, D3_NOTICES, d3Holders);
     const rec = { module: name, range, via, version, publishedAt, exact, integrity, signature: sg.signature, licence: pkg.license || null, licenceFile,
       licenceSha256: hashes(lic).sha256, licenceSize: lic.length, copyright, ...cov };
+    // the bundle's code against this version's (review round 4)
+    const bc = D3_BUNDLED_CODE[name];
+    if (bc) {
+      let src = null;
+      try { src = bc.files.map((f) => member(tar, f).toString('utf8')); } catch (e) { stops.push(`d3 bundle read: ${name}@${version}: ${e.message}`); }
+      if (src) {
+        const c = bundledCode(src, d3Js);
+        const unmatched = bc.requires.filter((h) => !c.matched.includes(h));
+        if (c.differ.length || unmatched.length) stops.push(`d3 bundle read: ${name}@${version}: dist/d3.js's code is not this version's (${c.differ.length ? 'differs: ' + c.differ.join('; ') : 'not found: ' + unmatched.join('; ')})`);
+        rec.bundledCode = { files: bc.files.map((f) => `package/${f}`), matched: c.matched.length, absent: c.absent, differ: c.differ };
+      }
+    }
+    if (from[name]) rec.tarballFrom = from[name];
     if (!exact) rec.note = want ? `${want}, the newest ${name} ${range} when d3 ${d3Version} was published, is not in the module directory; ${version}'s LICENSE was read, so its holders' names are compared, not its years`
       : `no ${name} ${range} was published before d3 ${d3Version}; ${version}'s LICENSE was read, so its holders' names are compared, not its years`;
     for (const h of cov.missing) stops.push(`d3 bundle read: ${name}@${version}'s LICENSE names ${h}, whom d3's LICENSE does not name and no notice for ${name} names${exact ? ' in its own Copyright line' : ''}: add its notice to D3_NOTICES`);
@@ -1011,7 +1242,7 @@ export async function readModuleLicences({ modulesDir, d3Pkg, d3Version, d3Publi
 // downloaded keys and valid when the module was published. {records, notBundled, carried, stops}.
 export function carryModuleLicences(prev, { version, npmIntegrity, keys, d3Holders, notices = D3_NOTICES }) {
   const stops = [];
-  const how = 'make a module directory with --modules-from-cache <new empty dir> and give it as --modules <dir>';
+  const how = 'make a module directory with --modules-fetch <new empty dir> (or --modules-from-cache <new empty dir> when the npm cache holds every version) and give it as --modules <dir>';
   if (!prev || !Array.isArray(prev.moduleLicences) || !prev.moduleLicences.length) return { stops: [`d3 bundle read: no --modules, and vendor/manifest.json has no module records to carry forward: ${how}`] };
   if (prev.version !== version || prev.npmIntegrity !== npmIntegrity) return { stops: [`d3 bundle read: no --modules, and vendor/manifest.json's module records are not for the same d3 tarball (${prev.version}): ${how}`] };
   const records = prev.moduleLicences.map((r) => {
@@ -1028,7 +1259,22 @@ export function carryModuleLicences(prev, { version, npmIntegrity, keys, d3Holde
     carried: `not re-read: this run had no --modules, so the ${records.length} records are the previous vendor/manifest.json's for the same d3 tarball (${npmIntegrity.slice(0, 20)}…), their holders compared again with the current notices and their keys with the downloaded ones; their LICENSE files and tarballs were not read again` };
 }
 
-async function verifyAndWrite(dir, { modulesDir = null } = {}) {
+// The pinned set's freshness rule (plan §2.2): {publishedAt, ageDays} or {stop}. The publication time must be readable
+// (review round 4: an unreadable time gave NaN days, and NaN < 14 is false, so the version passed), and so must the fetch time.
+export function freshness(name, version, doc, fetchedMs) {
+  const publishedAt = timeOf(doc, version);
+  const ageDays = publishedAt ? Math.floor((fetchedMs - Date.parse(publishedAt)) / DAY) : NaN;
+  if (Number.isFinite(ageDays) && ageDays >= MIN_AGE_DAYS) return { publishedAt, ageDays };
+  const raw = doc && doc.time ? doc.time[version] : undefined;
+  const ok = Object.keys((doc && doc.time) || {}).filter((k) => /^\d+\.\d+\.\d+$/.test(k) && timeOf(doc, k) && fetchedMs - Date.parse(timeOf(doc, k)) >= MIN_AGE_DAYS * DAY)
+    .sort((x, y) => Date.parse(timeOf(doc, y)) - Date.parse(timeOf(doc, x)));
+  const why = !Number.isFinite(fetchedMs) ? 'the fetch time cannot be read'
+    : !publishedAt ? `no readable publication time (${JSON.stringify(raw ?? null)})` : `published ${publishedAt}, under ${MIN_AGE_DAYS} days old`;
+  return { stop: `${name}@${version}: ${why}; the newest that passes is ${ok.length ? ok[0] : 'none'}` };
+}
+
+/** The verify-and-write phase over a download directory: 0, or 1 with STOP lines and nothing written. Exported for its tests. */
+export async function verifyAndWrite(dir, { modulesDir = null, vendorDir = VENDOR, log = (line) => console.log(line) } = {}) {
   const { index, at } = JSON.parse(await readFile(path.join(dir, 'index.json'), 'utf8'));
   const got = async (url) => { if (!index[url]) throw new Error(`not downloaded: ${url}`); return readFile(path.join(dir, index[url].file)); };
   const json = async (url) => JSON.parse((await got(url)).toString('utf8'));
@@ -1047,14 +1293,10 @@ async function verifyAndWrite(dir, { modulesDir = null } = {}) {
     const tgz = await got(tgzUrl);
     const integrity = 'sha512-' + digest('sha512', tgz).toString('base64');
     const intOk = integrity === v.dist.integrity;
-    // freshness (plan §2.2)
-    const publishedAt = doc.time && doc.time[p.version];
-    const ageDays = publishedAt ? Math.floor((fetchedMs - Date.parse(publishedAt)) / DAY) : null;
-    if (ageDays == null || ageDays < MIN_AGE_DAYS) {
-      const ok = Object.entries(doc.time || {}).filter(([k, t]) => /^\d+\.\d+\.\d+$/.test(k) && fetchedMs - Date.parse(t) >= MIN_AGE_DAYS * DAY).sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
-      stops.push(`${p.package}@${p.version}: published ${publishedAt || 'at an unknown time'}, under ${MIN_AGE_DAYS} days old; the newest that passes is ${ok.length ? ok[0][0] : 'none'}`);
-      continue;
-    }
+    // freshness (plan §2.2); an unreadable or missing publication time is a stop (review round 4)
+    const fr = freshness(p.package, p.version, doc, fetchedMs);
+    if (fr.stop) { stops.push(fr.stop); continue; }
+    const { publishedAt, ageDays } = fr;
     // the registry signature (npm's rule: a key is valid for versions published before its expiry)
     const sg = registrySignature(p.package, p.version, v.dist, publishedAt, keys);
     if (sg.stop) { stops.push(sg.stop); continue; }
@@ -1092,9 +1334,9 @@ async function verifyAndWrite(dir, { modulesDir = null } = {}) {
       if (p.planned && p.planned.npmIntegrity) published.push({ service: 'plan', source: 'the plan\'s transcription of the npm integrity (information only)', hash: p.planned.npmIntegrity, match: p.planned.npmIntegrity === v.dist.integrity });
       const services = new Set(published.filter((x) => x.match && x.service !== 'plan').map((x) => x.service));
       const line = `${p.package}@${p.version} ${f.from}: ${h.size.toLocaleString('en-US')} bytes; ` + published.map((x) => `${x.service} ${x.match ? 'match' : 'NO MATCH'}`).join(', ') + `; ${signature.status}`;
-      console.log(line);
+      log(line);
       if (services.size < 2) { stops.push(`${p.package} ${f.from}: only ${services.size} published hash${services.size === 1 ? '' : 'es'} from separate services agree`); continue; }
-      if (f.size && f.size !== h.size) console.log(`  note: size ${h.size} differs from the plan's ${f.size}`);
+      if (f.size && f.size !== h.size) log(`  note: size ${h.size} differs from the plan's ${f.size}`);
       const entry = {
         name: path.basename(f.from), path: f.to, installedAt: f.installedAt || undefined, package: p.package, version: p.version, role: p.role,
         source: [`${tgzUrl}#package/${f.from}`].concat(p.cdnjs ? [p.cdnjs.file] : []),
@@ -1135,24 +1377,24 @@ async function verifyAndWrite(dir, { modulesDir = null } = {}) {
           const at = full.indexOf(n.evidence);
           if (at < 0) stops.push(`d3 notices: ${n.module}'s evidence "${n.evidence}" is not in dist/d3.js (is the module still bundled?)`);
           return { module: n.module, licence: n.licence, what: n.what,
-            version: (n.how ? `${n.how}; ` : n.range.includes(' > ') ? `bundled through ${n.range.split(' > ').slice(0, -1).join(' > ')}; ` : '') +
+            version: (n.how ? `${n.how}; ` : '') + (n.range.includes(' > ') ? `bundled through ${n.range.split(' > ').slice(0, -1).join(' > ')}; ` : '') +
               `d3's package.json asks for ${top} ${deps[top] || '(not listed)'}; the bundle records no module versions`,
             evidence: { file: 'dist/d3.js', token: n.evidence, found: at >= 0, line: at >= 0 ? full.slice(0, at).split('\n').length : null } };
         });
         entry.attributions = attributionComments(full).map((a) => ({ ...a, coveredBy: attributionCover(a.comment) }));
         const bare = entry.attributions.filter((a) => !a.coveredBy || !(a.coveredBy === 'd3' || a.coveredBy === 'topojson-client' || D3_NOTICES.some((n) => n.module === a.coveredBy)));
         for (const a of bare) stops.push(`d3 dist/d3.js line ${a.line}: an attribution comment that no notice covers: ${a.comment.slice(0, 120)}`);
-        console.log(`  dist/d3.js: ${entry.attributions.length} attribution comments, ${entry.attributions.length - bare.length} covered; ` +
+        log(`  dist/d3.js: ${entry.attributions.length} attribution comments, ${entry.attributions.length - bare.length} covered; ` +
           `${entry.notices.filter((n) => n.evidence.found).length} of ${entry.notices.length} notices' modules found in the bundle`);
         // and each bundled module's own LICENSE against d3's (review round 2); without --modules, the previous manifest's
         // records carried forward, marked (review round 3)
         let ml = null;
         if (modulesDir) {
           ml = await readModuleLicences({ modulesDir, d3Pkg: pkgJson, d3Version: p.version, d3PublishedAt: publishedAt, d3Licence: lic.toString('utf8'), d3Js: full, keys, keysUsed, stops });
-          if (ml) entry.moduleLicencesSource = 'each bundled module\'s registry document and tarball, copied from the local npm cache by `node tools/vendor-fetch.mjs --modules-from-cache <dir>` with no download (each cached file checked against its cache index integrity; the versions named by D3_MODULE_VERSIONS); the tarball\'s sha512 is the document\'s integrity and its registry signature verifies (keys from the verified download) against a key valid at the version\'s publication time; the version is the newest in range when d3 was published unless `exact` is false';
+          if (ml) entry.moduleLicencesSource = 'each bundled module\'s registry document and tarball, from the module directory that `node tools/vendor-fetch.mjs --modules-fetch <dir>` made (review round 4: copied from the local npm cache, each cached file checked against its cache index integrity, and, for a version the cache did not hold, downloaded from its registry URL; each record\'s tarballFrom says which; the versions named by D3_MODULE_VERSIONS); the tarball\'s sha512 is the document\'s integrity and its registry signature verifies (keys from the verified download) against a key valid at the version\'s publication time; the version is the newest in range when d3 was published unless `exact` is false, and for the modules of D3_BUNDLED_CODE the bundle\'s code is that version\'s (bundledCode)';
         } else {
           let prev = null;
-          try { prev = JSON.parse(await readFile(path.join(VENDOR, 'manifest.json'), 'utf8')).files.find((x) => x.package === 'd3') || null; } catch (e) { prev = null; }
+          try { prev = JSON.parse(await readFile(path.join(vendorDir, 'manifest.json'), 'utf8')).files.find((x) => x.package === 'd3') || null; } catch (e) { prev = null; }
           const c = carryModuleLicences(prev, { version: p.version, npmIntegrity: v.dist.integrity, keys, d3Holders: copyrightHolders(lic.toString('utf8')) });
           stops.push(...c.stops);
           if (c.records) {
@@ -1160,17 +1402,27 @@ async function verifyAndWrite(dir, { modulesDir = null } = {}) {
             entry.moduleLicencesSource = prev.moduleLicencesSource;
             entry.moduleLicencesCarried = c.carried;
             for (const r of c.records) if (r.signature && r.signature.keyid) keysUsed.set(r.signature.keyid, r.signature.keyExpires);
-            console.log(`  bundled modules: NOT RE-READ (no --modules): ${c.records.length} records carried forward from vendor/manifest.json, marked`);
+            log(`  bundled modules: NOT RE-READ (no --modules): ${c.records.length} records carried forward from vendor/manifest.json, marked`);
           }
         }
         if (ml) {
           entry.moduleLicences = ml.records;
           entry.notBundled = ml.notBundled;
           const other = ml.records.filter((r) => r.foreign.length);
-          console.log(`  bundled modules: ${ml.records.length} ${entry.moduleLicencesCarried ? 'carried records' : 'LICENSE files'} compared with d3's (holder ${ml.d3Holders.join(', ')}); ${other.length} name other holders: ` +
+          log(`  bundled modules: ${ml.records.length} ${entry.moduleLicencesCarried ? 'carried records' : 'LICENSE files'} compared with d3's (holder ${ml.d3Holders.join(', ')}); ${other.length} name other holders: ` +
             other.map((r) => `${r.module}@${r.version} (${r.foreign.join('; ')}: ${r.missing.length ? 'NO NOTICE' : 'notice ' + r.coveredBy.join(', ')})`).join(', ') +
             `; ${ml.records.filter((r) => !r.exact).length} read at a later version (holders only); not bundled: ${ml.notBundled.map((x) => x.module).join(', ') || 'none'}`);
+          const coded = ml.records.filter((r) => r.bundledCode);
+          if (coded.length) log(`  bundled code: ${coded.map((r) => `${r.module}@${r.version} ${r.bundledCode.matched} declarations as in dist/d3.js (${r.bundledCode.absent.length} left out by the bundler, ${r.bundledCode.differ.length} differ)`).join('; ')}`);
         }
+        // each notice's wording against its verified sources (review round 4)
+        const ctx = { records: (ml && ml.records) || [], d3Licence: lic.toString('utf8'), attributions: entry.attributions };
+        for (const n of entry.notices) {
+          const w = checkNoticeWording(D3_NOTICES.find((x) => x.module === n.module), ctx);
+          for (const pr of w.problems) stops.push(`d3 notices: ${n.module}: ${pr}`);
+          n.wording = w.wording;
+        }
+        log(`  notices: ${entry.notices.length}, each one's wording checked against its verified sources (${entry.notices.flatMap((n) => n.wording).filter((x) => x.part === 'licence').map((x) => `${x.module}@${x.version}`).join(', ')} LICENSE verbatim)`);
         const text = noticesText(p.version, entry.notices);
         if (/<!--|-->|--!>/.test(text)) stops.push('d3 notices: the text cannot go in an HTML comment');
         const nh = hashes(Buffer.from(text));
@@ -1184,10 +1436,10 @@ async function verifyAndWrite(dir, { modulesDir = null } = {}) {
     }
     if (p.licenceTo) writes.push([p.licenceTo, lic]);
   }
-  if (d3Extra) console.log(`d3.min.js mentions: ${d3Extra.bundleMentions.join(', ') || 'none of the notices\' holders'}`);
+  if (d3Extra) log(`d3.min.js mentions: ${d3Extra.bundleMentions.join(', ') || 'none of the notices\' holders'}`);
   if (stops.length) {
-    for (const s of stops) console.log('STOP ' + s);
-    console.log('vendor-fetch: nothing written to vendor/');
+    for (const s of stops) log('STOP ' + s);
+    log('vendor-fetch: nothing written to vendor/');
     return 1;
   }
   const manifest = {
@@ -1199,28 +1451,28 @@ async function verifyAndWrite(dir, { modulesDir = null } = {}) {
     files,
   };
   for (const [rel, bytes] of writes) {
-    const to = path.join(VENDOR, rel);
+    const to = path.join(vendorDir, rel);
     await mkdir(path.dirname(to), { recursive: true });
     await writeFile(to, bytes);
   }
-  await writeFile(path.join(VENDOR, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  console.log(`vendor-fetch: wrote ${writes.length} files and vendor/manifest.json (${files.length} entries; keys ${manifest.registryKeys.map((k) => k.keyid).join(', ') || 'none'})`);
+  await writeFile(path.join(vendorDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  log(`vendor-fetch: wrote ${writes.length} files and vendor/manifest.json (${files.length} entries; keys ${manifest.registryKeys.map((k) => k.keyid).join(', ') || 'none'})`);
   return 0;
 }
 
 export function noticesText(version, notices) {
   const head = `Third-party notices for d3 ${version} (vendor/d3/${version}/d3.min.js)\n\n` +
     `d3 itself is under the ISC licence (LICENSE beside this file). Its bundle also carries code from the modules below,\n` +
-    `whose notices d3's LICENSE does not hold. Their licence texts follow: d3-geo's GeographicLib notice and internmap's\n` +
-    `licence as those packages' own LICENSE files hold them (d3-geo 3.1.1, internmap 2.0.3); d3-delaunay 6.0.4's LICENSE\n` +
-    `verbatim (its holders Observable, Inc. and Mapbox); d3-ease's and robust-predicates' as their own LICENSE files hold\n` +
-    `them (d3-ease 3.0.1, robust-predicates 3.0.3); delaunator's as the standard ISC text with the holder its project names\n` +
-    `(Mapbox); quickselect's as the standard ISC text with the holder that d3's unminified bundle names;\n` +
-    `d3-scale-chromatic 3.1.0's LICENSE verbatim (its ISC licence and the ColorBrewer notice), followed by the full text of\n` +
-    `the Apache License, Version 2.0, that the ColorBrewer notice refers to; and, for d3-array's Adder, a port of CPython's\n` +
-    `math.fsum, PSF's notice of copyright and the PSF License Agreement, verbatim as Python 3.9.6's LICENSE holds them.\n` +
-    `Every other module the bundle carries names only d3's own holder in its LICENSE (each one compared:\n` +
-    `vendor/manifest.json, moduleLicences).\n`;
+    `whose notices d3's LICENSE does not hold. Each text below is checked word for word against a verified source by\n` +
+    `tools/vendor-fetch.mjs (vendor/manifest.json, each notice's wording). The LICENSE files of d3-ease 3.0.1, d3-geo 3.1.1\n` +
+    `(d3-geo's own ISC licence, then GeographicLib's MIT notice), internmap 2.0.3, d3-delaunay 6.0.4, delaunator 5.0.1 and\n` +
+    `robust-predicates 3.0.2 follow verbatim, each the version the bundle holds (the newest in its range when d3 ${version}\n` +
+    `was published) and each read from its registry-signed tarball. Then quickselect's Copyright statement, verbatim as d3's\n` +
+    `unminified bundle gives it, with the ISC text of d3's own LICENSE; d3-scale-chromatic 3.1.0's LICENSE verbatim (its\n` +
+    `ISC licence and the ColorBrewer notice), followed by the full text of the Apache License, Version 2.0, that the\n` +
+    `ColorBrewer notice refers to; and, for d3-array's Adder, a port of CPython's math.fsum, PSF's notice of copyright and\n` +
+    `the PSF License Agreement, verbatim as Python 3.9.6's LICENSE holds them. Every other module the bundle carries names\n` +
+    `only d3's own holder in its LICENSE (each one compared: vendor/manifest.json, moduleLicences).\n`;
   return head + notices.map((n) => {
     const t = D3_NOTICES.find((x) => x.module === n.module);
     return `\n==== ${n.module}: ${n.what}\nLicence: ${n.licence}\nVersion: ${n.version}\n\n${t.text}\n`;
@@ -1253,28 +1505,38 @@ async function checkInstall() {
 }
 
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// The registry download of one exact URL (the --dir and --modules-fetch modes; the package's only network step).
+async function registryGet(url) {
+  const res = await fetch(url, { headers: { accept: url.endsWith('.tgz') ? '*/*' : 'application/json' }, redirect: 'error' });
+  if (!res.ok) throw new Error(`download refused or failed: ${url} -> HTTP ${res.status}`);
+  const body = Buffer.from(await res.arrayBuffer());
+  console.log(`fetched ${url} (${body.length.toLocaleString('en-US')} bytes)`);
+  return body;
+}
 if (invokedDirectly) {
   const a = process.argv.slice(2);
   const usage = 'usage: node tools/vendor-fetch.mjs --dir <new empty directory> [--modules <directory>]\n' +
     '       node tools/vendor-fetch.mjs --from <download directory> [--modules <directory>]\n' +
     '       node tools/vendor-fetch.mjs --modules-from-cache <new empty directory> [--cache <npm cache _cacache directory>]\n' +
+    '       node tools/vendor-fetch.mjs --modules-fetch <new empty directory> [--cache <npm cache _cacache directory>]\n' +
     '       node tools/vendor-fetch.mjs --check-install';
   const o = {};
   let bad = false;
   for (let k = 0; k < a.length; k++) {
     const n = a[k];
-    if (['--dir', '--from', '--modules', '--modules-from-cache', '--cache'].includes(n) && !(n in o) && a[k + 1] && !a[k + 1].startsWith('--')) o[n] = path.resolve(a[++k]);
+    if (['--dir', '--from', '--modules', '--modules-from-cache', '--modules-fetch', '--cache'].includes(n) && !(n in o) && a[k + 1] && !a[k + 1].startsWith('--')) o[n] = path.resolve(a[++k]);
     else if (n === '--check-install' && !(n in o)) o[n] = true;
     else bad = true;
   }
-  const modes = ['--dir', '--from', '--modules-from-cache', '--check-install'].filter((m) => m in o);
-  if (modes.length !== 1 || ('--modules' in o && !['--dir', '--from'].includes(modes[0])) || ('--cache' in o && modes[0] !== '--modules-from-cache')) bad = true;
+  const modes = ['--dir', '--from', '--modules-from-cache', '--modules-fetch', '--check-install'].filter((m) => m in o);
+  if (modes.length !== 1 || ('--modules' in o && !['--dir', '--from'].includes(modes[0])) || ('--cache' in o && !['--modules-from-cache', '--modules-fetch'].includes(modes[0]))) bad = true;
   let code = 2;
   try {
     if (bad) console.error(usage);
     else if (o['--dir']) { await download(o['--dir']); code = await verifyAndWrite(o['--dir'], { modulesDir: o['--modules'] || null }); }
     else if (o['--from']) code = await verifyAndWrite(o['--from'], { modulesDir: o['--modules'] || null });
     else if (o['--modules-from-cache']) code = (await copyModulesFromCache({ cacheDir: o['--cache'] || defaultNpmCache(), outDir: o['--modules-from-cache'] })).code;
+    else if (o['--modules-fetch']) code = (await copyModulesFromCache({ cacheDir: o['--cache'] || defaultNpmCache(), outDir: o['--modules-fetch'], download: registryGet })).code;
     else code = await checkInstall();
   } catch (e) {
     console.error('vendor-fetch: ' + (e && e.message ? e.message : e));

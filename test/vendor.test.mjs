@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFile, cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -235,7 +235,9 @@ test('V-2: every licence file is present and hashed; d3\'s notices list every bu
       assert.deepEqual(x.holders, VF.copyrightHolders(x.copyright.join('\n')));
       assert.deepEqual(x.missing, [], `${x.module}: every holder that d3's LICENSE does not name has a notice of its own`);
       for (const h of x.foreign) assert.ok(text.includes(h), `${x.module}: THIRD-PARTY-NOTICES.txt names ${h}`);
-      if (x.exact) for (const l of x.copyright.filter((l) => x.foreign.some((h) => VF.copyrightHolders(l).includes(h)))) assert.ok(text.includes(l), `${x.module}: ${l}, verbatim`);
+      // review round 4: every record is the bundle's own version, so each foreign holder's Copyright line is checked verbatim
+      assert.equal(x.exact, true, `${x.module}@${x.version}: the version the bundle holds (the newest in range when d3 was published)`);
+      for (const l of x.copyright.filter((l) => x.foreign.some((h) => VF.copyrightHolders(l).includes(h)))) assert.ok(text.includes(l), `${x.module}: ${l}, verbatim`);
     }
     const del = ml.find((x) => x.module === 'd3-delaunay');
     assert.deepEqual([del.version, del.exact, del.licenceSha256, del.foreign, del.coveredBy],
@@ -339,13 +341,13 @@ test('V-2: every licence file is present and hashed; d3\'s notices list every bu
     }
   });
 
-  await t.test('V-2: the bundle read\'s module directory is made by tools/vendor-fetch.mjs from the local npm cache (no download), every module version it needs named, a missing one reported before anything is written; without one the manifest\'s records are carried forward, marked', async () => {
+  await t.test('V-2: the bundle read\'s module directory is made by tools/vendor-fetch.mjs from the local npm cache, or with --modules-fetch from the registry for a version the cache lacks, every module version it needs named, a missing or bad one reported before anything is written; without one the manifest\'s records are carried forward, marked', async () => {
     assert.equal(typeof VF.copyModulesFromCache, 'function', 'tools/vendor-fetch.mjs exports copyModulesFromCache');
     // the list names exactly the versions the read used, and the committed records came from a read, not a carry
     assert.ok(VF.D3_MODULE_VERSIONS && typeof VF.D3_MODULE_VERSIONS === 'object', 'tools/vendor-fetch.mjs exports D3_MODULE_VERSIONS');
     assert.deepEqual(Object.entries(VF.D3_MODULE_VERSIONS).sort(), d3.moduleLicences.map((x) => [x.module, x.version]).sort());
     assert.equal(d3.moduleLicencesCarried, undefined, 'the committed manifest\'s module licences were read, not carried forward');
-    assert.match(d3.moduleLicencesSource, /--modules-from-cache/);
+    assert.match(d3.moduleLicencesSource, /--modules-fetch/);
     // a synthetic npm cache: two modules, each with a full registry document and, cached later, an abbreviated one
     const cache = await mkdtemp(path.join(os.tmpdir(), 'zed-cache-'));
     const outs = [];
@@ -373,10 +375,34 @@ test('V-2: every licence file is present and hashed; d3\'s notices list every bu
       }
       // a module missing from the cache: every missing one is named before anything is written
       const o2 = await out();
-      const r2 = await VF.copyModulesFromCache({ cacheDir: cache, outDir: o2, want: { ...want, 'robust-predicates': '3.0.3', delaunator: '5.1.0' }, quiet: true });
+      const r2 = await VF.copyModulesFromCache({ cacheDir: cache, outDir: o2, want: { ...want, 'robust-predicates': '3.0.2', delaunator: '5.0.1' }, quiet: true });
       assert.equal(r2.code, 1);
-      assert.deepEqual(r2.problems.map((p) => p.split(':')[0]).sort(), ['delaunator@5.1.0', 'robust-predicates@3.0.3']);
+      assert.deepEqual(r2.problems.map((p) => p.split(':')[0]).sort(), ['delaunator@5.0.1', 'robust-predicates@3.0.2']);
       assert.deepEqual(await readdir(o2), [], 'nothing written');
+      // review round 4, --modules-fetch: a version the cache does not hold is downloaded from its exact registry URL (a stand-in
+      // for the network here), its tarball's sha512 checked against its document's integrity before anything is written
+      const dTgz = tarGz({ 'package/package.json': JSON.stringify({ name: 'delaunator', version: '5.0.1' }), 'package/LICENSE': 'Copyright (c) 2021, Mapbox\n' });
+      const dTgzUrl = 'https://registry.npmjs.org/delaunator/-/delaunator-5.0.1.tgz';
+      const dDoc = (integrity) => Buffer.from(JSON.stringify({ name: 'delaunator', versions: { '5.0.1': { dist: { integrity, tarball: dTgzUrl } } }, time: { '5.0.1': '2024-01-24T17:23:22.148Z' } }));
+      const served = (tgz, doc) => { const asked = []; return { asked, get: async (url) => { asked.push(url); if (url === dTgzUrl) return tgz; if (url === 'https://registry.npmjs.org/delaunator') return doc; throw new Error(`HTTP 404 ${url}`); } }; };
+      const good = served(dTgz, dDoc('sha512-' + hash('sha512', dTgz, 'base64')));
+      const o5 = await out();
+      const r5 = await VF.copyModulesFromCache({ cacheDir: cache, outDir: o5, want: { ...want, delaunator: '5.0.1' }, quiet: true, download: good.get });
+      assert.equal(r5.code, 0, JSON.stringify(r5.problems));
+      assert.deepEqual(good.asked.sort(), ['https://registry.npmjs.org/delaunator', dTgzUrl], 'only the version the cache lacks is downloaded, by its exact URLs');
+      assert.ok((await readFile(path.join(o5, 'delaunator-5.0.1.tgz'))).equals(dTgz));
+      const idx = JSON.parse(await readFile(path.join(o5, 'cache-index.json'), 'utf8')).modules;
+      assert.deepEqual(idx.map((c) => [c.module, c.document.source, c.tarball.source]), [['d3-ease', 'npm cache', 'npm cache'], ['internmap', 'npm cache', 'npm cache'], ['delaunator', 'download', 'download']]);
+      assert.equal(idx[2].tarball.url, dTgzUrl);
+      for (const [what, d] of [['a tarball that is not the document\'s integrity', served(Buffer.concat([dTgz, Buffer.from('x')]), dDoc('sha512-' + hash('sha512', dTgz, 'base64')))],
+        ['a failed download', served(null, null)], ['a document whose tarball URL is another', served(dTgz, Buffer.from(dDoc('sha512-' + hash('sha512', dTgz, 'base64')).toString().replace(dTgzUrl, 'https://example.com/d.tgz')))]]) {
+        if (what === 'a failed download') d.get = async (url) => { throw new Error(`HTTP 404 ${url}`); };
+        const o6 = await out();
+        const r6 = await VF.copyModulesFromCache({ cacheDir: cache, outDir: o6, want: { ...want, delaunator: '5.0.1' }, quiet: true, download: d.get });
+        assert.equal(r6.code, 1, what);
+        assert.ok(r6.problems.length === 1 && r6.problems[0].startsWith('delaunator@5.0.1: '), `${what}: ${r6.problems.join('; ')}`);
+        assert.deepEqual(await readdir(o6), [], `${what}: nothing written`);
+      }
       // a cached file that does not match its index integrity
       await writeFile(made.internmap.tarContent, Buffer.from('changed'));
       const o3 = await out();
@@ -412,6 +438,77 @@ test('V-2: every licence file is present and hashed; d3\'s notices list every bu
     c = VF.carryModuleLicences(d3, { version: d3.version, npmIntegrity: d3.npmIntegrity, keys: keys.filter((k) => k.expires === null), d3Holders, notices: VF.D3_NOTICES });
     assert.ok(c.stops.some((s) => /unknown key/.test(s)), c.stops.join('; '));
     assert.ok(VF.carryModuleLicences(null, { version: d3.version, npmIntegrity: d3.npmIntegrity, keys, d3Holders, notices: VF.D3_NOTICES }).stops.some((s) => /--modules-from-cache/.test(s)));
+  });
+
+  // Review round 4:
+  await t.test('V-2: every notice\'s wording is checked exactly against a verified source; delaunator\'s notice is delaunator 5.0.1\'s LICENSE verbatim, the version the bundle holds', async () => {
+    const d3Licence = await readFile(path.join(ROOT, 'vendor', d3.licenceFile), 'utf8');
+    const ctx = { records: d3.moduleLicences, d3Licence, attributions: d3.attributions };
+    // how each notice is made, part by part
+    assert.deepEqual(Object.fromEntries(VF.D3_NOTICES.map((n) => [n.module, n.parts.map((p) => (p[0] === 'words' ? ['words', p[1] === '\n\n' ? 'a blank line' : 'the Apache introduction'] : p))])), {
+      'd3-ease': [['licence', 'd3-ease']], 'd3-geo (GeographicLib)': [['licence', 'd3-geo']], internmap: [['licence', 'internmap']], 'd3-delaunay': [['licence', 'd3-delaunay']],
+      delaunator: [['licence', 'delaunator']], 'robust-predicates': [['licence', 'robust-predicates']],
+      quickselect: [['bundle', 'Copyright 2018 Vladimir Agafonkin'], ['words', 'a blank line'], ['d3-isc']],
+      'd3-scale-chromatic (ColorBrewer)': [['licence', 'd3-scale-chromatic'], ['words', 'the Apache introduction'], ['apache']],
+      [PSF_MODULE]: [['psf-copyright'], ['words', 'a blank line'], ['psf']],
+    });
+    for (const n of d3.notices) {
+      const def = VF.D3_NOTICES.find((x) => x.module === n.module);
+      assert.ok(def.how, `${n.module}: its entry says how its notice was made (its source)`);
+      const w = VF.checkNoticeWording(def, ctx);
+      assert.deepEqual(w.problems, [], `${n.module}: its wording checks`);
+      assert.equal(w.text, def.text);
+      assert.deepEqual(n.wording, w.wording, `${n.module}: the manifest records the check`);
+      assert.ok(text.includes(`\n\n${def.text}\n`), `${n.module}: its text is in THIRD-PARTY-NOTICES.txt`);
+      for (const p of w.wording.filter((x) => x.part === 'licence')) {
+        // the text is the module's LICENSE byte for byte, as the bundle read found it at the bundle's version
+        const r = d3.moduleLicences.find((x) => x.module === p.module);
+        assert.deepEqual([r.exact, r.signature.status, p.exact, p.verbatim], [true, 'signed', true, true], `${p.module}@${r.version}`);
+        assert.equal(hash('sha256', Buffer.from(VF.MODULE_LICENCE_TEXTS[p.module]), 'hex'), r.licenceSha256, `${p.module}: MODULE_LICENCE_TEXTS is ${r.version}'s ${r.licenceFile}`);
+        assert.equal(Buffer.byteLength(VF.MODULE_LICENCE_TEXTS[p.module]), r.licenceSize);
+      }
+    }
+    // delaunator: 5.0.1, the newest 5.x when d3 7.9.0 was published, and the bundle's code is its index.js; its LICENSE says
+    // "THE AUTHOR", not the hand-written "ISC" of review round 3
+    const del = d3.moduleLicences.find((x) => x.module === 'delaunator');
+    assert.deepEqual([del.version, del.exact, del.range, del.licenceSha256, del.copyright], ['5.0.1', true, '5', 'b8878372a0d7d1c303f48659ddbd6881807cd2196e4af2f548d8da0c0f7c4d71', ['Copyright (c) 2021, Mapbox']]);
+    assert.ok(Date.parse(del.publishedAt) < Date.parse(m.files[0].publishedAt), 'published before d3 7.9.0');
+    assert.deepEqual(del.bundledCode, { files: ['package/index.js'], matched: 12, absent: [], differ: [] }, "dist/d3.js's Delaunator is 5.0.1's index.js");
+    assert.match(del.tarballFrom, /^downloaded from https:\/\/registry\.npmjs\.org\/delaunator\/-\/delaunator-5\.0\.1\.tgz on \d{4}-\d{2}-\d{2}$/);
+    const dn = VF.D3_NOTICES.find((x) => x.module === 'delaunator');
+    assert.equal(dn.text, VF.DELAUNATOR_LICENSE.trimEnd());
+    assert.match(dn.how, /delaunator 5\.0\.1's LICENSE verbatim/);
+    const section = text.slice(text.indexOf('==== delaunator:'), text.indexOf('==== robust-predicates:'));
+    assert.ok(section.includes('THE AUTHOR DISCLAIMS ALL WARRANTIES') && !section.includes('ISC DISCLAIMS'), 'delaunator 5.0.1\'s wording');
+    // robust-predicates: 3.0.2 (delaunator 5.0.1 asks for ^3.0.2; 3.0.3 came in 2026), whose code the bundle holds
+    const rp = d3.moduleLicences.find((x) => x.module === 'robust-predicates');
+    assert.deepEqual([rp.version, rp.exact, rp.range, rp.via, rp.bundledCode.differ, rp.bundledCode.matched > 0], ['3.0.2', true, '^3.0.2', 'd3-delaunay > delaunator', [], true]);
+    assert.deepEqual(Object.entries(VF.D3_MODULE_VERSIONS).filter(([k]) => ['d3-format', 'delaunator', 'robust-predicates'].includes(k)).sort(), [['d3-format', '3.1.0'], ['delaunator', '5.0.1'], ['robust-predicates', '3.0.2']]);
+    assert.ok(d3.moduleLicences.every((x) => x.tarballFrom), 'each record says where its tarball came from');
+    assert.deepEqual(d3.moduleLicences.filter((x) => /^downloaded /.test(x.tarballFrom)).map((x) => x.module).sort(), ['d3-format', 'delaunator', 'robust-predicates'], 'only the three the npm cache lacked were downloaded');
+
+    // The check fails on: review round 3's hand-written delaunator text; a record that is not the bundle's version, has no
+    // signature, or is missing; a bundle statement that no attribution comment holds; d3's LICENSE changed; other words.
+    const ROUND3 = `ISC License\n\nCopyright (c) 2021, Mapbox\n\nPermission to use, copy, modify, and/or distribute this software for any purpose\nwith or without fee is hereby granted, provided that the above copyright notice\nand this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED "AS IS" AND ISC DISCLAIMS ALL WARRANTIES WITH REGARD TO\nTHIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.\nIN NO EVENT SHALL ISC BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR\nCONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA\nOR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,\nARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n`;
+    const bad = (def, c) => VF.checkNoticeWording(def, { ...ctx, ...c }).problems;
+    assert.ok(bad({ ...dn, text: ROUND3.trimEnd() }, { texts: { ...VF.MODULE_LICENCE_TEXTS, delaunator: ROUND3 } }).some((p) => /not delaunator@5\.0\.1's LICENSE byte for byte/.test(p)));
+    const recs = (f) => d3.moduleLicences.map((x) => (x.module === 'delaunator' ? f(x) : x)).filter(Boolean);
+    assert.ok(bad(dn, { records: recs((x) => ({ ...x, exact: false })) }).some((p) => /not the bundle's version/.test(p)));
+    assert.ok(bad(dn, { records: recs((x) => ({ ...x, signature: { status: 'unsigned' } })) }).some((p) => /no verified registry signature/.test(p)));
+    assert.ok(bad(dn, { records: recs(() => null) }).some((p) => /no record for delaunator/.test(p)));
+    const qs = VF.D3_NOTICES.find((x) => x.module === 'quickselect');
+    assert.ok(bad({ ...qs, parts: [['bundle', 'Copyright 2019 Vladimir Agafonkin'], ...qs.parts.slice(1)], text: qs.text.replace('2018', '2019') }, {}).some((p) => /in no attribution comment/.test(p)));
+    assert.ok(bad(qs, { d3Licence: d3Licence.replace('THE AUTHOR', 'ISC') }).some((p) => /not d3's LICENSE after its Copyright line/.test(p)));
+    assert.ok(bad({ ...qs, parts: [qs.parts[0], ['words', '\n\nand also:\n\n'], qs.parts[2]], text: qs.text.replace('\n\n', '\n\nand also:\n\n') }, {}).some((p) => /not a separator/.test(p)));
+    assert.ok(bad({ ...dn, text: dn.text + ' ' }, {}).some((p) => /not its parts, joined/.test(p)));
+
+    // the code check itself, on a stand-in: the module syntax and rollup's $<n> renames aside, each declaration is in the
+    // bundle verbatim (matched), changed (differ) or not there (absent)
+    const src = "import {g} from 'x';\n\nconst A = 1;\n\n// says what f does\nexport function f(x) {\n  return g(x) + A;\n}\nexport function unused() {}\nexport default class K {\n  m() { return f(A); }\n}\n";
+    const bundle = 'const A$2 = 1;\n\n// says what f does\nfunction f$1(x) {\n  return g(x) + A$2;\n}\nclass K {\n  m() { return f$1(A$2); }\n}\n';
+    assert.deepEqual(VF.bundledCode([src], bundle), { matched: ['const A = 1;', 'function f(x) {', 'class K {'], absent: ['function unused() {}'], differ: [] });
+    assert.deepEqual(VF.bundledCode([src], bundle.replace('says what', 'tells what')).differ, ['function f(x) {']);
+    assert.deepEqual(VF.bundledCode([src], bundle.replace('g(x) + A$2', 'g(x) - A$2')).differ, ['function f(x) {']);
   });
 
   assert.deepEqual(d3.notices.map((n) => [n.module, n.licence]),
@@ -472,6 +569,55 @@ test('V-4: no vendored version was under 14 days old when it was fetched', () =>
     assert.equal(f.fetchedAt, m.fetchedAt);
     const days = (Date.parse(f.fetchedAt + 'T23:59:59Z') - Date.parse(f.publishedAt)) / 86400000;
     assert.ok(Number.isFinite(days) && Math.floor(days) >= 14 && f.ageDaysAtFetch >= 14, `${f.package}@${f.version}: ${f.ageDaysAtFetch} days`);
+  }
+});
+
+test('V-4: an unreadable or missing publication time stops the fetch (review round 4; a stand-in registry)', async () => {
+  const at = '2026-10-20T05:42:00.000Z', fetchedMs = Date.parse(at), DAY = 86400000;
+  const doc = (t) => ({ versions: { '1.0.0': {} }, time: t === undefined ? {} : { '1.0.0': t } });
+  const iso = (days) => new Date(fetchedMs - days * DAY).toISOString();
+  // the rule before round 4, for the record: an unreadable time gave NaN days, which `< 14` does not reject
+  const before = (t) => { const ageDays = t ? Math.floor((fetchedMs - Date.parse(t)) / DAY) : null; return !(ageDays == null || ageDays < 14); };
+  assert.equal(before('not a date'), true, 'the gap: it passed');
+  for (const [t, why] of [['not a date', /no readable publication time \("not a date"\)/], ['', /no readable publication time \(""\)/], [undefined, /no readable publication time \(null\)/],
+    [null, /no readable publication time \(null\)/], [42, /no readable publication time \(42\)/], [iso(13), /under 14 days old/]]) {
+    const r = VF.freshness('x', '1.0.0', doc(t), fetchedMs);
+    assert.equal(r.publishedAt, undefined, `${JSON.stringify(t)}: not accepted`);
+    assert.match(String(r.stop), why, JSON.stringify(t));
+  }
+  assert.deepEqual(VF.freshness('x', '1.0.0', doc(iso(14)), fetchedMs), { publishedAt: iso(14), ageDays: 14 });
+  assert.match(VF.freshness('x', '1.0.0', doc(iso(30)), NaN).stop, /the fetch time cannot be read/);
+  // the newest version that passes ignores versions whose time cannot be read
+  const many = { versions: {}, time: { '1.0.0': iso(40), '1.1.0': 'soon', '1.2.0': iso(20), '2.0.0': iso(1) } };
+  assert.match(VF.freshness('x', '2.0.0', many, fetchedMs).stop, /the newest that passes is 1\.2\.0$/);
+
+  // The whole --from step on a stand-in download directory: one pinned version per kind of bad time. Each one stops, and
+  // nothing is written into the (scratch) vendor directory.
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-fresh-')), vendorDir = await mkdtemp(path.join(os.tmpdir(), 'zed-fresh-vendor-'));
+  try {
+    const index = { 'https://registry.npmjs.org/-/npm/v1/keys': { file: 'keys.json' } };
+    await writeFile(path.join(dir, 'keys.json'), JSON.stringify({ keys: [{ keyid: 'SHA256:stand-in', expires: null, key: 'AA==' }] }));
+    const times = ['not a date', '', undefined, null, iso(3)];
+    assert.equal(VF.PINS.length, times.length);
+    VF.PINS.forEach((p, k) => {
+      const tgz = Buffer.from(`stand-in tarball ${k}`), tgzUrl = `https://registry.npmjs.org/${p.package}/-/${p.package.split('/').pop()}-${p.version}.tgz`;
+      const d = { name: p.package, versions: { [p.version]: { dist: { tarball: tgzUrl, integrity: 'sha512-' + hash('sha512', tgz, 'base64') } } }, time: times[k] === undefined ? {} : { [p.version]: times[k] } };
+      index[`https://registry.npmjs.org/${p.package.replace('/', '%2f')}`] = { file: `doc-${k}.json` };
+      index[tgzUrl] = { file: `tgz-${k}` };
+      writeFileSync(path.join(dir, `doc-${k}.json`), JSON.stringify(d));
+      writeFileSync(path.join(dir, `tgz-${k}`), tgz);
+    });
+    await writeFile(path.join(dir, 'index.json'), JSON.stringify({ at, index }));
+    const lines = [];
+    const code = await VF.verifyAndWrite(dir, { vendorDir, log: (l) => lines.push(l) });
+    assert.equal(code, 1);
+    const stops = lines.filter((l) => l.startsWith('STOP '));
+    assert.deepEqual(stops.map((l) => l.split(':')[0].slice(5)), VF.PINS.map((p) => `${p.package}@${p.version}`), 'one stop per pinned version');
+    VF.PINS.forEach((p, k) => assert.match(stops[k], k < 4 ? /no readable publication time/ : /under 14 days old/, stops[k]));
+    assert.ok(lines.includes('vendor-fetch: nothing written to vendor/'));
+    assert.deepEqual(await readdir(vendorDir), [], 'nothing written');
+  } finally {
+    for (const d of [dir, vendorDir]) await rm(d, { recursive: true, force: true });
   }
 });
 
