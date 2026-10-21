@@ -856,12 +856,14 @@
     const btn = $('btn-theme');
     if (btn) {
       btn.setAttribute('aria-label', 'Colour theme: ' + theme);
-      btn.title = 'Colour theme: ' + theme + ' (T)';
+      btn.title = themeTitle();
       btn.innerHTML = ICON[theme];
     }
     if (persist) store.set('zed.theme', theme);
     onThemeChange();
   }
+  // (package 12, E1: the hint "(T)" only while single-key shortcuts are on)
+  function themeTitle() { return 'Colour theme: ' + theme + (keysOn ? ' (T)' : ''); }
   function cycleTheme() { applyTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length], true); }
   function onThemeChange() {
     readTokens();
@@ -6587,8 +6589,8 @@
   ];
   // Package 12 (E1, K10; WCAG 2.1.4): the single-key shortcuts can be turned off in the help ("Single-key shortcuts", on by
   // default, stored as zed.shortcuts). Off, the character keys (letters, digits, ".", "/", "?") do nothing, and nothing
-  // advertises them: the title hints lose "(G)", "(?)" and "(F)", and the help marks their key caps as off. Esc, Space and
-  // the arrow keys are not character keys and keep working.
+  // advertises them: the title hints lose "(G)", "(?)", "(F)" and the theme button's "(T)", and the help marks their key
+  // caps as off. Esc, Space and the arrow keys are not character keys and keep working.
   let keysOn = true;
   const CHAR_KEY = /^(?:[A-Z0-9]|[./?])$/;
   // The key a shortcut reads (K10's matcher): e.key as today when it is ASCII (letters upper case); the digits 1 to 3 also
@@ -6619,6 +6621,8 @@
     }
     const fb = $('btn-fog');
     if (fb && !fb.disabled) fb.title = keysOn ? 'Show only official figures (F)' : 'Show only official figures';
+    const tb = $('btn-theme');
+    if (tb) tb.title = themeTitle();
   }
   function initHelp() {
     // (F only with the observer module: without it there is no fog of war; package 12: a row of character keys can be
@@ -7790,6 +7794,14 @@
     $('guide-toc').innerHTML = guideSections().map(([id, label]) =>
       `<button type="button" data-target="${id}"${id === 'guide-regions' ? ' data-regional' : ''}>${esc(pg() ? T('guide.toc.' + id) : label)}</button>`).join('');
     $('guide-body').innerHTML = pg() ? guideHTMLPg() : guideHTML();
+    // (package 12, E15: a table frame without a caption of its own is named after its section's heading, "<heading>: table",
+    // numbered when the section has more than one, so no two frames share a name; the realism section's frames stay as the
+    // shared helper made them)
+    for (const s of $('guide-body').querySelectorAll('.g-sec')) {
+      const h = s.querySelector('h3'), ws = [...s.querySelectorAll('.g-table-wrap[aria-label="Table"]')];
+      if (!h || s.id === 'g-real' || s.closest('#g-real')) continue;
+      ws.forEach((w, k) => w.setAttribute('aria-label', `${h.textContent}: table${ws.length > 1 ? ' ' + (k + 1) : ''}`));
+    }
     guide.built = true;
   }
   function initGuide() {

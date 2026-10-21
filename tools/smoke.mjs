@@ -8927,12 +8927,13 @@ async function p12Axe(page) {
     // of the radio alone would read its hidden label as missing)
     await page.evaluate(() => { for (const i of document.querySelectorAll('input[value="sars"], input[value="mpox"]')) { const l = i.closest('label'); if (l) l.setAttribute('data-p12-k4', ''); } });
     if (!p12AxeOff) {
-      p12AxeOff = await page.evaluate(async (tags, lvl) => {
+      // (the same context as every scan: #g-real and the held-out surfaces are never scanned, even to list the rules)
+      p12AxeOff = await page.evaluate(async (tags, lvl, exclude) => {
         const L = new RegExp(lvl), cand = window.axe.getRules().filter((r) => r.tags.some((t) => L.test(t))).map((r) => r.ruleId);
-        const r = await window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
+        const r = await window.axe.run({ exclude }, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
         const ran = new Set([].concat(r.passes, r.violations, r.incomplete, r.inapplicable).map((x) => x.id));
         return cand.filter((id) => !ran.has(id)).sort();
-      }, AXE_TAGS, AXE_LEVEL.source);
+      }, AXE_TAGS, AXE_LEVEL.source, p12AxeExclude());
     }
     return await page.evaluate(async (tags, off, lvl, exclude) => {
       const L = new RegExp(lvl), A = window.axe, info = new Map(A.getRules().map((r) => [r.ruleId, r.tags]));
@@ -8950,7 +8951,10 @@ async function p12Axe(page) {
             let el = null;
             try { el = document.querySelector(sel); } catch (e) { el = null; }
             const why = [].concat(n.any || [], n.all || [], n.none || []).map((k) => (k && k.data && k.data.messageKey) || '').filter(Boolean)[0] || '';
-            return { impact: n.impact || x.impact || null, sel: sel.slice(0, 160), cls: el && typeof el.className === 'string' ? el.className.slice(0, 60) : '', why };
+            // (its family for R-A's record: tag, id or first class, and the nearest ancestor with an id)
+            const anc = el && el.parentElement ? el.parentElement.closest('[id]') : null;
+            const fam = el ? el.tagName.toLowerCase() + (el.id ? '#' + el.id : typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : '') + (anc ? ' in #' + anc.id : '') : sel.slice(0, 60);
+            return { impact: n.impact || x.impact || null, sel: sel.slice(0, 160), cls: el && typeof el.className === 'string' ? el.className.slice(0, 60) : '', why, fam: fam.slice(0, 90) };
           }) };
       };
       return { violations: r.violations.map(pick), incomplete: r.incomplete.map(pick), notRun: off.filter((id) => !ran.has(id)) };
@@ -8959,22 +8963,27 @@ async function p12Axe(page) {
 }
 // A cell of the matrix: every state's result, and the verdict (plan §4.5's pass rule).
 function p12Cell(name) {
-  const c = { name, states: 0, bad: [], exp: new Map(), inc: new Map(), waived: new Map(), notRun: new Set(), errors: [] };
+  const c = { name, states: 0, bad: [], exp: new Map(), inc: new Map(), waived: new Map(), notRun: new Set(), errors: [], fam: new Map() };
+  // (R-A's record, not the log: each incomplete result's and experimental-rule violation's nodes by rule, reason and family)
+  const famAdd = (k, n) => { const f = `${k} | ${n.fam || n.sel}`; c.fam.set(f, (c.fam.get(f) || 0) + 1); };
   c.add = (state, r) => {
     c.states++;
     for (const id of r.notRun) c.notRun.add(`${id} (${state})`);
     for (const v of r.violations) {
-      if (v.wcag && v.exp) { const k = v.id; c.exp.set(k, (c.exp.get(k) || 0) + v.nodes.length); continue; }
+      if (v.wcag && v.exp) { const k = v.id; c.exp.set(k, (c.exp.get(k) || 0) + v.nodes.length); for (const n of v.nodes) famAdd('experimental ' + k, n); continue; }
       const serious = (n) => n.impact === 'serious' || n.impact === 'critical';
       const nodes = v.wcag ? v.nodes : v.nodes.filter(serious);
       for (const n of nodes) {
         const w = AXE_WAIVERS.find((x) => x.rule === v.id && x.cls.test(n.cls));
-        if (w) { c.waived.set(w.id, (c.waived.get(w.id) || 0) + 1); continue; }
+        if (w) { c.waived.set(w.id, (c.waived.get(w.id) || 0) + 1); famAdd('waived ' + w.id + ' ' + v.id, n); continue; }
         c.bad.push(`${state}: ${v.id}${v.wcag ? '' : ' (best practice)'} ${n.impact || '?'} ${n.sel}`);
       }
-      if (!v.wcag && nodes.length < v.nodes.length) c.inc.set(`${v.id} (best practice, minor or moderate)`, (c.inc.get(`${v.id} (best practice, minor or moderate)`) || 0) + v.nodes.length - nodes.length);
+      if (!v.wcag && nodes.length < v.nodes.length) {
+        c.inc.set(`${v.id} (best practice, minor or moderate)`, (c.inc.get(`${v.id} (best practice, minor or moderate)`) || 0) + v.nodes.length - nodes.length);
+        for (const n of v.nodes) if (!nodes.includes(n)) famAdd(`best practice ${v.id} ${n.impact || '?'}`, n);
+      }
     }
-    for (const v of r.incomplete) for (const n of v.nodes) { const k = v.id + (n.why ? ':' + n.why : ''); c.inc.set(k, (c.inc.get(k) || 0) + 1); }
+    for (const v of r.incomplete) for (const n of v.nodes) { const k = v.id + (n.why ? ':' + n.why : ''); c.inc.set(k, (c.inc.get(k) || 0) + 1); famAdd('incomplete ' + k, n); }
   };
   c.fail = (state, e) => c.errors.push(`${state}: ${String(e && e.message ? e.message : e).split('\n')[0].slice(0, 140)}`);
   c.note = () => {
@@ -9119,7 +9128,7 @@ async function p12AxePass(ctx, out, file, width) {
   for (const th of ['light', 'dark']) {
     const c = cells[th];
     if (errs.length) c.errors.push(...errs);
-    P12_AXE.cells.push({ name: c.name, states: c.states, bad: c.bad, waived: [...c.waived], exp: [...c.exp], inc: [...c.inc], notRun: [...c.notRun], errors: c.errors });
+    P12_AXE.cells.push({ name: c.name, states: c.states, bad: c.bad, waived: [...c.waived], exp: [...c.exp], inc: [...c.inc], notRun: [...c.notRun], errors: c.errors, fam: [...c.fam] });
     check(`[p12-axe] U12-4: axe 4.13.0 (WCAG 2.2 A and AA tags, every off-by-default WCAG A/AA rule enabled and run, best practice apart) on the ${out === 'offline' ? 'offline file' : 'fragment (preview.html)'}, ${th} theme, ${width} px, over §4.5's states in zombie and COVID-19-like pathogen mode: no WCAG violation at any impact and no serious or critical best-practice violation outside the waivers`,
       c.bad.length === 0 && c.notRun.size === 0 && c.errors.length === 0 && c.states === (offline ? 39 : 37), c.note() + (netNotes.length ? '; NETWORK: ' + netNotes.join('; ') : ''));
   }
@@ -9187,7 +9196,7 @@ async function p12AxeExtras(ctx) {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-  P12_AXE.cells.push({ name: cell.name, states: cell.states, bad: cell.bad, waived: [...cell.waived], exp: [...cell.exp], inc: [...cell.inc], notRun: [...cell.notRun], errors: cell.errors });
+  P12_AXE.cells.push({ name: cell.name, states: cell.states, bad: cell.bad, waived: [...cell.waived], exp: [...cell.exp], inc: [...cell.inc], notRun: [...cell.notRun], errors: cell.errors, fam: [...cell.fam] });
   check('[p12-axe] U12-4: axe on #z-damaged (a truncated offline file, light and dark) and on a saved report opened from file://: no WCAG violation and no serious or critical best-practice violation',
     cell.bad.length === 0 && cell.notRun.size === 0 && cell.errors.length === 0 && cell.states === 3, cell.note());
   await p12AxeRecord();
@@ -9268,10 +9277,12 @@ async function p12Keyboard(ctx) {
     const sw = await page.evaluate(() => ({ checked: document.getElementById('opt-keys').checked, role: document.getElementById('opt-keys').getAttribute('role'),
       stored: localStorage.getItem('zed.shortcuts'), off: document.getElementById('help-list').classList.contains('keys-off'),
       caps: [...document.querySelectorAll('#help-list [data-char]')].map((r) => { const o = r.querySelector('.key-off'); return !!o && !o.hidden && o.getClientRects().length > 0; }),
-      titles: ['btn-guide', 'btn-help', 'btn-fog'].map((id) => document.getElementById(id).title) }));
+      titles: ['btn-guide', 'btn-help', 'btn-fog', 'btn-theme'].map((id) => document.getElementById(id).title),
+      // (every title on the page: none may advertise a character key while the switch is off)
+      hints: [...document.querySelectorAll('[title]')].map((el) => el.getAttribute('title')).filter((t) => /\((?:[A-Z0-9]|\?|\/|\.)\)\s*$/.test(t)) }));
     await page.keyboard.press('Escape');
     if (sw.checked || sw.role !== 'switch' || sw.stored !== '0' || !sw.off || !sw.caps.length || sw.caps.some((x) => !x)) bad.push(`switch off: ${JSON.stringify({ ...sw, caps: sw.caps.length })}`);
-    if (sw.titles.some((t) => /\((?:G|\?|F)\)/.test(t))) bad.push(`switch off: a title still advertises a key: ${sw.titles.join(' | ')}`);
+    if (sw.titles.some((t) => /\((?:G|\?|F|T)\)/.test(t)) || sw.hints.length) bad.push(`switch off: a title still advertises a key: ${sw.titles.concat(sw.hints).join(' | ')}`);
     await page.evaluate(() => { window.__p12s = window.ZedDebug.sim; window.ZedDebug.pause(); });
     const d1 = await simDay(page);
     await p12Key(page, 'n', 'KeyN');
@@ -9303,8 +9314,8 @@ async function p12Keyboard(ctx) {
     if (said2 !== want) bad.push(`exercise, Arabic KeyR: said "${said2}", not "${want}"`);
     await page.evaluate(() => window.ZedDebug.exercise.leave());
     await sleep(200);
-    const on = await page.evaluate(() => ({ stored: localStorage.getItem('zed.shortcuts'), titles: ['btn-guide', 'btn-help'].map((id) => document.getElementById(id).title) }));
-    if (on.stored !== '1' || !/\(G\)$/.test(on.titles[0]) || !/\(\?\)$/.test(on.titles[1])) bad.push(`switch on again: ${JSON.stringify(on)}`);
+    const on = await page.evaluate(() => ({ stored: localStorage.getItem('zed.shortcuts'), titles: ['btn-guide', 'btn-help', 'btn-theme'].map((id) => document.getElementById(id).title) }));
+    if (on.stored !== '1' || !/\(G\)$/.test(on.titles[0]) || !/\(\?\)$/.test(on.titles[1]) || !/\(T\)$/.test(on.titles[2])) bad.push(`switch on again: ${JSON.stringify(on)}`);
     notes.push(`switch off: n . 3 g did nothing, Space played, ArrowLeft viewed ${vd}; exercise: R N S . F neither acted nor announced; on again: "${said2}"`);
     // E2: Esc dismisses the map's tooltip, which stays away until the pointer leaves that country, then the story tip
     await page.evaluate(() => { window.ZedDebug.pause(); window.scrollTo(0, 0); });
@@ -9605,28 +9616,39 @@ async function p12ForcedColours(ctx) {
     if (!st.n || st.missing.length) bad.push(`pressed, selected, checked or current states without an outline: ${st.missing.join(', ') || 'none found'}`);
     if (st.adjust.some((a) => a !== 'none') || st.fill !== normalFill) bad.push(`the map and charts: forced-color-adjust ${st.adjust.join(', ')}, fill ${st.fill} (normal ${normalFill})`);
     notes.push(`${st.n} pressed/selected/checked/current states outlined; the map, key and charts keep their colours`);
-    // focus: every control whose CSS suppresses the outline, and the sliders, the scrubber, the speed radios, the story markers
-    await page.evaluate(() => { document.getElementById('btn-setup').click(); });
-    await waitFor(page, () => !document.getElementById('setup').hidden);
-    const targets = sup.concat(['#setup input[type="range"]', '#scrubber', '#speed [role="radio"]', '.story-marker', '#guide-title']);
-    const foc = [];
-    for (const q of targets) {
+    // focus: every control whose CSS suppresses the outline, and the sliders, the scrubber, the speed radios, the story markers,
+    // each where it shows: the sliders in the open setup drawer, the page's controls with it closed, the guide's heads in the
+    // open guide (#g-real hidden first, K4; its heads take focus from the index, tabindex -1). (The country chart and the odds
+    // bar take no focus: aria-hidden graphics.)
+    const focusOne = async (q) => {
       await page.keyboard.press('Shift');   // keyboard modality first, so a programmatic focus shows its ring as after a Tab
-      const r = await page.evaluate(async (sel) => {
+      return page.evaluate(async (sel) => {
         let el = null;
-        try { el = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length > 0 && (x.tabIndex >= 0 || x.id === 'guide-title')); } catch (e) { return { sel, skip: 'bad selector' }; }
+        try { el = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length > 0 && (x.tabIndex >= 0 || x.hasAttribute('tabindex')) && !x.closest('#g-real')); } catch (e) { return { sel, skip: 'bad selector' }; }
         if (!el) return { sel, skip: 'none shown' };
         el.focus();
         await new Promise((r) => setTimeout(r, 30));
         const c = getComputedStyle(el), on = document.activeElement === el && el.matches(':focus-visible');
         return { sel, on, ok: on && c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 1 };
       }, q);
-      foc.push(r);
-      if (q === '#scrubber') await page.evaluate(() => { document.getElementById('setup-close').click(); });
-    }
-    const failed = foc.filter((r) => !r.skip && !r.ok);
-    if (failed.length) bad.push(`focus not visible: ${failed.map((r) => r.sel + (r.on ? '' : ' (no :focus-visible)')).slice(0, 5).join(', ')}`);
-    notes.push(`focus ring on ${foc.filter((r) => r.ok).length} controls (${foc.filter((r) => r.skip).map((r) => r.sel).slice(0, 4).join(', ')} not shown here)`);
+    };
+    const inGuide = (q) => /^(#guide|\.g-)/.test(q);
+    const foc = [];
+    await page.evaluate(() => { document.getElementById('btn-setup').click(); });
+    await waitFor(page, () => !document.getElementById('setup').hidden);
+    foc.push(await focusOne('#setup input[type="range"]'));
+    await page.evaluate(() => { document.getElementById('setup-close').click(); });
+    await waitFor(page, () => document.getElementById('setup').hidden);
+    for (const q of [...new Set(sup.filter((s) => !inGuide(s)).concat(['#scrubber', '#speed [role="radio"]', '.story-marker']))]) foc.push(await focusOne(q));
+    await page.evaluate(() => { document.getElementById('btn-guide').click(); });
+    await waitFor(page, () => !document.getElementById('guide').hidden);
+    const gk = await k4Guard(page);
+    try { for (const q of [...new Set(sup.filter(inGuide).concat(['#guide-title']))]) foc.push(await focusOne(q)); } finally { await k4Unhide(page); }
+    if (!gk.ok) bad.push('K4: the guide was not hidden');
+    for (let k = 0; k < 3 && await page.evaluate(() => !document.getElementById('guide').hidden); k++) { await page.keyboard.press('Escape'); await sleep(100); }
+    const failed = foc.filter((r) => r.skip || !r.ok);
+    if (failed.length) bad.push(`focus not visible: ${failed.map((r) => r.sel + (r.skip ? ' (' + r.skip + ')' : r.on ? '' : ' (no :focus-visible)')).slice(0, 5).join(', ')}`);
+    notes.push(`focus ring on ${foc.filter((r) => r.ok).length} of ${foc.length} controls (${foc.map((r) => r.sel).join(', ')})`);
     // the sliders: a CanvasText track border and a Highlight thumb (a clipped screenshot through K4's guard: the track's own pixels)
     await page.evaluate(() => { if (document.getElementById('setup').hidden) document.getElementById('btn-setup').click(); });
     await waitFor(page, () => !document.getElementById('setup').hidden);
@@ -9708,35 +9730,78 @@ const P12_CLIPPED = `(function () {
   }
   return [...new Set(out)];
 })()`;
-// One pass of U12-8 over U12-4's states: `probe` reads each state.
+// One pass of U12-8 over U12-4's states (both modes, and the halt cover in both): `probe` reads each state.
 async function p12StatePass(ctx, out, file, view, init, probe, label) {
   const res = { states: 0, bad: [], errors: [] };
   const url = pathToFileURL(file).href, cdp = await ctx.browser().target().createCDPSession();
+  const scanner = (page) => {
+    const sc = async (name) => { res.states++; const b = await probe(page, name); for (const x of b) res.bad.push(`${name}: ${x}`); };
+    sc.fail = (name, e) => res.errors.push(`${name}: ${String(e && e.message ? e.message : e).split('\n')[0].slice(0, 120)}`);
+    return sc;
+  };
   try {
     for (const P of [false, true]) {
       const page = await p12Open(ctx, `p12-${label}-${out}-${P ? 'covid' : 'zombie'}`, url, { view, init });
-      const sc = async (name) => { res.states++; const b = await probe(page, name); for (const x of b) res.bad.push(`${name}: ${x}`); };
-      sc.fail = (name, e) => res.errors.push(`${name}: ${String(e && e.message ? e.message : e).split('\n')[0].slice(0, 120)}`);
+      const sc = scanner(page);
       try { await p12AxeStates(page, ctx, cdp, P, sc, out === 'offline'); } catch (e) { sc.fail(P ? 'covid' : 'zombie', e); }
       const pe = page._log.errors.filter((x) => !P12_NETFAIL.test(x));
       if (pe.length) res.errors.push(`${P ? 'covid' : 'zombie'}: ${pe.slice(0, 2).join(' | ')}`);
       await page.close();
     }
+    // (the halt cover, zombie and COVID-19-like, as U12-4 scans it; its own console.error is deliberate, package 10's U10-11)
+    const hp = await p12Open(ctx, `p12-${label}-${out}-halt`, url, { view, init: init.concat([[p12HaltInit]]) });
+    await p12AxeHalt(hp, scanner(hp));
+    const herr = hp._log.errors.filter((x) => !/cannot continue|injected observer fault|official figures failed/.test(x) && !P12_NETFAIL.test(x));
+    if (herr.length) res.errors.push(`halt: ${herr.slice(0, 2).join(' | ')}`);
+    await hp.close();
   } finally { await cdp.detach().catch(() => {}); }
   return res;
 }
+// G0's re-audit (1.4.12): the surfaces that clipped under the overrides before package 12 (E9, E18, E19), each checked by
+// name wherever it shows: its text runs past neither its own box (when that clips) nor the box of an ancestor that clips.
+const P12_NAMED_CLIP = ['#ts-humans', '#ts-fallen', '#ts-zombies', '#transport-status', '.board-row .name', '#cp-humans', '#cp-hidden'];
+const P12_NAMED = `(function (sels) {
+  const seen = {}, cut = [];
+  const clips = (s) => /^(hidden|clip)$/.test(s.overflowX) || /^(hidden|clip)$/.test(s.overflowY);
+  for (const q of sels) {
+    for (const el of document.querySelectorAll(q)) {
+      if (el.closest('[hidden], [aria-hidden="true"], .sr-only') || !el.getClientRects().length || !el.textContent.trim()) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility !== 'visible') continue;
+      seen[q] = (seen[q] || 0) + 1;
+      let worst = 0;
+      if (clips(cs)) worst = Math.max(worst, el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight);
+      let box = null;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (clips(getComputedStyle(a))) { box = a.getBoundingClientRect(); break; }
+      if (box) {
+        const rg = document.createRange(); rg.selectNodeContents(el);
+        for (const r of rg.getClientRects()) worst = Math.max(worst, r.right - box.right, box.left - r.left, r.bottom - box.bottom, box.top - r.top);
+      }
+      if (worst > 1.5) cut.push(q + ' ' + Math.round(worst) + 'px');
+    }
+  }
+  return { seen, cut: [...new Set(cut)] };
+})`;
 async function p12SpacingZoom(ctx) {
   const f = p12Files();
   if (!f) { check('[p12-spacing] U12-8: text spacing and zoom (needs a file: --url)', false, opt.url); return; }
   for (const [out, file] of [['fragment', f.preview], ['offline', f.offline]]) {
-    // text spacing at 1,440 and 390 px: nothing clipped
+    // text spacing at 1,440 and 390 px: nothing clipped (and G0's named surfaces checked wherever they show)
     for (const [w, view] of [['1440', VIEW.desktop], ['390', VIEW.phone]]) {
+      const seen = {};
       const r = await p12StatePass(ctx, out, file, view, [[p12Spacing]], async (page) => {
         await k4Guard(page);
-        try { return await page.evaluate(P12_CLIPPED); } finally { await k4Unhide(page); }
+        try {
+          const named = await page.evaluate(`${P12_NAMED}(${JSON.stringify(P12_NAMED_CLIP)})`);
+          for (const [q, n] of Object.entries(named.seen)) seen[q] = (seen[q] || 0) + n;
+          return (await page.evaluate(P12_CLIPPED)).concat(named.cut.map((x) => 'named ' + x));
+        } finally { await k4Unhide(page); }
       }, `spacing-${w}`);
+      // (each named surface must have been seen in some state of the pass; #transport-status shows at both widths, the tiles'
+      // sub-lines, the board's names and the country panel's figures too, #cp-hidden in pathogen mode's country panel)
+      const unseen = P12_NAMED_CLIP.filter((q) => !seen[q]);
       check(`[p12-spacing] U12-8: under WCAG 1.4.12's text-spacing overrides no text is clipped, on the ${out === 'offline' ? 'offline file' : 'fragment (preview.html)'} at ${w} px, over U12-4's states in both modes`,
-        r.bad.length === 0 && r.errors.length === 0 && r.states === (out === 'offline' ? 37 : 35), `${r.states} states${r.bad.length ? '; CLIPPED: ' + [...new Set(r.bad)].slice(0, 6).join('; ') : ''}${r.errors.length ? '; FAILED: ' + r.errors.slice(0, 3).join('; ') : ''}`);
+        r.bad.length === 0 && r.errors.length === 0 && unseen.length === 0 && r.states === (out === 'offline' ? 39 : 37), `${r.states} states; G0's surfaces (E9, E18, E19) seen: ${P12_NAMED_CLIP.map((q) => `${q} ${seen[q] || 0}`).join(', ')}${r.bad.length ? '; CLIPPED: ' + [...new Set(r.bad)].slice(0, 6).join('; ') : ''}${r.errors.length ? '; FAILED: ' + r.errors.slice(0, 3).join('; ') : ''}`);
     }
     // 200% (720 × 450, 640 × 400) and 400% (320 × 256) zoom: no horizontal scroll
     for (const [w, view] of [['720x450', { width: 720, height: 450, deviceScaleFactor: 1 }], ['640x400', { width: 640, height: 400, deviceScaleFactor: 1 }], ['320x256', { width: 320, height: 256, deviceScaleFactor: 1 }]]) {
@@ -9745,7 +9810,7 @@ async function p12SpacingZoom(ctx) {
         return m.sw > m.iw ? [`scrollWidth ${m.sw} > ${m.iw}`] : [];
       }, `zoom-${w}`);
       check(`[p12-spacing] U12-8: at ${w.replace('x', ' × ')} (${w === '320x256' ? '400%' : '200%'} zoom) the ${out === 'offline' ? 'offline file' : 'fragment (preview.html)'} has no horizontal scroll, over U12-4's states in both modes`,
-        r.bad.length === 0 && r.errors.length === 0 && r.states === (out === 'offline' ? 37 : 35), `${r.states} states${r.bad.length ? '; ' + r.bad.slice(0, 6).join('; ') : ''}${r.errors.length ? '; FAILED: ' + r.errors.slice(0, 3).join('; ') : ''}`);
+        r.bad.length === 0 && r.errors.length === 0 && r.states === (out === 'offline' ? 39 : 37), `${r.states} states${r.bad.length ? '; ' + r.bad.slice(0, 6).join('; ') : ''}${r.errors.length ? '; FAILED: ' + r.errors.slice(0, 3).join('; ') : ''}`);
     }
   }
 }
