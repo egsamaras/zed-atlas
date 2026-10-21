@@ -1800,7 +1800,9 @@ body.guide-open { overflow: hidden; }
   font-size: 10px; font-weight: 800; font-stretch: 75%; letter-spacing: 0.12em; text-transform: uppercase;
   border: 1px solid currentColor;
 }
-.g-status--pass { color: var(--cleared); }
+/* (package 12, E27, WCAG 1.4.3, G3 review: the text variant of the cleared green, as the cleared chip's (E3): --cleared was
+   4.44:1 on the guide's --bg in the light theme, at 10 px; axe left it incomplete over the table frames' scroll shadows) */
+.g-status--pass { color: var(--cleared-text); }
 .g-status--fail { color: var(--zombie-text); }
 /* Near limit (package 5, SPEC §5.8): a passing row close to a bound; information, never a failure. */
 .g-status--near { color: var(--warn-text); border-style: dashed; margin-top: 3px; }

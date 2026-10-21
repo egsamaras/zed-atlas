@@ -9000,16 +9000,20 @@ async function p12Axe(page) {
       }, AXE_TAGS, AXE_LEVEL.source, exclude);
     }
     const res = await page.evaluate(P12_AXE_RUN, AXE_TAGS, p12AxeOff, AXE_LEVEL.source, exclude, null, null);
-    // the about-the-data note, when it shows: scanned (color-contrast reached it)
+    // the about-the-data note, when it shows: scanned (color-contrast reached it) in the scans' own context, the whole document
+    // with the same exclusions (G3 review round 1: an `include` of the note alone would override an exclusion of it, so a
+    // context that left it out again would still have passed); a contrast violation in it fails the cell
     res.about = await page.evaluate(async (excl) => {
       const n = document.querySelector('.about-note');
       if (!n || !n.getClientRects().length || n.closest('[hidden]')) return null;
       const box = n.closest('#help'), y = box ? box.scrollTop : 0;
       n.scrollIntoView({ block: 'center' });
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-      const r = await window.axe.run({ include: [['.about-note']], exclude: excl }, { runOnly: { type: 'rule', values: ['color-contrast'] } });
+      const r = await window.axe.run({ exclude: excl }, { runOnly: { type: 'rule', values: ['color-contrast'] } });
       if (box) box.scrollTop = y;
-      return [].concat(r.passes, r.violations, r.incomplete).some((x) => x.nodes.length > 0);
+      const inNote = (x) => x.nodes.filter((nd) => { let el = null; try { el = document.querySelector(String([].concat(nd.target)[0])); } catch (e) { el = null; } return !!el && !!el.closest('.about-note'); }).length;
+      const seen = [].concat(r.passes, r.violations, r.incomplete).reduce((s, x) => s + inNote(x), 0);
+      return !seen ? false : r.violations.reduce((s, x) => s + inNote(x), 0) ? 'violation' : true;
     }, exclude);
     res.release = rel;
     // every scroll place of every scroller
@@ -9067,7 +9071,7 @@ function p12Cell(name) {
   c.add = (state, r) => {
     c.states++;
     // (G3 review: the about-the-data note scanned wherever it shows; the scroll places' counts)
-    if (r.about === true) c.about.ok++; else if (r.about === false) c.about.bad.push(state);
+    if (r.about === true) c.about.ok++; else if (r.about === false) c.about.bad.push(state); else if (r.about === 'violation') c.about.bad.push(`${state} (a contrast violation)`);
     if (r.scroll) for (const k of Object.keys(c.scroll)) c.scroll[k] += r.scroll[k] || 0;
     for (const id of r.notRun) c.notRun.add(`${id} (${state})`);
     for (const v of r.violations) {
@@ -9090,7 +9094,7 @@ function p12Cell(name) {
   c.note = () => {
     const m = (x) => [...x].map(([k, n]) => `${k} ${n}`).join(', ') || 'none';
     return `${c.states} scans (${c.scroll.scrollers} scrollers scanned at ${c.scroll.places} scroll places, ${c.scroll.added} nodes found only there, ${c.scroll.halfHidden} targets only half under a sticky part there); ` +
-      `the about-the-data note scanned in ${c.about.ok} state${c.about.ok === 1 ? '' : 's'}${c.about.bad.length ? ', NOT SCANNED in ' + c.about.bad.join(', ') : ''}; ` +
+      `the about-the-data note scanned in ${c.about.ok} state${c.about.ok === 1 ? '' : 's'}${c.about.bad.length ? ', NOT SCANNED (or failed) in ' + c.about.bad.join(', ') : ''}; ` +
       `WCAG and serious best-practice violations ${c.bad.length}${c.bad.length ? ': ' + c.bad.slice(0, 6).join('; ') : ''}; ` +
       `waived ${m(c.waived)}; experimental-rule violations (nodes) ${m(c.exp)}; incomplete (nodes) ${m(c.inc)}` +
       `${c.notRun.size ? '; OFF-BY-DEFAULT RULES NOT RUN: ' + [...c.notRun].slice(0, 4).join(', ') : ''}${c.errors.length ? '; STATES THAT FAILED: ' + c.errors.slice(0, 4).join('; ') : ''}`;
@@ -10295,6 +10299,76 @@ async function p12Presentation(ctx) {
     gb.length === 0 && gn.length > 0, gb.slice(0, 4).join('; ') || gn.join(', '));
 }
 
+// E27 (WCAG 1.4.3; G3 review round 1, builder A): what axe leaves `incomplete` in the guide over a gradient, the table frames'
+// cells and status pills (the frames draw scroll shadows) and the striped chips, measured from the computed colours: each
+// text's colour composited over its own background, down to the first opaque one, with every stop of a gradient under it
+// (an opaque striped chip: its stripes alone), but the table frames' scroll shadows, which show only at an edge with more
+// to show (at rest the frame's covers hide them). Zombie and COVID-19-like guides, light and dark, #g-real and the held-out
+// preset surfaces hidden (K4) and skipped. Families and ratios only, never text.
+async function p12GuideContrast(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-contrast] E27: the guide\'s table cells, status pills and chips (needs a file: --url)', false, opt.url); return; }
+  const url = pathToFileURL(f.preview).href, bad = [], notes = [];
+  for (const P of [false, true]) {
+    const tag = P ? 'covid' : 'zombie';
+    const page = await p12Open(ctx, `p12-gcontrast-${tag}`, url, { view: VIEW.desktop });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      if (P) await p11Load(page, await p11Code(page, 'covid', '156', 1));
+      await p12Press(page, '#btn-guide');
+      await p12Want(page, () => !document.getElementById('guide').hidden, null, 'the guide did not open');
+      for (const th of ['light', 'dark']) {
+        await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: th }]);
+        await sleep(300);
+        const g = await k4Guard(page);
+        try {
+          if (!g.ok) throw new Error(`K4: not hidden (${k4Note(g)})`);
+          const r = await page.evaluate(() => {
+            const parse = (str) => { const out = [], re = /rgba?\(([^)]+)\)|color\(srgb ([^)]+)\)/g; let m; while ((m = re.exec(str))) { if (m[1]) { const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); out.push([p[0], p[1], p[2], p.length > 3 ? p[3] : 1]); } else { const p = m[2].split(/[ /]+/).filter(Boolean).map(Number); out.push([p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]); } } return out; };
+            const over = (a, b) => { const al = a[3] + b[3] * (1 - a[3]); return al ? [0, 1, 2].map((i) => (a[i] * a[3] + b[i] * b[3] * (1 - a[3])) / al).concat([al]) : [0, 0, 0, 0]; };
+            const lum = (c) => { const q = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * q(c[0]) + 0.7152 * q(c[1]) + 0.0722 * q(c[2]); };
+            const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+            const fams = {};
+            const els = document.querySelectorAll('#guide .g-table-wrap th, #guide .g-table-wrap td, #guide .g-table-wrap span, #guide .g-status, #guide .chip');
+            for (const el of els) {
+              if (!el.getClientRects().length || el.closest('#g-real, [data-p12-k4], .sr-only, [aria-hidden="true"], [hidden]')) continue;
+              if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+              const layers = []; let base = [255, 255, 255, 1];
+              for (let a = el; a; a = a.parentElement) {
+                const cs = getComputedStyle(a), bc = parse(cs.backgroundColor)[0] || [0, 0, 0, 0];
+                const stops = cs.backgroundImage !== 'none' && !a.classList.contains('g-table-wrap') ? parse(cs.backgroundImage) : [];
+                if (bc[3] >= 1 && !stops.length) { base = bc; break; }
+                layers.push({ bc, stops });
+              }
+              let cands = [base];
+              for (const L of layers.reverse()) {
+                cands = cands.map((c) => over(L.bc, c));
+                if (L.stops.length) { const st = cands.flatMap((c) => L.stops.map((s) => over(s, c))); cands = L.stops.every((s) => s[3] >= 1) ? st : cands.concat(st); }
+              }
+              const cs = getComputedStyle(el), fg = parse(cs.color)[0], size = parseFloat(cs.fontSize), w = +cs.fontWeight;
+              const need = size >= 24 || (w >= 700 && size >= 18.66) ? 3 : 4.5;
+              const worst = Math.min(...cands.map((c) => ratio(over(fg, c), c)));
+              const fam = `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).pop() : ''} in #${(el.closest('.g-sec, [id]') || {}).id || '?'}`;
+              const e = fams[fam] = fams[fam] || { n: 0, min: Infinity, need, below: 0 };
+              e.n++; e.min = Math.min(e.min, worst); if (worst < need) e.below++;
+            }
+            return fams;
+          });
+          const fams = Object.entries(r);
+          for (const [fam, e] of fams) if (e.below) bad.push(`${tag} ${th}: ${fam} ${e.below} of ${e.n} below ${e.need}:1 (lowest ${e.min.toFixed(2)})`);
+          const low = fams.reduce((m, [fam, e]) => (e.min / e.need < m.v ? { v: e.min / e.need, s: `${fam} ${e.min.toFixed(2)}:1` } : m), { v: Infinity, s: '' });
+          notes.push(`${tag} ${th}: ${fams.reduce((s, [, e]) => s + e.n, 0)} texts in ${fams.length} families, closest to its threshold ${low.s}`);
+        } finally { await k4Unhide(page); }
+      }
+    } catch (e) { bad.push(`${tag} threw: ` + String(e && e.message ? e.message : e).split('\n')[0]); } finally {
+      if (page._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push(tag + ': errors' + errNote(page));
+      await page.close();
+    }
+  }
+  check('[p12-contrast] E27 (WCAG 1.4.3): in the guide, the table frames\' cells, the status pills and the chips, which axe leaves incomplete over a gradient, each meet 4.5:1 (3:1 when large) over their own background, measured from the computed colours, zombie and COVID-19-like, light and dark',
+    bad.length === 0 && notes.length === 4, bad.slice(0, 4).join('; ') || notes.join('; '));
+}
+
 // U12-1's E5 key mapping (G3 review, finding 11): with the fixture's allow-list, a Table cell under its moved key with its old
 // text is no difference, a Measures cell and a phone's newly shown column are allowed additions, and a cell whose text
 // changed or that was lost is a difference (before, one allow entry covered every key of the Table).
@@ -10346,6 +10420,7 @@ async function p12Main(browser) {
   await each('[p12-names] E22 the Regions rows\' names', p12RegionNames);
   await each('[p12-status] E10 the fields\' status lines', p12FieldLines);
   await each('[p12-present] the review\'s presentation checks', p12Presentation);
+  await each('[p12-contrast] E27 the guide\'s contrast under gradients', p12GuideContrast);
   await attempt('[p12-identity] U12-1\'s allow-list (E5)', p12IdentityAllow);
   // review G2 round 1 (builder O): K4's screenshot guard
   await each('[p12-k4] K4 the screenshot guard', p12K4Guard);
