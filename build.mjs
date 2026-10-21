@@ -160,10 +160,16 @@ export const NOTICES = Object.freeze({
 // class zboot to <html> first), or when ZBOOT finds the file incomplete at load (class zdamaged); with JavaScript off the
 // head's <noscript> style hides it, so only the <noscript> notice shows. No animation is used (the reduced-motion block
 // turns animations off).
+// Package 12, step 4 (builder A, the notices' presentation): the text keeps a readable line length on a wide screen (the
+// padding falls back to 16 px where max() is unknown); and while #z-damaged or the <noscript> notice is the page's message
+// (ZBOOT never ran, or found the file cut short), the page's own parts, which cannot work without their scripts, are not
+// shown, so the notice is all a reader meets (WCAG 1.3.2, 2.4.3: no dead controls before or after it). An old browser
+// that keeps #z-legacy still shows the page (ZBOOT runs there).
 export const NOTICE_CSS =
-  '.z-notice{margin:0;padding:12px 16px;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#111;background:#fff4d6;border-bottom:2px solid #7a4f00}' +
+  '.z-notice{margin:0;padding:12px 16px;padding:12px max(16px,calc(50% - 36em));font:15px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#111;background:#fff4d6;border-bottom:2px solid #7a4f00}' +
   '@supports (color: color-mix(in srgb, red 50%, blue)) and selector(:has(a)){#z-legacy{display:none}}' +
-  '#z-damaged{display:none}html:not(.zboot) #z-damaged{display:block}html.zdamaged #z-damaged{display:block}';
+  '#z-damaged{display:none}html:not(.zboot) #z-damaged{display:block}html.zdamaged #z-damaged{display:block}' +
+  'html:not(.zboot) body>:not(.z-notice):not(noscript),html.zdamaged body>:not(.z-notice):not(noscript){display:none!important}';
 export const NOSCRIPT_HEAD = '<noscript><style>#z-damaged{display:none!important}</style></noscript>';
 // ZBOOT (offline only; the first script; ES5, as Internet Explorer mode runs it): marks the page as booting (hiding
 // #z-damaged), tells the page which output it is (window.ZBOOT: out, ver, prefix), and at load flags the file as damaged

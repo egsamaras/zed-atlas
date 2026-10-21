@@ -122,7 +122,9 @@ test('real build: fragment, preview and contract', async (t) => {
       assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
     }
     assert.match(markup, /<div id="guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>/);
-    assert.match(markup, /<button id="btn-guide" aria-expanded="false" aria-controls="guide" aria-label="How it works"/);
+    // (package 12, E7 (WCAG 2.5.3): no aria-label; the name is the visible text at each width, "How it works" or, under
+    // 480 px, "Guide": the expected value changed with the fix, the test's name did not)
+    assert.match(markup, /<button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works \(G\)"><span class="guide-long">How it works<\/span><span class="guide-short">Guide<\/span><\/button>/);
     // The masthead's first tool is "How it works".
     const tools = markup.slice(markup.indexOf('class="mast-tools"'));
     assert.ok(tools.indexOf('id="btn-guide"') < tools.indexOf('id="btn-setup"'));

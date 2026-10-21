@@ -3,17 +3,17 @@
 <!--@STYLES-->
 <a class="skip-link" href="#main">Skip to simulation</a>
 <header id="masthead">
-  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span id="fog-stamp" class="fog-stamp" hidden>Official figures</span><span class="standfirst">A fictional zombie virus, simulated across <span id="standfirst-n">202</span> countries.</span></div>
+  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span id="fog-stamp" class="fog-stamp" hidden>Official figures</span><span class="standfirst">A fictional zombie virus, simulated across <span id="standfirst-n">202</span> countries.</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
-    <button id="btn-guide" aria-expanded="false" aria-controls="guide" aria-label="How it works" title="How the simulation works (G)"><span class="guide-long">How it works</span><span class="guide-short" aria-hidden="true">Guide</span></button>
+    <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)"><span class="guide-long">How it works</span><span class="guide-short">Guide</span></button>
     <button id="btn-setup" aria-expanded="false" aria-controls="setup">New outbreak</button>
     <button id="btn-theme" aria-label="Colour theme: system"></button>
     <button id="btn-help" aria-expanded="false" aria-controls="help" aria-label="Shortcuts and data sources" title="Shortcuts and data sources (?)">?</button>
   </nav>
 </header>
 <div id="ex-resume" hidden></div>
-<div id="demo-banner" hidden><p>Demo of a fictional outbreak. <span id="demo-verb">Click</span> any country to start your own.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div>
+<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p>Demo of a fictional outbreak. <span id="demo-verb">Click</span> any country to start your own.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
 <section id="tiles" aria-label="World status">
   <div class="tile" id="tile-day"><span class="tile-label">Day</span><span class="tile-value" id="tv-day"></span><span class="tile-sub" id="ts-day"></span></div>
   <div class="tile" id="tile-humans"><span class="tile-label">Humans left</span><span class="tile-value" id="tv-humans"></span><span class="tile-sub" id="ts-humans"></span></div>
@@ -33,24 +33,26 @@
     </div>
     <div id="map-tools">
       <div id="region-chips" role="group" aria-label="Zoom to continent">
-        <button data-region="world" aria-pressed="true">World</button><button data-region="n-america" aria-pressed="false" aria-label="North America">N. America</button><button data-region="s-america" aria-pressed="false" aria-label="South America">S. America</button><button data-region="europe" aria-pressed="false">Europe</button><button data-region="africa" aria-pressed="false">Africa</button><button data-region="asia" aria-pressed="false">Asia</button><button data-region="oceania" aria-pressed="false">Oceania</button>
+        <button data-region="world" aria-pressed="true">World</button><button data-region="n-america" aria-pressed="false" aria-label="N. America (North America)">N. America</button><button data-region="s-america" aria-pressed="false" aria-label="S. America (South America)">S. America</button><button data-region="europe" aria-pressed="false">Europe</button><button data-region="africa" aria-pressed="false">Africa</button><button data-region="asia" aria-pressed="false">Asia</button><button data-region="oceania" aria-pressed="false">Oceania</button>
       </div>
       <label class="search"><span>Find country</span><input id="country-search" list="country-options" autocomplete="off"></label>
       <datalist id="country-options"></datalist>
+      <p id="search-status" class="field-status" role="status"></p>
       <div class="view-tools"><button id="btn-metric" aria-pressed="false">Show humans left</button><button id="btn-fog" type="button" aria-pressed="false" title="Show only official figures (F)" hidden>Fog of war</button><button id="btn-table" aria-pressed="false">Table</button></div>
     </div>
-    <div id="table-wrap" hidden><table id="country-table"><caption class="sr-only">Countries</caption><thead></thead><tbody></tbody></table></div>
+    <div id="table-wrap" tabindex="0" role="region" aria-labelledby="table-caption" hidden><table id="country-table"><caption id="table-caption" class="sr-only">Countries</caption><thead></thead><tbody></tbody></table></div>
     <div id="transport-slot"><section id="transport" aria-label="Playback">
       <button id="btn-play" aria-label="Play"></button>
       <button id="btn-step" aria-label="Advance one day"></button>
       <div id="speed" role="radiogroup" aria-label="Speed">
         <button role="radio" data-speed="1" aria-checked="false">1×</button><button role="radio" data-speed="2" aria-checked="true">2×</button><button role="radio" data-speed="3" aria-checked="false">3×</button>
       </div>
-      <button id="btn-live" aria-label="Back to live" hidden>Back to live</button>
+      <button id="btn-live" aria-label="Back to live" hidden><span class="live-long">Back to live</span><span class="live-short" aria-hidden="true">Live</span></button>
       <span id="transport-status" class="muted"></span>
     </section></div>
     <section id="timeline" aria-label="Timeline">
       <svg id="timeline-svg" aria-hidden="true"></svg>
+      <div id="tl-table" class="sr-only"></div>
       <div id="story-bar" role="toolbar" aria-label="Key moments"></div>
       <div id="story-tip" aria-hidden="true" hidden></div>
       <div id="scrubber" role="slider" tabindex="0" aria-label="View day" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext=""></div>
@@ -75,7 +77,7 @@
       <p id="cp-asof" class="cp-asof" hidden></p>
       <p id="cp-origin"></p>
       <div id="cp-route-box" class="cp-route" hidden><h3 id="cp-route-title" class="ec-chain-title">Route from patient zero</h3><ol id="cp-route" aria-labelledby="cp-route-title"></ol></div>
-      <svg id="cp-chart" aria-hidden="true"></svg>
+      <svg id="cp-chart" aria-hidden="true"></svg><div id="cp-chart-table" class="sr-only"></div>
       <ol id="cp-timeline" class="chips" aria-label="Response timeline"></ol>
       <section id="panel-regions" class="cp-regions" data-regional hidden aria-labelledby="cp-regions-title">
         <h3 id="cp-regions-title">Regions</h3><p id="cp-regions-sum" class="cp-regions-sum"></p>
@@ -96,15 +98,15 @@
   <div id="extras">
     <section id="board" class="panel" aria-labelledby="board-title">
       <h2 id="board-title">Leaderboard</h2>
-      <div role="tablist"><button role="tab" id="board-tab-hit" aria-selected="true" aria-controls="board-list">Hardest hit</button><button role="tab" id="board-tab-hold" aria-selected="false" aria-controls="board-list">Holding out</button></div>
-      <ol id="board-list" role="tabpanel"></ol><p id="board-foot" class="muted"></p>
+      <div role="tablist"><button role="tab" id="board-tab-hit" aria-selected="true" aria-controls="board-panel">Hardest hit</button><button role="tab" id="board-tab-hold" aria-selected="false" aria-controls="board-panel">Holding out</button></div>
+      <div id="board-panel" role="tabpanel" aria-labelledby="board-tab-hit"><ol id="board-list"></ol></div><p id="board-foot" class="muted"></p>
     </section>
     <section id="odds" class="panel" aria-labelledby="odds-title">
       <h2 id="odds-title">Was it luck?</h2>
       <div class="odds-stage">
         <p id="odds-figure" class="odds-figure is-empty" aria-hidden="true"><span id="odds-num" class="odds-num">10</span><span id="odds-unit" class="odds-unit">futures</span></p>
         <p id="odds-blurb" class="odds-blurb">Replay this outbreak 10 times from day 0, with the same settings and different luck.</p>
-        <div id="odds-bar" aria-hidden="true"></div><p id="odds-text" aria-live="polite"></p>
+        <div id="odds-bar" aria-hidden="true"></div><p id="odds-ph" class="sr-only"></p><p id="odds-text" aria-live="polite"></p>
         <button id="odds-run">Run 10 futures</button>
       </div>
     </section>
@@ -121,14 +123,19 @@
   <div id="strain-sliders"></div>
   <details id="strain-advanced"><summary>Advanced</summary><div id="strain-sliders-adv"></div></details>
   <div class="row"><label for="month-select">Start month</label><select id="month-select"></select></div>
-  <div class="row"><label for="seed-input">Seed</label><input id="seed-input" spellcheck="false" autocomplete="off"><button id="seed-reroll">New seed</button></div>
+  <div class="row"><label for="seed-input">Seed</label><input id="seed-input" spellcheck="false" autocomplete="off" aria-describedby="seed-status"><button id="seed-reroll">New seed</button></div>
+  <p id="seed-status" class="field-status" role="status"></p>
   <div class="row"><label for="code-input">Scenario code</label><input id="code-input" spellcheck="false" autocomplete="off"><button id="code-copy">Copy</button><button id="code-load">Load</button></div>
-  <p id="code-status" class="sr-only" role="status"></p>
+  <p id="code-status" class="field-status" role="status"></p>
   <div class="row fog-row" id="setup-fog-row" hidden><label class="fog-check" for="setup-fog"><input type="checkbox" id="setup-fog" aria-describedby="setup-fog-help"><span>Fog of war: show only what governments report</span></label><p id="setup-fog-help" class="help">Figures arrive late and under-counted, and stop when a government falls. The truth is revealed at the end. The outbreak itself is the same, so scenario codes don't change.</p></div>
   <button id="btn-start" class="primary">Start outbreak</button>
   <div id="setup-ex" hidden></div>
+  <div class="drawer-cover" aria-hidden="true"></div>
 </div>
-<div id="help" class="popover" role="dialog" aria-labelledby="help-title about-title" hidden><h2 id="help-title">Shortcuts</h2><dl id="help-list"></dl>
+<div id="help" class="popover" role="dialog" aria-labelledby="help-title about-title" hidden><h2 id="help-title">Shortcuts</h2>
+  <label class="help-switch" for="opt-keys"><input type="checkbox" id="opt-keys" role="switch" checked><span>Single-key shortcuts</span></label>
+  <dl id="help-list"></dl>
+  <p class="help-note">Keys as on a US keyboard layout.</p>
   <p class="help-guide-row"><button id="help-guide" type="button" class="link" aria-controls="guide">How the simulation works</button></p>
   <section class="help-about" aria-labelledby="about-title">
     <h2 id="about-title">About the data</h2>

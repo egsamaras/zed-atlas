@@ -1520,25 +1520,30 @@
     if (i === hoverIdx && r === hoverRegion) return;
     hoverIdx = i;
     hoverRegion = r;
+    if (i !== tip.gone) tip.gone = -1;   // (package 12, E2: the pointer left the country whose tooltip was dismissed)
     if (i >= 0) { raise(i); if (selIdx >= 0 && selIdx !== i) raise(selIdx); }
     updateMapClasses();
     tipShow(i, r);
   }
 
+  // (package 12, E5: the viewed day, not the live one (after scrubbing back it named the wrong day), and where the map's
+  // non-visual equivalent is)
+  const MAP_TABLE = '. The Table button lists every country.';
   function updateMapAria() {
     if (!sim) return;
+    const d = viewDay();
     if (fogActive()) {
-      const v = officialView(sim.day), W = fogWorld();
+      const v = officialView(d), W = fogWorld();
       if (v && W) {
         let n = 0;
         for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) n++;
-        setAttr(map.svg, 'aria-label', pg() ? T('map.ariaFog', { day: sim.day, n }) : `Day ${sim.day} (official figures): ${n} ${n === 1 ? 'country' : 'countries'} reporting cases, ${W.knownFallen[sim.day]} known fallen`);
+        setAttr(map.svg, 'aria-label', (pg() ? T('map.ariaFog', { day: d, n }) : `Day ${d} (official figures): ${n} ${n === 1 ? 'country' : 'countries'} reporting cases, ${W.knownFallen[d]} known fallen`) + MAP_TABLE);
         return;
       }
     }
-    const d = sim.day, H = sim.history;
+    const H = sim.history;
     const inf = H.infected[d];
-    setAttr(map.svg, 'aria-label', pg() ? T('map.aria', { day: d, n: inf }) : `Day ${d}: ${inf} ${inf === 1 ? 'country' : 'countries'} infected, ${H.fallen[d]} fallen`);
+    setAttr(map.svg, 'aria-label', (pg() ? T('map.aria', { day: d, n: inf }) : `Day ${d}: ${inf} ${inf === 1 ? 'country' : 'countries'} infected, ${H.fallen[d]} fallen`) + MAP_TABLE);
   }
 
   /* ================
@@ -1701,7 +1706,7 @@
   /* ================
    * 7. Tooltip
    * ================ */
-  const tip = { el: null, idx: -1, r: -1 };
+  const tip = { el: null, idx: -1, r: -1, gone: -1 };   // gone: the country whose tooltip Esc dismissed (package 12, E2)
 
   function tipShow(i, r) {
     tip.idx = i;
@@ -1710,7 +1715,8 @@
     if (tip.r >= 0 || (i >= 0 && isSplit(i))) tip.el.setAttribute('data-regional', ''); else tip.el.removeAttribute('data-regional');
     if (i < 0 || !sim) { setHidden(tip.el, true); return; }
     renderTip();
-    setHidden(tip.el, false);
+    // (package 12, E2: dismissed by Esc, it stays away while the pointer is still on that country)
+    setHidden(tip.el, i === tip.gone);
   }
   // A region dot's tooltip (SPEC §5.4): "{Region}, {Country} · {people} · {open}% in the open · reached day {d}" (or
   // "untouched"), plus "overrun day {d}" / "fell day {d}"; its zombies, and a last-free-region note.
@@ -2745,9 +2751,10 @@
       if (e.pointerType !== 'mouse') return;
       const d = intAt(e.clientX, e.clientY);
       tl.intHover = d >= 0;
-      if (d >= 0) showIntTip(d); else syncIntTip();
+      // (package 12, E2b: off its diamond, an order's tip waits a moment, so the pointer can reach it)
+      if (d >= 0) { tipStay(); showIntTip(d); } else if (tl.tipKind === 'int') tipLeave(); else syncIntTip();
     });
-    sc.addEventListener('pointerleave', () => { tl.intHover = false; syncIntTip(); });
+    sc.addEventListener('pointerleave', () => { tl.intHover = false; tipLeave(); });
     sc.addEventListener('focus', () => syncIntTip());
     sc.addEventListener('blur', () => syncIntTip());
     const end = (e) => { if (ptr === e.pointerId) ptr = null; };
@@ -2785,11 +2792,15 @@
       setRoving(tl.markers.indexOf(b));
       setViewDay(+b.getAttribute('data-day'));
     });
-    bar.addEventListener('pointerover', (e) => { const b = markerOf(e.target); if (b) showStoryTip(b); });
+    bar.addEventListener('pointerover', (e) => { const b = markerOf(e.target); if (b) { tl.onMarker = true; tipStay(); showStoryTip(b); } });
+    // (package 12, E2b, K17; WCAG 1.4.13: the tip can be hovered. It stays while the pointer is on its marker or on the tip,
+    // and closes a moment after the pointer has left both, so the pointer can cross the gap between them.)
     bar.addEventListener('pointerout', (e) => {
       const b = markerOf(e.target);
-      if (b && !b.contains(e.relatedTarget) && document.activeElement !== b) hideStoryTip();
+      if (b && !b.contains(e.relatedTarget)) { tl.onMarker = !!markerOf(e.relatedTarget); if (document.activeElement !== b) tipLeave(); }
     });
+    tl.tip.addEventListener('pointerenter', () => { tl.tipIn = true; tipStay(); });
+    tl.tip.addEventListener('pointerleave', () => { tl.tipIn = false; tipLeave(); });
     bar.addEventListener('focusin', (e) => { const b = markerOf(e.target); if (b) { setRoving(tl.markers.indexOf(b)); showStoryTip(b); } });
     bar.addEventListener('focusout', () => hideStoryTip());
     bar.addEventListener('keydown', (e) => {
@@ -2825,7 +2836,18 @@
     const x = parseFloat(b.style.left) || 0;
     tip.style.left = Math.round(clamp(x - tw / 2, 0, Math.max(0, bw - tw))) + 'px';
   }
-  function hideStoryTip() { tl.tipDay = null; tl.tipKind = null; setHidden(tl.tip, true); }
+  function hideStoryTip() { tipStay(); tl.tipIn = false; tl.tipDay = null; tl.tipKind = null; setHidden(tl.tip, true); }
+  // (package 12, E2b) The tip's leave timer: held while the pointer is on a marker, a diamond or the tip.
+  function tipStay() { if (tl.tipT) { clearTimeout(tl.tipT); tl.tipT = 0; } }
+  function tipLeave() {
+    tipStay();
+    tl.tipT = setTimeout(() => {
+      tl.tipT = 0;
+      if (tl.tipIn || !tl.tip || tl.tip.hidden) return;
+      if (tl.tipKind === 'story') { if (!tl.onMarker && !tl.bar.contains(document.activeElement)) hideStoryTip(); }
+      else syncIntTip();
+    }, 300);
+  }
   // Every order given on day d, as one line ("Travel policy Fortress; Brazil: flights grounded by order").
   const intText = (d) => tl.ints.filter((e) => e.day === d).map((e) => e.text).join('; ');
   // The story tip, above the baseline diamond of day d.
@@ -2847,7 +2869,7 @@
     if (!sim || !tl.tip) return;
     const d = viewDay();
     if (document.activeElement === $('scrubber') && tl.ints.some((e) => e.day === d)) { showIntTip(d); return; }
-    if (tl.tipKind === 'int' && !tl.intHover) hideStoryTip();
+    if (tl.tipKind === 'int' && !tl.intHover && !tl.tipIn) hideStoryTip();
   }
 
   function layoutTimeline(force) {
@@ -3036,7 +3058,78 @@
     setHidden(tl.fogEmpty, true);
     tl.svg.classList.remove('fog-reveal');
   }
+  // Package 12 (E14, K18; WCAG 1.1.1): a visually hidden weekly table behind each aria-hidden chart (the timeline and the
+  // country chart): days 0, 7, 14 … with the chart's own figures under its own labels (the truth view's band labels, or in
+  // fog the official lines' labels and figures). Built when the run, the country, the mode or the view changes; while the
+  // run plays, each new week's row is appended in place (never a rebuild, so a screen reader keeps its place); a paused or
+  // finished run adds its last day.
+  const wkRuns = new WeakMap();
+  let wkN = 0;
+  const wkRun = (s) => { let n = wkRuns.get(s); if (!n) { n = ++wkN; wkRuns.set(s, n); } return n; };
+  const wkTl = { key: '', last: -1, body: null }, wkCp = { key: '', last: -1, body: null };
+  function wkTable(box, st, key, caption, labels, row, upto) {
+    if (!box) return;
+    if (st.key !== key) {
+      st.key = key; st.last = -1; st.body = null;
+      box.textContent = '';
+      if (!labels) return;
+      const t = hel('table', null, null, box);
+      hel('caption', null, caption, t);
+      const hr = hel('tr', null, null, hel('thead', null, null, t));
+      hel('th', { scope: 'col' }, 'Day', hr);
+      for (const l of labels) hel('th', { scope: 'col' }, l, hr);
+      st.body = hel('tbody', null, null, t);
+    }
+    if (!st.body) return;
+    const add = (d) => { const tr = hel('tr', null, null, st.body); hel('th', { scope: 'row' }, String(d), tr); for (const v of row(d)) hel('td', null, fmtPop(v), tr); st.last = d; };
+    for (let d = st.last < 0 ? 0 : (Math.floor(st.last / 7) + 1) * 7; d <= upto; d += 7) add(d);
+    if (!playing && upto > st.last) add(upto);
+  }
+  // The truth view's labels: the bands bottom to top (pathogen mode's recovered before the dead, as on the chart).
+  const wkBandLabels = () => { const l = tl.labels.map((el) => el.textContent); if (pg() && tl.recLabel) l.splice(3, 0, tl.recLabel.textContent); return l; };
+  function wkTimeline() {
+    if (!sim || ex.halted || !tl.labels) return;
+    const W = fogActive() ? fogWorld() : null, H = sim.history, P = pg();
+    let labels, row;
+    if (W) {
+      const ks = P ? [1, 2] : [0, 1, 2], arr = [W.humans, W.active, W.cases];
+      labels = ks.map((k) => tl.offLabels[k].textContent);
+      row = (d) => ks.map((k) => arr[k][d]);
+    } else {
+      const Q = P ? pgSeries().recovered : null;
+      labels = wkBandLabels();
+      row = (d) => { const q = Q ? Q[d] : 0, s = Math.max(0, H.humans[d] - H.bitten[d] - q); return Q ? [s, H.bitten[d], H.zombies[d], q, H.dead[d]] : [s, H.bitten[d], H.zombies[d], H.dead[d]]; };
+    }
+    wkTable($('tl-table'), wkTl, `${wkRun(sim)}|${W ? 'fog' : 'truth'}|${labels.join('|')}`, W ? 'The timeline, week by week: official figures' : 'The timeline, week by week', labels, row, sim.day);
+  }
+  function wkCountry(i) {
+    if (!sim || ex.halted) return;
+    const box = $('cp-chart-table');
+    if (i < 0 || !world.inhabited[i] || (!fogActive() && !sim.hist)) { wkTable(box, wkCp, 'none', '', null, null, 0); return; }
+    const P = pg(), D = sim.day, p0 = pop0[i] || 1, name = world.countries[i].name;
+    let labels, row, fogOn = false;
+    if (fogActive()) {
+      fogOn = true;
+      // (the reported cases alone: a country's past reported active count can be the report its government ordered martial
+      // law on, which package 9 keeps out of the page's text in fog, and the chart's humans line is derived, not reported)
+      const F = fogCountrySeries(i, D);
+      labels = [tl.offLabels[2].textContent];
+      row = (d) => [F.cases[d] || 0];
+    } else {
+      const h = sim.hist;
+      labels = wkBandLabels();
+      row = (d) => {
+        const k = d * N + i;
+        let s = h.S[k], q = 0;
+        if (h.R) s += h.R[k];
+        if (P) { const pv = sim.pathogenView(d); q = pv ? pv.Q[i] : 0; }
+        return P ? [s, h.E[k], h.Z[k], q, h.D[k]] : [s, h.E[k], h.Z[k], h.D[k]];
+      };
+    }
+    wkTable(box, wkCp, `${wkRun(sim)}|${i}|${fogOn ? 'fog' : 'truth'}|${labels.join('|')}`, fogOn ? `${name}, week by week: official figures` : `${name}, week by week`, labels, row, D);
+  }
   function drawAreas() {
+    wkTimeline();
     const last = sim.day, H = sim.history;
     // Fog of war: no truth areas until the end; then they fade in under the official lines (SPEC §5.9).
     const offItems = [], fogOn = fogActive() && drawOfficial(offItems);
@@ -3684,7 +3777,7 @@
     const select = (k, focus) => {
       board.tab = k === 0 ? 'hit' : 'hold';
       tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(j === k)); t.tabIndex = j === k ? 0 : -1; });
-      board.list.setAttribute('aria-labelledby', tabs[k].id);
+      $('board-panel').setAttribute('aria-labelledby', tabs[k].id);   // (package 12, E6: the tabpanel wraps the list)
       if (focus) focusEl(tabs[k]);
       renderBoard(true);
     };
@@ -3699,7 +3792,7 @@
         }
       });
     });
-    board.list.setAttribute('aria-labelledby', 'board-tab-hit');
+    $('board-panel').setAttribute('aria-labelledby', 'board-tab-hit');
     board.list.addEventListener('click', (e) => {
       const b = e.target.closest ? e.target.closest('button[data-key]') : null;
       if (b) selectCountry(b.getAttribute('data-key'), { trigger: b });
@@ -3829,7 +3922,8 @@
       if (table.sort === col) table.dir = -table.dir;
       else { table.sort = col; table.dir = col === 'name' || col === 'humans' || col === 'first' || col === 'last' ? 1 : -1; }
       buildTableHead();
-      renderTable();
+      measuresHead();
+      renderTable(true);
       const nb = thead.querySelector(`button[data-col="${col}"]`);
       focusEl(nb);
     });
@@ -3844,7 +3938,17 @@
     const release = () => { if (table.hold) { table.hold = 0; setTimeout(() => { if (tableOn) tableT(); }, 0); } };
     window.addEventListener('pointerup', release, true);
     window.addEventListener('pointercancel', release, true);
+    // (package 12, E5: the order held while focus was inside the table catches up once focus leaves it)
+    $('country-table').addEventListener('focusout', (e) => {
+      if (!e.relatedTarget || !$('country-table').contains(e.relatedTarget)) setTimeout(() => { if (tableOn) renderTable(); }, 0);
+    });
     buildTableHead();
+    measuresHead();
+  }
+  // Package 12 (E5): the Measures column's head, after the sortable heads (it does not sort).
+  function measuresHead() {
+    const tr = $('country-table').tHead.rows[0];
+    if (tr && !tr.querySelector('th.measures')) hel('th', { scope: 'col', class: 'measures' }, 'Measures', tr);
   }
   // Package 11: pathogen mode's third and fourth columns are the share ever infected (or reported as cases) and the
   // people infected now (or reported active cases).
@@ -3862,7 +3966,20 @@
       return `<th scope="col"${sort}><button type="button" data-col="${c.id}"${c.title ? ` title="${esc(c.title)}"` : ''}>${esc(c.label)}</button></th>`;
     }).join('') + '</tr>';
   }
-  function renderTable() {
+  // Package 12 (E5): the Measures cell: the public orders in force on the view day (in any view), and with fog off the
+  // truth-only flags (denying, undetected). In pathogen mode the words are package 11's.
+  function measuresText(i, v) {
+    const out = [], f = v.flags[i], st = v.status[i];
+    if (sealDeg[i] && (f & FLAG.BORDER_CLOSED)) out.push('Borders sealed');
+    if (airDeg[i] && (f & FLAG.AIR_CLOSED)) out.push(pg() ? T('cp.chip.air') : 'Flights grounded');
+    if (st === ST.LOCKDOWN) out.push(pg() ? T('cp.chip.lockdown') : 'Martial law');
+    if (!v.official) {
+      if (isDenying(i, v)) out.push(pg() ? T('cp.chip.notAnnounced') : 'Denying');
+      else if (st === ST.HIDDEN) out.push('Undetected');
+    }
+    return out.length ? out.join(', ') : '\u2014';
+  }
+  function renderTable(force) {
     if (!tableOn || !sim) return;
     const v = viewData(), d = viewDay(), s = sim.state, rows = [];
     for (let i = 0; i < N; i++) {
@@ -3888,20 +4005,25 @@
     // click in progress are never thrown away while the run plays (rows move only when the order changes).
     const tb = $('country-table').tBodies[0];
     const act = document.activeElement, hadFocus = !!(act && act !== document.body && tb.contains(act));
-    // A press lasts well under 2 s; an older hold is a release the window never saw.
-    const hold = table.hold > 0 && performance.now() - table.hold < 2000;
+    // A press lasts well under 2 s; an older hold is a release the window never saw. (Package 12, E5: the order also holds
+    // while focus is inside the table, so a screen reader keeps its place; values still update, and the rows re-sort when
+    // focus leaves the table or a column head is pressed.)
+    const inside = force !== true && !!(act && act !== document.body && $('country-table').contains(act));
+    const hold = (table.hold > 0 && performance.now() - table.hold < 2000) || inside;
     rows.forEach((r, k) => {
       let tr = table.rows.get(r.i);
       if (!tr) { tr = makeTableRow(r.i); table.rows.set(r.i, tr); }
       const c = tr._c, sel = r.i === selIdx;
       setClass(tr, sel ? 'selected' : '');
-      if (sel) setAttr(tr, 'aria-selected', 'true'); else if (tr.hasAttribute('aria-selected')) tr.removeAttribute('aria-selected');
+      // (package 12, E5: the selected row is the current one; aria-selected on a plain row is not announced outside grids)
+      if (sel) setAttr(tr, 'aria-current', 'true'); else if (tr.hasAttribute('aria-current')) tr.removeAttribute('aria-current');
       const [ck, cl] = chipOf(r.i, v);
       setClass(c.chip, 'chip chip--' + ck);
       setText(c.chip, cl);
       setText(c.left, pg() ? pgTablePct(r.left) : fmtPct(r.left, 1));
       setText(c.z, fmtCount(r.z));
       setText(c.first, r.first === Infinity ? '—' : 'Day ' + r.first);
+      if (c.meas) setText(c.meas, measuresText(r.i, v));
       if (hold && tr.parentNode === tb) return;
       const at = tb.children[k];
       if (at !== tr) tb.insertBefore(tr, at || null);
@@ -3911,9 +4033,10 @@
   }
   function makeTableRow(i) {
     const tr = hel('tr', { 'data-key': keyOf(i) });
-    const btn = hel('button', { type: 'button', class: 'link' }, nameOf(i), hel('td', null, null, tr));
+    // (package 12, E5: the country cell is the row's header)
+    const btn = hel('button', { type: 'button', class: 'link' }, nameOf(i), hel('th', { scope: 'row' }, null, tr));
     const chip = hel('span', { class: 'chip' }, '', hel('td', null, null, tr));
-    tr._c = { btn, chip, left: hel('td', null, '', tr), z: hel('td', null, '', tr), first: hel('td', null, '', tr) };
+    tr._c = { btn, chip, left: hel('td', null, '', tr), z: hel('td', null, '', tr), first: hel('td', null, '', tr), meas: hel('td', { class: 'measures' }, '', tr) };
     return tr;
   }
   function setTable(on) {
@@ -4457,6 +4580,7 @@
     setHTML($('cp-timeline'), items.map((it) => `<li class="${it.cls}">${esc(it.label)} <span class="chip-day">Day ${it.day}</span></li>`).join(''));
   }
   function drawCountryChart(i) {
+    wkCountry(i);   // (package 12, E14: its weekly table)
     const w = Math.max(160, Math.round(cpc.svg.clientWidth || 320)), h = 120, m = cpc.m;
     cpc.w = w;
     cpc.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -5157,15 +5281,23 @@
     ms.addEventListener('change', () => { setup.month = +ms.value || 3; updateCode(); });
 
     const si = $('seed-input');
+    // (package 12, E10: while the seed is not valid, its status line says what a seed is; leaving the field says that the
+    // previous seed was kept)
     si.addEventListener('input', () => {
       const s = parseSeed(si.value);
-      if (s == null) { si.setAttribute('aria-invalid', 'true'); return; }
+      if (s == null) { si.setAttribute('aria-invalid', 'true'); fieldStatus($('seed-status'), SEED_RULE, true); return; }
       si.removeAttribute('aria-invalid');
+      fieldStatus($('seed-status'), '');
       setup.seed = s;
       updateCode();
     });
-    si.addEventListener('blur', () => { si.value = seedStr(setup.seed); si.removeAttribute('aria-invalid'); });
-    $('seed-reroll').addEventListener('click', () => { setup.seed = randSeed(); si.value = seedStr(setup.seed); si.removeAttribute('aria-invalid'); updateCode(); });
+    si.addEventListener('blur', () => {
+      const bad = si.getAttribute('aria-invalid') === 'true';
+      si.value = seedStr(setup.seed);
+      si.removeAttribute('aria-invalid');
+      if (bad) fieldStatus($('seed-status'), `${SEED_RULE} The previous seed, ${seedStr(setup.seed)}, was kept.`);
+    });
+    $('seed-reroll').addEventListener('click', () => { setup.seed = randSeed(); si.value = seedStr(setup.seed); si.removeAttribute('aria-invalid'); fieldStatus($('seed-status'), ''); updateCode(); });
 
     $('code-copy').addEventListener('click', copyCode);
     $('code-load').addEventListener('click', () => {
@@ -5174,7 +5306,7 @@
       if (!dec) {
         inp.setAttribute('aria-invalid', 'true');
         flashButton($('code-load'), 'Invalid');
-        codeStatus('That scenario code is not valid.');
+        codeStatus('That scenario code is not valid.', true);
         return;
       }
       loadIntoSetup(dec);
@@ -5436,24 +5568,28 @@
     if (dec.params.startMonth != null) setup.month = dec.params.startMonth;
     syncSetupForm();
   }
+  // (package 12, E10: the outcome is also said in the row's status line, with what to do when the clipboard is refused)
   function copyCode() {
     const inp = $('code-input'), text = inp.value, btn = $('code-copy');
-    const fallback = () => { try { inp.focus(); inp.select(); } catch (e) { /* ignore */ } flashButton(btn, 'Selected'); };
+    const fallback = () => { try { inp.focus(); inp.select(); } catch (e) { /* ignore */ } flashButton(btn, 'Selected'); codeStatus('Selected: press Ctrl+C or \u2318C'); };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => flashButton(btn, 'Copied'), fallback);
+        navigator.clipboard.writeText(text).then(() => { flashButton(btn, 'Copied'); codeStatus('Copied.'); }, fallback);
       } else fallback();
     } catch (e) { fallback(); }
   }
-  // The scenario-code row's own status line (role=status): cleared first, then written a beat
-  // later, so a repeated message is announced again. Dispatches keep #live to themselves.
-  function codeStatus(text) {
-    const el = $('code-status');
+  // The scenario-code row's own status line (role=status; package 12, E10: visible, and an error in the alarm colour).
+  function codeStatus(text, err) { fieldStatus($('code-status'), text, err); }
+  // Package 12 (E10): a field's status line (role=status): cleared first, then written a beat later, so a repeated message
+  // is announced again. Dispatches keep #live to themselves.
+  function fieldStatus(el, text, err) {
     if (!el) return;
     clearTimeout(el._t);
     el.textContent = '';
+    el.classList.toggle('is-error', !!(text && err));
     if (text) el._t = setTimeout(() => { el.textContent = text; }, 80);
   }
+  const SEED_RULE = 'A seed is 1 to 7 letters or digits.';
   function flashButton(btn, text) {
     if (!btn._label) btn._label = btn.textContent;
     btn.textContent = text;
@@ -5866,6 +6002,15 @@
     setHTML($('odds-bar'), '');
     setText($('odds-text'), '');
     setOddsFigure(null);
+    oddsPh();
+  }
+  // Package 12 (E16; WCAG 1.3.1, F87): the empty bar's words ("Fell · Long night · Contained", or pathogen mode's two
+  // segments) are CSS-generated in an aria-hidden bar (test/terms.test.mjs holds them there); the same words are also text in
+  // the page, visually hidden, for assistive technology and a page read without its styles. Empty once the bar has a result.
+  function oddsPh() {
+    const el = $('odds-ph');
+    if (!el) return;
+    setText(el, $('odds-bar').firstChild ? '' : pg() ? [T('odds.seg.spreading'), T('odds.seg.over')].join(' \u00b7 ') : 'Fell \u00b7 Long night \u00b7 Contained');
   }
   function runOdds() {
     if (!sim || !run || ex.lock) return;
@@ -5879,6 +6024,7 @@
     setDisabled(btn, true);
     txt.setAttribute('aria-busy', 'true');
     setHTML($('odds-bar'), '');
+    oddsPh();
     setOddsFigure(null);
     setText(txt, pg() ? T('odds.running', { k: 1, n: total }) : `Running future 1 of ${total}…`);
     // Each future is a headless run (as ZSim.runHeadless makes it), stepped in short slices so the
@@ -5932,6 +6078,7 @@
     setHTML($('odds-bar'), P ? seg('seg-night', T('odds.seg.spreading'), n.survived) + seg('seg-contained', T('odds.seg.over'), n.contained)
       : seg('seg-fell', 'Fell', n.fell) + seg('seg-night', 'Long night', n.survived) + seg('seg-contained', 'Contained', n.contained));
     fitSegLabels();
+    oddsPh();
     const txt = $('odds-text');
     txt.removeAttribute('aria-busy');
     setText(txt, P ? T('odds.text', { total, c: pct(n.contained), b: pct(n.survived), m: fmtPct(med) })
@@ -5993,6 +6140,7 @@
   function pause() {
     if (playing) { playing = false; bodyClass('is-playing', false); }
     updateTransport();
+    if (sim) { wkTimeline(); if (selIdx >= 0 && !$('country').hidden) wkCountry(selIdx); }   // (package 12, E14: a paused run's last day)
   }
   function togglePlay() { if (ex.lock) { exToggle(); return; } if (playing) pause(); else play(); }
   function stepOnce() {
@@ -6078,6 +6226,52 @@
     window.addEventListener('scroll', queue, { passive: true });
     window.addEventListener('resize', queue);
     onMQ(MQ.phone, queue);
+    // Package 12 (E8, WCAG 2.4.11): the transport's height, measured (text spacing and zoom make it taller), pads the page's
+    // scroller while it is docked (--transport-h), so a control that takes focus is never hidden under it.
+    // (while the transport steps aside for typing, display: none, it keeps its last height: it comes back as focus moves on)
+    const pad = () => { if (tr.offsetHeight) setPad(document.documentElement, '--transport-h', tr.offsetHeight + 'px'); };
+    if (window.ResizeObserver) new ResizeObserver(pad).observe(tr); else window.addEventListener('resize', pad);
+    pad();
+  }
+  // Package 12 (E8): a scroller with a sticky head (and foot) is padded by their heights, measured, so a control that takes
+  // focus scrolls clear of them: the setup drawer (its head and its Start button), the guide's head, a phone sheet's head.
+  // (`when` says whether the scroller scrolls at all: a country panel does only as a phone's sheet. An inline style is written
+  // only when it changes, and an emptied one is removed, so a page that never needed the padding carries no style attribute.)
+  function setPad(el, prop, v) {
+    if (el.style.getPropertyValue(prop) === v) return;
+    if (v) el.style.setProperty(prop, v);
+    else { el.style.removeProperty(prop); if (!el.getAttribute('style')) el.removeAttribute('style'); }
+  }
+  function padSticky(scroller, head, foot, when) {
+    if (!scroller) return;
+    const f = () => {
+      const on = !when || when();
+      setPad(scroller, 'scroll-padding-block-start', on && head && head.offsetHeight ? head.offsetHeight + 8 + 'px' : '');
+      setPad(scroller, 'scroll-padding-block-end', on && foot && foot.offsetHeight ? foot.offsetHeight + 8 + 'px' : '');
+    };
+    if (window.ResizeObserver) { const ro = new ResizeObserver(f); for (const el of [head, foot]) if (el) ro.observe(el); } else window.addEventListener('resize', f);
+    f();
+  }
+  // Package 12 (E21, with E8): the setup drawer's Start button stands on a cover (styles.css): its height and the band around
+  // it (--start-foot) are measured, as are the drawer's sticky head and the cover's top, which pad the drawer's scroller.
+  function padDrawer() {
+    const d = $('setup'), s = $('btn-start'), h = d ? d.querySelector('.panel-head') : null;
+    if (!d || !s) return;
+    const f = () => {
+      if (s.offsetHeight) {
+        const foot = s.offsetHeight + 26;
+        setPad(d, '--start-foot', foot + 'px');
+        setPad(d, 'scroll-padding-block-end', `calc(${foot + 8}px + env(safe-area-inset-bottom, 0px))`);
+      }
+      if (h && h.offsetHeight) setPad(d, 'scroll-padding-block-start', h.offsetHeight + 8 + 'px');
+    };
+    if (window.ResizeObserver) { const ro = new ResizeObserver(f); ro.observe(s); if (h) ro.observe(h); } else window.addEventListener('resize', f);
+    f();
+  }
+  // Package 12 (E12, WCAG 4.1.2): on a phone the country panel and the end card are bottom sheets over the page, so they are
+  // dialogs, named by their headings (their focus behaviour is unchanged); wider, they are panels in the rail.
+  function syncSheetRoles() {
+    for (const id of ['country', 'endcard']) { const el = $(id); if (el) { if (isPhone()) setAttr(el, 'role', 'dialog'); else el.removeAttribute('role'); } }
   }
 
   /* ================
@@ -6204,6 +6398,7 @@
     rebuildFeed();
     headlineForView();
     renderView();
+    updateMapAria();   // (package 12, E5: the map's name follows the viewed day)
     drawRules();
     panelT(true);
     if (tip.idx >= 0) tipT(true);
@@ -6390,10 +6585,55 @@
     [['S'], 'Open setup'], [['T'], 'Cycle theme: system, light, dark'], [['F'], 'Fog of war on or off'], [['G'], 'How it works'], [['Esc'], 'Close sheet, drawer or popover'],
     [['?'], 'Shortcuts and data sources'],
   ];
+  // Package 12 (E1, K10; WCAG 2.1.4): the single-key shortcuts can be turned off in the help ("Single-key shortcuts", on by
+  // default, stored as zed.shortcuts). Off, the character keys (letters, digits, ".", "/", "?") do nothing, and nothing
+  // advertises them: the title hints lose "(G)", "(?)" and "(F)", and the help marks their key caps as off. Esc, Space and
+  // the arrow keys are not character keys and keep working.
+  let keysOn = true;
+  const CHAR_KEY = /^(?:[A-Z0-9]|[./?])$/;
+  // The key a shortcut reads (K10's matcher): e.key as today when it is ASCII (letters upper case); the digits 1 to 3 also
+  // by their physical keys without Shift (AZERTY's unshifted & é ", an Arabic layout's digits); and a key that types a
+  // character outside ASCII by its physical key (an Arabic layout's letters, and . / ? on the US Period and Slash keys). On
+  // QWERTY no key reads differently. Named keys (Escape, the arrows, Tab) come back as they are.
+  function shortcutKey(e) {
+    const k = e.key, c = String(e.code || '');
+    if (typeof k !== 'string' || k.length !== 1 || e.isComposing) return k;
+    if (/^[1-3]$/.test(k)) return k;
+    if (/^Digit[1-3]$/.test(c) && !e.shiftKey) return c.slice(5);
+    if (/^[\x21-\x7e]$/.test(k)) return /^[a-z]$/.test(k) ? k.toUpperCase() : k;
+    if (k === ' ') return k;
+    if (/^Key[A-Z]$/.test(c)) return c.slice(3);
+    if (c === 'Period') return '.';
+    if (c === 'Slash') return e.shiftKey ? '?' : '/';
+    return k;
+  }
+  // The title hints and the help's key caps follow the switch.
+  function syncKeyHints() {
+    $('btn-guide').title = keysOn ? 'How the simulation works (G)' : 'How the simulation works';
+    $('btn-help').title = keysOn ? 'Shortcuts and data sources (?)' : 'Shortcuts and data sources';
+    const list = $('help-list');
+    list.classList.toggle('keys-off', !keysOn);
+    for (const dd of list.querySelectorAll('[data-char] dd')) {
+      const s = dd.querySelector('.key-off');
+      if (!keysOn && !s) hel('span', { class: 'key-off' }, 'Off', dd); else if (keysOn && s) s.remove();
+    }
+    const fb = $('btn-fog');
+    if (fb && !fb.disabled) fb.title = keysOn ? 'Show only official figures (F)' : 'Show only official figures';
+  }
   function initHelp() {
-    // (F only with the observer module: without it there is no fog of war)
-    $('help-list').innerHTML = SHORTCUTS.filter(([keys]) => keys[0] !== 'F' || !!zOfficial()).map(([keys, what]) =>
-      `<div><dt>${keys.map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}</dt><dd>${esc(what)}</dd></div>`).join('');
+    // (F only with the observer module: without it there is no fog of war; package 12: a row of character keys can be
+    // marked as off)
+    $('help-list').innerHTML = SHORTCUTS.filter(([keys]) => keys[0] !== 'F' || !!zOfficial()).map(([keys, what]) => {
+      const ch = keys.some((k) => CHAR_KEY.test(k));
+      return `<div${ch ? ' data-char' : ''}><dt>${keys.map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}</dt><dd>${esc(what)}</dd></div>`;
+    }).join('');
+    const sw = $('opt-keys');
+    keysOn = store.get('zed.shortcuts') !== '0';
+    if (sw) {
+      sw.checked = keysOn;
+      sw.addEventListener('change', () => { keysOn = sw.checked; store.set('zed.shortcuts', keysOn ? '1' : '0'); syncKeyHints(); });
+    }
+    syncKeyHints();
     $('help').setAttribute('tabindex', '-1');
     $('btn-help').addEventListener('click', () => toggleHelp());
     document.addEventListener('pointerdown', (e) => {
@@ -6417,10 +6657,18 @@
   }
   function toggleHelp() { if ($('help').hidden) openHelp(); else closeHelp(true); }
 
+  // Package 12 (E2, K17; WCAG 1.4.13): Esc dismisses the map's tooltip (it stays away until the pointer leaves that
+  // country) and the timeline's story or order tip, before anything else it closes.
+  const tipsShown = () => !!(tip.el && !tip.el.hidden) || !!(tl.tip && !tl.tip.hidden);
+  function hideTips() {
+    if (tip.el && !tip.el.hidden) { tip.gone = tip.idx; setHidden(tip.el, true); }
+    if (tl.tip && !tl.tip.hidden) hideStoryTip();
+  }
   function handleEscape() {
     // Exercise mode (package 10): halted, Esc acts on nothing behind the cover (the page is inert), and only disarms the
     // cover's own two-press control; otherwise its sheet closes first, and an armed two-press control disarms.
     if (ex.halted) { exDisarm(); return true; }
+    if (tipsShown()) { hideTips(); return true; }
     if (exSheetOpen()) { exCloseSheet(true); return true; }
     if (exDisarm()) return true;
     if (guideOpen()) { closeGuide(true); return true; }
@@ -6440,13 +6688,17 @@
     // Exercise mode (package 10): its sheet is modal like the guide (only Esc acts), and during an exercise the run's own
     // shortcuts (R, N, S, F, ".") do nothing and say why; Space plays or pauses only inside a turn.
     if (exSheetOpen() || (ex.lock && exKey(e, tag, t))) return;
+    // Package 12 (E1): the key as the shortcuts read it (K10's matcher); with single-key shortcuts off, a character key
+    // does nothing.
+    const k = shortcutKey(e);
+    if (!keysOn && CHAR_KEY.test(k)) return;
     // The guide is modal: only Esc and G (which closes it) act while it is open.
-    if (guideOpen()) { if (e.key === 'g' || e.key === 'G') { e.preventDefault(); closeGuide(true); } return; }
+    if (guideOpen()) { if (k === 'G') { e.preventDefault(); closeGuide(true); } return; }
     // Inside the setup drawer or the help popover, only Esc and "?" act: R, N, Space and the arrows
     // would otherwise replay, reseed or scrub the run behind the dialog.
-    if (t.closest && t.closest('#setup, #help')) { if (e.key === '?') toggleHelp(); return; }
+    if (t.closest && t.closest('#setup, #help')) { if (k === '?') toggleHelp(); return; }
     const role = t.getAttribute ? t.getAttribute('role') : null;
-    switch (e.key) {
+    switch (k) {
       case ' ': case 'Spacebar':
         if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY' || role === 'tab' || role === 'radio') return;
         e.preventDefault();
@@ -6459,15 +6711,15 @@
         e.preventDefault();
         setViewDay(viewDay() + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1));
         break;
-      case '1': case '2': case '3': setSpeed(+e.key, true); break;
-      case 'r': case 'R': keepFocus(replay); break;
-      case 'n': case 'N': keepFocus(newSeed); break;
+      case '1': case '2': case '3': setSpeed(+k, true); break;
+      case 'R': keepFocus(replay); break;
+      case 'N': keepFocus(newSeed); break;
       case '/': e.preventDefault(); if (tableOn) setTable(false); focusEl($('country-search')); break;
-      case 's': case 'S': openSetup(document.activeElement); break;
-      case 't': case 'T': cycleTheme(); break;
+      case 'S': openSetup(document.activeElement); break;
+      case 'T': cycleTheme(); break;
       // Fog of war: F alone (ignored with Shift as with Ctrl, Alt or Meta).
-      case 'f': case 'F': if (!e.shiftKey) { e.preventDefault(); toggleFog(); } break;
-      case 'g': case 'G': {
+      case 'F': if (!e.shiftKey) { e.preventDefault(); toggleFog(); } break;
+      case 'G': {
         e.preventDefault();
         const a = document.activeElement;
         openGuide(a && a !== document.body ? a : $('btn-guide'));
@@ -6507,8 +6759,10 @@
       const c = all.find((x) => x.name.toLowerCase() === q) ||
         all.find((x) => (x.shortName || '').toLowerCase() === q || (x.iso3 || '').toLowerCase() === q) ||
         (fuzzy ? all.find((x) => x.name.toLowerCase().startsWith(q)) || all.find((x) => x.name.toLowerCase().indexOf(q) >= 0) : null);
-      if (!c) { if (fuzzy) inp.setAttribute('aria-invalid', 'true'); return; }
+      // (package 12, E10: no match is said in a visible status line, not only by aria-invalid)
+      if (!c) { if (fuzzy) { inp.setAttribute('aria-invalid', 'true'); fieldStatus($('search-status'), 'No country matches.', true); } return; }
       inp.removeAttribute('aria-invalid');
+      fieldStatus($('search-status'), '');
       if (selIdx === world.indexOf(c.key) && !$('country').hidden) return;
       selectCountry(c.key, { trigger: inp });
     };
@@ -6516,6 +6770,7 @@
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(true); } });
     inp.addEventListener('input', (e) => {
       inp.removeAttribute('aria-invalid');
+      fieldStatus($('search-status'), '');
       if (e.inputType === 'insertReplacementText') go(false);   // picked from the list
     });
 
@@ -6558,7 +6813,7 @@
     setDisabled(box, dis);
     // An exercise locks fog on (package 10): the controls say so, and the viewer's own choice (zed.fog) is kept.
     const why = ex.lock ? xt('tr.locked') : FOG_UNAVAILABLE;
-    btn.title = dis ? why : 'Show only official figures (F)';
+    btn.title = dis ? why : keysOn ? 'Show only official figures (F)' : 'Show only official figures';
     if (dis) box.title = why; else box.removeAttribute('title');
     const on = (fog.on || ex.lock) && !failDis;
     // While "Show the true map" is on, the button reads not pressed: the official view is not on screen
@@ -6596,6 +6851,7 @@
       if (el.textContent !== t) el.textContent = t;
     }
     bodyClass('is-pathogen', on);
+    oddsPh();   // (package 12, E16: the empty bar's words in the mode's terms)
     setHidden(pgStampEl('pg-stamp', $('fog-stamp').parentNode, $('fog-stamp').nextSibling, 'pg-stamp'), !on);
     setHidden($('fallen-strip'), on);
     pgTimeline(on);
@@ -6656,6 +6912,7 @@
     if (on && table.sort === 'first') table.sort = 'last';
     else if (!on && table.sort === 'last') table.sort = 'first';
     buildTableHead();
+    measuresHead();
     for (const li of board.items.values()) li.remove();
     board.items.clear();
     cpr.i = -1;
@@ -6948,7 +7205,7 @@
   const gTable = (cls, title, head, body) => {
     const id = 'g-tbl-' + (++gTableN);
     return (title ? `<p class="g-cap" id="${id}">${esc(title)}</p>` : '') +
-      `<div class="g-table-wrap"><table class="g-table ${cls}"${title ? ` aria-labelledby="${id}"` : ''}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+      `<div class="g-table-wrap" tabindex="0" role="region"${title ? ` aria-labelledby="${id}"` : ' aria-label="Table"'}><table class="g-table ${cls}"${title ? ` aria-labelledby="${id}"` : ''}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   };
   // A harness display string, with true minus signs.
   const dispText = (t) => String(t == null ? '' : t).replace(/(^|[\s[(·])-(?=\d)/g, '$1' + MINUS);
@@ -7583,6 +7840,20 @@
       (e.shiftKey ? f[f.length - 1] : f[0]).focus();
     });
   }
+  // Package 12 (E11, WCAG 4.1.2): the page behind a modal layer is inert and hidden from assistive technology: every child of
+  // <body> but `except` (ids), the scripts and styles and what is inert already. It returns what it changed, for unsetInert.
+  // The guide and the exercise's halt cover (package 10) share it.
+  function setInert(except) {
+    const out = [];
+    for (const el of Array.from(document.body.children)) {
+      if (except.includes(el.id) || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.inert) continue;
+      el.inert = true;
+      el.setAttribute('aria-hidden', 'true');
+      out.push(el);
+    }
+    return out;
+  }
+  function unsetInert(list) { for (const el of list || []) { el.inert = false; el.removeAttribute('aria-hidden'); } }
   function openGuide(opener) {
     const el = $('guide');
     if (!el || !el.hidden) return;
@@ -7594,6 +7865,7 @@
     pause();
     closeHelp(false);
     el.hidden = false;
+    guide.inerted = setInert(['guide', 'live', 'ex-status', 'ex-halt']);
     setAttr($('btn-guide'), 'aria-expanded', 'true');
     bodyClass('guide-open', true);
     if (guide.spy) guide.spy();
@@ -7603,6 +7875,8 @@
     const el = $('guide');
     if (!el || el.hidden) return;
     el.hidden = true;
+    unsetInert(guide.inerted);
+    guide.inerted = null;
     setAttr($('btn-guide'), 'aria-expanded', 'false');
     bodyClass('guide-open', false);
     if (guide.resume && sim && !sim.outcome) play();
@@ -8096,7 +8370,7 @@
     pause();
     exDisarm();
     exCloseSheet(false);
-    for (const el of ex.inerted) { el.inert = false; el.removeAttribute('aria-hidden'); }
+    unsetInert(ex.inerted);
     ex.inerted = [];
     setHidden($('ex-halt'), true);
     $('ex-halt').textContent = '';
@@ -8323,16 +8597,12 @@
     pause();
     exDisarm();
     exCloseSheet(false);
+    hideTips();   // (package 12, E2: the tips go with the halt)
     // #live stays outside the inert page (its last words are not cut off), but nothing queued is said after the halt
     if (live.timer) clearTimeout(live.timer);
     live.timer = 0;
     live.pending = null;
-    for (const el of Array.from(document.body.children)) {
-      if (el.id === 'ex-halt' || el.id === 'ex-status' || el.id === 'live' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.inert) continue;
-      el.inert = true;
-      el.setAttribute('aria-hidden', 'true');
-      ex.inerted.push(el);
-    }
+    ex.inerted = ex.inerted.concat(setInert(['ex-halt', 'ex-status', 'live']));   // (package 12, E11: the shared helper)
     const h = $('ex-halt');
     h.innerHTML = `<div class="ex-halt-in"><p id="ex-halt-text" class="ex-halt-text">${exT('halt.text')}</p>` +
       `<div class="actions">${exP('ex-halt-copy', 'halt.copy')}${exB('ex-halt-leave', 'halt.leave')}</div>` +
@@ -8361,12 +8631,16 @@
 
   // ---- keys (plan section 3.14): R, N, S, F and "." do nothing and say why; Space plays or pauses within a turn only
   function exKey(e, tag, t) {
-    const k = e.key;
+    // (package 12, E1: the key as the shortcuts read it, so the "off" message names the Latin key, R and not an Arabic
+    // layout's letter on that key)
+    const k = shortcutKey(e);
     // Halted, only the cover's controls act (Tab, Enter, Space); every other key does nothing.
     if (ex.halted) { if (k !== 'Tab' && !(t.closest && t.closest('#ex-halt'))) e.preventDefault(); return true; }
-    if (/^[rRnNsS.]$/.test(k) || ((k === 'f' || k === 'F') && !e.shiftKey)) {
+    // (package 12, E1: with single-key shortcuts off a character key is no shortcut: it is neither blocked nor announced)
+    if (!keysOn && CHAR_KEY.test(k)) return false;
+    if (/^[RNS.]$/.test(k) || (k === 'F' && !e.shiftKey)) {
       e.preventDefault();
-      exBlocked(xt('tr.keyOff', { key: k.toUpperCase() }));
+      exBlocked(xt('tr.keyOff', { key: k }));
       return true;
     }
     if (k === ' ' || k === 'Spacebar') {
@@ -8927,6 +9201,15 @@
     // (after the body: a planner opened afresh takes its scenario's mode there, package 11)
     exSheetHead(m);
     $('ex-sheet-body').innerHTML = exSheetStamp(m) + h;
+    // (package 12, E20, WCAG 2.1.1: a report section holding a table scrolls sideways on a narrow screen, so it takes focus,
+    // as a region named by its heading)
+    for (const s of $('ex-sheet-body').querySelectorAll('.ex-aar section')) {
+      const hd = s.querySelector('h3');
+      if (!s.querySelector('table') || !hd) continue;
+      s.tabIndex = 0;
+      s.setAttribute('role', 'region');
+      s.setAttribute('aria-label', hd.textContent);
+    }
     if (keep) { $('ex-sheet').scrollTop = top; if (sel && $('ex-sheet-body').querySelector(sel)) focusEl($('ex-sheet-body').querySelector(sel)); else if (a && !a.isConnected) focusEl($('ex-sheet-title')); }
     if (m === 'recordtext') { const ta = $('ex-rt'); if (ta) { ta.value = exText(); try { ta.select(); } catch (e) { /* ignore */ } exSay(xt('status.selected')); } }
   }
@@ -9758,6 +10041,13 @@
     initFog();
     initExercise();
     document.addEventListener('keydown', onKey);
+    // (package 12, E8 and E12)
+    padDrawer();
+    padSticky($('guide'), document.querySelector('#guide .guide-head'), null);
+    padSticky($('country'), document.querySelector('#country > .panel-head'), null, isPhone);
+    syncSheetRoles();
+    onMQ(MQ.phone, syncSheetRoles);
+    oddsPh();
     setSpeed(speed, false);
     layoutMap(true);
     layoutTimeline(true);

@@ -48,10 +48,12 @@
   --hum-5: #064172;
   --focus: var(--ink);
   --shadow: rgb(16 24 28 / 0.16);
-  /* Text-only variants of the fills (WCAG AA as small text on --surface and --bg). */
-  --zombie-text: #c4380f;
+  /* Text-only variants of the fills (WCAG AA as small text on --surface and --bg). Package 12 (E3, K11): the light
+     --zombie-text darkened from #c4380f (4.24–4.49:1 on the alarm wash) and a text variant of --cleared for its chip. */
+  --zombie-text: #b8340d;
   --human-text: #1270bd;
   --removed-text: #6f6a60;
+  --cleared-text: #00745a;
   /* A caution, not an alarm (package 5): the guide's "Near limit" pill. Ochre, AA as small text on --surface and --bg,
      and kept apart from the fail colour (--zombie-text) by its hue and by the pill's dashed border. */
   --warn-text: #8a5a00;
@@ -66,7 +68,8 @@
   /* derived: recomputed from the tokens above in either theme */
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
   --line-2: color-mix(in srgb, var(--ink) 26%, transparent);
-  --edge: color-mix(in srgb, var(--ink) 48%, var(--surface));
+  /* (package 12, E3: 52% in the light theme, so an input's border reaches 3:1 (WCAG 1.4.11); the dark blocks keep 48%) */
+  --edge: color-mix(in srgb, var(--ink) 52%, var(--surface));
   --wash: color-mix(in srgb, var(--ink) 5%, transparent);
   --wash-2: color-mix(in srgb, var(--ink) 9%, transparent);
   --surface-2: color-mix(in srgb, var(--ink) 5%, var(--surface));
@@ -130,6 +133,8 @@
     --zombie-text: #ee5d2b;
     --human-text: #4697e4;
     --removed-text: #958f82;
+    --cleared-text: #339a83;
+    --edge: color-mix(in srgb, var(--ink) 48%, var(--surface));
     --warn-text: #e0a43a;
     --fx-sea: #5fb0bf;
     --nodata: #56636a;
@@ -165,6 +170,8 @@
   --zombie-text: #ee5d2b;
   --human-text: #4697e4;
   --removed-text: #958f82;
+  --cleared-text: #339a83;
+  --edge: color-mix(in srgb, var(--ink) 48%, var(--surface));
   --warn-text: #e0a43a;
   --fx-sea: #5fb0bf;
   --nodata: #56636a;
@@ -287,7 +294,8 @@ select {
   background-repeat: no-repeat;
   cursor: pointer;
 }
-input::placeholder { color: var(--muted); }
+/* (package 12, E3: placeholders in --ink-2, 4.5:1; --muted read 3.65:1) */
+input::placeholder, textarea::placeholder { color: var(--ink-2); }
 
 /* Range: a fader cap on a ruled slot; works in both themes. */
 input[type="range"] {
@@ -296,14 +304,16 @@ input[type="range"] {
   margin: 2px 0; padding: 0;
   background: transparent; cursor: pointer;
 }
+/* (package 12, E3: the track's edge is a 1 px --edge border, 3:1 against the page; a 4 px content box keeps it 6 px tall, so
+   the thumb sits 1 px higher in its box than before) */
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 6px;
+  height: 4px;
   background: var(--grid);
-  box-shadow: inset 0 0 0 1px var(--line-2);
+  border: 1px solid var(--edge);
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none;
-  width: 12px; height: 22px; margin-top: -8px;
+  width: 12px; height: 22px; margin-top: -9px;
   border: 0; border-radius: 0;
   background: linear-gradient(var(--surface), var(--surface)) center / 2px 10px no-repeat, var(--ink);
   box-shadow: 0 0 0 1.5px var(--surface);
@@ -314,7 +324,7 @@ input[type="range"]:active::-webkit-slider-thumb {
   background: linear-gradient(var(--surface), var(--surface)) center / 2px 10px no-repeat, var(--zombie);
 }
 input[type="range"]::-moz-range-track {
-  height: 6px; background: var(--grid); border: 1px solid var(--line-2); border-radius: 0;
+  height: 6px; background: var(--grid); border: 1px solid var(--edge); border-radius: 0;
 }
 input[type="range"]::-moz-range-progress { height: 6px; background: var(--edge); }
 input[type="range"]::-moz-range-thumb {
@@ -449,7 +459,9 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
   margin-bottom: 16px;
   border-bottom: 1px solid var(--ink);
 }
-#demo-banner + #tiles, #demo-banner[hidden] + #tiles { margin-top: 0; }
+#demo-note + #tiles { margin-top: 0; }
+/* (package 12, E13: the banner sits inside a named region, which leaves the page's landmarks with the banner) */
+#demo-note:not(:has(> #demo-banner:not([hidden]))) { display: none; }
 .tile {
   position: relative;
   display: flex; flex-direction: column; gap: 1px;
@@ -482,7 +494,9 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
 .tile-sub {
   min-height: 1.45em;
   font-size: 12px; color: var(--ink-2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* (package 12, E19, WCAG 1.4.12: #ts-humans, #ts-zombies and #ts-fallen wrap under the text-spacing overrides, as they
+     already do under 1,100 px, instead of an ellipsis) */
+  overflow-wrap: break-word;
 }
 .tile-sub .delta { color: var(--ink); font-weight: 600; }
 .tile-sub .hid { color: var(--human-text); }
@@ -845,7 +859,9 @@ svg.tt-spark { display: block; width: 200px; max-width: 100%; height: 44px; marg
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
 }
 #country-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-#country-table th {
+/* (package 12, E5: the column heads' rules are scoped to the head row, so each row's country cell, now a row header
+   (th scope="row"), keeps the look of the cells beside it) */
+#country-table thead th {
   position: sticky; top: 0; z-index: 1;
   padding: 8px 10px;
   text-align: left; white-space: nowrap;
@@ -853,24 +869,27 @@ svg.tt-spark { display: block; width: 200px; max-width: 100%; height: 44px; marg
   color: var(--ink-2); background: var(--surface);
   box-shadow: inset 0 -1px 0 var(--ink);
 }
-#country-table th button {
+#country-table thead th button {
   min-height: 0; padding: 0; gap: 5px;
   font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
   background: none; border: 0;
 }
-#country-table th button:hover { background: none; color: var(--ink); }
-#country-table th[aria-sort="ascending"], #country-table th[aria-sort="descending"] { color: var(--ink); }
-#country-table th[aria-sort="ascending"] button::after,
-#country-table th[aria-sort="descending"] button::after {
+#country-table thead th button:hover { background: none; color: var(--ink); }
+#country-table thead th[aria-sort="ascending"], #country-table thead th[aria-sort="descending"] { color: var(--ink); }
+#country-table thead th[aria-sort="ascending"] button::after,
+#country-table thead th[aria-sort="descending"] button::after {
   content: ""; border-inline: 4px solid transparent;
 }
-#country-table th[aria-sort="ascending"] button::after { border-bottom: 5px solid currentColor; }
-#country-table th[aria-sort="descending"] button::after { border-top: 5px solid currentColor; }
-#country-table td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-#country-table td:nth-child(n+3), #country-table th:nth-child(n+3) { text-align: right; }
+#country-table thead th[aria-sort="ascending"] button::after { border-bottom: 5px solid currentColor; }
+#country-table thead th[aria-sort="descending"] button::after { border-top: 5px solid currentColor; }
+#country-table td, #country-table tbody th { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+#country-table tbody th { font: inherit; text-align: start; color: inherit; }
+#country-table td:nth-child(n+3), #country-table thead th:nth-child(n+3) { text-align: right; }
+/* (package 12, E5: the Measures column, public orders and, with fog off, the truth-only flags: words, left-aligned, wrapping) */
+#country-table td.measures, #country-table thead th.measures { min-width: 11em; text-align: start; white-space: normal; }
 #country-table tbody tr { cursor: pointer; }
 #country-table tbody tr:hover { background: var(--wash); }
-#country-table tbody tr.selected, #country-table tbody tr[aria-selected="true"] { background: var(--alarm-wash); }
+#country-table tbody tr.selected, #country-table tbody tr[aria-current="true"] { background: var(--alarm-wash); }
 
 /* ---------- 11. Transport ---------- */
 #transport {
@@ -906,12 +925,14 @@ body.is-playing #btn-play:empty::before {
 #speed button[aria-checked="true"] { position: relative; z-index: 1; }
 #btn-live { color: var(--zombie-text); border-color: var(--zombie); }
 #btn-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+#btn-live .live-short { display: none; }
 #btn-live:hover { background: var(--alarm-wash); border-color: var(--zombie); }
 #transport-status {
   flex: 1 1 auto; min-width: 0;
   text-align: right;
   font-size: 12px; font-stretch: 87.5%;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* (package 12, E19, WCAG 1.4.12: it wraps under the text-spacing overrides instead of an ellipsis) */
+  overflow-wrap: break-word;
 }
 
 /* ---------- 12. Timeline + shared chart marks ---------- */
@@ -1017,7 +1038,8 @@ body.is-playing #btn-play:empty::before {
   color: var(--ink); background: var(--surface);
   border: 1px solid var(--ink);
   box-shadow: 4px 4px 0 var(--shadow);
-  pointer-events: none;
+  /* (package 12, E2b, WCAG 1.4.13: the pointer can move onto the tip, which stays open while it is on the marker or the tip) */
+  pointer-events: auto;
 }
 .story-tip-day {
   margin-right: 4px;
@@ -1153,7 +1175,7 @@ button[role="tab"][aria-selected="true"] { color: var(--ink); box-shadow: inset 
 }
 .board-row:hover:not(:disabled) { background: var(--wash); border-color: var(--line); }
 .board-row .rank { font-weight: 800; font-stretch: 75%; color: var(--ink-2); }
-.board-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-row .name { min-width: 0; overflow-wrap: break-word; }   /* (package 12, E19, WCAG 1.4.12: wraps, never an ellipsis) */
 .board-row .val { text-align: right; font-weight: 700; font-stretch: 87.5%; }
 svg.minibar { display: block; width: 56px; height: 8px; }
 .mb-track { fill: var(--grid); }
@@ -1241,7 +1263,7 @@ svg.minibar { display: block; width: 56px; height: 8px; }
   background: repeating-linear-gradient(45deg, var(--st-4) 0 4px, var(--st-3) 4px 6px);
 }
 .chip--fallen { color: var(--surface); background: var(--st-5); border-color: var(--st-5); }
-.chip--cleared { color: var(--cleared); border-color: var(--cleared); background: color-mix(in srgb, var(--cleared) 12%, transparent); }
+.chip--cleared { color: var(--cleared-text); border-color: var(--cleared); background: color-mix(in srgb, var(--cleared) 12%, transparent); }
 .chip--uninhabited {
   color: var(--ink-2);
   background: repeating-linear-gradient(45deg, transparent 0 3px, var(--line) 3px 5px);
@@ -1337,7 +1359,9 @@ svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: current
 }
 .cp-stats dd {
   font-size: 22px; line-height: 1.12; font-weight: 600; font-stretch: 75%;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* (package 12, E9 #cp-humans and E18 #cp-hidden, WCAG 1.4.12: a figure wraps under the text-spacing overrides instead of
+     losing its end to an ellipsis; at the page's own spacing each one fits its line, as before) */
+  overflow-wrap: break-word;
 }
 #cp-humans { color: var(--human-text); }
 #cp-zombies { color: var(--zombie-text); }
@@ -1442,7 +1466,7 @@ svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: current
   font-size: 12px;
 }
 .bullet-label { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bullet-track { position: relative; grid-column: 2; height: 10px; background: var(--grid); }
+.bullet-track { position: relative; grid-column: 2; height: 10px; background: var(--grid); border: 1px solid var(--edge); }
 .bullet-fill { position: absolute; left: 0; top: 0; bottom: 0; display: block; background: var(--ink-2); }
 .bullet-median {
   position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px;
@@ -1543,7 +1567,7 @@ svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: current
   font-size: 11px; font-weight: 800; font-stretch: 87.5%; letter-spacing: 0.12em; text-transform: uppercase;
   color: var(--ink-2);
 }
-.bar-track { position: relative; display: block; height: 10px; background: var(--grid); overflow: hidden; }
+.bar-track { position: relative; display: block; height: 10px; background: var(--grid); border: 1px solid var(--edge); overflow: hidden; }
 .bar-fill { display: block; height: 100%; background: var(--zombie); transition: width 0.25s var(--ease); }
 /* Gauge ticks at quarters, drawn over the fill. */
 .bar-track::after {
@@ -1774,9 +1798,10 @@ body.is-scrubbing #callout { display: none; }
 body.is-scrubbing .scrub-rule { stroke: var(--zombie); }
 body.is-ended .day-stamp { color: var(--surface); background: var(--ink); }
 body.is-ended .day-stamp::before { background: var(--zombie); }
-/* A rubber stamp beside the wordmark while the demo runs. */
-body.is-demo .brand::after {
-  content: "Demo"; order: 1;
+/* A rubber stamp beside the wordmark while the demo runs (package 12, E16: DOM text, #demo-stamp, no longer CSS-generated). */
+.demo-stamp { display: none; }
+body.is-demo .demo-stamp {
+  display: block; order: 1;
   padding: 1px 6px 0;
   font-size: 11px; font-weight: 800; font-stretch: 75%; letter-spacing: 0.2em; text-transform: uppercase;
   color: var(--zombie-text);
@@ -1942,7 +1967,7 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   .wordmark { font-size: 21px; gap: 7px; }
   .wordmark::before { width: 17px; height: 17px; }
   .day-stamp { font-size: 11px; }
-  body.is-demo .brand::after { display: none; }
+  body.is-demo .demo-stamp { display: none; }
   .mast-tools { gap: 4px; padding-left: 8px; }
   #btn-setup { padding: 0 10px; }
   #headline {
@@ -2004,14 +2029,16 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   .view-tools:has(> #btn-fog:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fog-empty:not([hidden]) { font-size: 14px; top: 46%; }
 
+  /* (package 12, E5 and K19: every column stays, inside #table-wrap's own horizontal scroller, which takes focus and is
+     named; a data table is exempt from reflow) */
   #table-wrap { max-height: 70vh; }
-  #country-table th:nth-child(n+4), #country-table td:nth-child(n+4) { display: none; }
   /* 44 px touch targets: full-cell sort buttons and taller rows. */
-  #country-table th { padding: 0; }
-  #country-table th button { display: flex; width: 100%; min-height: 44px; padding: 0 8px; justify-content: flex-start; }
-  #country-table th:nth-child(n+3) button { justify-content: flex-end; }
-  #country-table td { padding: 12px 8px; }
-  #country-table td:first-child { white-space: normal; overflow-wrap: anywhere; }
+  #country-table thead th { padding: 0; }
+  #country-table thead th button { display: flex; width: 100%; min-height: 44px; padding: 0 8px; justify-content: flex-start; }
+  #country-table thead th:nth-child(n+3) button { justify-content: flex-end; }
+  #country-table thead th.measures button, #country-table thead th.measures { justify-content: flex-start; padding-inline: 8px; }
+  #country-table td, #country-table tbody th { padding: 12px 8px; }
+  #country-table tbody th { min-width: 8.5em; white-space: normal; overflow-wrap: anywhere; }
 
   /* Transport: in the page flow (nothing on the first screen hides under it); once it has
      scrolled up out of view, app.js docks it to the bottom edge (body.transport-docked). */
@@ -2029,9 +2056,11 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   #transport-status { font-size: 11.5px; }
   /* While viewing the past, "Live" says it all: the status gives way, the button gets short. */
   body.is-scrubbing #transport-status { display: none; }
-  #btn-live { font-size: 0; gap: 0; padding: 0 10px; }
+  /* (package 12, E16: "Live" is the button's own short label, DOM text, no longer CSS-generated) */
+  #btn-live { gap: 0; padding: 0 10px; }
   #btn-live::before { margin-right: 6px; }
-  #btn-live::after { content: "Live"; font-size: 14px; }
+  #btn-live .live-long { display: none; }
+  #btn-live .live-short { display: inline; }
 
   #timeline-svg { height: 120px; }
   #scrubber { top: 20px; }
@@ -2049,7 +2078,7 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   .chain-link { min-height: 44px; }
   #cp-route > .chain-step[aria-current] { min-height: 46px; }   /* as tall as a link chip: its 44 px button and border */
   .slider-row > input[type="range"] { height: 44px; margin: 0; }
-  input[type="range"]::-webkit-slider-thumb { width: 16px; height: 30px; margin-top: -12px; }
+  input[type="range"]::-webkit-slider-thumb { width: 16px; height: 30px; margin-top: -13px; }
   input[type="range"]::-moz-range-thumb { width: 16px; height: 30px; }
   #feed .stamp { padding-top: 0; line-height: 44px; }
   #feed .is-group .stamp { line-height: 1.5; padding-top: 2px; }
@@ -2226,6 +2255,78 @@ body.is-pathogen .board-row .val { white-space: normal; line-height: 1.2; overfl
 /* Final review: the search never narrows below its label, gap and input's least width (about 189 px), so "Find country"
    cannot slide left over the region chips at 1,440 px and wider; the view tools wrap instead. Zombie mode untouched. */
 body.is-pathogen .search { min-width: 190px; }
+
+/* ---------- 22c. Accessibility (package 12, plan §4.3) ----------
+   E1: the single-key shortcuts switch in the help; E8: no focus hides under the docked transport or a sticky part; E10:
+   the fields' visible status lines; E4: forced colours (Windows contrast themes). Every rule here is outside the exercise
+   block below (U10-B). */
+.help-switch {
+  display: flex; align-items: center; gap: 10px;
+  min-height: var(--tap); margin: 0 0 10px;
+  font-size: 14px; line-height: 1.3; font-weight: 600; cursor: pointer;
+}
+.help-switch input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--ink); cursor: pointer; }
+.help-note { margin-top: 8px; font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+#help-list .key-off { margin-inline-start: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+#help-list.keys-off [data-char] kbd { color: var(--ink-2); text-decoration: line-through; }
+/* E10: a field's own status line (role=status): visible when it has words, out of the layout (and still a live region)
+   when empty */
+.field-status {
+  margin: 0; padding-inline-start: 9px;
+  font-size: 13px; line-height: 1.35; font-weight: 600;
+  color: var(--ink); border-inline-start: 3px solid var(--ink-2);
+}
+.field-status.is-error { color: var(--zombie-text); border-inline-start-color: var(--zombie-text); }
+.field-status:empty {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+#map-tools > #search-status { flex: 1 0 100%; order: 5; }
+input[aria-invalid="true"] { border-color: var(--zombie-text); box-shadow: inset 0 0 0 1px var(--zombie-text); }
+/* E8 (WCAG 2.4.11): app.js measures the docked transport (--transport-h) and the sticky heads and feet of the drawer, the
+   phone sheets and the guide, and pads their scrollers by them, so a control that takes focus is scrolled clear of them. */
+@media (max-width: 699px) {
+  :root:has(body.transport-docked) { scroll-padding-block-end: calc(var(--transport-h, 64px) + 16px); }
+  body.transport-docked { padding-bottom: calc(var(--transport-h, 64px) + env(safe-area-inset-bottom, 0px)); }
+  #map-tools > #search-status { grid-column: 1 / -1; }
+}
+/* (E8: the guide pads its scroller by its sticky head, measured, so its sections' own scroll margins give way, or a jump from
+   the index would land twice as far down) */
+.guide .g-sec { scroll-margin-top: 0; }
+/* E21 (WCAG 2.5.8): the setup drawer's sticky Start button stands on a cover, a band of the drawer's colour from just above
+   the button to past the drawer's foot, over the scrolling form. A control scrolled under the button is hidden there and
+   cannot be pressed through the strip below it (before, a shadow painted that strip over and it still took clicks, and a
+   half-hidden slider there was a target too small to aim at). The drawer's padding leaves room for the band, so the form's
+   end scrolls clear of it; app.js measures the button (--start-foot), so text spacing and zoom keep it right. */
+.drawer { padding-bottom: calc(var(--start-foot, 72px) + env(safe-area-inset-bottom, 0px)); }
+#btn-start { bottom: calc(18px - var(--start-foot, 72px)); box-shadow: 0 -10px 16px -6px var(--surface), 0 0 0 4px var(--surface); }
+.drawer-cover {
+  position: fixed; right: 0; bottom: -64px; z-index: 1;
+  width: calc(min(440px, 100%) - 3px); height: calc(var(--start-foot, 72px) + env(safe-area-inset-bottom, 0px) + 64px);
+  background: var(--surface);
+  /* (while the drawer slides in it is transformed, so the cover would be placed by the drawer's box and scroll with the
+     form: it stays out of sight and out of reach until the slide is over; without motion it is there at once) */
+  transition: visibility 0s 0.3s;
+}
+@starting-style { .drawer-cover { visibility: hidden; } }
+@media (max-width: 699px) { .drawer-cover { width: 100%; } }
+/* E4 (K12): forced colours. Pressed, selected, checked and current states get a Highlight outline (the theme drops the
+   backgrounds that showed them); the map, its key and the charts keep their own colours (the Table is their equivalent);
+   every focus ring is a Highlight outline, including the two drawn as a box-shadow; the sliders keep a visible track and
+   thumb. */
+@media (forced-colors: active) {
+  [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"]), .preset:has(> input:checked), .mode-opt:has(> input:checked) {
+    outline: 2px solid Highlight; outline-offset: 1px;
+  }
+  #map, #legend, #timeline-svg, #cp-chart, #fallen-strip, #odds-bar, .bar-track, .bullet-track, svg.minibar, svg.tt-spark { forced-color-adjust: none; }
+  :focus-visible, #scrubber:focus-visible, .story-marker:focus-visible, #guide-title:focus-visible, .g-sec h3:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  .scrub-handle { forced-color-adjust: none; background: Highlight; border-color: Canvas; }
+  .sm-dot { forced-color-adjust: none; color: Canvas; background: CanvasText; box-shadow: none; }
+  input[type="range"]::-webkit-slider-runnable-track { background: Canvas; border-color: CanvasText; }
+  input[type="range"]::-webkit-slider-thumb { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1.5px Canvas; }
+  input[type="range"]::-moz-range-track { background: Canvas; border-color: CanvasText; }
+  input[type="range"]::-moz-range-thumb { background: Highlight; }
+}
 
 /* ---------- 23. Exercise mode (package 10, SPEC §5.10) ----------
    Appended last, so no earlier rule moves. Every selector is scoped to #ex-*, #setup-ex, .ex-* or body.is-exercise

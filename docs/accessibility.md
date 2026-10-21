@@ -1,0 +1,173 @@
+# Zed Atlas: accessibility
+
+Status: **draft by builder A at package 12's step 4 (gate G3), for R-A's review; I completes it at step 5** (plan §9).
+The claim, here and everywhere: **tested against WCAG 2.2 AA**. It is not a certification and not a statement of
+compliance. Every criterion of WCAG 2.2 Level A and AA has a result below, in both outbreak modes (zombie, and pathogen
+mode with the COVID-19-like and H1N1-like presets), in both outputs (the artifact fragment, `dist/index.html` with
+`dist/preview.html` around it, and the offline file, `dist/zed-atlas-offline.html`), in both colour themes.
+
+Package 11's SARS-like and mpox-like presets are never run, scanned, captured or shown in this work (plan K4): their
+surfaces are hidden before every scan and screenshot and left out of every axe run, as is the guide's realism section
+(`#g-real`, plan §4.6). Their results are inferred from the shared markup they use (the same preset cards, the same guide
+list), and recorded as such.
+
+## 1. How it was tested
+
+- **axe-core 4.13.0** (`tools/smoke.mjs`, U12-4), injected from `node_modules` after its sha256 is checked against
+  `vendor/manifest.json`, over the matrix {fragment preview, offline file} × {light, dark} × {1,440, 390 px}: 8 cells, each
+  over the same state list in both modes (plan §4.5): zombie mode (the demo, setup, help, a country panel, the Table, fog
+  of war, the guide, the end card, an exercise's desk, facilitator panel, brief and report), pathogen mode with the
+  COVID-19-like preset (the main view, setup on the pathogen tab, a reached country's panel, the Table, fog, the guide,
+  the end card, an exercise's desk, brief and report), and in both modes the error and fallback states (a search with no
+  match, an invalid scenario code, an invalid seed, the planner, the halt cover, the resume banner, the Save hint, and in
+  the offline file the slow-engine notice). Plus `#z-damaged` on a truncated offline file in each theme, and a saved report
+  opened from `file://`.
+  - Configuration: `runOnly` tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` and `best-practice`; every rule
+    that carries a WCAG A or AA tag but is off by default is found at run time (the tagged rules a plain tag run leaves
+    out) and enabled by name, and each is asserted to have run in every scan: `aria-roledescription`, `audio-caption`,
+    `css-orientation-lock`, `label-content-name-mismatch`, `p-as-heading`, `table-fake-caption`, `target-size`,
+    `td-has-header`.
+  - Pass rule: no violation of a WCAG rule that is not experimental, at any impact, and no serious or critical
+    best-practice violation, outside the waiver list (§4).
+  - Output: rule ids, impacts, selectors and the reason keys of `incomplete` results; never markup or page text.
+- **Checks axe cannot make** (U12-5 to U12-8): the keyboard (the single-key shortcuts switch and its key matcher, Esc on
+  the tips, the hoverable story tip, focus never hidden at 390 px and at 320 × 256 through the page, the setup drawer and
+  the guide); the Table as the map's equivalent, by tasks answered from the accessibility tree (CDP); forced colours
+  (Windows contrast themes, emulated); WCAG 1.4.12's text-spacing overrides (no text clipped) at 1,440 and 390 px; 200%
+  (720 × 450, 640 × 400) and 400% (320 × 256) zoom (no horizontal scroll); reduced motion (no animation, no smooth scroll).
+- **The English-identity test** (U12-1) shows that the page's text and accessible names are package 11's except where a
+  fix below changes them (its allow-list names each fix).
+- **R-A's review** against §2's table, the axe output, the accessibility tree and the keyboard.
+- **The hand-off matrix** (§7) lists what headless Chrome on macOS cannot show, for testers on the target machines.
+
+## 2. Results by criterion
+
+"Fix" names the change of §3. Both modes behave the same unless a mode is named.
+
+| SC | Level | Result | Fix and notes |
+|---|---|---|---|
+| 1.1.1 Non-text content | A | Supports | The map (`role=img`) is named for the viewed day and points to the Table (E5); the timeline and the country chart, `aria-hidden`, have weekly tables for screen readers (E14) |
+| 1.2.1–1.2.5 Media | A, AA | Not applicable | No audio or video |
+| 1.3.1 Info and relationships | A | Supports | Table row headers (E5); the leaderboard's tabpanel (E6); CSS-generated texts (E16) |
+| 1.3.2 Meaningful sequence | A | Supports | |
+| 1.3.3 Sensory characteristics | A | Supports | |
+| 1.3.4 Orientation | AA | Supports | axe's `css-orientation-lock` run in every scan |
+| 1.3.5 Identify input purpose | AA | Not applicable | No personal-data inputs |
+| 1.4.1 Use of colour | A | Supports | Status chips carry words; the map's equivalent is the Table (E5) |
+| 1.4.2 Audio control | A | Not applicable | |
+| 1.4.3 Contrast (minimum) | AA | Supports | Light-theme tokens (E3, K11); the dark theme passed already. Text over the map, gradients and the hazard tape is axe-`incomplete` (§5) |
+| 1.4.4 Resize text | AA | Supports | By browser zoom (font sizes are px) |
+| 1.4.5 Images of text | AA | Supports | |
+| 1.4.10 Reflow | AA | Supports | No horizontal scroll at 320 × 256 in either output, both modes (U12-8); the Table scrolls inside its own region (a data table) |
+| 1.4.11 Non-text contrast | AA | Supports | `--edge` 52% in light (inputs, the exercise's inject fields and paste box), a 1 px `--edge` border on slider and bar tracks (E3) |
+| 1.4.12 Text spacing | AA | Supports | `#cp-humans` (E9), `#cp-hidden` (E18, pathogen mode), the tiles' sub-lines, the transport status and the leaderboard's names (E19) wrap under the overrides; U12-8 finds no clipped text |
+| 1.4.13 Content on hover or focus | AA | **Partially supports** | Esc dismisses the map tooltip and the timeline's tips (E2); the story tip can be hovered (E2b). The map tooltip follows the pointer, so it cannot be hovered; its content is also in the country panel and the Table (K17) |
+| 2.1.1 Keyboard | A | Supports | The key matcher (E1) makes the shortcuts work on AZERTY and Arabic layouts; the report's scrolling tables take focus (E20) |
+| 2.1.2 No keyboard trap | A | Supports | |
+| 2.1.4 Character key shortcuts | A | Supports | The "Single-key shortcuts" switch in the help (E1); see §6 on Space |
+| 2.2.1 Timing adjustable | A | Supports | |
+| 2.2.2 Pause, stop, hide | A | Supports | |
+| 2.3.1 Three flashes | A | Supports | |
+| 2.4.1 Bypass blocks | A | Supports | Skip link |
+| 2.4.2 Page titled | A | Supports | The offline file's own `<title>`; in the claude.ai viewer the host's title (K7's probe page was not published, so the viewer was not checked: plan K7's fallback) |
+| 2.4.3 Focus order | A | Supports | |
+| 2.4.4 Link purpose | A | Supports | |
+| 2.4.5 Multiple ways | AA | Not applicable | One page |
+| 2.4.6 Headings and labels | AA | Supports | |
+| 2.4.7 Focus visible | AA | Supports | Under forced colours every focus ring is a Highlight outline, the two drawn as a box-shadow included (E4, U12-7) |
+| 2.4.11 Focus not obscured (minimum) | AA | Supports | Scroll padding for the docked transport (measured) and the sticky heads and feet of the drawer, the phone sheets and the guide (E8, E21); U12-5's Tab passes |
+| 2.5.1 Pointer gestures | A | Supports | |
+| 2.5.2 Pointer cancellation | A | Supports | |
+| 2.5.3 Label in name | A | Supports | "How it works" / "Guide" and the continent buttons (E7). axe's experimental `label-content-name-mismatch` flags names that word figures in full (§5) |
+| 2.5.4 Motion actuation | A | Not applicable | |
+| 2.5.7 Dragging movements | AA | Supports | The scrubber sets the day on press and by keys |
+| 2.5.8 Target size (minimum) | AA | Supports | Waiver W1 for the story markers (§4); the map's small countries pass by the Equivalent exception (the Table and the search reach every country; axe does not test SVG paths); the setup drawer's Start stands on a cover (E21) |
+| 3.1.1 Language of page | A | Supports | The offline file's `<html lang="en">`; in the viewer the host's (not checked in the viewer: K7's fallback) |
+| 3.1.2 Language of parts | AA | Not applicable | English only |
+| 3.2.1, 3.2.2 On focus, on input | A | Supports | |
+| 3.2.3 Consistent navigation | AA | Not applicable | One page |
+| 3.2.4 Consistent identification | AA | Supports | |
+| 3.2.6 Consistent help | A | Supports | |
+| 3.3.1 Error identification | A | Supports | Visible status lines for a search with no match, an invalid scenario code and an invalid seed (E10) |
+| 3.3.2 Labels or instructions | A | Supports | The seed's line states its format (E10) |
+| 3.3.3 Error suggestion | AA | Supports | (E10) |
+| 3.3.4 Error prevention | AA | Not applicable | |
+| 3.3.7 Redundant entry | A | Supports | |
+| 3.3.8 Accessible authentication | AA | Not applicable | |
+| 4.1.2 Name, role, value | A | Supports | The leaderboard's tabpanel (E6), the page behind the guide inert (E11), the phone sheets as dialogs (E12), the Table's selected row as `aria-current` (E5) |
+| 4.1.3 Status messages | AA | Supports | The scenario code's Copy says its outcome in `#code-status` (E10); the Save hint through `#ex-status` (K20) |
+
+Beyond AA, recorded and not gated: reduced motion (the stylesheet's reduced-motion block and `reduced()`; U12-8 finds no
+animation and no smooth scroll after the fixes); forced colours (E4); about 28 dispatch tab stops between the sliders and
+the leaderboard (a roving focus is for a later package); px font sizes ignore the browser's text-size setting (zoom works).
+
+## 3. The fixes (package 12)
+
+| Fix | Criteria | What changed |
+|---|---|---|
+| E1 | 2.1.4, 2.1.1 | "Single-key shortcuts" switch (a checkbox with `role="switch"`) in the help, on by default, stored as `zed.shortcuts` (`zed-offline-12.shortcuts` in the offline file). Off, the character keys do nothing (letters, digits, ".", "/", "?", G closing the guide), in an exercise too, where they are neither blocked nor announced; the title hints lose "(G)", "(?)" and "(F)" and the help marks those keys "Off". Esc, Space and the arrows keep working. The key matcher (K10): `e.key` as before when it is ASCII; the digits 1 to 3 also by their physical keys without Shift (AZERTY); a key that types a non-ASCII character by its physical key (Arabic layouts; "." and "/" and "?" on the US Period and Slash keys); no QWERTY key reads differently. The help says its key caps are a US layout's |
+| E2 | 1.4.13 | Esc dismisses the map tooltip (it stays away until the pointer leaves that country) and the story or order tip, after package 10's halted branch; a halt hides both tips |
+| E2b | 1.4.13 | The story tip takes the pointer and stays while the pointer is on its marker or on the tip, closing 300 ms after it left both |
+| E3 | 1.4.3, 1.4.11 | Light `--zombie-text` #b8340d; `--cleared-text` (light #00745a; dark the dark `--cleared`) for the cleared chip; light `--edge` 52% (dark 48% as before); placeholders in `--ink-2`; a 1 px `--edge` border on the range, strain-card and behaviour-meter tracks in both themes |
+| E4 | 2.4.7, 1.4.11 (forced colours) | `@media (forced-colors: active)`: Highlight outlines on pressed, selected, checked and current states and on every focus ring; the map, its key and the charts keep their colours; the sliders keep a CanvasText track and a Highlight thumb |
+| E5 | 1.1.1, 1.3.1, 4.1.2 | The Table: row headers, a Measures column (public orders in every view; "Denying" and "Undetected" with fog off), every column on phones inside `#table-wrap`, a focusable region named "Countries", the rows' order held while focus is inside, the selected row `aria-current`; the map's name names the viewed day and points to the Table |
+| E6 | 1.3.1, 4.1.2 | The leaderboard's `role="tabpanel"` on a wrapper, `#board-list` a list again |
+| E7 | 2.5.3 | The guide button's name is its visible text ("How it works", "Guide" under 480 px); the continent buttons are "N. America (North America)" and "S. America (South America)" |
+| E8 | 2.4.11 | The page's scroll padding by the docked transport's measured height (`--transport-h`); the guide's and a phone sheet's sticky heads pad their scrollers |
+| E9 | 1.4.12 | `#cp-humans` wraps instead of an ellipsis |
+| E10 | 3.3.1, 3.3.2, 3.3.3, 4.1.3 | Visible `role=status` lines: "No country matches." for the search; the scenario code's refusal and its Copy's outcome ("Copied." or "Selected: press Ctrl+C or ⌘C") in `#code-status`, now visible; the seed's "A seed is 1 to 7 letters or digits." while invalid, and on leaving the field that the previous seed was kept; an `[aria-invalid="true"]` style |
+| E11 | 4.1.2 | One `setInert(except)` helper: the page behind the open guide is inert (and `aria-hidden`), as behind package 10's halt cover |
+| E12 | 4.1.2 | On phones the country panel and the end card (bottom sheets) are `role="dialog"`, named by their headings |
+| E13 | 1.3.1 | The demo banner inside a region named "Demo notice" (shown only with the banner) |
+| E14 | 1.1.1 | Visually hidden weekly tables after the timeline and the country chart: the chart's own labels and figures, appended in place while playing, the last day added on pause. In fog the timeline's table holds the official lines (humans reported, zombies or active cases reported, cases reported) and the country's its reported cases alone: a country's past reported active count can be the very report its government ordered martial law on, which package 9 keeps out of the page's text in fog (U6-9's leak scan), and the chart's humans line is derived, not reported |
+| E15 | 2.1.1 | The guide's table frames (`gTable`) take focus as regions named by their caption ("Table" when there is none) |
+| E16 | 1.3.1 (F87) | The "Demo" stamp and the phone's "Live" label are DOM text. The odds bar's empty-state words stay CSS-generated (test/terms.test.mjs, frozen, holds them in the stylesheet) inside an `aria-hidden` bar; the same words are also in the page as visually hidden text (`#odds-ph`), so assistive technology and a page without its styles have them |
+| E17 | — | Not applied: K7's fallback keeps the fragment's CDN tags as they are (no SRI) |
+| E18 | 1.4.12 | `#cp-hidden` (pathogen mode) wraps, as E9 (found by G0's re-audit; package 11's) |
+| E19 | 1.4.12 | The tiles' sub-lines at 1,100 px and wider, the transport status and the leaderboard's names wrap (found by G0's re-audit) |
+| E20 | 2.1.1 | An exercise report's table sections, which scroll sideways on a phone, take focus as regions named by their headings (found by axe at G3; package 10's) |
+| E21 | 2.5.8, 2.4.11 | The setup drawer's sticky Start stands on a cover of the drawer's colour, so a control scrolled under it is hidden and cannot be pressed through the strip below it; the drawer's padding leaves room for the cover (found by axe at G3) |
+
+## 4. Waivers
+
+- **W1, `target-size` on the timeline's story markers** (18 × 22 px, 22 px apart): WCAG 2.5.8's Equivalent exception. The
+  scrubber and its keys reach every day; each marker's story is also in the dispatches. No other waiver.
+
+## 5. axe's `incomplete` results and experimental-rule violations, and their resolution
+
+Counted per rule id and reason key in every cell (the smoke's U12-4 details; `P12_AXE_OUT` writes the record of every cell:
+rule ids, reason keys, counts and selectors only). Grouped by element family on the main states at 1,440 px (both themes),
+with builder A's proposed resolution; R-A confirms each.
+
+| Rule (reason) | Where | Resolution |
+|---|---|---|
+| `color-contrast` (`pseudoContent`) | The dispatch feed's lines and stamps, the legend's items, panel headings, `.gv` figures, the map's labels | axe stops where a `::before` square or swatch sits beside the text. The text and its backdrop are tokens (`--ink`, `--ink-2` on `--surface`/`--bg`), measured by G0's composited probe in both themes and both modes: pass (E3 fixed the light failures). Supports |
+| `color-contrast` (`bgOverlap`) | Text in `#timeline-svg` (axis ticks, band and log labels) | Labels carry a 3 px `--surface` halo (`paint-order: stroke`) over the bands; the chart is `aria-hidden` and its figures are in E14's table and the scrubber's value text. Supports |
+| `color-contrast` (`bgGradient`) | The demo banner's text; the setup's selects | The banner's hazard tape is a 30 px gradient strip at its left edge; the text sits on `--ink` (white on ink, over 15:1). The selects' gradient is their arrow; the text is on `--surface`. Supports |
+| `color-contrast` (`elmPartiallyObscured`, `elmPartiallyObscuring`) | The leaderboard's values; on phones, text near the docked transport | A neighbour overlaps the box but not the text, or the text scrolls under the docked transport (the page pads by it, E8). Supports |
+| `color-contrast` (`equalRatio`) | `#odds-num`, the empty state's outlined "10" | Inside `aria-hidden` `#odds-figure`: a decorative placeholder drawn as a 1.2 px `--ink-2` outline (`-webkit-text-stroke`) on a transparent fill; the words beside it say the same. Not applicable (decorative) |
+| `color-contrast` (`imgNode`, `shortTextContent`, `nonBmp`) | The charts' axis text; "×" and "?" buttons; arrow key caps | Chart text is in `aria-hidden` charts with table equivalents (E14); the symbols are `--ink` on `--surface`. Supports |
+| `label-content-name-mismatch` (incomplete) | `#btn-help` ("?"), the close buttons ("×") | A symbol is not a text label (2.5.3 applies to text); their names say what they do. Not applicable |
+| `target-size` (incomplete) | The story markers | W1 (§4) |
+| `label-content-name-mismatch` (experimental, violation) | The leaderboard's rows ("1. Brazil: <1% of humans lost" for "1 Brazil <1%"), the Regions list's rows | The name holds the visible words in their order (rank, name, figure), with punctuation and the figure's meaning in words; WCAG 2.5.3's Understanding treats punctuation as insignificant and allows added words. R-A judged these pass at G0. Supports |
+| `p-as-heading` (experimental, violation) | `#ex-desk-week` (the exercise desk's week and day line, under its `h2`) and `.ex-card-title` (the exercise's title as the value of the brief's first card, under the card's own heading) | Neither is a heading: a status line and a value set large. Supports (package 10's markup, unchanged) |
+| best practice, minor or moderate: `landmark-no-duplicate-banner`, `landmark-unique`, `region`, `landmark-one-main`, `page-has-heading-one` | The `#ex-sheet` and guide frames' own headers; the saved report and the damaged-file notice (no `main`) | Not gated (moderate). Recorded for a later package |
+
+## 6. Notes
+
+- **Space under 2.1.4.** Space plays and pauses while the switch is off. It is treated as a non-character key (it types no
+  printable character that names a command, and it is the standard play/pause key of media players); some auditors count
+  it as a character key. R-A to agree.
+- **The map tooltip (1.4.13, partially supports).** It follows the pointer, so it cannot be hovered; Esc dismisses it and
+  it stays dismissed until the pointer leaves the country; its content is also in the country panel and the Table.
+- **The held-out presets** (K4): never scanned or shown; their option cards share the scanned presets' markup.
+- **Known limits.** Headless Chrome on macOS only; no screen reader was run; Edge was not tested (§7).
+
+## 7. Hand-off matrix (not tested here; for the user's testers)
+
+Windows 10 and 11; Edge Stable and Edge Extended Stable (Chromium 111 or later) and Chrome; NVDA, JAWS and Narrator;
+Windows Voice Access or Dragon (2.1.4 with the switch on and off; 2.5.3's speakable names); a contrast theme; 200% and 400%
+zoom, and Windows Magnifier at 200–400% over the map tooltip and the story tip (1.4.13); AZERTY and Arabic keyboard
+layouts (the key matcher); Edge's enhanced security mode; `DownloadRestrictions` 1, 3 and 4; session-only cookies and
+`DefaultCookiesSetting` 2; the offline file opened from a SharePoint download and from a UNC network share; Edge's built-in
+page translation (the likely stopgap for other languages, which needs the cloud and is often disabled by policy).
