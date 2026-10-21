@@ -13,8 +13,19 @@ import { buildZData, zdataHash } from '../tools/zdata.mjs';
 import { cp, readdir } from 'node:fs/promises';
 import { OFFLINE_MAX_BYTES, OUTPUTS, OFFLINE_FILES, FONT_LINKS, HOST_RESET, NOTICES, NOTICE_CSS, ZDATA_BUILT_AT, builtAtFrom, cspFor, offlineBanList, BANNED_IN_SCRIPTS } from '../build.mjs';
 import { verifyOffline } from '../tools/vendor-verify.mjs';
+// Package 12 (review G2 round 2): tools/protected.mjs's guarded compile (plan §4.7).
+import { checkSyntax, syntaxNote, compileGuarded, guardNote } from '../tools/protected.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Package 12 (review G2 round 2): the guarded syntax pre-check runs before any test of this file. Two checks below compile
+// the built page's scripts: the pre-package 'no stray </script inside inlined content' (unguarded: its failure would print
+// the offending source line) and B12-1 (guarded). A line V8 reports can lie inside a protected range of src/app.js (plan
+// §4.7), so if src/app.js does not compile, as it is or as the build inlines it, no test of this file runs, and the failure
+// names the error and its line number only.
+{
+  const syntax = checkSyntax({ root: ROOT });
+  if (!syntax.ok) throw new Error(`src/app.js does not compile: ${syntaxNote(syntax)}; no test of test/build.test.mjs runs until it does (node tools/protected.mjs)`);
+}
 const FONT_URL =
   'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400&display=swap';
 const LS = String.fromCharCode(0x2028);
@@ -414,7 +425,12 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.equal((off.match(/<\/script/gi) || []).length, 10);
     assert.equal(inlineScripts(off).length, 10);
     assert.doesNotMatch(off, /<script\b[^>]*\bsrc\s*=/i);
-    for (const body of inlineScripts(off)) assert.doesNotThrow(() => new vm.Script(body), 'each inline script compiles');
+    // each inline script compiles, through tools/protected.mjs's guard (review G2 round 2): the last one is the trimmed
+    // src/app.js, so a failure names only each failing script's index, the error's name and its line number, never its
+    // message or stack (which carry source text)
+    const notCompiling = inlineScripts(off).map((body, k) => [k, compileGuarded(body, `offline inline script ${k}`)])
+      .filter(([, c]) => c.error).map(([k, c]) => guardNote(c.error, `offline inline script ${k}`));
+    assert.deepEqual(notCompiling, [], 'each inline script compiles');
   });
 
   await t.test('B12-2: body-equivalence: the outputs differ only where their configurations say', () => {
