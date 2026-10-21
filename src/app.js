@@ -17,10 +17,21 @@
   const ZDATA = window.ZDATA;
   const d3 = window.d3;
   const topojson = window.topojson;
-  if (!d3 || !topojson || !ZSim || !ZDATA) {
+  // Package 12 (plan §3.2, §3.5, K5): which output this page is. The offline file's first script, ZBOOT, says so and gives
+  // its storage prefix; the artifact fragment has no ZBOOT, so it is "fragment" with the "zed." keys.
+  // (read by destructuring: test/build.test.mjs's B12-10 looks for the ZBOOT script's own assignment anywhere in the
+  // fragment, and the fragment carries this reader)
+  const ZB = (() => {
+    const { ZBOOT: b } = window;
+    return b && b.out === 'offline' && /^zed-offline-\d+\.$/.test(String(b.prefix)) ? { out: 'offline', prefix: String(b.prefix) } : { out: 'fragment', prefix: 'zed.' };
+  })();
+  const OFFLINE = ZB.out === 'offline';
+  if (!d3 || typeof d3.geoPath !== 'function' || typeof d3.timer !== 'function' || !topojson || !ZSim || !ZDATA) {
     // No libraries, no atlas: the controls and empty widgets are hidden (they would do nothing), and
-    // one notice says what happened, with a Reload button.
-    const msg = 'The atlas could not load its map libraries. Check the connection and reload.';
+    // one notice says what happened, with a Reload button. (Package 12: the offline file carries its libraries, so there
+    // the cause is a damaged file or blocked scripts, and the notice says what #z-damaged says.)
+    const msg = OFFLINE ? "This file is incomplete or damaged, or its scripts were blocked. Download it again and compare its SHA-256 with the one published with it; if it matches, ask IT to allow this file's scripts (see the instructions distributed with this file)."
+      : 'The atlas could not load its map libraries. Check the connection and reload.';
     const hl = document.getElementById('headline');
     if (hl) hl.textContent = 'The atlas could not load';
     document.body.classList.add('boot-failed');
@@ -150,10 +161,17 @@
     };
   }
 
-  // Sandboxed storage: every access may throw.
+  // Package 12 (plan §3.5, K5): a storage key in this output. In the offline file zed.<name> becomes <prefix><name>
+  // (zed-offline-12.<name>), because every local HTML file of a browser profile shares one file:// store; the fragment's
+  // keys are unchanged.
+  const skey = (k) => (OFFLINE && /^zed\./.test(k) ? ZB.prefix + k.slice(4) : k);
+  // Sandboxed storage: every access may throw. Package 12: every storage access of the page goes through here, by skey
+  // (N-2); put and remove are the saved exercise's (put says whether the write took).
   const store = {
-    get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* sandboxed */ } },
+    get(k) { try { return window.localStorage.getItem(skey(k)); } catch (e) { return null; } },
+    set(k, v) { try { window.localStorage.setItem(skey(k), v); } catch (e) { /* sandboxed */ } },
+    put(k, v) { try { window.localStorage.setItem(skey(k), v); return true; } catch (e) { return false; } },
+    remove(k) { try { window.localStorage.removeItem(skey(k)); } catch (e) { /* blocked */ } },
   };
 
   function mq(q) {
@@ -7687,6 +7705,12 @@
       classify(type) { return { callout: !!CALLOUT[type], group: !!groupText(type), fog: FOG_NEVER.has(type) ? 'never' : FOG_IF_ANNOUNCED.has(type) ? 'announced' : 'visible' }; },
       // Package 10: exercise mode's test hook (the same functions its controls call).
       exercise: exApi,
+      // Package 12: the output (out, storage prefix) and a key as this output stores it; K14's slow-engine probe in the
+      // offline file (null in the fragment, which has no probe), and its notice shown on demand (tests).
+      get output() { return { out: ZB.out, prefix: ZB.prefix }; },
+      skey(k) { return skey(String(k)); },
+      get slow() { return OFFLINE ? Object.assign({}, slow) : null; },
+      slowNotice() { slowNotice(); return !!$('slow-note'); },
     };
   }
 
@@ -7702,6 +7726,7 @@
     const X = window.ZExercise;
     return X && typeof X === 'object' && typeof X.adapter === 'function' && typeof X.session === 'function' ? X : null;
   })();
+  // (package 12: read and written through store, so the offline file keeps it under its own prefix, skey)
   const EX_KEY = 'zed.exercise';
   // The facilitator's countdown of ms milliseconds, stopped and full.
   const exCd = (ms) => ({ total: ms, left: ms, run: false, at: 0, said: '' });
@@ -7874,7 +7899,7 @@
       return false;
     }
     ex.rtText = text;
-    try { window.localStorage.setItem(EX_KEY, text); ex.store = true; } catch (e) { ex.store = false; }
+    ex.store = store.put(EX_KEY, text);
     if (ex.store) exScrollRestore(false);
     return true;
   }
@@ -7887,7 +7912,7 @@
   // tab, a phone switching apps), so a reload right after Stage or a note resumes with it.
   function exSaveSoon() { clearTimeout(ex.saveT); ex.saveT = setTimeout(exSave, 400); }
   function exSaveNow() { if (ex.saveT) exSave(); }
-  function exDrop() { try { window.localStorage.removeItem(EX_KEY); } catch (e) { /* blocked */ } exScrollRestore(true); }
+  function exDrop() { store.remove(EX_KEY); exScrollRestore(true); }
 
   // ---- entry, static nodes and the resume banner
   function initExercise() {
@@ -7968,8 +7993,7 @@
   function exResumeOffer() {
     const el = $('ex-resume');
     if (!el || !ex.A) return;
-    let text = null;
-    try { text = window.localStorage.getItem(EX_KEY); } catch (e) { text = null; }
+    const text = store.get(EX_KEY);
     const d = text && !ex.lock ? exDecode(text) : null;
     ex.resume = d && d.record ? d.record : null;
     // No offer (nothing saved, a record Left or cleared in another tab, or one that does not decode): the browser's
@@ -9507,9 +9531,12 @@
     const A = ex.aar, rep = exAarReport(), f = exFmt(), top = window.self === window.top, home = exHome(), ef = ex.S.endFacts, dis = A.busy ? ' disabled' : '';
     const B = exB, w = f.count(ef ? (home ? ef.home.victims : ef.world.victims) : 0);
     const loo = rep.decisions.filter((d) => d.effect === 'engine' && !A.loo.has(d.seq));
+    // (package 12, G-top: at top level also "Print / Save as PDF" beside the print hint, and after a Save the hint that a
+    // blocked download leaves no file, K20; neither is in the viewer, where Save is hidden and print() does nothing)
     return `<div class="ex-aar-ctl"><div class="actions">${B('ex-aar-copy', 'out.copyReport')}${B('ex-aar-rec', 'out.copyRecord')}` +
-      (top ? B('ex-aar-save', 'out.saveReport') + B('ex-aar-saverec', 'out.saveRecord') + '</div>' : `</div><p class="ex-note">${exT('status.saveBlocked')}</p>`) +
-      `<p class="ex-note">${exT('out.printHint')}</p><textarea id="ex-aar-rt" class="ex-rec" rows="6" readonly hidden aria-label="${exT('sheet.report')}"></textarea>` +
+      (top ? B('ex-aar-save', 'out.saveReport') + B('ex-aar-saverec', 'out.saveRecord') + B('ex-aar-print', 'out.print') + '</div>' : `</div><p class="ex-note">${exT('status.saveBlocked')}</p>`) +
+      `<p class="ex-note">${exT('out.printHint')}</p>` + (top ? `<p id="ex-save-hint" class="ex-note"${A.saveHint ? '' : ' hidden'}>${exT('out.saveHint')}</p>` : '') +
+      `<textarea id="ex-aar-rt" class="ex-rec" rows="6" readonly hidden aria-label="${exT('sheet.report')}"></textarea>` +
       `<div class="actions">${A.next ? '' : B('ex-aar-next', 'aar.next.button', dis)}${B('ex-aar-cmp', 'sheet.compare', dis)}</div>` +
       (loo.length ? `<ul class="ex-list ex-aar-loo">${loo.map((d) => `<li><span>${exT('aar.dec.head', { week: d.k, role: exTeam(d.role), label: exDecLabel(d) })}</span> ` +
         `<button type="button" data-loo="${d.seq}"${dis}>${esc(home ? xt('aar.dec.loo', { country: f.name(home), v: '…', day: '…', w }) : xt('aar.dec.looWorld', { v: '…', day: '…', w }))}</button></li>`).join('')}</ul>` : '') +
@@ -9546,8 +9573,10 @@
     const show = (text) => () => exShowText($('ex-aar-rt'), text);
     if (id === 'ex-aar-copy') { const t = ZX.aarText(exAarReport(), f); exClip(t, show(t)); }
     else if (id === 'ex-aar-rec') { const t = exText(); exClip(t, show(t)); }
-    else if (id === 'ex-aar-save') exSaveFile(`zed-atlas-report-${ph}.html`, ZX.aarHTML(exAarReport(), f, { standalone: true }), 'text/html;charset=utf-8');
-    else if (id === 'ex-aar-saverec') exSaveFile(`zed-atlas-record-${ph}.txt`, exText(), 'text/plain;charset=utf-8');
+    // (package 12: the saved report carries its Content-Security-Policy, plan §3.6; after a Save, the hint, K20)
+    else if (id === 'ex-aar-save') { if (exSaveFile(`zed-atlas-report-${ph}.html`, ZX.aarHTML(exAarReport(), f, { standalone: true, csp: true }), 'text/html;charset=utf-8')) exSaveHint(); }
+    else if (id === 'ex-aar-saverec') { if (exSaveFile(`zed-atlas-record-${ph}.txt`, exText(), 'text/plain;charset=utf-8')) exSaveHint(); }
+    else if (id === 'ex-aar-print') exPrint();
     else if (A.busy) return;
     else if (b.hasAttribute('data-loo')) { const seq = +b.getAttribute('data-loo'); A.looSeq = seq; exRun(ZX.replayer(ex.A, world, ex.rec, { skip: ZX.skipOne(seq) }), 'loo', (r) => A.loo.set(seq, r.result())); exSheetRender(true); }
     else if (id === 'ex-aar-next') {
@@ -9557,15 +9586,30 @@
     } else if (id === 'ex-aar-cmp') { A.msg = ''; exOpenSheet('compare'); }
     else if (id === 'ex-aar-leave') exTwo(b, xt('fac.leaveConfirm'), exLeave);
   }
-  // Save (D16): only on a click, only in a page that is not framed (the artifact viewer blocks downloads).
+  // Save (D16): only on a click, only in a page that is not framed (the artifact viewer blocks downloads). Package 12:
+  // true once the download was handed to the browser (which may still block it silently: exSaveHint).
   function exSaveFile(name, text, type) {
-    if (window.self !== window.top) { exSay(xt('status.saveBlocked')); return; }
+    if (window.self !== window.top) { exSay(xt('status.saveBlocked')); return false; }
     try {
       const u = URL.createObjectURL(new Blob([text], { type })), a = hel('a', { href: u, download: name, hidden: true }, null, document.body);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 4000);
-    } catch (e) { exSay(xt('status.saveBlocked')); }
+    } catch (e) { exSay(xt('status.saveBlocked')); return false; }
+    return true;
+  }
+  // Package 12 (K20): after each Save in a top-level page, a line in the report sheet, also said through #ex-status,
+  // because a policy (DownloadRestrictions) blocks downloads without a word. It stays for this report.
+  function exSaveHint() {
+    if (ex.aar) ex.aar.saveHint = true;
+    setHidden($('ex-save-hint'), false);
+    exSay(xt('out.saveHint'));
+  }
+  // Package 12 (G-top): "Print / Save as PDF", at top level only (in the viewer print() does nothing); package 10's
+  // print stylesheet prints the open sheet alone.
+  function exPrint() {
+    if (window.self !== window.top) return;
+    try { window.print(); } catch (e) { /* no print in this browser */ }
   }
   // After the reveal "Show the true map" names a country an import seeded "Seeded by the facilitator on day b" (D23); its
   // `outbreak` dispatch is one on an applied import's day (never the run's first, patient zero's).
@@ -9632,8 +9676,43 @@
   /* ================
    * 28. Init (SPEC §6)
    * ================ */
+  // Package 12 (K14, plan §3.7): the offline file's slow-engine notice. In the offline file only (the fragment has no
+  // probe), the time ZSim.createWorld takes at boot, work the page does anyway, is compared with SLOW_MS once. Calibrated
+  // at G2 on the reference machine: about 30 ms with the JIT, about 88 ms with --js-flags=--jitless (code that runs once
+  // is interpreted either way, so a JIT-less boot is about 3 times slower, not the 20 times of the futures' hot loops);
+  // the threshold sits between the two. window.ZedSlowOverride (true or false), set before the page's scripts, decides
+  // instead (tests: U12-10 shows the notice, tools/en-identity.mjs holds it off). The futures already say their progress
+  // ("Running future 2 of 10…"), so no per-future progress is added.
+  const SLOW_MS = 60;
+  const slow = { ms: null, threshold: SLOW_MS, slow: false, forced: null, shown: false };
+  function slowCheck(ms) {
+    if (!OFFLINE) return;
+    slow.ms = Math.round(ms * 10) / 10;
+    const o = window.ZedSlowOverride;
+    slow.forced = o === true || o === false ? o : null;
+    slow.slow = slow.forced === null ? ms > SLOW_MS : slow.forced;
+    if (slow.slow) slowNotice();
+  }
+  // A role=status panel at the top of the rail, its words keyed in ZExercise's STRINGS.en (K14) and written a beat after
+  // the region is in the page, so they are announced; its dismiss button removes it.
+  function slowNotice() {
+    const rail = $('rail');
+    if (!OFFLINE || !ZX || !rail || $('slow-note')) return;
+    const box = hel('div', { id: 'slow-note', class: 'panel', role: 'status' });
+    const p = hel('p', null, null, box);
+    const b = hel('button', { type: 'button', id: 'slow-dismiss' }, xt('slow.dismiss'), hel('div', { class: 'actions' }, null, box));
+    rail.insertBefore(box, rail.firstChild);
+    slow.shown = true;
+    // (in the words of the mode on screen: disease mode calls the futures replays)
+    setTimeout(() => { p.textContent = ZX.t('slow.text', null, ex.locale, MODE); }, 80);
+    b.addEventListener('click', () => { const had = document.activeElement === b; box.remove(); if (had) focusEl($('btn-play')); });
+  }
+
   function init() {
+    // (package 12, K14: timed in the offline file only)
+    const t0 = OFFLINE ? performance.now() : 0;
     world = ZSim.createWorld(ZDATA);
+    const tWorld = OFFLINE ? performance.now() - t0 : 0;
     N = world.n;
     // Package 4: sub-national regions, when the engine and the data have them (0 on the v5 engine).
     NR = world.nR > 0 && world.rFirst && world.split && world.rName ? world.nR : 0;
@@ -9688,8 +9767,13 @@
     if (!loadFromHash()) startDemo();
     readTokens();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { layoutTimeline(true); scheduleLayout(); positionCallout(); });
+    // Package 12: the offline file's own lines in the help (K20) and its slow-engine check (K14)
+    if (OFFLINE) { setHidden($('help-offline'), false); slowCheck(tWorld); }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+// Package 12 (plan §3.7, N-3): the page's end marker, the last statement of its last script. The offline file's ZBOOT
+// checks it at load: unset, the file was cut short or a later script was blocked, and #z-damaged shows.
+window.ZEND = true;

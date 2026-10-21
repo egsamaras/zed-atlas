@@ -21,7 +21,8 @@
 // marked in the page, set to visibility: hidden and stored as sha256 only; every captured text matching the count-only
 // held-out-name scan (/sars|mpox|held/i) is stored as a sha256 only. Hashes are computed in the page; no such text is
 // returned to this process or printed. No SARS-like or mpox-like world is ever run: only the COVID-like and H1N1-like
-// presets are loaded or selected.
+// presets are loaded or selected. Screenshots (this tool takes none): every screenshot in package 12 goes through
+// k4Screenshot below (K4's screenshot guard; review G2 round 1).
 // Network (U12-2, plan §8 "request interception on every page of every run"; review round 1): every session's page
 // intercepts its requests and build.mjs's netVerdict decides by the page under test: the offline file may reach nothing, the
 // fragment only the two pinned CDN scripts and Google Fonts; anything else is aborted and counted. Each run prints one line
@@ -35,8 +36,16 @@
 // the same session does not hold (the halt cover's session holds two deliberate ones); the pseudo-locale logs have no
 // baseline, so each of their errors is one. Each run prints one more line (logLine) with the two counts, which
 // tools/smoke.mjs also requires.
+// Run-specific additions (package 12, step 3; plan §1.2 G-top, §1.4, K20): RUN_ADDS allows, only in its runs and only as new
+// entries, what a top-level page adds to the report sheet (G-top: "Print / Save as PDF"; the Save hint shows only after a
+// Save, which no state presses) and what the offline file adds to the help (K20's section); each is also expected there,
+// so a run in which it never appears fails. RUN_NOT_SHOWN lists the template elements only the offline file shows (K20's
+// section), for the cross-check of runs (a) and (b). Each run prints one line with these counts (addsLine). The fixture's
+// own `allow` list is for the fix ids of plan §1.2 (E1–E17, E2b), with R-A's agreement.
 // Determinism: Math.random is replaced by a seeded generator before the page's scripts run (the same seed in every
-// run), the demo is paused before its first frame, and every state is read three times (twice in the light theme, 400 ms
+// run), the offline file's slow-engine probe (K14) is held off (window.ZedSlowOverride = false: its notice is a
+// timing-driven surface, tested by U12-3 (e) and U12-10; the fragment has no probe), the demo is paused before its
+// first frame, and every state is read three times (twice in the light theme, 400 ms
 // apart, and once in the dark); an entry that differs between the reads, or a timing-driven surface (VOLATILE: a ticking
 // clock, the throttled live region), is stored as volatile (its key only) and compared by presence.
 // The states (runStates): per session, the demo or a disease run at fixed days, a past day viewed, the story tip, the
@@ -405,6 +414,7 @@ export async function openSession(browser, { pageFile, framed, width, halt }) {
   await page.exposeFunction(CSP_BINDING, (v) => { log.csp.push(String(v).slice(0, 200)); });
   await page.evaluateOnNewDocument(cspReporter, CSP_BINDING);
   await page.evaluateOnNewDocument(seedRandom);
+  await page.evaluateOnNewDocument(() => { window.ZedSlowOverride = false; });
   await page.evaluateOnNewDocument(pauseAtBoot);
   if (halt) await page.evaluateOnNewDocument(haltInit);
   await page.setViewport(VIEWS[width]);
@@ -821,8 +831,154 @@ function diffEntries(want, got) {
   for (const [k, v] of G) if (!W.has(k)) out.push({ k, old: null, new: v });
   return out;
 }
+// Package 12, step 3: the run-specific additions and the template elements only the offline file shows (header above).
+export const RUN_ADDS = Object.freeze([
+  Object.freeze({ id: 'G-top', runs: ['b', 'c'], state: /\/ex\/report$/, key: /^#ex-aar-print\|/ }),
+  Object.freeze({ id: 'K20', runs: ['c'], state: /\/help$/, key: /^#(?:help-offline|offline-title)[|>]/ }),
+]);
+export const RUN_NOT_SHOWN = Object.freeze([
+  Object.freeze({ id: 'K20', runs: ['a', 'b'], key: /^#(?:help-offline|offline-title)\b/,
+    reason: 'K20: the offline file\'s own help section, revealed only in the offline file (ZBOOT); never shown in the fragment' }),
+]);
+/** The run-specific addition a difference is, or null: only a new entry (never a changed or a lost one) in its run and state. */
+export const runAdd = (run, state, d) => (d.old == null && d.new != null ? RUN_ADDS.find((a) => a.runs.includes(run) && a.state.test(state) && a.key.test(d.k)) || null : null);
+/** The run's line of run-specific additions, which tools/smoke.mjs prints in U12-1's detail. */
+export const addsLine = (run, counts) => `en-identity run (${run}): run-specific additions: ${RUN_ADDS.map((a) => `${a.id} ${a.runs.includes(run) ? counts[a.id] || 0 : 'n/a'}`).join(', ')}`;
 const allowed = (allow, run, state, d) => (allow || []).some((a) => (!a.runs || a.runs.includes(run)) && (!a.state || new RegExp(a.state).test(state)) &&
   (!a.key || new RegExp(a.key).test(d.k)));
+
+// ---- the screenshot guard (K4, plan §4.6; review G2 round 1, finding 2) ------------------------------------------------
+// Every screenshot taken in package 12 goes through k4Screenshot: tools/smoke.mjs's shot(), R-P's presentation shots, K3's
+// font comparison and any scratch script (import it from this file). In every frame of the page it first hides `#g-real`
+// (display: none), every held-out preset surface by test/fixtures/protected.json's selectors (visibility: hidden), and, by
+// text, every element that shows one of the SARS-like or mpox-like presets' strings (blurb, caveat, sources: the exercise
+// strain card too), the close-contact sentences (ZTerms PATHOGEN setup.orders.contact, travel.contact, lock.contact), a
+// held-out name (the count-only scan, /sars|mpox|held/i) or the about-the-data note; then it checks every one of them with
+// getComputedStyle (the element and each descendant), and takes the screenshot only when none is showing. A full-page
+// screenshot is refused while the guide is open (plan §4.6: never a whole-guide screenshot; clipped element screenshots of
+// other sections are allowed). Afterwards the page is restored (k4Unhide), so a check that runs after a shot sees the page
+// as before. Only counts leave the page; `#g-real`'s text is never walked.
+/** The CSS selectors of the fixture's held-out preset surfaces (a surface given by text only, the exercise strain card and
+ * the ZTerms sentences, is matched by text in the page). '#g-strains li (the … entries)' becomes '#g-strains li': every
+ * entry of the guide's preset list is hidden, the conservative reading. */
+export function k4Selectors(root = ROOT) {
+  const fx = JSON.parse(readFileSync(path.join(root, 'test', 'fixtures', 'protected.json'), 'utf8'));
+  const out = [];
+  for (const s of (fx.heldOutPresets && fx.heldOutPresets.surfaces) || []) {
+    const head = String(s.selector || '').replace(/\s+\(.*$/, '').trim();   // drop a trailing "(…)" note, keep ':has(…)'
+    if (!/^[#.]/.test(head)) continue;
+    for (const part of head.split(/,\s*/)) if (part && !out.includes(part)) out.push(part);
+  }
+  return out;
+}
+let k4Sel = null;
+const K4_SEL = () => (k4Sel ||= Object.freeze(k4Selectors()));
+// In the page: the held-out strings (from the page's own data; they never leave it) and the test a text node is held-out by.
+const K4_STRINGS = `function () {
+  const P = window.ZSim && window.ZSim.PATHOGEN && window.ZSim.PATHOGEN.PRESETS, strs = [], shared = new Set();
+  const held = (id) => !!(P && P[id] && (P[id].heldOut || id === 'sars' || id === 'mpox'));
+  if (P) for (const id of Object.keys(P)) if (!held(id)) for (const s of [P[id].blurb, P[id].caveat].concat(P[id].sources || [])) if (typeof s === 'string') shared.add(s.trim());
+  if (P) for (const id of Object.keys(P)) if (held(id)) for (const s of [P[id].blurb, P[id].caveat].concat(P[id].sources || [])) if (typeof s === 'string' && s.trim().length >= 12 && !shared.has(s.trim())) strs.push(s.trim());
+  try { const T = window.ZTerms && window.ZTerms.PATHOGEN; if (T) for (const k of ['setup.orders.contact', 'travel.contact', 'lock.contact']) if (typeof T[k] === 'string' && T[k].trim().length >= 12) strs.push(T[k].trim().slice(0, 40)); } catch (e) { /* none */ }
+  const HO = /sars|mpox|held/i;
+  return (v) => HO.test(v) || (v.length >= 12 && strs.some((s) => v.includes(s) || (v.trim().length >= 24 && s.includes(v.trim()))));
+}`;
+const K4_HIDE = `(function (SEL) {
+  const doc = document, isHeld = (${K4_STRINGS})();
+  if (!doc.getElementById('p12-k4')) {
+    const st = doc.createElement('style'); st.id = 'p12-k4';
+    st.textContent = '#g-real{display:none!important}.about-note{visibility:hidden!important}[data-p12-k4]{visibility:hidden!important}' +
+      SEL.map((s) => s + '{visibility:hidden!important}').join('');
+    (doc.head || doc.documentElement).appendChild(st);
+  }
+  let n = 0;
+  if (doc.body) {
+    const tw = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+      const el = t.parentElement;
+      if (!el || el.closest('#g-real, script, style, template') || !isHeld(t.textContent)) continue;
+      const target = el.closest('#g-strains li') || el;
+      if (!target.hasAttribute('data-p12-k4')) { target.setAttribute('data-p12-k4', ''); n++; }
+    }
+  }
+  return n;
+})`;
+const K4_VERIFY = `(function (SEL) {
+  const doc = document, isHeld = (${K4_STRINGS})();
+  const showing = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility === 'visible' && el.getClientRects().length > 0; };
+  let matched = 0, unhidden = 0, invalid = 0, textHits = 0;
+  for (const s of SEL) {
+    let els = [];
+    try { els = doc.querySelectorAll(s); } catch (e) { invalid++; continue; }
+    for (const el of els) { matched++; if (showing(el) || [...el.querySelectorAll('*')].some(showing)) unhidden++; }
+  }
+  const gr = doc.getElementById('g-real');
+  const gReal = !gr ? 'absent' : getComputedStyle(gr).display === 'none' ? 'hidden' : 'shown';
+  if (doc.body) {
+    const tw = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+      const el = t.parentElement;
+      if (!el || el.closest('#g-real, script, style, template, title') || !t.textContent.trim() || !showing(el)) continue;
+      if (isHeld(t.textContent)) textHits++;
+    }
+  }
+  for (const el of doc.querySelectorAll('.about-note')) if (showing(el)) textHits++;
+  return { matched, unhidden, invalid, gReal, textHits, marked: doc.querySelectorAll('[data-p12-k4]').length, styled: !!doc.getElementById('p12-k4') };
+})`;
+const K4_UNHIDE = `(function () {
+  const st = document.getElementById('p12-k4'); if (st) st.remove();
+  for (const el of document.querySelectorAll('[data-p12-k4]')) el.removeAttribute('data-p12-k4');
+  return true;
+})`;
+const k4Frames = (page) => (typeof page.frames === 'function' ? page.frames() : [page]);
+/** The check alone, in every frame (no hiding): totals of counts. ok when nothing held-out is showing. */
+export async function k4Check(page) {
+  const SEL = K4_SEL(), t = { frames: 0, selectors: SEL.length, matched: 0, unhidden: 0, invalid: 0, textHits: 0, gRealShown: 0, marked: 0, styled: 0, errors: 0 };
+  for (const f of k4Frames(page)) {
+    let r;
+    try { r = await f.evaluate(`${K4_VERIFY}(${JSON.stringify(SEL)})`); } catch (e) { t.errors++; continue; }
+    t.frames++;
+    for (const k of ['matched', 'unhidden', 'invalid', 'textHits', 'marked']) t[k] += r[k];
+    if (r.gReal === 'shown') t.gRealShown++;
+    if (r.styled) t.styled++;
+  }
+  t.ok = t.frames > 0 && t.unhidden === 0 && t.textHits === 0 && t.gRealShown === 0 && t.invalid === 0 && t.errors === 0;
+  return t;
+}
+/** Hides (in every frame), then checks. */
+export async function k4Guard(page) {
+  const SEL = K4_SEL();
+  let marked = 0, errors = 0;
+  for (const f of k4Frames(page)) { try { marked += await f.evaluate(`${K4_HIDE}(${JSON.stringify(SEL)})`); } catch (e) { errors++; } }
+  const t = await k4Check(page);
+  t.errors += errors;
+  t.ok = t.ok && errors === 0;
+  t.newlyMarked = marked;
+  return t;
+}
+/** Restores the page: the guard's style and marks removed, in every frame. */
+export async function k4Unhide(page) {
+  for (const f of k4Frames(page)) { try { await f.evaluate(K4_UNHIDE + '()'); } catch (e) { /* a frame that went away */ } }
+}
+export const k4Note = (t) => `${t.frames} frame${t.frames === 1 ? '' : 's'}, ${t.matched} surface element${t.matched === 1 ? '' : 's'} by ${t.selectors} selectors, ` +
+  `${t.unhidden} showing, ${t.textHits} held-out text${t.textHits === 1 ? '' : 's'} showing, #g-real shown in ${t.gRealShown}, ${t.invalid} invalid selectors, ${t.errors} errors`;
+/** The one way to take a screenshot in package 12. Throws (and takes none) if anything held-out is still showing after the
+ * hiding, or for a full-page shot while the guide is open. The page is restored afterwards unless `keepHidden` is true. */
+export async function k4Screenshot(page, opts = {}) {
+  const { keepHidden = false, ...shot } = opts;
+  try {
+    const g = await k4Guard(page);
+    if (!g.ok) throw new Error(`K4: not hidden (${k4Note(g)}); no screenshot taken`);
+    if (shot.fullPage) {
+      let open = false;
+      for (const f of k4Frames(page)) { try { open = open || await f.evaluate(() => { const gd = document.getElementById('guide'); return !!gd && !gd.hidden && gd.getClientRects().length > 0; }); } catch (e) { open = true; } }
+      if (open) throw new Error('K4 (plan §4.6): no full-page screenshot while the guide is open; clip to a section instead');
+    }
+    return await page.screenshot(shot);
+  } finally {
+    if (!keepHidden) await k4Unhide(page);
+  }
+}
 
 // ---- CLI -------------------------------------------------------------------------------------------------------------
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -882,19 +1038,25 @@ if (invokedDirectly) {
       const now = pack({ [base]: r.states });
       const fxNow = { strings: now.strings, runs: now.runs };
       let n = 0, allowedN = 0;
+      const adds = {};
       const keys = new Set([...Object.keys(fx.runs[base] || {}), ...Object.keys(fxNow.runs[base])].filter((k) => !isLog(k) && (!opt.only || k.split('/').slice(1).join('/').startsWith(opt.only))));
       for (const key of [...keys].sort()) {
         const w = unpack(fx, base, key), g = unpack(fxNow, base, key);
         if (!w || !g || w.error || g.error) { console.log(`DIFF ${key}: state ${!w ? 'not in the fixture' : !g ? 'not captured' : w.error ? 'failed in the fixture' : 'failed: ' + g.error}`); n++; continue; }
         for (const th of ['light', 'dark']) {
           for (const d of diffEntries(w[th], g[th])) {
+            const add = runAdd(opt.compare, key, d);
+            if (add) { adds[add.id] = (adds[add.id] || 0) + 1; allowedN++; continue; }
             if (allowed(fx.allow, opt.compare, key, d)) { allowedN++; continue; }
             n++;
             console.log(`DIFF ${key} [${th}] ${d.k}: ${d.old == null ? '(absent)' : JSON.stringify(d.old.slice(0, 160))} -> ${d.new == null ? '(absent)' : JSON.stringify(d.new.slice(0, 160))}`);
           }
         }
       }
-      const seenNow = new Set(r.seenEls), notSeenNow = r.tmpl.filter((q) => !seenNow.has(q) && !(fx.notShown && fx.notShown[q]));
+      // a run-specific addition that applies to this run must appear in it (the whole run only: --only may skip its states)
+      if (!opt.only) for (const a of RUN_ADDS) if (a.runs.includes(opt.compare) && !adds[a.id]) { n++; console.log(`DIFF ${a.id}: expected in run (${opt.compare}) and never seen`); }
+      const seenNow = new Set(r.seenEls), notSeenNow = r.tmpl.filter((q) => !seenNow.has(q) && !(fx.notShown && fx.notShown[q]) &&
+        !RUN_NOT_SHOWN.some((x) => x.runs.includes(opt.compare) && x.key.test(q)));
       for (const q of notSeenNow) { n++; console.log(`DIFF template element not shown in any state and not listed in the fixture: ${q}`); }
       for (const m of r.pseudoMissing) { n++; console.log(`DIFF pseudo-locale cross-check: ${m}`); }
       // U12-2: a refused request is a difference (never allow-listed)
@@ -911,6 +1073,7 @@ if (invokedDirectly) {
       }
       console.log(netLine(opt.compare));
       console.log(logLine(opt.compare, tally));
+      console.log(addsLine(opt.compare, adds));
       console.log(`en-identity run (${opt.compare}): ${n} difference${n === 1 ? '' : 's'} outside the allow-list, ${allowedN} allowed`);
       code = n ? 1 : 0;
     }

@@ -31,7 +31,11 @@
 // Package 12 (plan §8): request interception on every page of every run (U12-2: a page of the fragment may reach only the
 // two pinned CDN scripts and Google Fonts, the offline file nothing; the run's last check counts what was refused), and
 // the package-12 checks after the package-11 checks: U12-2 per output, U12-3's static parts (the offline file booted from
-// file:// with the network aborted, its notices, its damaged-file notice) and U12-1's three English-identity runs;
+// file:// with the network aborted, its notices, its damaged-file notice), U12-3's runtime parts (its boot time, storage
+// keys, the report sheet's Print, Copy and Save with their fallbacks: no clipboard, a refused write, downloads denied; a
+// profile that blocks site data; one JIT-less boot for K14's slow-engine notice), U12-9 (the same records in both outputs)
+// and U12-10 (the slow-engine notice through its debug override), K4's screenshot guard (every screenshot, shot() included,
+// goes through tools/en-identity.mjs's k4Screenshot), then U12-1's three English-identity runs;
 // --p12-only runs just these. The offline file is the zed-atlas-offline.html beside --url.
 //
 //   node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH]
@@ -55,10 +59,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // each output is build.mjs's (netVerdict), the same rule tools/en-identity.mjs's sessions apply; a U12-1 run reports its own
 // interception count on one line (parseNetLine), and its CSP violations and its console and page errors outside the
 // baseline on another (parseLogLine; review round 2).
-import { writeFile } from 'node:fs/promises';
+import { writeFile, readdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { NET_ALLOW, isOfflineDoc, netVerdict } from '../build.mjs';
-import { parseNetLine, parseLogLine } from './en-identity.mjs';
+import { parseNetLine, parseLogLine, k4Check, k4Guard, k4Unhide, k4Screenshot, k4Note } from './en-identity.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -208,7 +212,13 @@ function reportLog(page) {
 async function shot(page, name, full = false) {
   if (!opt.shots) return;
   const file = path.join(opt.shots, name + '.png');
-  await page.screenshot({ path: file, fullPage: full });
+  // package 12 (K4, plan §4.6; review G2 round 1): through the screenshot guard, which hides #g-real and the held-out preset
+  // surfaces, checks them with getComputedStyle, refuses a full-page shot of the open guide, and restores the page after;
+  // a shot it refuses is withheld (named, with counts only) and changes no check
+  try { await k4Screenshot(page, { path: file, fullPage: full }); } catch (e) {
+    console.log(`      shot  ${name} withheld: ${String(e && e.message).split('\n')[0].slice(0, 200)}`);
+    return;
+  }
   console.log(`      shot  ${path.relative(ROOT, file)}`);
 }
 
@@ -8111,8 +8121,10 @@ function p12Files() {
 }
 // A page of the run's own (request interception from netGuard), with a CSP-violation log installed before any script, its
 // http(s) requests recorded, and, unless `js` is false or `boot` is false, the page booted.
-async function p12Open(ctx, label, url, { js = true, boot = true, view = VIEW.desktop } = {}) {
+// (step 3: `init`, functions run before the page's own scripts, as evaluateOnNewDocument runs them)
+async function p12Open(ctx, label, url, { js = true, boot = true, view = VIEW.desktop, init = [] } = {}) {
   const page = await ctx.newPage();
+  for (const [fn, ...args] of init) await page.evaluateOnNewDocument(fn, ...args);
   const log = { errors: [], failed: [], http: [], console: [] };
   page.on('console', (m) => { log.console.push(m.text()); if (m.type() === 'error') log.errors.push(`console.error: ${m.text().slice(0, 160)}`); });
   page.on('pageerror', (e) => log.errors.push(`pageerror: ${e.message.slice(0, 160)}`));
@@ -8292,8 +8304,12 @@ async function p12Identity(run, file, label) {
   const lg = parseLogLine(r.out);
   if (lg && lg.run === run) NET.csp += lg.csp;
   const logOk = !!lg && lg.run === run && lg.csp === 0 && lg.errors === 0;
-  check(label, r.code === 0 && !!sum && /: 0 differences outside the allow-list/.test(sum) && netOk && logOk,
+  // (step 3: the run-specific additions, G-top in runs (b) and (c), K20's in run (c); the run itself fails when one is due
+  // and never seen)
+  const adds = (r.out.match(/^en-identity run \([abc]\): run-specific additions: .*$/m) || [])[0];
+  check(label, r.code === 0 && !!sum && /: 0 differences outside the allow-list/.test(sum) && netOk && logOk && !!adds,
     `${sum || `no summary (exit ${r.code}): ${r.out.trim().split('\n').slice(-2).join(' | ').slice(0, 200)}`}; ` +
+    `${adds ? adds.replace(/^en-identity run \([abc]\): /, '') : 'NO run-specific additions line'}; ` +
     `${net ? `request interception on ${net.pages} pages, ${net.external} requests to the CDNs and Google Fonts, ${net.refused} refused` : 'NO request-interception line from the run'}; ` +
     `${lg ? `${lg.csp} CSP violation${lg.csp === 1 ? '' : 's'}, ${lg.errors} console or page error${lg.errors === 1 ? '' : 's'} outside the baseline` : 'NO error line from the run'}; ` +
     `${Math.round((Date.now() - t0) / 1000)} s${diffs.length ? '; ' + diffs.join(' | ') : ''}`);
@@ -8306,6 +8322,551 @@ async function p12IdentityRuns() {
   await p12Identity('c', f.offline, '[p12-identity] U12-1 (c): the offline file at top level against baseline (b): no difference outside the allow-list');
 }
 
+// ---------------------------------------------------------------- package 12, step 3 (plan §8: U12-3's runtime parts, U12-9, U12-10)
+// Builder O's parts, after V's, each in a browser context (or a browser) of its own: the offline file's runtime from
+// file:// (its boot time, its storage keys, the report sheet's Saves, Copy and Print, the clipboard and download fallbacks,
+// the scenario code's Copy fallback, a profile that blocks site data, and one JIT-less boot that calibrates K14's
+// slow-engine notice), the same exercise records in both outputs (U12-9), and the slow-engine notice through its debug
+// override (U12-10). Pathogen mode runs the COVID-19-like preset only (K4); no screenshot is taken. Downloads and the
+// blocking profile live in temporary folders outside the repository, removed in finally, and the JIT-less and blocking
+// browsers are closed in finally (each with this run's request interception, guardBrowser).
+const P12_ZEX = { preset: 'lurker', pz: '356', seed: 3, home: '784', day: 98 };
+const P12_PEX = { pz: '156', seed: 2, day: 50 };
+const P12_TITLE = 'Offline record check';
+// An exercise started as the planner's "Start this plan" does (ZedDebug.exercise.start), then week 1 begun: a Country
+// cell (the United Arab Emirates, a Lurker from India) or, pathogen, an International cell (COVID-19-like from China).
+async function p12ExStart(page, pg, title = P12_TITLE) {
+  const r = await page.evaluate((pg, title, Z, P) => {
+    const X = window.ZedDebug.exercise;
+    if (pg) {
+      const G = window.ZSim.PATHOGEN, base = Object.assign({}, G.DEFAULT_PARAMS, G.PRESETS.covid.params, { orders: G.ordersFor(G.PRESETS.covid.params).level }), params = {};
+      for (const m of G.PARAM_META) params[m.key] = base[m.key];
+      return X.start({ title, scenario: { pz: P.pz, seed: P.seed, params }, cell: { kind: 'international' }, start: { rule: 'chosen', day: P.day }, weeks: 2, injects: [] });
+    }
+    const S = window.ZSim, base = Object.assign({}, S.DEFAULT_PARAMS, S.PRESETS[Z.preset].params), params = {};
+    for (const m of S.PARAM_META) params[m.key] = base[m.key];
+    return X.start({ title, scenario: { pz: Z.pz, seed: Z.seed, params }, cell: { kind: 'country', home: Z.home }, start: { rule: 'chosen', day: Z.day }, weeks: 2,
+      injects: [{ week: 1, kind: 'news', text: 'Hospitals report unusual admissions', truth: 'true' }] });
+  }, !!pg, title, P12_ZEX, P12_PEX);
+  if (!r || !r.ok) throw new Error('the exercise did not start: ' + JSON.stringify(r));
+  await page.click('#ex-begin');
+  if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide', null, 30000)) throw new Error('week 1 did not begin');
+}
+// Two turns with the same acts and the same free text in any output: week 1 every due inject issued and one decision
+// with its reason, week 2 no change with a reason; then the reveal and the report.
+async function p12ExTwoTurns(page) {
+  for (let week = 1; week <= 2; week++) {
+    if (await page.evaluate(() => { const b = document.getElementById('ex-issue-all'); return !!b && !b.disabled; })) await page.click('#ex-issue-all');
+    const ok = await page.evaluate((week) => {
+      const X = window.ZedDebug.exercise, kind = X.recordObj.plan.cell.kind;
+      const d = week === 1 ? (kind === 'country' ? { role: 'border', kind: 'air', value: 'closed', reason: 'Precaution: the ministry asked for it' }
+        : { role: 'emergencies', kind: 'none', reason: 'Watching the figures, as agreed' }) : { role: kind === 'country' ? 'health' : 'emergencies', kind: 'none', reason: 'No change this week' };
+      const s = X.stage(d);
+      if (!s || !s.ok) return 'stage: ' + JSON.stringify(s);
+      const c = X.commit();
+      return c && c.ok === false ? 'commit: ' + JSON.stringify(c) : '';
+    }, week);
+    if (ok) throw new Error(`week ${week}: ${ok}`);
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready', null, 10000)) throw new Error(`week ${week}: not ready to play`);
+    await page.evaluate(() => window.ZedDebug.exercise.play(1));
+    if (!await waitFor(page, () => /^(decide|reveal)$/.test(window.ZedDebug.exercise.state.phase), null, 60000)) throw new Error(`week ${week}: the turn did not end`);
+  }
+  if ((await page.evaluate(() => window.ZedDebug.exercise.state.phase)) !== 'reveal') throw new Error('no reveal after two turns');
+  await page.click('#ex-rv-aar');
+  if (!await waitFor(page, () => { const a = window.ZedDebug.exercise.aar(); return !!a && a.base && !a.busy && window.ZedDebug.exercise.state.sheet === 'report'; }, null, 60000)) throw new Error('the report did not open');
+}
+// The exercise's record as text with its meta fixed (the time saved, the clock and the browser family are the session's
+// own, never the output's), its hashes and the report's text: what U12-9 compares across outputs.
+const p12Rec = (page) => page.evaluate(() => {
+  const X = window.ZExercise, D = window.ZedDebug, w = D.world, raw = D.exercise.record();
+  const Az = X.adapter(window.ZSim, window.ZOfficial), Ap = window.ZSim.PATHOGEN ? X.adapter(window.ZSim, window.ZOfficial, { mode: 'pathogen' }) : null;
+  let A = Az, d = X.decode(raw, { adapter: Az, world: w });
+  if (d.error && d.error.code === 'engine' && Ap) { A = Ap; d = X.decode(raw, { adapter: Ap, world: w }); }
+  if (!d.record) return { error: JSON.stringify(d.error) };
+  const r = d.record;
+  r.meta = { saved: '2026-01-01T00:00:00.000Z', clock: 0, browser: 'blink' };
+  const a = D.exercise.aar();
+  return { text: X.encode(r, A.cadence), planHash: X.planHash(r), turnsHash: X.turnsHash(r), mode: A.mode, aar: a ? a.text : null,
+    numbers: a ? (a.text.match(/\d[\d,.]*/g) || []).join(' ') : null, turns: r.session.turns.length };
+});
+// A record's text decoded, verified and replayed in this page, and its report rebuilt from the replay with this page's
+// formatters (the page's own exercise is of the same mode): U12-9's "replays identically in the other output".
+const p12Replay = (page, text) => page.evaluate((t) => {
+  const X = window.ZExercise, D = window.ZedDebug, w = D.world;
+  const Az = X.adapter(window.ZSim, window.ZOfficial), Ap = window.ZSim.PATHOGEN ? X.adapter(window.ZSim, window.ZOfficial, { mode: 'pathogen' }) : null;
+  let A = Az, d = X.decode(t, { adapter: Az, world: w });
+  if (d.error && d.error.code === 'engine' && Ap) { A = Ap; d = X.decode(t, { adapter: Ap, world: w }); }
+  if (!d.record) return { error: JSON.stringify(d.error) };
+  const rp = X.replay(A, w, d.record), base = X.replay(A, w, d.record, { skip: X.SKIP_BASELINE });
+  return { verify: X.verify(A, w, d.record).ok, div: rp.divergence, aar: X.aarText(X.aar({ adapter: A, world: w, record: d.record, exercise: rp, baseline: base }), D.exercise.fmt()) };
+}, text);
+// The page's storage keys (names only).
+const p12Keys = (page) => page.evaluate(() => { try { return Object.keys(window.localStorage).sort(); } catch (e) { return ['(storage throws)']; } });
+// #ex-status's words a beat after it was written (exSay writes 80 ms after clearing).
+const p12Said = (page) => page.evaluate(() => new Promise((ok) => setTimeout(() => ok(document.getElementById('ex-status').textContent), 300)));
+// A clipboard for the page: 'missing' (no navigator.clipboard, as on a plain-http: intranet server), 'reject' (writeText
+// refuses, as under DefaultClipboardSetting 2) or 'keep' (writeText keeps the text in window.__clip).
+const p12Clip = (page, how) => page.evaluate((h) => {
+  window.__clip = null;
+  const c = h === 'missing' ? undefined : { writeText: (t) => { if (h === 'reject') return Promise.reject(new Error('blocked by policy')); window.__clip = t; return Promise.resolve(); } };
+  Object.defineProperty(navigator, 'clipboard', { value: c, configurable: true });
+}, how);
+// Before the page's scripts: the time window.ZedDebug is set (the page is ready), against the navigation's start.
+function p12BootClock() {
+  let real;
+  Object.defineProperty(window, 'ZedDebug', { configurable: true, enumerable: true, get() { return real; }, set(v) { real = v; window.__p12ready = performance.now(); } });
+}
+// Before the page's scripts: K14's debug override (true shows the notice, false holds it off).
+function p12SlowOverride(v) { window.ZedSlowOverride = v; }
+// Before the page's scripts: when #slow-note enters the page, the length of its words at that moment (announced only if
+// they arrive after the region, plan K14).
+function p12SlowWatch() {
+  window.__p12slowAt = null;
+  const mo = new MutationObserver(() => { const n = document.getElementById('slow-note'); if (n && window.__p12slowAt === null) { window.__p12slowAt = n.querySelector('p').textContent.length; mo.disconnect(); } });
+  document.addEventListener('DOMContentLoaded', () => mo.observe(document.body, { childList: true, subtree: true }));
+}
+const p12Median = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
+// A browser of its own (U12-3 (d) and (e)): this run's request interception on its pages; closed by the caller.
+async function p12Browser(args = [], userDataDir) {
+  const b = await puppeteer.launch({ executablePath: opt.chrome, headless: opt.headless, userDataDir, args: ['--no-first-run', '--no-default-browser-check', '--hide-scrollbars', ...args] });
+  guardBrowser(b);
+  // (the default context's pages too: a profile's own settings, such as blocked site data, hold there)
+  const dc = b.defaultBrowserContext(), np = dc.newPage.bind(dc);
+  dc.newPage = async (...a) => { const p = await np(...a); await netGuard(p); return p; };
+  return b;
+}
+
+// U12-3's runtime parts in the offline file from file://: its boot time (median of 3, §6's budget), K14's reference timing,
+// its storage keys, the scenario code's Copy and its fallbacks, the report sheet's Print, Copy (and its fallbacks), Save
+// (both files, through CDP's download events) and Save with downloads denied (K20's hint, shown and said).
+async function p12OfflineRuntime(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-offline] U12-3: the offline file\'s runtime (needs a file: --url)', false, opt.url); return; }
+  const url = pathToFileURL(f.offline).href;
+  // boot: three fresh pages, the time to window.ZedDebug; K14's measurement on each
+  const boots = [], slows = [];
+  for (let k = 0; k < 3; k++) {
+    const p = await p12Open(ctx, `p12-boot-${k + 1}`, url, { init: [[p12BootClock]] });
+    const b = await p.evaluate(() => ({ ready: window.__p12ready, slow: window.ZedDebug.slow, note: !!document.getElementById('slow-note') }));
+    boots.push(Math.round(b.ready));
+    slows.push(b.slow);
+    if (p._log.errors.length) boots.push(Infinity);
+    await p.close();
+  }
+  const med = p12Median(boots.slice(0, 3));
+  check('[p12-offline] U12-3: the offline file is ready from file:// within 500 ms (median of 3, plan §6), and K14\'s probe finds this machine\'s engine fast (no notice)',
+    med <= 500 && boots.length === 3 && slows.every((s) => s && s.slow === false && s.forced === null && !s.shown && s.ms > 0 && s.ms < s.threshold),
+    `ready at ${boots.join(', ')} ms (median ${med}); K14: createWorld ${slows.map((s) => (s ? s.ms : 'none')).join(', ')} ms against ${slows[0] ? slows[0].threshold : '?'} ms`);
+  // the run: storage keys, the scenario code's Copy, an exercise and its report sheet
+  const page = await p12Open(ctx, 'p12-runtime', url);
+  const bad = [];
+  let note = '';
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-p12-dl-'));
+  // (the browser's own session: Browser.* download events are the browser target's)
+  const cdp = await page.browser().target().createCDPSession();
+  try {
+    // storage: a theme, a speed, the demo banner dismissed, fog on and off
+    await page.evaluate(() => window.ZedDebug.pause());
+    await page.click('#btn-theme');
+    await page.click('#speed [data-speed="3"]');
+    if (await isVisible('#demo-dismiss')(page)) await page.click('#demo-dismiss');
+    await page.evaluate(() => { window.ZedDebug.setFog(true); window.ZedDebug.setFog(false); });
+    // the scenario code's Copy (setup): a kept write, then the two fallbacks (its outcome through #code-status is E10's, step 4)
+    await page.click('#btn-setup');
+    await waitFor(page, () => !document.getElementById('setup').hidden);
+    for (const how of ['keep', 'missing', 'reject']) {
+      await p12Clip(page, how);
+      await page.click('#code-copy');
+      await sleep(250);
+      const c = await page.evaluate(() => { const i = document.getElementById('code-input'), b = document.getElementById('code-copy');
+        return { label: b.textContent, clip: window.__clip, code: i.value, sel: document.activeElement === i && i.selectionStart === 0 && i.selectionEnd === i.value.length && i.value.length > 0 }; });
+      const ok = how === 'keep' ? c.label === 'Copied' && c.clip === c.code && c.code.length > 0 : c.label === 'Selected' && c.sel && c.clip === null;
+      if (!ok) bad.push(`scenario code Copy (${how}): ${JSON.stringify({ label: c.label, sel: c.sel, kept: c.clip === c.code })}`);
+      await sleep(1700);   // the label flashes back (flashButton, 1.6 s)
+    }
+    await page.click('#setup-close');
+    // an exercise to its report (zombie mode)
+    await p12ExStart(page, false);
+    await p12ExTwoTurns(page);
+    const ph = await page.evaluate(() => window.ZExercise.planHash(window.ZedDebug.exercise.recordObj));
+    // Print: in the report sheet only, at top level; its press prints (window.print, counted)
+    const pr = await page.evaluate(() => { const b = document.getElementById('ex-aar-print'); return { shown: !!b && !b.closest('[hidden]') && b.getClientRects().length > 0, label: b ? b.textContent : '' }; });
+    await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+    await page.click('#ex-aar-print');
+    const printed = await page.evaluate(() => window.__printed);
+    const other = [];
+    for (const m of ['brief', 'record']) {
+      await page.evaluate((x) => window.ZedDebug.exercise.sheet(x), m);
+      await sleep(150);
+      if (await page.evaluate(() => !!document.getElementById('ex-aar-print'))) other.push(m);
+    }
+    await page.evaluate(() => window.ZedDebug.exercise.sheet('report'));
+    await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'report' && !!document.getElementById('ex-aar-print'));
+    if (!pr.shown || pr.label !== 'Print / Save as PDF' || printed !== 1 || other.length) bad.push(`Print: ${JSON.stringify({ ...pr, printed, alsoOn: other })}`);
+    // Copy: kept, then with no clipboard and with writeText refused: the text box shown and selected, and said
+    const selected = await page.evaluate(() => window.ZExercise.t('status.selected'));
+    for (const how of ['keep', 'missing', 'reject']) {
+      for (const id of ['ex-aar-copy', 'ex-aar-rec']) {
+        await page.evaluate(() => { const ta = document.getElementById('ex-aar-rt'); if (ta) ta.hidden = true; });
+        await p12Clip(page, how);
+        await page.click('#' + id);
+        const said = await p12Said(page);
+        const c = await page.evaluate(() => { const ta = document.getElementById('ex-aar-rt'); return { shown: !ta.hidden, focus: document.activeElement === ta, all: ta.value.length > 0 && ta.selectionEnd - ta.selectionStart === ta.value.length, head: ta.value.slice(0, 20), clip: (window.__clip || '').slice(0, 20) }; });
+        const want = id === 'ex-aar-copy' ? 'After-action report:' : 'ZED-EXERCISE 1\nZed A';
+        const ok = how === 'keep' ? c.clip === want && said === 'Copied.' : c.shown && c.focus && c.all && c.head === want && said === selected && c.clip === '';
+        if (!ok) bad.push(`Copy ${id} (${how}): ${JSON.stringify({ ...c, said })}`);
+      }
+    }
+    // Save with downloads denied (DownloadRestrictions): no file; K20's hint shown and said
+    const hint = await page.evaluate(() => window.ZExercise.t('out.saveHint'));
+    const events = [];
+    cdp.on('Browser.downloadWillBegin', (e) => events.push({ file: e.suggestedFilename, guid: e.guid, state: 'begin' }));
+    cdp.on('Browser.downloadProgress', (e) => { if (e.state !== 'inProgress') events.push({ guid: e.guid, state: e.state }); });
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'deny', browserContextId: ctx.id, eventsEnabled: true });
+    const before = await page.evaluate(() => { const h = document.getElementById('ex-save-hint'); return { exists: !!h, hidden: !h || h.hidden }; });
+    await page.click('#ex-aar-save');
+    const saidDenied = await p12Said(page);
+    await sleep(500);
+    const denied = await page.evaluate(() => { const h = document.getElementById('ex-save-hint'); return { shown: !!h && !h.hidden && h.getClientRects().length > 0, text: h ? h.textContent : '' }; });
+    const deniedFiles = (await readdir(dir)).length;
+    if (!before.exists || !before.hidden || !denied.shown || denied.text !== hint || saidDenied !== hint || deniedFiles) bad.push(`Save, downloads denied: ${JSON.stringify({ before, denied: denied.shown, text: denied.text === hint, said: saidDenied === hint, files: deniedFiles })}`);
+    // Save with downloads allowed: both files complete, named by the plan's hash
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir, browserContextId: ctx.id, eventsEnabled: true });
+    const from = events.length;
+    await page.click('#ex-aar-save');
+    await page.click('#ex-aar-saverec');
+    const files = [`zed-atlas-report-${ph}.html`, `zed-atlas-record-${ph}.txt`];
+    let got = [];
+    for (let k = 0; k < 50; k++) { got = await readdir(dir); if (files.every((x) => got.includes(x)) && events.slice(from).filter((e) => e.state === 'completed').length >= 2) break; await sleep(200); }
+    const ev = events.slice(from), begun = ev.filter((e) => e.state === 'begin').map((e) => e.file).sort(), done = ev.filter((e) => e.state === 'completed').length;
+    const saidSaved = await p12Said(page);
+    const html = await readFile(path.join(dir, files[0]), 'utf8').catch(() => '');
+    const rec = await readFile(path.join(dir, files[1]), 'utf8').catch(() => '');
+    if (!files.every((x) => got.includes(x)) || done < 2 || JSON.stringify(begun) !== JSON.stringify(files.slice().sort()) || saidSaved !== hint ||
+      !html.includes('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">') || !rec.startsWith('ZED-EXERCISE 1\n'))
+      bad.push(`Save: ${JSON.stringify({ got, begun, completed: done, said: saidSaved === hint, csp: html.includes('Content-Security-Policy'), record: rec.slice(0, 12) })}`);
+    // the storage keys: every one under the offline prefix
+    const keys = await p12Keys(page);
+    const want = ['theme', 'speed', 'demoDismissed', 'fog', 'exercise'].map((k) => 'zed-offline-12.' + k);
+    if (!keys.length || keys.some((k) => !k.startsWith('zed-offline-12.')) || want.some((k) => !keys.includes(k))) bad.push(`storage keys: ${keys.join(', ')}`);
+    const src = await page.evaluate(() => document.querySelectorAll('[src], [srcset]').length);
+    if (src) bad.push(`${src} elements with src or srcset`);
+    note = `boot ok; scenario code Copy kept, then selected (no clipboard, refused); Print in the report sheet only; Copy kept, then selected and said (no clipboard, refused); ` +
+      `Save denied: hint shown and said, no file; Save allowed: ${begun.join(' and ')} (${done} completed); keys ${keys.join(', ')}`;
+  } catch (e) {
+    bad.push('threw: ' + (e && e.message ? e.message.split('\n')[0] : e));
+  } finally {
+    const csp = await p12Csp(page).catch(() => ['(unread)']);
+    if (csp.length) bad.push(`CSP violations: ${csp.slice(0, 2).join(' | ')}`);
+    if (page._log.errors.length) bad.push('errors' + errNote(page));
+    if (page._log.http.length) bad.push(`requests: ${page._log.http.slice(0, 2).join(', ')}`);
+    await cdp.detach().catch(() => {});
+    await page.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+  check('[p12-offline] U12-3: in the offline file from file://, the report sheet\'s Print shows there only and prints; Copy works and, with no clipboard or a refused write, selects its text and says "Selected: press Ctrl+C or ⌘C"; the scenario code\'s Copy selects its code the same way; Save with downloads denied shows and says K20\'s hint; Save writes zed-atlas-report-<planHash>.html (with its CSP) and zed-atlas-record-<planHash>.txt (CDP download events); every storage key is zed-offline-12.*',
+    bad.length === 0, bad.slice(0, 4).join('; ') || note);
+}
+
+// U12-3 (d): a temporary profile that blocks site data (so localStorage throws): the offline file boots, an exercise runs
+// and the desk says the browser blocks saving (desk.storageBlocked). (e): one boot with --js-flags=--jitless, whose K14
+// timing is compared with the reference boot's and shows the slow-engine notice. Each in a browser of its own.
+async function p12OfflineHostile() {
+  const f = p12Files();
+  if (!f) { check('[p12-offline] U12-3: blocked storage and a JIT-less engine (need a file: --url)', false, opt.url); return; }
+  const url = pathToFileURL(f.offline).href;
+  // (d) blocked site data
+  const prof = await mkdtemp(path.join(os.tmpdir(), 'zed-p12-noprofile-'));
+  let b = null;
+  const bad = [];
+  let note = '';
+  try {
+    await mkdir(path.join(prof, 'Default'), { recursive: true });
+    await writeFile(path.join(prof, 'Default', 'Preferences'), JSON.stringify({ profile: { default_content_setting_values: { cookies: 2 } } }));
+    b = await p12Browser([], prof);
+    const ctx = b.defaultBrowserContext();
+    const page = await p12Open(ctx, 'p12-blocked-storage', url);
+    try {
+      const throws = await page.evaluate(() => { try { window.localStorage.getItem('x'); return false; } catch (e) { return true; } });
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p12ExStart(page, false);
+      await page.evaluate(() => { const X = window.ZedDebug.exercise; X.stage({ role: 'health', kind: 'none', reason: 'Watching the figures' }); X.commit(); X.play(1); });
+      await waitFor(page, () => /^(decide|reveal)$/.test(window.ZedDebug.exercise.state.phase), null, 60000);
+      const st = await page.evaluate(() => ({ store: window.ZedDebug.exercise.state.store, desk: (document.getElementById('ex-desk-saved') || {}).textContent || '', want: window.ZExercise.t('desk.storageBlocked'),
+        week: window.ZedDebug.exercise.state.week }));
+      if (!throws || st.store !== false || st.desk !== st.want || st.week !== 2) bad.push(`blocked storage: ${JSON.stringify({ throws, store: st.store, desk: st.desk === st.want, week: st.week })}`);
+      if (page._log.errors.length) bad.push('errors' + errNote(page));
+      note = `(d) localStorage throws; an exercise ran to week ${st.week}; the desk says "${st.desk}"`;
+    } finally { await page.close(); }
+  } catch (e) {
+    bad.push('(d) threw: ' + (e && e.message ? e.message.split('\n')[0] : e));
+  } finally {
+    if (b) await b.close();
+    await rm(prof, { recursive: true, force: true });
+  }
+  check('[p12-offline] U12-3 (d): in a profile that blocks site data (localStorage throws), the offline file boots, an exercise runs and the desk says the browser blocks saving', bad.length === 0, bad.slice(0, 3).join('; ') || note);
+  // (e) a JIT-less engine, against the reference boot of this machine
+  const bad2 = [];
+  let note2 = '';
+  let jb = null;
+  try {
+    // the reference: a normal boot in this run's own browser is p12OfflineRuntime's; here, two more for the comparison
+    const ref = [];
+    const rb = await p12Browser();
+    try {
+      for (let k = 0; k < 2; k++) {
+        const p = await p12Open(rb.defaultBrowserContext(), `p12-reference-${k + 1}`, url);
+        ref.push(await p.evaluate(() => window.ZedDebug.slow));
+        await p.close();
+      }
+    } finally { await rb.close(); }
+    jb = await p12Browser(['--js-flags=--jitless']);
+    const t0 = Date.now();
+    const p = await p12Open(jb.defaultBrowserContext(), 'p12-jitless', url, { init: [[p12SlowWatch]] });
+    await sleep(300);
+    const s = await p.evaluate(() => { const n = document.getElementById('slow-note'), b = document.getElementById('slow-dismiss');
+      return { slow: window.ZedDebug.slow, shown: !!n && n.getClientRects().length > 0, role: n ? n.getAttribute('role') : null, text: n ? n.querySelector('p').textContent : '',
+        want: window.ZExercise.t('slow.text', null, 'en', window.ZedDebug.mode), btn: b ? b.textContent : '', at: window.__p12slowAt }; });
+    const wall = Date.now() - t0;
+    if (!s.slow || !s.slow.slow || s.slow.forced !== null || !s.shown || s.role !== 'status' || s.text !== s.want || s.btn !== 'Dismiss notice' || s.at !== 0) bad2.push(`JIT-less: ${JSON.stringify({ ...s, text: s.text === s.want })}`);
+    if (ref.some((r) => !r || r.slow) || !(s.slow && ref.every((r) => r.ms < s.slow.threshold && s.slow.ms > s.slow.threshold))) bad2.push(`calibration: reference ${ref.map((r) => r && r.ms).join(', ')} ms, JIT-less ${s.slow && s.slow.ms} ms, threshold ${s.slow && s.slow.threshold} ms`);
+    if (p._log.errors.length) bad2.push('errors' + errNote(p));
+    note2 = `createWorld at boot: reference ${ref.map((r) => r && r.ms).join(' and ')} ms, JIT-less ${s.slow && s.slow.ms} ms (×${s.slow && ref[0] ? (s.slow.ms / ref[0].ms).toFixed(1) : '?'}), threshold ${s.slow && s.slow.threshold} ms; the notice shown (role status, its words after the region), the page ready in ${wall} ms`;
+    await p.close();
+  } catch (e) {
+    bad2.push('(e) threw: ' + (e && e.message ? e.message.split('\n')[0] : e));
+  } finally {
+    if (jb) await jb.close();
+  }
+  check('[p12-offline] U12-3 (e): one boot under --js-flags=--jitless shows the slow-engine notice; its K14 timing sits above the threshold and this machine\'s reference boots below it', bad2.length === 0, bad2.slice(0, 3).join('; ') || note2);
+}
+
+// U12-9: records across outputs. In one browser context (so the two outputs share file://'s one store, as two local files
+// of one profile do), a 2-turn zombie exercise and a 2-turn COVID-19-like exercise with the same acts and free text in
+// preview.html and in the offline file: identical record text (meta fixed), planHash, turnsHash and report; each record
+// verifies and replays in the other output to the same report; the offline file does not offer the fragment's saved
+// exercise, and each output resumes its own from its own key (zed.exercise, zed-offline-12.exercise); the saved report
+// carries its CSP, and opened from file:// it raises no CSP violation, makes no request and runs no script.
+async function p12Records(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-records] U12-9 (needs a file: --url)', false, opt.url); return; }
+  const bad = [];
+  const notes = [];
+  const pv = await p12Open(ctx, 'p12-records-preview', pathToFileURL(f.preview).href);
+  const off = await p12Open(ctx, 'p12-records-offline', pathToFileURL(f.offline).href);
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-p12-rec-'));
+  try {
+    // (two pages of one context: the one acted on is brought to the front first, since a page in the background may be
+    // frozen and never answer)
+    const front = (p) => p.bringToFront();
+    for (const p of [pv, off]) await p.evaluate(() => window.ZedDebug.pause());
+    for (const pg of [false, true]) {
+      const label = pg ? 'COVID-19-like' : 'zombie';
+      await front(pv);
+      await p12ExStart(pv, pg);
+      await p12ExTwoTurns(pv);
+      const a = await p12Rec(pv);
+      await front(off);
+      if (!pg) {
+        // the offline file, reloaded with the fragment's exercise saved: no offer (its own key is empty)
+        await off.reload({ waitUntil: 'load' });
+        await off.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+        await off.evaluate(() => window.ZedDebug.pause());
+        const iso = await off.evaluate(() => ({ offer: !document.getElementById('ex-resume').hidden, keys: Object.keys(localStorage).sort() }));
+        if (iso.offer || !iso.keys.includes('zed.exercise') || iso.keys.includes('zed-offline-12.exercise')) bad.push(`isolation: ${JSON.stringify(iso)}`);
+      }
+      await p12ExStart(off, pg);
+      await p12ExTwoTurns(off);
+      const b = await p12Rec(off);
+      if (a.error || b.error) { bad.push(`${label}: ${a.error || b.error}`); continue; }
+      const same = !!a.aar && a.text === b.text && a.planHash === b.planHash && a.turnsHash === b.turnsHash && a.aar === b.aar && a.numbers === b.numbers && a.mode === (pg ? 'pathogen' : 'zombie') && a.turns === 2;
+      if (!same) bad.push(`${label}: ${JSON.stringify({ text: a.text === b.text, plan: a.planHash === b.planHash, turns: a.turnsHash === b.turnsHash, report: a.aar === b.aar, mode: a.mode, n: a.turns })}`);
+      const rb = await p12Replay(off, a.text);
+      await front(pv);
+      const ra = await p12Replay(pv, b.text);
+      for (const [where, r, want] of [['the fragment\'s record in the offline file', rb, a.aar], ['the offline file\'s record in the fragment', ra, b.aar]]) {
+        if (r.error || !r.verify || r.div || r.aar !== want) bad.push(`${label}, ${where}: ${JSON.stringify({ error: r.error, verify: r.verify, div: r.div, report: r.aar === want })}`);
+      }
+      notes.push(`${label}: planHash ${a.planHash}, turnsHash ${a.turnsHash}, ${a.text.length} bytes, identical; cross-replayed`);
+      // resume: each output offers and resumes its own saved exercise
+      for (const [p, key] of [[pv, 'zed.exercise'], [off, 'zed-offline-12.exercise']]) {
+        await front(p);
+        await p.reload({ waitUntil: 'load' });
+        await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+        await p.evaluate(() => window.ZedDebug.pause());
+        const offer = await p.evaluate((k) => ({ shown: !document.getElementById('ex-resume').hidden, has: !!localStorage.getItem(k) }), key);
+        if (offer.shown) { await p.click('#ex-resume-go'); await waitFor(p, () => window.ZedDebug.exercise.state.lock, null, 30000); }
+        const after = await p.evaluate(() => ({ lock: window.ZedDebug.exercise.state.lock, phase: window.ZedDebug.exercise.state.phase }));
+        const r = await p12Rec(p);
+        if (!offer.shown || !offer.has || !after.lock || r.text !== a.text) bad.push(`${label}, resume in ${p._label}: ${JSON.stringify({ ...offer, ...after, same: r.text === a.text })}`);
+      }
+      // the saved report (the offline file's Save): its policy, and opened from file:// with no violation, request or script
+      if (pg) {
+        const cdp = await off.browser().target().createCDPSession();
+        try {
+          await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir, browserContextId: ctx.id });
+          if (await off.evaluate(() => window.ZedDebug.exercise.state.sheet !== 'report')) await off.evaluate(() => window.ZedDebug.exercise.sheet('report'));
+          await waitFor(off, () => { const a = window.ZedDebug.exercise.aar(); return !!a && a.base && !a.busy && !!document.getElementById('ex-aar-save'); }, null, 60000);
+          await off.click('#ex-aar-save');
+          let got = [];
+          for (let k = 0; k < 50 && !got.some((x) => /^zed-atlas-report-[0-9a-f]+\.html$/.test(x)); k++) { got = await readdir(dir); await sleep(200); }
+          const name = got.find((x) => /^zed-atlas-report-[0-9a-f]+\.html$/.test(x));
+          const html = name ? await readFile(path.join(dir, name), 'utf8') : '';
+          const rp = await p12Open(ctx, 'p12-saved-report', pathToFileURL(path.join(dir, name || 'missing.html')).href, { boot: false });
+          await sleep(300);
+          const v = await rp.evaluate(() => ({ scripts: document.scripts.length, meta: (document.querySelector('meta[http-equiv="Content-Security-Policy"]') || {}).content || '', lang: document.documentElement.lang, aar: !!document.querySelector('article.ex-aar') }));
+          const csp = await p12Csp(rp);
+          if (!name || !html.includes('<meta http-equiv="Content-Security-Policy"') || v.meta !== "default-src 'none'; style-src 'unsafe-inline'" || v.scripts || v.lang !== 'en' || !v.aar || csp.length || rp._log.http.length || rp._log.errors.length)
+            bad.push(`saved report: ${JSON.stringify({ name, ...v, csp: csp.length, requests: rp._log.http.length, errors: rp._log.errors.length })}`);
+          else notes.push(`the saved report ${name}: its CSP meta; opened from file:// with 0 CSP violations, 0 requests, no script`);
+          await rp.close();
+        } finally { await cdp.detach().catch(() => {}); }
+      }
+      // leave both exercises before the next mode (each output drops its own key only)
+      for (const p of [pv, off]) { await front(p); await p.evaluate(() => { window.ZedDebug.exercise.leave(); window.ZedDebug.pause(); }); }
+      const keys = await p12Keys(pv);
+      if (keys.includes('zed.exercise') || keys.includes('zed-offline-12.exercise')) bad.push(`${label}: after Leave the saved exercises remain: ${keys.join(', ')}`);
+    }
+  } catch (e) {
+    bad.push('threw: ' + (e && e.message ? e.message.split('\n')[0] : e));
+  } finally {
+    for (const p of [pv, off]) {
+      const csp = await p12Csp(p).catch(() => ['(unread)']);
+      if (csp.length) bad.push(`${p._label}: CSP violations: ${csp.slice(0, 2).join(' | ')}`);
+      if (p._log.errors.length) bad.push(p._label + ': errors' + errNote(p));
+      await p.close();
+    }
+    await rm(dir, { recursive: true, force: true });
+  }
+  check('[p12-records] U12-9: a 2-turn zombie and a 2-turn COVID-19-like exercise with the same acts and free text give the same record text, planHash, turnsHash and report in preview.html and in the offline file; each record replays identically in the other output; each output resumes only its own saved exercise (zed.exercise, zed-offline-12.exercise); the saved report carries its CSP and, opened from file://, raises no violation',
+    bad.length === 0, bad.slice(0, 4).join('; ') || notes.join('; '));
+}
+
+// U12-10: the slow-engine notice through its debug override (window.ZedSlowOverride, set before the page's scripts): in
+// the offline file a role=status panel whose words arrive after the region, with a named dismiss button that removes it
+// and leaves the focus on Play; the fragment, with the same override, has no probe and no notice; the offline file with
+// the override off shows none.
+async function p12SlowNotice(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-slow] U12-10 (needs a file: --url)', false, opt.url); return; }
+  const bad = [];
+  const off = await p12Open(ctx, 'p12-slow-offline', pathToFileURL(f.offline).href, { init: [[p12SlowOverride, true], [p12SlowWatch]] });
+  let note = '';
+  try {
+    await sleep(300);
+    const s = await off.evaluate(() => {
+      const n = document.getElementById('slow-note'), b = document.getElementById('slow-dismiss'), rail = document.getElementById('rail');
+      return { slow: window.ZedDebug.slow, shown: !!n && !n.closest('[hidden]') && n.getClientRects().length > 0, first: !!n && rail.firstElementChild === n, role: n ? n.getAttribute('role') : null,
+        text: n ? n.querySelector('p').textContent : '', want: window.ZExercise.t('slow.text', null, 'en', window.ZedDebug.mode), name: b ? (b.getAttribute('aria-label') || b.textContent) : '', type: b ? b.type : '', at: window.__p12slowAt };
+    });
+    if (!s.slow || s.slow.forced !== true || !s.slow.slow || !s.shown || !s.first || s.role !== 'status' || s.text !== s.want || s.name !== 'Dismiss notice' || s.type !== 'button' || s.at !== 0)
+      bad.push(`offline, override on: ${JSON.stringify({ ...s, text: s.text === s.want, slow: s.slow })}`);
+    await off.focus('#slow-dismiss');
+    await off.keyboard.press('Enter');
+    await sleep(150);
+    const gone = await off.evaluate(() => ({ gone: !document.getElementById('slow-note'), focus: document.activeElement ? document.activeElement.id : '' }));
+    if (!gone.gone || gone.focus !== 'btn-play') bad.push(`dismissed: ${JSON.stringify(gone)}`);
+    if (off._log.errors.length) bad.push('errors' + errNote(off));
+    note = `offline: shown first in the rail (role status, "${s.name}"), its words after the region, dismissed by keyboard with the focus on Play; createWorld ${s.slow && s.slow.ms} ms (forced)`;
+  } finally { await off.close(); }
+  const pv = await p12Open(ctx, 'p12-slow-fragment', pathToFileURL(f.preview).href, { init: [[p12SlowOverride, true]] });
+  try {
+    await sleep(300);
+    const s = await pv.evaluate(() => ({ slow: window.ZedDebug.slow, note: !!document.getElementById('slow-note'), out: window.ZedDebug.output.out }));
+    if (s.slow !== null || s.note || s.out !== 'fragment') bad.push(`fragment: ${JSON.stringify(s)}`);
+    if (pv._log.errors.length) bad.push('fragment: errors' + errNote(pv));
+  } finally { await pv.close(); }
+  // pathogen mode on screen at boot (a COVID-19-like code in the hash): the notice in disease mode's words ("Replays")
+  const code = await (async () => { const q = await p12Open(ctx, 'p12-slow-code', pathToFileURL(f.offline).href); try { return await p11Code(q, 'covid', '156', 1); } finally { await q.close(); } })();
+  const pgp = await p12Open(ctx, 'p12-slow-pathogen', pathToFileURL(f.offline).href + '#' + code, { init: [[p12SlowOverride, true]] });
+  try {
+    await sleep(300);
+    const s = await pgp.evaluate(() => ({ mode: window.ZedDebug.mode, text: (document.querySelector('#slow-note p') || {}).textContent || '', want: window.ZExercise.t('slow.text', null, 'en', 'pathogen') }));
+    if (s.mode !== 'pathogen' || s.text !== s.want || /futures/i.test(s.text) || !/^Scripts are running slowly/.test(s.text)) bad.push(`pathogen mode: ${JSON.stringify(s)}`);
+    if (pgp._log.errors.length) bad.push('pathogen mode: errors' + errNote(pgp));
+  } finally { await pgp.close(); }
+  const quiet = await p12Open(ctx, 'p12-slow-off', pathToFileURL(f.offline).href, { init: [[p12SlowOverride, false]] });
+  try {
+    await sleep(300);
+    const s = await quiet.evaluate(() => ({ slow: window.ZedDebug.slow, note: !!document.getElementById('slow-note') }));
+    if (!s.slow || s.slow.forced !== false || s.slow.slow || s.note) bad.push(`offline, override off: ${JSON.stringify(s)}`);
+  } finally { await quiet.close(); }
+  check('[p12-slow] U12-10: the slow-engine notice through its debug override: in the offline file a role=status panel with a named dismiss button ("Dismiss notice") that removes it, focus to Play, in the words of the mode on screen; the fragment, overridden alike, has no probe and no notice; the override off shows none',
+    bad.length === 0, bad.slice(0, 3).join('; ') || note + '; in disease mode in its words (Replays); the fragment: no probe, no notice; override off: none');
+}
+
+// K4's screenshot guard (plan §4.6, K4 (a); review G2 round 1, finding 2): tools/en-identity.mjs's k4Guard, which every
+// screenshot of package 12 goes through (shot() above, R-P's presentation shots, K3's font comparison, scratch scripts), in
+// the two states where the held-out preset surfaces render without being run: the setup's pathogen block (every preset's
+// label and blurb, the selected preset's sources and totals) and a COVID-19-like run's guide (#g-strains, and #g-real), in
+// the offline file at 1,440 and 390 px and in the fragment at 1,440. In each: before any hiding something held-out shows (the
+// state is the one K4 is about); the hiding builder O's first step-3 screenshots used (#g-real, .about-note and the text
+// nodes matching /sars|mpox|held/i, made reversible here) leaves surfaces showing, which the guard's getComputedStyle check
+// reports (the negative control: the finding's case); the guard hides every one; k4Unhide restores the page; and a
+// full-page shot of the open guide is refused. Counts only, never text; #g-real's text is never walked; no screenshot is
+// saved and no SARS-like or mpox-like world is run (only a COVID-19-like code is loaded).
+const P12_OLD_HIDE = `(function () {
+  const st = document.createElement('style'); st.id = 'p12-oldhide';
+  st.textContent = '#g-real{display:none!important}.about-note{visibility:hidden!important}[data-p12-old]{visibility:hidden!important}';
+  document.head.appendChild(st);
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t = tw.nextNode(); t; t = tw.nextNode()) if (t.parentElement && !t.parentElement.closest('#g-real') && /sars|mpox|held/i.test(t.textContent)) t.parentElement.setAttribute('data-p12-old', '');
+  return true;
+})()`;
+const P12_OLD_UNHIDE = `(function () {
+  const st = document.getElementById('p12-oldhide'); if (st) st.remove();
+  for (const el of document.querySelectorAll('[data-p12-old]')) el.removeAttribute('data-p12-old');
+  return true;
+})()`;
+async function p12K4Guard(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-k4] K4: the screenshot guard (needs a file: --url)', false, opt.url); return; }
+  const bad = [], notes = [];
+  const code = await (async () => { const q = await p12Open(ctx, 'p12-k4-code', pathToFileURL(f.offline).href); try { return await p11Code(q, 'covid', '156', 1); } finally { await q.close(); } })();
+  for (const [out, file, view] of [['offline', f.offline, VIEW.desktop], ['offline', f.offline, VIEW.phone], ['fragment', f.preview, VIEW.desktop]]) {
+    for (const state of ['setup', 'guide']) {
+      const tag = `${out} ${view.width} ${state}`;
+      const p = await p12Open(ctx, `p12-k4-${out}-${view.width}-${state}`, pathToFileURL(file).href + (state === 'guide' ? '#' + code : ''), { view });
+      try {
+        await p.evaluate(() => window.ZedDebug.pause());
+        if (state === 'setup') {
+          await p.evaluate(() => document.getElementById('btn-setup').click());
+          if (!await waitFor(p, () => !document.getElementById('setup').hidden)) throw new Error(tag + ': the setup did not open');
+          if (!await p.evaluate(() => { const r = document.querySelector('#outbreak-group input[value="pathogen"]'); if (r) r.click(); return !!r; })) throw new Error(tag + ': no pathogen tab');
+          if (!await waitFor(p, () => !!document.querySelector('#pg-preset-options .preset-blurb'))) throw new Error(tag + ': the preset group did not render');
+        } else {
+          if (!await waitFor(p, () => window.ZedDebug.mode === 'pathogen' && !document.body.classList.contains('is-demo'), null, 15000)) throw new Error(tag + ': the COVID-19-like code did not load');
+          await p.evaluate(() => { window.ZedDebug.pause(); document.getElementById('btn-guide').click(); });
+          if (!await waitFor(p, () => !document.getElementById('guide').hidden && !!document.getElementById('g-strains'))) throw new Error(tag + ': the guide did not open with its preset list');
+        }
+        await sleep(250);
+        const before = await k4Check(p);
+        await p.evaluate(P12_OLD_HIDE);
+        const old = await k4Check(p);
+        await p.evaluate(P12_OLD_UNHIDE);
+        const g = await k4Guard(p);
+        await k4Unhide(p);
+        let refused = null;
+        if (state === 'guide') {
+          try { await k4Screenshot(p, { fullPage: true, encoding: 'base64' }); refused = false; } catch (e) { refused = /no full-page screenshot while the guide is open/.test(String(e && e.message)); }
+        }
+        const after = await k4Check(p);
+        if (before.ok || before.unhidden + before.textHits === 0) bad.push(`${tag}: before any hiding nothing held-out showed (${k4Note(before)}): not the state K4 is about`);
+        if (old.ok) bad.push(`${tag}: the step-3 hiding left nothing showing (${k4Note(old)}): the negative control did not fail`);
+        if (!g.ok || g.invalid || g.matched === 0) bad.push(`${tag}: the guard left something showing (${k4Note(g)})`);
+        if (state === 'guide' && refused !== true) bad.push(`${tag}: a full-page shot of the open guide was not refused`);
+        if (after.marked || after.styled || after.matched !== before.matched || after.unhidden !== before.unhidden || after.textHits !== before.textHits || after.gRealShown !== before.gRealShown)
+          bad.push(`${tag}: not restored after the guard (${k4Note(after)}; ${after.marked} marks, ${after.styled} guard styles left)`);
+        if (p._log.errors.length) bad.push(tag + ': errors' + errNote(p));
+        notes.push(`${tag}: ${before.unhidden} surfaces and ${before.textHits} texts showing before, ${old.unhidden} and ${old.textHits} under the step-3 hiding, ` +
+          `${g.unhidden} and ${g.textHits} under the guard (${g.matched} elements by ${g.selectors} selectors, ${g.newlyMarked} marked by text, #g-real shown in ${g.gRealShown})${state === 'guide' ? ', the full-page shot refused' : ''}; restored`);
+      } finally { await p.close(); }
+    }
+  }
+  check('[p12-k4] K4: the screenshot guard (tools/en-identity.mjs k4Guard, k4Screenshot) hides #g-real and every held-out preset surface of test/fixtures/protected.json, checked by getComputedStyle, in the setup\'s pathogen block and a COVID-19-like guide (offline 1,440 and 390, fragment 1,440); the hiding of the step-3 screenshots fails that check; the page is restored after; a full-page shot of the open guide is refused',
+    bad.length === 0, bad.slice(0, 3).join('; ') || notes.join('; '));
+}
+
 // The package-12 checks, after the package-11 checks and before the fog checks (or alone with --p12-only).
 async function p12Main(browser) {
   const each = async (name, fn) => {
@@ -8315,6 +8876,13 @@ async function p12Main(browser) {
   await each('[p12-net] U12-2 the fragment\'s network', p12FragmentNet);
   await each('[p12-offline] U12-3 the offline file\'s boot and network', p12OfflineBoot);
   await each('[p12-offline] U12-3 the offline file\'s notices', p12OfflineNotices);
+  // step 3 (builder O): the offline runtime, the records across outputs and the slow-engine notice
+  await each('[p12-offline] U12-3 the offline file\'s runtime', p12OfflineRuntime);
+  await attempt('[p12-offline] U12-3 blocked storage and a JIT-less engine', p12OfflineHostile);
+  await each('[p12-records] U12-9 records across outputs', p12Records);
+  await each('[p12-slow] U12-10 the slow-engine notice', p12SlowNotice);
+  // review G2 round 1 (builder O): K4's screenshot guard
+  await each('[p12-k4] K4 the screenshot guard', p12K4Guard);
   await attempt('[p12-identity] U12-1 the English-identity runs', p12IdentityRuns);
 }
 

@@ -2,10 +2,16 @@
 // tools/protected.mjs (package 12, plan §4.7): the protected ranges of src/app.js, located by name and token on every call
 // (never by a line number), and the one shared output filter.
 //
-//   node tools/protected.mjs                 checks each range's sha256 against test/fixtures/protected.json, that gTable,
-//                                            gSec and GUIDE_SECTIONS_ALL lie wholly outside every range, and that the first
-//                                            top-level declaration after gTable's end is the recorded one. Prints pass or
-//                                            fail (with range or check names only), never source text.
+//   node tools/protected.mjs                 first checks that src/app.js compiles, as it is and as the build inlines it
+//                                            (the guarded syntax pre-check below: a failure names the error and its line
+//                                            number only), then each range's sha256 against test/fixtures/protected.json,
+//                                            that gTable, gSec and GUIDE_SECTIONS_ALL lie wholly outside every range, and
+//                                            that the first top-level declaration after gTable's end is the recorded one.
+//                                            Prints pass or fail (with range or check names and line numbers only), never
+//                                            source text. Run it after every edit of src/app.js and before any test file
+//                                            or smoke run (review G2 round 1); npm test runs it first, and
+//                                            test/build.test.mjs runs the syntax pre-check before any of its tests (review
+//                                            G2 round 2).
 //   node tools/protected.mjs --ranges        prints each range's name and line numbers only.
 //   node tools/protected.mjs --filter [file] reads grep or diff output on stdin and prints it without (a) any src/app.js
 //                                            line within a protected range ± 10 lines, (b) any src/index.html line that
@@ -22,12 +28,22 @@
 //   guideHTMLPg.g-real the `gSec('g-real'` call in guideHTMLPg (package 11's pathogen "what was checked" body) and every
 //                      top-level function of src/app.js that call names, other than the shared helpers listed in
 //                      SHARED (they are the guide's general helpers, not the body).
-// Exports locateProtected() and filterOutput() for test/readiness.test.mjs (N-1, N-2) and tools/en-identity.mjs.
+// Exports locateProtected() and filterOutput() for test/readiness.test.mjs (N-1, N-2) and tools/en-identity.mjs, and the
+// guarded compile and run (compileGuarded, runGuarded, checkSyntax, guardNote, syntaxNote, trimmedApp) for the syntax
+// pre-check, N-3 and test/build.test.mjs.
+//
+// Why the guard (review G2 round 1, finding 1): V8 attaches the offending source line to a SyntaxError's stack, and, with
+// vm's default displayErrors, to a runtime error's; node:test prints that stack on a failure, and an error is often reported
+// at the next token, which can lie inside a protected range. So src/app.js is only ever compiled or run here inside
+// try/catch, and a failure reports the error's name and its line number in src/app.js, never its message (which can quote
+// code) or its stack.
 
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { trimScript, escapeScript } from '../build.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const APP = 'src/app.js';
@@ -284,12 +300,70 @@ export function filterOutput(input, { root = ROOT, file = null } = {}) {
   return out.join('\n');
 }
 
+// ---- the guarded compile and run
+// An error's name, if it is a plain word (an error from another vm context is not an instance of this realm's Error).
+const errName = (e) => (e && typeof e === 'object' && typeof e.name === 'string' && /^[A-Za-z]{1,40}$/.test(e.name) ? e.name : typeof e);
+// Compiles a script. On failure: { error: { name, line } }, the line read from the first line of the decorated stack
+// ("<filename>:<line>") and nothing else of it.
+export function compileGuarded(src, filename = APP) {
+  try { return { script: new vm.Script(src, { filename }) }; } catch (e) {
+    const first = e && typeof e.stack === 'string' ? e.stack.split('\n', 1)[0] : '';
+    const m = first.startsWith(filename + ':') ? /:(\d+)$/.exec(first) : null;
+    return { error: { name: errName(e), line: m ? +m[1] : null } };
+  }
+}
+// Runs a compiled script in a new context, without vm's source-line decoration. On failure: { error: { name, line } }, the
+// line from the first "<filename>:<line>:<column>" frame of the stack (the throwing line in src/app.js), or null.
+export function runGuarded(script, ctx, filename = APP) {
+  try { return { value: script.runInNewContext(ctx, { displayErrors: false }) }; } catch (e) {
+    const st = e && typeof e.stack === 'string' ? e.stack : '';
+    const at = st.indexOf(filename + ':');
+    const m = at >= 0 ? /^:(\d+):\d+/.exec(st.slice(at + filename.length)) : null;
+    return { error: { name: errName(e), line: m ? +m[1] : null } };
+  }
+}
+export const guardNote = (err, what = APP) => `${what}: ${err.name} ${err.line ? 'at line ' + err.line : '(line unknown)'}`;
+// The syntax pre-check: does src/app.js compile, as it is and as the build inlines it (the fragment's and the offline
+// file's last inline script, escapeScript(trimScript(…)): review G2 round 2, so that no test that compiles the built page
+// meets a page script that does not compile)? { ok }, or { ok: false, name, line } with a line of src/app.js, or
+// { ok: false, name, line, inlined: true } with a line of the inlined script (trimming drops comments and blank lines).
+// `inline` replaces the build's transform (for N-0 only). trimScript takes about 2 s on src/app.js, so its results are kept
+// for the last few source texts seen (trimmedApp; N-3 uses it too).
+export const INLINED = APP + ' as inlined';
+const trimmedCache = new Map();
+export function trimmedApp(src) {
+  let out = trimmedCache.get(src);
+  if (out === undefined) {
+    out = trimScript(src, APP);
+    if (trimmedCache.size >= 4) trimmedCache.delete(trimmedCache.keys().next().value);
+    trimmedCache.set(src, out);
+  }
+  return out;
+}
+export function checkSyntax({ root = ROOT, src, inline = (s) => escapeScript(trimmedApp(s)) } = {}) {
+  const s = src ?? readFileSync(path.join(root, APP), 'utf8');
+  const r = compileGuarded(s);
+  if (r.error) return { ok: false, name: r.error.name, line: r.error.line };
+  let body;
+  try { body = inline(s); } catch (e) { return { ok: false, name: errName(e), line: null, inlined: true }; }
+  const b = compileGuarded(body, INLINED);
+  return b.error ? { ok: false, name: b.error.name, line: b.error.line, inlined: true } : { ok: true };
+}
+export const syntaxNote = (syn) => guardNote(syn, syn.inlined ? 'the syntax pre-check, as the build inlines it' : 'the syntax pre-check');
+
 // ---- the check
 export function checkProtected({ root = ROOT } = {}) {
   const fails = [];
   let fixture = null;
   try { fixture = JSON.parse(readFileSync(path.join(root, FIXTURE), 'utf8')); } catch (e) { fails.push(`${FIXTURE} is missing or unreadable`); }
-  const got = locateProtected({ root });
+  // the syntax pre-check first (review G2 round 1): a failure names the error and its line number only
+  const syn = checkSyntax({ root });
+  if (!syn.ok) fails.push(`${APP} does not compile: ${syntaxNote(syn)}`);
+  let got;
+  try { got = locateProtected({ root }); } catch (e) {
+    // the scanner's own failures name an offset only; anything else is reported by its name
+    got = { problems: [/^src\/app\.js: the scanner met [a-z "(){}\[\]]+ at offset \d+$/.test(String(e && e.message)) ? e.message : `the ranges could not be located (${errName(e)})`], ranges: [], firstDecl: null };
+  }
   fails.push(...got.problems);
   if (fixture) {
     const want = new Map((fixture.ranges || []).map((r) => [r.name, r.sha256]));

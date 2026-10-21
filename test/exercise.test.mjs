@@ -2908,3 +2908,35 @@ test("P11-X4g (final review). imported cases are not infections acquired there; 
   assert.ok(T("prompt.gap", { rep: "5", tru: "23" }).includes("the official figures worldwide showed 5 cases"));
   assert.ok(T("rv.hospital", { n: 2, count: "2", day: 9 }).startsWith("Needing hospital care worldwide"));
 });
+
+// ================================================================== package 12 (P12-X1)
+// docs/package-12-plan.md §3.6 and §8: the saved report (the report sheet's "Save report") is inert HTML whose head carries a
+// meta Content-Security-Policy. aarHTML writes it with {standalone, csp}; without csp the standalone page stays package 10's
+// byte for byte (P11-X6 compares it with the package-10 build's). The page's Save asks for csp (src/app.js, counted in
+// memory). Zombie mode and a COVID-like exercise (in-sample, EF-18).
+test("P12-X1. the saved report's page carries default-src 'none'; style-src 'unsafe-inline' as a meta policy at the head's start; its lang is unchanged; it holds no <script>; without csp it is as before; the page's Save asks for it", () => {
+  const POLICY = "default-src 'none'; style-src 'unsafe-inline'";
+  const META = `<meta http-equiv="Content-Security-Policy" content="${POLICY}">`;
+  const zS = lurkerSession();
+  const zRep = X.aar({ adapter: A, record: zS.rec, exercise: zS.result(), baseline: X.replay(A, world, zS.rec, { skip: X.SKIP_BASELINE }) });
+  const pS = driveP(planOfP({ title: "Saved report", scenario: pgScen("covid", "156", 2), cell: { kind: "international" }, start: { rule: "chosen", day: 50 }, weeks: 2 }), () => 1);
+  const pRep = X.aar({ adapter: PX, record: pS.rec, exercise: pS.result(), baseline: X.replay(PX, world, pS.rec, { skip: X.SKIP_BASELINE }) });
+  for (const [label, rep, f] of [["zombie", zRep, fmt], ["COVID-like", pRep, fmtP], ["zombie, pseudo locale", zRep, { ...fmt, locale: "pseudo" }]]) {
+    const plain = X.aarHTML(rep, f, { standalone: true }), page = X.aarHTML(rep, f, { standalone: true, csp: true });
+    const lang = (h) => (/^<!doctype html><html lang="([^"]*)"><head>/.exec(h) || [])[1];
+    assert.equal(lang(page), lang(plain), label + ": the lang is unchanged");
+    assert.equal(lang(page), "en", label + ": English");
+    assert.ok(page.startsWith(`<!doctype html><html lang="en"><head><meta charset="utf-8">${META}`), label + ": the policy comes first in the head, after the charset");
+    const head = page.slice(0, page.indexOf("</head>"));
+    assert.equal(head.split("Content-Security-Policy").length - 1, 1, label + ": one policy");
+    assert.ok(!/<script/i.test(page) && !/\bon[a-z]+=/i.test(page.replace(/&lt;[^]*?&gt;/g, "")), label + ": no script and no handler");
+    assert.equal(page.replace(META, ""), plain, label + ": the page without csp is unchanged");
+    assert.equal(X.aarHTML(rep, f), X.aarHTML(rep, f, { csp: true }), label + ": the fragment (not standalone) has no policy");
+  }
+  // the policy allows no script, no request and no frame: nothing but its own inline styles
+  assert.deepEqual(POLICY.split("; "), ["default-src 'none'", "style-src 'unsafe-inline'"]);
+  // the page's Save writes the report with the policy (src/app.js, counted only)
+  const app = readFileSync(resolve(root, "src/app.js"), "utf8");
+  assert.equal(app.split("ZX.aarHTML(exAarReport(), f, { standalone: true, csp: true })").length - 1, 1, "the report sheet's Save asks for the policy");
+  assert.equal(app.split("{ standalone: true }").length - 1, 0, "and no other standalone page is written by the page");
+});

@@ -540,6 +540,12 @@ const EN = {
   "out.saveReport": "Save report",
   "out.saveRecord": "Save record",
   "out.printHint": "To print, use the browser's Print command: only the open sheet prints.",
+  // Package 12 (plan §3.6, §3.7, K14, K20): the report sheet's Print button and the hint after a Save (top-level pages
+  // only), and the offline file's slow-engine notice and its dismiss button
+  "out.print": "Print / Save as PDF",
+  "out.saveHint": "If no file appeared, your organisation may block downloads: use Copy instead.",
+  "slow.text": "Scripts are running slowly in this browser, perhaps because of a security setting. Futures and exercise replays will take longer.",
+  "slow.dismiss": "Dismiss notice",
   "refuse.header": "This is not an exercise record.",
   "refuse.check": "This record was altered in transit. Copy it again, or use Save record.",
   "refuse.json": "This record is damaged: its contents do not parse.",
@@ -821,7 +827,9 @@ const PG_EN = {
   // (final review, SHOULD: an announcement, never an admission)
   "injk.coverup.help": "If the country is hiding an outbreak, its government announces it; otherwise the room hears a report that the government denies.",
   "prompt.world": "Countries that never announced their outbreaks, worldwide: {n}. What could the room have known about them, and when?",
-  "news.video": "An unverified video from {country} shows crowded hospital wards"
+  "news.video": "An unverified video from {country} shows crowded hospital wards",
+  // (package 12, K14: the offline file's slow-engine notice; disease mode calls the futures replays, as ZTerms's odds.run)
+  "slow.text": "Scripts are running slowly in this browser, perhaps because of a security setting. Replays and exercise replays will take longer."
 };
 // --- (@strings-end)
 // STRINGS: the locales' tables (en), and per engine mode other than zombie its overrides by locale (pathogen.en).
@@ -3296,7 +3304,13 @@ const AAR_CSS = 'body{margin:0;padding:24px 16px;background:#fff;color:#1d1d1f;f
   '.ex-aar ul{margin:4px 0;padding-inline-start:20px}@media print{body{padding:0}.ex-aar h3{break-after:avoid}.ex-aar table{break-inside:auto}}';
 // The stamp's style in a pathogen report's saved page (package 11; a zombie report's page is as before).
 const AAR_CSS_STAMP = '.ex-aar .ex-stamp{font-weight:600;letter-spacing:.02em}';
+// The saved report's Content-Security-Policy (package 12, plan §3.6): no script, no request; only its own inline style.
+// (Its header's name is kept apart, as the tags below are split, so no check of the page's own markup, such as
+// test/build.test.mjs's B12-10, takes this module's text for a meta policy of the page.)
+const AAR_CSP = "default-src 'none'; style-src 'unsafe-inline'", CSP_NAME = 'Content-Security-Policy';
 // aarHTML(report, fmt[, {standalone}]) → an HTML fragment (article.ex-aar) of the report, every value escaped;
+// with {standalone, csp} (package 12: the page's Save) the standalone page's head also carries AAR_CSP as a meta policy;
+// without csp the standalone page is package 10's, byte for byte (P11-X6 compares it with the package-10 build's).
 function aarHTML(report, fmt, opts) {
   const M = report.header.versions.mode, pg = M === 'pathogen';
   const f = fmtOf(fmt), blocks = aarBlocks(report, f), title = t('aar.title', {title: report.header.title}, f.locale, M);
@@ -3318,7 +3332,8 @@ function aarHTML(report, fmt, opts) {
   }
   html += '</article>';
   if (!opts || !opts.standalone) return html;
-  return '<' + '!doctype html><' + 'html lang="' + esc(f.locale === 'pseudo' ? 'en' : f.locale) + '"><' + 'head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><' + 'title>' +
+  return '<' + '!doctype html><' + 'html lang="' + esc(f.locale === 'pseudo' ? 'en' : f.locale) + '"><' + 'head><meta charset="utf-8">' +
+    (opts.csp ? '<meta http-equiv="' + CSP_NAME + '" content="' + AAR_CSP + '">' : '') + '<meta name="viewport" content="width=device-width, initial-scale=1"><' + 'title>' +
     esc(title) + '</title><style>' + AAR_CSS + (pg ? AAR_CSS_STAMP : '') + '</style></head><' + 'body>' + html + '</body></html>';
 }
 
