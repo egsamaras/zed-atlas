@@ -3944,6 +3944,9 @@
     $('country-table').addEventListener('focusout', (e) => {
       if (!e.relatedTarget || !$('country-table').contains(e.relatedTarget)) setTimeout(() => { if (tableOn) renderTable(); }, 0);
     });
+    // (G3 review round 2: the phone's row headers are fitted again when the region's width or the table's size changes: the
+    // Table shown, a column's widest value or head changed, the mode or the view switched)
+    if (window.ResizeObserver) { const ro = new ResizeObserver(() => fitTableHead()); ro.observe($('table-wrap')); ro.observe($('country-table')); }
     buildTableHead();
     measuresHead();
   }
@@ -4032,6 +4035,25 @@
     });
     // Moving a row that holds focus blurs it: put focus back without scrolling.
     if (hadFocus && document.activeElement !== act && act.isConnected) focusEl(act);
+  }
+  // (package 12, E5, G3 review round 2: on a phone every column stays inside #table-wrap, so the row headers no longer take
+  // what the view leaves, as package 11's did; they are as wide as the view leaves beside the next two columns, measured
+  // (--th-fit), up to the stylesheet's width, so the first view holds the first three columns whole at every phone width
+  // where the names allow it (they wrap between words). Where even the narrowest names would leave the third column cut, as
+  // under zombie mode's fog heads, the stylesheet's width stays, so the rows do not grow for nothing. Measured again only
+  // when the view's width or the next two columns' change. Wider than a phone, nothing is set.)
+  let thFit = '';
+  function fitTableHead() {
+    const t = $('country-table'), w = $('table-wrap'), hs = t.tHead.rows[0] ? t.tHead.rows[0].cells : [];
+    if (!isPhone()) { thFit = ''; setPad(t, '--th-fit', ''); return; }
+    if (!tableOn || !w.clientWidth || hs.length < 3) return;
+    // (from the first column's start, so the region's own place and scroll do not count)
+    const end = () => hs[2].offsetLeft + hs[2].offsetWidth - hs[0].offsetLeft, next = end() - (hs[1].offsetLeft - hs[0].offsetLeft);
+    const room = w.clientWidth - next, key = w.clientWidth + '|' + next;
+    if (key === thFit) return;
+    thFit = key;
+    setPad(t, '--th-fit', room >= 40 ? room + 'px' : '');
+    if (room >= 40 && end() > w.clientWidth + 1) setPad(t, '--th-fit', '');
   }
   function makeTableRow(i) {
     const tr = hel('tr', { 'data-key': keyOf(i) });
@@ -5292,15 +5314,16 @@
     ms.addEventListener('change', () => { setup.month = +ms.value || 3; updateCode(); });
 
     const si = $('seed-input');
-    // (package 12, E10: the seed's status line states what a seed is before anything is typed, the field's visible
-    // description (WCAG 3.3.2); while the value is not valid the same words turn to the error style and are said once;
-    // leaving the field says that the previous seed was kept)
-    $('seed-status').textContent = SEED_RULE;
+    // (package 12, E10: the seed's format is stated before anything is typed, the field's visible description (WCAG 3.3.2),
+    // in the drawer's help look. G3 review round 2: its status line has words only for a message, said once: while the
+    // value is not valid, that it is not (WCAG 3.3.1: in words, not by colour alone), gone when it is valid again; on
+    // leaving the field, that the previous seed was kept; any other change to the scenario takes the message away)
+    $('seed-rule').textContent = SEED_RULE;
     si.addEventListener('input', () => {
       const s = parseSeed(si.value);
-      if (s == null) { si.setAttribute('aria-invalid', 'true'); fieldStatus($('seed-status'), SEED_RULE, true); return; }
+      if (s == null) { si.setAttribute('aria-invalid', 'true'); fieldStatus($('seed-status'), SEED_BAD, true); return; }
       si.removeAttribute('aria-invalid');
-      fieldStatus($('seed-status'), SEED_RULE);
+      fieldStatus($('seed-status'), '');
       setup.seed = s;
       updateCode();
     });
@@ -5308,9 +5331,9 @@
       const bad = si.getAttribute('aria-invalid') === 'true';
       si.value = seedStr(setup.seed);
       si.removeAttribute('aria-invalid');
-      if (bad) fieldStatus($('seed-status'), `${SEED_RULE} The previous seed, ${seedStr(setup.seed)}, was kept.`);
+      if (bad) fieldStatus($('seed-status'), `That seed was not valid, so the previous seed, ${seedStr(setup.seed)}, was kept.`);
     });
-    $('seed-reroll').addEventListener('click', () => { setup.seed = randSeed(); si.value = seedStr(setup.seed); si.removeAttribute('aria-invalid'); fieldStatus($('seed-status'), SEED_RULE); updateCode(); });
+    $('seed-reroll').addEventListener('click', () => { setup.seed = randSeed(); si.value = seedStr(setup.seed); si.removeAttribute('aria-invalid'); fieldStatus($('seed-status'), ''); updateCode(); });
 
     $('code-copy').addEventListener('click', copyCode);
     $('code-load').addEventListener('click', () => {
@@ -5541,6 +5564,10 @@
     const inp = $('code-input');
     if (!inp) return;
     const code = encodeCode(setup.pz, setup.seed, setupParams(), setup.region);
+    // (G3 review round 2: the seed's message is about the last thing typed in that field; a change to the scenario made
+    // anywhere else (a code loaded, a preset, a setting, the drawer reopened, New seed) takes it away, so the line never
+    // names a seed the field no longer holds)
+    if (document.activeElement !== $('seed-input')) fieldStatus($('seed-status'), '');
     // (package 12, E10, G3 review: a field being typed in keeps its words and its state; one that is replaced by the
     // scenario's code is valid again, and a refusal still showing goes with its error state)
     if (document.activeElement === inp) return;
@@ -5616,7 +5643,7 @@
     el.textContent = '';
     if (text) el._t = setTimeout(() => { el.textContent = text; }, 80);
   }
-  const SEED_RULE = 'A seed is 1 to 7 letters or digits.';
+  const SEED_RULE = 'A seed is 1 to 7 letters or digits.', SEED_BAD = 'That seed is not valid: use 1 to 7 letters or digits.';
   function flashButton(btn, text) {
     if (!btn._label) btn._label = btn.textContent;
     btn.textContent = text;
@@ -6242,14 +6269,26 @@
   function initTransportDock() {
     const slot = $('transport-slot'), tr = $('transport');
     if (!slot) return;
-    let docked = false, raf = 0;
+    let docked = false, raf = 0, focusAt = 0;
     const set = (on) => {
       if (on === docked) return;
       if (on) slot.style.minHeight = tr.offsetHeight + 'px';
       docked = on;
       bodyClass('transport-docked', on);
       if (!on) slot.style.minHeight = '';
+      // (G3 review round 2, WCAG 2.4.11: focus that reaches the page's end while the transport is in the flow (Shift+Tab
+      // from the page's first stop wraps there) scrolls the page first, and that scroll docks the transport over it. A
+      // control that took focus just before, and is now under the docked transport, is brought clear of it by the page's
+      // end padding, which the dock has just added. Focus kept while the reader scrolls is left where the reader put it.)
+      if (on && performance.now() - focusAt < 600) {
+        const a = document.activeElement;
+        if (a && a !== document.body && !tr.contains(a)) {
+          const r = a.getBoundingClientRect(), t = tr.getBoundingClientRect();
+          if (r.height && r.bottom > t.top && r.top < t.bottom) a.scrollIntoView({ block: 'nearest' });
+        }
+      }
     };
+    document.addEventListener('focusin', () => { focusAt = performance.now(); });
     // Scrolled past (the slot is above the viewport): dock. Below or in view: in the flow.
     const evalDock = () => { raf = 0; set(isPhone() && slot.getBoundingClientRect().bottom <= 0); };
     const queue = () => { if (!raf) raf = requestAnimationFrame(evalDock); };
@@ -6264,7 +6303,8 @@
     pad();
   }
   // Package 12 (E8): a scroller with a sticky head (and foot) is padded by their heights, measured, so a control that takes
-  // focus scrolls clear of them: the setup drawer (its head and its Start button), the guide's head, a phone sheet's head.
+  // focus scrolls clear of them: the guide's head, a phone sheet's head, the Table's column heads (the setup drawer's head
+  // and Start button: padDrawer).
   // (`when` says whether the scroller scrolls at all: a country panel does only as a phone's sheet. An inline style is written
   // only when it changes, and an emptied one is removed, so a page that never needed the padding carries no style attribute.)
   function setPad(el, prop, v) {
@@ -6282,17 +6322,14 @@
     if (window.ResizeObserver) { const ro = new ResizeObserver(f); for (const el of [head, foot]) if (el) ro.observe(el); } else window.addEventListener('resize', f);
     f();
   }
-  // Package 12 (E21, with E8): the setup drawer's Start button stands on a cover (styles.css): its height and the band around
-  // it (--start-foot) are measured, as are the drawer's sticky head and the cover's top, which pad the drawer's scroller.
+  // Package 12 (E8, with E21): the setup drawer's sticky Start button, measured with the band around it (the drawer's bottom
+  // padding, where Start stands on its cover, a fixed 18 px in styles.css), pads the drawer's scroller at its end, and the
+  // drawer's sticky head, measured, pads it at its top. (G3 review round 2: nothing else is measured.)
   function padDrawer() {
     const d = $('setup'), s = $('btn-start'), h = d ? d.querySelector('.panel-head') : null;
     if (!d || !s) return;
     const f = () => {
-      if (s.offsetHeight) {
-        const foot = s.offsetHeight + 26;
-        setPad(d, '--start-foot', foot + 'px');
-        setPad(d, 'scroll-padding-block-end', `calc(${foot + 8}px + env(safe-area-inset-bottom, 0px))`);
-      }
+      if (s.offsetHeight) setPad(d, 'scroll-padding-block-end', `calc(${s.offsetHeight + 34}px + env(safe-area-inset-bottom, 0px))`);
       if (h && h.offsetHeight) setPad(d, 'scroll-padding-block-start', h.offsetHeight + 8 + 'px');
     };
     if (window.ResizeObserver) { const ro = new ResizeObserver(f); ro.observe(s); if (h) ro.observe(h); } else window.addEventListener('resize', f);
@@ -10097,6 +10134,9 @@
     padDrawer();
     padSticky($('guide'), document.querySelector('#guide .guide-head'), null);
     padSticky($('country'), document.querySelector('#country > .panel-head'), null, isPhone);
+    // (G3 review round 2: the Table's sticky column heads pad its region's scroller, so a row header that takes focus going
+    // backwards (Shift+Tab) is scrolled clear of them, not to the region's top edge under them)
+    padSticky($('table-wrap'), $('country-table').tHead, null);
     syncSheetRoles();
     onMQ(MQ.phone, syncSheetRoles);
     oddsPh();

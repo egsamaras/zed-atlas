@@ -70,6 +70,8 @@ import { parseNetLine, parseLogLine, k4Check, k4Guard, k4Unhide, k4Screenshot, k
 // Package 12, step 4 (builder A): axe.min.js's sha256 against the manifest (U12-4), and U12-7's slider pixels (a PNG's IDAT).
 import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
+// (G3 review round 2: the diff-hygiene check skips the protected ranges of src/app.js, located by name and token)
+import { locateProtected } from './protected.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -9516,6 +9518,91 @@ async function p12Keyboard(ctx) {
   }
 }
 
+// U12-5 backwards (E8, WCAG 2.4.11; G3 review round 2): Shift+Tab, which a forward pass never tries (the browser centres a
+// target it scrolls to going forwards, and only brings one to the nearest edge going backwards). (a) Up through the Table
+// from its last row: every row header that takes focus is scrolled clear of the sticky column heads (the region's scroll
+// padding, measured), at 1,440 × 900, 1,024 × 768, 720 × 450 (200% zoom; zombie mode and COVID-19-like), 390 × 844 and
+// 320 × 256 (400% zoom). (b) On a phone, the page entered backwards from its end while the transport is still in the flow
+// (Shift+Tab from the page's first stop, which wraps to its last control; focus() on that control, as entering from the
+// browser's toolbar): the scroll docks the transport, and the focused control is not left under it.
+const p12ShiftTab = async (page) => { await page.keyboard.down('Shift'); await page.keyboard.press('Tab'); await page.keyboard.up('Shift'); };
+async function p12FocusBack(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-keys] U12-5: focus going backwards (needs a file: --url)', false, opt.url); return; }
+  const url = pathToFileURL(f.preview).href, small = { width: 320, height: 256, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
+  const tb = [], tn = [];
+  const views = [['1440x900', { width: 1440, height: 900, deviceScaleFactor: 1 }, false], ['1024x768', { width: 1024, height: 768, deviceScaleFactor: 1 }, false],
+    ['720x450', { width: 720, height: 450, deviceScaleFactor: 1 }, false], ['720x450', { width: 720, height: 450, deviceScaleFactor: 1 }, true], ['390x844', VIEW.phone, false], ['320x256', small, false]];
+  for (const [label, view, P] of views) {
+    const tag = `${P ? 'covid' : 'zombie'} ${label}`;
+    const p = await p12Open(ctx, `p12-tableback-${tag.replace(' ', '-')}`, url, { view });
+    try {
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p11Load(p, P ? await p11Code(p, 'covid', '156', 1) : 'Z2-GBR-6-I02130A2045102');
+      await p.evaluate(() => window.ZedDebug.runTo(70));
+      await p.evaluate(() => { window.scrollTo(0, 0); if (document.getElementById('table-wrap').hidden) document.getElementById('btn-table').click(); });
+      await p12Want(p, () => !document.getElementById('table-wrap').hidden && document.querySelectorAll('#country-table tbody button').length > 100, null, 'the Table did not open');
+      await sleep(400);
+      await p.evaluate(() => { const bs = document.querySelectorAll('#country-table tbody button'); bs[bs.length - 1].focus(); });
+      await sleep(150);
+      let n = 0;
+      const hid = [];
+      for (let k = 0; k < 240; k++) {
+        await p12ShiftTab(p);
+        await sleep(40);
+        if (!await p.evaluate(() => !!(document.activeElement && document.activeElement.closest('#country-table tbody')))) break;
+        n++;
+        const o = await p.evaluate(P12_OBSCURED);
+        if (!o.ok) hid.push(`${o.tag} ${o.out ? 'out of view' : 'under ' + o.covered + ' (' + o.at + ')'}`);
+      }
+      if (n < 150 || hid.length) tb.push(`${tag}: ${hid.length} of ${n} stops hidden${hid.length ? ': ' + hid.slice(0, 2).join(', ') : ''}`);
+      tn.push(`${tag} ${n} stops`);
+    } catch (e) { tb.push(`${tag} threw: ` + String(e && e.message ? e.message : e).split('\n')[0]); } finally {
+      if (p._log.errors.length) tb.push(`${tag}: errors` + errNote(p));
+      await p.close();
+    }
+  }
+  check('[p12-keys] U12-5: focus is never hidden going backwards (Shift+Tab) up through the Table from its last row, at 1,440 × 900, 1,024 × 768, 720 × 450 (zombie and COVID-19-like), 390 × 844 and 320 × 256: each row header in view and clear of the sticky column heads (E8, WCAG 2.4.11)',
+    tb.length === 0, tb.slice(0, 4).join('; ') || tn.join(', '));
+  const eb = [], en = [];
+  for (const [label, view] of [['390x844', VIEW.phone], ['320x256', small]]) {
+    const p = await p12Open(ctx, `p12-pageback-${label}`, url, { view });
+    try {
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p11Load(p, 'Z2-GBR-6-I02130A2045102');
+      await p.evaluate(() => window.ZedDebug.runTo(70));
+      // (1) the page at its top, focus on its first stop, then Shift+Tab: headless Chrome passes the document once, then wraps
+      await p.evaluate(() => { window.scrollTo(0, 0); document.querySelector('.skip-link').focus(); });
+      await sleep(400);
+      const docked0 = await p.evaluate(() => document.body.classList.contains('transport-docked'));
+      let o = null;
+      for (let k = 0; k < 3 && !o; k++) {
+        await p12ShiftTab(p);
+        await sleep(500);
+        if (await p.evaluate(() => !!document.activeElement && document.activeElement !== document.body)) o = await p.evaluate(P12_OBSCURED);
+      }
+      const docked1 = await p.evaluate(() => document.body.classList.contains('transport-docked'));
+      if (docked0 || !docked1 || !o || !o.ok) eb.push(`${label}, Shift+Tab from the first stop: ${JSON.stringify({ docked0, docked1, o })}`);
+      // (2) the page at its top, focus() on its last control
+      await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); window.scrollTo(0, 0); });
+      await sleep(500);
+      const last = await p.evaluate(() => {
+        const els = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex="0"]')].filter((e) => e.getClientRects().length && !e.disabled && !e.closest('[hidden], [inert], #guide, #setup, #help, #country, #endcard'));
+        const e = els[els.length - 1]; e.focus(); return e.id || e.tagName.toLowerCase();
+      });
+      await sleep(600);
+      const o2 = await p.evaluate(P12_OBSCURED);
+      if (!o2.ok) eb.push(`${label}, focus() on the last control (#${last}) from the page's top: ${JSON.stringify(o2)}`);
+      en.push(`${label}: ${o ? o.tag : 'nothing'} after Shift+Tab, #${last} after focus(), each in view above the docked transport`);
+    } catch (e) { eb.push(`${label} threw: ` + String(e && e.message ? e.message : e).split('\n')[0]); } finally {
+      if (p._log.errors.length) eb.push(`${label}: errors` + errNote(p));
+      await p.close();
+    }
+  }
+  check('[p12-keys] U12-5: on a phone (390 × 844, 320 × 256) the page entered backwards from its end while the transport is in the flow (Shift+Tab from the first stop; focus on the last control): the scroll docks the transport and the focused control is not left under it (E8, WCAG 2.4.11)',
+    eb.length === 0, eb.slice(0, 4).join('; ') || en.join('; '));
+}
+
 // U12-6: the Table as the map's equivalent, from the accessibility tree alone (CDP), against the page's own state.
 async function p12AxTable(page) {
   const h = await page.$('#country-table');
@@ -10077,36 +10164,49 @@ async function p12RegionNames(ctx) {
     bad.length === 0, bad.slice(0, 4).join('; ') || notes.join('; '));
 }
 
-// E10 (WCAG 3.3.1, 3.3.2, 4.1.3): the fields' status lines. The seed's states its format before anything is typed (its
-// field's visible description), turns to the error style while the value is not valid, and is written once for it, not on
-// every keystroke; a scenario code's refusal stays while the field keeps its error state, Copy included, and goes with it;
-// the search's "No country matches." starts under its field, at every width.
+// E10 (WCAG 3.3.1, 3.3.2, 4.1.3): the fields' status lines. The seed's format is stated before anything is typed (its
+// field's visible description, in the help look); while the value is not valid its status line says so in words, written
+// once, not on every keystroke, and the field is marked by more than colour, under forced colours too; the "kept" message
+// goes when the seed or the scenario is set from elsewhere (G3 review round 2); a scenario code's refusal stays while the
+// field keeps its error state, Copy included, and goes with it; the search's "No country matches." starts under its field,
+// at every width.
 async function p12FieldLines(ctx) {
   const f = p12Files();
   if (!f) { check('[p12-status] E10: the fields\' status lines (needs a file: --url)', false, opt.url); return; }
   const url = pathToFileURL(f.preview).href, RULE = 'A seed is 1 to 7 letters or digits.', BAD = 'That scenario code is not valid.';
-  const seed = [], code = [], notes = [];
+  const SEED_BAD = 'That seed is not valid: use 1 to 7 letters or digits.';
+  const seed = [], code = [], notes = [], mark = [], rest = [];
   const page = await p12Open(ctx, 'p12-fields', url, { view: VIEW.desktop });
   try {
     await page.evaluate(() => window.ZedDebug.pause());
     await p12Press(page, '#btn-setup');
     await p12Want(page, () => !document.getElementById('setup').hidden, null, 'the setup did not open');
-    const line = () => page.evaluate(() => { const s = document.getElementById('seed-status'), i = document.getElementById('seed-input'), r = s.getBoundingClientRect();
-      return { text: s.textContent, shown: r.width > 40 && r.height > 8, err: s.classList.contains('is-error'), inv: i.getAttribute('aria-invalid') === 'true', desc: (i.getAttribute('aria-describedby') || '').split(/\s+/).includes('seed-status'), writes: (window.__p12w || []).length }; });
+    // (G3 review round 2: the format is the field's description, #seed-rule, in the drawer's help look (a slider's line's
+    // colour, regular weight, no bar); the status line, #seed-status, has words only for a message, and while the value is
+    // not valid its words say so, so the two states differ in text, not only in colour)
+    const line = () => page.evaluate(() => {
+      const s = document.getElementById('seed-status'), u = document.getElementById('seed-rule'), i = document.getElementById('seed-input'), r = s.getBoundingClientRect();
+      const ur = u ? u.getBoundingClientRect() : { width: 0, height: 0 }, cu = u ? getComputedStyle(u) : null, help = document.querySelector('#strain-sliders .slider-row > .help');
+      const d = (i.getAttribute('aria-describedby') || '').split(/\s+/);
+      return { text: s.textContent, shown: r.width > 40 && r.height > 8, err: s.classList.contains('is-error'), inv: i.getAttribute('aria-invalid') === 'true',
+        rule: u ? u.textContent : null, ruleShown: ur.width > 40 && ur.height > 8,
+        helpLook: !!cu && !!help && cu.color === getComputedStyle(help).color && +cu.fontWeight < 600 && parseFloat(cu.borderInlineStartWidth || '0') === 0 && parseFloat(cu.fontSize) <= 13,
+        desc: d.includes('seed-rule') && d.includes('seed-status'), writes: (window.__p12w || []).length };
+    });
     const s0 = await line();
-    if (s0.text !== RULE || !s0.shown || s0.err || !s0.desc) seed.push(`before any input: ${JSON.stringify(s0)}`);
-    // typing "abc!defg": the value turns invalid at "!" and stays so; the line is written once
+    if (s0.rule !== RULE || !s0.ruleShown || !s0.helpLook || s0.text || s0.shown || s0.err || !s0.desc) seed.push(`before any input: ${JSON.stringify(s0)}`);
+    // typing "abc!defg": the value turns invalid at "!" and stays so; the line says it is not valid, written once
     await page.evaluate(() => { const s = document.getElementById('seed-status'); window.__p12w = []; new MutationObserver(() => { if (s.textContent) window.__p12w.push(s.textContent); }).observe(s, { childList: true, characterData: true, subtree: true }); const i = document.getElementById('seed-input'); i.value = ''; i.focus(); });
     await page.keyboard.type('abc!defg', { delay: 130 });
     await sleep(300);
     const s1 = await line();
-    if (s1.writes !== 1 || s1.text !== RULE || !s1.err || !s1.inv) seed.push(`after typing "abc!defg": ${JSON.stringify(s1)}`);
-    // valid again ("abc"): the words stay, in the plain style, and nothing more is said
+    if (s1.writes !== 1 || s1.text !== SEED_BAD || !s1.shown || !s1.err || !s1.inv || s1.rule !== RULE) seed.push(`after typing "abc!defg": ${JSON.stringify(s1)}`);
+    // valid again ("abc"): the message goes (an empty line is not said), the format stays, and nothing more is said
     for (let k = 0; k < 5; k++) await page.keyboard.press('Backspace');
     await sleep(300);
     const s2 = await line();
-    if (s2.writes !== 1 || s2.text !== RULE || s2.err || s2.inv) seed.push(`valid again: ${JSON.stringify(s2)}`);
-    notes.push(`seed: "${s0.text}" before any input; ${s1.writes} write${s1.writes === 1 ? '' : 's'} while "abc!defg" was typed, error ${s1.err}; plain again at "abc"`);
+    if (s2.writes !== 1 || s2.text || s2.err || s2.inv || s2.rule !== RULE || s2.text === s1.text) seed.push(`valid again: ${JSON.stringify(s2)}`);
+    notes.push(`seed: format "${s0.rule}" in the help look, line empty before any input; "${s1.text}" written ${s1.writes} time${s1.writes === 1 ? '' : 's'} while "abc!defg" was typed, error ${s1.err}; line empty again at "abc"`);
     // the scenario code: refused, then Copy (a clipboard that keeps the text), then a change in the form replaces the words
     await p12Clip(page, 'keep');
     const cs = () => page.evaluate(() => { const s = document.getElementById('code-status'), i = document.getElementById('code-input'); return { text: s.textContent, err: s.classList.contains('is-error'), inv: i.getAttribute('aria-invalid') === 'true' }; });
@@ -10123,12 +10223,67 @@ async function p12FieldLines(ctx) {
     if (!c1.inv || !c1.err || !c1.text.includes(BAD) || !/^Copied\.|^Selected/.test(c1.text)) code.push(`Copy on the refused field: ${JSON.stringify(c1)}`);
     if (c2.inv || c2.err || c2.text) code.push(`the field replaced by the scenario's code: ${JSON.stringify(c2)}`);
     notes.push(`code: "${c0.text}", Copy "${c1.text}" (error ${c1.err}, field invalid ${c1.inv}), replaced: line "${c2.text}", field invalid ${c2.inv}`);
+    // (G3 review round 2, WCAG 1.4.1, F81) the seed field in error is marked by more than colour, and so under forced
+    // colours too (which repaint every border in one system colour and drop a box-shadow): its border's widths change, and
+    // its line's words
+    const look = () => page.evaluate(() => { const c = getComputedStyle(document.getElementById('seed-input')); return { top: c.borderTopWidth, start: c.borderLeftWidth, colour: c.borderTopColor, shadow: c.boxShadow, line: document.getElementById('seed-status').textContent }; });
+    const fcdp = await page.createCDPSession();
+    for (const forced of [false, true]) {
+      if (forced) {
+        await fcdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
+        await sleep(300);
+        if (!await page.evaluate(() => window.matchMedia('(forced-colors: active)').matches)) throw new Error('forced colours were not emulated');
+      }
+      await page.evaluate(() => { const i = document.getElementById('seed-input'); i.focus(); i.select(); });
+      await page.keyboard.type('ab', { delay: 60 });
+      await sleep(300);
+      const ok = await look();
+      await page.keyboard.type('!', { delay: 60 });
+      await sleep(300);
+      const no = await look();
+      const tag = forced ? 'forced colours' : 'default colours';
+      if ((ok.top === no.top && ok.start === no.start) || ok.line === no.line) mark.push(`${tag}: valid ${JSON.stringify(ok)}; not valid ${JSON.stringify(no)}`);
+      notes[2] = (notes[2] ? notes[2] + '; ' : '') + `${tag}: border ${ok.top}/${ok.start} valid, ${no.top}/${no.start} not valid, line "${ok.line}" then "${no.line}"`;
+      await page.keyboard.press('Backspace');
+      await sleep(200);
+    }
+    await fcdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'none' }] });
+    await fcdp.detach().catch(() => {});
+    // (G3 review round 2, WCAG 3.3.2, 1.3.1) the "kept" message, the field's description, goes as soon as the seed or the
+    // scenario is set from anywhere else: a scenario code loaded (Enter) with another seed, the drawer closed and opened,
+    // another strain, New seed; so the line never names a seed the field does not hold
+    const kept = async () => {
+      await page.evaluate(() => { const i = document.getElementById('seed-input'); i.focus(); i.select(); });
+      await page.keyboard.type('abc!', { delay: 60 });
+      await page.keyboard.press('Tab');
+      await sleep(300);
+      return page.evaluate(() => document.getElementById('seed-status').textContent);
+    };
+    const now = () => page.evaluate(() => ({ line: document.getElementById('seed-status').textContent, field: document.getElementById('seed-input').value, open: !document.getElementById('setup').hidden }));
+    const steps = [
+      ['a scenario code loaded with Enter', async () => { await page.evaluate(() => { const i = document.getElementById('code-input'); i.focus(); i.select(); }); await page.keyboard.type('Z2-GBR-6-I02130A2045102', { delay: 10 }); await page.keyboard.press('Enter'); }],
+      ['the drawer closed and opened', async () => { await p12Press(page, '#setup-close'); await p12Press(page, '#btn-setup'); }],
+      ['another strain', async () => { await page.evaluate(() => { const r = [...document.querySelectorAll('#preset-options input[name="preset"]:not(:checked):not(:disabled)')][0]; r.click(); }); }],
+      ['New seed', async () => { await p12Press(page, '#seed-reroll'); }],
+    ];
+    for (const [what, act] of steps) {
+      const before = await kept();
+      await act();
+      await sleep(300);
+      const after = await now();
+      if (!/kept/.test(before) || after.line || !after.open) rest.push(`${what}: before "${before}", after ${JSON.stringify(after)}`);
+      notes[3] = (notes[3] ? notes[3] + '; ' : '') + `${what}: "${before}" then "${after.line}" (field ${after.field})`;
+    }
   } catch (e) { seed.push('threw: ' + String(e && e.message ? e.message : e).split('\n')[0]); } finally {
     if (page._log.errors.length) seed.push('errors' + errNote(page));
     await page.close();
   }
-  check('[p12-status] E10 (WCAG 3.3.2, 4.1.3): the seed\'s line states its format before anything is typed (the field\'s visible description), turns to the error style while the value is not valid and is written once for it, not on every keystroke',
+  check('[p12-status] E10 (WCAG 3.3.1, 3.3.2, 4.1.3): the seed\'s format is stated before anything is typed, as the field\'s visible description in the drawer\'s help look; while the value is not valid its status line says so in words ("That seed is not valid", in the error style), written once, not on every keystroke, and the words go when the value is valid again',
     seed.length === 0, seed.slice(0, 3).join('; ') || notes[0]);
+  check('[p12-status] E10 (WCAG 1.4.1, F81): the seed field in error is marked by more than colour: its border\'s widths and its line\'s words change, with default colours and under forced colours',
+    mark.length === 0 && seed.every((x) => !/^threw/.test(x)) && !!notes[2], mark.slice(0, 2).join('; ') || notes[2] || 'not reached');
+  check('[p12-status] E10 (WCAG 3.3.2, 1.3.1): the seed\'s "kept" message goes when the seed or the scenario is set from anywhere else (a scenario code loaded, the drawer closed and opened, another strain, New seed), so the field\'s description never names a seed it does not hold',
+    rest.length === 0 && seed.every((x) => !/^threw/.test(x)) && !!notes[3], rest.slice(0, 2).join('; ') || notes[3] || 'not reached');
   check('[p12-status] E10 (WCAG 3.3.1): a refused scenario code keeps its refusal while the field keeps its error state, Copy included ("Copied." or "Selected" said with it), and the refusal goes when the field is valid again',
     code.length === 0, code.slice(0, 3).join('; ') || notes[1] || '');
   // the search's line under its field
@@ -10212,40 +10367,137 @@ async function p12Presentation(ctx) {
   }
   check('[p12-present] E19: the tiles\' row keeps one height through a zombie demo run (days 20 to 160, fog off and on) at 1,100, 1,280, 1,366, 1,439, 1,440 and 1,600 px, so the map, the transport and the timeline never move down mid-run',
     tb.length === 0, tb.slice(0, 4).join('; ') || tn.join(', '));
-  // E5 on phones: the first view holds the Table's first three columns whole (zombie mode, and COVID-19-like fog off and on;
-  // zombie mode's fog heads were wider than the view before package 12 too), and Measures keeps to one line, so its words
-  // never set the rows' heights
+  // E5 on phones: the first view holds the Table's first three columns whole (zombie mode, and COVID-19-like and H1N1-like
+  // fog off and on; zombie mode's fog heads were wider than the view before package 12 too), and Measures keeps to one line,
+  // so its words never set the rows' heights. (G3 review round 2: at 360, 375, 384, 390 and 412 px, the common phone widths,
+  // in both outputs; before, the row headers' fixed width cut the third column under 390 px in pathogen mode and under 375
+  // px in zombie mode.)
   const pb = [], pn = [];
-  for (const [P, fog] of [[false, false], [true, false], [true, true]]) {
-    const tag = `${P ? 'covid' : 'zombie'}${fog ? ' fog' : ''}`;
-    const p = await p12Open(ctx, `p12-ptable-${tag.replace(' ', '-')}`, url, { view: VIEW.phone });
-    try {
-      await p.evaluate(() => window.ZedDebug.pause());
-      if (P) await p11Load(p, await p11Code(p, 'covid', '156', 1));
-      await p.evaluate((pg) => window.ZedDebug.runTo(pg ? 120 : 160), P);
-      // (fog stated each time: the preference is kept in the context's storage, and the tiles' check above left it on)
-      await p.evaluate((x) => window.ZedDebug.setFog(x), fog);
-      await p12Press(p, '#btn-table');
-      await p12Want(p, () => !document.getElementById('table-wrap').hidden && document.getElementById('table-wrap').clientWidth > 0, null, 'the Table did not open');
-      await sleep(800);
-      const m = await p.evaluate(() => {
-        const w = document.getElementById('table-wrap'), wr = w.getBoundingClientRect(), c3 = document.querySelector('#country-table thead th:nth-child(3)').getBoundingClientRect();
-        const lines = [...document.querySelectorAll('#country-table td.measures')].slice(0, 80).filter((c) => c.textContent.trim()).map((c) => {
-          const tops = new Set();
-          for (const n of c.childNodes) if (n.nodeType === 3) { const g = document.createRange(); g.selectNodeContents(n); for (const q of g.getClientRects()) tops.add(Math.round(q.top)); }
-          return tops.size;
-        });
-        return { right: Math.round(c3.right - wr.left - w.clientLeft), client: w.clientWidth, cells: lines.length, two: lines.filter((x) => x > 1).length };
-      });
-      if (!m.client || !m.cells || m.right > m.client + 1 || m.two) pb.push(`${tag}: the third column ends at ${m.right} px in a ${m.client} px view; ${m.two} of ${m.cells} Measures cells on two lines or more`);
-      pn.push(`${tag}: third column ends at ${m.right} of ${m.client} px, ${m.cells} Measures cells on one line`);
-    } catch (e) { pb.push(`${tag} threw: ` + String(e && e.message ? e.message : e).split('\n')[0]); } finally {
-      if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) pb.push(`${tag}: errors` + errNote(p));
-      await p.close();
+  const PW = [360, 375, 384, 390, 412];
+  for (const [out, file] of [['fragment', f.preview], ['offline', f.offline]]) {
+    for (const [st, fog] of [['demo', false], ['zombie', false], ['covid', false], ['covid', true], ['h1n1', false], ['h1n1', true]]) {
+      const tag = `${out} ${st}${fog ? ' fog' : ''}`;
+      const p = await p12Open(ctx, `p12-ptable-${tag.replace(/ /g, '-')}`, pathToFileURL(file).href, { view: VIEW.phone });
+      try {
+        await p.evaluate(() => window.ZedDebug.pause());
+        if (st === 'zombie') await p11Load(p, 'Z2-GBR-6-I02130A2045102');
+        if (st === 'covid' || st === 'h1n1') await p11Load(p, await p11Code(p, st, '156', 1));
+        await p.evaluate((d) => window.ZedDebug.runTo(d), st === 'demo' ? 60 : st === 'zombie' ? 160 : 120);
+        // (fog stated each time: the preference is kept in the context's storage, and the tiles' check above left it on)
+        await p.evaluate((x) => window.ZedDebug.setFog(x), fog);
+        await p12Press(p, '#btn-table');
+        await p12Want(p, () => !document.getElementById('table-wrap').hidden && document.getElementById('table-wrap').clientWidth > 0, null, 'the Table did not open');
+        const at = [];
+        for (const w of PW) {
+          await p.setViewport(Object.assign({}, VIEW.phone, { width: w }));
+          await sleep(700);
+          const m = await p.evaluate(() => {
+            const w = document.getElementById('table-wrap'), wr = w.getBoundingClientRect(), c3 = document.querySelector('#country-table thead th:nth-child(3)').getBoundingClientRect();
+            const lines = [...document.querySelectorAll('#country-table td.measures')].slice(0, 80).filter((c) => c.textContent.trim()).map((c) => {
+              const tops = new Set();
+              for (const n of c.childNodes) if (n.nodeType === 3) { const g = document.createRange(); g.selectNodeContents(n); for (const q of g.getClientRects()) tops.add(Math.round(q.top)); }
+              return tops.size;
+            });
+            return { right: Math.round(c3.right - wr.left - w.clientLeft), client: w.clientWidth, cells: lines.length, two: lines.filter((x) => x > 1).length };
+          });
+          if (!m.client || !m.cells || m.right > m.client + 1 || m.two) pb.push(`${tag} ${w} px: the third column ends at ${m.right} px in a ${m.client} px view; ${m.two} of ${m.cells} Measures cells on two lines or more`);
+          at.push(`${w} ${m.right}/${m.client}`);
+        }
+        pn.push(`${tag}: ${at.join(', ')}`);
+      } catch (e) { pb.push(`${tag} threw: ` + String(e && e.message ? e.message : e).split('\n')[0]); } finally {
+        if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) pb.push(`${tag}: errors` + errNote(p));
+        await p.close();
+      }
     }
   }
-  check('[p12-present] E5 on a phone (390 px): the Table\'s first view holds its first three columns whole (zombie mode; COVID-19-like mode, fog off and on), and Measures keeps to one line, so its words never set the rows\' heights',
+  check('[p12-present] E5 on a phone (360, 375, 384, 390 and 412 px, both outputs): the Table\'s first view holds its first three columns whole (the zombie demo and a zombie run; COVID-19-like and H1N1-like modes, fog off and on), and Measures keeps to one line, so its words never set the rows\' heights',
     pb.length === 0, pb.slice(0, 4).join('; ') || pn.join('; '));
+  // E23 (G3 review round 2): at the page's own spacing zombie mode's standfirst keeps to one line or is dropped (as under
+  // 1,000 px), so switching fog of war never changes the brand row's height or moves the map: the demo and a zombie run,
+  // 1,000 to 1,440 px, both outputs (before, beside the fog's stamp it wrapped to two to four lines and the page moved down)
+  const sb = [], sn = [];
+  for (const [out, file] of [['fragment', f.preview], ['offline', f.offline]]) {
+    for (const st of ['demo', 'zombie']) {
+      const tag = `${out} ${st}`;
+      const p = await p12Open(ctx, `p12-standfirst-${out}-${st}`, pathToFileURL(file).href, { view: VIEW.desktop });
+      try {
+        await p.evaluate(() => window.ZedDebug.pause());
+        if (st === 'zombie') await p11Load(p, 'Z2-GBR-6-I02130A2045102');
+        await p.evaluate(() => window.ZedDebug.runTo(40));
+        const at = [];
+        for (const w of [1000, 1040, 1080, 1120, 1160, 1200, 1220, 1240, 1300, 1440]) {
+          await p.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
+          const m = [];
+          for (const fog of [false, true]) {
+            await p.evaluate((x) => window.ZedDebug.setFog(x), fog);
+            await sleep(150);
+            m.push(await p.evaluate(() => {
+              const sf = document.querySelector('.standfirst'), cs = getComputedStyle(sf), shown = cs.display !== 'none' && sf.getClientRects().length > 0;
+              return { row: Math.round(document.querySelector('.brand').getBoundingClientRect().height), map: Math.round(document.getElementById('map-wrap').getBoundingClientRect().top + window.scrollY),
+                lines: shown ? Math.round(sf.getBoundingClientRect().height / parseFloat(cs.lineHeight)) : 0 };
+            }));
+          }
+          if (m[0].row !== m[1].row || m[0].map !== m[1].map || m[0].lines > 1 || m[1].lines > 1) sb.push(`${tag} ${w} px: fog off ${JSON.stringify(m[0])}, fog on ${JSON.stringify(m[1])}`);
+          at.push(`${w} ${m[0].lines}/${m[1].lines}`);
+        }
+        await p.evaluate(() => window.ZedDebug.setFog(false));
+        sn.push(`${tag}: the standfirst's lines (fog off/on; 0 dropped) ${at.join(', ')}`);
+      } catch (e) { sb.push(`${tag} threw: ` + String(e && e.message ? e.message : e).split('\n')[0]); } finally {
+        if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) sb.push(`${tag}: errors` + errNote(p));
+        await p.close();
+      }
+    }
+  }
+  check('[p12-present] E23: at the page\'s own spacing zombie mode\'s standfirst keeps to one line or is dropped, so switching fog of war never changes the brand row\'s height or moves the map (the demo and a zombie run, 1,000 to 1,440 px, both outputs)',
+    sb.length === 0, sb.slice(0, 4).join('; ') || sn.join('; '));
+  // K20 (G3 review round 2): the offline help's verify commands break only at their spaces: a cmdlet, an option and the file
+  // name each keep to one line (before, they broke after a hyphen: "certutil -" then "hashfile", "zed-atlas-" then
+  // "offline.html"), inside the help's text column, with the full stop after a command on the command's line, at 1,440,
+  // 1,024, 390 and 320 px (the help opened at each width; a zero box fails)
+  const vb = [], vn = [];
+  const vp = await p12Open(ctx, 'p12-offline-verify', pathToFileURL(f.offline).href, { view: VIEW.desktop });
+  try {
+    await vp.evaluate(() => window.ZedDebug.pause());
+    for (const [w, view] of [[1440, VIEW.desktop], [1024, VIEW.tablet], [390, VIEW.phone], [320, { width: 320, height: 640, deviceScaleFactor: 1, isMobile: true, hasTouch: true }]]) {
+      await vp.setViewport(view);
+      await sleep(300);
+      if (await vp.evaluate(() => document.getElementById('help').hidden)) await p12Press(vp, '#btn-help');
+      await p12Want(vp, () => !document.getElementById('help').hidden && !document.getElementById('help-offline').hidden, null, `the offline help did not open at ${w} px`);
+      await sleep(200);
+      const m = await vp.evaluate(() => {
+        const out = { tokens: 0, codes: 0, broken: [], over: [] };
+        const box = (n, k) => { const g = document.createRange(); g.setStart(n, k); g.setEnd(n, k + 1); return g.getBoundingClientRect(); };
+        for (const c of document.querySelectorAll('#help-offline code')) {
+          c.scrollIntoView({ block: 'center' });
+          const dd = c.closest('dd').getBoundingClientRect(), chars = [];
+          if (c.getBoundingClientRect().width < 20 || dd.width < 60) { out.broken.push('a command has no box'); continue; }
+          out.codes++;
+          const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+          for (let n = walk.nextNode(); n; n = walk.nextNode()) for (let k = 0; k < n.data.length; k++) chars.push([n, k]);
+          const text = chars.map(([n, k]) => n.data[k]).join('');
+          for (const t of text.matchAll(/\S*-\S*/g)) {
+            out.tokens++;
+            const tops = new Set();
+            let right = 0;
+            for (let i = t.index; i < t.index + t[0].length; i++) { const r = box(chars[i][0], chars[i][1]); tops.add(Math.round(r.top)); right = Math.max(right, r.right); }
+            if (tops.size > 1) out.broken.push(`${t[0]} on ${tops.size} lines`);
+            if (right > dd.right + 1) out.over.push(`${t[0]} past the help's text column by ${Math.round(right - dd.right)} px`);
+          }
+          // the full stop after the command stays on its last line
+          const after = c.nextSibling, last = chars[chars.length - 1];
+          if (after && after.nodeType === 3 && after.data[0] === '.' && Math.abs(box(after, 0).top - box(last[0], last[1]).top) > 2) out.broken.push(`the full stop after "${text.slice(0, 8)}…" on a line of its own`);
+        }
+        return out;
+      });
+      if (m.codes !== 2 || m.tokens !== 5 || m.broken.length || m.over.length) vb.push(`${w} px: ${m.codes} commands, ${m.tokens} tokens; ${m.broken.concat(m.over).join(', ') || 'none broken'}`);
+      vn.push(`${w} px: ${m.tokens} tokens whole`);
+    }
+  } catch (e) { vb.push('threw: ' + String(e && e.message ? e.message : e).split('\n')[0]); } finally {
+    if (vp._log.errors.length) vb.push('errors' + errNote(vp));
+    await vp.close();
+  }
+  check('[p12-present] K20: the offline help\'s verify commands break only at their spaces (Get-FileHash, -Algorithm, -hashfile and zed-atlas-offline.html each on one line, inside the help\'s text column, the full stop after a command on its line) at 1,440, 1,024, 390 and 320 px',
+    vb.length === 0, vb.slice(0, 4).join('; ') || vn.join('; '));
   // K20: the offline help's own section has a visible heading, styled as "About the data"'s
   let hb = '', hn = '';
   const hp = await p12Open(ctx, 'p12-offline-help', pathToFileURL(f.offline).href, { view: VIEW.desktop });
@@ -10369,6 +10621,28 @@ async function p12GuideContrast(ctx) {
     bad.length === 0 && notes.length === 4, bad.slice(0, 4).join('; ') || notes.join('; '));
 }
 
+// Diff hygiene (plan §4.7; G3 review round 2): every custom property that src/app.js sets on an element (setPad(el, '--x', …)
+// or style.setProperty('--x', …)) is read by a rule of src/styles.css (var(--x)), so no measured value is left set and unused
+// (the setup drawer's --start-foot was, after E21's cover stopped reading it). The protected ranges (± 10 lines) are skipped,
+// located by tools/protected.mjs; only the properties' names are printed.
+async function p12CssVars() {
+  let bad = '', note = '';
+  try {
+    const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8'), css = await readFile(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+    const { ranges } = locateProtected({ src: app });
+    const set = new Set();
+    app.split('\n').forEach((ln, k) => {
+      if (ranges.some((r) => k + 1 >= r.start - 10 && k + 1 <= r.end + 10)) return;
+      for (const m of ln.matchAll(/(?:\bsetPad\([^,()]+,\s*|\.setProperty\()'(--[\w-]+)'/g)) set.add(m[1]);
+    });
+    const unread = [...set].filter((v) => !new RegExp(`var\\(\\s*${v.replace(/-/g, '\\-')}\\b`).test(css)).sort();
+    note = `${set.size} set by app.js, each read by a rule: ${[...set].sort().join(', ')}`;
+    if (set.size < 3 || unread.length) bad = `set by app.js and read by no rule of src/styles.css: ${unread.join(', ') || 'none'} (${set.size} found)`;
+  } catch (e) { bad = 'threw: ' + String(e && e.message ? e.message : e).split('\n')[0]; }
+  check('[p12-present] diff hygiene: every custom property src/app.js sets (setPad, style.setProperty) is read by a rule of src/styles.css, so no measured value is left set and unused',
+    !bad, bad || note);
+}
+
 // U12-1's E5 key mapping (G3 review, finding 11): with the fixture's allow-list, a Table cell under its moved key with its old
 // text is no difference, a Measures cell and a phone's newly shown column are allowed additions, and a cell whose text
 // changed or that was lost is a difference (before, one allow entry covered every key of the Table).
@@ -10411,6 +10685,7 @@ async function p12Main(browser) {
   await each('[p12-axe] U12-4 axe over the matrix', p12AxeMatrix);
   await each('[p12-axe] U12-4 #z-damaged and a saved report', p12AxeExtras);
   await each('[p12-keys] U12-5 the keyboard', p12Keyboard);
+  await each('[p12-keys] U12-5 focus going backwards', p12FocusBack);
   await each('[p12-table] U12-6 the Table', p12TableChecks);
   await each('[p12-forced] U12-7 forced colours', p12ForcedColours);
   await each('[p12-spacing] U12-8 text spacing and zoom', p12SpacingZoom);
@@ -10420,6 +10695,7 @@ async function p12Main(browser) {
   await each('[p12-names] E22 the Regions rows\' names', p12RegionNames);
   await each('[p12-status] E10 the fields\' status lines', p12FieldLines);
   await each('[p12-present] the review\'s presentation checks', p12Presentation);
+  await attempt('[p12-present] diff hygiene', p12CssVars);
   await each('[p12-contrast] E27 the guide\'s contrast under gradients', p12GuideContrast);
   await attempt('[p12-identity] U12-1\'s allow-list (E5)', p12IdentityAllow);
   // review G2 round 1 (builder O): K4's screenshot guard

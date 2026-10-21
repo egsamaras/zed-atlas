@@ -411,6 +411,15 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
   overflow-wrap: break-word;
 }
 @media (max-width: 999px) { .standfirst { display: none; } }
+/* (G3 review round 2: at the page's own spacing the zombie mode's standfirst keeps to one line, as package 11's did: where
+   the brand row cannot hold it on one line beside a stamp, it is dropped, as under 1,000 px, so switching fog of war, or an
+   exercise's week, never changes the row's height and moves the page below it. The widths are measured, with room to
+   spare: beside the fog's stamp under 1,240 px (one line from 1,220 px in the demo), beside the demo's under 1,080 px (from
+   1,065 px), beside an exercise's (fog's stamp with the week) under 1,300 px (from 1,290 px at week 12). Where it shows, it
+   still wraps under the text-spacing overrides. Pathogen mode's brand row wraps its parts as package 11's did.) */
+@media (max-width: 1079px) { body.is-demo:not(.is-pathogen) .standfirst { display: none; } }
+@media (max-width: 1239px) { body:not(.is-pathogen) .brand:has(> #fog-stamp:not([hidden])) > .standfirst { display: none; } }
+@media (max-width: 1299px) { body.is-exercise:not(.is-pathogen) .standfirst { display: none; } }
 .mast-tools {
   grid-area: tools;
   display: flex; align-items: center; justify-content: flex-end; gap: 6px;
@@ -1617,7 +1626,8 @@ svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: current
   position: sticky; bottom: 0; z-index: 2;
   min-height: 46px; margin-top: 4px;
   font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase;
-  /* Cover the drawer's bottom padding so nothing scrolls visibly beneath it. */
+  /* Cover the drawer's bottom padding so nothing scrolls visibly beneath it. (Package 12, E21: section 22c drops this third
+     shadow; the drawer's cover, .drawer-cover, takes that strip and the pointer there.) */
   box-shadow:
     0 -10px 16px -6px var(--surface),
     0 0 0 4px var(--surface),
@@ -2064,10 +2074,11 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   #country-table thead th:nth-child(n+3) button { justify-content: flex-end; }
   #country-table thead th.measures button, #country-table thead th.measures { justify-content: flex-start; padding-inline: 8px; }
   #country-table td, #country-table tbody th { padding: 12px 8px; }
-  #country-table tbody th { min-width: 8.5em; white-space: normal; overflow-wrap: anywhere; }
+  #country-table tbody th { min-width: min(8.5em, var(--th-fit, 8.5em)); white-space: normal; overflow-wrap: anywhere; }
   /* (G3 review: pathogen mode's third column, "Acquired here %", is wider than zombie mode's, so its row header is narrower
-     and the first three columns fill the first view, as before E5) */
-  body.is-pathogen #country-table tbody th { min-width: 7.25em; }
+     and the first three columns fill the first view, as before E5. Round 2: where the view leaves less beside the next two
+     columns, below about 390 px, app.js narrows them to what it leaves (--th-fit), in both modes.) */
+  body.is-pathogen #country-table tbody th { min-width: min(7.25em, var(--th-fit, 7.25em)); }
 
   /* Transport: in the page flow (nothing on the first screen hides under it); once it has
      scrolled up out of view, app.js docks it to the bottom edge (body.transport-docked). */
@@ -2313,14 +2324,34 @@ body.is-pathogen .search { min-width: 190px; }
 /* (G3 review: the search's line starts under its field, not at the row's start: app.js measures the field's start in the
    row, --search-x, while the line has words) */
 #map-tools > #search-status { flex: 0 0 calc(100% - var(--search-x, 0px)); order: 5; margin-inline-start: var(--search-x, 0px); }
-input[aria-invalid="true"] { border-color: var(--zombie-text); box-shadow: inset 0 0 0 1px var(--zombie-text); }
+/* (G3 review round 2: a field's format, stated before anything is typed (the seed's), is its description in the drawer's
+   help look, as the sliders' and the fog's lines are; the status line under it has words only for a message) */
+.field-help { margin: -8px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+.field-help + .field-status:not(:empty) { margin-block-start: -6px; }
+/* (G3 review round 2, WCAG 1.4.1: a field in error is marked by its shape as well as its colour, a 2 px border with a 6 px
+   bar at its start, the status lines' mark, which forced colours keep (they drop a box-shadow); its padding gives the width
+   back, so the text does not move. Hovered or focused, it keeps the mark.) */
+input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid="true"]:focus-visible {
+  border-color: var(--zombie-text); border-width: 2px; border-inline-start-width: 6px; padding-inline: 4px 8px;
+}
 /* E8 (WCAG 2.4.11): app.js measures the docked transport (--transport-h) and the sticky heads and feet of the drawer, the
-   phone sheets and the guide, and pads their scrollers by them, so a control that takes focus is scrolled clear of them. */
+   phone sheets, the guide and the Table, and pads their scrollers by them, so a control that takes focus is scrolled clear
+   of them. */
 @media (max-width: 699px) {
   :root:has(body.transport-docked) { scroll-padding-block-end: calc(var(--transport-h, 64px) + 16px); }
   body.transport-docked { padding-bottom: calc(var(--transport-h, 64px) + env(safe-area-inset-bottom, 0px)); }
   #map-tools > #search-status { grid-column: 1 / -1; order: 0; }
 }
+/* (E5, G3 review round 2: under 380 px the Table's cells and sort buttons keep 6 px at each side, not 8, so at 360 px pathogen
+   mode's first three columns fit whole beside its longest single-word names, with app.js's fitted row headers) */
+@media (max-width: 379px) {
+  #country-table td, #country-table tbody th { padding-inline: 6px; }
+  #country-table thead th button { padding-inline: 6px; }
+}
+/* (K20, G3 review round 2: the offline help's verify commands break only at their spaces, each cmdlet, option and file name
+   kept whole by .nw spans; under 360 px they are set a little smaller, so the file name and the full stop after it fit the
+   help's text column at 320 px) */
+@media (max-width: 359px) { #help-offline code { font-size: 11px; } }
 /* (E8: the guide pads its scroller by its sticky head, measured, so its sections' own scroll margins give way, or a jump from
    the index would land twice as far down) */
 .guide .g-sec { scroll-margin-top: 0; }
