@@ -1,6 +1,7 @@
 // Readiness tests (package 12, docs/package-12-plan.md §3.5, §3.7, §4.6, §4.7 and §8; builder O): N-1 the protected ranges,
 // N-2 the storage lint, N-3 the page's end marker and its boot guard; review G2 round 1 added N-0, the syntax pre-check and
-// its guard, and N-4, K4's screenshot guard; review G2 round 2 added N-5, that the pre-check runs first. src/app.js is
+// its guard, and N-4, K4's screenshot guard; review G2 round 2 added N-5, that the pre-check runs first; review G2 round 3
+// added N-6 and N-7, the shared output filter (tools/protected.mjs --filter) on placeholder sources. src/app.js is
 // read in memory only: nothing is printed but pass or fail, range and declaration names and line numbers (the protected
 // ranges are hashed by tools/protected.mjs and skipped by the lint, never printed). src/app.js is compiled and run only
 // through tools/protected.mjs's guard (compileGuarded, runGuarded): a SyntaxError's stack, and a runtime error's under
@@ -9,10 +10,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkProtected, locateProtected, scanBrackets, OUTSIDE, FIXTURE, compileGuarded, runGuarded, guardNote, checkSyntax, syntaxNote, trimmedApp } from '../tools/protected.mjs';
+import { checkProtected, locateProtected, filterOutput, scanBrackets, OUTSIDE, FIXTURE, compileGuarded, runGuarded, guardNote, checkSyntax, syntaxNote, trimmedApp } from '../tools/protected.mjs';
 import { k4Selectors } from '../tools/en-identity.mjs';
 import { NOTICES } from '../build.mjs';
 
@@ -269,4 +271,194 @@ test('N-5. the pre-check runs first: npm test starts with node tools/protected.m
   const block = bt.slice(b, e);
   assert.ok(block.includes('compileGuarded(body, `offline inline script ${k}`)') && block.includes('guardNote(c.error, `offline inline script ${k}`)'), 'B12-1 compiles each inline script through compileGuarded and reports guardNote');
   assert.ok(!/doesNotThrow|vm\./.test(block), 'B12-1 compiles nothing unguarded');
+});
+
+// ------------------------------------------------------------------ N-6, N-7
+// (review G2 round 3) tools/protected.mjs's shared filter (plan §4.7 (c)), on placeholder sources: a page holding the
+// declarations the locator looks for around placeholder lines (PH_*), in a temporary folder that is also a git repository
+// with two commits (R1, then R2, which adds 18 lines above the ranges, drops pgExtra and one filler line), its working tree
+// at R2. No test here holds a line of the real src/app.js; the CLI checks on this repository feed placeholders only.
+function synthApp({ pad = 0, extra = false, cut = -1 } = {}) {
+  const L = ['(function () {'];
+  const fill = (k, tag) => { for (let i = 0; i < k; i++) if (!(tag === 'end' && [].concat(cut).includes(i))) L.push(`  var ${tag}${i} = ${i};`); };
+  fill(pad, 'pad'); fill(20, 'top');
+  L.push('  const GUIDE_SECTIONS_ALL = [', "    'g-a',", '  ];');
+  fill(3, 'gs');
+  L.push("  const gSec = (id, t, b) => '<section id=\"' + id + '\">' + t + b + '</section>';");
+  fill(3, 'gt');
+  L.push('  const gTable = (rows) => {', "    return rows.join('');", '  };');
+  L.push('  function guideRealism() {');
+  for (let i = 0; i < 30; i++) L.push(`    var real${i} = 'PH_REAL_${i}';`);
+  L.push("    return 'x';", '  }');
+  L.push('  function guideRegions() {', '    return 1;', '  }');
+  fill(30, 'mida');
+  L.push('  function guideHTML() {', "    return gSec('g-real', 'PH_HTML_REAL', guideRealism()) + gSec('g-unreal', 'u', 'v');", '  }');
+  fill(30, 'midb');
+  L.push('  function guideHTMLPg() {', `    return gSec('g-real', 'PH_PG_REAL', pgBody()${extra ? ' + pgExtra()' : ''});`, '  }');
+  fill(30, 'midc');
+  L.push('  function pgBody() {', "    return 'PH_PG_BODY';", '  }');
+  fill(30, 'midd');
+  if (extra) L.push('  function pgExtra() {', "    return 'PH_PG_EXTRA';", '  }');
+  fill(30, 'end');
+  L.push('})();');
+  return L.join('\n') + '\n';
+}
+const SYNTH_INDEX = ['<!doctype html>', '<p id="a">PH_INDEX_A</p>', '<p class="about-note">PH_INDEX_NOTE held</p>', '<p id="b">PH_INDEX_B</p>', ''].join('\n');
+// git with no user or system configuration, for the temporary repository only
+const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const tgit = (dir, ...a) => execFileSync('git', ['-c', 'user.name=N7', '-c', 'user.email=n7@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: dir, env: GIT_ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+function synthRepo() {
+  const T = mkdtempSync(path.join(os.tmpdir(), 'n6-'));
+  mkdirSync(path.join(T, 'src'));
+  tgit(T, 'init', '-q', '-b', 'main');
+  const r1 = synthApp({ extra: true }), r2 = synthApp({ pad: 18, cut: 20 });
+  writeFileSync(path.join(T, 'src', 'app.js'), r1); writeFileSync(path.join(T, 'src', 'index.html'), SYNTH_INDEX);
+  tgit(T, 'add', '-A'); tgit(T, 'commit', '-q', '-m', 'r1');
+  const R1 = tgit(T, 'rev-parse', 'HEAD').trim();
+  writeFileSync(path.join(T, 'src', 'app.js'), r2);
+  tgit(T, 'add', '-A'); tgit(T, 'commit', '-q', '-m', 'r2');
+  const R2 = tgit(T, 'rev-parse', 'HEAD').trim();
+  const lines = (s) => s.split('\n');
+  const realStart = (s) => locateProtected({ src: s }).ranges.find((r) => r.name === 'guideRealism').start;
+  return { T, R1, R2, r1: lines(r1), live: lines(r2), inR1: realStart(r1) + 5, inL: realStart(r2) + 5, done: () => rmSync(T, { recursive: true, force: true }) };
+}
+const isRefusal = (e) => !!e && e.name === 'FilterRefusal';
+const noPH = (out, what) => assert.ok(!/PH_(?!O)/.test(out), what + ': no protected placeholder came through');
+const GIT_HEAD = 'diff --git a/src/app.js b/src/app.js\nindex 1111111..2222222 100644\n--- a/src/app.js\n+++ b/src/app.js\n';
+const BSD_HEAD = '--- old/src/app.js\t2026-10-21 03:01:45\n+++ src/app.js\t2026-10-21 03:01:45\n';
+
+test('N-6. the shared filter parses what it is given (review G2 round 3, finding 1): BSD diff headers with a tab and timestamp, hunks whose file headers were cut off, git\'s function-context heading, and mixed input, which it refuses whole', async (t) => {
+  const S = synthRepo();
+  try {
+    const { T, live, inL } = S;
+    // the synthetic sanity: the protected line inL lies in the live guideRealism range; line 5 is far from every range
+    assert.ok(/PH_REAL_4/.test(live[inL - 1]) && /^ {2}var pad3 = 3;$/.test(live[4]), 'the placeholder page');
+    await t.test('(1) BSD and GNU diff -U0: the path is read without its tab and timestamp, so a src/app.js hunk in a range is withheld', () => {
+      const d = BSD_HEAD + `@@ -${inL} +${inL} @@\n-PH_OLD_G\n+${live[inL - 1]}`;
+      for (const o of [{}, { live: true }]) {
+        const out = filterOutput(d, { root: T, ...o });
+        noPH(out, JSON.stringify(o)); assert.ok(out.includes('@@ hunk withheld: '), 'withheld');
+      }
+      const k = BSD_HEAD + `@@ -5 +5 @@\n-PH_OLD_K\n+${live[4]}`;
+      assert.equal(filterOutput(k, { root: T, live: true }), BSD_HEAD + `@@ -5 +5 @@\n-PH_OLD_K\n+${live[4]}`, 'a hunk far from every range is printed');
+    });
+    await t.test('(2) hunks with no file header are judged as src/app.js (and by the held-out-name scan)', () => {
+      for (const o of [{}, { live: true }]) {
+        const out = filterOutput(`@@ -${inL} +${inL} @@\n-PH_H1\n+PH_H2`, { root: T, ...o });
+        noPH(out, JSON.stringify(o)); assert.ok(out.includes('@@ hunk withheld: '), 'withheld');
+      }
+      const out = filterOutput(`@@ -5 +5 @@\n-PH_OLD_S held\n+${live[4]}`, { root: T, live: true });
+      assert.equal(out, `@@ -5 +5 @@\n[line withheld: held-out-name scan]\n+${live[4]}`);
+    });
+    await t.test('(3) mixed input is refused whole: grep lines after or before a diff, a commit header, a hunk longer than its header', () => {
+      const diff = GIT_HEAD + `@@ -5 +5 @@\n-PH_OLD_M\n+${live[4]}`;
+      for (const [label, input] of [
+        ['a diff, then a single-file grep line', diff + `\n${inL}:PH_J`],
+        ['a diff, then a multi-file grep line', diff + `\nsrc/app.js:${inL}:PH_K`],
+        ['a multi-file grep line, then a diff', `src/app.js:${inL}:PH_L\n` + diff],
+        ['a commit header and message before a diff', 'commit 0123456789abcdef\nAuthor: N <n@example.invalid>\n\n    PH_MESSAGE\n\n' + diff],
+        ['a hunk with a row its header does not count', diff + '\n+PH_EXTRA_ROW'],
+      ]) for (const o of [{}, { live: true }]) assert.throws(() => filterOutput(input, { root: T, ...o }), isRefusal, label + ' ' + JSON.stringify(o));
+      // a removed row that reads like a header stays a row of its hunk (the rows are counted)
+      const dash = GIT_HEAD + `@@ -5,2 +5 @@\n--- PH_OLD_DASH\n-PH_OLD_X\n+${live[4]}`;
+      assert.equal(filterOutput(dash, { root: T, live: true }), dash);
+    });
+    await t.test('(4) git\'s function-context heading after the hunk header is never printed', () => {
+      const out = filterOutput(GIT_HEAD + `@@ -5 +5 @@ PH_HEADING\n-PH_OLD_H\n+${live[4]}`, { root: T, live: true });
+      assert.equal(out, GIT_HEAD + `@@ -5 +5 @@\n-PH_OLD_H\n+${live[4]}`);
+    });
+    await t.test('(5) the command line on this repository (placeholders only): mixed input exits 1 with nothing printed; a BSD diff hunk in a live range is withheld; usage errors exit 2', () => {
+      const real = locateProtected({ root: ROOT }).ranges.find((r) => r.name === 'guideRealism');
+      const n = real.start + 20;
+      const cli = (args, input) => spawnSync(process.execPath, [path.join(ROOT, 'tools', 'protected.mjs'), '--filter', ...args], { input, encoding: 'utf8' });
+      const mixed = cli([], GIT_HEAD + `@@ -${n} +${n} @@\n-PH_A\n+PH_B\n${n}:PH_C\n`);
+      assert.equal(mixed.status, 1, 'mixed input: exit 1'); assert.equal(mixed.stdout, '', 'mixed input: nothing printed');
+      assert.ok(!/PH_/.test(mixed.stderr), 'the reason holds no input');
+      const bsd = cli(['--live'], BSD_HEAD + `@@ -${n} +${n} @@\n-PH_A\n+PH_B\n`);
+      assert.equal(bsd.status, 0); assert.ok(!/PH_/.test(bsd.stdout) && bsd.stdout.includes('@@ hunk withheld: '), 'the BSD diff hunk is withheld');
+      for (const args of [['--live', '--rev', 'HEAD'], ['--bogus'], ['--rev']]) assert.equal(cli(args, '').status, 2, 'usage error: ' + args.join(' '));
+    });
+  } finally { S.done(); }
+});
+
+test('N-7. the shared filter judges output from another revision by that revision (review G2 round 3, finding 2): a src/app.js diff is printed only with its new side named (--live or --rev) and checked against it, with the old side\'s ranges located too; git grep\'s <rev>:src/app.js lines, a revision piped through grep -n and an old copy never pass on the live numbering', async (t) => {
+  const S = synthRepo();
+  try {
+    const { T, R1, R2, r1, live, inR1, inL } = S;
+    const r1s = R1.slice(0, 7);
+    // the case review round 3 measured: R1's protected line inR1 lies outside the live ranges ± 10 (live is 18 lines lower)
+    const liveReal = locateProtected({ root: T }).ranges.find((r) => r.name === 'guideRealism');
+    assert.ok(inR1 < liveReal.start - 10 && /PH_REAL_4/.test(r1[inR1 - 1]) && inL === inR1 + 18, 'the placeholder revisions');
+    await t.test('(a) git show -U0 of a revision: withheld unless named; with --rev, judged by that revision, the old side\'s ranges included (pgExtra, deleted in R2)', () => {
+      const show = tgit(T, 'show', '-U0', '--format=', R2, '--', 'src/app.js');
+      assert.ok(/PH_PG_EXTRA/.test(show) && /PH_PG_REAL/.test(show), 'the diff deletes pgExtra and changes the g-real call');
+      const plain = filterOutput(show, { root: T });
+      noPH(plain, 'no side named'); assert.ok(!/^[-+] /m.test(plain) && plain.includes('needs its new side named'), 'every src/app.js hunk withheld');
+      const named = filterOutput(show, { root: T, rev: R2 });
+      noPH(named, '--rev R2');
+      assert.ok(named.includes('+  var pad0 = 0;'), 'the hunk far from every range is printed');
+      assert.ok(named.includes('-  var end20 = 20;'), 'a deletion far from every range is printed: its old side is R2\'s parent');
+      const asLive = filterOutput(show, { root: T, live: true });   // the working tree is R2, but the old side, R1, is neither the index nor HEAD
+      noPH(asLive, '--live'); assert.ok(asLive.includes('+  var pad0 = 0;') && !asLive.includes('-  var end20 = 20;'), 'with --live the deletion-only hunk is withheld');
+      // the same diff by git diff on the working tree, whose old side is HEAD~1: with --live
+      const wt = tgit(T, 'diff', '-U0', R1, '--', 'src/app.js');
+      noPH(filterOutput(wt, { root: T, live: true }), 'git diff -U0 R1, --live');
+    });
+    await t.test('(b) a revision\'s hunk numbered by that revision: withheld with no side named, with --live (its rows are not the live lines) and with --rev (in its range)', () => {
+      const d = GIT_HEAD + `@@ -${inR1} +${inR1} @@\n-PH_OLD_R\n+${r1[inR1 - 1]}`;
+      for (const o of [{}, { live: true }, { rev: R1 }]) {
+        const out = filterOutput(d, { root: T, ...o });
+        noPH(out, JSON.stringify(o)); assert.ok(out.includes('@@ hunk withheld: '), 'withheld ' + JSON.stringify(o));
+      }
+      const k = GIT_HEAD + `@@ -5 +5 @@\n-PH_OLD_5\n+${r1[4]}`;
+      assert.equal(filterOutput(k, { root: T, rev: R1 }), k, 'R1\'s far line, with --rev R1');
+      assert.ok(!filterOutput(k, { root: T, live: true }).includes(r1[4]), 'not with --live');
+      assert.throws(() => filterOutput(k, { root: T, rev: 'no-such-rev' }), isRefusal, 'an unknown revision is refused');
+    });
+    await t.test('(c) git grep on a revision (<rev>:src/app.js:NN:, <rev>:src:app.js:NN:): dropped unless --rev names that revision, then judged by its ranges and its lines', () => {
+      const grep = tgit(T, 'grep', '-n', '-e', 'PH_REAL_4', '-e', 'top3', R1, '--', 'src/app.js');
+      const tree = tgit(T, 'grep', '-n', '-e', 'PH_REAL_4', '-e', 'top3', `${R1}:src`);
+      assert.ok(grep.includes(`${R1}:src/app.js:${inR1}:`) && tree.includes(`${R1}:src:app.js:${inR1}:`), 'git grep\'s forms');
+      for (const g of [grep, tree]) {
+        assert.equal(filterOutput(g, { root: T }), '', 'no --rev: every line of the revision dropped');
+        const named = filterOutput(g, { root: T, rev: R1 });
+        noPH(named, '--rev R1'); assert.ok(named.includes(':5:  var top3 = 3;'), 'the far line kept with --rev R1');
+        assert.equal(filterOutput(g, { root: T, rev: R2 }), '', 'another revision: dropped');
+      }
+      const ctx = `${r1s}:src/app.js-${inR1}-${r1[inR1 - 1]}\n${r1s}:src/app.js:5:${r1[4]}`;
+      assert.equal(filterOutput(ctx, { root: T }), '');
+      assert.equal(filterOutput(ctx, { root: T, rev: r1s }), `${r1s}:src/app.js:5:${r1[4]}`, 'a short name of the same commit');
+    });
+    await t.test('(d) a revision piped through grep -n, and an old copy: lines that are not the live file\'s line NN are dropped', () => {
+      const piped = `${inR1}:${r1[inR1 - 1]}\n5:${r1[4]}`;
+      for (const file of ['src/app.js', null]) assert.equal(filterOutput(piped, { root: T, file }), '', 'no --rev, file ' + file);
+      assert.equal(filterOutput(piped, { root: T, file: 'src/app.js', rev: R1 }), `5:${r1[4]}`, 'with --rev R1: judged by R1');
+      const copy = `/elsewhere/old/src/app.js:${inR1}:${r1[inR1 - 1]}\nold/app.js:${inR1}:${r1[inR1 - 1]}`;
+      assert.equal(filterOutput(copy, { root: T }), '', 'an old copy');
+    });
+    await t.test('(e) unchanged for the live tree: far lines kept (also grep -o parts), lines in a range ± 10 dropped, src/index.html by the scan, other files kept, -- kept, unparsed lines dropped', () => {
+      const lines = [`src/app.js:5:${live[4]}`, `5:${live[4]}`, '5:pad3', `src/app.js-6-${live[5]}`, `src/app.js:${inL}:${live[inL - 1]}`, `${inL}:${live[inL - 1]}`,
+        'src/index.html:2:<p id="a">PH_INDEX_A</p>', 'src/index.html:3:<p class="about-note">PH_INDEX_NOTE held</p>', '3:about-note', 'src/styles.css:3:PH_OTHER_FILE', '--', '17', 'Binary file x matches'];
+      const out = filterOutput(lines.join('\n'), { root: T }).split('\n');
+      assert.deepEqual(out, [`src/app.js:5:${live[4]}`, `5:${live[4]}`, '5:pad3', `src/app.js-6-${live[5]}`, 'src/index.html:2:<p id="a">PH_INDEX_A</p>', 'src/styles.css:3:PH_OTHER_FILE', '--']);
+      assert.equal(filterOutput(`${inL}:${live[inL - 1]}\n5:${live[4]}`, { root: T, file: 'src/app.js' }), `5:${live[4]}`, 'single-file, the file named');
+    });
+    await t.test('(f) the command line on this repository with --rev (placeholders only): a HEAD:src/app.js line that is not HEAD\'s is dropped; an unknown revision is refused with nothing printed', () => {
+      const real = locateProtected({ root: ROOT }).ranges.find((r) => r.name === 'guideRealism');
+      const cli = (args, input) => spawnSync(process.execPath, [path.join(ROOT, 'tools', 'protected.mjs'), '--filter', ...args], { input, encoding: 'utf8' });
+      const a = cli(['--rev', 'HEAD'], `HEAD:src/app.js:${real.start + 20}:PH_R\nHEAD:src/app.js:1:PH_S\n`);
+      assert.equal(a.status, 0); assert.equal(a.stdout, '');
+      const b = cli(['--rev', 'no-such-rev-n7'], `src/app.js:1:PH_T\n`);
+      assert.equal(b.status, 1); assert.equal(b.stdout, ''); assert.ok(!/PH_/.test(b.stderr));
+      const c = cli([], `${'0'.repeat(7)}:src/app.js:1:PH_U\n`);
+      assert.equal(c.stdout, '', 'a revision\'s line with no --rev');
+    });
+    await t.test('(g) git diff -U0 of the working tree: a deletion far from every range is printed with --live (its old side is the index), and withheld when the side named is wrong or none is', () => {
+      writeFileSync(path.join(T, 'src', 'app.js'), synthApp({ pad: 18, cut: [20, 25] }));
+      const wt = tgit(T, 'diff', '-U0', '--', 'src/app.js');
+      assert.ok(/^-  var end25 = 25;$/m.test(wt) && !/^\+/m.test(wt.replace(/^\+\+\+ .*$/m, '')), 'a deletion-only diff');
+      assert.ok(filterOutput(wt, { root: T, live: true }).includes('-  var end25 = 25;'), '--live');
+      for (const o of [{}, { rev: R2 }]) assert.ok(!filterOutput(wt, { root: T, ...o }).includes('-  var end25 = 25;'), 'withheld ' + JSON.stringify(o));
+    });
+  } finally { S.done(); }
 });

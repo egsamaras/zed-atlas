@@ -13,14 +13,33 @@
 //                                            test/build.test.mjs runs the syntax pre-check before any of its tests (review
 //                                            G2 round 2).
 //   node tools/protected.mjs --ranges        prints each range's name and line numbers only.
-//   node tools/protected.mjs --filter [file] reads grep or diff output on stdin and prints it without (a) any src/app.js
+//   node tools/protected.mjs --filter [--live | --rev <rev>] [file]
+//                                            reads grep or diff output on stdin and prints it without (a) any src/app.js
 //                                            line within a protected range ± 10 lines, (b) any src/index.html line that
-//                                            the count-only held-out-name scan flags, (c) any line it cannot parse. Grep
-//                                            output may be single-file (`NN:` / `NN-`, which belong to `file` when given,
-//                                            else are judged by both rules) or multi-file (`path:NN:` / `path-NN-`);
-//                                            `git diff -U0` output is filtered by hunk (a hunk overlapping a range ± 10,
-//                                            on either side, is dropped whole). The ranges are re-located from the live
-//                                            files on every call, so the filter never goes stale.
+//                                            the count-only held-out-name scan flags, (c) any line it cannot parse. The
+//                                            ranges are re-located on every call, from the live files or, with --rev,
+//                                            from that revision's (read in memory), so the filter never goes stale.
+//     Grep output: single-file (`NN:` / `NN-`, which belong to `file` when given) or multi-file (`path:NN:` /
+//       `path-NN-`, and git grep's `<rev>:path:NN:`). Every src/app.js or src/index.html line (any path whose last part is
+//       app.js or index.html counts) must be that file's line NN, or part of it (grep -o), in the source judged: the live
+//       file, or --rev's; a line that is not is dropped, so output from another revision or an old copy, numbered
+//       differently, never passes on the live numbering. A single-file line with no `file` is kept only if it is the live
+//       src/app.js's or src/index.html's line NN (or part of it) and passes both rules. git grep's lines of a revision
+//       (`<rev>:src/app.js:NN:`) are dropped unless --rev names that revision.
+//     Diff output (`git diff`, `git show` and `git log -p` with -U0; BSD and GNU `diff -U0`): filtered by hunk. A hunk
+//       overlapping a range ± 10 on either side is withheld whole; git's function-context heading after `@@ … @@` is
+//       never printed. A src/app.js hunk is printed only when the caller names the diff's new side: --live (the working
+//       tree: `git diff -U0 [<rev>] -- src/app.js`, `diff -U0 <copy> src/app.js`) or --rev <rev> (`git show -U0
+//       --format= <rev> -- src/app.js`, `git diff -U0 <revA> <rev> -- src/app.js`). The '+' rows are checked against
+//       that side and the old side is rebuilt from it through the hunks, its ranges located too; a hunk that only deletes
+//       lines is printed only when that old side is one git holds (for --live the index or HEAD, for --rev a parent of
+//       the revision). Headers are parsed with BSD diff's tab and timestamp, and a hunk with no file header is judged as
+//       src/app.js (and by the held-out-name scan). In `git log -p` each commit's diff has its own new side, and a file
+//       section whose '+' rows are not the named side's lines is withheld whole, so history goes one commit at a time:
+//       `git show -U0 --format= <rev> -- src/app.js | node tools/protected.mjs --filter --rev <rev>`.
+//     Mixed input (a diff plus lines that are no diff's: grep lines, a commit's header or message, a hunk shorter or
+//       longer than its header) is refused whole: nothing of it is printed, the reason goes to stderr, the exit is 1.
+//       Withheld counts go to stderr. (Review G2 round 3, both findings.)
 //
 // The ranges (plan §4.7):
 //   guideRealism    from the line after gTable's closing line to the line before `function guideRegions`;
@@ -28,7 +47,7 @@
 //   guideHTMLPg.g-real the `gSec('g-real'` call in guideHTMLPg (package 11's pathogen "what was checked" body) and every
 //                      top-level function of src/app.js that call names, other than the shared helpers listed in
 //                      SHARED (they are the guide's general helpers, not the body).
-// Exports locateProtected() and filterOutput() for test/readiness.test.mjs (N-1, N-2) and tools/en-identity.mjs, and the
+// Exports locateProtected() and filterOutput() for test/readiness.test.mjs (N-1, N-2, N-6, N-7), and the
 // guarded compile and run (compileGuarded, runGuarded, checkSyntax, guardNote, syntaxNote, trimmedApp) for the syntax
 // pre-check, N-3 and test/build.test.mjs.
 //
@@ -39,6 +58,7 @@
 // code) or its stack.
 
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import path from 'node:path';
@@ -232,70 +252,252 @@ export function heldOutFlaggedLines(text) {
   return set;
 }
 
-export function filterOutput(input, { root = ROOT, file = null } = {}) {
-  const { ranges, problems } = locateProtected({ root });
-  if (problems.length || !ranges.length) throw new Error('the protected ranges could not be located: ' + problems.join('; '));
-  const near = (n) => ranges.some((r) => n >= r.start - MARGIN && n <= r.end + MARGIN);
-  const flagged = heldOutFlaggedLines(readFileSync(path.join(root, INDEX), 'utf8'));
+// The filter refuses its whole input (prints none of it) by throwing this; the message names the reason only, never input.
+export class FilterRefusal extends Error {
+  constructor(why) { super(why); this.name = 'FilterRefusal'; }
+}
+
+// `--filter`'s arguments: [--live | --rev <rev>] [file]. A usage error is a FilterRefusal with `usage` set.
+export function parseFilterArgs(argv) {
+  const o = { file: null, live: false, rev: null };
+  const usage = (why) => Object.assign(new FilterRefusal(why), { usage: true });
+  for (let k = 0; k < argv.length; k++) {
+    const a = argv[k];
+    if (a === '--live') o.live = true;
+    else if (a === '--rev') { o.rev = argv[++k]; if (!o.rev) throw usage('--rev needs a revision'); }
+    else if (a.startsWith('--rev=')) { o.rev = a.slice(6); if (!o.rev) throw usage('--rev needs a revision'); }
+    else if (a.startsWith('-')) throw usage('unknown option ' + a);
+    else if (o.file == null) o.file = a;
+    else throw usage('one file at most');
+  }
+  if (o.live && o.rev) throw usage('--live and --rev name different new sides: give one');
+  return o;
+}
+
+const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+// The lines a diff holds outside its hunks (git diff, git show --format=, git log -p --format=, BSD and GNU diff -U0).
+const DIFF_HEAD = /^(?:diff |index |new file mode |deleted file mode |old mode |new mode |similarity index |dissimilarity index |rename from |rename to |copy from |copy to |Binary files |Only in |--- |\+\+\+ )/;
+
+// git, read only and in memory; nothing it prints reaches the output.
+const gitRead = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+function commitOf(root, rev) {
+  if (typeof rev !== 'string' || !/^[^-\s]\S*$/.test(rev)) return null;
+  try { return gitRead(root, ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`]).trim() || null; } catch { return null; }
+}
+function fileAt(root, spec) {
+  try { return gitRead(root, ['show', spec]); } catch { return null; }
+}
+// a text's lines, without the empty piece after its final line break
+function textLines(text) {
+  const a = String(text).split('\n');
+  if (a.length && a[a.length - 1] === '') a.pop();
+  return a;
+}
+const sameLines = (a, b) => a.length === b.length && a.every((l, k) => l === b[k]);
+// Is `text` line n of `lines`, or part of it (grep -o)?
+const lineHas = (lines, n, text) => !!lines && n >= 1 && n <= lines.length && lines[n - 1].includes(text);
+
+// The source the filter judges against: the live files, or a revision's (`commit`). The ranges are located on every call.
+function sourceOf(root, commit) {
+  const appText = commit ? fileAt(root, `${commit}:${APP}`) : readFileSync(path.join(root, APP), 'utf8');
+  const indexText = commit ? fileAt(root, `${commit}:${INDEX}`) : readFileSync(path.join(root, INDEX), 'utf8');
+  const label = commit ? `${commit.slice(0, 7)}:${APP}` : `the live ${APP}`;
+  if (appText == null) throw new FilterRefusal(`${label} could not be read`);
+  const { ranges, problems } = locateProtected({ src: appText });
+  if (problems.length || !ranges.length) throw new Error(`the protected ranges could not be located${commit ? ' in ' + label : ''}: ` + problems.join('; '));
+  return { commit, label, ranges, app: textLines(appText), index: indexText == null ? null : textLines(indexText),
+    flagged: indexText == null ? new Set() : heldOutFlaggedLines(indexText) };
+}
+
+// A diff's old side, rebuilt from its new side through its hunks (in order; '+' and ' ' rows are the new side's lines c..,
+// '-' and ' ' rows the old side's a..). Null when a hunk is cut short, out of order, or its new-side rows are not the
+// source's lines at those numbers: the diff is then not of that source.
+function oldSide(newLines, hunks) {
+  const old = [];
+  let pos = 0;
+  for (const h of hunks) {
+    if (h.cut) return null;
+    const plus = h.rows.filter((r) => r[0] === '+' || r[0] === ' ').map((r) => r.slice(1));
+    const minus = h.rows.filter((r) => r[0] === '-' || r[0] === ' ').map((r) => r.slice(1));
+    if (plus.length !== h.d || minus.length !== h.b) return null;
+    const at = h.d > 0 ? h.c - 1 : h.c;   // the 0-based index of the hunk's first new line, or where its old lines go
+    if (at < pos || at + h.d > newLines.length) return null;
+    while (pos < at) old.push(newLines[pos++]);
+    for (let k = 0; k < h.d; k++) if (newLines[at + k] !== plus[k]) return null;
+    if (old.length !== (h.b > 0 ? h.a - 1 : h.a)) return null;
+    old.push(...minus);
+    pos = at + h.d;
+  }
+  while (pos < newLines.length) old.push(newLines[pos++]);
+  return old;
+}
+
+// Splits diff output into files and hunks, counting each hunk's rows against its header. Throws a FilterRefusal for any
+// line that is no diff's (mixed input) and for a hunk that holds a row its header does not count.
+function parseDiff(rows) {
+  const files = [];
+  let cur = null, hunk = null;
+  const open = () => { cur = { head: [], hunks: [], paths: [], minus: false }; files.push(cur); };
+  const headPath = (s) => { let p = s.replace(/\t.*$/, ''); if (/^".*"$/.test(p)) p = p.slice(1, -1); return p; };
+  for (const l of rows) {
+    if (hunk && (hunk.oldLeft > 0 || hunk.newLeft > 0)) {
+      const c = l[0];
+      if (c === '\\') { hunk.rows.push(l); continue; }
+      if (c === ' ' && hunk.oldLeft > 0 && hunk.newLeft > 0) { hunk.oldLeft--; hunk.newLeft--; hunk.rows.push(l); continue; }
+      if (c === '-' && hunk.oldLeft > 0) { hunk.oldLeft--; hunk.rows.push(l); continue; }
+      if (c === '+' && hunk.newLeft > 0) { hunk.newLeft--; hunk.rows.push(l); continue; }
+      throw new FilterRefusal('mixed input: a line inside a diff hunk that its header does not count');
+    }
+    if (hunk && l[0] === '\\') { hunk.rows.push(l); continue; }   // "\ No newline at end of file" after the last row
+    hunk = null;
+    const h = HUNK.exec(l);
+    if (h) {
+      if (!cur) open();
+      const b = h[2] == null ? 1 : +h[2], d = h[4] == null ? 1 : +h[4];
+      hunk = { a: +h[1], b, c: +h[3], d, rows: [], oldLeft: b, newLeft: d, cut: false,
+        header: `@@ -${h[1]}${h[2] == null ? '' : ',' + h[2]} +${h[3]}${h[4] == null ? '' : ',' + h[4]} @@` };
+      cur.hunks.push(hunk);
+      continue;
+    }
+    if (l === '') continue;   // a blank line between files
+    if (!DIFF_HEAD.test(l)) throw new FilterRefusal('mixed input: a line outside every diff hunk that is no diff header');
+    if (/^diff /.test(l) || !cur || cur.hunks.length || (/^--- /.test(l) && cur.minus)) open();
+    cur.head.push(l);
+    if (/^--- /.test(l)) { cur.minus = true; cur.paths.push(headPath(l.slice(4))); }
+    else if (/^\+\+\+ /.test(l)) cur.paths.push(headPath(l.slice(4)));
+    else if (/^(?:rename|copy) (?:from|to) /.test(l)) cur.paths.push(l.replace(/^(?:rename|copy) (?:from|to) /, ''));
+    else if (/^diff /.test(l)) cur.paths.push(...l.slice(5).split(' ').filter((t) => t && !t.startsWith('-')).map((t) => t.replace(/^"|"$/g, '')));
+  }
+  if (hunk && (hunk.oldLeft > 0 || hunk.newLeft > 0)) hunk.cut = true;   // the input ends inside a hunk
+  for (const f of files) f.paths = f.paths.filter((p) => p && p !== '/dev/null');
+  return files;
+}
+
+export function filterOutput(input, { root = ROOT, file = null, live = false, rev = null, stats = null } = {}) {
+  if (live && rev) throw new FilterRefusal('--live and --rev name different new sides: give one');
+  const st = stats || {};
+  st.withheld = 0; st.reasons = {};
+  const drop = (why) => { st.withheld++; st.reasons[why] = (st.reasons[why] || 0) + 1; return false; };
+  const commit = rev ? commitOf(root, rev) : null;
+  if (rev && !commit) throw new FilterRefusal(`--rev ${String(rev).slice(0, 60)}: not a commit of this repository`);
   const norm = (p) => path.normalize(String(p).replace(/^[ab]\//, '').replace(/^\.\//, ''));
   const isApp = (p) => norm(p) === APP || norm(p).endsWith('/' + APP) || path.resolve(root, norm(p)) === path.join(root, APP);
   const isIndex = (p) => norm(p) === INDEX || norm(p).endsWith('/' + INDEX) || path.resolve(root, norm(p)) === path.join(root, INDEX);
-  const keepLine = (p, n, text) => {
-    if (p == null) {                       // a single-file grep: the file given, else both rules
-      if (file) return keepLine(file, n, text);
-      return !near(n) && !flagged.has(n) && !HELD_OUT_SCAN.test(text);
-    }
-    if (isApp(p)) return !near(n);
-    if (isIndex(p)) return !flagged.has(n) && !HELD_OUT_SCAN.test(text);
-    return true;
-  };
+  const last = (p) => norm(p).split('/').pop();
+  // any file whose last part is app.js or index.html is judged as src/app.js or src/index.html (an old copy, a scratch tree)
+  const kindOf = (p) => (isApp(p) || last(p) === 'app.js' ? 'app' : isIndex(p) || last(p) === 'index.html' ? 'index' : null);
+  const near = (src, n) => src.ranges.some((r) => n >= r.start - MARGIN && n <= r.end + MARGIN);
+  const hits = (ranges, [x, y]) => ranges.some((r) => !(y < r.start - MARGIN || x > r.end + MARGIN));
   const rows = input.split('\n');
   if (rows.length && rows[rows.length - 1] === '') rows.pop();
   const out = [];
-  if (rows.some((l) => /^diff --git /.test(l) || /^@@ -\d+(,\d+)? \+\d+(,\d+)? @@/.test(l))) {
-    // diff mode: per file, per hunk; the new side is the live tree, the old side is mapped back through the hunks
-    let cur = null, hunk = null;
-    const files = [];
-    for (const l of rows) {
-      if (/^diff --git /.test(l)) { cur = { head: [l], hunks: [], path: null }; files.push(cur); hunk = null; continue; }
-      if (!cur) { cur = { head: [], hunks: [], path: null }; files.push(cur); }
-      const h = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(l);
-      if (h) { hunk = { a: +h[1], b: h[2] == null ? 1 : +h[2], c: +h[3], d: h[4] == null ? 1 : +h[4], rows: [l] }; cur.hunks.push(hunk); continue; }
-      if (hunk) { hunk.rows.push(l); continue; }
-      cur.head.push(l);
-      const m = /^\+\+\+ (?:b\/)?(.+)$/.exec(l) || /^--- (?:a\/)?(.+)$/.exec(l);
-      if (m && m[1] !== '/dev/null') cur.path = m[1];
-    }
+
+  if (rows.some((l) => /^diff /.test(l) || HUNK.test(l))) {
+    // ---- diff mode
+    const files = parseDiff(rows);
+    let base;   // the named new side, read once when a src/app.js diff needs it
+    const baseOf = () => (base === undefined ? (base = live || commit ? sourceOf(root, commit) : null) : base);
+    // the old sides git holds for that new side: for --live the index and HEAD; for --rev the revision's parents
+    let known;
+    const knownOld = () => {
+      if (known) return known;
+      const specs = [];
+      if (commit) {
+        let parents = [];
+        try { parents = gitRead(root, ['rev-list', '--parents', '-n', '1', commit]).trim().split(/\s+/).slice(1); } catch { parents = []; }
+        for (const p of parents) specs.push(`${p}:${APP}`);
+      } else specs.push(`:${APP}`, `HEAD:${APP}`);
+      known = specs.map((s) => fileAt(root, s)).filter((t) => t != null).map(textLines);
+      return known;
+    };
     for (const f of files) {
       out.push(...f.head);
-      const app = f.path && isApp(f.path), index = f.path && isIndex(f.path);
+      const kinds = new Set(f.paths.map(kindOf).filter(Boolean));
+      const unknown = f.hunks.length > 0 && f.paths.length === 0;   // hunks whose file headers were cut off
+      const app = unknown || kinds.has('app');
+      const scan = unknown || kinds.has('index');
+      let whole = null, oldRanges = null, oldLines = null;
+      if (app && f.hunks.length) {
+        const src = baseOf();
+        if (!src) whole = 'a src/app.js diff needs its new side named (--live or --rev <rev>)';
+        else {
+          oldLines = oldSide(src.app, f.hunks);
+          if (!oldLines) whole = `its new side is not ${src.label}`;
+          else {
+            try {
+              const o = locateProtected({ src: oldLines.join('\n') + '\n' });
+              if (!o.problems.length && o.ranges.length) oldRanges = o.ranges;
+            } catch { oldRanges = null; }
+            if (!oldRanges) whole = 'the protected ranges of its old side could not be located';
+          }
+        }
+      }
       let shift = 0;   // new line - old line, from the hunks before this one
       for (const h of f.hunks) {
-        let keep = true;
+        let why = null;
         if (app) {
-          const newSpan = h.d > 0 ? [h.c, h.c + h.d - 1] : [h.c, h.c];
-          const oldSpan = h.b > 0 ? [h.a + shift, h.a + h.b - 1 + shift] : [h.a + shift, h.a + shift];
-          const hits = ([x, y]) => ranges.some((r) => !(y < r.start - MARGIN || x > r.end + MARGIN));
-          if (hits(newSpan) || hits(oldSpan)) keep = false;
+          if (whole) why = whole;
+          else {
+            const src = baseOf();
+            const newSpan = h.d > 0 ? [h.c, h.c + h.d - 1] : [h.c, h.c + 1];
+            const oldSpan = h.b > 0 ? [h.a, h.a + h.b - 1] : [h.a, h.a + 1];
+            if (hits(src.ranges, newSpan) || hits(oldRanges, oldSpan) || hits(src.ranges, [oldSpan[0] + shift, oldSpan[1] + shift])) why = `within ${MARGIN} lines of a protected range`;
+            else if (h.d === 0 && !knownOld().some((k) => sameLines(k, oldLines))) why = 'it only deletes lines, and its old side is not one git holds for the side named';
+          }
         }
         shift += h.d - h.b;
-        if (!keep) { out.push(`@@ hunk withheld: within ${MARGIN} lines of a protected range @@`); continue; }
+        if (why) { drop(why); out.push(`@@ hunk withheld: ${why} @@`); continue; }
+        out.push(h.header);   // without git's function-context heading
         for (const l of h.rows) {
-          if (index && HELD_OUT_SCAN.test(l)) { out.push('[line withheld: held-out-name scan]'); continue; }
-          if (f.path == null && HELD_OUT_SCAN.test(l)) { out.push('[line withheld: held-out-name scan]'); continue; }
+          if (scan && HELD_OUT_SCAN.test(l)) { drop('the held-out-name scan'); out.push('[line withheld: held-out-name scan]'); continue; }
           out.push(l);
         }
       }
     }
     return out.join('\n');
   }
+
+  // ---- grep mode
+  const src = sourceOf(root, commit);
+  const revs = new Map();
+  const sameRev = (r) => { if (!revs.has(r)) revs.set(r, commitOf(root, r)); return !!commit && revs.get(r) === commit; };
+  // a path, and the revision git grep names before it (`<rev>:path`; a tree's path may hold more colons: `HEAD:src:app.js`)
+  const classify = (p) => {
+    const at = String(p).indexOf(':');
+    if (at > 0) {
+      const k = kindOf(p.slice(at + 1).replace(/:/g, '/'));
+      if (k) return { kind: k, rev: p.slice(0, at) };
+    }
+    return { kind: kindOf(p), rev: null };
+  };
+  const judge = ({ kind, rev: r }, n, text) => {
+    if (!kind) return true;   // another file
+    if (r != null && !sameRev(r)) return drop(commit ? 'a line of another revision than --rev' : 'a line of a revision (name it with --rev)');
+    if (kind === 'app') {
+      if (!lineHas(src.app, n, text)) return drop(`not that line of ${src.label}`);
+      return near(src, n) ? drop(`within ${MARGIN} lines of a protected range`) : true;
+    }
+    if (!lineHas(src.index, n, text)) return drop(`not that line of ${commit ? commit.slice(0, 7) + ':' : 'the live '}${INDEX}`);
+    return src.flagged.has(n) || HELD_OUT_SCAN.test(text) ? drop('the held-out-name scan') : true;
+  };
+  const fileKind = file != null ? classify(file) : null;
   for (const l of rows) {
     if (l === '--') { out.push(l); continue; }
     let m = /^(\d+)([:-])(.*)$/.exec(l);
-    if (m) { if (keepLine(null, +m[1], m[3])) out.push(l); continue; }
+    if (m) {
+      const n = +m[1], text = m[3];
+      let keep;
+      if (fileKind) keep = judge(fileKind, n, text);
+      else if (!lineHas(src.app, n, text) && !lineHas(src.index, n, text)) keep = drop(`a single-file line that is not that line of ${commit ? 'the revision\'s' : 'the live'} ${APP} or ${INDEX} (name the file)`);
+      else if (near(src, n)) keep = drop(`within ${MARGIN} lines of a protected range`);
+      else keep = src.flagged.has(n) || HELD_OUT_SCAN.test(text) ? drop('the held-out-name scan') : true;
+      if (keep) out.push(l);
+      continue;
+    }
     m = /^(.+?)([:-])(\d+)\2(.*)$/.exec(l);
-    if (m) { if (keepLine(m[1], +m[3], m[4])) out.push(l); continue; }
+    if (m) { if (judge(classify(m[1]), +m[3], m[4])) out.push(l); continue; }
     // a line it cannot parse (a `grep -c` count, a binary-file notice, anything else) is dropped
+    drop('a line it cannot parse');
   }
   return out.join('\n');
 }
@@ -385,17 +587,29 @@ if (invokedDirectly) {
       for (const d of outside) console.log(`(outside) ${d.name} ${d.start}-${d.end}`);
       if (problems.length) { console.log('protected: fail: ' + problems.join('; ')); process.exit(1); }
     } else if (args[0] === '--filter') {
+      let o;
+      try { o = parseFilterArgs(args.slice(1)); } catch (e) {
+        console.error(`protected --filter: ${e.message}\nusage: node tools/protected.mjs --filter [--live | --rev <rev>] [file]`);
+        process.exit(2);
+      }
       const chunks = [];
       for await (const c of process.stdin) chunks.push(c);
       const text = Buffer.concat(chunks).toString('utf8');
-      const out = filterOutput(text, { file: args[1] || null });
+      const stats = {};
+      let out;
+      try { out = filterOutput(text, { ...o, stats }); } catch (e) {
+        // a refusal prints none of the input: its reason only, on stderr
+        if (e instanceof FilterRefusal) { console.error('protected --filter: refused, nothing printed: ' + e.message); process.exit(1); }
+        throw e;
+      }
       if (out) process.stdout.write(out + '\n');
+      if (stats.withheld) console.error(`protected --filter: withheld ${stats.withheld}: ` + Object.entries(stats.reasons).map(([k, v]) => `${v} (${k})`).join('; '));
     } else if (!args.length) {
       const r = checkProtected();
       console.log(r.ok ? `protected: pass (${r.ranges} ranges)` : `protected: fail: ${r.fails.join('; ')}`);
       process.exit(r.ok ? 0 : 1);
     } else {
-      console.error('usage: node tools/protected.mjs [--ranges | --filter [file]]');
+      console.error('usage: node tools/protected.mjs [--ranges | --filter [--live | --rev <rev>] [file]]');
       process.exit(2);
     }
   } catch (e) {
