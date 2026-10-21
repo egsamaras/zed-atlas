@@ -4408,7 +4408,8 @@
       setAttr(row.b, 'aria-pressed', r === selRegion);
       const stamps = [['reached', sim.rFirstDay[r]], ['overrun', sim.rOverDay[r]], ['fell', sim.rFallDay[r]]].filter(([, dd]) => dd >= 0 && dd <= d)
         .map(([w, dd]) => `${w} day ${dd}`);
-      setAttr(row.b, 'aria-label', (pg() ? T('rg.aria', { name: rName(r), phase: RG_PHASE[ph].toLowerCase(), n: fmtCount(z) })
+      // (package 12, E22, WCAG 2.5.3 and 1.3.1: pathogen mode's name keeps the row's visible population after the region's name)
+      setAttr(row.b, 'aria-label', (pg() ? T('rg.aria', { name: `${rName(r)}, ${fmtPop(p0)} people`, phase: RG_PHASE[ph].toLowerCase(), n: fmtCount(z) })
         : `${rName(r)}: ${RG_PHASE[ph].toLowerCase()}, ${fmtPct(f, 0)} of ${fmtPop(p0)} people in the open` + (ph > 0 ? `, ${zTxt}` : '')) +
         (stamps.length ? `; ${stamps.join(', ')}` : '') + (isLast ? '; the last free region' : '') + (isPz ? (pg() ? '; ' + T('tip.origin').toLowerCase() : '; patient zero began here') : ''));
       // A focused row is never hidden under it.
@@ -4442,11 +4443,17 @@
       const r = row.r, ph = none ? 0 : rPhase(r, a), isPz = r === pzRegion();
       n[ph]++;
       setHidden(row.open, true);
-      const chips = [];
+      const chips = [], stamps = [];
       // (pathogen mode, R-T round 4 SHOULD: a region's first day is the true one, dated back once a report covers the region,
       // never a day officials knew of it; an exercise's "by day" stamps keep their word, and zombie mode its own)
+      // (package 12, E22: each chip's words and day also go into the row's name, as the truth's stamps do)
       const reached = pg() ? T('rg.reachedFog') : 'Reached';
-      const add = (label, day, cls) => { if (!none && day >= 0 && day <= a) { const early = !!E && day <= E[0]; chips.push(`<span class="chip ${cls}">${early && label === reached ? 'Reached' : label} <span class="chip-day">${early ? esc(xt(E[2], { day: E[3] })) : 'D' + day}</span></span>`); } };
+      const add = (label, day, cls) => {
+        if (none || day < 0 || day > a) return;
+        const early = !!E && day <= E[0], lab = early && label === reached ? 'Reached' : label;
+        chips.push(`<span class="chip ${cls}">${lab} <span class="chip-day">${early ? esc(xt(E[2], { day: E[3] })) : 'D' + day}</span></span>`);
+        stamps.push(`${lab.toLowerCase()} ${early ? xt(E[1], { day: E[3] }) : 'day ' + day}`);
+      };
       add(reached, sim.rFirstDay[r], 'chip--rg-1');
       add('Overrun', sim.rOverDay[r], 'chip--rg-2');
       add('Fell', sim.rFallDay[r], 'chip--rg-3');
@@ -4461,7 +4468,9 @@
       row.li.classList.toggle('is-sel', r === selRegion);
       setAttr(row.b, 'aria-pressed', r === selRegion);
       const pzT = isPz ? (pg() ? '; ' + T('tip.origin').toLowerCase() : '; patient zero began here') : '';
-      setAttr(row.b, 'aria-label', none ? `${rName(r)}: no reports` + pzT : `${rName(r)}: ${RG_PHASE[ph].toLowerCase()} as of day ${a}` + pzT);
+      // (package 12, E22: the name keeps the row's visible population, in both modes)
+      const who = `${rName(r)}, ${fmtPop(world.rPop0[r])} people`;
+      setAttr(row.b, 'aria-label', none ? `${who}: no reports` + pzT : `${who}: ${RG_PHASE[ph].toLowerCase()} as of day ${a}` + (stamps.length ? `; ${stamps.join(', ')}` : '') + pzT);
       setHidden(row.li, k >= cap && row.b !== document.activeElement && r !== selRegion);
     });
     const more = $('cp-regions-more'), total = cpr.rows.length;
@@ -5283,13 +5292,15 @@
     ms.addEventListener('change', () => { setup.month = +ms.value || 3; updateCode(); });
 
     const si = $('seed-input');
-    // (package 12, E10: while the seed is not valid, its status line says what a seed is; leaving the field says that the
-    // previous seed was kept)
+    // (package 12, E10: the seed's status line states what a seed is before anything is typed, the field's visible
+    // description (WCAG 3.3.2); while the value is not valid the same words turn to the error style and are said once;
+    // leaving the field says that the previous seed was kept)
+    $('seed-status').textContent = SEED_RULE;
     si.addEventListener('input', () => {
       const s = parseSeed(si.value);
       if (s == null) { si.setAttribute('aria-invalid', 'true'); fieldStatus($('seed-status'), SEED_RULE, true); return; }
       si.removeAttribute('aria-invalid');
-      fieldStatus($('seed-status'), '');
+      fieldStatus($('seed-status'), SEED_RULE);
       setup.seed = s;
       updateCode();
     });
@@ -5299,7 +5310,7 @@
       si.removeAttribute('aria-invalid');
       if (bad) fieldStatus($('seed-status'), `${SEED_RULE} The previous seed, ${seedStr(setup.seed)}, was kept.`);
     });
-    $('seed-reroll').addEventListener('click', () => { setup.seed = randSeed(); si.value = seedStr(setup.seed); si.removeAttribute('aria-invalid'); fieldStatus($('seed-status'), ''); updateCode(); });
+    $('seed-reroll').addEventListener('click', () => { setup.seed = randSeed(); si.value = seedStr(setup.seed); si.removeAttribute('aria-invalid'); fieldStatus($('seed-status'), SEED_RULE); updateCode(); });
 
     $('code-copy').addEventListener('click', copyCode);
     $('code-load').addEventListener('click', () => {
@@ -5308,7 +5319,7 @@
       if (!dec) {
         inp.setAttribute('aria-invalid', 'true');
         flashButton($('code-load'), 'Invalid');
-        codeStatus('That scenario code is not valid.', true);
+        codeStatus(CODE_BAD, true, true);
         return;
       }
       loadIntoSetup(dec);
@@ -5530,8 +5541,11 @@
     const inp = $('code-input');
     if (!inp) return;
     const code = encodeCode(setup.pz, setup.seed, setupParams(), setup.region);
-    if (document.activeElement !== inp) inp.value = code;
-    inp.removeAttribute('aria-invalid');
+    // (package 12, E10, G3 review: a field being typed in keeps its words and its state; one that is replaced by the
+    // scenario's code is valid again, and a refusal still showing goes with its error state)
+    if (document.activeElement === inp) return;
+    inp.value = code;
+    if (inp.getAttribute('aria-invalid') === 'true') { inp.removeAttribute('aria-invalid'); codeStatus(''); }
   }
   function toKey(pz) {
     if (pz == null) return null;
@@ -5571,24 +5585,35 @@
     syncSetupForm();
   }
   // (package 12, E10: the outcome is also said in the row's status line, with what to do when the clipboard is refused)
+  // (G3 review: Copy on a field that holds a refused code says its outcome and keeps the refusal, as the field keeps its
+  // error state: the line and the field never disagree)
   function copyCode() {
     const inp = $('code-input'), text = inp.value, btn = $('code-copy');
-    const fallback = () => { try { inp.focus(); inp.select(); } catch (e) { /* ignore */ } flashButton(btn, 'Selected'); codeStatus('Selected: press Ctrl+C or \u2318C'); };
+    const say = (m) => { const bad = inp.getAttribute('aria-invalid') === 'true'; codeStatus(bad ? `${m.replace(/\.?$/, '.')} ${CODE_BAD}` : m, bad, true); };
+    const fallback = () => { try { inp.focus(); inp.select(); } catch (e) { /* ignore */ } flashButton(btn, 'Selected'); say('Selected: press Ctrl+C or \u2318C'); };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => { flashButton(btn, 'Copied'); codeStatus('Copied.'); }, fallback);
+        navigator.clipboard.writeText(text).then(() => { flashButton(btn, 'Copied'); say('Copied.'); }, fallback);
       } else fallback();
     } catch (e) { fallback(); }
   }
+  const CODE_BAD = 'That scenario code is not valid.';
   // The scenario-code row's own status line (role=status; package 12, E10: visible, and an error in the alarm colour).
-  function codeStatus(text, err) { fieldStatus($('code-status'), text, err); }
-  // Package 12 (E10): a field's status line (role=status): cleared first, then written a beat later, so a repeated message
-  // is announced again. Dispatches keep #live to themselves.
-  function fieldStatus(el, text, err) {
+  function codeStatus(text, err, again) { fieldStatus($('code-status'), text, err, again); }
+  // Package 12 (E10): a field's status line (role=status). A new message is cleared first, then written a beat later, so it
+  // is announced; the same message is not written again on every keystroke (G3 review: it was said once per key), unless
+  // `again` asks for it (a deliberate repeat: Load, Copy, Enter in the search); the same words turning into an error are
+  // said, and leaving the error state with the same words says nothing. Dispatches keep #live to themselves.
+  function fieldStatus(el, text, err, again) {
     if (!el) return;
+    text = text || '';
+    err = !!(text && err);
+    const was = el._msg || { text: el.textContent, err: el.classList.contains('is-error') };
+    el._msg = { text, err };
+    el.classList.toggle('is-error', err);
+    if (!again && was.text === text && (was.err === err || !err)) return;
     clearTimeout(el._t);
     el.textContent = '';
-    el.classList.toggle('is-error', !!(text && err));
     if (text) el._t = setTimeout(() => { el.textContent = text; }, 80);
   }
   const SEED_RULE = 'A seed is 1 to 7 letters or digits.';
@@ -6143,6 +6168,9 @@
     if (playing) { playing = false; bodyClass('is-playing', false); }
     updateTransport();
     if (sim) { wkTimeline(); if (selIdx >= 0 && !$('country').hidden) wkCountry(selIdx); }   // (package 12, E14: a paused run's last day)
+    // (package 12, E5, G3 review: the map's name names the day on screen wherever the run stops, an exercise turn's end too,
+    // not the last tenth day the tick refreshed it on)
+    if (sim && !ex.halted) updateMapAria();
   }
   function togglePlay() { if (ex.lock) { exToggle(); return; } if (playing) pause(); else play(); }
   function stepOnce() {
@@ -6376,7 +6404,8 @@
     renderView();
     checkDomain(true);
     if (!tl.tween) { drawAreas(); drawStory(false); drawRules(); }
-    if (sim.day % 10 === 0) updateMapAria();
+    // (package 12, E5: every tenth day while playing; every day otherwise: a step, ZedDebug's runs and a paused jump)
+    if (sim.day % 10 === 0 || !playing) updateMapAria();
     // (R-T step 9, round 4: in disease mode a paused run's board is never left behind its tiles after a jump; playback keeps
     // the throttle, as zombie mode does)
     if (pg() && !playing) boardT(true);
@@ -6753,6 +6782,17 @@
     const names = world.countries.filter((c) => c.key !== '010').map((c) => c.name).sort((a, b) => a.localeCompare(b));
     dl.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join('');
     const inp = $('country-search');
+    // (package 12, E10, G3 review: the search's status line starts under its field, at every width: the field's start in the
+    // row of map tools (--search-x), measured while the line has words and again when the row's width changes; Enter is a
+    // deliberate search, so its "No country matches." is said again on a repeat)
+    const tools = $('map-tools'), sst = $('search-status');
+    const alignSearch = () => {
+      if (!sst.textContent && !sst._t) return;
+      const x = Math.max(0, Math.round(inp.getBoundingClientRect().left - tools.getBoundingClientRect().left - (parseFloat(getComputedStyle(tools).paddingLeft) || 0)));
+      setPad(tools, '--search-x', x + 'px');
+    };
+    const searchStatus = (text) => { fieldStatus(sst, text, true, true); alignSearch(); };
+    if (window.ResizeObserver) new ResizeObserver(alignSearch).observe(tools); else window.addEventListener('resize', alignSearch);
     // Enter is an explicit search (a partial name finds the first match). A list pick, or leaving the
     // box, opens a country only when the text is exactly its name, short name or ISO3 code, so
     // half-typed text never opens an unrelated country on blur.
@@ -6764,7 +6804,7 @@
         all.find((x) => (x.shortName || '').toLowerCase() === q || (x.iso3 || '').toLowerCase() === q) ||
         (fuzzy ? all.find((x) => x.name.toLowerCase().startsWith(q)) || all.find((x) => x.name.toLowerCase().indexOf(q) >= 0) : null);
       // (package 12, E10: no match is said in a visible status line, not only by aria-invalid)
-      if (!c) { if (fuzzy) { inp.setAttribute('aria-invalid', 'true'); fieldStatus($('search-status'), 'No country matches.', true); } return; }
+      if (!c) { if (fuzzy) { inp.setAttribute('aria-invalid', 'true'); searchStatus('No country matches.'); } return; }
       inp.removeAttribute('aria-invalid');
       fieldStatus($('search-status'), '');
       if (selIdx === world.indexOf(c.key) && !$('country').hidden) return;

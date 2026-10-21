@@ -49,11 +49,13 @@
   --focus: var(--ink);
   --shadow: rgb(16 24 28 / 0.16);
   /* Text-only variants of the fills (WCAG AA as small text on --surface and --bg). Package 12 (E3, K11): the light
-     --zombie-text darkened from #c4380f (4.24–4.49:1 on the alarm wash) and a text variant of --cleared for its chip. */
+     --zombie-text darkened from #c4380f (4.24–4.49:1 on the alarm wash) and a text variant of --cleared for its chip
+     (#006e56: 4.82:1 on the chip's own tint over --bg, as in the guide, and 5.10:1 over --surface; G3 review: #00745a gave
+     4.45:1 on --bg's tint). */
   --zombie-text: #b8340d;
   --human-text: #1270bd;
   --removed-text: #6f6a60;
-  --cleared-text: #00745a;
+  --cleared-text: #006e56;
   /* A caution, not an alarm (package 5): the guide's "Near limit" pill. Ochre, AA as small text on --surface and --bg,
      and kept apart from the fail colour (--zombie-text) by its hue and by the pill's dashed border. */
   --warn-text: #8a5a00;
@@ -399,12 +401,14 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
   content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%;
   background: var(--muted);
 }
-/* One line saying what the page is, in the brand row's empty space (wide screens only). */
+/* One line saying what the page is, in the brand row's empty space (wide screens only). (Package 12, E23, WCAG 1.4.12: it
+   wraps where the row is too narrow, under the text-spacing overrides or beside the demo's stamp at 1,000–1,040 px, instead
+   of losing its end to an ellipsis.) */
 .standfirst {
   order: 2; min-width: 0; margin-left: 4px;
   font-family: var(--font-news); font-style: italic; font-size: 14px; line-height: 1.3;
   color: var(--ink-2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 @media (max-width: 999px) { .standfirst { display: none; } }
 .mast-tools {
@@ -497,6 +501,12 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
   /* (package 12, E19, WCAG 1.4.12: #ts-humans, #ts-zombies and #ts-fallen wrap under the text-spacing overrides, as they
      already do under 1,100 px, instead of an ellipsis) */
   overflow-wrap: break-word;
+}
+/* (E19, G3 review: at 1,100–1,439 px a long sub-line, the zombie demo's "Countries fallen" from about day 50, wraps at the
+   page's own spacing too; two lines are kept for it there, as under 1,100 px, so the tiles' row keeps its height and the map,
+   the transport and the timeline never move down mid-run) */
+@media (min-width: 1100px) and (max-width: 1439px) {
+  .tile-sub { min-height: 2.6em; line-height: 1.3; }
 }
 .tile-sub .delta { color: var(--ink); font-weight: 600; }
 .tile-sub .hid { color: var(--human-text); }
@@ -875,6 +885,12 @@ svg.tt-spark { display: block; width: 200px; max-width: 100%; height: 44px; marg
   background: none; border: 0;
 }
 #country-table thead th button:hover { background: none; color: var(--ink); }
+/* (package 12, E26, WCAG 2.5.8, G3 review: the sort buttons are 24 px tall, the cell's padding as much less, so the head
+   looks as before; at 15.9 px, the "Country" button met the row headers' links scrolling under the sticky head) */
+@media (min-width: 700px) {
+  #country-table thead th { padding-block: 4px; }
+  #country-table thead th button { min-height: 24px; }
+}
 #country-table thead th[aria-sort="ascending"], #country-table thead th[aria-sort="descending"] { color: var(--ink); }
 #country-table thead th[aria-sort="ascending"] button::after,
 #country-table thead th[aria-sort="descending"] button::after {
@@ -887,6 +903,9 @@ svg.tt-spark { display: block; width: 200px; max-width: 100%; height: 44px; marg
 #country-table td:nth-child(n+3), #country-table thead th:nth-child(n+3) { text-align: right; }
 /* (package 12, E5: the Measures column, public orders and, with fog off, the truth-only flags: words, left-aligned, wrapping) */
 #country-table td.measures, #country-table thead th.measures { min-width: 11em; text-align: start; white-space: normal; }
+/* (E5, G3 review: on phones Measures stays on one line, inside #table-wrap's scroller, so its words never set the height of
+   the rows in the first view) */
+@media (max-width: 699px) { #country-table td.measures { white-space: nowrap; } }
 #country-table tbody tr { cursor: pointer; }
 #country-table tbody tr:hover { background: var(--wash); }
 #country-table tbody tr.selected, #country-table tbody tr[aria-current="true"] { background: var(--alarm-wash); }
@@ -1059,7 +1078,7 @@ body.is-playing #btn-play:empty::before {
   border: 1px solid var(--line-2);
   border-top: 3px solid var(--ink);
 }
-.panel > h2:not(#ec-title), .panel-head > h2, #help-title, #about-title {
+.panel > h2:not(#ec-title), .panel-head > h2, #help-title, #about-title, #offline-title {
   display: flex; align-items: center; gap: 8px;
   margin-bottom: 8px;
   font-size: 12px; line-height: 1.3; font-weight: 800; font-stretch: 87.5%;
@@ -1572,7 +1591,10 @@ svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: current
 /* Gauge ticks at quarters, drawn over the fill. */
 .bar-track::after {
   content: ""; position: absolute; inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), var(--bg) calc(25% - 2px) 25%);
+  /* (package 12, E3, G3 review: the ticks at 25, 50 and 75% only; the repeating gauge's fourth gap, at 100%, fell on the
+     track's outer edge and showed as a stripe inside E3's border) */
+  background: linear-gradient(90deg, transparent calc(25% - 2px), var(--bg) calc(25% - 2px) 25%, transparent 25% calc(50% - 2px),
+    var(--bg) calc(50% - 2px) 50%, transparent 50% calc(75% - 2px), var(--bg) calc(75% - 2px) 75%, transparent 75%);
 }
 
 #strain-advanced { border-top: 1px solid var(--line-2); }
@@ -1886,7 +1908,9 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   color: var(--ink); cursor: pointer;
 }
 .fog-check input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--ink); cursor: pointer; }
-.fog-row .help { flex: 1 0 100%; margin: -4px 0 0 28px; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+/* (package 12, E24, WCAG 1.4.10: the line under the checkbox is as wide as its row less its 28 px indent, not 28 px wider
+   than the row, so the setup drawer never scrolls sideways at 320 px) */
+.fog-row .help { flex: 1 0 calc(100% - 28px); margin: -4px 0 0 28px; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
 /* The end card's reveal: what the reports missed (shown when fog was on during the run). */
 .ec-reveal:not([hidden]) { display: block; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--ink); }
 #ec-reveal-list { display: grid; gap: 5px; margin: 0 0 10px; }
@@ -2039,6 +2063,9 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   #country-table thead th.measures button, #country-table thead th.measures { justify-content: flex-start; padding-inline: 8px; }
   #country-table td, #country-table tbody th { padding: 12px 8px; }
   #country-table tbody th { min-width: 8.5em; white-space: normal; overflow-wrap: anywhere; }
+  /* (G3 review: pathogen mode's third column, "Acquired here %", is wider than zombie mode's, so its row header is narrower
+     and the first three columns fill the first view, as before E5) */
+  body.is-pathogen #country-table tbody th { min-width: 7.25em; }
 
   /* Transport: in the page flow (nothing on the first screen hides under it); once it has
      scrolled up out of view, app.js docks it to the bottom edge (body.transport-docked). */
@@ -2281,28 +2308,30 @@ body.is-pathogen .search { min-width: 190px; }
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-#map-tools > #search-status { flex: 1 0 100%; order: 5; }
+/* (G3 review: the search's line starts under its field, not at the row's start: app.js measures the field's start in the
+   row, --search-x, while the line has words) */
+#map-tools > #search-status { flex: 0 0 calc(100% - var(--search-x, 0px)); order: 5; margin-inline-start: var(--search-x, 0px); }
 input[aria-invalid="true"] { border-color: var(--zombie-text); box-shadow: inset 0 0 0 1px var(--zombie-text); }
 /* E8 (WCAG 2.4.11): app.js measures the docked transport (--transport-h) and the sticky heads and feet of the drawer, the
    phone sheets and the guide, and pads their scrollers by them, so a control that takes focus is scrolled clear of them. */
 @media (max-width: 699px) {
   :root:has(body.transport-docked) { scroll-padding-block-end: calc(var(--transport-h, 64px) + 16px); }
   body.transport-docked { padding-bottom: calc(var(--transport-h, 64px) + env(safe-area-inset-bottom, 0px)); }
-  #map-tools > #search-status { grid-column: 1 / -1; }
+  #map-tools > #search-status { grid-column: 1 / -1; order: 0; }
 }
 /* (E8: the guide pads its scroller by its sticky head, measured, so its sections' own scroll margins give way, or a jump from
    the index would land twice as far down) */
 .guide .g-sec { scroll-margin-top: 0; }
-/* E21 (WCAG 2.5.8): the setup drawer's sticky Start button stands on a cover, a band of the drawer's colour from just above
-   the button to past the drawer's foot, over the scrolling form. A control scrolled under the button is hidden there and
-   cannot be pressed through the strip below it (before, a shadow painted that strip over and it still took clicks, and a
-   half-hidden slider there was a target too small to aim at). The drawer's padding leaves room for the band, so the form's
-   end scrolls clear of it; app.js measures the button (--start-foot), so text spacing and zoom keep it right. */
-.drawer { padding-bottom: calc(var(--start-foot, 72px) + env(safe-area-inset-bottom, 0px)); }
-#btn-start { bottom: calc(18px - var(--start-foot, 72px)); box-shadow: 0 -10px 16px -6px var(--surface), 0 0 0 4px var(--surface); }
+/* E21 (WCAG 2.5.8): the setup drawer's sticky Start button stands on a cover, a band of the drawer's colour over the strip
+   between the stuck button and the drawer's foot. A control scrolled under the button is hidden there and cannot be pressed
+   through that strip (before, a shadow painted the strip over and it still took clicks, and a half-hidden slider there was
+   a target too small to aim at). (G3 review: the cover is exactly the drawer's own bottom padding, package 11's, so at the
+   form's end it covers nothing and Start keeps package 11's place in the flow; a taller cover had needed a taller padding,
+   which lifted the button over the drawer's sticky head at 320 × 256.) */
+#btn-start { box-shadow: 0 -10px 16px -6px var(--surface), 0 0 0 4px var(--surface); }
 .drawer-cover {
   position: fixed; right: 0; bottom: -64px; z-index: 1;
-  width: calc(min(440px, 100%) - 3px); height: calc(var(--start-foot, 72px) + env(safe-area-inset-bottom, 0px) + 64px);
+  width: calc(min(440px, 100%) - 3px); height: calc(18px + env(safe-area-inset-bottom, 0px) + 64px);
   background: var(--surface);
   /* (while the drawer slides in it is transformed, so the cover would be placed by the drawer's box and scroll with the
      form: it stays out of sight and out of reach until the slide is over; without motion it is there at once) */
@@ -2375,8 +2404,10 @@ input[aria-invalid="true"] { border-color: var(--zombie-text); box-shadow: inset
 .ex-v, .ex-desk-week { font-size: 20px; font-weight: 800; font-stretch: 87.5%; }
 .ex-desk-week { font-variant-numeric: tabular-nums; }
 .ex-desk-cell, .ex-desk-saved { font-size: 12.5px; color: var(--ink-2); }
-.ex-tabs { display: flex; gap: 0; margin-block: 10px 4px; overflow-x: auto; border-block-end: 1px solid var(--line-2); scrollbar-width: thin; }
-.ex-tabs button[role="tab"] { flex: none; max-inline-size: 70%; }
+/* (package 12, E25, WCAG 1.4.10: the role tabs wrap at every width, so none sits off the strip on a phone or at 400% zoom;
+   package 10 scrolled them sideways under 700 px) */
+.ex-tabs { display: flex; flex-wrap: wrap; gap: 0; margin-block: 10px 4px; border-block-end: 1px solid var(--line-2); }
+.ex-tabs button[role="tab"] { flex: 0 1 auto; max-inline-size: 100%; }
 .ex-tabs :focus-visible { outline-offset: -2px; }
 .ex-sec > h3 { margin-block: 14px 6px; color: var(--ink-2); }
 .ex-bf { margin-block-end: 10px; }
@@ -2466,11 +2497,6 @@ body.ex-sheet-open { overflow: hidden; }
 @media (min-width: 1100px) {
   /* the desk scrolls in its own box: a control focused and brought in at its edge keeps its focus ring in the box */
   #ex-desk { max-block-size: calc(100vh - 120px); overflow-y: auto; scrollbar-width: thin; scroll-padding-block: 8px; }
-}
-/* Desktops and tablets: the role tabs wrap, so every tab stays in view in the 360 px rail; phones scroll them sideways. */
-@media (min-width: 700px) {
-  .ex-tabs { flex-wrap: wrap; overflow-x: visible; }
-  .ex-tabs button[role="tab"] { flex: 0 1 auto; max-inline-size: 100%; }
 }
 /* Tablets and projectors (1280 or 1366 px at 125–150%): the desk spans both rail columns; headings of 16 px or more. */
 @media (max-width: 1099px) {

@@ -822,7 +822,7 @@ export function unpack(fx, run, key) {
 }
 
 // ---- compare --------------------------------------------------------------------------------------------------------
-function diffEntries(want, got) {
+export function diffEntries(want, got) {
   const W = new Map(want), G = new Map(got), out = [];
   for (const [k, v] of W) {
     if (!G.has(k)) out.push({ k, old: v, new: null });
@@ -844,8 +844,26 @@ export const RUN_NOT_SHOWN = Object.freeze([
 export const runAdd = (run, state, d) => (d.old == null && d.new != null ? RUN_ADDS.find((a) => a.runs.includes(run) && a.state.test(state) && a.key.test(d.k)) || null : null);
 /** The run's line of run-specific additions, which tools/smoke.mjs prints in U12-1's detail. */
 export const addsLine = (run, counts) => `en-identity run (${run}): run-specific additions: ${RUN_ADDS.map((a) => `${a.id} ${a.runs.includes(run) ? counts[a.id] || 0 : 'n/a'}`).join(', ')}`;
-const allowed = (allow, run, state, d) => (allow || []).some((a) => (!a.runs || a.runs.includes(run)) && (!a.state || new RegExp(a.state).test(state)) &&
-  (!a.key || new RegExp(a.key).test(d.k)));
+// (package 12, G3 review: an entry may allow only new entries (`only: "added"`) or only changed texts (`only: "changed"`), so a
+// fix that adds a column or rewords one name never also hides a lost or changed text elsewhere under the same keys; an entry
+// with `remap` is no allow entry: it asks remapBaseline below to move the baseline's keys first)
+const ONLY = { added: (d) => d.old == null && d.new != null, changed: (d) => d.old != null && d.new != null, removed: (d) => d.old != null && d.new == null };
+export const allowed = (allow, run, state, d) => (allow || []).some((a) => !a.remap && (!a.runs || a.runs.includes(run)) && (!a.state || new RegExp(a.state).test(state)) &&
+  (!a.key || new RegExp(a.key).test(d.k)) && (!a.only || (ONLY[a.only] ? ONLY[a.only](d) : false)));
+// Package 12, G3 review (E5): the Table's country cell became a row header (th scope="row"), so every row cell's key moved
+// (td:1 to th:1, td:k to td:k-1) and the caption took an id (#table-caption). With the fixture's `{ remap: "e5-table" }` entry,
+// the baseline's keys are moved first and each old cell is compared by its text under its new key, so a changed or a lost
+// cell is a difference; only the new cells (Measures, the columns phones now show) need an allow entry, as additions.
+const E5_ROW = /^(#country-table>tbody:\d+>tr:\d+>)td:(\d+)(.*)$/;
+export function remapBaseline(allow, entries) {
+  if (!(allow || []).some((a) => a.remap === 'e5-table')) return entries;
+  return entries.map(([k, v]) => {
+    const m = k.match(E5_ROW);
+    if (m) return [`${m[1]}${+m[2] === 1 ? 'th:1' : 'td:' + (+m[2] - 1)}${m[3]}`, v];
+    if (k.startsWith('#country-table>caption:1|')) return ['#table-caption|' + k.slice('#country-table>caption:1|'.length), v];
+    return [k, v];
+  });
+}
 
 // ---- the screenshot guard (K4, plan §4.6; review G2 round 1, finding 2) ------------------------------------------------
 // Every screenshot taken in package 12 goes through k4Screenshot: tools/smoke.mjs's shot(), R-P's presentation shots, K3's
@@ -881,7 +899,10 @@ const K4_STRINGS = `function () {
   if (P) for (const id of Object.keys(P)) if (held(id)) for (const s of [P[id].blurb, P[id].caveat].concat(P[id].sources || [])) if (typeof s === 'string' && s.trim().length >= 12 && !shared.has(s.trim())) strs.push(s.trim());
   try { const T = window.ZTerms && window.ZTerms.PATHOGEN; if (T) for (const k of ['setup.orders.contact', 'travel.contact', 'lock.contact']) if (typeof T[k] === 'string' && T[k].trim().length >= 12) strs.push(T[k].trim().slice(0, 40)); } catch (e) { /* none */ }
   const HO = /sars|mpox|held/i;
-  return (v) => HO.test(v) || (v.length >= 12 && strs.some((s) => v.includes(s) || (v.trim().length >= 24 && s.includes(v.trim()))));
+  const preset = (v) => v.length >= 12 && strs.some((s) => v.includes(s) || (v.trim().length >= 24 && s.includes(v.trim())));
+  const f = (v) => HO.test(v) || preset(v);
+  f.preset = preset;   // (a held-out preset's own string, without the held-out-name scan: k4Release below)
+  return f;
 }`;
 const K4_HIDE = `(function (SEL) {
   const doc = document, isHeld = (${K4_STRINGS})();
@@ -925,8 +946,26 @@ const K4_VERIFY = `(function (SEL) {
   for (const el of doc.querySelectorAll('.about-note')) if (showing(el)) textHits++;
   return { matched, unhidden, invalid, gReal, textHits, marked: doc.querySelectorAll('[data-p12-k4]').length, styled: !!doc.getElementById('p12-k4') };
 })`;
+// Package 12, G3 review (builder A): the axe scans (U12-4) and U12-8's clipping probe leave out only #g-real and the held-out
+// preset surfaces (plan §4.5): after k4Guard, k4Release lifts the hiding of what the guard hid by text only because it names
+// a held-out dataset or says "held" (the count-only scan) and of the about-the-data note, which hold no held-out data (plan
+// §4.6), unless a held-out preset's own string (blurb, caveat, sources, the close-contact sentences) shows in it; #g-real
+// and the fixture's selectors stay hidden by the guard's style. Counts leave the page, never text. k4Unhide restores all.
+const K4_RELEASE = `(function () {
+  const doc = document, isHeld = (${K4_STRINGS})();
+  const presetIn = (el) => { const tw = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let t = tw.nextNode(); t; t = tw.nextNode()) if (isHeld.preset(t.textContent)) return true; return false; };
+  let released = 0, kept = 0;
+  for (const el of doc.querySelectorAll('[data-p12-k4]')) { if (el.closest('#g-real') || presetIn(el)) { kept++; continue; } el.removeAttribute('data-p12-k4'); released++; }
+  const notes = [...doc.querySelectorAll('.about-note')], noteHeld = notes.some(presetIn);
+  if (notes.length && !noteHeld && !doc.getElementById('p12-k4-release')) {
+    const st = doc.createElement('style'); st.id = 'p12-k4-release'; st.textContent = '.about-note{visibility:visible!important}';
+    (doc.head || doc.documentElement).appendChild(st);
+  }
+  return { released, kept, about: !notes.length ? 'absent' : noteHeld ? 'kept' : 'released' };
+})`;
 const K4_UNHIDE = `(function () {
   const st = document.getElementById('p12-k4'); if (st) st.remove();
+  const rl = document.getElementById('p12-k4-release'); if (rl) rl.remove();
   for (const el of document.querySelectorAll('[data-p12-k4]')) el.removeAttribute('data-p12-k4');
   return true;
 })`;
@@ -954,6 +993,15 @@ export async function k4Guard(page) {
   t.errors += errors;
   t.ok = t.ok && errors === 0;
   t.newlyMarked = marked;
+  return t;
+}
+/** After k4Guard: lifts the hiding of the text-only marks that are no preset surface, and of the about-the-data note (axe
+ * and U12-8's clipping probe; K4_RELEASE above). Returns counts: released, kept, and the note's state. */
+export async function k4Release(page) {
+  const t = { released: 0, kept: 0, about: 'absent' };
+  for (const f of k4Frames(page)) {
+    try { const r = await f.evaluate(K4_RELEASE + '()'); t.released += r.released; t.kept += r.kept; if (r.about !== 'absent') t.about = r.about; } catch (e) { /* a frame that went away */ }
+  }
   return t;
 }
 /** Restores the page: the guard's style and marks removed, in every frame. */
@@ -1044,7 +1092,7 @@ if (invokedDirectly) {
         const w = unpack(fx, base, key), g = unpack(fxNow, base, key);
         if (!w || !g || w.error || g.error) { console.log(`DIFF ${key}: state ${!w ? 'not in the fixture' : !g ? 'not captured' : w.error ? 'failed in the fixture' : 'failed: ' + g.error}`); n++; continue; }
         for (const th of ['light', 'dark']) {
-          for (const d of diffEntries(w[th], g[th])) {
+          for (const d of diffEntries(remapBaseline(fx.allow, w[th]), g[th])) {
             const add = runAdd(opt.compare, key, d);
             if (add) { adds[add.id] = (adds[add.id] || 0) + 1; allowedN++; continue; }
             if (allowed(fx.allow, opt.compare, key, d)) { allowedN++; continue; }
