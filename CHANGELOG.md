@@ -1,0 +1,210 @@
+# Changelog
+
+All notable changes to Zed Atlas, newest first, in the style of "Keep a Changelog" 1.1.0
+(https://keepachangelog.com/en/1.1.0/).
+
+**Status.** This changelog is one of package 13's documents. Like the licences it describes in its first entry, it is a
+proposal: it takes effect only if the author, Stratos Samaras, adopts it by merging the `package-13` branch. Nothing in
+it has been released, published or sent.
+
+**How this was made.** The code, the data estimates, the specification, the documents (this changelog included) and
+every internal review of them were produced by Claude agents (Anthropic's AI system) directed by the author. There has
+been no external review and no independent review of the work.
+
+**How the versions are numbered.**
+- The versions are the published artifact's versions. v4 to v11 are git tags. v12, v13 and v14 are the accepted heads of
+  packages 10, 11 and 12: untagged and unreleased, awaiting the author's review (package 10's decision D22, SPEC
+  Appendix A, record A34).
+- v1 to v3 predate the repository: its root commit, `bb4af36`, is v4. What survives of the earlier engines is what SPEC
+  §0.3's frozen-engines table records: `tools/baseline-v2/` is the engine before realism package 1, `tools/baseline-v3/`
+  the engine after it, and `tools/baseline-v4/` the engine after realism package 2, that is, v4's own. Nothing of v1
+  survives.
+- `package.json`'s version (0.1.0), `ZSim.VERSION` ("5") and `ZSim.PATHOGEN.VERSION` ("1") are separate numbers from
+  these versions (SPEC B.1).
+
+**How each entry is written.** Each entry says what changed for users, for the model (whether results changed, with the
+engine's and ZDATA's hashes where SPEC §0.3 records them), for the data, and for validation. For validation it says
+which measurements ran and whether the held-out rows were measured, yes or no, and never gives a held-out value or
+verdict: held-out results are reported only in the README. The A-numbers are the decision records of SPEC Appendix A.
+The sources are the tags' annotations (read through a filter that drops any line about held-out results), SPEC
+Appendix A and the package plans' scope sections; commit messages' bodies were not used. Where a record is silent, the
+entry says "see SPEC Appendix A" instead of guessing. "Pre-registered" here means pre-specified in package plans
+committed to the project's private git history before the measurement; not externally registered or independently
+time-stamped.
+
+---
+
+## [Unreleased]: documents (package 13)
+
+Built on v14 (`56679e3`), on the branch `package-13`; documents only.
+
+- **For users:**
+  - `docs/methods.md`, the methods write-up for modellers, trainers and public-health staff, and
+    `docs/methods-review.md`, the record of its internal review (by Claude agents; not independent; not peer reviewed).
+  - `docs/facilitator-guide.md`, a guide to running a 2–3 hour tabletop exercise with exercise mode, and
+    `docs/facilitator/handouts.html`, its printable handouts. English only, following the author's decision of
+    2026-10-18 to drop Arabic and French for now.
+  - **Proposed licences**, which take effect only if the author merges `package-13`: `LICENSE` (MIT for the code,
+    "Copyright (c) 2026 Stratos Samaras"); CC BY 4.0 for the documents and the project's own data, except figures
+    derived from OpenFlights or OpenStreetMap (ODbL) and `data/airports.json` (terms not asserted); and
+    `CITATION.cff`. `NOTICE.md` gives every licence, attribution and carve-out, the two ODbL notices and the ODbL
+    offer (carried unconditionally), the vendored code and fonts by reference to `vendor/manifest.json`, the
+    no-endorsement statement and the map disclaimer. Neither output carries the project's own notice yet, so `LICENSE`
+    and `NOTICE.md` must accompany a distributed copy of either.
+  - `package.json` gains `"license": "MIT"`; this changelog.
+  - The README gains a final section on these documents and pointers to them; one sentence of `docs/offline.md` and
+    some documentary statements in SPEC and the README (that the code had no licence yet, and about OpenFlights and the
+    airports) are corrected in place (A37).
+- **Model:** no change. `src/sim.js` is byte-identical to `tools/baseline-v9/sim.js` and `src/official.js` keeps its
+  sha256 (`20917397…`); ZDATA is unchanged (`e125cde4…`). Results unchanged.
+- **Data:** no data value changes. The two held-out references' exposure logs gain entries (the logs are excluded from
+  the data hashes).
+- **Validation:** nothing is measured; held-out rows measured: no. New checks: `test/docs.test.mjs` (D13-1 to D13-13)
+  with its fixture `test/fixtures/p13-readme.json`, and spec-check item 15 extended to these documents.
+- **Records:** A37; the plan `docs/package-13-plan.md`.
+
+## [v14]: unreleased (package 12, accepted at `56679e3` on 2026-10-22)
+
+- **For users:** government-network readiness. The offline file `dist/zed-atlas-offline.html` (English; no network
+  request; a content security policy), with d3 7.9.0, topojson-client 3.1.0 and the Archivo and Newsreader fonts
+  vendored and verified (`vendor/manifest.json`), a CycloneDX SBOM, `dist/SHA256SUMS` and a reproducible build;
+  `docs/offline.md` on running it on a locked-down estate. Accessibility fixes, tested against WCAG 2.2 AA
+  (`docs/accessibility.md`). The protected-range tool and output filter (`tools/protected.mjs`). English only: Arabic
+  and French were dropped for now by the author's decision of 2026-10-18.
+- **Model:** results unchanged; the engine's bytes are unchanged (`src/sim.js` `5bc81557…`, ZDATA `e125cde4…`).
+- **Data:** unchanged.
+- **Validation:** no measurement; held-out rows measured: no. A time budget missed: `test/readiness.test.mjs` alone
+  took about 5.7–6.4 s against its 5 s budget, and the budget was left unchanged for the author (SPEC B.1, item 114).
+- **Records:** A36; the plan `docs/package-12-plan.md`.
+
+## [v13]: unreleased (package 11, accepted at `89d2ead` on 2026-10-20)
+
+- **For users:** pathogen mode (disease mode in the page): an illustrative infectious-disease model on the same world,
+  governments and official figures, with four illustrative disease presets (COVID-19-like, H1N1-like, SARS-like and
+  mpox-like) drawn from a pre-registered literature table (SPEC §2.14.3; the table commit `58cacb7` came before any
+  engine code); the keyed per-mode strings `ZTerms` (`src/terms.js`); exercise mode in disease mode; the P1 and P2
+  scenario codes.
+- **Model:** the engine gains `ZSim.PATHOGEN` (`ZSim.PATHOGEN.VERSION` "1"; `ZSim.VERSION` stays "5"). Zombie-mode
+  results are unchanged: zombie parameters give `tools/baseline-v8/sim.js`'s results bit for bit. `src/official.js` is
+  unchanged. The new frozen engine is `tools/baseline-v9/` (`sim.js` `5bc81557…`, ZDATA `e125cde4…`), made at the
+  freeze.
+- **Data:** a new provenance table of the four presets, `data/pathogens.json` (never inlined: the engine carries the
+  values).
+- **Validation:** in-sample pathogen rows measured (`tools/realism-p11-pathogen.json`, `tools/p11-design-check.json`).
+  Held-out rows measured: yes, once, in package 11's single held-out measurement after its freeze (commit `7d890c4`);
+  the zombie held-out rows were only compared with the previous file, row by row (SPEC §7.5). No value here: the
+  results are in the README's held-out results subsection. Found after the measurement, and recorded as a known limit
+  with nothing changed: a model artefact in one disease preset (its final size overshoots on one pool).
+- **Budgets and runs:** `npm test`'s parallel phase took 78.6 s more than at the plan commit, against a budget of 20 s
+  more: missed and reported (SPEC B.1, item 87). P11-perf failed on time in the parallel phase and now runs alone in
+  `npm run test:perf`, as test 12 and P6-12 do. One run at the freeze was made on a machine that was not quiet (P11-perf
+  failed on time there and passed when re-run on a quiet one).
+- **Records:** A35; the plan `docs/package-11-plan.md`.
+
+## [v12]: unreleased (package 10, accepted at `5227a32` on 2026-10-16)
+
+- **For users:** exercise mode, for facilitated tabletop exercises (country and international cells, turns, injects,
+  decisions with reasons, an after-action review and a saved record), and the intended-use statement
+  (`src/exercise.js:42` (`USE`)): Zed Atlas is a training and tabletop-exercise tool, not a forecasting tool.
+- **Model:** results unchanged: `src/sim.js` equals `tools/baseline-v8/sim.js` (`8e56f9cd…`) and `src/official.js`
+  keeps `20917397…`; ZDATA `e125cde4…`.
+- **Data:** unchanged.
+- **Validation:** no realism, held-out or identity measurement ran; held-out rows measured: no.
+- **Records:** A34; the plan `docs/package-10-plan.md`. Built on `main` at `1a31243` (A33, below v11).
+
+## [v11] - 2026-10-15
+
+Tag on `4f42850` (package 9).
+
+- **For users:** governments act on their own figures: martial law and Cleared follow each government's own count.
+- **Model:** results changed (`ZSim.VERSION` "5"; the hidden option `ownFigures: false` gives v7's results). The engine
+  is frozen as `tools/baseline-v8/` (`sim.js` `8e56f9cd…`, ZDATA `e125cde4…`).
+- **Data:** unchanged.
+- **Validation:** held-out rows measured at this freeze: yes, once (commit `0216525`); no value here.
+- **Records:** A32; the plan `docs/package-9-plan.md`. Then, on `main` at `1a31243`: A33, the spec without a size
+  ceiling.
+
+## [v10] - 2026-10-14
+
+Tag on `7617635` (package 8).
+
+- **For users:** UI polish: the fog panel's as-of line, tablet end-card clicks, a new run empties the hidden end card,
+  and the domain check.
+- **Model:** the engine is unchanged (A31); ZDATA `e125cde4…`.
+- **Data:** unchanged.
+- **Validation:** no measurement; held-out rows measured: no. Two timing checks were made reliable (P6-12 runs alone; the
+  end card's domain is read once settled; A30): decided at package 7's acceptance, they landed after the v9 tag, so
+  they are in this release.
+- **Records:** A30, A31; the plan `docs/package-8-plan.md`.
+
+## [v9] - 2026-10-13
+
+Tag on `d839574` (package 7).
+
+- **For users:** the route from patient zero: the end card's heading, a route in every country's panel, and clickable
+  steps.
+- **Model:** the engine is unchanged (A29); ZDATA `e125cde4…`.
+- **Data:** unchanged.
+- **Validation:** no measurement; held-out rows measured: no.
+- **Records:** A29; the plan `docs/package-7-plan.md`. Appendices C and D of the spec moved to `SPEC-MAP.md` (A25's
+  trigger).
+
+## [v8] - 2026-10-13
+
+Tag on `cf6593c` (package 6).
+
+- **For users:** fog of war: the official-figures observer (`src/official.js`, `ZOfficial`), each government's weekly
+  reports, lagged and under-counted, and the end card's reveal.
+- **Model:** the simulation's results are unchanged: the observer reads the simulation and never writes to it (A26);
+  ZDATA `e125cde4…`.
+- **Data:** unchanged.
+- **Validation:** the official-figures rows are report-only and were fixed before any measurement (A27); held-out rows
+  measured: no.
+- **Records:** A25–A28; the plan `docs/package-6-plan.md`.
+
+## [v7] - 2026-10-11
+
+Tag on `b8d8fec` (package 5).
+
+- **For users:** a speed pass whose results are identical to v6's, the survivor check re-based on 72 seeds, near-limit
+  warnings, and the consolidated spec (`SPEC.md` states the current state; its history is in `SPEC-HISTORY.md`).
+- **Model:** results identical to v6's (A18). The engine is frozen as `tools/baseline-v7/` (ZDATA `e125cde4…`).
+- **Data:** unchanged.
+- **Validation:** held-out rows measured: yes, once (package 5's single measurement, A6); no value here.
+- **Records:** A13–A19, A21–A24.
+
+## [v6] - 2026-10-10
+
+Tag on `b2db1c1` (realism package 4).
+
+- **For users and the model:** sub-national regions in the larger countries (now 273 regions in 37 countries); a
+  country-level patient zero starts in the region with the country's busiest airport (A3); international air routes
+  attach to the regions that own their airports (A4); the re-calibration with `REG_LOCK` 0.6 (A5); the instrument origin
+  rule (A7, A8). Results changed. The engine is frozen as `tools/baseline-v6/` (`sim.js` `351b491d…`, ZDATA
+  `e125cde4…`).
+- **Data:** `data/regions.json` and `tools/regions/curation.json`, from GHS-POP R2023A and Natural Earth admin-1.
+- **Validation:** held-out rows measured: yes (package 4's measurement, SPEC §7.5); no value here. The regions' timing
+  target moved to the added delay (A1); test 8's surveillance check judged on the §7 set (A2); the holdout definition
+  kept as pre-registered (A10).
+- **Records:** A1–A5, A7, A8, A10–A12; for anything else, see SPEC Appendix A.
+
+## [v5] - 2026-10-09
+
+Tag on `79e0659` (realism package 3).
+
+- **For users and the model:** the small countries (27 point rows, with their land borders) and sea routes (the third
+  kind of edge after air and land; `data/sea.json` names package 3's design section). Results changed.
+- **Validation:** the held-out rule and the held-out references (A6). Held-out rows measured: yes (package 3's
+  measurement, SPEC §7.5); no value here. Second waves are report-only (A9).
+- **Records:** A6, A9, and A20 as applicable; for anything else, see SPEC Appendix A.
+
+## [v4] - 2026-10-08
+
+Tag on `bb4af36` (realism package 2), the repository's first commit.
+
+- **For users and the model:** the state after realism packages 1 and 2. Its engine is `tools/baseline-v4/`. A20
+  records the standing design decisions of packages 1 to 4, among them those of these two packages; for which belongs
+  to which, see SPEC Appendix A.
+- **Validation:** held-out rows measured: no; the held-out rule came with package 3 (A6), and SPEC §7.5's exposure log
+  lists every measurement since.
+- **Records:** A20 as applicable; for anything else, see SPEC Appendix A.

@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zed Atlas: tabletop exercise handouts</title>
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --ink-2: #4a4a4a;
+    --rule: #9a9a9a;
+    --tint: #f3f1ec;
+    --mark: #8a1c0b;
+    --paper: #ffffff;
+  }
+  html { background: var(--paper); color: var(--ink); }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 11pt;
+    line-height: 1.4;
+    margin-block: 0;
+    margin-inline: auto;
+    max-inline-size: 190mm;
+    padding-block: 12mm;
+    padding-inline: 10mm;
+  }
+  h1 { font-size: 18pt; margin-block: 0 4mm; }
+  h2 { font-size: 15pt; margin-block: 0 3mm; border-block-end: 2px solid var(--ink); padding-block-end: 1mm; }
+  h3 { font-size: 12pt; margin-block: 4mm 1.5mm; }
+  p, ul, ol { margin-block: 0 2mm; }
+  ul, ol { padding-inline-start: 6mm; }
+  table { border-collapse: collapse; inline-size: 100%; margin-block: 1mm 3mm; font-size: 10pt; }
+  th, td { border: 1px solid var(--rule); padding-block: 1.2mm; padding-inline: 1.5mm; text-align: start; vertical-align: top; }
+  th { background: var(--tint); font-weight: 600; }
+  td.blank { block-size: 9mm; }
+  td.blank-tall { block-size: 22mm; }
+  .handout { margin-block-end: 14mm; }
+  .intro { color: var(--ink-2); }
+  .stamp {
+    display: inline-block;
+    border: 2px solid var(--mark);
+    color: var(--mark);
+    font-weight: 700;
+    padding-block: 0.5mm;
+    padding-inline: 2mm;
+    margin-block-end: 2mm;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .box { border: 1.5px solid var(--ink); padding-block: 2mm; padding-inline: 3mm; margin-block: 2mm 3mm; background: var(--tint); }
+  .in-world { border-inline-start: 3px solid var(--rule); padding-inline-start: 2.5mm; font-style: italic; }
+  .field { display: block; border-block-end: 1px solid var(--rule); min-block-size: 7mm; margin-block-end: 2mm; }
+  .field-label { font-weight: 600; }
+  .card { border: 1.5px solid var(--ink); padding-block: 2mm; padding-inline: 3mm; margin-block-end: 3mm; break-inside: avoid; }
+  .tick::before { content: "\2610"; margin-inline-end: 1.5mm; }
+  .handout-foot {
+    margin-block-start: 4mm;
+    padding-block-start: 1.5mm;
+    border-block-start: 1px solid var(--rule);
+    font-size: 8.5pt;
+    color: var(--ink-2);
+  }
+  .how-to-print { color: var(--ink-2); font-size: 10pt; }
+  @media screen and (max-width: 640px) {
+    body { padding-inline: 4mm; }
+    table { table-layout: fixed; font-size: 9pt; }
+    th, td { overflow-wrap: anywhere; hyphens: auto; padding-inline: 1mm; }
+  }
+  @media print {
+    @page { size: A4; margin: 14mm 12mm; }
+    body { padding: 0; max-inline-size: none; font-size: 10.5pt; }
+    .handout { break-after: page; margin-block-end: 0; }
+    .handout:last-of-type { break-after: auto; }
+    .how-to-print { display: none; }
+    th { background: #eeeeee; }
+    .box { background: #f5f5f5; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Zed Atlas: tabletop exercise handouts</h1>
+<p class="how-to-print">Nine handouts for a 2–3 hour tabletop exercise with Zed Atlas's exercise mode, to go with
+<code>docs/facilitator-guide.md</code>. Print with the browser's Print command on A4 paper (Letter works), with the
+margins this file sets; colour is optional. Each handout starts on a new page, and each of the six role cards prints on
+its own page. H4 and H5 are for the facilitator only. English only. No script and no network request.</p>
+
+<!-- H1 ============================================================ -->
+<section class="handout" id="h1" aria-labelledby="h1-title">
+<h2 id="h1-title">H1. Participant briefing</h2>
+
+<h3>What this is</h3>
+<p>Zed Atlas is for training, tabletop exercises and public communication: practising decisions made on late, incomplete and sometimes withheld official figures, and showing why acting on imperfect information matters. It is not a forecasting tool. Its virus is fictional and its settings are illustrative; it does not predict any real outbreak and must not be used to plan, predict or justify real decisions or live responses.</p>
+<p class="in-world">An outbreak of an unknown infection is spreading between countries. You will meet as your team for
+several rounds, each one simulated week. Each week you will see what the world's governments have published, read the
+news, and decide what to do with what you know.</p>
+
+<h3>Ground rules</h3>
+<ul>
+  <li><strong>No fault.</strong> The exercise tests plans and information flows, not people.</li>
+  <li><strong>Training, not prediction.</strong> Nothing on the screen predicts a real outbreak.</li>
+  <li><strong>Countries are real; their behaviour is not a judgement.</strong> Their simulated behaviour is not a
+    judgement of any real government or its people.</li>
+  <li><strong>Give a reason for every decision.</strong> The debrief looks at what you knew and why you decided, not at
+    what happened in the simulation.</li>
+  <li><strong>What is said here stays here.</strong> Use role names, not personal names, in reasons and notes.</li>
+</ul>
+
+<h3>What you see</h3>
+<ul>
+  <li>Official figures only: late, incomplete, and missing where governments are silent. News. Your own ministry's
+    count, if you play a government.</li>
+  <li>The injects (events the facilitator adds) and the answers addressed to your team.</li>
+  <li>Each figure is "as of" a day, which is often days before today.</li>
+</ul>
+
+<h3>What you do not see</h3>
+<ul>
+  <li>The true number of people infected anywhere, until the reveal at the end.</li>
+  <li>Governments that know of their outbreak but have not announced it: they look the same as countries with no
+    cases.</li>
+  <li>Unless the facilitator tells you, what the outbreak is and where it began.</li>
+  <li>What will happen next.</li>
+</ul>
+
+<h3>How a turn works (about 15 minutes)</h3>
+<ol>
+  <li>Read the week's official figures, the news and any injects (2 minutes).</li>
+  <li>Discuss in your team, then stage your decisions, each with a reason and, if you like, how confident you are
+    (8 minutes).</li>
+  <li>The cell commits its decisions together. "No change this week" is a decision too (2 minutes).</li>
+  <li>The facilitator plays the week; the map moves to the next week and stops.</li>
+</ol>
+<p>Each week: read the official figures and the news, discuss, decide with a reason, then commit. Decisions act from
+the next day. Some decisions change the simulation ("simulated"); others are only written into the log ("recorded
+only"). Your role card says which.</p>
+
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<!-- H2: six role cards, one per page ======================================= -->
+<section class="handout" id="h2-health" aria-labelledby="h2-health-title">
+<h2 id="h2-health-title">H2. Role card: Health ministry (Country cell)</h2>
+<p class="in-world">You are your government's health ministry. You hold the ministry's own count of cases, which the
+public does not see, and you decide whether and when your government goes public about an outbreak at home.</p>
+<h3>Decisions available</h3>
+<table>
+  <thead><tr><th scope="col">Decision</th><th scope="col">In the simulation</th><th scope="col">Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Go public now</td><td>Simulated</td><td>Your government announces its outbreak; its first official report is published the same day. Offered only while your government knows of its outbreak and has not announced it</td></tr>
+    <tr><td>National surveillance and testing; national cordons; hospitals and isolation; public guidance</td><td>Recorded only</td><td>The simulation has no national lever for these</td></tr>
+    <tr><td>Home stay-at-home order: Standing policy, Order now or Bar orders (disease mode only)</td><td>Simulated</td><td>Standing policy leaves it to your government's own rules</td></tr>
+    <tr><td>No change this week; Other</td><td>Recorded only</td><td></td></tr>
+  </tbody>
+</table>
+<h3>What you see</h3>
+<p>Your country's official status, reported cases, deaths and active cases, each as of a day, and the change since last
+week; the world's reporting countries and cases; the week's news; the injects and answers addressed to you; and your
+ministry's own count, marked "Not public".</p>
+<h3>Questions to ask each week</h3>
+<ul>
+  <li>What does our own count say against the public figures?</li>
+  <li>When did we "know", and what do our country's obligations require now?</li>
+  <li>Who in our team can notify, and has it been done?</li>
+  <li>What will we say in public, and what do we not yet know?</li>
+</ul>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<section class="handout" id="h2-border" aria-labelledby="h2-border-title">
+<h2 id="h2-border-title">H2. Role card: Border and aviation authority (Country cell)</h2>
+<p class="in-world">You are your government's border and aviation authority. You decide whether your country's
+airports and land and sea borders stay open, and you watch the countries most connected to yours.</p>
+<h3>Decisions available</h3>
+<table>
+  <thead><tr><th scope="col">Decision</th><th scope="col">In the simulation</th><th scope="col">Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Home airports: Standing policy, Closed by order or Kept open by order</td><td>Simulated, from the next day</td><td>Grounding flights is public and acts at both ends. "Kept open by order" holds even if the government collapses</td></tr>
+    <tr><td>Home borders: Standing policy, Closed by order or Kept open by order</td><td>Simulated, from the next day</td><td>A sealed border cuts inbound crossings only, by land, fixed link and sea. Standing policy does not reopen a closure your government's own rules already put in force</td></tr>
+    <tr><td>Screening arrivals</td><td>Recorded only</td><td></td></tr>
+    <tr><td>No change this week; Other</td><td>Recorded only</td><td></td></tr>
+  </tbody>
+</table>
+<h3>What you see</h3>
+<p>Your country's official status and figures; your main air partners and your land and sea neighbours, each with
+its official status; the week's news; and the injects and answers addressed to you.</p>
+<h3>Questions to ask each week</h3>
+<ul>
+  <li>Which partners and neighbours have reported, and which are silent?</li>
+  <li>Is a closure the least restrictive measure that meets our aim, and what is our evidence today?</li>
+  <li>Who bears the cost of a closure, and how will we explain it?</li>
+  <li>When will we review the measure?</li>
+</ul>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<section class="handout" id="h2-foreign" aria-labelledby="h2-foreign-title">
+<h2 id="h2-foreign-title">H2. Role card: Foreign affairs (Country cell)</h2>
+<p class="in-world">You are your government's foreign ministry. You ask other governments for information and action,
+and you advise your own citizens abroad.</p>
+<h3>Decisions available</h3>
+<table>
+  <thead><tr><th scope="col">Decision</th><th scope="col">In the simulation</th><th scope="col">Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Ask a country to share its figures</td><td>Answered by rule at the next week</td><td>A country that has announced shares its count; any other replies that it has no cases to report</td></tr>
+    <tr><td>Ask a country to ground flights or seal borders</td><td>The facilitator agrees, declines or gives no reply</td><td>An agreed closure is simulated in that country. A request still unanswered at the next commit lapses</td></tr>
+    <tr><td>Ask a country for assistance</td><td>The facilitator answers; recorded</td><td></td></tr>
+    <tr><td>Travel advice; consular action</td><td>Recorded only</td><td></td></tr>
+    <tr><td>No change this week; Other</td><td>Recorded only</td><td></td></tr>
+  </tbody>
+</table>
+<h3>What you see</h3>
+<p>Your country's official status and figures; the world's reporting countries and cases; the week's news; and the
+injects and answers addressed to you, including the replies to your requests.</p>
+<h3>Questions to ask each week</h3>
+<ul>
+  <li>Whose figures do we need, and what will we do if the answer is silence or "no cases to report"?</li>
+  <li>What are we asking other governments to do, and on what evidence?</li>
+  <li>What help could we ask for, or offer?</li>
+  <li>What do we tell our citizens abroad?</li>
+</ul>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<section class="handout" id="h2-emergencies" aria-labelledby="h2-emergencies-title">
+<h2 id="h2-emergencies-title">H2. Role card: Health emergencies (International cell)</h2>
+<p class="in-world">You are the health emergencies team of the international health body. You watch the world's
+reports, decide how hard to look for cases everywhere, and decide whether the situation is an international
+emergency.</p>
+<h3>Decisions available</h3>
+<table>
+  <thead><tr><th scope="col">Decision</th><th scope="col">In the simulation</th><th scope="col">Notes</th></tr></thead>
+  <tbody>
+    <tr><td>World surveillance, from ×0.25 to ×4</td><td>Simulated, worldwide</td><td>Raises or lowers detection everywhere, and so the reported figures</td></tr>
+    <tr><td>Internal cordons: Off, Hot zones or Nationwide</td><td>Simulated, worldwide</td><td></td></tr>
+    <tr><td>Stay-at-home policy: Never, Late, On the count or Early (disease mode only)</td><td>Simulated, worldwide</td><td></td></tr>
+    <tr><td>Declare an international emergency</td><td>Recorded only</td><td>The simulation's global alert cannot be set by hand</td></tr>
+    <tr><td>No change this week; Other</td><td>Recorded only</td><td></td></tr>
+  </tbody>
+</table>
+<h3>What you see</h3>
+<p>The world's reporting countries and reported cases, the countries with the most reported active cases, the week's
+news, and the injects and answers addressed to you.</p>
+<h3>Questions to ask each week</h3>
+<ul>
+  <li>Which reports are official, and which are rumours, leaks or silence?</li>
+  <li>What have we told all governments, and on what information?</li>
+  <li>What would we need to see to declare an international emergency, and whom would we consult?</li>
+  <li>How are rights and proportionality weighed in what we recommend?</li>
+</ul>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<section class="handout" id="h2-travel" aria-labelledby="h2-travel-title">
+<h2 id="h2-travel-title">H2. Role card: Travel advice (International cell)</h2>
+<p class="in-world">You are the travel advice team of the international health body. You recommend to every government
+how strict travel measures should be.</p>
+<h3>Decisions available</h3>
+<table>
+  <thead><tr><th scope="col">Decision</th><th scope="col">In the simulation</th><th scope="col">Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Recommended travel posture: Lax, Measured, Aggressive or Fortress</td><td>Simulated</td><td>In this simulation every government follows it. Lowering it cancels closures that are ordered but not yet in force</td></tr>
+    <tr><td>No change this week; Other</td><td>Recorded only</td><td></td></tr>
+  </tbody>
+</table>
+<h3>What you see</h3>
+<p>The world's reporting countries and reported cases, the week's news (including other governments' own closures),
+and the injects and answers addressed to you.</p>
+<h3>Questions to ask each week</h3>
+<ul>
+  <li>Is the posture we recommend the least restrictive that meets our aim?</li>
+  <li>What evidence do we have today, and what are we still missing?</li>
+  <li>Who bears the cost of a stricter posture, and how do we explain it?</li>
+  <li>How do we respond when a government goes beyond our recommendation?</li>
+</ul>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<section class="handout" id="h2-relations" aria-labelledby="h2-relations-title">
+<h2 id="h2-relations-title">H2. Role card: External relations (International cell)</h2>
+<p class="in-world">You are the external relations team of the international health body. You ask governments for
+information and action, and you speak for the body in public.</p>
+<h3>Decisions available</h3>
+<table>
+  <thead><tr><th scope="col">Decision</th><th scope="col">In the simulation</th><th scope="col">Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Ask a country to share its figures</td><td>Answered by rule at the next week</td><td>A country that has announced shares its count; any other replies that it has no cases to report</td></tr>
+    <tr><td>Ask a country to ground flights or seal borders</td><td>The facilitator agrees, declines or gives no reply</td><td>An agreed closure is simulated in that country</td></tr>
+    <tr><td>Public statement</td><td>Recorded only</td><td>Write what you would say</td></tr>
+    <tr><td>No change this week; Other</td><td>Recorded only</td><td></td></tr>
+  </tbody>
+</table>
+<h3>What you see</h3>
+<p>The world's reporting countries and reported cases, the week's news, and the injects and answers addressed to you,
+including the replies to your requests.</p>
+<h3>Questions to ask each week</h3>
+<ul>
+  <li>Which governments have we asked to share or verify their figures, and what did they answer?</li>
+  <li>What do we do next when the answer is silence or "no cases to report"?</li>
+  <li>What do we say in public: what is known, what is not, what is being done?</li>
+  <li>How do we handle a rumour or a leak we cannot confirm?</li>
+</ul>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<!-- H3 ============================================================ -->
+<section class="handout" id="h3" aria-labelledby="h3-title">
+<h2 id="h3-title">H3. Decision log (paper backup)</h2>
+<p>Team: <span class="field"></span></p>
+<p class="intro">One row per decision. Write what the figures said when you decided, not what you think is true.
+Confidence: low, medium or high.</p>
+<table>
+  <thead>
+    <tr><th scope="col">Week</th><th scope="col">Decision</th><th scope="col">Reason</th><th scope="col">Confidence</th><th scope="col">What the figures said</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td></tr>
+  </tbody>
+</table>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<!-- H4 ============================================================ -->
+<section class="handout" id="h4" aria-labelledby="h4-title">
+<h2 id="h4-title">H4. Inject cards</h2>
+<p class="stamp">Facilitator only</p>
+<p class="intro">Keep these cards from the room until the reveal. Before issuing each scheduled inject, check Truth now
+with the projector blanked: the room's decisions may have changed whether it applies.</p>
+
+<h3>Blank inject card</h3>
+<div class="card">
+  <p><span class="field-label">Week and minute of the turn:</span> <span class="field"></span></p>
+  <p><span class="field-label">Kind</span> (news, leaked report, silence spotlight, another government's order, world
+  posture, imported cases, cover-up exposed): <span class="field"></span></p>
+  <p><span class="field-label">Country:</span> <span class="field"></span></p>
+  <p><span class="field-label">What the room sees:</span> <span class="field"></span></p>
+  <p><span class="field-label">From</span> (in the story) <span class="field"></span></p>
+  <p><span class="field-label">To</span> (all teams, or one team): <span class="field"></span></p>
+  <p><span class="tick">Announced</span> <span class="tick">Silent</span> · Truth flag (news only):
+  <span class="tick">true</span> <span class="tick">false</span> <span class="tick">unknown</span></p>
+  <p><span class="field-label">Expected action:</span> <span class="field"></span></p>
+  <p><span class="field-label">Objective:</span> <span class="field"></span> <span class="tick">Issued</span></p>
+</div>
+
+<h3>The worked sample's injects (scenario code Z2-PHL-4-DD674931245102)</h3>
+<table>
+  <thead>
+    <tr><th scope="col">Time</th><th scope="col">Inject</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Expected action</th><th scope="col">Objective</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Week 1, minute 0</td><td>News on the Philippines (truth flag true): <span class="in-world">"Hospitals in the Philippines report unusual admissions"</span></td><td>News media</td><td>All teams</td><td>Ask for the Philippines' figures; decide what to tell all governments</td><td>1, 2</td></tr>
+    <tr><td>Week 2, minute 0</td><td>Silence spotlight on the Philippines: <span class="in-world">"The Philippines has reported no cases"</span></td><td>Public figures</td><td>All teams</td><td>Ask, or ask again; weigh the news against the silence</td><td>1, 2</td></tr>
+    <tr><td>Week 3, minute 0</td><td>Leaked report on the Philippines: <span class="in-world">"A leaked ministry report from the Philippines puts active cases at 82 as of day 39"</span></td><td>A leaked document</td><td>All teams</td><td>Decide how to use an unconfirmed leak; press for verification; consider a statement</td><td>1, 4</td></tr>
+    <tr><td>Week 4, minute 0</td><td>Imported cases, 20 into Brazil from the Philippines: <span class="in-world">"Unconfirmed reports of infected travellers arriving in Brazil from the Philippines"</span></td><td>Unconfirmed reports</td><td>All teams</td><td>Ask for Brazil's figures; review the travel posture and its costs</td><td>3, 2</td></tr>
+    <tr><td>Week 5, minute 0</td><td>Cover-up exposed in India (the room sees India admit its outbreak in the news)</td><td>Video spread online</td><td>All teams</td><td>Ask what earlier signs were missed; consider an international emergency</td><td>2, 4</td></tr>
+    <tr><td>Week 6, minute 0 (180 minutes only)</td><td>Another government's order: Japan grounds all flights</td><td>Japan's government</td><td>All teams</td><td>Respond to a measure beyond the recommended posture</td><td>3, 4</td></tr>
+  </tbody>
+</table>
+
+<h3>The six sample cards</h3>
+<div class="card"><p><strong>Week 1 · News · the Philippines · announced · truth: true</strong></p>
+<p class="in-world">"Hospitals in the Philippines report unusual admissions"</p>
+<p>Learning point: unofficial reports and verification. Voice if useful: a journalist asks External relations to
+confirm.</p></div>
+<div class="card"><p><strong>Week 2 · Silence spotlight · the Philippines · announced</strong></p>
+<p class="in-world">"The Philippines has reported no cases"</p>
+<p>Learning point: silence is not evidence of absence.</p></div>
+<div class="card"><p><strong>Week 3 · Leaked report · the Philippines · announced</strong></p>
+<p class="in-world">"A leaked ministry report from the Philippines puts active cases at 82 as of day 39"</p>
+<p>Learning point: knowing against notifying; using information that cannot be confirmed.</p></div>
+<div class="card"><p><strong>Week 4 · Imported cases · Brazil, 20 people, arriving from the Philippines ·
+announced</strong></p>
+<p class="in-world">"Unconfirmed reports of infected travellers arriving in Brazil from the Philippines"</p>
+<p>Learning point: points of entry; proportionate travel measures.</p></div>
+<div class="card"><p><strong>Week 5 · Cover-up exposed · India · announced</strong></p>
+<p>The room sees India admit its outbreak in the news, if India is covering up. Check Truth now first.</p>
+<p>Learning point: the cost of late notification; when to declare an emergency.</p></div>
+<div class="card"><p><strong>Week 6 (180 minutes only) · Another government's order · Japan · ground flights ·
+announced</strong></p>
+<p>The room sees the order's public news.</p>
+<p>Learning point: measures beyond recommendations, and how to respond without power to compel.</p></div>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<!-- H5 ============================================================ -->
+<section class="handout" id="h5" aria-labelledby="h5-title">
+<h2 id="h5-title">H5. Facilitator run sheet</h2>
+<p class="stamp">Facilitator only</p>
+<p><span class="field-label">Exercise title:</span> <span class="field"></span></p>
+<p><span class="field-label">Scenario code · cell · start day · weeks:</span> <span class="field"></span></p>
+<p><span class="field-label">Agenda:</span> <span class="tick">150 minutes</span> <span class="tick">180 minutes</span>
+<span class="tick">one week per turn</span> <span class="tick">two weeks per turn</span></p>
+
+<h3>Timings and checkpoints</h3>
+<table>
+  <thead><tr><th scope="col">Clock</th><th scope="col">Part</th><th scope="col">Checkpoint</th><th scope="col">Done</th></tr></thead>
+  <tbody>
+    <tr><td class="blank"></td><td>Welcome, objectives, ground rules, roles</td><td>Intended use and "no fault" read out</td><td></td></tr>
+    <tr><td class="blank"></td><td>Briefing cards and the desk</td><td>Every team has found its tab</td><td></td></tr>
+    <tr><td class="blank"></td><td>Turn 1</td><td>Inject issued; decisions committed with reasons</td><td></td></tr>
+    <tr><td class="blank"></td><td>Turn 2</td><td>Answers to requests read out first</td><td></td></tr>
+    <tr><td class="blank"></td><td>Turn 3</td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td>Break</td><td>Page paused at a boundary</td><td></td></tr>
+    <tr><td class="blank"></td><td>Turn 4</td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td>Turn 5</td><td>150 minutes: End now (two presses) at the next boundary</td><td></td></tr>
+    <tr><td class="blank"></td><td>Turn 6 (180 minutes)</td><td>The planned end</td><td></td></tr>
+    <tr><td class="blank"></td><td>Reveal</td><td>Show the true map; open the report</td><td></td></tr>
+    <tr><td class="blank"></td><td>Debrief</td><td>Outcome-bias box read (H7)</td><td></td></tr>
+    <tr><td class="blank"></td><td>Close</td><td>Feedback forms; report and record copied; Leave</td><td></td></tr>
+    <tr><td class="blank"></td><td>Contingency (10 minutes)</td><td></td><td></td></tr>
+  </tbody>
+</table>
+
+<h3>Injects (MSEL style)</h3>
+<table>
+  <thead><tr><th scope="col">Time</th><th scope="col">Inject</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Expected action</th><th scope="col">Objective</th><th scope="col">Issued</th></tr></thead>
+  <tbody>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="blank"></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  </tbody>
+</table>
+
+<h3>Reminders</h3>
+<ul>
+  <li><strong>Blank the projector</strong> before Truth now, the run sheet or any view that takes two presses.</li>
+  <li><strong>Check Truth now</strong> before each scheduled inject: is the target still covering up?</li>
+  <li><strong>An inject not issued stays due</strong> at the next boundary: keep it for later when the room is busy.</li>
+  <li><strong>Reopen is lost</strong> once an inject follows the commit: issue nothing between Commit and Play.</li>
+  <li><strong>150 minutes:</strong> after turn 5, press End now (twice) at the boundary. It acts only at a boundary.</li>
+  <li><strong>In the offline file:</strong> Copy the record at the end of each week and paste it into a document.</li>
+</ul>
+
+<h3>End of the session</h3>
+<ol>
+  <li>Reveal; Show the true map; open the after-action report.</li>
+  <li>Copy the report (or Save report, in the offline file) and Copy the record (or Save record).</li>
+  <li>Collect the feedback forms (H8).</li>
+  <li>Leave the exercise (two presses), or Discard the saved exercise from the resume banner (two presses).</li>
+</ol>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<!-- H6 ============================================================ -->
+<section class="handout" id="h6" aria-labelledby="h6-title">
+<h2 id="h6-title">H6. Evaluator observation form</h2>
+<p><span class="field-label">Evaluator (role):</span> <span class="field"></span></p>
+<p><span class="field-label">Team or cell observed · objective:</span> <span class="field"></span></p>
+<p class="intro">Record observations, not scores: what you saw, when, and what information the team used. Note
+strengths and areas to improve. Judge the process, never the simulated result.</p>
+<table>
+  <thead>
+    <tr><th scope="col">Capability</th><th scope="col">What you observed (week, team, decision or discussion)</th><th scope="col">Information used, and its timing</th><th scope="col">Strengths</th><th scope="col">Areas to improve</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Detection and notification</th><td class="blank-tall"></td><td></td><td></td><td></td></tr>
+    <tr><th scope="row">Information sharing</th><td class="blank-tall"></td><td></td><td></td><td></td></tr>
+    <tr><th scope="row">Travel measures</th><td class="blank-tall"></td><td></td><td></td><td></td></tr>
+    <tr><th scope="row">Risk communication</th><td class="blank-tall"></td><td></td><td></td><td></td></tr>
+    <tr><th scope="row">Coordination</th><td class="blank-tall"></td><td></td><td></td><td></td></tr>
+  </tbody>
+</table>
+<p><span class="field-label">Was the objective met? What would you recommend?</span></p>
+<p><span class="field"></span><span class="field"></span></p>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<!-- H7 ============================================================ -->
+<section class="handout" id="h7" aria-labelledby="h7-title">
+<h2 id="h7-title">H7. Debrief questions</h2>
+<div class="box">
+<h3>Outcome bias: judge the process, never the simulated result</h3>
+<ul>
+  <li>Each counterfactual in the after-action report is a single stochastic run. Another run could differ.</li>
+  <li>The size of every intervention's effect (border closures, travel policy, cordons, martial law, stay-at-home
+    orders) is a design value of the tool, not evidence.</li>
+  <li>So simulated outcomes are not evidence for or against travel restrictions or coercive measures. Nobody says a
+    measure "worked" or "failed" because of what the simulation showed.</li>
+  <li>Judge decisions on process: the information used, its timing, the rationale recorded, and notification and
+    information sharing.</li>
+</ul>
+</div>
+
+<h3>The debrief in five questions</h3>
+<ol>
+  <li>What did you expect would happen?</li>
+  <li>What happened?</li>
+  <li>What went well, and why?</li>
+  <li>What could be improved, and why?</li>
+  <li>What will you do next, and who will do it?</li>
+</ol>
+
+<h3>Questions tied to IHR (2005)</h3>
+<table>
+  <thead><tr><th scope="col">Article</th><th scope="col">Cell</th><th scope="col">Question</th></tr></thead>
+  <tbody>
+    <tr><td>Art. 3, principles</td><td>Both</td><td>How did you weigh rights and proportionality in your decisions or recommendations?</td></tr>
+    <tr><td>Art. 4, responsible authorities</td><td>Country</td><td>Who played the focal point's role, and was it clear who could notify?</td></tr>
+    <tr><td>Art. 6, notification</td><td>Country</td><td>When did your government "know"? What did your own count say against the public figures, and what did your country's obligations require then?</td></tr>
+    <tr><td>Art. 7, information-sharing</td><td>Country</td><td>What did you share about events you could not yet explain, and when?</td></tr>
+    <tr><td>Art. 9, other reports</td><td>Both</td><td>How should unofficial reports, such as a leak or a silence, be treated?</td></tr>
+    <tr><td>Art. 10, verification</td><td>International</td><td>When a government answered with silence or "no cases to report", what did you do next, and when?</td></tr>
+    <tr><td>Art. 11, information to all States Parties</td><td>International</td><td>What did you tell all governments, when, and on what information?</td></tr>
+    <tr><td>Art. 12, determining an emergency</td><td>International</td><td>What would you have needed to see to declare an international emergency, and whom would you have consulted?</td></tr>
+    <tr><td>Arts 15–18, recommendations</td><td>International</td><td>Was the travel posture you recommended the least restrictive that met your aim, and how did you explain it?</td></tr>
+    <tr><td>Art. 43, additional measures</td><td>Country</td><td>What evidence and rationale did you have at the time of the decision, and did you share it?</td></tr>
+    <tr><td>Art. 44, collaboration and assistance</td><td>Both</td><td>What assistance did you ask for or offer, and what stood in the way?</td></tr>
+  </tbody>
+</table>
+<p class="intro">In this simulation every government follows the recommended travel posture, and the declaration of an
+international emergency is recorded only: discussion points, not how the Regulations work.</p>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<!-- H8 ============================================================ -->
+<section class="handout" id="h8" aria-labelledby="h8-title">
+<h2 id="h8-title">H8. Participant feedback form</h2>
+<p><span class="field-label">Your role in the exercise:</span> <span class="field"></span></p>
+<table>
+  <thead><tr><th scope="col">Statement</th><th scope="col">Disagree</th><th scope="col">Partly</th><th scope="col">Agree</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">The objectives were clear</th><td><span class="tick"></span></td><td><span class="tick"></span></td><td><span class="tick"></span></td></tr>
+    <tr><th scope="row">My role card told me what I could decide</th><td><span class="tick"></span></td><td><span class="tick"></span></td><td><span class="tick"></span></td></tr>
+    <tr><th scope="row">There was enough time to discuss each week</th><td><span class="tick"></span></td><td><span class="tick"></span></td><td><span class="tick"></span></td></tr>
+    <tr><th scope="row">Deciding on late and incomplete figures felt realistic</th><td><span class="tick"></span></td><td><span class="tick"></span></td><td><span class="tick"></span></td></tr>
+    <tr><th scope="row">The debrief helped me see what to improve</th><td><span class="tick"></span></td><td><span class="tick"></span></td><td><span class="tick"></span></td></tr>
+    <tr><th scope="row">I could read and use the screen</th><td><span class="tick"></span></td><td><span class="tick"></span></td><td><span class="tick"></span></td></tr>
+  </tbody>
+</table>
+<p><span class="field-label">The most useful moment, and why:</span></p>
+<p><span class="field"></span><span class="field"></span></p>
+<p><span class="field-label">What would you change?</span></p>
+<p><span class="field"></span><span class="field"></span></p>
+<p><span class="field-label">Did anything feel unserious, misleading or inappropriate for your setting?</span></p>
+<p><span class="field"></span><span class="field"></span></p>
+<p><span class="field-label">Anything that made the screen or the handouts hard to use (for example size, colour,
+language)?</span></p>
+<p><span class="field"></span></p>
+<p class="intro">Please do not write your name or other personal details on this form.</p>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+<!-- H9 ============================================================ -->
+<section class="handout" id="h9" aria-labelledby="h9-title">
+<h2 id="h9-title">H9. Glossary card</h2>
+<table>
+  <thead><tr><th scope="col">Term</th><th scope="col">Meaning in the exercise</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Official figures</th><td>The cases and deaths that governments publish, weekly: late, incomplete, and missing where a government is silent. With the news, they are almost all the room sees</td></tr>
+    <tr><th scope="row">Lag</th><td>The delay between something happening and its appearing in the official figures. Every figure is "as of" a day</td></tr>
+    <tr><th scope="row">Under-count</th><td>The official figures show fewer cases than are true</td></tr>
+    <tr><th scope="row">Announced</th><td>A government has made its outbreak public; its first official report is published</td></tr>
+    <tr><th scope="row">Denying (not announced)</th><td>A government has detected its outbreak but not announced it. To the room it looks like a country with no cases</td></tr>
+    <tr><th scope="row">Cover-up</th><td>The time during which a government keeps quiet about an outbreak it knows of</td></tr>
+    <tr><th scope="row">Own count</th><td>A government's internal count, kept from the day it detects its outbreak. In a Country cell the Health ministry sees it, marked "Not public"</td></tr>
+    <tr><th scope="row">Simulated</th><td>A decision that changes the simulation</td></tr>
+    <tr><th scope="row">Recorded only</th><td>A decision that goes into the log and the report but changes nothing in the simulation</td></tr>
+    <tr><th scope="row">Cell</th><td>The group playing one side, on one shared screen</td></tr>
+    <tr><th scope="row">Team</th><td>A role within a cell</td></tr>
+    <tr><th scope="row">Inject</th><td>An event the facilitator adds</td></tr>
+    <tr><th scope="row">Boundary</th><td>The simulated day on which a turn starts</td></tr>
+    <tr><th scope="row">Truth</th><td>The simulation's own state, which the official figures report late, incompletely and sometimes not at all; revealed at the end</td></tr>
+  </tbody>
+</table>
+<footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · CC BY 4.0</footer>
+</section>
+
+</body>
+</html>

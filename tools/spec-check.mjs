@@ -214,14 +214,14 @@ export const SOURCE_NAMES = Object.freeze([
 const LICENCE_RES = [/CC BY(?:-[A-Z]{2})*(?:-[A-Z]{2})? \d\.\d(?: IGO)?/g, /public domain/gi, /ODbL/g, /WHO terms(?: of use)?/g,
   /no restrictions/gi];
 // Item 6: the decision records of the package-5 plan (SPEC-HISTORY §13.5.1), each a heading of Appendix A with a keyword of its title.
-// Package 6 adds its plan's records (A25–A27) and the user's decisions after its build (A28: U1–U5); package 7 its own (A29); package 8 its own (A31); package 9 its own (A32); package 10 its own (A34); package 11 its own (A35).
+// Package 6 adds its plan's records (A25–A27) and the user's decisions after its build (A28: U1–U5); package 7 its own (A29); package 8 its own (A31); package 9 its own (A32); package 10 its own (A34); package 11 its own (A35); package 12 its own (A36); package 13 its own (A37).
 export const DECISION_RECORDS = Object.freeze([
   ["A1", "D1"], ["A2", "test 8"], ["A3", "busiest airport"], ["A4", "air routes"], ["A5", "REG_LOCK"],
   ["A6", "held-out rule"], ["A7", "origin rule"], ["A8", "isolated instrument"], ["A9", "Second waves"],
   ["A10", "holdout definition"], ["A11", "domestic flights"], ["A12", "Web Worker"], ["A13", "futures"],
   ["A14", "test 12"], ["A15", "survivor check"], ["A16", "near-limit"], ["A17", "NEAR_EXEMPT"], ["A18", "identity"],
   ["A19", "consolidation"], ["A25", "ceiling"], ["A26", "observer"], ["A27", "official-figures constants"],
-  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"], ["A33", "no size ceiling"], ["A34", "exercise"], ["A35", "pathogen"], ["A36", "government-network"],
+  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"], ["A33", "no size ceiling"], ["A34", "exercise"], ["A35", "pathogen"], ["A36", "government-network"], ["A37", "credibility"],
 ]);
 // Item 12: the 13 items of the old known-limits list (SPEC-HISTORY §12.12), the README's "Choices still open" and the declined
 // amendment C1, each by a keyword that Appendix B must contain.
@@ -272,6 +272,113 @@ export const FROZEN_CITATIONS = Object.freeze([
 export const FROZEN_CITATIONS_COUNT = 24; // Appendix A22 enumerates 20; Appendix A35 adds the 4 in the frozen src/sim.js
 export const FROZEN_CITATIONS_RECORD = "A22";
 const lineSha = (line) => createHash("sha256").update(line).digest("hex").slice(0, 12);
+
+// ---------------------------------------------------------------- item 15 and the package 13 texts -----------------
+// Package 13 (Appendix A37; plan section 8.1): item 15 also scans the package 13 texts, with one narrow suppression for
+// those texts only; SPEC.md and SPEC-MAP.md are checked exactly as before. The matcher is a pure function, so that a
+// synthetic test can import it (the main guard at the end keeps an import from running the checks).
+export const P13_TEXT_FILES = Object.freeze(["LICENSE", "NOTICE.md", "CITATION.cff", "CHANGELOG.md", "docs/methods.md",
+  "docs/methods-review.md", "docs/facilitator-guide.md", "docs/facilitator/handouts.html"]);
+export const P13_README_HEADING = "## Documents, licences and citation (package 13)";
+export const P13_FIXTURE = "test/fixtures/p13-readme.json";
+export const P13_OFFLINE = "docs/offline.md";
+// The README's protected text (lines 64-493 and 961-1009): never compared, kept or printed; the fixture's ranges are added.
+export const README_PROTECTED = Object.freeze([Object.freeze([64, 493]), Object.freeze([961, 1009])]);
+
+/** The package 13 texts item 15 scans, read from root in memory: {texts: [{name, text, p13: true}], problems}. Each
+ *  existing file of P13_TEXT_FILES is one text (a missing one is skipped: D13-1 checks that they exist). From the README,
+ *  its package 13 section (the line P13_README_HEADING to the end; none before step 5) and each in-place line the
+ *  fixture lists, by line number; from P13_OFFLINE, the fixture's in-place lines. A README line inside a protected range
+ *  is never compared or kept, whatever the fixture lists. A missing or unreadable fixture is a problem (item 15 fails). */
+export function p13Texts(root = ROOT) {
+  const texts = [], problems = [];
+  const read = (p) => { try { return readFileSync(join(root, p), "utf8"); } catch { return null; } };
+  for (const f of P13_TEXT_FILES) { const t = read(f); if (t !== null) texts.push({ name: f, text: t, p13: true }); }
+  let fx = null;
+  try { fx = JSON.parse(readFileSync(join(root, P13_FIXTURE), "utf8")); }
+  catch { problems.push(`${P13_FIXTURE} is missing or unreadable: the in-place lines cannot be scanned`); }
+  const own = (fx && fx.readme && Array.isArray(fx.readme.protected) ? fx.readme.protected : []).map((r) => [r.from, r.to]);
+  const shut = (n) => [...README_PROTECTED, ...own].some(([a, b]) => n >= a && n <= b);
+  const line = (lines, n) => (Number.isInteger(n) && n >= 1 && n <= lines.length ? lines[n - 1] : null);
+  const readme = read("README.md");
+  if (readme !== null) {
+    const lines = readme.split("\n");
+    let start = 0;
+    for (let n = 1; n <= lines.length && !start; n++) if (!shut(n) && lines[n - 1] === P13_README_HEADING) start = n;
+    if (start) {
+      const keep = [];
+      for (let n = start; n <= lines.length; n++) if (!shut(n)) keep.push(lines[n - 1]);
+      texts.push({ name: "README.md (package 13 section)", text: keep.join("\n"), p13: true });
+    }
+    for (const n of (fx && fx.readme && fx.readme.inPlace) || []) {
+      const t = shut(n) ? null : line(lines, n);
+      if (t !== null) texts.push({ name: `README.md:${n}`, text: t, p13: true });
+    }
+  }
+  const off = read(P13_OFFLINE);
+  if (off !== null) {
+    const lines = off.split("\n");
+    for (const n of (fx && fx.offline && fx.offline.inPlace) || []) {
+      const t = line(lines, n);
+      if (t !== null) texts.push({ name: `${P13_OFFLINE}:${n}`, text: t, p13: true });
+    }
+  }
+  return { texts, problems };
+}
+
+// The spans of a text that quote a quotable row's display verbatim, each with the display it quotes: the row id in
+// backticks (or in <code>), an optional colon, spaces and opening quote, then the display string; or the display string
+// on a table row (Markdown, or HTML on one line) whose first cell is the row id.
+function quotedSpans(text, rows) {
+  const spans = [];
+  const add = (start, r) => spans.push({ start, end: start + r.display.length, display: r.display });
+  for (const r of rows) {
+    for (const tok of ["`" + r.id + "`", "<code>" + r.id + "</code>"]) {
+      for (let i = text.indexOf(tok); i >= 0; i = text.indexOf(tok, i + 1)) {
+        const gap = /^:?[ \t]*(?:\n[ \t]*)?["“]?/.exec(text.slice(i + tok.length, i + tok.length + 24))[0];
+        if (text.startsWith(r.display, i + tok.length + gap.length)) add(i + tok.length + gap.length, r);
+      }
+    }
+  }
+  let off = 0;
+  for (const l of text.split("\n")) {
+    const md = /^\s*\|([^|]*)\|/.exec(l), html = /<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/i.exec(l);
+    const first = md ? md[1] : html ? html[1] : null;
+    const id = first === null ? "" : first.replace(/<[^>]*>/g, "").replace(/[`"“”]/g, "").trim();
+    if (id) for (const r of rows) if (r.id === id) for (let i = l.indexOf(r.display); i >= 0; i = l.indexOf(r.display, i + 1)) add(off + i, r);
+    off += l.length + 1;
+  }
+  return spans;
+}
+
+/** Item 15's matcher, pure: texts [{name, text, p13}] and rows [{file, id, display, check, quotable}] in; out, one
+ *  {file, id, text, p13} for each row with check set and each text holding that row's display string, or its
+ *  three-decimal ρ as "0.xyz [", "ρ 0.xyz" or "ρ = 0.xyz" (the last: A35's in-sample form, final review). In a text
+ *  without p13 (SPEC.md and SPEC-MAP.md) every occurrence counts, exactly as before. In a package 13 text an occurrence
+ *  is suppressed, neither a failure nor reported, only when all three hold: the text is a package 13 text; the
+ *  occurrence lies inside a quotation of a row with quotable set and check unset (an in-sample row; quotedSpans), whose
+ *  quoted string is that row's display verbatim, as D13-4 verifies; and the matched string occurs in that display. */
+export function displayMatches(texts, rows) {
+  const out = [];
+  const quotable = rows.filter((r) => r.quotable && !r.check && typeof r.id === "string" && r.id && typeof r.display === "string" && r.display);
+  for (const t of texts) {
+    const text = String(t.text), spans = t.p13 ? quotedSpans(text, quotable) : [];
+    const found = (s) => {
+      if (!t.p13) return text.includes(s);
+      for (let i = text.indexOf(s); i >= 0; i = text.indexOf(s, i + 1))
+        if (!spans.some((q) => i >= q.start && i + s.length <= q.end && q.display.includes(s))) return true;
+      return false;
+    };
+    for (const r of rows) {
+      if (!r.check) continue;
+      const d = typeof r.display === "string" ? r.display : "";
+      const rho = (d.match(/-?\d+\.\d{3}/) || [])[0];
+      const needles = [...(d ? [d] : []), ...(rho ? [`${rho} [`, `ρ ${rho}`, `ρ = ${rho}`] : [])];
+      if (needles.some(found)) out.push({ file: r.file, id: r.id, text: t.name, p13: !!t.p13 });
+    }
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------- the items ----------------------------------------
 function loadZSim() { return require(join(ROOT, "src/sim.js")); }
@@ -589,20 +696,25 @@ export async function runItems({ only = null, root = ROOT } = {}) {
   });
 
   await item(15, "no held-out value in SPEC.md or SPEC-MAP.md", () => {
-    const miss = [];
-    const check = (file) => {
+    const miss = [], rows = [];
+    const check = (file, quotable) => {
       if (!exists(file)) return;
       const j = readJson(file);
       for (const r of j.rows || []) {
+        const row = { file, id: r.id, display: typeof r.display === "string" ? r.display : "", check: false, quotable };
+        rows.push(row);
         if (!r.heldOut) continue;
-        const d = typeof r.display === "string" ? r.display : "";
-        const rho = (d.match(/-?\d+\.\d{3}/) || [])[0];
-        if ((d && specAndMap.includes(d)) || (rho && (specAndMap.includes(`${rho} [`) || specAndMap.includes(`ρ ${rho}`) || specAndMap.includes(`ρ = ${rho}`)))) miss.push(`${file}: ${r.id}`); // (ρ = …: A35's in-sample form, final review)
+        row.check = true;
       }
     };
-    check(realismFile());
-    check("tools/realism-v6.json");
-    return [...new Set(miss)];
+    check(realismFile(), true);
+    check("tools/realism-v6.json", false);
+    // SPEC.md and SPEC-MAP.md as one text, exactly as before; then the package 13 texts (Appendix A37, plan section 8.1),
+    // where a quotation of one of REALISM_FILE's in-sample rows, as D13-4 verifies it, is the only suppression.
+    const { texts, problems } = p13Texts(root);
+    for (const m of displayMatches([{ name: "SPEC.md and SPEC-MAP.md", text: specAndMap, p13: false }, ...texts], rows))
+      miss.push(m.p13 ? `${m.file}: ${m.id} (in ${m.text})` : `${m.file}: ${m.id}`);
+    return [...new Set([...miss, ...problems])];
   });
 
   await item(16, "package.json scripts and tool flags in SPEC.md or SPEC-MAP.md", () => {

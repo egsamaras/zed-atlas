@@ -1,0 +1,56 @@
+{
+  "about": "Package 13 G0 baseline (plan section 9 step 1; section 1.1; D13-11). Numbers and hashes only, no README text. Each sha256 is the hex digest of the file's lines from..to (1-based, inclusive; the file read as UTF-8 and split on \"\\n\", the empty string after a final newline dropped) joined with \"\\n\", with no trailing newline (the convention of tools/protected.mjs). \"sha256ExceptInPlace\" hashes lines 1..1191 with the lines in \"inPlace\" left out, the rest joined the same way; D13-11 compares it. The protected ranges are never printed, compared by text or diffed; a successor refreshes this file by an in-memory script that prints numbers only (plan section 8.2, \"Fixture refresh\").",
+  "capturedAt": {
+    "branch": "package-13",
+    "planCommit": "7299842",
+    "readmeAsOf": "56679e3",
+    "date": "2026-10-22"
+  },
+  "readme": {
+    "file": "README.md",
+    "lines": 1191,
+    "endsWithNewline": true,
+    "protected": [
+      {
+        "from": 64,
+        "to": 493,
+        "lines": 430,
+        "sha256": "da16bb3ccbe51e0032c8a099095e4904388ad71c196e3ffa3c936d5cc55a3aa4"
+      },
+      {
+        "from": 961,
+        "to": 1009,
+        "lines": 49,
+        "sha256": "10073b2c6099d0b5d2ab9902e3884d9ae0bcabb81f92c7ec33ac601c028c2032"
+      }
+    ],
+    "markers": {
+      "begin": 969,
+      "end": 1009
+    },
+    "before": {
+      "from": 1,
+      "to": 1191,
+      "lines": 1191,
+      "sha256": "115b8391c952f42808402a4865560e39dc77ecbf1b8b2eff130850ab4662fbf4",
+      "sha256ExceptInPlace": "71534d7bc04a1799a79de9ac12fe274dcd080b69aaecb092a8f63e49bdb821fe"
+    },
+    "inPlace": [
+      5,
+      20,
+      507,
+      523,
+      553,
+      1128,
+      1175
+    ]
+  },
+  "offline": {
+    "file": "docs/offline.md",
+    "lines": 228,
+    "endsWithNewline": true,
+    "inPlace": [
+      40
+    ]
+  }
+}

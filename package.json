@@ -2,6 +2,7 @@
   "name": "zombie-sim",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Global zombie outbreak simulator (metapopulation model on a world map)",
   "scripts": {
     "build": "node build.mjs",
