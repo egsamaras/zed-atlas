@@ -715,6 +715,17 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator at package 12's acceptance. Package 12 changes the page, the build and the tools only; src/sim.js, src/official.js and package 11's held-out dependency set are unchanged."
+  },
+  {
+   "stage": "package-13: planning (the first draft of 2026-10-16: two mappers, a planner, two critics, a finaliser; the revision of 2026-10-22 to the accepted packages 11 and 12: a planner, two critics, a finaliser), before the plan commit",
+   "date": "2026-10-22",
+   "configs": [
+    "No held-out score was computed, neither held-out reference file was opened, no tools/realism.mjs run and no SARS-like or mpox-like world run. The plan reports validation results by pointer only (the README's protected sections), with no held-out value in it.",
+    "Read in full: SPEC A35 and A36 (held-out protocol and exposure records, the SARS-like and mpox-like presets' literature values and sources, no held-out value); the package 11 and 12 plans' held-out sections by heading and name. Counts-only and in-memory checks: README lines 64-493 and 961-1009 withheld; src/sim.js and src/terms.js read in memory for K4 checks; src/app.js read only by tools/protected.mjs.",
+    "Exposures (no held-out value): the revision's planner printed one A35 paragraph in full before its withholding printer was built, holding a 36-character run of an mpox-like close-contact sentence (a K4 preset surface); one fixed-token grep printed three src/app.js line numbers (outside every protected range) without the filter. The first draft's reads (2026-10-16): SPEC sections 0-2.13 and the A-records, README lines 1-63 and 494-820 only, guard-safe in-sample results, web reads for licences and WHO guidance. Details: docs/package-13-plan.md sections 12.2-12.6."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator. Package 13 writes documents only; the engine, observer, page and held-out dependency set do not change."
   }
  ],
  "origin": "CHN",
