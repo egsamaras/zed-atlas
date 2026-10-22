@@ -37,7 +37,7 @@ Distributed with it:
 
 The file's third-party code keeps its own licences: d3 and topojson-client under ISC (with the notices of the modules d3
 bundles), Archivo and Newsreader under the SIL Open Font License 1.1. Their full texts are in a comment at the end of the
-file. Zed Atlas's own code has no licence yet; one is planned (package 13).
+file. Zed Atlas's own licence is proposed in package 13: MIT for the code (`LICENSE`) and CC BY 4.0 for the documents and the project's own data (`NOTICE.md`), adopted only when the author merges `package-13`. Neither output yet carries the project's own notice, so `LICENSE` and `NOTICE.md` must accompany a distributed copy of either output.
 
 ## 2. Distributing and verifying it
 

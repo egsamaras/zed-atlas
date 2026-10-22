@@ -43,7 +43,7 @@ drop arabic and french for now", A36).
   in-sample files read under the held-out guard (`tools/realism-p9-after.json`, `tools/official-p9.json`,
   `tools/realism-p11-pathogen.json`, `tools/p11-design-check.json`; section 9). In a table whose first column is a row
   id, the second column is that row's `display`.
-- "[unverified]", or in a few places its short form "[V]", marks a fact this document could not verify from the repository or a bibliographic record; the list is at the
+- "[unverified]" marks a fact this document could not verify from the repository or a bibliographic record; the list is at the
   end. Held-out sources are marked "as recorded; not re-verified (held-out source)".
 - Every count in this document was re-counted at `56679e3` by a script over the code or the data (never over a held-out
   file) unless it says otherwise.
@@ -96,7 +96,7 @@ above). Every disease run is stamped "Illustrative scenario: not a forecast" (SP
   baseline (`covid.basePax`: 0.772 [0.712–0.817]; `h1n1.basePax`: 0.652 [0.555–0.725]), and for H1N1 also below the 0.70 target, which passes only as an
   ensemble mean. Being unpaired, this does not show that a single run is worse than that ranking (section 9.3).
 - **Held-out (out-of-sample) external validation, intended as independent in Eddy's sense:** arrival order against two
-  outbreaks kept out of every modelling choice, the international spread of SARS in 2003 and of mpox in 2022 [V],
+  outbreaks kept out of every modelling choice, the international spread of SARS in 2003 and of mpox in 2022 [unverified],
   measured with the same instrument and one present-day travel network standing in for both years (section 9.5). Its
   independence is qualified: zombie held-out rows were computed at every data freeze, in at least nine recorded
   computations held in seven files, and 2-seed zombie held-out rows are computed in memory at every `npm test` run
@@ -1422,7 +1422,7 @@ prototypes, not measured rows, and are not used here.
 
 **What it is.** The same arrival-order instrument, run against reference data that, under the held-out rule (SPEC §7.5),
 no modelling choice was based on, with the qualifications below: the
-international spread of SARS in 2003 and of mpox in 2022 [V], from fixed origins and months, with pre-registered references built by
+international spread of SARS in 2003 and of mpox in 2022 [unverified], from fixed origins and months, with pre-registered references built by
 `tools/heldout-refs.mjs` whose dates are not in SPEC (SPEC §7.5). Package 11 added pathogen held-out rows with the SARS-like and Mpox-like
 presets. Every held-out row id is listed in SPEC §7.5: six zombie rows (the `heldout.*` ids, SPEC §7.8 item 3) and
 package 11's 31 pathogen held-out rows (A35). This document does not reproduce the id list (section 9.6 and the list of
@@ -1455,13 +1455,13 @@ planning entries continue it.
 **Measured once per data freeze, then once after a freeze.** Zombie held-out rows were computed at every data freeze. The
 files that store them (SPEC §0.3; A6; `docs/package-13-plan.md`, "Words used throughout") are seven:
 `tools/realism-v4-full.json` and `tools/realism-v5.json` (package 3), `tools/realism-v6.json` and `tools/heldout-ladder.json`
-(package 4; the ladder computes them on three stages), `tools/realism-v7.json` (package 5; A21's harness entry records each held-out row identical to v6's),
+(package 4; the ladder computes them on three stages), `tools/realism-v7.json` (package 5; A21's harness entry records each held-out row identical to `tools/realism-v6.json`'s),
 `tools/realism-v8.json` (package 9, identical to v7's, A32) and `tools/realism-v9.json` (package 11, identical to v8's,
 A35): seven files, holding at least nine recorded computations, since the ladder file holds three stages. Package 3's
 design prototype also printed held-out rows in 12 of its 35 logged results (A6); SPEC §7.5 mentions repeats of the
 package-3 and package-4 measurements that the A-records do not count; and every `npm test` run computes 2-seed zombie
 held-out rows in memory, unprinted, under the standing exposure entry "Test suite (npm test)" (SPEC §7.5). Nine is
-therefore a lower bound [V]. Each
+therefore a lower bound [unverified]. Each
 of the first four was on a changed model; each result was published in the README, where the project's director saw it
 before directing the next package, so later versions were designed after earlier held-out results existed. The set is a
 test set reported repeatedly, not a single untouched one, even though no agent tuned on it. **Package 11's measurement**
@@ -2186,9 +2186,9 @@ read; each identified with SPEC §4.3's author-year name by author, year and top
 
 ---
 
-## Unverified items ([V])
+## Unverified items
 
-Each item below is marked "[unverified]" (or "[V]") where it occurs. Items 3 and 8 were resolved. The internal citation
+Each item below is marked "[unverified]" where it occurs. Items 3 and 8 were resolved. The internal citation
 checker could not resolve the others by gate G3 (2026-10-22), so each stands as unverified, with what was checked.
 1. The held-out outbreaks: that the held-out rows compare arrival order with the international spread of SARS in 2003
    and of mpox in 2022 is inferred from SPEC §2.14.3's admissibility rule and A35; SPEC §7.5's list of references is
