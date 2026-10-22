@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tools/en-identity.mjs (package 12, plan §1.4 and §8; U12-1): the English-identity DOM test.
+// tools/en-identity.mjs (package 12, plan section 1.4 and §8; U12-1): the English-identity DOM test.
 //
 //   node tools/en-identity.mjs --capture [--page <preview.html>] [--out <fixture.json>] [--only <prefix>]
 //       captures the baseline: every visible text node, every accessible name, title, placeholder, aria-valuetext and
@@ -15,7 +15,7 @@
 //       allowed only by an entry of the fixture's `allow` list (a fix id of plan §1.2 with R-A's agreement, or the run's
 //       G-top and K20 items). Exit 0 when nothing else differs.
 //
-// Held-out rules (plan §4.6, K4): `#g-real` is never captured as text (one sha256 of its text, computed in the page, and
+// Held-out rules (plan section 4.6, K4): `#g-real` is never captured as text (one sha256 of its text, computed in the page, and
 // it is set to display: none before anything is read); package 11's SARS-like and mpox-like preset surfaces (their
 // blurbs, caveat and sources, the mpox-like orders reason, and any element whose text holds one of those strings) are
 // marked in the page, set to visibility: hidden and stored as sha256 only; every captured text matching the count-only
@@ -36,7 +36,7 @@
 // the same session does not hold (the halt cover's session holds two deliberate ones); the pseudo-locale logs have no
 // baseline, so each of their errors is one. Each run prints one more line (logLine) with the two counts, which
 // tools/smoke.mjs also requires.
-// Run-specific additions (package 12, step 3; plan §1.2 G-top, §1.4, K20): RUN_ADDS allows, only in its runs and only as new
+// Run-specific additions (package 12, step 3; plan §1.2 G-top, plan section 1.4, K20): RUN_ADDS allows, only in its runs and only as new
 // entries, what a top-level page adds to the report sheet (G-top: "Print / Save as PDF"; the Save hint shows only after a
 // Save, which no state presses) and what the offline file adds to the help (K20's section); each is also expected there,
 // so a run in which it never appears fails. RUN_NOT_SHOWN lists the template elements only the offline file shows (K20's
@@ -161,7 +161,7 @@ function haltInit() {
   } });
 }
 
-// Marks and hides the held-out preset surfaces and #g-real (K4, plan §4.6). Returns the count of marked elements.
+// Marks and hides the held-out preset surfaces and #g-real (K4, plan section 4.6). Returns the count of marked elements.
 // The held-out strings are read from the page's own data and never leave it.
 const HIDE = `(function () {
   const doc = document;
@@ -865,7 +865,7 @@ export function remapBaseline(allow, entries) {
   });
 }
 
-// ---- the screenshot guard (K4, plan §4.6; review G2 round 1, finding 2) ------------------------------------------------
+// ---- the screenshot guard (K4, plan section 4.6; review G2 round 1, finding 2) ------------------------------------------------
 // Every screenshot taken in package 12 goes through k4Screenshot: tools/smoke.mjs's shot(), R-P's presentation shots, K3's
 // font comparison and any scratch script (import it from this file). In every frame of the page it first hides `#g-real`
 // (display: none), every held-out preset surface by test/fixtures/protected.json's selectors (visibility: hidden), and, by
@@ -873,7 +873,7 @@ export function remapBaseline(allow, entries) {
 // strain card too), the close-contact sentences (ZTerms PATHOGEN setup.orders.contact, travel.contact, lock.contact), a
 // held-out name (the count-only scan, /sars|mpox|held/i) or the about-the-data note; then it checks every one of them with
 // getComputedStyle (the element and each descendant), and takes the screenshot only when none is showing. A full-page
-// screenshot is refused while the guide is open (plan §4.6: never a whole-guide screenshot; clipped element screenshots of
+// screenshot is refused while the guide is open (plan section 4.6: never a whole-guide screenshot; clipped element screenshots of
 // other sections are allowed). Afterwards the page is restored (k4Unhide), so a check that runs after a shot sees the page
 // as before. Only counts leave the page; `#g-real`'s text is never walked.
 /** The CSS selectors of the fixture's held-out preset surfaces (a surface given by text only, the exercise strain card and
@@ -947,9 +947,9 @@ const K4_VERIFY = `(function (SEL) {
   return { matched, unhidden, invalid, gReal, textHits, marked: doc.querySelectorAll('[data-p12-k4]').length, styled: !!doc.getElementById('p12-k4') };
 })`;
 // Package 12, G3 review (builder A): the axe scans (U12-4) and U12-8's clipping probe leave out only #g-real and the held-out
-// preset surfaces (plan §4.5): after k4Guard, k4Release lifts the hiding of what the guard hid by text only because it names
+// preset surfaces (plan section 4.5): after k4Guard, k4Release lifts the hiding of what the guard hid by text only because it names
 // a held-out dataset or says "held" (the count-only scan) and of the about-the-data note, which hold no held-out data (plan
-// §4.6), unless a held-out preset's own string (blurb, caveat, sources, the close-contact sentences) shows in it; #g-real
+// section 4.6), unless a held-out preset's own string (blurb, caveat, sources, the close-contact sentences) shows in it; #g-real
 // and the fixture's selectors stay hidden by the guard's style. Counts leave the page, never text. k4Unhide restores all.
 const K4_RELEASE = `(function () {
   const doc = document, isHeld = (${K4_STRINGS})();
@@ -1020,7 +1020,7 @@ export async function k4Screenshot(page, opts = {}) {
     if (shot.fullPage) {
       let open = false;
       for (const f of k4Frames(page)) { try { open = open || await f.evaluate(() => { const gd = document.getElementById('guide'); return !!gd && !gd.hidden && gd.getClientRects().length > 0; }); } catch (e) { open = true; } }
-      if (open) throw new Error('K4 (plan §4.6): no full-page screenshot while the guide is open; clip to a section instead');
+      if (open) throw new Error('K4 (plan section 4.6): no full-page screenshot while the guide is open; clip to a section instead');
     }
     return await page.screenshot(shot);
   } finally {
@@ -1060,7 +1060,7 @@ if (invokedDirectly) {
       const notSeen = tmpl.filter((q) => !seen.has(q));
       const page = readFileSync(opt.page);
       const fixture = {
-        about: 'Package 12 G0 baseline of the English-identity DOM test (U12-1; plan §1.4, §8): every visible text node, accessible name, title, placeholder, aria-valuetext and alt, CSS-generated text and visible form value, per state, captured by tools/en-identity.mjs on package 11\'s accepted head before any package 12 change. Keys: <width>/<session>/<state>. Held-out-adjacent text is a sha256 only ("#" + hex); #g-real is one sha256; volatile entries keep their key only.',
+        about: 'Package 12 G0 baseline of the English-identity DOM test (U12-1; plan section 1.4, §8): every visible text node, accessible name, title, placeholder, aria-valuetext and alt, CSS-generated text and visible form value, per state, captured by tools/en-identity.mjs on package 11\'s accepted head before any package 12 change. Keys: <width>/<session>/<state>. Held-out-adjacent text is a sha256 only ("#" + hex); #g-real is one sha256; volatile entries keep their key only.',
         page: { file: path.relative(ROOT, opt.page), sha256: createHash('sha256').update(page).digest('hex'), bytes: page.length },
         capturedAt: new Date().toISOString().slice(0, 10),
         runs: { a: 'framed: <iframe sandbox="allow-scripts"> around the page', b: 'top level' },

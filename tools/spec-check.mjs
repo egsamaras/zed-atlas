@@ -221,7 +221,7 @@ export const DECISION_RECORDS = Object.freeze([
   ["A10", "holdout definition"], ["A11", "domestic flights"], ["A12", "Web Worker"], ["A13", "futures"],
   ["A14", "test 12"], ["A15", "survivor check"], ["A16", "near-limit"], ["A17", "NEAR_EXEMPT"], ["A18", "identity"],
   ["A19", "consolidation"], ["A25", "ceiling"], ["A26", "observer"], ["A27", "official-figures constants"],
-  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"], ["A33", "no size ceiling"], ["A34", "exercise"], ["A35", "pathogen"],
+  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"], ["A33", "no size ceiling"], ["A34", "exercise"], ["A35", "pathogen"], ["A36", "government-network"],
 ]);
 // Item 12: the 13 items of the old known-limits list (SPEC-HISTORY §12.12), the README's "Choices still open" and the declined
 // amendment C1, each by a keyword that Appendix B must contain.

@@ -101,7 +101,7 @@ export const OUTPUTS = Object.freeze({
   fragment: Object.freeze({ vendor: 'cdn', fonts: 'link', doc: false, csp: false, prefix: null }),
   offline: Object.freeze({ vendor: 'inline', fonts: 'inline', doc: true, csp: true, prefix: 'zed-offline-12.' }),
 });
-// What a page of each output may reach (U12-2; plan §1.3 O-net, §8 "request interception on every page of every run"),
+// What a page of each output may reach (U12-2; plan section 1.3 O-net, §8 "request interception on every page of every run"),
 // derived from the configurations above: a page of the fragment the two CDN scripts of CDN_SCRIPTS and Google Fonts
 // (FONT_LINKS's css2 stylesheet and the font files it names on fonts.gstatic.com); the offline file nothing. file:, data:,
 // blob: and about: are local. tools/smoke.mjs's request interception and tools/en-identity.mjs's sessions (U12-1's runs)

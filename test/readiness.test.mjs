@@ -1,4 +1,4 @@
-// Readiness tests (package 12, docs/package-12-plan.md §3.5, §3.7, §4.6, §4.7 and §8; builder O): N-1 the protected ranges,
+// Readiness tests (package 12, docs/package-12-plan.md §3.5, §3.7, plan section 4.6, plan section 4.7 and §8; builder O): N-1 the protected ranges,
 // N-2 the storage lint, N-3 the page's end marker and its boot guard; review G2 round 1 added N-0, the syntax pre-check and
 // its guard, and N-4, K4's screenshot guard; review G2 round 2 added N-5, that the pre-check runs first; review G2 round 3
 // added N-6 and N-7, the shared output filter (tools/protected.mjs --filter) on placeholder sources; review G2 round 4 made
@@ -75,7 +75,7 @@ test('N-1. the protected ranges: each range\'s sha256 equals test/fixtures/prote
   const got = locateProtected({ root: ROOT });
   const fx = JSON.parse(readFileSync(path.join(ROOT, FIXTURE), 'utf8'));
   assert.deepEqual(got.ranges.map((x) => x.name).sort(), (fx.ranges || []).map((x) => x.name).sort(), 'the same ranges as the fixture');
-  assert.ok(got.ranges.length >= 3, 'the three ranges of plan §4.7');
+  assert.ok(got.ranges.length >= 3, 'the three ranges of plan section 4.7');
   for (const name of OUTSIDE) {
     const d = got.outside.find((x) => x.name === name);
     assert.ok(d, name + ' is located');
@@ -207,7 +207,7 @@ test('N-3. window.ZEND is set by the last statement of src/app.js; the boot guar
 });
 
 // ------------------------------------------------------------------ N-4
-// (review G2 round 1, finding 2) K4 (a), plan §4.6: every screenshot hides #g-real and the held-out preset surfaces by the
+// (review G2 round 1, finding 2) K4 (a), plan section 4.6: every screenshot hides #g-real and the held-out preset surfaces by the
 // fixture's selectors and checks them with getComputedStyle first. The guard is tools/en-identity.mjs's k4Guard and
 // k4Screenshot (its in-page behaviour is checked in a browser by tools/smoke.mjs's [p12-k4] check); here: it covers every
 // selector of the fixture, and no screenshot in tools/smoke.mjs or tools/en-identity.mjs bypasses it. Line numbers only.
@@ -277,7 +277,7 @@ test('N-5. the pre-check runs first: npm test starts with node tools/protected.m
 });
 
 // ------------------------------------------------------------------ N-6, N-7
-// (review G2 round 3) tools/protected.mjs's shared filter (plan §4.7 (c)), on placeholder sources: a page holding the
+// (review G2 round 3) tools/protected.mjs's shared filter (plan section 4.7 (c)), on placeholder sources: a page holding the
 // declarations the locator looks for around placeholder lines (PH_*), in a temporary folder that is also a git repository
 // with two commits (R1, then R2, which adds 18 lines above the ranges, drops pgExtra and one filler line), its working tree
 // at R2. No test here holds a line of the real src/app.js; the CLI checks on this repository feed placeholders only.

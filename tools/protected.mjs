@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tools/protected.mjs (package 12, plan §4.7): the protected ranges of src/app.js, located by name and token on every call
+// tools/protected.mjs (package 12, plan section 4.7): the protected ranges of src/app.js, located by name and token on every call
 // (never by a line number), and the one shared output filter.
 //
 //   node tools/protected.mjs                 first checks that src/app.js compiles, as it is and as the build inlines it
@@ -59,7 +59,7 @@
 //       of file` directly after a row, once for each side of a file) is refused whole: nothing of it is printed, the
 //       reason goes to stderr, the exit is 1. (Review G2 round 3, both findings; round 4, both findings; G2c round 1.)
 //
-// The ranges (plan §4.7):
+// The ranges (plan section 4.7):
 //   guideRealism    from the line after gTable's closing line to the line before `function guideRegions`;
 //   guideHTML.g-real   the `gSec('g-real'` call in guideHTML (its whole lines);
 //   guideHTMLPg.g-real the `gSec('g-real'` call in guideHTMLPg (package 11's pathogen "what was checked" body) and every
@@ -89,9 +89,9 @@ export const APP = 'src/app.js';
 export const INDEX = 'src/index.html';
 export const FIXTURE = 'test/fixtures/protected.json';
 export const MARGIN = 10;
-// The count-only held-out-name scan of plan §4.6 (it flags lines; it never prints them).
+// The count-only held-out-name scan of plan section 4.6 (it flags lines; it never prints them).
 export const HELD_OUT_SCAN = /sars|mpox|held/i;
-// Declarations that must lie wholly outside every range (plan §4.7, N-1).
+// Declarations that must lie wholly outside every range (plan section 4.7, N-1).
 export const OUTSIDE = Object.freeze(['gTable', 'gSec', 'GUIDE_SECTIONS_ALL']);
 // The guide's shared helpers a section call may name without their bodies becoming part of the section.
 export const SHARED = Object.freeze(['gSec', 'gTable', 'gRow', 'esc', 'escHtml', 'fmt', 'fmtInt', 'fmtPct', 'T', 'L', 'tt']);

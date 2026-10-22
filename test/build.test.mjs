@@ -13,14 +13,14 @@ import { buildZData, zdataHash } from '../tools/zdata.mjs';
 import { cp, readdir } from 'node:fs/promises';
 import { OFFLINE_MAX_BYTES, OUTPUTS, OFFLINE_FILES, FONT_LINKS, HOST_RESET, NOTICES, NOTICE_CSS, ZDATA_BUILT_AT, builtAtFrom, cspFor, offlineBanList, BANNED_IN_SCRIPTS } from '../build.mjs';
 import { verifyOffline } from '../tools/vendor-verify.mjs';
-// Package 12 (review G2 round 2): tools/protected.mjs's guarded compile (plan §4.7).
+// Package 12 (review G2 round 2): tools/protected.mjs's guarded compile (plan section 4.7).
 import { checkSyntax, syntaxNote, compileGuarded, guardNote } from '../tools/protected.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Package 12 (review G2 round 2): the guarded syntax pre-check runs before any test of this file. Two checks below compile
 // the built page's scripts: the pre-package 'no stray </script inside inlined content' (unguarded: its failure would print
 // the offending source line) and B12-1 (guarded). A line V8 reports can lie inside a protected range of src/app.js (plan
-// §4.7), so if src/app.js does not compile, as it is or as the build inlines it, no test of this file runs, and the failure
+// section 4.7), so if src/app.js does not compile, as it is or as the build inlines it, no test of this file runs, and the failure
 // names the error and its line number only.
 {
   const syntax = checkSyntax({ root: ROOT });

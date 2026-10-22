@@ -36,8 +36,8 @@
 // profile that blocks site data; one JIT-less boot for K14's slow-engine notice), U12-9 (the same records in both outputs)
 // and U12-10 (the slow-engine notice through its debug override), K4's screenshot guard (every screenshot, shot() included,
 // goes through tools/en-identity.mjs's k4Screenshot), then U12-1's three English-identity runs;
-// --p12-only runs just these. The offline file is the zed-atlas-offline.html beside --url. Step 4 (builder A, plan §4.5, §8):
-// U12-4, axe-core 4.13.0 over §4.5's matrix (both outputs, both themes, 1,440 and 390 px, the states in both modes, the
+// --p12-only runs just these. The offline file is the zed-atlas-offline.html beside --url. Step 4 (builder A, plan section 4.5, §8):
+// U12-4, axe-core 4.13.0 over plan section 4.5's matrix (both outputs, both themes, 1,440 and 390 px, the states in both modes, the
 // error and fallback states; #z-damaged; a saved report), U12-5 the keyboard (the single-key shortcuts switch and K10's
 // matcher, Esc on the tips, the hoverable story tip, focus not obscured), U12-6 the Table as the map's equivalent (tasks
 // from the accessibility tree), U12-7 forced colours, U12-8 text spacing, 200% and 400% zoom and reduced motion.
@@ -221,7 +221,7 @@ function reportLog(page) {
 async function shot(page, name, full = false) {
   if (!opt.shots) return;
   const file = path.join(opt.shots, name + '.png');
-  // package 12 (K4, plan §4.6; review G2 round 1): through the screenshot guard, which hides #g-real and the held-out preset
+  // package 12 (K4, plan section 4.6; review G2 round 1): through the screenshot guard, which hides #g-real and the held-out preset
   // surfaces, checks them with getComputedStyle, refuses a full-page shot of the open guide, and restores the page after;
   // a shot it refuses is withheld (named, with counts only) and changes no check
   try { await k4Screenshot(page, { path: file, fullPage: full }); } catch (e) {
@@ -8812,7 +8812,7 @@ async function p12SlowNotice(ctx) {
     bad.length === 0, bad.slice(0, 3).join('; ') || note + '; in disease mode in its words (Replays); the fragment: no probe, no notice; override off: none');
 }
 
-// K4's screenshot guard (plan §4.6, K4 (a); review G2 round 1, finding 2): tools/en-identity.mjs's k4Guard, which every
+// K4's screenshot guard (plan section 4.6, K4 (a); review G2 round 1, finding 2): tools/en-identity.mjs's k4Guard, which every
 // screenshot of package 12 goes through (shot() above, R-P's presentation shots, K3's font comparison, scratch scripts), in
 // the two states where the held-out preset surfaces render without being run: the setup's pathogen block (every preset's
 // label and blurb, the selected preset's sources and totals) and a COVID-19-like run's guide (#g-strains, and #g-real), in
@@ -8884,8 +8884,8 @@ async function p12K4Guard(ctx) {
     bad.length === 0, bad.slice(0, 3).join('; ') || notes.join('; '));
 }
 
-// ---------------------------------------------------------------- package 12, step 4 (plan §4.5, §8: U12-4 to U12-8)
-// Builder A's checks, each in a browser context of its own, after O's: axe over §4.5's matrix (U12-4), keyboard (U12-5),
+// ---------------------------------------------------------------- package 12, step 4 (plan section 4.5, §8: U12-4 to U12-8)
+// Builder A's checks, each in a browser context of its own, after O's: axe over plan section 4.5's matrix (U12-4), keyboard (U12-5),
 // the Table as the map's equivalent (U12-6), forced colours (U12-7), text spacing, zoom and reduced motion (U12-8). Pathogen
 // mode runs the COVID-19-like preset only (K4); #g-real and the held-out preset surfaces are hidden by K4's guard and left
 // out of every scan; axe's output is rule ids, impacts and selectors only (never html, failureSummary or page text).
@@ -8901,7 +8901,7 @@ async function p12K4Guard(ctx) {
 // state for R-A (docs/accessibility.md records each resolution).
 const AXE_TAGS = Object.freeze(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
 const AXE_LEVEL = /^wcag2(?:1|2)?a{1,2}$/;
-// The waiver list (plan §4.5; R-A agrees each; no other): W1, target-size on the timeline's story markers, 2.5.8's Equivalent
+// The waiver list (plan section 4.5; R-A agrees each; no other): W1, target-size on the timeline's story markers, 2.5.8's Equivalent
 // exception (the scrubber and its keys reach every day; each marker's story is in the dispatches).
 const AXE_WAIVERS = Object.freeze([Object.freeze({ id: 'W1', rule: 'target-size', cls: /(^|\s)story-marker(\s|$)/ })]);
 let p12AxeSrc = null;
@@ -8917,7 +8917,7 @@ async function p12AxeText() {
 }
 // The context: the whole document but #g-real and the held-out preset surfaces (test/fixtures/protected.json's selectors,
 // and what K4's guard marks by a preset's own string). (G3 review: the about-the-data note and what the guard hides by text
-// only because it names a held-out dataset or says "held" are scanned, plan §4.5: k4Release lifts their hiding first; axe's
+// only because it names a held-out dataset or says "held" are scanned, plan section 4.5: k4Release lifts their hiding first; axe's
 // output is selectors only, and a selector that holds a held-out name is withheld, p12AxeSel.)
 const p12AxeExclude = () => [['#g-real'], ['[data-p12-k4]']].concat(k4Selectors().map((s) => [s]));
 let p12AxeOff = null;   // the off-by-default WCAG A/AA rules, found once
@@ -9064,7 +9064,7 @@ async function p12Axe(page) {
     return res;
   } finally { await k4Unhide(page); }
 }
-// A cell of the matrix: every state's result, and the verdict (plan §4.5's pass rule).
+// A cell of the matrix: every state's result, and the verdict (plan section 4.5's pass rule).
 function p12Cell(name) {
   const c = { name, states: 0, bad: [], exp: new Map(), inc: new Map(), waived: new Map(), notRun: new Set(), errors: [], fam: new Map(),
     about: { ok: 0, bad: [] }, scroll: { scrollers: 0, places: 0, added: 0, halfHidden: 0 } };
@@ -9125,7 +9125,7 @@ const p12Do = (page, fn, ...a) => page.evaluate(fn, ...a);
 const P12_NETFAIL = /^console\.error: Failed to load resource: net::ERR_/;
 const p12Press = async (page, sel) => { await page.evaluate((q) => { const el = document.querySelector(q); if (!el) throw new Error('no ' + q); el.click(); }, sel); await sleep(150); };
 const p12Want = async (page, fn, arg, what, t = 8000) => { if (!await waitFor(page, fn, arg, t)) throw new Error(what); };
-// The states of one mode on one page (plan §4.5): the main surfaces, then the error and fallback states. `scan(name)` scans
+// The states of one mode on one page (plan section 4.5): the main surfaces, then the error and fallback states. `scan(name)` scans
 // the page as it is in both themes.
 async function p12AxeStates(page, ctx, cdp, P, scan, offline) {
   const pre = P ? 'covid/' : 'zombie/';
@@ -9238,7 +9238,7 @@ async function p12AxePass(ctx, out, file, width) {
     const c = cells[th];
     if (errs.length) c.errors.push(...errs);
     P12_AXE.cells.push({ name: c.name, states: c.states, bad: c.bad, waived: [...c.waived], exp: [...c.exp], inc: [...c.inc], notRun: [...c.notRun], errors: c.errors, fam: [...c.fam], about: c.about, scroll: c.scroll });
-    check(`[p12-axe] U12-4: axe 4.13.0 (WCAG 2.2 A and AA tags, every off-by-default WCAG A/AA rule enabled and run, best practice apart) on the ${out === 'offline' ? 'offline file' : 'fragment (preview.html)'}, ${th} theme, ${width} px, over §4.5's states in zombie and COVID-19-like pathogen mode, every scroller at every scroll place, the about-the-data note included: no WCAG violation at any impact and no serious or critical best-practice violation outside the waivers`,
+    check(`[p12-axe] U12-4: axe 4.13.0 (WCAG 2.2 A and AA tags, every off-by-default WCAG A/AA rule enabled and run, best practice apart) on the ${out === 'offline' ? 'offline file' : 'fragment (preview.html)'}, ${th} theme, ${width} px, over plan section 4.5's states in zombie and COVID-19-like pathogen mode, every scroller at every scroll place, the about-the-data note included: no WCAG violation at any impact and no serious or critical best-practice violation outside the waivers`,
       c.bad.length === 0 && c.notRun.size === 0 && c.errors.length === 0 && c.states === (offline ? 39 : 37) && c.about.ok > 0 && c.about.bad.length === 0 && c.scroll.places > c.states,
       c.note() + (netNotes.length ? '; NETWORK: ' + netNotes.join('; ') : ''));
   }
@@ -9503,7 +9503,7 @@ async function p12Keyboard(ctx) {
       await p.keyboard.press('Escape');
       await p.evaluate(() => document.getElementById('btn-guide').click());
       await waitFor(p, () => !document.getElementById('guide').hidden);
-      const g = await k4Guard(p);   // #g-real display: none first (plan §4.6); restored after
+      const g = await k4Guard(p);   // #g-real display: none first (plan section 4.6); restored after
       const c = await p12TabPass(p, '#guide', 200);
       await k4Unhide(p);
       res.push(`guide ${c.n} stops${c.bad.length ? ': ' + c.bad.slice(0, 4).join(', ') : ''}`);
@@ -10621,7 +10621,7 @@ async function p12GuideContrast(ctx) {
     bad.length === 0 && notes.length === 4, bad.slice(0, 4).join('; ') || notes.join('; '));
 }
 
-// Diff hygiene (plan §4.7; G3 review round 2): every custom property that src/app.js sets on an element (setPad(el, '--x', …)
+// Diff hygiene (plan section 4.7; G3 review round 2): every custom property that src/app.js sets on an element (setPad(el, '--x', …)
 // or style.setProperty('--x', …)) is read by a rule of src/styles.css (var(--x)), so no measured value is left set and unused
 // (the setup drawer's --start-foot was, after E21's cover stopped reading it). The protected ranges (± 10 lines) are skipped,
 // located by tools/protected.mjs; only the properties' names are printed.
@@ -10681,7 +10681,7 @@ async function p12Main(browser) {
   await attempt('[p12-offline] U12-3 blocked storage and a JIT-less engine', p12OfflineHostile);
   await each('[p12-records] U12-9 records across outputs', p12Records);
   await each('[p12-slow] U12-10 the slow-engine notice', p12SlowNotice);
-  // step 4 (builder A): axe over §4.5's matrix, the keyboard, the Table, forced colours, text spacing, zoom, reduced motion
+  // step 4 (builder A): axe over plan section 4.5's matrix, the keyboard, the Table, forced colours, text spacing, zoom, reduced motion
   await each('[p12-axe] U12-4 axe over the matrix', p12AxeMatrix);
   await each('[p12-axe] U12-4 #z-damaged and a saved report', p12AxeExtras);
   await each('[p12-keys] U12-5 the keyboard', p12Keyboard);

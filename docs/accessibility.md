@@ -1,11 +1,16 @@
 # Zed Atlas: accessibility
 
-Status: **draft by builder A at package 12's step 4 (gate G3, with the G3 review's first and second rounds of fixes), for R-A's review; I
-completes it at step 5** (plan §9).
-The claim, here and everywhere: **tested against WCAG 2.2 AA**. It is not a certification and not a statement of
-compliance. Every criterion of WCAG 2.2 Level A and AA has a result below, in both outbreak modes (zombie, and pathogen
-mode with the COVID-19-like and H1N1-like presets), in both outputs (the artifact fragment, `dist/index.html` with
-`dist/preview.html` around it, and the offline file, `dist/zed-atlas-offline.html`), in both colour themes.
+Status: **final for package 12** (plan §4, §9 step 5). Builder A wrote it at step 4 (gate G3) and kept it current
+through the G3 review's fix rounds; builder I completed it after the review's third round, which found no MUST or SHOULD
+accessibility defect (R-A) and left the presentation items of §8 open. Results are those of G3's last run (the tree
+committed as `7256ead`); the acceptance runs (plan §10.1) repeat them.
+
+**The claim, here and everywhere: tested against WCAG 2.2 AA** (ISO/IEC 40500:2025). It is not a certification and not
+a statement of compliance. Every criterion of WCAG 2.2 Level A and AA has a result below, in both outbreak modes (zombie,
+and pathogen mode with the COVID-19-like and H1N1-like presets), in both outputs (the artifact fragment, `dist/index.html`
+with `dist/preview.html` around it, and the offline file, `dist/zed-atlas-offline.html`), in both colour themes. One
+criterion is **partially supported** (1.4.13, for the map tooltip); one waiver applies (W1, §4); everything else is
+supported or not applicable.
 
 Package 11's SARS-like and mpox-like presets are never run, scanned, captured or shown in this work (plan K4): their
 surfaces are hidden before every scan and screenshot and left out of every axe run, as is the guide's realism section
@@ -73,7 +78,15 @@ list), and recorded as such.
   fix below changes them (its allow-list names each fix). The Table's cells are compared under the keys E5's row headers
   moved them to, so a changed or lost cell is a difference; only the new cells (Measures, the columns phones now show) are
   allowed, and only as additions (G3 review).
-- **R-A's review** against §2's table, the axe output, the accessibility tree and the keyboard.
+- **R-A's review** (the accessibility reviewer) against §2's table, the axe output, the accessibility tree (CDP) and the
+  keyboard, with real key presses, in three rounds at G3: 11 findings in round 1 (4 MUST) and 4 in round 2 (2 MUST), each
+  reproduced by a skeptic and then fixed with a check that fails before the fix and passes after it; round 3 found one
+  COULD (§8) and re-ran its own checks on the final tree (axe at every scroll place in both outputs and modes, text
+  spacing at 14 widths, reflow at 320 × 256 and 320 × 568, backward and forward focus passes in normal and forced
+  colours, the map's name at every stop, the Table in an exercise, the weekly tables, reduced motion, live-region
+  writes). **R-P's review** (presentation) in the same three rounds compared package 11's page with both outputs by
+  pixel, at 320 × 256 to 1,440 px, both themes, zombie, COVID-19-like and H1N1-like: 7 findings in round 1 and 6 in
+  round 2, fixed; round 3's 5 are open (§8).
 - **The hand-off matrix** (§7) lists what headless Chrome on macOS cannot show, for testers on the target machines.
 
 ## 2. Results by criterion
@@ -94,7 +107,7 @@ list), and recorded as such.
 | 1.4.3 Contrast (minimum) | AA | Supports | Light-theme tokens (E3, K11), the cleared chip's 4.82:1 on the guide's background included, and the guide's Pass pill (E27); the dark theme passed already. Scanned at every scroll place of every scroller (§1). Text over the map, gradients and the hazard tape is axe-`incomplete` (§5); the guide's text over its table frames' scroll shadows and its striped chips are measured from their computed colours (E27's check) |
 | 1.4.4 Resize text | AA | Supports | By browser zoom (font sizes are px) |
 | 1.4.5 Images of text | AA | Supports | |
-| 1.4.10 Reflow | AA | Supports | No horizontal scroll at 320 × 256 in either output, both modes, of the page or of any scroller in it (U12-8): the setup drawer's fog line (E24) and the exercise's role tabs (E25) no longer scroll sideways; the Table and the report's and the guide's table frames scroll inside their own regions (data tables) |
+| 1.4.10 Reflow | AA | Supports | No horizontal scroll at 320 × 256 in either output, both modes, of the page or of any scroller in it (U12-8): the setup drawer's fog line (E24) and the exercise's role tabs (E25) no longer scroll sideways; the Table and the report's and the guide's table frames scroll inside their own regions (data tables). One open exception, outside what 1.4.10 itself requires: with WCAG 1.4.12's text-spacing overrides also applied at 320 px, the offline help's verify commands overflow and the help scrolls sideways by 6 px (§8, A-3-1) |
 | 1.4.11 Non-text contrast | AA | Supports | `--edge` 52% in light: the text fields' and selects' borders, the exercise's inject fields (`#ex-i-kind`, `#ex-i-aud`, `#ex-i-lib`, `#ex-i-truth`, `#ex-i-text`) and paste box (`#ex-paste`) included, measured at 3.38:1 or more against the colour around them (2.99:1 before; dark 4.57:1 or more); a 1 px `--edge` border on slider and bar tracks (E3) |
 | 1.4.12 Text spacing | AA | Supports | `#cp-humans` (E9), `#cp-hidden` (E18, pathogen mode), the tiles' sub-lines, the transport status and the leaderboard's names (E19) and the masthead's standfirst (E23) wrap under the overrides; U12-8 finds no clipped text at 1,440, 1,024 and 390 px |
 | 1.4.13 Content on hover or focus | AA | **Partially supports** | Esc dismisses the map tooltip and the timeline's tips (E2); the story tip can be hovered (E2b). The map tooltip follows the pointer, so it cannot be hovered; its content is also in the country panel and the Table (K17) |
@@ -146,7 +159,7 @@ the leaderboard (a roving focus is for a later package); px font sizes ignore th
 | E2b | 1.4.13 | The story tip takes the pointer and stays while the pointer is on its marker or on the tip, closing 300 ms after it left both |
 | E3 | 1.4.3, 1.4.11 | Light `--zombie-text` #b8340d; `--cleared-text` (light #006e56, 4.82:1 on the chip's tint over the guide's `--bg` and 5.10:1 over `--surface`; dark the dark `--cleared`) for the cleared chip (G3 review: #00745a gave 4.45:1 on the guide's); light `--edge` 52% (dark 48% as before); placeholders in `--ink-2`; a 1 px `--edge` border on the range, strain-card and behaviour-meter tracks in both themes; the strain card's gauge ticks at 25, 50 and 75% only (its repeating fourth gap had shown as a stripe inside the new border) |
 | E4 | 2.4.7, 1.4.11 (forced colours) | `@media (forced-colors: active)`: Highlight outlines on pressed, selected, checked and current states and on every focus ring; the map, its key and the charts keep their colours; the sliders keep a CanvasText track and a Highlight thumb |
-| E5 | 1.1.1, 1.3.1, 4.1.2 | The Table: row headers, a Measures column (public orders in every view; "Denying" and "Undetected" with fog off), every column on phones inside `#table-wrap`, a focusable region named "Countries", the rows' order held while focus is inside, the selected row `aria-current`; on phones Measures keeps to one line, and the row headers are as wide as the view leaves beside the next two columns (measured, at most 8.5em, pathogen mode 7.25em; the cells keep 6 px at each side under 380 px), so the first view holds the first three columns whole at 360, 375, 384, 390 and 412 px in both modes and both outputs, as package 11's did where it could (G3 review round 2: a fixed width had cut the third column under 390 px in pathogen mode and under 375 px in zombie mode; zombie mode's fog heads were wider than a phone's view before package 12 too, and there the stylesheet's width stays); the map's name names the day on screen (refreshed at a pause, a step and an exercise turn's end as well as on scrubbing) and points to the Table |
+| E5 | 1.1.1, 1.3.1, 4.1.2 | The Table: row headers, a Measures column (public orders in every view; "Denying" and "Undetected" with fog off), every column on phones inside `#table-wrap`, a focusable region named "Countries", the rows' order held while focus is inside, the selected row `aria-current`; on phones Measures keeps to one line, and the row headers are as wide as the view leaves beside the next two columns (measured, at most 8.5em, pathogen mode 7.25em; the cells keep 6 px at each side under 380 px), so the first view holds the first three columns whole at 360, 375, 384, 390 and 412 px in both modes and both outputs, as package 11's did where it could (G3 review round 2: a fixed width had cut the third column under 390 px in pathogen mode and under 375 px in zombie mode; zombie mode's fog heads were wider than a phone's view before package 12 too, and there the stylesheet's width stays); the map's name names the day on screen (refreshed at a pause, a step and an exercise turn's end as well as on scrubbing) and points to the Table. Open (§8, P-3-2 and P-3-3): where the third column cannot be made whole, the stylesheet's full width returns and that column's figures leave the first view where package 11 showed them; "Turkmenistan" breaks inside the word in pathogen mode at 390–699 px; the Measures head sits 2 px off its cells under 380 px |
 | E6 | 1.3.1, 4.1.2 | The leaderboard's `role="tabpanel"` on a wrapper, `#board-list` a list again |
 | E7 | 2.5.3 | The guide button's name is its visible text ("How it works", "Guide" under 480 px); the continent buttons are "N. America (North America)" and "S. America (South America)" |
 | E8 | 2.4.11 | The page's scroll padding by the docked transport's measured height (`--transport-h`); the guide's and a phone sheet's sticky heads pad their scrollers. On a phone, focus that reaches the page's end while the transport is still in the flow (Shift+Tab from the page's first stop wraps there; entering the page backwards from the browser's toolbar does the same) scrolls the page before the transport docks: a control that took focus within the last 0.6 s and is under the transport once it docks is brought clear of it, by the end padding the dock adds (G3 review round 2; before, `#odds-run` was left under it at 390 × 844 and 320 × 256) |
@@ -164,7 +177,7 @@ the leaderboard (a roving focus is for a later package); px font sizes ignore th
 | E20 | 2.1.1 | An exercise report's table sections, which scroll sideways on a phone, take focus as regions named by their headings (found by axe at G3; package 10's) |
 | E21 | 2.5.8, 2.4.11 | The setup drawer's sticky Start stands on a cover of the drawer's colour over the strip between the stuck button and the drawer's foot, so a control scrolled under it is hidden and cannot be pressed through that strip (found by axe at G3). The cover is exactly the drawer's own bottom padding (package 11's), so at the form's end it covers nothing and Start keeps package 11's place in the flow (G3 review: a taller cover with a taller padding had lifted Start over the sticky head at 320 × 256 and 480 × 270, hiding the title and Close) |
 | E22 | 2.5.3, 1.3.1 | A Regions row's name keeps what the row shows: pathogen mode's names add the population after the region's name (in `src/app.js`; `ZTerms`' `rg.aria` unedited), and the fog's rows in both modes add the population and each chip's day (G3 review; package 11's in pathogen mode) |
-| E23 | 1.4.12 | The masthead's standfirst wraps instead of an ellipsis (at 1,000–1,240 px under the overrides it had lost its end) (G3 review). At the page's own spacing zombie mode's standfirst keeps to one line, as package 11's did: where the brand row cannot hold it beside a stamp it is dropped, as under 1,000 px, so switching fog of war or an exercise's week never changes the row's height and moves the page: beside the fog's stamp under 1,240 px, the demo's under 1,080 px and an exercise's under 1,300 px (measured: one line from 1,220, 1,065 and 1,290 px). Where it shows it still wraps under the overrides (G3 review round 2: wrapping beside the fog's stamp, it had moved the map down by up to 36 px at each fog toggle) |
+| E23 | 1.4.12 | The masthead's standfirst wraps instead of an ellipsis (at 1,000–1,240 px under the overrides it had lost its end) (G3 review). At the page's own spacing zombie mode's standfirst keeps to one line, as package 11's did: where the brand row cannot hold it beside a stamp it is dropped, as under 1,000 px, so switching fog of war or an exercise's week never changes the row's height and moves the page: beside the fog's stamp under 1,240 px, the demo's under 1,080 px and an exercise's under 1,300 px (measured: one line from 1,220, 1,065 and 1,290 px). Where it shows it still wraps under the overrides (G3 review round 2: wrapping beside the fog's stamp, it had moved the map down by up to 36 px at each fog toggle). Open (§8, P-3-1): in a zombie run with fog of war off at 1,000–1,040 px nothing drops it, so it wraps whenever the day stamp is wide ("Day 184 · September") and the map moves 6 px as the months change |
 | E24 | 1.4.10 | The setup drawer's fog-of-war line is as wide as its row less its indent (it was 28 px wider, so the drawer scrolled sideways at 320 and 390 px) (G3 review) |
 | E25 | 1.4.10 | The exercise desk's role tabs wrap at every width (package 10 scrolled them sideways under 700 px, two of them off the strip at 320 px) (G3 review) |
 | E26 | 2.5.8 | The Table's sort buttons are 24 px tall at 700 px and wider, their cells' padding as much less, so the head looks as before: at 15.9 px, the "Country" button met the row headers' links scrolling under the sticky head (found by the scroll-place scans, G3 review; earlier packages') |
@@ -174,15 +187,20 @@ the leaderboard (a roving focus is for a later package); px font sizes ignore th
 ## 4. Waivers
 
 - **W1, `target-size` on the timeline's story markers** (18 × 22 px, 22 px apart): WCAG 2.5.8's Equivalent exception. The
-  scrubber and its keys reach every day; each marker's story is also in the dispatches. No other waiver.
+  scrubber and its keys reach every day; each marker's story is also in the dispatches. No other waiver. R-A agreed with
+  W1 (G3 review rounds 1 and 2); it covered 272 nodes in G3's last run, all on the story markers.
+- **Not waivers, but exceptions WCAG itself makes:** the map's small country paths under 2.5.8's Equivalent exception
+  (the Table's rows and the country search reach every country; axe does not test SVG paths), and the Table and the
+  report's and guide's table frames scrolling sideways under 1.4.10's exception for data tables.
 
 ## 5. axe's `incomplete` results and experimental-rule violations, and their resolution
 
 Counted per rule id and reason key in every cell (the smoke's U12-4 details). `P12_AXE_OUT` writes the record of every cell
 (rule ids, reason keys, counts, selectors and element families only, never markup or page text). The table gives every
 rule, reason and element family of the final gate run after the G3 review's second round (8 cells, 37 or 39 states each, both
-themes, every scroller at every scroll place; node counts summed over the cells), with builder A's proposed resolution; R-A
-confirms each. Since the scans reach every scroll place, most contrast results that axe leaves `incomplete` were checked
+themes, every scroller at every scroll place; node counts summed over the cells), with its resolution. Builder A proposed
+each; R-A agreed with every one (G3 review round 2) and found the same families, and no other, on the final tree (round
+3). None is silently ignored. Since the scans reach every scroll place, most contrast results that axe leaves `incomplete` were checked
 again: in a development run of the fragment's four cells that also recorded axe's colour-contrast passes per node, and by
 two probes of builder A's (a node brought to the middle of its scroller and checked alone; E27's computed-colour check).
 
@@ -212,7 +230,9 @@ only `@font-face` rules. Supports.
 
 - **Space under 2.1.4.** Space plays and pauses while the switch is off. It is treated as a non-character key (it types no
   printable character that names a command, and it is the standard play/pause key of media players); some auditors count
-  it as a character key. R-A to agree.
+  it as a character key. R-A agreed (G3 review rounds 1 to 3: it is not a letter, punctuation, number or symbol
+  character). The arrow keys and Esc also keep working; in an exercise, `exKey` neither blocks nor announces a switched-off
+  key.
 - **The map tooltip (1.4.13, partially supports).** It follows the pointer, so it cannot be hovered; Esc dismisses it and
   it stays dismissed until the pointer leaves the country; its content is also in the country panel and the Table.
 - **The held-out presets** (K4): never scanned or shown; their option cards share the scanned presets' markup.
@@ -221,13 +241,66 @@ only `@font-face` rules. Supports.
   verify commands break only at their spaces: each cmdlet, option and the file name is kept whole (they broke after their
   hyphens, "certutil -" then "hashfile"), set at 11 px under 360 px so the file name and its full stop fit the column at 320
   px; no non-breaking hyphen, so a copied command still runs (G3 review round 2).
-- **Known limits.** Headless Chrome on macOS only; no screen reader was run; Edge was not tested (§7).
+- **Pre-package checks whose expected value changed** (plan §10.2's E-fix rule, each name unchanged): the smoke's
+  `[fog] U6-4` (E5: the Table's columns gain Measures) and `test/build.test.mjs`'s U-1 (E7: `#btn-guide` loses its
+  `aria-label`). Every other pre-package test and smoke check passes unchanged, under its package-11 name.
+- **The English-identity allow-list** (`test/fixtures/en-identity.json`) names each fix whose text differs from package
+  11's. R-A asked for the E5 entry to be narrowed (round 1), confirmed the narrowed entries and E22's (round 2), and
+  reviewed all 17 entries, E10's widened one (`#seed-rule`) included, without a finding (round 3).
+- **The door left open for later languages** (plan §5.2; Claude's design choices, for the user's review): new text on
+  exercise surfaces is a `ZExercise` key (U10-13 passes, and R-A found no new unkeyed exercise text); mode-dependent text
+  reuses `ZTerms` keys (no key was added to `src/terms.js`); new CSS uses logical properties where practical (guidance
+  only; SPEC A36 records the count of new physical-direction properties, as information, gating nothing).
+- **Known limits.** Headless Chrome on macOS only; no screen reader was run; Edge was not tested (§7, §9).
 
 ## 7. Hand-off matrix (not tested here; for the user's testers)
 
-Windows 10 and 11; Edge Stable and Edge Extended Stable (Chromium 111 or later) and Chrome; NVDA, JAWS and Narrator;
-Windows Voice Access or Dragon (2.1.4 with the switch on and off; 2.5.3's speakable names); a contrast theme; 200% and 400%
-zoom, and Windows Magnifier at 200–400% over the map tooltip and the story tip (1.4.13); AZERTY and Arabic keyboard
-layouts (the key matcher); Edge's enhanced security mode; `DownloadRestrictions` 1, 3 and 4; session-only cookies and
-`DefaultCookiesSetting` 2; the offline file opened from a SharePoint download and from a UNC network share; Edge's built-in
-page translation (the likely stopgap for other languages, which needs the cloud and is often disabled by policy).
+Not an acceptance gate: what headless Chrome on macOS cannot show, for testers on the target machines (also in
+`docs/offline.md` §8).
+
+| Area | What to try |
+|---|---|
+| Platforms | Windows 10 and 11; Edge Stable and Edge Extended Stable (Chromium 111 or later) and Chrome |
+| Screen readers | NVDA, JAWS and Narrator: the Table as the map's equivalent, the weekly tables, the status lines, the exercise desk and sheets |
+| Speech input | Windows Voice Access or Dragon: 2.1.4 with the single-key shortcuts on and off; 2.5.3's speakable names ("How it works", "N. America") |
+| Vision | A Windows contrast theme (forced colours); 200% and 400% zoom; Windows Magnifier at 200–400% over the map tooltip and the story tip (1.4.13) |
+| Keyboards | AZERTY and Arabic layouts (the key matcher, E1) |
+| Policies | Edge's enhanced security mode; `DownloadRestrictions` 1, 3 and 4 (1 and 4 for the saved `.html` report); session-only cookies and `DefaultCookiesSetting` 2 |
+| Distribution | The offline file opened from a SharePoint download and from a UNC network share |
+| Languages | Edge's built-in page translation (the likely stopgap for other languages; it needs the cloud and is often disabled by policy) |
+
+## 8. Open items from the G3 review's third round (not fixed in package 12's build)
+
+Found on the final tree and verified by the reviewers; none is a WCAG failure at the criteria's own test conditions.
+They are recorded in SPEC A36 and B.1, and the final review may take the cheap ones; if it does, it updates this list and
+the rows above.
+
+| Id | Severity | What | Suggested fix |
+|---|---|---|---|
+| A-3-1 (R-A) | COULD | 1.4.12 with 1.4.10 at 400% zoom: round 2's fix keeps the offline help's verify commands whole (`.nw`, `white-space: nowrap`), so under the text-spacing overrides `zed-atlas-offline.html` runs past its column (4 px at 1,440, 6 px at 360, 22 px at 320 px) and at 320 px `#help` scrolls sideways (scroll width 292 against 286); the full stop drops to a line of its own. WCAG's own 1.4.12 test does not require 320 px; it contradicts 1.4.10's row only for a user who zooms 400% with spacing overrides | `#help-offline code .nw { display: inline-block; max-width: 100%; white-space: normal }` in place of `nowrap` (tried in memory: whole at the page's own spacing, breaking at a hyphen only under the overrides; a copied command still runs) |
+| P-3-1 (R-P) | SHOULD | E23: in a zombie run with fog of war off at 1,000–1,040 px, the masthead's standfirst wraps when the day stamp is wide, so the map jumps 6 px as the months change (9 jumps a run at 1,000 px, 4 at 1,024 and 1,040 px; the offline file 4 at 1,000 and 1,024 px); package 11's never moved. The smoke's E23 check measures day 40 only | Drop the standfirst in zombie mode under about 1,050 px at the page's own spacing, checked with the widest stamp ("Day 730 · September") in both outputs |
+| P-3-2 (R-P) | SHOULD | E5 on phones: where the fitted row header still leaves the third column's head cut, the fitter removes `--th-fit` and the full stylesheet width returns, so that column's figures leave the first view where package 11 showed them: zombie mode with fog of war at 412 px (none readable; package 11's whole) and at 375 and 390 px, zombie mode at 320 px (cut 47 px; package 11 18), pathogen mode at 320 and 344 px (62 and 38 px; package 11 50 and 26). WCAG 1.4.10 is met (data tables) | Keep the narrowest row header in the fallback, or fit against the third column's figures rather than its head; add zombie fog of war and 320 px to the smoke's E5 check |
+| P-3-3 (R-P) | COULD | (a) Pathogen mode's row header (7.25em, 94 px) is 1 px narrower than "Turkmenistan", which breaks as "Turkmenista / n" at 390–699 px (row 63 px tall instead of 44); (b) under 380 px the Measures head keeps 8 px of padding while its cells take 6, so it sits 2 px off them | (a) 7.35em, re-checking the 360–390 px fit; (b) add `th.measures` to the 379 px rule |
+| P-3-4 (R-P) | COULD | The same overflow as A-3-1, seen from the presentation side: both commands read "zed-atlas-offline.ht" at the popover's edge until it is scrolled sideways | As A-3-1 |
+| P-3-5 (R-P) | COULD | Three code comments no longer describe the code (the standfirst's in `src/styles.css`, the phone row header's in `src/styles.css` and `src/app.js`) | Bring them in line with the code |
+
+## 9. What was not tested
+
+- **Platforms and assistive technology:** everything in the hand-off matrix (§7). Only headless Chrome (Chromium) on
+  macOS was used, through puppeteer and the DevTools protocol; forced colours, reduced motion and text spacing were
+  emulated; no screen reader, speech input or magnifier was run; Firefox and Safari were not tried.
+- **The claude.ai viewer itself:** its page title and language (2.4.2, 3.1.1) rest on the host skeleton that
+  `dist/preview.html` copies, not on a check inside the viewer (K7's probe page was not published); the fragment was
+  checked framed in a local `<iframe sandbox="allow-scripts">` wrapper, the viewer's condition.
+- **The guide's realism section** (`#g-real`; in pathogen mode package 11's "what was checked" body) is never scanned,
+  captured or shown (plan §4.6). Its tables use the shared `gTable` helper, so they gained E15's focusable frames, and the
+  stylesheet's token changes (E3, E27) reach its chips and pills; but a row-header gap inside its own tables could not be
+  fixed without editing the section, which package 12 does not do. A documented exception.
+- **The SARS-like and mpox-like presets** (K4): never run, scanned or shown; their option cards, guide entries and
+  exercise strain cards share the scanned presets' markup, so their results are inferred from it.
+- **States outside §1's list** were covered by R-A's own runs (the map tooltip, the story tip, the legend open, the
+  futures' results, fog of war's country panel and end card, the record sheet empty and refused, the reveal desk, the
+  live inject and truth sheets), not by the gated scans.
+- **Best-practice results that are not gated** (moderate impact; §5): duplicate banner landmarks (the masthead beside the
+  guide's and the exercise sheet's headers) and the missing `main` and `h1` of the resume banner, the saved report and the
+  damaged-file notice, recorded for a later package.
