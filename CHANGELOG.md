@@ -48,7 +48,7 @@ Built on v14 (`56679e3`), on the branch `package-13`; documents only.
     "Copyright (c) 2026 Stratos Samaras"); CC BY 4.0 for the documents and the project's own data, except figures
     derived from OpenFlights or OpenStreetMap (ODbL) and `data/airports.json` (terms not asserted); and
     `CITATION.cff`. `NOTICE.md` gives every licence, attribution and carve-out, the two ODbL notices and the ODbL
-    offer (carried unconditionally), the vendored code and fonts by reference to `vendor/manifest.json`, the
+    offer (carried unconditionally; it cannot be met from the repository today, SPEC B.1 and B.2), the vendored code and fonts by reference to `vendor/manifest.json`, the
     no-endorsement statement and the map disclaimer. Neither output carries the project's own notice yet, so `LICENSE`
     and `NOTICE.md` must accompany a distributed copy of either.
   - `package.json` gains `"license": "MIT"`; this changelog.
@@ -178,11 +178,10 @@ Tag on `b8d8fec` (package 5).
 
 Tag on `b2db1c1` (realism package 4).
 
-- **For users and the model:** sub-national regions in the larger countries (now 273 regions in 37 countries); a
-  country-level patient zero starts in the region with the country's busiest airport (A3); international air routes
-  attach to the regions that own their airports (A4); the re-calibration with `REG_LOCK` 0.6 (A5); the instrument origin
-  rule (A7, A8). Results changed. The engine is frozen as `tools/baseline-v6/` (`sim.js` `351b491d…`, ZDATA
-  `e125cde4…`).
+- **For users and the model:** sub-national regions in the larger countries (now 273 regions in 37 countries), with
+  the package's design decisions, a re-calibration of two constants (A5) and rules for where the measurement
+  instruments seed their outbreaks (A7, A8). Results changed. The engine is frozen as `tools/baseline-v6/` (`sim.js`
+  `351b491d…`, ZDATA `e125cde4…`).
 - **Data:** `data/regions.json` and `tools/regions/curation.json`, from GHS-POP R2023A and Natural Earth admin-1.
 - **Validation:** held-out rows measured: yes (package 4's measurement, SPEC §7.5); no value here. The regions' timing
   target moved to the added delay (A1); test 8's surveillance check judged on the §7 set (A2); the holdout definition

@@ -136,8 +136,8 @@ functions under IHR articles 9–12, 15–18 and 43 (section 10's table), which 
 | Travel measures | C11. Points of entry (PoEs) and border health | PoE, points of entry and border health |
 
 The JEE technical-area codes and names were checked against the JEE tool's third edition itself (its contents page,
-the PDF from WHO IRIS), and the SPAR codes C2, C5, C7 and C10 against the SPAR second edition, on 2026-10-22 by the
-internal citation checker; C11 is as WHO's Global Health Observatory lists it (section 14).
+the PDF from WHO IRIS), and the SPAR codes and names C2, C5, C7, C10 and C11 against the SPAR second edition's capacity list (PDF p. 11), on
+2026-10-22 by the internal citation checker (section 14).
 
 ### What the page does not support
 
@@ -179,18 +179,19 @@ index. For the 177 mapped countries these are the project's own estimates with n
 governance index measures effectiveness, not honesty (SPEC B.1 item 17). So **the participants' own government may be
 simulated as covering up its outbreak.** That is a property of a rough index, not a judgement of any real government.
 
-A cover-up is not the only sensitive sight. In a Country cell the room may also see its home **fall** (Rehearse shows
-the day), the desk may tell the room "Your government has lost control: orders cannot be carried out." after a
-collapse, the home's own standing rules may **order martial law** on their count (section 12), and in zombie mode the
+A cover-up is not the only sensitive sight. In zombie mode a Country cell may also see its home **fall** (Rehearse
+shows the day), and the desk may tell the room "Your government has lost control: orders cannot be carried out." after
+a collapse; in disease mode no country falls or collapses (SPEC §2.14.7). In either mode the home's own standing rules
+may **order martial law** (in disease mode, a stay-at-home order) on their count (section 12), and in zombie mode the
 room reads of attacks and victims at home. Showing a ministry its own government ordering martial law or collapsing is
 at least as sensitive as a cover-up.
 
 What the facilitator does:
 
 1. **Check in rehearsal.** In the planner, Rehearse shows, for a Country cell, the days the outbreak first reaches the
-   home and the days the home detects it, announces it and falls. A gap between detection and announcement is a
+   home and the days the home detects it, announces it and (in zombie mode) falls. A gap between detection and announcement is a
    cover-up. Whether the standing rules order martial law (or, in disease mode, a stay-at-home order) inside the
-   session's weeks, and whether the home collapses, show in Truth now during the dry run.
+   session's weeks, and whether the home collapses (zombie mode), show in Truth now during the dry run.
 2. **Choose one of three options** if it shows a cover-up, a fall, a collapse or martial law in the session's weeks:
    brief the participants beforehand (why it happens, and that it is not a judgement: "fallen" and "lost control" are
    properties of a rough index and a fictional outbreak); pick another seed ("Find a scenario"); or use an International
@@ -241,12 +242,13 @@ The worked sample in section 8 is public: a participant could read its outcome i
 the sample's structure but choose another seed with "Find a scenario", re-check the criteria of section 8 (a), and
 re-target the injects (section 9 says how). For an International cell, Rehearse confirms only the day of the first
 official report, the planned end and each scheduled inject's mark (supported or not, with the reason). Who covers up
-and when, how many countries are infected and the weekly figures show only in Truth now, so check the rest in the dry
-run. To find a country that covers up in the weeks you want, schedule a trial "Cover-up exposed" inject on candidate
+now shows in Truth now at each boundary of the dry run (it lists every country covering up); the world's reported
+figures against the truth show in the dry run's after-action report, in its Week by week table (press End now at the
+end of the dry run and open the report). How many countries are reached is not shown before the reveal. To find a country that covers up in the weeks you want, schedule a trial "Cover-up exposed" inject on candidate
 countries (start with the origin and the countries the week-1 news names) in those weeks, Rehearse, and read each
 trial's mark: it is marked unsupported, with the reason, when the country is not covering up then. Keep the targets
 that apply and delete the trials. Check the lag criterion (the world's reported figures well behind the truth) in the
-dry run.
+dry run's report (Week by week).
 
 ## 4. Roles
 
@@ -544,8 +546,9 @@ issue it live at week 5.
    been needed to see it earlier, and what the cell would need to declare an international emergency (article 12; in
    the page the declaration is recorded only).
 6. **Another government's order (week 6, 180 minutes only).** A state grounds all flights, beyond the cell's
-   recommendation. Expected discussion: additional measures and their justification (article 43: the international
-   body may ask the State Party for its public-health rationale and request that it reconsider), temporary and standing
+   recommendation. Expected discussion: additional measures and their justification (article 43: a State Party whose
+   measure significantly interferes with international traffic must give WHO its public-health rationale, and WHO may
+   ask it to reconsider), temporary and standing
    recommendations (articles 15–18), and how an international body responds without power to compel.
 
 ---
@@ -555,8 +558,9 @@ issue it live at week 5.
 > These facts come from F's headless rehearsal in Node (package 13), with the six scheduled injects and one "share your
 > figures" request to the Philippines in week 2, and no other decision by the room (one-week turns). Replay is exact only
 > on the same engine (SPEC B.1 item 28). **Rehearse on the session's own machine confirms only the first official
-> report (day 35), the planned end and each scheduled inject's mark; check the rest with Truth now in the dry run**,
-> and where the browser and this box differ, trust the browser.
+> report (day 35), the planned end and each scheduled inject's mark; check who covers up with Truth now at each
+> boundary of the dry run, and the lag in the dry run's report (Week by week); how many countries are reached is not
+> shown before the reveal**, and where the browser and this box differ, trust the browser.
 >
 > - **The first official report.** Day 35, from the United States (one case, from a flight from Manila). The outbreak
 >   began in the Philippines (Greater Manila) on day 0; by day 35 it has also reached China and Malaysia.
@@ -602,7 +606,7 @@ their own.
 2. **Plan an exercise**: "Use the outbreak set in New outbreak"; cell **Country**, home the participants' country;
    teams and objectives; timing **automatic start**, weeks **6**.
 3. **Rehearse**, and read the home's days: when the outbreak first reaches the home, and when the home detects it,
-   announces it and falls.
+   announces it (in disease mode no country falls or collapses).
 4. **Find a scenario** if the run ends early or does not reach the home.
 
 **The method:**
@@ -640,10 +644,12 @@ their own.
 >   States in the design check (SPEC Appendix A35), against Reed and colleagues' 2009 estimate of 79 (47–148);
 > - deaths are under-counted about 2.5-fold (2.48–2.51 worldwide; SPEC Appendix A35), against roughly 10- to 15-fold
 >   for 2009 in the two studies A35 cites (Dawood 2012; Simonsen 2013);
-> - separately, and not because of the official figures, its international spread is compressed: the simulated first
->   arrivals in other countries are spread over about two weeks, against about six weeks in 2009 (the row
->   `pathogen.h1n1.timing`, SPEC Appendix A35). This comes from the transmission and travel model with this preset
->   (the methods write-up, `docs/methods.md`, section 4).
+> - separately, and not because of the official figures, its international spread is compressed: the middle half of
+>   the simulated first arrivals in other countries falls within about two weeks, against about six weeks for the middle
+>   half of the first reported cases in 2009 (interquartile spans; the row `pathogen.h1n1.timing`, SPEC Appendix A35,
+>   with both spans in `tools/realism-p11-pathogen.json`). A likely contributor is the preset's fast early growth;
+>   another is that 2009's reporting delays widen the real span. Neither has been analysed (the methods write-up,
+>   `docs/methods.md`, section 4).
 >
 > That undercuts the first objective (deciding on late, incomplete and missing information). Prefer the COVID-19-like
 > preset; if you use this one, say so to the room at the welcome and in the debrief.
@@ -698,8 +704,10 @@ called after-action reports). WHO's **after action review (AAR)** is a review of
 
 ### The debrief's structure
 
-The hot wash follows the general approach of WHO's AAR guidance (the guidance's own question wording was not re-read:
-[unverified]), in five questions:
+The hot wash follows the general approach of WHO's AAR guidance, which describes an AAR as a structured, facilitated
+discussion of what was in place before the response, what happened during it, what went well and less well and why,
+and how to improve (WHO/WHE/CPI/2019.4, PDF p. 37; section 14). Questions 2–5 follow that; question 1 is this guide's
+adaptation for an exercise. The five questions:
 
 1. What did you expect would happen?
 2. What happened?
@@ -755,7 +763,7 @@ amendments; they apply differently by State, since some States Parties rejected 
 | Art. 12 | Determination of a public health emergency of international concern; the 2024 amendments add a "pandemic emergency" | International | What would you have needed to see to declare an international emergency, and whom would you have consulted? (In the page the declaration is recorded only.) |
 | Arts 15–18 | Temporary and standing recommendations, their criteria, and recommendations on travellers and conveyances | International | Was the travel posture you recommended the least restrictive that met your aim, and how did you explain it? |
 | Art. 43 | Additional health measures: no more restrictive or intrusive than reasonably available alternatives; based on scientific principles and evidence; for measures that significantly interfere with international traffic, the health rationale goes to WHO within 48 hours of implementation | Country | What evidence and rationale did you have **at the time of the decision**, and did you share it? (The simulated outcome is not evidence for or against the measure: see the box above.) |
-| Art. 43 | Additional health measures, as above; the international body may ask the State Party for its public-health rationale and request that it reconsider | International | When a government went beyond your recommendation (in the sample, Japan's grounding), did you ask for its public-health rationale, and did you ask it to reconsider? |
+| Art. 43 | Additional health measures: a State Party whose measure significantly interferes with international traffic must give WHO its public-health rationale and relevant scientific information, and inform WHO within 48 hours of implementation; WHO may ask it to reconsider | International | When a government went beyond your recommendation (in the sample, Japan's grounding), did it give you its public-health rationale, did you ask for it if not, and did you ask it to reconsider? |
 | Art. 44 | Collaboration and assistance | Both | What assistance did you ask for or offer, and what stood in the way? |
 
 **Where the page differs from the IHR.** The debrief treats each of these as a discussion point, not as how the IHR
@@ -768,8 +776,10 @@ works:
   page lets the posture change at any time.
 - **Notifying is not going public.** In the page a government's only way to tell the world is to go public, and the
   model's cover-up ends only with a public announcement. Under the IHR, notification goes to WHO through the National
-  IHR Focal Point within 24 hours of assessment (article 6) and is not itself a public announcement; WHO decides what
-  to share with other States Parties and when to publish (article 11). In the debrief, ask separately when the team
+  IHR Focal Point within 24 hours of assessment (article 6) and is not itself a public announcement; WHO shares it with
+  other States Parties in confidence. Information from a notification is not made generally available until an
+  emergency is determined or another condition of article 11 is met; WHO consults the notifying State first, and may
+  make it public only when other information about the event is already public (article 11). In the debrief, ask separately when the team
   would have notified WHO and when it would have gone public.
 
 Risk communication questions draw on WHO's guideline "Communicating risk in public health emergencies" (section 14):
@@ -782,7 +792,11 @@ If the contingency allows (about 10 minutes), walk the Health ministry (Country 
 report. Its four questions: Is the public health impact of the event serious? Is the event unusual or unexpected? Is
 there a significant risk of international spread? Is there a significant risk of international travel or trade
 restrictions? A State Party that answers yes to any two of the four notifies WHO under article 6. Then compare the
-day the room would have notified with the day the simulated government announced.
+day the room would have notified with the day the simulated government announced. The instrument's flowchart also
+names diseases that are always notifiable and diseases for which the instrument must always be used; human influenza
+caused by a new subtype is among the first, as this guide's reviewer recalls it [unverified: the flowchart could not be
+read as text from WHO's consolidated PDF on 2026-10-22; check the instrument itself]. In a disease-mode session, ask
+which the preset resembles.
 
 ## 11. Evaluation
 
@@ -813,7 +827,7 @@ From exercise mode (package 10; SPEC B.1 items 21–46):
 - **The record's check** catches damage in transit, not deliberate editing.
 - **Replay across browsers**: replay, Resume and verification are exact only in the same browser engine.
 - **Storage**: the saved exercise lives in one browser on one device; with two tabs open, the last to save wins.
-- **The claude.ai viewer blocks Save**; Copy works there.
+- **The claude.ai viewer blocks Save and Print**; Copy works there.
 - **The engine's texts** (its dispatches and status labels) are in English.
 
 Package 13's additions:
@@ -821,6 +835,9 @@ Package 13's additions:
 - **Intervention effects are design values**, and each counterfactual is one run (section 10).
 - **A Country cell may show the participants' own government covering up** (section 3).
 - **This guide has not been piloted** with trainers or in a real session.
+- **The page's own guide has a sentence comparing the model with a ranking of countries by airport size that
+  over-reads** (the methods write-up, `docs/methods.md`, sections 9.3 and 10; SPEC §5.8): the one run a session shows
+  is no better evidence than that ranking. Do not repeat that sentence to the room.
 
 From disease mode (package 11; those of SPEC B.1 items 47–87 a facilitator needs):
 
@@ -831,8 +848,9 @@ From disease mode (package 11; those of SPEC B.1 items 47–87 a facilitator nee
   30).
 - **The official figures are not disease-specific** (SPEC B.2 item 37): with the H1N1-like preset they are far more
   complete than in 2009 (section 8 (b)).
-- **The H1N1-like preset's spread is compressed**, a property of its transmission and travel, not of the official
-  figures: its simulated first arrivals abroad span about two weeks against about six in 2009 (section 8 (b)).
+- **The H1N1-like preset's spread is compressed**, not because of the official figures: the middle half of its
+  simulated first arrivals abroad falls within about two weeks, against about six weeks for 2009's first reported cases
+  (section 8 (b)); its causes are not analysed.
 - **"Where it went next" in one run is not evidence about real spread**: the arrival order a session shows is one
   stochastic run, and in-sample, arrival order mostly tests the air network and the origin, not the disease parameters
   (SPEC B.1 item 47; the methods write-up, `docs/methods.md`, section 9, reports what was checked).
@@ -880,7 +898,10 @@ proposed licence (CC BY 4.0, `NOTICE.md`) does not extend to them.
   BY-NC-SA 3.0 IGO. https://www.who.int/publications/i/item/WHO-WHE-CPI-2017.10 (accessed 2026-10-22; exercise types,
   phases, inject matrix and exercise report checked in the document).
 - Guidance for after action review (AAR). Geneva: World Health Organization; 2019 (WHO/WHE/CPI/2019.4). Licence: CC
-  BY-NC-SA 3.0 IGO. https://www.who.int/publications/i/item/WHO-WHE-CPI-2019.4 (accessed 2026-10-22). Its toolkits
+  BY-NC-SA 3.0 IGO. https://www.who.int/publications/i/item/WHO-WHE-CPI-2019.4 (accessed 2026-10-22); its description of
+  an AAR read in the PDF from WHO IRIS,
+  https://iris.who.int/server/api/core/bitstreams/79acf9d2-c963-4d25-8c75-9160e8859c7f/content (PDF p. 37, accessed
+  2026-10-22). Its toolkits
   cover four formats: debrief, working group, key informant interview and mixed method
   (https://www.who.int/publications/m/item/aar-toolkits).
 - The global practice of after action review: a systematic review of literature. Geneva: World Health Organization;
@@ -896,17 +917,21 @@ proposed licence (CC BY 4.0, `NOTICE.md`) does not extend to them.
   (accessed 2026-10-22; the four components checked in the document).
 - International Health Regulations (2005), third edition. Geneva: World Health Organization; 2016. ISBN
   978-92-4-158049-6. https://www.who.int/publications/i/item/9789241580496 (accessed 2026-10-22; WHO's page states no
-  licence; the article headings and the text of articles 3, 6, 10 and 43 and of Annex 2 were checked in the document).
+  licence; the article headings and the text of articles 3, 6, 10 and 43 and of Annex 2 were checked in the document;
+  article 11 by the internal citation checker on 2026-10-22; article 43's paragraphs 3–5 also against WHO's consolidated
+  text as amended in 2014, 2022 and 2024, https://apps.who.int/gb/bd/pdf_files/IHR_2014-2022-2024-en.pdf, accessed
+  2026-10-22).
 - The 2024 amendments to the IHR: resolution WHA77.17, adopted on 1 June 2024; in force from 19 September 2025, and from
   19 September 2026 for the four States Parties that had rejected the 2022 amendments (WHO, "International Health
   Regulations: amendments", https://www.who.int/indonesia/q-a/item/international-health-regulations-amendments). The
   amendments introduce a "pandemic emergency" alert level and National IHR Authorities. Eleven of the 196 States
   Parties rejected the 2024 amendments (WHO news release, 19 September 2025,
   https://www.who.int/news/item/19-09-2025-amended-international-health-regulations-enter-into-force); both accessed
-  2026-10-22. The article numbers of the amended text were checked against the US Congressional Research Service's
-  summary IF12139, not the consolidated WHO text: article 12's pandemic emergency is also corroborated by the EU Council
-  document ST-15621-2024-ADD-1 (a secondary source); article 4's National IHR Authority is [unverified against WHO's
-  text].
+  2026-10-22. The article numbers of the amended text (article 1's definitions, article 4's National IHR Authority and article 12's
+  pandemic emergency) were checked against the annex of resolution WHA77.17
+  (https://apps.who.int/gb/ebwha/pdf_files/WHA77/A77_R17-en.pdf, accessed 2026-10-22, by the internal citation
+  checker); the US Congressional Research Service's summary IF12139 and the EU Council document ST-15621-2024-ADD-1 are
+  secondary sources consistent with it.
 - Joint external evaluation tool: International Health Regulations (2005), third edition. Geneva: World Health
   Organization; 2022. ISBN 978-92-4-005198-0. Licence: CC BY-NC-SA 3.0 IGO.
   https://www.who.int/publications/i/item/9789240051980 (accessed 2026-10-22). The technical-area codes and names in
@@ -916,17 +941,18 @@ proposed licence (CC BY 4.0, `NOTICE.md`) does not extend to them.
   ISBN 978-92-4-004012-0. Licence: CC BY-NC-SA 3.0 IGO. https://www.who.int/publications/i/item/9789240040120
   (accessed 2026-10-22); the PDF
   (https://cdn.who.int/media/docs/default-source/health-security-preparedness/cap/spar/9789240040120-eng-new.pdf,
-  accessed 2026-10-22) confirms the codes C2, C5, C7 and C10. The 15 capacities as listed at
-  https://www.who.int/data/gho/data/indicators/indicator-details/GHO/sdgihr2021 (accessed 2026-10-22).
+  accessed 2026-10-22) confirms, in its capacity list (PDF p. 11), the codes and names C2, C5, C7, C10 and C11. The 15
+  capacities are also listed at https://www.who.int/data/gho/data/indicators/indicator-details/GHO/sdgihr2021 (accessed
+  2026-10-22).
 - Communicating risk in public health emergencies: a WHO guideline for emergency risk communication (ERC) policy and
   practice. Geneva: World Health Organization; WHO's page dates it 10 January 2018. ISBN 978-92-4-155020-8. Licence: CC
   BY-NC-SA 3.0 IGO. https://www.who.int/publications/i/item/9789241550208 (accessed 2026-10-22).
 - A practical guide for developing and conducting simulation exercises to test and validate pandemic influenza
   preparedness plans. Geneva: World Health Organization; 2018. ISBN 978-92-4-151450-7. Licence: CC BY-NC-SA 3.0 IGO.
   https://www.who.int/publications/i/item/9789241514507 (accessed 2026-10-22).
-- Handbook for developing a public health emergency operations centre. Part C: training and exercises. Geneva: World
-  Health Organization; 2018. ISBN 978-92-4-151513-9 [unverified: found only on a third-party copy of the PDF; WHO's own
-  page was not found].
+- Handbook for developing public health emergency operations centre: part C: training and exercises. Geneva: World
+  Health Organization; 2018. ISBN 978-92-4-151513-9. Licence: CC BY-NC-SA 3.0 IGO. https://iris.who.int/handle/10665/311545
+  (WHO IRIS's record, accessed 2026-10-22, gives this title, the ISBN and the licence).
 - Guidance for conducting a country COVID-19 intra-action review (IAR). Geneva: World Health Organization; 23 July 2020
   (WHO/2019-nCoV/Country_IAR/2020.1). Licence: CC BY-NC-SA 3.0 IGO.
   https://www.who.int/publications/i/item/WHO-2019-nCoV-Country_IAR-2020.1 (accessed 2026-10-22).
@@ -954,8 +980,9 @@ colours. Open it in any browser and print it with the browser's Print command:
 
 - paper A4 (Letter works; the margins are set for A4), margins as set by the file, colour optional;
 - each handout starts on a new page; the six role cards (H2) print one per page, so each team gets its own;
-- as laid out, H4 breaks before its six sample cards, H7 has two pages (the outcome-bias box and the five questions;
-  then the IHR questions), and H5 runs to two pages; check the print preview, since browsers differ;
+- as laid out, H1, H5, H7 and H9 take two pages each and H4 three (the blank card; the sample's injects; the six sample
+  cards), 20 pages in all; print double-sided. The layout was changed after the last test print and was not re-printed
+  [unverified], so check the print preview, since browsers differ;
 - the participant handouts (H1, H2, H7 and H9) print at 12 point. For a larger copy, print A4 scaled to A3, or set the
   print dialog's scale to 141%;
 - blank fields are for writing by hand.

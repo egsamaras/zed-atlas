@@ -349,6 +349,13 @@ const showRef = (u, i, raw) => (lineFlagged(raw) || lineFlagged(u.lines[i] ?? ''
   ? `${where(u, i)} ${WITHHELD_REF}`
   : `${where(u, i)} ${raw.length > 120 ? raw.slice(0, 120) + '…' : raw}`);
 
+// A link is shown only when neither it, its percent-decoded form nor its line is flagged (R-H's H-12, round 2).
+const linkHidden = (href, line) => {
+  let dec = href;
+  try { dec = decodeURIComponent(href); } catch { /* as written */ }
+  return lineFlagged(href) || lineFlagged(dec) || lineFlagged(line);
+};
+
 // SPEC.md's lines changed since package 12's accepted head (git diff -U0, read in memory; never printed): D13-13 checks
 // them as well as A37.
 const BASE = '56679e3';
@@ -364,6 +371,38 @@ const SPEC_CHANGED = (() => {
   }
   return out;
 })();
+
+// R-H's partial-run check (round 2, H-2; resolved by Claude under the user's delegation): a line fails D13-13 when it
+// shares a run of RUN_MIN characters or more with a README protected line and the run occurs in no public source. Read in
+// memory and never printed: the protected lines (the fixture's ranges, less the marker lines), SPEC.md at 56679e3,
+// SPEC-MAP.md, the package plans, docs/offline.md, docs/accessibility.md and the README outside the ranges (less the
+// in-place lines). A failure prints the file, the line number and the run's length only.
+const RUN_MIN = 40, GRAM = 20;
+const PROT_RUN_LINES = [];
+for (const [a, b] of README_RANGES) for (let n = a; n <= b; n++) {
+  const t = RL[n - 1] ?? '';
+  if (!t.includes(MARK_BEGIN) && !t.includes(MARK_END)) PROT_RUN_LINES.push(t);
+}
+const PROT_JOIN = PROT_RUN_LINES.join(NL);
+const PROT_GRAMS = new Set();
+for (const t of PROT_RUN_LINES) for (let k = 0; k + GRAM <= t.length; k++) PROT_GRAMS.add(t.slice(k, k + GRAM));
+const PUBLIC_TEXT = (() => {
+  let spec0 = null;
+  try { spec0 = git('show', `${'56679e3'}:SPEC.md`); } catch { return null; }
+  const plans = git('ls-files', '-z', 'docs').split('\0').filter((f) => /^docs\/package-\d+-plan\.md$/.test(f));
+  return [spec0, rd('SPEC-MAP.md'), ...plans.map(rd), rd('docs/offline.md'), rd('docs/accessibility.md'), README_OUTSIDE].join(NL);
+})();
+// the length of the longest run of l (RUN_MIN or more) held in a README protected line and in no public source; 0 if none
+const privateRun = (l) => {
+  let best = 0;
+  for (let k = 0; k + RUN_MIN <= l.length; k++) {
+    if (!PROT_GRAMS.has(l.slice(k, k + GRAM))) continue;
+    let lo = GRAM, hi = l.length - k;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (PROT_JOIN.includes(l.slice(k, k + mid))) lo = mid; else hi = mid - 1; }
+    if (lo >= RUN_MIN && lo > best && !PUBLIC_TEXT.includes(l.slice(k, k + lo))) best = lo;
+  }
+  return best;
+};
 
 // ------------------------------------------------------------------ the vm loads (D13-7, D13-10)
 // A load error is rethrown with the file name, the error's name and the line number only: its stack could quote a
@@ -401,6 +440,8 @@ test('D13-1. every new file of plan section 1.1 exists; LICENSE is the MIT text 
 
 test('D13-2. every relative link (Markdown and HTML href) in a package 13 text resolves to a tracked file, and every #anchor to a heading of its target (GitHub slugs); no link points into the README\'s protected ranges', () => {
   assert.deepEqual(SETUP_ERRORS, []);
+  // a synthetic link whose fragment is a K4 surface, percent-encoded (made in memory, never shown) must be hidden
+  assert.ok(linkHidden('README.md#' + encodeURIComponent(K4[0]), '[x](README.md#…)'), 'a link built from a K4 surface would be printed in a failure message');
   const bad = [];
   const cache = new Map();
   const anchorsFor = (target) => {
@@ -419,22 +460,23 @@ test('D13-2. every relative link (Markdown and HTML href) in a package 13 text r
     for (const { i, href } of links) {
       if (ABSOLUTE.test(href)) continue;
       n++;
-      const at = where(u, i), show = lineFlagged(href) || lineFlagged(u.lines[i] ?? '') ? `${at} ${WITHHELD_REF}` : `${at} (${href})`;
+      const at = where(u, i), hide = linkHidden(href, u.lines[i] ?? ''), show = hide ? `${at} ${WITHHELD_REF}` : `${at} (${href})`;
+      const fail = (msg) => bad.push(hide ? `${show}: the link does not resolve` : `${show}: ${msg}`);
       const { target, frag } = splitLink(u, href);
       if (target.startsWith('..') || path.posix.isAbsolute(target)) { bad.push(`${show}: leaves the repository`); continue; }
-      if (!TRACKED.has(target)) { bad.push(`${show}: ${target} is not a tracked file`); continue; }
+      if (!TRACKED.has(target)) { fail(`${target} is not a tracked file`); continue; }
       if (frag === null) continue;
       if (frag === '') { bad.push(`${show}: an empty anchor`); continue; }
       if (neverRead(target) || !/\.(?:md|html?)$/.test(target)) {
-        bad.push(`${show}: an anchor into ${target}, which has no headings this test may read (cite a line as \`path:line\` (\`token\`) instead)`);
+        fail(`an anchor into ${target}, which has no headings this test may read (cite a line as \`path:line\` (\`token\`) instead)`);
         continue;
       }
       const a = anchorsFor(target);
-      if (!a.ok) { bad.push(`${show}: ${target} could not be read under the guard (${a.why})`); continue; }
+      if (!a.ok) { fail(`${target} could not be read under the guard (${a.why})`); continue; }
       let anchor = frag;
       try { anchor = decodeURIComponent(frag); } catch { /* as written */ }
       const line = a.map.get(anchor) ?? a.map.get(anchor.toLowerCase());
-      if (line === undefined) { bad.push(`${show}: no heading or anchor "${anchor}" in ${target}`); continue; }
+      if (line === undefined) { fail(`no heading or anchor "${anchor}" in ${target}`); continue; }
       if (target === 'README.md' && inReadmeRanges(line)) bad.push(`${show}: a link into the README's protected ranges (lines 64-493 and 961-1009) is not allowed`);
     }
   }
@@ -710,6 +752,9 @@ const ALLOW = [
   'not peer reviewed', 'not peer-reviewed', 'not external peer review', 'not externally peer reviewed', 'no peer review',
   'no external peer review', 'not been peer reviewed', 'not been peer-reviewed', 'without peer review', 'never peer reviewed',
   'never "certified" or "compliant"', 'never "certified"', 'not certified', 'never certified',
+  // the exact title of a cited work (plan section 8.2): NOAA PSL's disclaimer page, which R-LX's round-2 report (L-21)
+  // cites and docs/methods-review.md pastes verbatim (gate G3, resolved by Claude under the user's delegation)
+  'Datasets, Products Forecasts and General Webpage Disclaimer',
 ];
 const phraseRe = (p) => p.trim().split(/\s+/).map((w) => esc(w).replace(/["“”]/g, '["“”]')).join('\\s+');
 const HARD_RE = HARD.map((p) => ({ p, re: new RegExp(`(?<![\\w])${phraseRe(p)}`, 'gi') }));
@@ -830,12 +875,13 @@ test('D13-12. NOTICE.md names every tracked data file, every source name and lic
   assert.ok(bad.length === 0, `NOTICE.md does not name: ${short(bad, 20)}`);
 });
 
-test('D13-13. no line of a package 13 text, or of SPEC.md changed since 56679e3, holds a K4 surface, a line of a protected range of src/app.js (within 10), a README protected line, or a ZDATA or realism-global assignment (file and line number only)', () => {
+test('D13-13. no line of a package 13 text, or of SPEC.md changed since 56679e3, holds a K4 surface, a line of a protected range of src/app.js (within 10), a README protected line or a run of 40 characters or more of one found in no public source, or a ZDATA or realism-global assignment (file and line number only)', () => {
   assert.ok(K4.length >= 12, `the held-out preset surfaces were not read (${K4.length})`);
   assert.ok(LOC.problems.length === 0 && LOC.ranges.length > 0, 'the protected ranges of src/app.js could not be located');
   assert.ok(PROTECTED.length > 0, 'no protected text was read');
   assert.ok(README_PROT.length > 0, 'no README protected line was read');
   assert.ok(SPEC_CHANGED !== null, `SPEC.md's changes since ${BASE} could not be read (git diff failed)`);
+  assert.ok(PUBLIC_TEXT !== null && PROT_GRAMS.size > 0, 'the public sources or the README protected runs for the partial-run check could not be read');
   const bad = [];
   let n = 0;
   for (const u of [...UNITS, ...SPEC_CHANGED]) {
@@ -845,6 +891,7 @@ test('D13-13. no line of a package 13 text, or of SPEC.md changed since 56679e3,
       else if (holdsProtected(l)) bad.push(`${where(u, i)} (a protected line of src/app.js)`);
       else if (holdsReadmeProtected(l)) bad.push(`${where(u, i)} (a README protected line)`);
       else if (BUILD_DATA.test(l)) bad.push(`${where(u, i)} (a build-data assignment)`);
+      else { const r = privateRun(l); if (r) bad.push(`${where(u, i)} (a ${r}-character run of a README protected line, in no public source)`); }
     });
   }
   assert.ok(bad.length === 0, `${bad.length} of ${n} lines fail: ${short(bad, 30)}`);

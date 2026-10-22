@@ -63,20 +63,21 @@ references:
       - name: "The World Bank"
     url: "https://www.worldbank.org/en/publication/worldwide-governance-indicators"
     license: CC-BY-4.0
-    notes: "CC BY 4.0. Quantile-mapped onto the project's governance index for the 27 small countries."
+    notes: "CC BY 4.0, with the World Bank's mandatory dataset terms. Quantile-mapped onto the project's governance index for the 27 small countries."
   - type: data
     title: "UHC service coverage index 2021 (SH.UHC.SRVS.CV.XD)"
     authors:
       - name: "World Health Organization"
       - name: "The World Bank"
+    url: "https://data.worldbank.org/indicator/SH.UHC.SRVS.CV.XD"
     license: CC-BY-4.0
-    notes: "Taken through the World Development Indicators, whose series metadata gives CC BY 4.0 with WHO's Global Health Observatory as the source (api.worldbank.org, read 2026-10-22). Credit: WHO Global Health Observatory, via the World Bank's World Development Indicators. Quantile-mapped onto the project's health index for the 27 small countries."
+    notes: "Taken through the World Development Indicators, whose series metadata gives CC BY 4.0 with WHO's Global Health Observatory as the source (https://api.worldbank.org/v2/sources/2/series/SH.UHC.SRVS.CV.XD/metadata, read 2026-10-22; the WDI Database Archives' series metadata gives the same licence). Credit: WHO Global Health Observatory, via the World Bank's World Development Indicators. Quantile-mapped onto the project's health index for the 27 small countries."
   - type: data
     title: "GHCN_CAMS gridded 2 m air temperature, 1991-2020 monthly normals"
     authors:
       - name: "NOAA Physical Sciences Laboratory"
     url: "https://psl.noaa.gov"
-    notes: "No restrictions on use. Credit: NOAA PSL, Boulder, Colorado, USA, https://psl.noaa.gov. Sampled, elevation-corrected and population-weighted."
+    notes: "Public domain; NOAA PSL's disclaimer conditions apply (NOTICE.md). Credit: NOAA PSL, Boulder, Colorado, USA, https://psl.noaa.gov. Sampled, elevation-corrected and population-weighted: the values are the project's, not official NOAA material."
   - type: data
     title: "ETOPO1 1 Arc-Minute Global Relief Model"
     authors:
@@ -87,7 +88,7 @@ references:
     authors:
       - name: "NOAA Physical Sciences Laboratory"
     url: "https://psl.noaa.gov"
-    notes: "NOAA data, no restrictions on use. Used for Antarctica's temperatures."
+    notes: "NOAA data; public domain, with NOAA PSL's disclaimer conditions (NOTICE.md). Used for Antarctica's temperatures."
   - type: data
     title: "Border Crossing/Entry Data, 2024"
     authors:
