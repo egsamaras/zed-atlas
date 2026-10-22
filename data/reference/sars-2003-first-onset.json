@@ -726,6 +726,16 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator. Package 13 writes documents only; the engine, observer, page and held-out dependency set do not change."
+  },
+  {
+   "stage": "package-13: planning, addendum to entry 52 (the plan's step-0 wording, logged after the plan commit 7299842)",
+   "date": "2026-10-22",
+   "configs": [
+    "The first planning run's reads of 2026-10-16 (docs/package-13-plan.md sections 12.3-12.6) preceded package 11's single held-out measurement (2026-10-17 UTC) and are not listed in A35's held-out handling; A37 records the same, and A35 is not edited.",
+    "The 2026-10-22 revision's two critics and its finaliser read the plan, SPEC A35 and A36, and the package 11 and 12 plans' held-out sections by heading, with counts-only K4 checks, as section 13 of the plan records; none printed a held-out value."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator; completes entry 52 as the plan's section 9 step 0 requires."
   }
  ],
  "origin": "CHN",
