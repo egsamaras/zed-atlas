@@ -319,11 +319,63 @@ const holdsProtected = (raw) => {
   const t = raw.trim();
   return t.length >= MIN_PART && PROTECTED.some((p) => p.includes(t));
 };
+// The README's protected lines (the fixture's ranges), read in memory only and never printed (D13-13). A line fails when
+// it holds a trimmed protected line of MIN_PART characters or more, or when its own trimmed text of MIN_PART or more is
+// part of one. Exempt: texts that also occur in the README's lines before package 13's section outside the ranges and
+// the in-place lines, table-separator lines, and the two marker lines.
+const SEP_ONLY = /^[|:\-\s]+$/;
+const README_OUTSIDE = (() => {
+  const skip = new Set(FX.readme.inPlace);
+  return RL.slice(0, FX.readme.before.to).filter((_, k) => !inReadmeRanges(k + 1) && !skip.has(k + 1)).join(NL);
+})();
+const README_PROT = [];
+for (const [a, b] of README_RANGES) {
+  for (let n = a; n <= b; n++) {
+    const t = (RL[n - 1] ?? '').trim();
+    if (t.length < MIN_PART || SEP_ONLY.test(t) || t.includes(MARK_BEGIN) || t.includes(MARK_END) || README_OUTSIDE.includes(t)) continue;
+    README_PROT.push(t);
+  }
+}
+const holdsReadmeProtected = (raw) => {
+  if (README_PROT.some((p) => raw.includes(p))) return true;
+  const t = raw.trim();
+  return t.length >= MIN_PART && !SEP_ONLY.test(t) && !README_OUTSIDE.includes(t) && README_PROT.some((p) => p.includes(t));
+};
+// What a failure message may print: a citation or a link is shown only when neither it nor its line holds a K4 surface,
+// a protected line of src/app.js or a README protected line; otherwise the file and line number only.
+const lineFlagged = (l) => k4Holds(l, l, K4) || holdsProtected(l) || holdsReadmeProtected(l);
+const WITHHELD_REF = '(not printed: it or its line holds protected text)';
+const showRef = (u, i, raw) => (lineFlagged(raw) || lineFlagged(u.lines[i] ?? '')
+  ? `${where(u, i)} ${WITHHELD_REF}`
+  : `${where(u, i)} ${raw.length > 120 ? raw.slice(0, 120) + '…' : raw}`);
+
+// SPEC.md's lines changed since package 12's accepted head (git diff -U0, read in memory; never printed): D13-13 checks
+// them as well as A37.
+const BASE = '56679e3';
+const SPEC_CHANGED = (() => {
+  let diff;
+  try { diff = git('diff', '-U0', '--no-color', '--no-ext-diff', BASE, '--', 'SPEC.md'); } catch { return null; }
+  const out = [];
+  for (const l of diff.split(NL)) {
+    const m = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
+    if (!m) continue;
+    const c = +m[1], d = m[2] === undefined ? 1 : +m[2];
+    if (d > 0) out.push({ file: 'SPEC.md', kind: 'md', first: c, lines: SL.slice(c - 1, c - 1 + d), part: 'a changed line' });
+  }
+  return out;
+})();
 
 // ------------------------------------------------------------------ the vm loads (D13-7, D13-10)
+// A load error is rethrown with the file name, the error's name and the line number only: its stack could quote a
+// source line, and in src/sim.js that line could be a K4 surface (tools/protected.mjs's guardNote does the same).
 const loadVm = (rel) => {
   const module = { exports: {} };
-  vm.runInNewContext(rd(rel), { module, exports: module.exports }, { filename: rel, timeout: 10000 });
+  try {
+    vm.runInNewContext(rd(rel), { module, exports: module.exports }, { filename: rel, timeout: 10000 });
+  } catch (e) {
+    const m = String((e && e.stack) || '').match(new RegExp(`${esc(rel)}:(\\d+)`));
+    throw new Error(`${rel} failed to load in a vm context: ${(e && e.name) || 'Error'}${m ? ` at line ${m[1]}` : ''}`);
+  }
   return module.exports;
 };
 
@@ -367,7 +419,7 @@ test('D13-2. every relative link (Markdown and HTML href) in a package 13 text r
     for (const { i, href } of links) {
       if (ABSOLUTE.test(href)) continue;
       n++;
-      const at = where(u, i), show = `${at} (${href})`;
+      const at = where(u, i), show = lineFlagged(href) || lineFlagged(u.lines[i] ?? '') ? `${at} ${WITHHELD_REF}` : `${at} (${href})`;
       const { target, frag } = splitLink(u, href);
       if (target.startsWith('..') || path.posix.isAbsolute(target)) { bad.push(`${show}: leaves the repository`); continue; }
       if (!TRACKED.has(target)) { bad.push(`${show}: ${target} is not a tracked file`); continue; }
@@ -391,12 +443,15 @@ test('D13-2. every relative link (Markdown and HTML href) in a package 13 text r
 
 test('D13-3. every `path:line` (`token`) citation in a package 13 text names a line holding its token; src/app.js, a held-out file, the README\'s protected lines and a line that k4Holds flags are never cited', () => {
   assert.deepEqual(SETUP_ERRORS, []);
+  // a synthetic citation whose token is a K4 surface (made in memory, never shown) must never be printed
+  const synth = { file: 'synthetic', first: 1, lines: ['`src/sim.js:1` (`' + K4[0] + '`)'] };
+  assert.ok(showRef(synth, 0, synth.lines[0]).endsWith(WITHHELD_REF), 'a citation holding a K4 surface would be printed in a failure message');
   const bad = [];
   let n = 0;
   for (const { u, cites } of CITES) {
     for (const c of cites) {
       n++;
-      const at = `${where(u, c.i)} ${c.raw.length > 120 ? c.raw.slice(0, 120) + '…' : c.raw}`;
+      const at = showRef(u, c.i, c.raw);
       if (c.file === 'src/app.js') { bad.push(`${at}: src/app.js is never cited by line (it is never opened; cite the README, SPEC or a plan instead)`); continue; }
       if (neverRead(c.file)) { bad.push(`${at}: a held-out file is never cited by line`); continue; }
       if (c.file === 'README.md') {
@@ -628,7 +683,7 @@ test('D13-8. the handouts file: no script, no on… attribute, no remote src, hr
     return out;
   };
   const text = (s) => norm(decodeEnt(s.replace(/<style\b[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]*>/g, ' ')));
-  const FOOTER = 'Zed Atlas · for training, not forecasting · v14 · CC BY 4.0';
+  const FOOTER = 'Zed Atlas · for training, not forecasting · v14 · licence proposed: CC BY 4.0 (see NOTICE.md)';
   const handouts = byClass('handout');
   if (!handouts.length) bad.push('no handout sections (elements with the class "handout")');
   for (const h of handouts) if (!text(h.inner).includes(FOOTER)) bad.push(`the handout at line ${h.line} lacks the footer "${FOOTER}"`);
@@ -775,17 +830,20 @@ test('D13-12. NOTICE.md names every tracked data file, every source name and lic
   assert.ok(bad.length === 0, `NOTICE.md does not name: ${short(bad, 20)}`);
 });
 
-test('D13-13. no line of a package 13 text holds a K4 surface, a line of a protected range of src/app.js (within 10), or a ZDATA or realism-global assignment (file and line number only)', () => {
+test('D13-13. no line of a package 13 text, or of SPEC.md changed since 56679e3, holds a K4 surface, a line of a protected range of src/app.js (within 10), a README protected line, or a ZDATA or realism-global assignment (file and line number only)', () => {
   assert.ok(K4.length >= 12, `the held-out preset surfaces were not read (${K4.length})`);
   assert.ok(LOC.problems.length === 0 && LOC.ranges.length > 0, 'the protected ranges of src/app.js could not be located');
   assert.ok(PROTECTED.length > 0, 'no protected text was read');
+  assert.ok(README_PROT.length > 0, 'no README protected line was read');
+  assert.ok(SPEC_CHANGED !== null, `SPEC.md's changes since ${BASE} could not be read (git diff failed)`);
   const bad = [];
   let n = 0;
-  for (const u of UNITS) {
+  for (const u of [...UNITS, ...SPEC_CHANGED]) {
     u.lines.forEach((l, i) => {
       n++;
       if (k4Holds(l, l, K4)) bad.push(`${where(u, i)} (K4)`);
       else if (holdsProtected(l)) bad.push(`${where(u, i)} (a protected line of src/app.js)`);
+      else if (holdsReadmeProtected(l)) bad.push(`${where(u, i)} (a README protected line)`);
       else if (BUILD_DATA.test(l)) bad.push(`${where(u, i)} (a build-data assignment)`);
     });
   }

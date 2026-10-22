@@ -714,7 +714,13 @@ export async function runItems({ only = null, root = ROOT } = {}) {
     const { texts, problems } = p13Texts(root);
     for (const m of displayMatches([{ name: "SPEC.md and SPEC-MAP.md", text: specAndMap, p13: false }, ...texts], rows))
       miss.push(m.p13 ? `${m.file}: ${m.id} (in ${m.text})` : `${m.file}: ${m.id}`);
-    return [...new Set([...miss, ...problems])];
+    // Counts only, so that a log shows the extension ran (package 13's review, H-6): the documents, the README's package
+    // 13 section (empty before plan step 5) and the in-place lines scanned.
+    const docs = texts.filter((t) => P13_TEXT_FILES.includes(t.name)).length;
+    const sect = texts.find((t) => t.name === "README.md (package 13 section)");
+    const inPlace = texts.filter((t) => /:\d+$/.test(t.name)).length;
+    return { missing: [...new Set([...miss, ...problems])],
+      note: `and ${texts.length} package 13 texts: ${docs} documents, a README section of ${sect ? sect.text.split("\n").length : 0} lines, ${inPlace} in-place lines` };
   });
 
   await item(16, "package.json scripts and tool flags in SPEC.md or SPEC-MAP.md", () => {

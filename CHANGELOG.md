@@ -98,7 +98,8 @@ Built on v14 (`56679e3`), on the branch `package-13`; documents only.
 - **Budgets and runs:** `npm test`'s parallel phase took 78.6 s more than at the plan commit, against a budget of 20 s
   more: missed and reported (SPEC B.1, item 87). P11-perf failed on time in the parallel phase and now runs alone in
   `npm run test:perf`, as test 12 and P6-12 do. One run at the freeze was made on a machine that was not quiet (P11-perf
-  failed on time there and passed when re-run on a quiet one).
+  failed on time there and passed when re-run on a quiet one), and package 11's acceptance runs were themselves not on a
+  quiet machine by SPEC §7.7's rule: the 1-minute load average stood at 2.6–11.5 at the runs' starts (A35).
 - **Records:** A35; the plan `docs/package-11-plan.md`.
 
 ## [v12]: unreleased (package 10, accepted at `5227a32` on 2026-10-16)

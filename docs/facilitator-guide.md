@@ -5,6 +5,9 @@ mode, for trainers in governments and international health organisations. It cov
 worked sample scenario, timings, roles, injects, a debrief tied to the International Health Regulations (2005), and
 printable handouts (`docs/facilitator/handouts.html`).
 
+**Licence of this guide:** CC BY 4.0, proposed in package 13 and adopted only if the author merges `package-13`
+(`NOTICE.md`). The WHO works it cites keep their own licences (section 14).
+
 Everything the guide says about the page comes from the README's "Exercise mode (package 10)" section, SPEC §5.10,
 §5.11 and §5.12, SPEC §3.9, SPEC Appendix A34, A35 and A36, [`docs/offline.md`](offline.md) and
 [`docs/accessibility.md`](accessibility.md). The sample scenario's facts come from a headless rehearsal (section 8).
@@ -100,11 +103,14 @@ time-bound). The page supports these themes:
 - coordination between ministries (Country cell) or between teams (International cell);
 - the role of an international health body (International cell).
 
-Examples, written for the worked sample (section 8):
+Examples, written for the worked sample (section 8). A **boundary** is the simulated day on which a turn starts, so "the
+boundary of week 3" is the start of week 3 (day 49 in the sample), not its end.
 
 1. By the boundary of week 3, External relations has asked at least one silent government to share its figures, and the
    log shows the reason and the day.
-2. Every week, Health emergencies records what the cell tells all governments and on what information it based it.
+2. Every week, Health emergencies records what the cell tells all governments and on what information it based it. The
+   desk has no act for telling all governments, so the team records it as an "Other" decision with its text and reason
+   (which the report shows), or on its decision log (handout H3).
 3. Before any change to the recommended travel posture, Travel advice records the evidence it used and who bears the
    cost of the change.
 4. By the boundary of week 4, External relations has staged one public statement that says what is known, what is not,
@@ -117,16 +123,21 @@ The themes above touch the capacities of the IHR monitoring and evaluation frame
 evaluators describe what they observed. **A Zed Atlas session does not count towards either instrument**, and this guide
 claims nothing about reporting (section 11).
 
-| Theme | SPAR, second edition (2021) | JEE tool, third edition (2022) |
-|---|---|---|
-| Notification and information sharing | C2. IHR coordination and National IHR Focal Point | P3, IHR coordination, National IHR Focal Point functions and advocacy [unverified code] |
-| Deciding on late and incomplete figures | C5. Surveillance | D2, surveillance [unverified code] |
-| Coordination; the international body's role | C7. Health emergency management | R1, health emergency management [unverified code] |
-| Risk communication | C10. Risk communication and community engagement (RCCE) | R5, risk communication and community engagement [unverified code] |
-| Travel measures | C11. Points of entry (PoEs) and border health | PoE, points of entry and border health [unverified code] |
+**The mapping applies to Country cells.** SPAR and the JEE assess a State Party's national capacities, which a Country
+cell plays. An International cell's teams play an international health body: its session exercises that body's
+functions under IHR articles 9–12, 15–18 and 43 (section 10's table), which are not SPAR or JEE capacities.
 
-The SPAR capacity names are as WHO's Global Health Observatory lists them. The JEE technical-area codes were checked
-only against a secondary summary, not the JEE tool itself: confirm them before use.
+| Theme (Country cell) | SPAR, second edition (2021) | JEE tool, third edition (2022) |
+|---|---|---|
+| Notification and information sharing | C2. IHR coordination and National IHR Focal Point | P3, IHR coordination, National IHR Focal Point functions and advocacy |
+| Deciding on late and incomplete figures | C5. Surveillance | D2, surveillance |
+| Coordination between ministries | C7. Health emergency management | R1, health emergency management |
+| Risk communication | C10. Risk communication and community engagement (RCCE) | R5, risk communication and community engagement |
+| Travel measures | C11. Points of entry (PoEs) and border health | PoE, points of entry and border health |
+
+The JEE technical-area codes and names were checked against the JEE tool's third edition itself (its contents page,
+the PDF from WHO IRIS), and the SPAR codes C2, C5, C7 and C10 against the SPAR second edition, on 2026-10-22 by the
+internal citation checker; C11 is as WHO's Global Health Observatory lists it (section 14).
 
 ### What the page does not support
 
@@ -168,13 +179,38 @@ index. For the 177 mapped countries these are the project's own estimates with n
 governance index measures effectiveness, not honesty (SPEC B.1 item 17). So **the participants' own government may be
 simulated as covering up its outbreak.** That is a property of a rough index, not a judgement of any real government.
 
+A cover-up is not the only sensitive sight. In a Country cell the room may also see its home **fall** (Rehearse shows
+the day), the desk may tell the room "Your government has lost control: orders cannot be carried out." after a
+collapse, the home's own standing rules may **order martial law** on their count (section 12), and in zombie mode the
+room reads of attacks and victims at home. Showing a ministry its own government ordering martial law or collapsing is
+at least as sensitive as a cover-up.
+
 What the facilitator does:
 
 1. **Check in rehearsal.** In the planner, Rehearse shows, for a Country cell, the days the outbreak first reaches the
    home and the days the home detects it, announces it and falls. A gap between detection and announcement is a
-   cover-up.
-2. **Choose one of three options** if it shows a cover-up: brief the participants beforehand (why it happens, and that
-   it is not a judgement); pick another seed ("Find a scenario"); or use an International cell.
+   cover-up. Whether the standing rules order martial law (or, in disease mode, a stay-at-home order) inside the
+   session's weeks, and whether the home collapses, show in Truth now during the dry run.
+2. **Choose one of three options** if it shows a cover-up, a fall, a collapse or martial law in the session's weeks:
+   brief the participants beforehand (why it happens, and that it is not a judgement: "fallen" and "lost control" are
+   properties of a rough index and a fictional outbreak); pick another seed ("Find a scenario"); or use an International
+   cell.
+
+### An International cell still names governments
+
+An International cell keeps the room from playing one government, but a scenario still names an origin and governments
+that cover up. In the worked sample (section 8) the outbreak begins in the Philippines; four of the six injects present
+the Philippines' government as silent, hiding cases or the source of imports; the fifth exposes India's cover-up; and
+Taiwan is among the governments that cover up. Participants from these places would see their government singled out,
+and naming an origin country can add to the stigma attached to places linked with an outbreak. So, for an International
+cell too:
+
+1. **Check the participant list** against the origin and the governments that cover up in the session's weeks (Truth
+   now in the dry run lists every country covering up).
+2. **Apply the same three options:** brief the participants beforehand; choose another seed, or another origin in New
+   outbreak; or change the cell.
+3. **Disputed places.** The map draws some places whose status is disputed as countries, under the neutral map
+   disclaimer (section 1). A session hosted by an international body should check the seed for them.
 
 Before the page is used with audiences from named countries, an audit or re-sourcing of those countries' governance and
 health indices is the first data item among the open choices (SPEC B.2).
@@ -187,8 +223,8 @@ The settings that matter for a 2–3 hour session:
 - **The start rule.** For an International cell the automatic start is the first official report anywhere. For a
   Country cell it is a lead of 7 to 28 days (14 by default) before the outbreak first reaches the home, but never before
   the first official report anywhere. The briefing never tells the room the start rule.
-- **The weeks.** One week per turn. The default is 8 weeks; 5 or 6 turns fit the agendas of section 7, so set **6
-  weeks**.
+- **The weeks.** The default is 8 weeks; set **6 weeks**, played in three turns of two weeks (the agendas this guide
+  leads with) or in five or six one-week turns (section 7).
 - **Disclosure.** "Tell the room the strain" and "Tell the room where it began" are both off by default; keep them off
   unless an objective needs them.
 - **Rehearse.** It runs the outbreak with no decisions and shows the day of the first official report anywhere, the
@@ -202,8 +238,15 @@ The settings that matter for a 2–3 hour session:
 ### Make your own seed for a real session
 
 The worked sample in section 8 is public: a participant could read its outcome in this guide. For a real session, keep
-the sample's structure but choose another seed with "Find a scenario", re-check the criteria of section 8 (a) in the
-planner, and re-target the injects (section 9 says how).
+the sample's structure but choose another seed with "Find a scenario", re-check the criteria of section 8 (a), and
+re-target the injects (section 9 says how). For an International cell, Rehearse confirms only the day of the first
+official report, the planned end and each scheduled inject's mark (supported or not, with the reason). Who covers up
+and when, how many countries are infected and the weekly figures show only in Truth now, so check the rest in the dry
+run. To find a country that covers up in the weeks you want, schedule a trial "Cover-up exposed" inject on candidate
+countries (start with the origin and the countries the week-1 news names) in those weeks, Rehearse, and read each
+trial's mark: it is marked unsupported, with the reason, when the country is not covering up then. Keep the targets
+that apply and delete the trials. Check the lag criterion (the world's reported figures well behind the truth) in the
+dry run.
 
 ## 4. Roles
 
@@ -212,15 +255,19 @@ planner, and re-target the injects (section 9 says how).
 | **Facilitator** | Runs the clock, issues the injects, answers the teams' requests, keeps the discussion on the objectives, leads the debrief |
 | **Co-facilitator or controller** | Operates the page, keeps the run sheet, blanks the projector before any facilitator view, copies the record |
 | **Evaluators and note-takers** | Observe against the objectives (handout H6), note decisions and reasons, never take part |
-| **Players, by team** | Country cell: Health ministry, Border and aviation authority, Foreign affairs. International cell: Health emergencies, Travel advice, External relations |
-| **Optional** | A subject-matter expert (answers questions the facilitator passes on), observers (watch; no role in the exercise) |
+| **Players, by team** | Country cell: Health ministry, Border and aviation authority, Foreign affairs. International cell: Health emergencies, Travel advice, External relations. Each team has a lead who reads its decisions out |
+| **Optional** | A subject-matter expert (answers questions the facilitator passes on), observers (watch; no role in the exercise); with interpretation, an interpreter or a bilingual controller who reads out the week's news and injects (section 7) |
+
+**The size of a cell:** about 2–5 players per team and 6–15 per cell, with one facilitator and one controller per cell.
+A second cell needs its own facilitator and controller, its own screen and its own copy of the plan.
 
 What each team sees and decides comes from the README's
 [Cells, teams and decisions](../README.md#cells-teams-and-decisions) table. Each decision is either **simulated** (it
 changes the run) or **recorded only** (it goes into the log and the report, marked "Recorded only", because the
 simulation has no lever for it). In brief:
 
-- **Health ministry** (Country): Go public now (simulated); national surveillance and testing, national cordons,
+- **Health ministry** (Country): Go public now (simulated: in the page, a government's only way to tell the world;
+  under the IHR, notification to WHO through the National IHR Focal Point is a separate act, section 10); national surveillance and testing, national cordons,
   hospitals and isolation, public guidance (recorded only). In disease mode also **Home stay-at-home order**: Standing
   policy, Order now or Bar orders (simulated).
 - **Border and aviation authority** (Country): Home airports and Home borders, each Standing policy, Closed by order or
@@ -241,12 +288,15 @@ The military lever is never a team decision. Handout H2 gives each team its own 
 
 ## 5. Preparation checklist
 
-| When | Step | Time it takes |
+| When | Step | Working time |
 |---|---|---|
-| Four weeks before | Agree the objectives with the sponsor; choose the participants and send the invitations; decide which output to use (the page in the claude.ai viewer, or the offline file on a locked-down network) | 2–3 hours |
-| Two weeks before | Prepare the plan in the planner, away from the room and off the projector; Rehearse; Find a scenario if needed; schedule the injects; Copy plan and keep the text; print the run sheet and the handouts | 2 hours |
-| One week before | A dry run with the co-facilitator on the session's machine and browser; an equipment check (below) | 1–2 hours |
+| Six to eight weeks before (several ministries invited), else four | Agree the objectives with the sponsor, and the report's distribution (section 13); choose the participants and send the invitations; decide which output to use (the page in the claude.ai viewer, or the offline file on a locked-down network). For the offline file, agree it with IT now: send IT `docs/offline.md` sections 2–4, ask for any policy exception or intranet server, obtain the file by the approved route and check its hash (below). A policy exception usually takes more than a week in a government estate | 2–3 hours |
+| Three weeks before | A solo walk-through of the whole flow on your own machine: plan, start, one turn, End now, the reveal, the report and Leave | 1 hour |
+| Two weeks before | Prepare the plan in the planner, away from the room and off the projector; Rehearse; Find a scenario if needed; schedule the injects; Copy plan and keep the text; print the run sheet and the handouts. In the claude.ai viewer the run sheet cannot be printed (below) | 2 hours |
+| One week before | A dry run with the co-facilitator on the session's machine and browser, with Truth now (section 3); an equipment check on that machine (below) | 1–2 hours |
 | On the day | Set up the room; practise blanking the projector; load the plan; copy the plan as text as a backup | 45 minutes |
+
+The times are working time, not lead time.
 
 The equipment check:
 
@@ -254,15 +304,20 @@ The equipment check:
   exactly only in the same engine (SPEC B.1 item 28).
 - **The projector**, and how to blank it (the source button, or a blank slide on a second screen).
 - **On a locked-down network, use the offline file** with [`docs/offline.md`](offline.md):
-  - obtain it through an intranet page or an approved transfer, **never by e-mail** (gateways treat it as HTML
-    smuggling and may quarantine or alter it);
+  - obtain it from the person who distributes Zed Atlas in your organisation (no public release exists yet), through
+    an intranet page or an approved transfer, **never by e-mail** (gateways treat it as HTML smuggling and may
+    quarantine or alter it);
+  - obtain `SHA256SUMS` by a different route from the file (for example from the person who built it): a hash that
+    travels with the file proves little (`docs/offline.md`, section 2.2);
   - check its SHA-256 against `SHA256SUMS` before use (`docs/offline.md`, section 2), and do not use a copy whose hash
     differs;
   - open it in Microsoft Edge or Google Chrome, version 111 or later (`docs/offline.md`, sections 3 and 4 list what to
     ask IT if scripts, downloads or storage are blocked).
-- **Copy, Save and Print.** In the claude.ai viewer, Copy works and Save does not. In a page opened directly (the
-  offline file), Save report, Save record and Print / Save as PDF work, and after each Save the report sheet says "If no
-  file appeared, your organisation may block downloads: use Copy instead." (SPEC §5.10, §5.12).
+- **Copy, Save and Print.** In the claude.ai viewer, Copy works; Save and Print do not (a framed page hides them, and
+  printing does nothing there). So in the viewer the run sheet cannot be printed: copy the plan as text, and copy the
+  rehearsal's facts and the injects onto handout H5 by hand, or prepare and print in the offline file. In a page opened
+  directly (the offline file), Save report, Save record and Print / Save as PDF work, and after each Save the report
+  sheet says "If no file appeared, your organisation may block downloads: use Copy instead." (SPEC §5.10, §5.12).
 
 On the day, **in the offline file, copy the record at the end of each week** and paste it into a document: data saved
 by a page opened from disk may be wiped when the browser closes, by policy (SPEC B.1 item 94).
@@ -278,19 +333,87 @@ by a page opened from disk may be wiped when the browser closes, by policy (SPEC
   sections 1, 2 and 7):
   - the countries Table is the map's non-visual equivalent;
   - the "Single-key shortcuts" switch in the help turns the letter shortcuts off, for speech-input users;
-  - zoom to 200% and 400% and forced colours (Windows contrast themes) were checked in headless Chrome;
+  - zoom to 200% and 400% (by viewport size) and forced colours (Windows contrast themes, emulated) were checked in
+    headless Chrome;
   - the map tooltip is only partially supported under criterion 1.4.13 (it follows the pointer; its content is also in
     the country panel and the Table).
 
   Nothing was tested on Windows, with a screen reader or on real contrast themes. Ask participants who use assistive
   technology to try the page on the session's machine before the day.
+- **Legibility on the projector.** Zoom the browser to 125–150% on the projector (the page reflows; `docs/accessibility.md`
+  section 1 checked 200% and 400% by viewport size) and check legibility from the back row in the dry run.
 - **Breaks**: one in each agenda (section 7). Leave the page paused at a boundary.
 
 ## 7. Running the session
 
 ### The agendas
 
-Two lengths, each with one simulated week per turn and 10 minutes of contingency:
+Two lengths, 150 and 180 minutes, each with 10 minutes of contingency. **This guide leads with three turns of two
+simulated weeks each** (the facilitator can play up to 4 weeks in one turn): each team then has 15–18 minutes to discuss,
+which the learning points of section 8 need, and the six-week sample is played whole in both lengths. **One-week turns**
+are the option for small or experienced rooms (below).
+
+| Part | 150 minutes | 180 minutes |
+|---|---|---|
+| Welcome, objectives, ground rules, roles | 10 | 15 |
+| Briefing cards 1–4 and orientation to the desk | 10 | 10 |
+| 3 turns of two simulated weeks, with a break | 3 × 25, break 5 | 3 × 30, break 10 |
+| Reveal (starting with the outcome-bias box, section 10) | 10 | 10 |
+| Hot wash (the in-session debrief), using the after-action report | 25 | 30 |
+| Close: feedback forms, copy the report and the record, Leave | 5 | 5 |
+| Contingency | 10 | 10 |
+| After the participants leave: the facilitators' debrief (facilitator, controller and evaluators) | 20–30 | 20–30 |
+
+The arithmetic: 10 + 10 + 3 × 25 + 5 + 10 + 25 + 5 = 140, and 15 + 10 + 3 × 30 + 10 + 10 + 30 + 5 = 170, each plus 10
+minutes of contingency. The facilitators' debrief comes after the 150 or 180 minutes; the exercise report of section 11
+depends on it.
+
+Minute by minute (clock time from the start; the contingency sits at the end and absorbs overruns):
+
+| 150 minutes | | 180 minutes | |
+|---|---|---|---|
+| 0:00–0:10 | Welcome, objectives, ground rules, roles | 0:00–0:15 | Welcome, objectives, ground rules, roles |
+| 0:10–0:20 | Briefing cards and the desk | 0:15–0:25 | Briefing cards and the desk |
+| 0:20–0:45 | Turn 1 (weeks 1–2) | 0:25–0:55 | Turn 1 (weeks 1–2) |
+| 0:45–1:10 | Turn 2 (weeks 3–4) | 0:55–1:25 | Turn 2 (weeks 3–4) |
+| 1:10–1:15 | Break | 1:25–1:35 | Break |
+| 1:15–1:40 | Turn 3 (weeks 5–6); the planned end | 1:35–2:05 | Turn 3 (weeks 5–6); the planned end |
+| 1:40–1:50 | Reveal | 2:05–2:15 | Reveal |
+| 1:50–2:15 | Hot wash | 2:15–2:45 | Hot wash |
+| 2:15–2:20 | Close | 2:45–2:50 | Close |
+| 2:20–2:30 | Contingency | 2:50–3:00 | Contingency |
+
+In each turn set "Weeks in this turn" to 2 on the facilitator panel. Turns start only at weeks 1, 3 and 5, so the
+sample's injects arrive at those boundaries (section 8 (a) gives the injects for this agenda): a "share your figures"
+request staged in turn 1 is answered at week 3's boundary, and Japan's week-6 order is never issued, since no turn starts
+in week 6 (drop it, or issue it as a live inject at week 5's boundary). The news panel still says "News this week" in a
+two-week turn (SPEC B.1 item 46): read it as "news since the last turn".
+
+**The ground rules**, read at the welcome:
+
+- No fault: the exercise tests plans and information flows, not people.
+- The intended-use statement (section 1): this is training, and nothing the page shows predicts a real outbreak.
+- "Countries are real; their behaviour is not a judgement."
+- The debrief judges what you knew and why you decided, never how many simulated people were infected.
+- Discuss at an unclassified level, and use no real sensitive information.
+- If a real emergency calls anyone away, say so; the facilitator pauses at the next boundary.
+- What is said in the room stays in the room; the report and the record use role names, not personal names; the teams'
+  reasons go into the record and the exercise report, by role, and the report goes to the sponsor (section 13).
+
+### Inside a turn (about 25–30 minutes, two simulated weeks)
+
+| Minutes (25-minute turn; 30-minute turn) | What happens |
+|---|---|
+| 0–5 (0–5) | The weeks' news and the injects. Answers to earlier "share your figures" requests appear first, then the facilitator issues the injects; an interpreter or a bilingual controller reads them out where needed |
+| 5–20 (5–23) | Team discussion. Each team writes its decisions and reasons on its decision log (handout H3): a reason in free text or a reason chip such as "Official figures", "Precaution" or "Public trust", and an optional confidence |
+| 20–23 (23–27) | Each team lead reads its decisions out, and the controller stages each on that team's tab with its reason; the cell commits. A commit needs at least one decision, which may be "No change this week"; committing with reasons missing needs a second press, and the report flags every decision without a reason |
+| 23–25 (27–30) | The facilitator presses Play with "Weeks in this turn" at 2; the map advances two weeks to the next boundary and stops |
+
+### One-week turns (an option for small or experienced rooms)
+
+One-week turns keep the page's rhythm (one week of official figures per decision) and suit a small room, or one that
+knows the subject and the page. They leave about 8 minutes of discussion across three teams, which is tight: choose one
+or two of each learning point's questions.
 
 | Part | 150 minutes | 180 minutes |
 |---|---|---|
@@ -298,14 +421,12 @@ Two lengths, each with one simulated week per turn and 10 minutes of contingency
 | Briefing cards 1–4 and orientation to the desk | 10 | 10 |
 | Turns of about 15 minutes (one simulated week each), with a break | 5 turns, break 5 | 6 turns, break 10 |
 | Reveal | 10 | 10 |
-| Debrief, using the after-action report | 25 | 30 |
+| Hot wash, using the after-action report | 25 | 30 |
 | Close: feedback forms, copy the report and the record, Leave | 5 | 5 |
 | Contingency | 10 | 10 |
 
 The arithmetic: 150 minutes is 10 + 10 + 5 × 15 + 5 + 10 + 25 + 5 = 140, plus 10 minutes of contingency; 180 minutes
-is 15 + 10 + 6 × 15 + 10 + 10 + 30 + 5 = 170, plus 10.
-
-Minute by minute (clock time from the start; the contingency sits at the end and absorbs overruns):
+is 15 + 10 + 6 × 15 + 10 + 10 + 30 + 5 = 170, plus 10. The facilitators' debrief follows, as above.
 
 | 150 minutes | | 180 minutes | |
 |---|---|---|---|
@@ -318,65 +439,26 @@ Minute by minute (clock time from the start; the contingency sits at the end and
 | 1:10–1:25 | Turn 4 (week 4) | 1:20–1:35 | Turn 4 (week 4) |
 | 1:25–1:40 | Turn 5 (week 5); then End now at the next boundary | 1:35–1:50 | Turn 5 (week 5) |
 | 1:40–1:50 | Reveal | 1:50–2:05 | Turn 6 (week 6); the planned end |
-| 1:50–2:15 | Debrief | 2:05–2:15 | Reveal |
-| 2:15–2:20 | Close | 2:15–2:45 | Debrief |
+| 1:50–2:15 | Hot wash | 2:05–2:15 | Reveal |
+| 2:15–2:20 | Close | 2:15–2:45 | Hot wash |
 | 2:20–2:30 | Contingency | 2:45–2:50 | Close |
 | | | 2:50–3:00 | Contingency |
 
 In the 150-minute agenda the plan still has 6 weeks: after turn 5 the map stops at the boundary of week 6, and the
 facilitator presses **End now** there (two presses; it acts only at a boundary). Week 6's inject is then never issued.
 
-**The ground rules**, read at the welcome:
-
-- No fault: the exercise tests plans and information flows, not people.
-- The intended-use statement (section 1): this is training, and nothing the page shows predicts a real outbreak.
-- "Countries are real; their behaviour is not a judgement."
-- What is said in the room stays in the room; the report and the record use role names, not personal names.
-
-### Fewer, longer turns
-
-Fifteen-minute turns with 8 minutes of discussion across three teams are tight. The alternative is **3 turns of two
-simulated weeks each** (the facilitator can play up to 4 weeks in one turn), so the six-week sample is played whole in
-both lengths:
-
-| Part | 150 minutes | 180 minutes |
-|---|---|---|
-| Welcome, objectives, ground rules, roles | 10 | 15 |
-| Briefing cards and the desk | 10 | 10 |
-| 3 turns of two weeks, with a break | 3 × 25, break 5 | 3 × 30, break 10 |
-| Reveal | 10 | 10 |
-| Debrief | 25 | 30 |
-| Close | 5 | 5 |
-| Contingency | 10 | 10 |
-
-The arithmetic: 10 + 10 + 3 × 25 + 5 + 10 + 25 + 5 = 140, and 15 + 10 + 3 × 30 + 10 + 10 + 30 + 5 = 170, each plus 10
-minutes of contingency.
-
-The trade-offs, from the rehearsal (section 8): turns start only at weeks 1, 3 and 5, so the scheduled injects arrive
-two to a turn (weeks 2 and 3 together at week 3's boundary, weeks 4 and 5 together at week 5's), a "share your figures"
-request staged in week 1 is answered at week 3's boundary, and **week 6's inject is never issued** (no turn starts in
-week 6): drop it, or issue it as a live inject at week 5's boundary. The news panel still says "News this week" in a
-multi-week turn (SPEC B.1 item 46): read it as "news since the last turn".
-
-Which to lead with: one-week turns keep the page's rhythm (one week of official figures per decision) and suit a room
-that knows the subject; two-week turns give each team more time to discuss and suit a room new to the page or working
-through interpretation. Rehearse the choice in the dry run.
+Inside a one-week turn (about 15 minutes): 0–2 the week's news and the injects; 2–10 team discussion, with decisions and
+reasons on H3; 10–12 the team leads read out, the controller stages and the cell commits; 12–14 the facilitator presses
+Play and the map advances to the next boundary.
 
 ### With interpretation
 
-Interpreted discussion runs slower. With simultaneous interpretation, plan one turn fewer than the table (four turns in
-150 minutes, five in 180) and keep the contingency, or use the two-week turns. With consecutive interpretation, plan
-about half the turns, or a longer session. The page itself stays in English (section 1): give interpreters the
-handouts, and the glossary card (H9), in advance.
-
-### Inside a turn (about 15 minutes)
-
-| Minutes | What happens |
-|---|---|
-| 0–2 | The week's news and the injects. Answers to last week's "share your figures" requests appear first, then the facilitator issues the week's injects |
-| 2–10 | Team discussion. Teams stage decisions, each with a reason (free text, or reason chips such as "Official figures", "Precaution" or "Public trust") and an optional confidence |
-| 10–12 | The cell commits. A commit needs at least one decision, which may be "No change this week"; committing with reasons missing needs a second press, and the report flags every decision without a reason |
-| 12–14 | The facilitator presses Play; the map advances to the next boundary and stops |
+Interpreted discussion runs slower, and with an English-only page someone must read out the news and the injects every
+turn: give that job to an interpreter or a bilingual controller (section 4). With simultaneous interpretation, use the
+two-week turns and keep the contingency. With consecutive interpretation, plan a longer session, or keep the two-week
+turns and choose fewer questions. If you use one-week turns and must drop one, move the core injects rather than lose
+them: for example, issue the Cover-up exposed at week 4's boundary and voice the imports. The page
+itself stays in English (section 1): give interpreters the handouts, and the glossary card (H9), in advance.
 
 ### Tips
 
@@ -387,18 +469,21 @@ handouts, and the glossary card (H9), in advance.
 - **Reopen is lost once an inject follows the commit.** A committed week can be reopened ("Reopen week k") only until
   something else happens after the commit. So issue nothing between a commit and Play unless the room is done.
 - **End now acts only at a boundary**, with two presses; during play it says to pause at the end of the week first.
-- **Keep the clock.** The facilitator panel has a session clock and an optional countdown. Close the discussion at
-  minute 10 even if a team is mid-argument: the debrief can return to it.
+- **Keep the clock.** The facilitator panel has a session clock and an optional countdown. Close the discussion on time
+  (minute 20 of a 25-minute turn, minute 10 of a one-week turn) even if a team is mid-argument: the debrief can return
+  to it.
 - **On a slow machine** (Edge's enhanced security mode turns the JavaScript compiler off), the offline file warns that
   futures and replays run slowly (SPEC B.1 item 95); exercise replays and the report's counterfactuals then take longer.
   Rehearse on the session's own machine.
 
 ## 8. The worked sample scenario
 
-### (a) Zombie mode, International cell, 6 weeks, one week per turn
+### (a) Zombie mode, International cell, 6 weeks, in two-week or one-week turns
 
-An International cell keeps the example from putting one real government in the spotlight. The 180-minute agenda plays
-all six turns; the 150-minute agenda plays five and uses End now at the boundary after turn 5.
+An International cell keeps the room from playing one government, but the scenario still names an origin and
+governments that cover up: check the participant list against them first (section 3). With two-week turns both agendas
+play all six weeks in three turns; with one-week turns the 180-minute agenda plays all six turns and the 150-minute
+agenda plays five and uses End now at the boundary after turn 5.
 
 **The planner settings:**
 
@@ -423,20 +508,22 @@ because it meets four criteria:
   5,546 true victims).
 
 **The scheduled injects** (every core inject falls inside the 150-minute run, weeks 1–5), in the style of a master
-scenario events list (MSEL), which WHO's Simulation Exercise Manual calls an inject matrix. "Minute" is the minute of
-the turn:
+scenario events list (MSEL; WHO's Simulation Exercise Manual uses the term inject matrix). Each is issued at minute 0 of
+its turn. Every inject here is delivered by the page; the facilitator's voiced injects (section 9) are extra.
 
-| Time | Inject (kind and what the room sees) | From | To | Expected action | Objective |
-|---|---|---|---|---|---|
-| Week 1, minute 0 | **News** on the Philippines (library text, truth flag true): "Hospitals in the Philippines report unusual admissions" | News media | All teams | Ask the Philippines to share its figures; decide what, if anything, to tell all governments | 1, 2 |
-| Week 2, minute 0 | **Silence spotlight** on the Philippines: "The Philippines has reported no cases" | Public figures | All teams | Ask, or ask again, for the Philippines' figures; weigh the news against the silence | 1, 2 |
-| Week 3, minute 0 | **Leaked report** on the Philippines: "A leaked ministry report from the Philippines puts active cases at 82 as of day 39" | A leaked document | All teams | Decide how to use an unconfirmed leak; press for verification; consider a public statement | 1, 4 |
-| Week 4, minute 0 | **Imported cases**: 20 into Brazil, arriving from the Philippines: "Unconfirmed reports of infected travellers arriving in Brazil from the Philippines" | Unconfirmed reports | All teams | Ask Brazil to share its figures; review the travel posture and its trade-offs | 3, 2 |
-| Week 5, minute 0 | **Cover-up exposed** in India: the room sees India admit its outbreak in the news | Video spread online | All teams | Ask what earlier signs were missed; decide whether to declare an international emergency (recorded only) | 2, 4 |
-| Week 6, minute 0 (180 minutes only) | **Another government's order**: Japan grounds all flights; the room sees the order's public news | Japan's government | All teams | Decide how to respond to a measure that goes beyond the recommended posture | 3, 4 |
+| One-week turns | Two-week turns | Inject (kind and what the room sees) | From | To | Expected action | Objective | If it does not apply |
+|---|---|---|---|---|---|---|---|
+| Week 1 | Turn 1 (week 1) | **News** on the Philippines (library text, truth flag true): "Hospitals in the Philippines report unusual admissions" | News media | All teams | Ask the Philippines to share its figures; decide what, if anything, to tell all governments | 1, 2 | Always applies |
+| Week 2 | Turn 2 (week 3) | **Silence spotlight** on the Philippines: "The Philippines has reported no cases" | Public figures | All teams | Ask, or ask again, for the Philippines' figures; weigh the news against the silence | 1, 2 | If Truth now shows the Philippines has announced, drop it, or aim it at a silent country that Truth now lists |
+| Week 3 | Turn 2 (week 3) | **Leaked report** on the Philippines: "A leaked ministry report from the Philippines puts active cases at {figure} as of day {day}". The page computes the figure when the inject is issued (82 as of day 39 in the rehearsal with no decisions), so read it from the screen | A leaked document | All teams | Decide how to use an unconfirmed leak; press for verification; consider a public statement | 1, 4 | If the Philippines has announced, aim it at a country that Truth now lists as covering up |
+| Week 4 | Turn 3 (week 5) | **Imported cases**: 20 into Brazil, arriving from the Philippines: "Unconfirmed reports of infected travellers arriving in Brazil from the Philippines" | Unconfirmed reports | All teams | Ask Brazil to share its figures; review the travel posture and its trade-offs | 3, 2 | If the outbreak has already reached Brazil, aim it at a country it has not reached (section 9) |
+| Week 5 | Turn 3 (week 5) | **Cover-up exposed** in India: the room sees India admit its outbreak in the news | Video spread online | All teams | Ask what earlier signs were missed; decide whether to declare an international emergency (recorded only) | 2, 4 | Issue it anyway (a denial in the news is a learning point too), or issue a live Cover-up exposed on a country that Truth now lists |
+| Week 6 (180 minutes only) | Not issued: no turn starts in week 6 (or issue it live at week 5) | **Another government's order**: Japan grounds all flights; the room sees the order's public news | Japan's government | All teams | Decide how to respond to a measure that goes beyond the recommended posture | 3, 4 | Always applies |
 
 In the planner: the news inject uses the library text "hospitals" with the Philippines filled in and the truth flag set
-to true; every inject is announced and addressed to all teams.
+to true; every inject is announced and addressed to all teams. For two-week turns, schedule the injects at weeks 1, 3,
+3, 5 and 5, or leave them at weeks 1–5 (an inject not issued stays due at the next boundary); leave Japan's order out or
+issue it live at week 5.
 
 **Learning points and the expected discussion:**
 
@@ -446,17 +533,19 @@ to true; every inject is announced and addressed to all teams.
    (article 11). A good cell asks the Philippines to share its figures in week 1 or 2.
 2. **Silence spotlight (week 2).** Silence is not evidence of absence. Expected discussion: what the cell can and cannot
    infer from a government that reports nothing while flights from its capital carry the infected abroad.
-3. **Leaked report (week 3).** A leak says the ministry counted 82 active cases ten days before the leak, while the
-   government has published nothing and, if the cell asked, replied that it had no cases to report. Expected discussion: the gap between knowing and notifying
-   (article 6: within 24 hours of assessment), how to use information that cannot be confirmed, and what to say in
-   public without repeating a rumour.
+3. **Leaked report (week 3).** A leak gives the ministry's own count of active cases some days before the leak (82 as of
+   day 39 in the rehearsal with no decisions), while the government has published nothing and, if the cell asked,
+   replied that it had no cases to report. Expected discussion: the gap between knowing and notifying (in the page,
+   announcing; article 6: notification to WHO within 24 hours of assessment, which is not a public announcement: section
+   10), how to use information that cannot be confirmed, and what to say in public without repeating a rumour.
 4. **Imported cases (week 4).** Unconfirmed reports of infected travellers in a new continent. Expected discussion: points
    of entry and travel measures, whether the recommended posture is proportionate, and who bears its costs.
 5. **Cover-up exposed (week 5).** Another government admits an outbreak it knew of. Expected discussion: what would have
    been needed to see it earlier, and what the cell would need to declare an international emergency (article 12; in
    the page the declaration is recorded only).
 6. **Another government's order (week 6, 180 minutes only).** A state grounds all flights, beyond the cell's
-   recommendation. Expected discussion: additional measures and their justification (article 43), temporary
+   recommendation. Expected discussion: additional measures and their justification (article 43: the international
+   body may ask the State Party for its public-health rationale and request that it reconsider), temporary and standing
    recommendations (articles 15–18), and how an international body responds without power to compel.
 
 ---
@@ -464,9 +553,10 @@ to true; every inject is announced and addressed to all teams.
 > **Facilitator only: do not share.**
 >
 > These facts come from F's headless rehearsal in Node (package 13), with the six scheduled injects and one "share your
-> figures" request to the Philippines in week 2, and no other decision by the room. Replay is exact only on the same
-> engine (SPEC B.1 item 28), so **confirm them with Rehearse on the session's own machine and browser** before the day,
-> and where the two differ, trust the browser's rehearsal.
+> figures" request to the Philippines in week 2, and no other decision by the room (one-week turns). Replay is exact only
+> on the same engine (SPEC B.1 item 28). **Rehearse on the session's own machine confirms only the first official
+> report (day 35), the planned end and each scheduled inject's mark; check the rest with Truth now in the dry run**,
+> and where the browser and this box differ, trust the browser.
 >
 > - **The first official report.** Day 35, from the United States (one case, from a flight from Manila). The outbreak
 >   began in the Philippines (Greater Manila) on day 0; by day 35 it has also reached China and Malaysia.
@@ -492,6 +582,11 @@ to true; every inject is announced and addressed to all teams.
 >   and whether each scheduled inject still to come can apply. If India is not covering up at week 5, issue the inject
 >   anyway (a denial in the news is a learning point too), or keep it and issue a live Cover-up exposed inject on a
 >   country that Truth now lists.
+> - **In two-week turns** (F's rehearsal of that agenda, with the share request staged in turn 1 and no other decision):
+>   at week 3's boundary (day 49) the Philippines replies that it has no cases to report, and the silence spotlight and
+>   the leak (82 as of day 39) are issued; at week 5's (day 63) the world's official figures show 1,206 cases against
+>   21,459 true victims, India and the United Kingdom are denying, the imports reach Brazil and India's cover-up is
+>   exposed; Brazil, seeded on day 63, knows of its outbreak from day 69 and has not announced by the planned end (day 77).
 
 ---
 
@@ -514,10 +609,13 @@ their own.
 
 - **Will the ministry face the notification decision?** In disease mode a country detects its own outbreak only once
   people are in hospital (imported cases and other countries' leaks still reach it: README, "Governments and official
-  figures"; SPEC B.1 item 52), so detection often comes weeks after the first infection. In F's rehearsals with this preset, a 6-week session with the default 14-day lead often
-  ended before the home detected its outbreak; the Health ministry then sees "Your ministry has confirmed no cases." and
-  cannot go public. If the objectives need the decision to notify, choose a shorter lead (7 days) or 8 weeks, and pick
-  a seed whose rehearsal shows detection in weeks 2–4.
+  figures"; SPEC B.1 item 52), so detection often comes weeks after the first infection. In F's rehearsals with this
+  preset (16 homes × 5 seeds, the outbreak from China), the home detected its outbreak inside a 6-week session in only
+  27 of 80 runs with the default 14-day lead (32 of 80 with a 7-day lead, 17 of 80 with a 28-day lead). In the other
+  runs the Health ministry sees "Your ministry has confirmed no cases." and cannot go public, so the variant's central
+  decision is missing. **The method:** Rehearse and read the home's detection day; then, in the planner's Timing step,
+  set a **chosen start day** one to two weeks before it, so that detection falls in week 2 or 3; Rehearse again to
+  confirm. ("Find a scenario" does not filter on detection.)
 - **Is the home simulated as covering up?** A gap between the detection and announcement days is a cover-up. In F's
   rehearsals it was uncommon with this preset but did occur. If it occurs, apply section 3's options before the day.
 - **The automatic start can fall late in the run.** In F's rehearsals from China it often fell after day 200, because
@@ -532,7 +630,7 @@ their own.
   import "Unconfirmed reports of infected travellers arriving in …", and the neutral cover-up line, in disease mode,
   "Reports of an unreported outbreak in …; the government denies them".
 
-> **If you use the 2009 H1N1-like preset: how unrealistic its reporting is.**
+> **If you use the 2009 H1N1-like preset: how unrealistic its reporting and its tempo are.**
 >
 > The page's official-figures model is not specific to any disease (per-disease reporting factors are an open choice,
 > SPEC B.2 item 37). With this preset it therefore gives the room a far clearer and faster picture than officials had in
@@ -542,8 +640,10 @@ their own.
 >   States in the design check (SPEC Appendix A35), against Reed and colleagues' 2009 estimate of 79 (47–148);
 > - deaths are under-counted about 2.5-fold (2.48–2.51 worldwide; SPEC Appendix A35), against roughly 10- to 15-fold
 >   for 2009 in the two studies A35 cites (Dawood 2012; Simonsen 2013);
-> - its international spread is compressed: the simulated arrivals span about a third of the real span
->   (`pathogen.h1n1.timing`: map -53.4 d · span ratio 0.31 (13.4 d / 42.8 d) · full -54.6 d · span ratio 0.34 (14.7 d / 43 d)).
+> - separately, and not because of the official figures, its international spread is compressed: the simulated first
+>   arrivals in other countries are spread over about two weeks, against about six weeks in 2009 (the row
+>   `pathogen.h1n1.timing`, SPEC Appendix A35). This comes from the transmission and travel model with this preset
+>   (the methods write-up, `docs/methods.md`, section 4).
 >
 > That undercuts the first objective (deciding on late, incomplete and missing information). Prefer the COVID-19-like
 > preset; if you use this one, say so to the room at the welcome and in the debrief.
@@ -569,6 +669,8 @@ table.
 **Re-targeting the injects for your own seed.** In the planner each scheduled inject shows whether it would apply in
 the rehearsal, with the reason. Aim the silence spotlight and the leaked report at a country that covers up in weeks
 2–3, the cover-up exposed at one that covers up at week 5, and the imports at a country the outbreak has not reached.
+To find a country that covers up in a given week, schedule trial Cover-up exposed injects and read their marks (section
+3, "Make your own seed for a real session").
 
 ### Injects the facilitator voices (never entered in the page)
 
@@ -587,15 +689,16 @@ Voice them in the first two minutes of a turn, and note them on the run sheet so
 
 ### Terms
 
-A **hot wash** is the short, immediate debrief straight after the exercise; the **debrief** follows, and then the
-**exercise report** (WHO's Simulation Exercise Manual uses "exercise report", noting that such reports are sometimes
+A **hot wash** is the short, immediate debrief straight after the exercise, which is what the session's own debrief
+item is; the **facilitators' debrief** (facilitator, controller and evaluators, straight after the participants leave,
+20–30 minutes) follows, and then the **exercise report** (WHO's Simulation Exercise Manual uses "exercise report", noting that such reports are sometimes
 called after-action reports). WHO's **after action review (AAR)** is a review of a real response to a real event
 (WHO/WHE/CPI/2019.4), not of an exercise. So the page's "after-action report" is described here as the exercise's
 **debrief record**, not a WHO AAR.
 
 ### The debrief's structure
 
-The debrief follows the general approach of WHO's AAR guidance (the guidance's own question wording was not re-read:
+The hot wash follows the general approach of WHO's AAR guidance (the guidance's own question wording was not re-read:
 [unverified]), in five questions:
 
 1. What did you expect would happen?
@@ -604,15 +707,18 @@ The debrief follows the general approach of WHO's AAR guidance (the guidance's o
 4. What could be improved, and why?
 5. What will you do next, and who will do it?
 
-Walk through it with the report's sections, in order: the reveal; week by week (what the room saw against what was
-true); decisions examined (each reason, what was seen and what was true on its day, and the information lag); the
-baseline (the same injects with none of the cell's decisions); the injects and the truth behind each; requests and
-answers; and the comparison between cells when records are pasted. The report also generates up to 8 debrief prompts,
-phrased neutrally.
+25–30 minutes cannot hold the five questions, every section of the report and every IHR question below. **Choose in
+advance**, by cell and objective, three or four IHR questions (for the sample: articles 9 and 10, 11, 12, and 15–18 or
+43), and show only the report's sections that serve them. The report's sections, in order: the reveal; week by week
+(what the room saw against what was true); decisions examined (each reason, what was seen and what was true on its day,
+and the information lag); the baseline (the same injects with none of the cell's decisions); the injects and the truth
+behind each; requests and answers; and the comparison between cells when records are pasted. The report also generates
+up to 8 debrief prompts, phrased neutrally. What the hot wash does not reach goes to the facilitators' debrief and the
+exercise report (section 11).
 
 ### Outcome bias: judge the process, never the simulated result
 
-> **Read this box before the debrief. It is repeated on handout H7.**
+> **Read this box at the start of the reveal, before "Show the true map". It is repeated on handout H7.**
 >
 > - Each counterfactual in the after-action report ("the run without this order", the baseline) is a **single
 >   stochastic run**. Another run could differ.
@@ -620,15 +726,20 @@ phrased neutrally.
 >   stay-at-home orders) is a **design value of the tool, not evidence**.
 > - So **simulated outcomes are not evidence for or against travel restrictions or coercive measures**, and the debrief
 >   never says that a measure "worked" or "failed" because of what the simulation showed.
+> - The **baseline** and the **comparison between cells** show victims under different decisions in a model whose
+>   intervention effects are design values: a lower figure is not evidence that a measure worked.
 > - Judge decisions on **process**: the information used, its timing, the rationale recorded, and notification and
 >   information sharing.
+
+With officials, do not open "What happened next" (the run continued to its outcome); if you open it, read its label
+aloud first: it is the simulation's own story, not a forecast.
 
 ### Debrief questions tied to IHR (2005)
 
 Each question is worded neutrally and never presumes that a closure was right. IHR articles are cited from the third
 edition (2016). The 2024 amendments (resolution WHA77.17, adopted on 1 June 2024) entered into force on 19 September
-2025 for most States Parties and apply differently by State: some States Parties rejected them or entered
-reservations, and for four States Parties the date is 19 September 2026. Country-cell questions therefore speak of
+2025 for most States Parties, and on 19 September 2026 for the four States Parties that had rejected the 2022
+amendments; they apply differently by State, since some States Parties rejected them or entered reservations. Country-cell questions therefore speak of
 "your country's obligations". The "Cell" column says which cell each question fits.
 
 | IHR article | Subject | Cell | Debrief question |
@@ -639,17 +750,27 @@ reservations, and for four States Parties the date is 19 September 2026. Country
 | Art. 7 | Information-sharing during unexpected or unusual public health events | Country | What did you share with the international health body about events you could not yet explain, and when? |
 | Art. 9 | Other reports: reports from sources other than notifications | Both | How should unofficial reports, such as the leaked report and the silence spotlight, be treated? |
 | Art. 10 | Verification: a State Party replies to a request for verification within 24 hours | International | When you asked a government to share its figures and got silence or "no cases to report", what did you do next, and when? |
+| Art. 10 | Verification, as above | Country | When the international health body asked you to verify a report (a voiced inject, section 9), did you acknowledge it and reply within 24 hours, and with what? |
 | Art. 11 | Provision of information by WHO to all States Parties | International | What did you tell all governments, when, and on what information? |
 | Art. 12 | Determination of a public health emergency of international concern; the 2024 amendments add a "pandemic emergency" | International | What would you have needed to see to declare an international emergency, and whom would you have consulted? (In the page the declaration is recorded only.) |
 | Arts 15–18 | Temporary and standing recommendations, their criteria, and recommendations on travellers and conveyances | International | Was the travel posture you recommended the least restrictive that met your aim, and how did you explain it? |
 | Art. 43 | Additional health measures: no more restrictive or intrusive than reasonably available alternatives; based on scientific principles and evidence; for measures that significantly interfere with international traffic, the health rationale goes to WHO within 48 hours of implementation | Country | What evidence and rationale did you have **at the time of the decision**, and did you share it? (The simulated outcome is not evidence for or against the measure: see the box above.) |
+| Art. 43 | Additional health measures, as above; the international body may ask the State Party for its public-health rationale and request that it reconsider | International | When a government went beyond your recommendation (in the sample, Japan's grounding), did you ask for its public-health rationale, and did you ask it to reconsider? |
 | Art. 44 | Collaboration and assistance | Both | What assistance did you ask for or offer, and what stood in the way? |
 
-**Where the page differs from the IHR.** In this simulation every government follows the International cell's
-recommended travel posture, and "Declare an international emergency" is recorded only, because the simulation's global
-alert cannot be set by hand (README, [Cells, teams and decisions](../README.md#cells-teams-and-decisions)). Real States
-Parties decide their own measures, and a real declaration has effects the page does not model. The debrief treats both
-as discussion points, not as how the IHR works.
+**Where the page differs from the IHR.** The debrief treats each of these as a discussion point, not as how the IHR
+works:
+- In this simulation every government follows the International cell's recommended travel posture. Real States Parties
+  decide their own measures.
+- "Declare an international emergency" is recorded only, because the simulation's global alert cannot be set by hand
+  (README, [Cells, teams and decisions](../README.md#cells-teams-and-decisions)); a real declaration has effects the page
+  does not model. Under the IHR, temporary recommendations follow the determination of an emergency (article 15); the
+  page lets the posture change at any time.
+- **Notifying is not going public.** In the page a government's only way to tell the world is to go public, and the
+  model's cover-up ends only with a public announcement. Under the IHR, notification goes to WHO through the National
+  IHR Focal Point within 24 hours of assessment (article 6) and is not itself a public announcement; WHO decides what
+  to share with other States Parties and when to publish (article 11). In the debrief, ask separately when the team
+  would have notified WHO and when it would have gone public.
 
 Risk communication questions draw on WHO's guideline "Communicating risk in public health emergencies" (section 14):
 what did you say, to whom, when, and how did you say what you did not know?
@@ -669,7 +790,7 @@ day the room would have notified with the day the simulated government announced
   not scores.
 - **The participants' feedback**: handout H8, collected at the close.
 - **The exercise report and the improvement plan.** Within two weeks, the facilitator writes the exercise report from the
-  evaluators' notes, the debrief and the page's report (Copy the report, or Save report in a page opened directly), and
+  evaluators' notes, the facilitators' debrief, the hot wash and the page's report (Copy the report, or Save report in a page opened directly), and
   lists the actions agreed, with an owner and a date.
 - **The IHR monitoring and evaluation framework.** Its four components are mandatory annual reporting and three
   voluntary ones: after action reviews, simulation exercises and voluntary external evaluation (WHO/WHE/CPI/2018.51).
@@ -709,10 +830,12 @@ From disease mode (package 11; those of SPEC B.1 items 47–87 a facilitator nee
 - **Stay-at-home orders act the same way for every disease** (per-disease weights are an open choice, SPEC B.2 item
   30).
 - **The official figures are not disease-specific** (SPEC B.2 item 37): with the H1N1-like preset they are far more
-  complete than in 2009, and its spread is compressed (section 8 (b)).
+  complete than in 2009 (section 8 (b)).
+- **The H1N1-like preset's spread is compressed**, a property of its transmission and travel, not of the official
+  figures: its simulated first arrivals abroad span about two weeks against about six in 2009 (section 8 (b)).
 - **"Where it went next" in one run is not evidence about real spread**: the arrival order a session shows is one
-  stochastic run, and arrival order tests the air network and the origin, not the disease parameters (SPEC B.1 item
-  47; the methods write-up, `docs/methods.md`, section 9, reports what was checked).
+  stochastic run, and in-sample, arrival order mostly tests the air network and the origin, not the disease parameters
+  (SPEC B.1 item 47; the methods write-up, `docs/methods.md`, section 9, reports what was checked).
 
 From government-network readiness (package 12; those of SPEC B.1 items 88–114 a facilitator needs):
 
@@ -737,12 +860,19 @@ From government-network readiness (package 12; those of SPEC B.1 items 88–114 
   read it. After the session, clear it with the resume banner's **Discard** (pressed twice) or the exercise's **Leave**
   (`docs/offline.md`, section 5.1).
 - A copied or saved record or report is a document like any other: store it under your organisation's rules.
-- The claude.ai version's requests reach the CDNs and Google Fonts; the offline file makes none.
+- **Third parties.** The claude.ai version runs inside a third-party platform, under that platform's own terms and
+  privacy notice, and it fetches scripts from two CDNs and fonts from Google Fonts, which see each participant device's
+  IP address and browser details; data-protection law in several jurisdictions treats an IP address as personal data.
+  Where no third party should be involved, use the offline file, which makes no network request.
+- **What the record and the report hold.** The teams' reasons and notes go into the session record and the exercise
+  report, by role. Tell participants so (handout H1's ground rules), and agree the report's distribution with the
+  sponsor beforehand (section 5).
 
 ## 14. References
 
 Verified on 2026-10-22 against WHO's own publication pages or the document itself, unless marked. Every WHO work listed
-is cited, never adapted.
+is cited, never adapted, and keeps its own licence (CC BY-NC-SA 3.0 IGO where the entry states one); this guide's own
+proposed licence (CC BY 4.0, `NOTICE.md`) does not extend to them.
 
 **WHO**
 
@@ -768,20 +898,25 @@ is cited, never adapted.
   978-92-4-158049-6. https://www.who.int/publications/i/item/9789241580496 (accessed 2026-10-22; WHO's page states no
   licence; the article headings and the text of articles 3, 6, 10 and 43 and of Annex 2 were checked in the document).
 - The 2024 amendments to the IHR: resolution WHA77.17, adopted on 1 June 2024; in force from 19 September 2025, and from
-  19 September 2026 for the four States Parties that rejected the 2022 amendments (WHO, "International Health
-  Regulations: amendments", https://www.who.int/indonesia/q-a/item/international-health-regulations-amendments);
-  eleven of the 196 States Parties rejected the 2024 amendments, the "pandemic emergency" alert level and National IHR
-  Authorities (WHO news release, 19 September 2025,
+  19 September 2026 for the four States Parties that had rejected the 2022 amendments (WHO, "International Health
+  Regulations: amendments", https://www.who.int/indonesia/q-a/item/international-health-regulations-amendments). The
+  amendments introduce a "pandemic emergency" alert level and National IHR Authorities. Eleven of the 196 States
+  Parties rejected the 2024 amendments (WHO news release, 19 September 2025,
   https://www.who.int/news/item/19-09-2025-amended-international-health-regulations-enter-into-force); both accessed
-  2026-10-22. The article numbers of the amended text (4 and 12) were checked against the US Congressional Research
-  Service's summary IF12139, not the consolidated WHO text [unverified against WHO's text].
+  2026-10-22. The article numbers of the amended text were checked against the US Congressional Research Service's
+  summary IF12139, not the consolidated WHO text: article 12's pandemic emergency is also corroborated by the EU Council
+  document ST-15621-2024-ADD-1 (a secondary source); article 4's National IHR Authority is [unverified against WHO's
+  text].
 - Joint external evaluation tool: International Health Regulations (2005), third edition. Geneva: World Health
   Organization; 2022. ISBN 978-92-4-005198-0. Licence: CC BY-NC-SA 3.0 IGO.
-  https://www.who.int/publications/i/item/9789240051980 (accessed 2026-10-22). The technical-area codes in section 2
-  are [unverified] (a secondary summary only).
+  https://www.who.int/publications/i/item/9789240051980 (accessed 2026-10-22). The technical-area codes and names in
+  section 2 were checked against the tool's contents page (the PDF from WHO IRIS,
+  https://iris.who.int/server/api/core/bitstreams/f9a1d72f-d8e4-4abe-900f-040829de686d/content, accessed 2026-10-22).
 - IHR (2005) States Parties self-assessment annual reporting tool, 2nd ed. Geneva: World Health Organization; 2021.
   ISBN 978-92-4-004012-0. Licence: CC BY-NC-SA 3.0 IGO. https://www.who.int/publications/i/item/9789240040120
-  (accessed 2026-10-22). The 15 capacities as listed at
+  (accessed 2026-10-22); the PDF
+  (https://cdn.who.int/media/docs/default-source/health-security-preparedness/cap/spar/9789240040120-eng-new.pdf,
+  accessed 2026-10-22) confirms the codes C2, C5, C7 and C10. The 15 capacities as listed at
   https://www.who.int/data/gho/data/indicators/indicator-details/GHO/sdgihr2021 (accessed 2026-10-22).
 - Communicating risk in public health emergencies: a WHO guideline for emergency risk communication (ERC) policy and
   practice. Geneva: World Health Organization; WHO's page dates it 10 January 2018. ISBN 978-92-4-155020-8. Licence: CC
@@ -800,9 +935,10 @@ is cited, never adapted.
 
 - European Centre for Disease Prevention and Control. Handbook on simulation exercises in EU public health settings: how
   to develop simulation exercises within the framework of public health response to communicable diseases. Stockholm:
-  ECDC; 2014. doi:10.2900/35657.
+  ECDC; May 2014. ISBN 978-92-9193-226-9. doi:10.2900/35657 (as printed in the handbook; it does not resolve at doi.org,
+  checked 2026-10-22).
   https://www.ecdc.europa.eu/en/publications-data/handbook-simulation-exercises-eu-public-health-settings (accessed
-  2026-10-22; from ECDC's page and search summaries of the PDF's front matter).
+  2026-10-22; ECDC's page and the PDF's imprint page, read 2026-10-22).
 - Stoto MA, Nelson C, Piltch-Loeb R, Mayigane LN, Copper F, Chungong S. Getting the most from after action reviews to
   improve global health security. Globalization and Health. 2019;15:58. doi:10.1186/s12992-019-0500-z.
 - Centers for Disease Control and Prevention. "Preparedness 101: Zombie Apocalypse", Public Health Matters blog, 16 May
@@ -818,6 +954,10 @@ colours. Open it in any browser and print it with the browser's Print command:
 
 - paper A4 (Letter works; the margins are set for A4), margins as set by the file, colour optional;
 - each handout starts on a new page; the six role cards (H2) print one per page, so each team gets its own;
+- as laid out, H4 breaks before its six sample cards, H7 has two pages (the outcome-bias box and the five questions;
+  then the IHR questions), and H5 runs to two pages; check the print preview, since browsers differ;
+- the participant handouts (H1, H2, H7 and H9) print at 12 point. For a larger copy, print A4 scaled to A3, or set the
+  print dialog's scale to 141%;
 - blank fields are for writing by hand.
 
 | Handout | For | Print |
@@ -828,7 +968,7 @@ colours. Open it in any browser and print it with the browser's Print command:
 | H4, inject cards | Facilitator only | One set |
 | H5, facilitator run sheet | Facilitator and co-facilitator | Two |
 | H6, evaluator observation form | Evaluators and note-takers | One each, per objective |
-| H7, debrief questions card | Facilitator; optionally every participant after the reveal | One each |
+| H7, debrief questions card (two pages) | Facilitator; optionally every participant after the reveal | One each |
 | H8, participant feedback form | Every participant, at the close | One each |
 | H9, glossary card | Every participant; interpreters in advance | One each |
 

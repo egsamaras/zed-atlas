@@ -1,6 +1,6 @@
 # Proposed in package 13: this citation file, like LICENSE and the CC BY 4.0 grant in NOTICE.md, takes effect only if
 # the author adopts it by merging the package-13 branch. Unreleased: date-released, repository-code, url, doi and
-# contact are left for the author to add at release. Items marked [V] are to be verified against their source.
+# contact are left for the author to add at release.
 cff-version: 1.2.0
 message: "If you use Zed Atlas in training material, teaching or research, please cite it as below. Zed Atlas is a training and tabletop-exercise tool, not a forecasting tool."
 type: software
@@ -10,6 +10,7 @@ authors:
   - family-names: "Samaras"
     given-names: "Stratos"
 version: "v14"
+# MIT is the code's licence; the documents and the project's own data follow NOTICE.md (CC BY 4.0, proposed).
 license: MIT
 keywords:
   - "tabletop exercise"
@@ -21,7 +22,7 @@ keywords:
 references:
   # Data sources that need attribution (NOTICE.md gives each one's licence, attribution and modification statement).
   - type: data
-    title: "Natural Earth: 110m admin-0 countries and 10m admin-1 states and provinces (v5.1.1)"
+    title: "Natural Earth: 110m admin-0 countries (version not recorded) and 10m admin-1 states and provinces v5.1.1"
     authors:
       - name: "Natural Earth"
     url: "https://www.naturalearthdata.com/"
@@ -31,41 +32,45 @@ references:
     authors:
       - name: "GeoNames"
     url: "https://www.geonames.org/"
+    license: CC-BY-4.0
     notes: "CC BY 4.0. Populations aggregated per border side and used as climate weights."
   - type: data
-    title: "GHS-POP R2023A: GHS population grid multitemporal (1975-2030)"
+    title: "GHS-POP R2023A - GHS population grid multitemporal (1975-2030)"
+    # Title, creators, publisher and year as the DOI's DataCite record gives them (checked 2026-10-22).
     authors:
-      # [V] the author list, to be checked against the dataset's record
       - family-names: "Schiavina"
         given-names: "Marcello"
       - family-names: "Freire"
         given-names: "Sergio"
-      - family-names: "Carioli"
-        given-names: "Alessandra"
       - family-names: "MacManus"
         given-names: "Kytt"
-      - name: "European Commission, Joint Research Centre"
+    publisher:
+      name: "European Commission, Joint Research Centre"
     year: 2023
-    # [V] the DOI, to be checked
     doi: "10.2905/2FF68A52-5B5B-4A22-8F40-C41DA8332CFE"
+    license: CC-BY-4.0
     notes: "CC BY 4.0. Epoch 2020, 30 arc-second WGS84. Regional populations derived from it, scaled to the country rows."
   - type: data
     title: "World Development Indicators 2025"
     authors:
       - name: "The World Bank"
     url: "https://data.worldbank.org/"
-    notes: "CC BY 4.0, with the World Bank's dataset terms. Population, area, urban share and GDP per head of the 27 small countries."
+    license: CC-BY-4.0
+    notes: "CC BY 4.0, with the World Bank's mandatory dataset terms. Population, area, urban share and GDP per head of the 27 small countries."
   - type: data
     title: "Worldwide Governance Indicators 2025: Government Effectiveness"
     authors:
       - name: "The World Bank"
+    url: "https://www.worldbank.org/en/publication/worldwide-governance-indicators"
+    license: CC-BY-4.0
     notes: "CC BY 4.0. Quantile-mapped onto the project's governance index for the 27 small countries."
   - type: data
     title: "UHC service coverage index 2021 (SH.UHC.SRVS.CV.XD)"
     authors:
       - name: "World Health Organization"
       - name: "The World Bank"
-    notes: "Taken through the World Development Indicators, which label it CC BY 4.0 with WHO as the source [V]. Quantile-mapped onto the project's health index for the 27 small countries."
+    license: CC-BY-4.0
+    notes: "Taken through the World Development Indicators, whose series metadata gives CC BY 4.0 with WHO's Global Health Observatory as the source (api.worldbank.org, read 2026-10-22). Credit: WHO Global Health Observatory, via the World Bank's World Development Indicators. Quantile-mapped onto the project's health index for the 27 small countries."
   - type: data
     title: "GHCN_CAMS gridded 2 m air temperature, 1991-2020 monthly normals"
     authors:
