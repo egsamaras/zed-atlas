@@ -99,7 +99,9 @@ margins this file sets; colour is optional. Each handout starts on a new page, a
 its own page. As laid out, H1, H5, H7 and H9 take two pages each and H4 three, 20 pages in all; print double-sided.
 The layout was changed after the last test print and was not re-printed, so check the print preview. The participant handouts (H1, H2, H7, H9) print at 12 point; for a
 larger copy, print A4 scaled to A3 (or set the print scale to 141%). H4 and H5 are for the facilitator only. English
-only. No script and no network request.</p>
+only. No script and no network request. Written by Claude agents (Anthropic's AI system) directed by the author,
+reviewed internally only (not independent), and not yet piloted with trainers: see
+<code>docs/facilitator-guide.md</code>, section 1.</p>
 
 <!-- H1 ============================================================ -->
 <section class="handout participant" id="h1" aria-labelledby="h1-title">
@@ -107,6 +109,8 @@ only. No script and no network request.</p>
 
 <h3>What this is</h3>
 <p>Zed Atlas is for training, tabletop exercises and public communication: practising decisions made on late, incomplete and sometimes withheld official figures, and showing why acting on imperfect information matters. It is not a forecasting tool. Its virus is fictional and its settings are illustrative; it does not predict any real outbreak and must not be used to plan, predict or justify real decisions or live responses.</p>
+<p>In disease mode the page adds a second sentence after this statement: unlike the virus, the disease is based on a
+real one. Its values are still illustrative, and a run is not a forecast of that disease.</p>
 <p class="in-world">An outbreak of an unknown infection is spreading between countries. You will meet as your team for
 several rounds, each of one or two simulated weeks. Each round you will see what the world's governments have published,
 read the news, and decide what to do with what you know.</p>
@@ -147,7 +151,7 @@ card (H9).</p>
   <li>What will happen next.</li>
 </ul>
 
-<h3>How a round works (about 25 minutes for two simulated weeks, or 15 for one)</h3>
+<h3>How a round works (about 25–30 minutes for two simulated weeks, or 15 for one)</h3>
 <ol>
   <li>Read the official figures, the news and any injects.</li>
   <li>Discuss in your team, and write each decision with its reason and, if you like, how confident you are on your
@@ -173,7 +177,7 @@ public does not see, and you decide whether and when your government goes public
   <tbody>
     <tr><td>Go public now</td><td>Simulated</td><td>Your government announces its outbreak; its first official report is published the same day. Offered only while your government knows of its outbreak and has not announced it</td></tr>
     <tr><td>National surveillance and testing; national cordons; hospitals and isolation; public guidance</td><td>Recorded only</td><td>The simulation has no national lever for these</td></tr>
-    <tr><td>Home stay-at-home order: Standing policy, Order now or Bar orders (disease mode only)</td><td>Simulated</td><td>Standing policy leaves it to your government's own rules</td></tr>
+    <tr><td>Home stay-at-home order: Standing policy, Order now or Bar orders (disease mode only)</td><td>Simulated</td><td>From the next day. An order (Order now, or your government's own rules under Standing policy) also announces your outbreak and seals your land borders, which stay sealed after it lifts</td></tr>
     <tr><td>No change this week; Other</td><td>Recorded only</td><td></td></tr>
   </tbody>
 </table>
@@ -186,7 +190,8 @@ ministry's own count, marked "Not public".</p>
   <li>What does our own count say against the public figures?</li>
   <li>When did we "know", and what do our country's obligations require now?</li>
   <li>When would we notify the international health body through our focal point, and is that the same moment as going
-    public? (In the simulation, going public is the only way to tell the world.)</li>
+    public? (In the simulation, a government tells the world only by a public announcement: Go public now, or, as a
+    side effect, a stay-at-home order in disease mode or the standing rules' martial law in zombie mode.)</li>
   <li>What will we say in public, and what do we not yet know?</li>
 </ul>
 <footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · licence proposed: CC BY 4.0 (see NOTICE.md)</footer>
@@ -258,7 +263,7 @@ emergency.</p>
   <tbody>
     <tr><td>World surveillance, from ×0.25 to ×4</td><td>Simulated, worldwide</td><td>Raises or lowers detection everywhere, and so the reported figures</td></tr>
     <tr><td>Internal cordons: Off, Hot zones or Nationwide</td><td>Simulated, worldwide</td><td></td></tr>
-    <tr><td>Stay-at-home policy: Never, Late, On the count or Early (disease mode only)</td><td>Simulated, worldwide</td><td></td></tr>
+    <tr><td>Stay-at-home policy: Never, Late, On the count or Early (disease mode only)</td><td>Simulated, worldwide</td><td>In this simulation every government follows it, and each order announces that government's outbreak and seals its land borders</td></tr>
     <tr><td>Declare an international emergency</td><td>Recorded only</td><td>The simulation's global alert cannot be set by hand</td></tr>
     <tr><td>No change this week; Other</td><td>Recorded only</td><td></td></tr>
   </tbody>
@@ -388,9 +393,9 @@ by the page.</p>
   </thead>
   <tbody>
     <tr><td>Week 1; turn 1</td><td>News on the Philippines (truth flag true): <span class="in-world">"Hospitals in the Philippines report unusual admissions"</span></td><td>News media</td><td>All teams</td><td>Ask for the Philippines' figures; decide what to tell all governments</td><td>1, 2</td><td>Always applies</td></tr>
-    <tr><td>Week 2; turn 2 (week 3)</td><td>Silence spotlight on the Philippines: <span class="in-world">"The Philippines has reported no cases"</span></td><td>Public figures</td><td>All teams</td><td>Ask, or ask again; weigh the news against the silence</td><td>1, 2</td><td>If the Philippines has announced, drop it or aim it at a silent country</td></tr>
+    <tr><td>Week 2; turn 2 (week 3)</td><td>Silence spotlight on the Philippines: <span class="in-world">"The Philippines has reported no cases"</span> (the page words it from the public figures when it is issued; read it from the screen)</td><td>Public figures</td><td>All teams</td><td>Ask, or ask again; weigh the news against the silence</td><td>1, 2</td><td>If the Philippines has announced, drop it or aim it at a silent country</td></tr>
     <tr><td>Week 3; turn 2 (week 3)</td><td>Leaked report on the Philippines: <span class="in-world">"A leaked ministry report from the Philippines puts active cases at {figure} as of day {day}"</span> (82 and day 39 in the rehearsal with no decisions: read the figure from the screen)</td><td>A leaked document</td><td>All teams</td><td>Decide how to use an unconfirmed leak; press for verification; consider a statement</td><td>1, 4</td><td>If the Philippines has announced, aim it at a country covering up</td></tr>
-    <tr><td>Week 4; turn 3 (week 5)</td><td>Imported cases, 20 into Brazil from the Philippines: <span class="in-world">"Unconfirmed reports of infected travellers arriving in Brazil from the Philippines"</span></td><td>Unconfirmed reports</td><td>All teams</td><td>Ask for Brazil's figures; review the travel posture and its costs</td><td>3, 2</td><td>If Brazil is already reached, aim it at a country not yet reached</td></tr>
+    <tr><td>Week 4; turn 3 (week 5)</td><td>Imported cases, 20 into Brazil from the Philippines: <span class="in-world">"Unconfirmed reports of infected travellers arriving in Brazil from the Philippines"</span></td><td>Unconfirmed reports</td><td>All teams</td><td>Ask for Brazil's figures; review the travel posture and its costs</td><td>3, 2</td><td>Issue it anyway: in the rehearsal Brazil is reached only by this import, and in an International cell the page does not fully show reach before the reveal</td></tr>
     <tr><td>Week 5; turn 3 (week 5)</td><td>Cover-up exposed in India (the room sees India admit its outbreak in the news)</td><td>Video spread online</td><td>All teams</td><td>Ask what earlier signs were missed; consider an international emergency</td><td>2, 4</td><td>Issue anyway (a denial is a learning point), or a live Cover-up exposed on a country Truth now lists</td></tr>
     <tr><td>Week 6 (180 minutes only); not issued in two-week turns (or live at week 5)</td><td>Another government's order: Japan grounds all flights</td><td>Japan's government</td><td>All teams</td><td>Respond to a measure beyond the recommended posture</td><td>3, 4</td><td>Always applies</td></tr>
   </tbody>
@@ -404,18 +409,20 @@ by the page.</p>
 confirm.</p></div>
 <div class="card"><p><strong>EXERCISE · Week 2 (two-week turns: turn 2, week 3) · Silence spotlight · the Philippines · announced</strong></p>
 <p class="in-world">"The Philippines has reported no cases"</p>
+<p>The page words it from the public figures when it is issued: read it from the screen.</p>
 <p>Learning point: silence is not evidence of absence.</p></div>
 <div class="card"><p><strong>EXERCISE · Week 3 (two-week turns: turn 2, week 3) · Leaked report · the Philippines · announced</strong></p>
 <p class="in-world">"A leaked ministry report from the Philippines puts active cases at {figure} as of day {day}"</p>
 <p>Read the figure and the day from the screen (82 and day 39 in the rehearsal with no decisions).</p>
-<p>Learning point: knowing against notifying; using information that cannot be confirmed.</p></div>
+<p>Learning point: knowing against announcing, and against notifying; using information that cannot be confirmed.</p></div>
 <div class="card"><p><strong>EXERCISE · Week 4 (two-week turns: turn 3, week 5) · Imported cases · Brazil, 20 people, arriving from the Philippines ·
 announced</strong></p>
 <p class="in-world">"Unconfirmed reports of infected travellers arriving in Brazil from the Philippines"</p>
 <p>Learning point: points of entry; proportionate travel measures.</p></div>
 <div class="card"><p><strong>EXERCISE · Week 5 (two-week turns: turn 3, week 5) · Cover-up exposed · India · announced</strong></p>
 <p>The room sees India admit its outbreak in the news, if India is covering up. Check Truth now first.</p>
-<p>Learning point: the cost of late notification; when to declare an emergency.</p></div>
+<p>Learning point: the cost of a late public announcement (ask separately when the team would have notified); when to
+declare an emergency.</p></div>
 <div class="card"><p><strong>EXERCISE · Week 6 (180 minutes only; not issued in two-week turns, or live at week 5) · Another government's order · Japan · ground flights ·
 announced</strong></p>
 <p>The room sees the order's public news.</p>
@@ -469,7 +476,10 @@ announced</strong></p>
   <li><strong>Blank the projector</strong> before Truth now, the run sheet or any view that takes two presses.</li>
   <li><strong>Check Truth now</strong> before each scheduled inject: is the target still covering up?</li>
   <li><strong>An inject not issued stays due</strong> at the next boundary: keep it for later when the room is busy.</li>
-  <li><strong>Reopen is lost</strong> once an inject follows the commit: issue nothing between Commit and Play.</li>
+  <li><strong>Answer the requests waiting</strong> (Agree, Decline, No reply) at the start of the turn, before its commit:
+    unanswered, they lapse at the commit.</li>
+  <li><strong>Reopen is lost</strong> once an inject or an answer follows the commit: issue or answer nothing between
+    Commit and Play.</li>
   <li><strong>Two-week turns:</strong> set "Weeks in this turn" to 2 before each Play.</li>
   <li><strong>One-week turns, 150 minutes:</strong> after turn 5, press End now (twice) at the boundary. It acts only at a
     boundary.</li>
@@ -539,10 +549,11 @@ strengths and areas to improve. Judge the process, never the simulated result.</
   <li>What will you do next, and who will do it?</li>
 </ol>
 <p class="intro">Where the simulation differs from the Regulations (discussion points, not how they work): every
-government follows the recommended travel posture; the declaration of an international emergency is recorded only, and
-the posture can change at any time, while under the Regulations temporary recommendations follow the determination of an
-emergency; and in the simulation a government's only way to tell the world is to go public, while under the Regulations
-notification goes to WHO through the National IHR Focal Point within 24 hours of assessment and is not itself a public
+government follows the recommended travel posture and, in disease mode, the stay-at-home policy; the declaration of an
+international emergency is recorded only, and the posture can change at any time, while under the Regulations temporary
+recommendations follow the determination of an emergency; and in the simulation a government tells the world only by a
+public announcement (Go public now, or, as a side effect, a stay-at-home order in disease mode or the standing rules'
+martial law in zombie mode), while under the Regulations notification goes to WHO through the National IHR Focal Point within 24 hours of assessment and is not itself a public
 announcement. Ask separately when the team would have notified and when it would have gone public.</p>
 <footer class="handout-foot">Zed Atlas · for training, not forecasting · v14 · licence proposed: CC BY 4.0 (see NOTICE.md)</footer>
 </section>
@@ -610,7 +621,7 @@ language)?</span></p>
     <tr><th scope="row">Under-count</th><td>The official figures show fewer cases than are true</td></tr>
     <tr><th scope="row">Announced</th><td>A government has made its outbreak public; its first official report is published</td></tr>
     <tr><th scope="row">Denying (not announced)</th><td>A government has detected its outbreak but not announced it. To the room it looks like a country with no cases</td></tr>
-    <tr><th scope="row">Cover-up</th><td>The time during which a government keeps quiet about an outbreak it knows of</td></tr>
+    <tr><th scope="row">Cover-up</th><td>The time a government knows of its outbreak and has not announced it</td></tr>
     <tr><th scope="row">Own count</th><td>A government's internal count, kept from the day it detects its outbreak. In a Country cell the Health ministry sees it, marked "Not public"</td></tr>
     <tr><th scope="row">Simulated</th><td>A decision that changes the simulation</td></tr>
     <tr><th scope="row">Recorded only</th><td>A decision that goes into the log and the report but changes nothing in the simulation</td></tr>

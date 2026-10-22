@@ -80,8 +80,13 @@ references:
     notes: "Public domain; NOAA PSL's disclaimer conditions apply (NOTICE.md). Credit: NOAA PSL, Boulder, Colorado, USA, https://psl.noaa.gov. Sampled, elevation-corrected and population-weighted: the values are the project's, not official NOAA material."
   - type: data
     title: "ETOPO1 1 Arc-Minute Global Relief Model"
+    # Title, creator, publisher and year as the DOI's DataCite record gives them (checked 2026-10-22).
     authors:
-      - name: "NOAA National Centers for Environmental Information"
+      - name: "NOAA National Geophysical Data Center"
+    publisher:
+      name: "NOAA National Centers for Environmental Information"
+    year: 2009
+    doi: "10.7289/V5C8276M"
     notes: "Public domain. Used for the elevation correction and border terrain."
   - type: data
     title: "NCEP/NCAR Reanalysis 1"

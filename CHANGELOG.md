@@ -172,7 +172,7 @@ Tag on `b8d8fec` (package 5).
 - **Model:** results identical to v6's (A18). The engine is frozen as `tools/baseline-v7/` (ZDATA `e125cde4…`).
 - **Data:** unchanged.
 - **Validation:** held-out rows measured: yes, once (package 5's single measurement, A6); no value here.
-- **Records:** A13–A19, A21–A24.
+- **Records:** A14–A19, A21–A24.
 
 ## [v6] - 2026-10-10
 
@@ -186,7 +186,7 @@ Tag on `b2db1c1` (realism package 4).
 - **Validation:** held-out rows measured: yes (package 4's measurement, SPEC §7.5); no value here. The regions' timing
   target moved to the added delay (A1); test 8's surveillance check judged on the §7 set (A2); the holdout definition
   kept as pre-registered (A10).
-- **Records:** A1–A5, A7, A8, A10–A12; for anything else, see SPEC Appendix A.
+- **Records:** A1–A5, A7, A8, A10–A13; for anything else, see SPEC Appendix A.
 
 ## [v5] - 2026-10-09
 

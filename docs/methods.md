@@ -1,8 +1,9 @@
 # Zed Atlas: methods
 
-**Version:** v14, package 12's accepted head `56679e3` (untagged). **Date:** 2026-10-22. **Author:** Stratos Samaras
-(proposed; flagged for the author's review, plan section 0.1, L3). **Licence of this document:** CC BY 4.0, proposed in
-package 13 and adopted only if the author merges `package-13` (plan section 0.1, L4; `NOTICE.md`).
+**Version:** v14, package 12's accepted head `56679e3` (untagged and unreleased as of 2026-10-22; `CHANGELOG.md`).
+**Date:** 2026-10-22. **Author:** Stratos Samaras (proposed; flagged for the author's review, plan section 0.1, L3).
+**Licence of this document:** CC BY 4.0, proposed in package 13 and adopted only if the author merges `package-13`
+(plan section 0.1, L4; `NOTICE.md`).
 
 > **Status.** Internal document. Not peer reviewed. Internal review by Claude agents, not independent:
 > [`docs/methods-review.md`](methods-review.md).
@@ -103,7 +104,9 @@ above). Every disease run is stamped "Illustrative scenario: not a forecast" (SP
   (section 9.5); each freeze's result was published in the README before the next package was directed, and package 11's pathogen
   held-out rows were measured once, after a freeze. The set has been reported repeatedly, not kept untouched. **The
   results are in the README, not here:** the zombie rows in the realism results inside "Test it", the pathogen rows in
-  the held-out results subsection of "Pathogen mode (package 11)" (section 9.5).
+  the held-out results subsection of "Pathogen mode (package 11)" (section 9.5). Its independence is further qualified
+  by the agents' general knowledge of where the held-out outbreaks went and by the observer's design anchors (sections 4
+  and 9.5). Neither held-out preset has a verification row (section 7).
 - The held-out pointer stands at the same level as the in-sample numbers above: both are external validation of arrival
   order only. In-sample, arrival order mostly tests the network and the origin, not the disease parameters (section
   9.4); whether this holds on the held-out rows is not assessed in this document.
@@ -139,7 +142,8 @@ The strain calibration bands are design targets that the constants were tuned to
 8. Everything was built and reviewed by AI agents of the same system, with no external review.
 9. The reporting model is anchored on COVID-19, Ebola, cholera and death registration and is not disease-specific: with
    the H1N1-like preset, official figures are far more complete than they were in 2009 (section 4).
-10. The SARS-like preset's totals are partly a model artefact: severity acts on transmission, and its final size
+10. The two held-out presets have no verification row (section 9.1), and the SARS-like preset's totals are partly a
+    model artefact: severity acts on transmission, and its final size
     overshoots the final-size relation on one pool, found after the held-out measurement (section 7).
 11. Arrival order is scored by rank only, and the simulated arrival tempo is not reproduced: in-sample, the interquartile
     span of the simulated first arrivals is 1.56 times the real one for the COVID-19-like preset and 0.31 times for the
@@ -183,7 +187,8 @@ D13-4 and D13-13).
 - 204 country rows in `data/countries.json`: 177 geometry rows (the 110m Natural Earth map) and 27 point rows (small
   countries drawn as dots);
 - 202 inhabited countries (Antarctica and the French Southern and Antarctic Lands are uninhabited): 175 drawn as shapes
-  ("mapped countries") and 27 as dots.
+  and 27 as dots; with Antarctica and the French Southern and Antarctic Lands the map draws 177 geometry rows, the
+  "177 mapped countries" of the other documents.
 
 **Regions** (SPEC §2.2.6, §4.4): 37 countries are split into 273 sub-national regions, 4–20 per country, each a group
 of Natural Earth admin-1 units. A country is split when it is mapped, inhabited and has `areaKm2 ≥ 1e6` with
@@ -198,10 +203,12 @@ records `airEdges` 23861 in its engine block). **The network is a gravity constr
 built from airport passenger totals (359 of the 383 airport rows unsourced, section 2's provenance gaps) and, where
 national statistics are missing, a design formula for the international share (SPEC §2.2.2). It has never been compared
 with route-level traffic data (seat capacity or origin–destination passenger counts). SPEC §4.3 records that the
-realism study used OpenFlights' route list to validate it, but no method, script or figure of that check survives in
-the repository (`NOTICE.md`, section 5); its only recorded check is the in-sample arrival order it was chosen on (A20).
-A comparison with an openly licensed route-level dataset is an open choice (SPEC B.2;
-licence permitting, see `NOTICE.md` on ODbL).
+realism study used OpenFlights' route list to validate it, but no method or script of that check survives in the
+repository, and whether any figure from it survives cannot be checked: protected README text, `SPEC-HISTORY.md`,
+possibly `SPEC.md`, and the `tools/` results files may hold such figures, and nobody may read them (`NOTICE.md`,
+section 5); the only check whose method and result are recorded is the in-sample arrival order it was chosen on (A20).
+A comparison with an openly licensed route-level dataset is an open choice (SPEC B.2; licence permitting, see
+`NOTICE.md` on ODbL).
 
 **Land** (SPEC §2.2.3, §4.4): 319 land-border pairs, each with a curated class and reason:
 
@@ -538,8 +545,8 @@ D_i = 10^6\,\frac{\mathrm{airPaxM}_i}{730}\,\mathrm{intlShare}_i,\quad
 
 **Events and end states** (SPEC §2.9, §2.10): every event carries a day, a type, a country, an English text and a
 priority. A run ends `contained` when no outbreak mass is left anywhere, `fell` when world humans drop below
-`WORLD_FELL_HUMANS` of the start or 88 of the 175 mapped countries have fallen, and `survived` ("the long night") on
-day `maxDays` (730).
+`WORLD_FELL_HUMANS` of the start or 88 of the 175 inhabited mapped countries have fallen, and `survived` ("the long
+night") on day `maxDays` (730).
 
 ### 3.5 Parameters
 
@@ -702,6 +709,12 @@ or bracketed (this document's Appendix B), not a check of the model:
 | Case reporting delay | onset to report 3.2 days in Korea; 12 days early on in China, falling to 3 | Shim et al. 2022, J Clin Med 11(12):3269, doi:10.3390/jcm11123269; WHO–China Joint Mission report (February 2020); Gloeckner, Krause and Höhle 2020, medRxiv doi:10.1101/2020.03.18.20037473 (a preprint) |
 | Death reporting delay | US daily death counts trailed date-of-death data by about 8 days (spring 2020), none (summer) and about 2 weeks (winter 2020–21) | COVID Tracking Project (Schechtman, 19 May 2021); Rosenbaum et al. 2021, J Public Health Policy 42(4):536–549, doi:10.1057/s41271-021-00309-7 |
 | Reporting cadence | many US states stopped daily reporting in 2021; CDC and WHO report weekly | JHU Hub (17 August 2021); CDC's weekly dataset notes; WHO COVID-19 data |
+
+**A dependence the held-out rows inherit.** The evidence table above includes a reporting event of one held-out
+outbreak (the row after "Frozen reports"), so that outbreak's held-out reporting row (SPEC §7.5) is not independent of
+the observer's design anchors (section 9.5). Its prediction was pre-registered in package 11's plan
+(`docs/package-11-plan.md`, line 1266), and its result is reported with the held-out rows in the README, not here. No
+figure from that row of the table is given.
 
 **Report-only official rows** (`tools/official-p9.json`, 7 rows, package 9's engine, 30 runs per strain): no target, outside
 the pass count of 34 (SPEC §7.4). They are quoted as their displays beside the real-world benchmarks they are compared
@@ -947,9 +960,9 @@ presets: COVID-19-like (2020) and 2009 H1N1-like, in-sample; SARS-like and Mpox-
 only from within-setting natural-history sources). For each value the table gives the value, the source's setting and
 estimand, the source's interval (or "not stated in SPEC §2.14.3"), the mapping through `derive()`, the source, and the
 verification row that checks the realised value in the engine. **Package 11's rows K1–K9 and M1–M10 ran only the
-COVID-19-like and H1N1-like presets and synthetic diseases** (README lines 883 and 891; A35); for the two held-out presets only `derive()`'s
-arithmetic is checked (P11-D2 freezes its output for all four presets and P11-D3 recomputes R0, θ and G from it, SPEC
-§2.14.4). Each DOI is in the bibliography.
+COVID-19-like and H1N1-like presets and synthetic diseases** (README lines 883 and 891; A35); for the two held-out
+presets no design-check run was made (section 9.2) and only `derive()`'s arithmetic is checked (P11-D2 freezes its
+output for all four presets and P11-D3 recomputes R0, θ and G from it, SPEC §2.14.4). Each DOI is in the bibliography.
 
 *COVID-19-like (2020, wild type)*, route respiratory, in-sample (SPEC §2.14.3):
 
@@ -974,7 +987,7 @@ row for that key is withheld by this package's K4 rule):
 | generation | 1.91 d (95% CI 1.30–2.71) | the La Gloria analysis's mean generation time (paired with the three-analysis R0, recorded) | G | Fraser et al. 2009 (same source) | P11-D3 |
 | incubation | 1.4 d (95% CI 1.0–1.8) | New York City school outbreak · median incubation period | I; P = L = 0.7 | Lessler et al. 2009 | K5 |
 | presym | 0.40 (range 0.3–0.5; midpoint) | pandemic influenza · share of transmission before symptoms (not specific to 2009) | θ | Fraser et al. 2004 | P11-D3 |
-| subclinical | 0.331 (interval: see SPEC §2.14.3) | see SPEC §2.14.3 | a | Carrat et al. 2008 | P11-D3 |
+| subclinical | 0.331 (interval: see SPEC §2.14.3) | volunteer challenge studies of human influenza (Carrat et al. 2008, by its title; published in 2008, so not 2009 pandemic data) · share of infected volunteers with no symptoms | a | Carrat et al. 2008 | P11-D3 |
 | ifr | 3.16 × 10⁻⁵ (1 to 10 per 100,000; geometric midpoint) | systematic review · deaths per infection | fc = IFR/IHR | Wong et al. 2013 | K3 |
 | ihr | 0.0064 (0.47–0.87% at ages 5–59; geometric midpoint) | Hong Kong serosurvey · hospitalisations per infection | hs = IHR/(1 − a) | Wu et al. 2010 | K4 |
 | onsetDeath | 12 d **[unverified]** (the full text could not be reached) | California, fatal cases · median onset to death | Dh = OD − D | Louie et al. 2009 | K5 |
@@ -986,34 +999,36 @@ package's K4 rule withholds reads "see SPEC §2.14.3" (plan section 2):
 
 | Key | Value (interval) | Setting · estimand | Mapping | Source | Checked by |
 | --- | --- | --- | --- | --- | --- |
-| R0 | 2.9, fixed by name: the midpoint of Lipsitch et al. (2003)'s 2.2–3.6, which comes from Hong Kong's cumulative reported cases with the serial interval from Singapore (a citation fix, A35; admissible as within-setting outbreak data, R-E2) | see SPEC §2.14.3 | R0 | Lipsitch et al. 2003 | P11-D3 only |
-| generation | 8.4 d (SD 3.8) | Singapore · mean serial interval | G | Lipsitch et al. 2003 (same source) | P11-D3 only |
-| incubation | see SPEC §2.14.3 | see SPEC §2.14.3 | I | see SPEC §2.14.3 | P11-D2 only |
-| presym | 0.055 (an upper bound of 0.11 halved) | share of transmission before symptoms | θ | Fraser et al. 2004 | P11-D3 only |
-| subclinical | 0, an assumption (SPEC B.1 item 65) | see SPEC §2.14.3 | a | see SPEC §2.14.3 | P11-D2 only |
-| ifr | 0.17 **[unverified]** (the full text could not be reached; A35) | see SPEC §2.14.3 | fc = IFR/IHR | Leung et al. 2004 | P11-D2 only |
-| ihr | 1 (assumption: every clinical case admitted) | hospital-based case series | hs = 1, stated | Donnelly et al. 2003 | P11-D2 only |
-| onsetDeath | 40.75 d (a transcription fix; the plan had 35.9) | the mean onset to admission (4.85 d) plus the mean admission to death (35.9 d) | Dh = OD − D | Donnelly et al. 2003 | P11-D2 only |
-| atRisk | 1 | everyone mixes | R = 0 | none (assumption) | P11-D2 only |
+| R0 | 2.9, fixed by name: the midpoint of Lipsitch et al. (2003)'s 2.2–3.6, which comes from Hong Kong's cumulative reported cases with the serial interval from Singapore (a citation fix, A35; admissible as within-setting outbreak data, R-E2) | see SPEC §2.14.3 | R0 | Lipsitch et al. 2003 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D3) |
+| generation | 8.4 d (SD 3.8) | Singapore · mean serial interval | G | Lipsitch et al. 2003 (same source) | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D3) |
+| incubation | see SPEC §2.14.3 | see SPEC §2.14.3 | I | see SPEC §2.14.3 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| presym | 0.055 (an upper bound of 0.11 halved) | share of transmission before symptoms | θ | Fraser et al. 2004 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D3) |
+| subclinical | 0, an assumption (SPEC B.1 item 65) | see SPEC §2.14.3 | a | see SPEC §2.14.3 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| ifr | 0.17 **[unverified]** (the full text could not be reached; A35) | see SPEC §2.14.3 | fc = IFR/IHR | Leung et al. 2004 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| ihr | 1 (assumption: every clinical case admitted) | hospital-based case series | hs = 1, stated | Donnelly et al. 2003 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| onsetDeath | 40.75 d (a transcription fix; the plan had 35.9) | the mean onset to admission (4.85 d) plus the mean admission to death (35.9 d) | Dh = OD − D | Donnelly et al. 2003 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| atRisk | 1 | everyone mixes | R = 0 | none (assumption) | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
 
 *Mpox-like (2022, clade IIb)*, route contact, held out (logged as above):
 
 | Key | Value (interval) | Setting · estimand | Mapping | Source | Checked by |
 | --- | --- | --- | --- | --- | --- |
-| R0 | see SPEC §2.14.3 (Guzzetta et al. 2022's early net reproduction number, used as R0; SPEC B.1 item 56) | see SPEC §2.14.3 | R0 | Guzzetta et al. 2022 | P11-D3 only |
-| generation | 12.5 d (95% CI 7.5–17.3) | mean generation time, estimated assuming no presymptomatic transmission (θ = 0) | G (paired with Ward's θ by J32 (a); the mismatch is a known limit) | Guzzetta et al. 2022 (same source) | P11-D3 only |
-| incubation | 9.1 d (95% CI 6.5–10.9) | mean incubation period | I; P = L = 4.55 | Guzzetta et al. 2022 | P11-D2 only |
-| presym | 0.53 (95% credible interval 0.43–0.62) | UK contact tracing · share of transmission before symptom onset (in the Results and Discussion, not the abstract) | θ (J32 (a)) | Ward et al. 2022 | P11-D3 only |
-| subclinical | 0 (no within-setting estimate; assumption) | stated | a | none | P11-D2 only |
-| ifr | see SPEC §2.14.3 | see SPEC §2.14.3 | fc = IFR/IHR | see SPEC §2.14.3 | P11-D2 only |
-| ihr | see SPEC §2.14.3 | see SPEC §2.14.3 | hs = IHR/(1 − a) | see SPEC §2.14.3 | P11-D2 only |
-| onsetDeath | 68 d (IQR 50–86; a transcription fix; the plan had 30) | median onset to death among deaths | Dh = OD − D | Riser et al. 2023 | P11-D2 only |
-| atRisk | see SPEC §2.14.3 | see SPEC §2.14.3 | R = (1 − atRisk) of each pool | see SPEC §2.14.3 | P11-D2 only |
+| R0 | see SPEC §2.14.3 (Guzzetta et al. 2022's early net reproduction number, used as R0; SPEC B.1 item 56) | see SPEC §2.14.3 | R0 | Guzzetta et al. 2022 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D3) |
+| generation | 12.5 d (95% CI 7.5–17.3) | mean generation time, estimated assuming no presymptomatic transmission (θ = 0) | G (paired with Ward's θ by J32 (a); the mismatch is a known limit) | Guzzetta et al. 2022 (same source) | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D3) |
+| incubation | 9.1 d (95% CI 6.5–10.9) | mean incubation period | I; P = L = 4.55 | Guzzetta et al. 2022 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| presym | 0.53 (95% credible interval 0.43–0.62) | UK contact tracing · share of transmission before symptom onset (in the Results and Discussion, not the abstract; resting on the authors' independence assumption) | θ (J32 (a)) | Ward et al. 2022 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D3) |
+| subclinical | 0 (no within-setting estimate; assumption) | stated | a | none | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| ifr | see SPEC §2.14.3 | see SPEC §2.14.3 | fc = IFR/IHR | see SPEC §2.14.3 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| ihr | see SPEC §2.14.3 | see SPEC §2.14.3 | hs = IHR/(1 − a) | see SPEC §2.14.3 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| onsetDeath | 68 d (IQR 50–86; a transcription fix; the plan had 30) | median onset to death among deaths | Dh = OD − D | Riser et al. 2023 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
+| atRisk | see SPEC §2.14.3 | see SPEC §2.14.3 | R = (1 − atRisk) of each pool | see SPEC §2.14.3 | none run (held-out preset; package 12's K4); `derive()` arithmetic only (P11-D2) |
 
 The held-out presets' sources, as SPEC §4.3's disease-presets row lists them: Lipsitch 2003, Donnelly 2003, Leung 2006,
 Leung 2004, Guzzetta 2022, Ward 2022, Riser 2023, Patel 2022 and Mercer 2013 (Natsal-3). The row each supports, where
 this document does not show it, is in SPEC §2.14.3. Their bibliographic records were resolved at Crossref (metadata
-only, logged).
+only, logged). Package 13 re-verified none of the held-out presets' values, because their sources are held-out-adjacent
+and only their bibliographic records were read: every value in the two held-out presets' tables above (R0, generation,
+incubation, presym, subclinical, ifr, ihr, onsetDeath and atRisk) stands as SPEC §2.14.3 and A35 record it.
 
 **The value rules** (`docs/package-11-plan.md`, lines 628–652; SPEC §2.14.3): one estimand per key; the central estimate is
 the source's mean, else its median; a range without one gives its midpoint (arithmetic for durations, shares and R0,
@@ -1039,11 +1054,15 @@ R0's admissibility (A35).
 age-adjusted fatality, no prior immunity, no hospital capacity and no seasonality, for every preset; one well-mixed crowd
 per country or region. Several estimands therefore come from one setting or age band and are applied to every country's
 whole population: the H1N1-like IHR from a Hong Kong serosurvey at ages 5–59, the COVID-19-like IFR age-adjusted for
-mainland China, and its IHR from France (the tables above). The in-sample early growth, with fear, responses and travel off and everyone susceptible (SPEC
+mainland China, and its IHR from France; the H1N1-like subclinical share comes from experimental infections in
+volunteer challenge studies published before 2009 (Carrat et al. 2008), and its θ from pandemic influenza generally
+(Fraser et al. 2004) (the tables above). The in-sample early growth, with fear, responses and travel off and
+everyone susceptible (SPEC
 §2.14.4): COVID-19-like r = 0.1279 a day (doubling 5.42 days, against Li et al. (2020)'s 7.4 days), final size 0.8437;
 2009 H1N1-like r = 0.2323 a day (doubling 2.98 days), final size 0.5828. These are faster than the sources' because of
 the exponential stages (SPEC B.1 item 49). For the held-out presets no growth, doubling or final size was computed before
-the measurement (EF-18; SPEC §2.14.4), and none is given here.
+the measurement (EF-18; SPEC §2.14.4); none is given here except the one-pool final sizes of the overshoot below, found
+later, at package 11's final review (A35).
 
 **Severity acts on transmission.** IHR, IFR and the onset-to-death delay act on the force of infection, because the
 hospitalised (H) and the dead (X) leave the mixing pool (SPEC §2.14.3, "Which values reach a held-out row", `SPEC.md`
@@ -1127,7 +1146,8 @@ package 9's zombie rows describe v14's zombie engine.
 
 **This document's Appendix D** gives the commands to reproduce each in-sample check, taken only from README lines 17–63
 (the run instructions at the top of "Test it") and SPEC §7. Commands that compute held-out rows are named and marked,
-never given as steps. Package 13 re-ran nothing, so its commands were not exercised by package 13.
+never given as steps. Package 13 re-computed no results file and, of these commands, ran only `npm test` (with
+spec-check and its own test) as its gate and acceptance checks (A37).
 
 ---
 
@@ -1212,7 +1232,7 @@ results v14 reproduces).
 | --- | --- | --- | --- | --- | --- |
 | `covid.rho` | 0.798 [0.742–0.839] (n=170) | ≥ 0.70 | ρ, COVID-19 map set | dependent external validation | PASS |
 | `covid.full` | 0.778 [0.714–0.827] (n=197) | ≥ 0.70 | ρ, COVID-19 full set | dependent external validation | PASS |
-| `h1n1.rho` | 0.712 [0.626–0.782] (n=128) | ≥ 0.70 | ρ, H1N1 map set | dependent external validation | PASS |
+| `h1n1.rho` | 0.712 [0.626–0.782] (n=128) | ≥ 0.70 | ρ, H1N1 map set | dependent external validation | PASS (near the limit) |
 | `h1n1.full` | 0.734 [0.66–0.796] (n=152) | ≥ 0.70 | ρ, H1N1 full set | dependent external validation | PASS |
 | `climate.annualRUS` | 5.4 | > 0 °C | input data: Russia's annual mean temperature against ERA5 normals | verification | PASS |
 | `climate.annualCAN` | 7.4 | > 0 °C | input data: Canada's annual mean temperature against ERA5 normals | verification | PASS |
@@ -1224,7 +1244,7 @@ results v14 reproduces).
 | `personalities.sprinter` | 100%/0%/0% · 102 · 169 · 0.492 · 0.492 | fell ≥ 60%, fellDay ≤ 220 | Sprinter band (SPEC §2.12) | calibration target | PASS |
 | `personalities.lurker` | 0%/0%/100% · n/a · 174 · 0.597 · 0.597 | reached ≥ 120, cont ≤ 25% | Lurker band (SPEC §2.12) | calibration target | PASS |
 | `personalities.revenant` | 96.7%/3.3%/0% · 484 · 174 · 0.463 · 0.463 | fell ≥ 40%, HLnc ≤ 0.5 | Revenant band (SPEC §2.12) | calibration target | PASS |
-| `demo.end` | fell day 108 | fell, day 100–130 | the demo's criteria (SPEC §3.1): its end | selection criterion | PASS |
+| `demo.end` | fell day 108 | fell, day 100–130 | the demo's criteria (SPEC §3.1): its end | selection criterion | PASS (near the limit) |
 | `demo.frame` | 12 · 4 · 12 · 3 | SPEC §3.1 | the demo's criteria: its first frame | selection criterion | PASS |
 | `demo.fallen120` | 101 · 89 | ≥ 6 (all) | the demo's criteria: falls by day 120 | selection criterion | PASS |
 | `perf.shambler` | 170.6 ms (730 d) | < 300 (hard 1000) | run-time budget | run-time budget | PASS |
@@ -1237,7 +1257,7 @@ results v14 reproduces).
 | `tail.bigFallen` | 3.07% [2.56%–3.38%] | 1%–5% | the survivor tail: fallen countries of 50M+ | calibration target | PASS |
 | `denial.lagGov` | Shambler 6.9 · 3.3 · 1.5; Lurker 8.9 · 5.9 · 3.1 | low > high, both | a design check: weaker governments announce later | design-expectation check | PASS |
 | `denial.flag` | 0 of 3993708 | data plumbing: 0 | data plumbing: the Denying flag equals its definition | verification | PASS |
-| `islands.nz` | 2/10 · 8/10 | ≤ 2 · ≥ 6 | island and inland reach | design-expectation check | PASS |
+| `islands.nz` | 2/10 · 8/10 | ≤ 2 · ≥ 6 | island and inland reach | design-expectation check | PASS (near the limit) |
 | `islands.origin` | 17/20 · 0/20 | ≥ 10 · ≤ 2 | containment depends on the origin | design-expectation check | PASS |
 | `micro.rule` | 175 · 88 · 202 · 27 | data plumbing: 175 · 88 | data plumbing: the world-falls rule's counts | verification | PASS |
 | `regions.timingStepOff` | 17.0 [16.0–22.0] (n 32; 24 of 32 gain ≥ 15 d) | ≥ 15 days | regions add a delay, responses off (target moved after a failure, A1) | design-expectation check | PASS |
@@ -1248,8 +1268,13 @@ results v14 reproduces).
 **Pass count by class:** verification 6 of 6 pass; run-time budget 5 of 5 pass; calibration target 8 of 8 pass;
 selection criterion 3 of 3 pass (true by the demo pick); design-expectation check 6 of 8 pass, two of the six
 (`regions.timingStepOff` and `regions.timingStepOn`) against a target moved after the pre-registered slope failed
-(A1); dependent external validation 4 of 4 pass. No count is pooled. `borders.korPrk` and `borders.indChn` fail at 3 of 16 against at most 2 of 16, a
-failure accepted by the author before measuring (`docs/package-9-plan.md`, line 219, D10 (a); A32; SPEC §2.12). The climate
+(A1); dependent external validation 4 of 4 pass. No count is pooled. Six of the passing rows are near-limit warnings
+under SPEC §7.4's rule (A16): `h1n1.rho` (margin 0.012 above the 0.70 target), `islands.nz` (exactly at its bound),
+`demo.end`, `regions.holdout`, `personalities.revenant` and `personalities.shambler`. A row passes on its point value,
+not on its interval: `h1n1.rho`'s 90% interval, in the display above, reaches well below 0.70, so the H1N1
+arrival-order pass is a point-estimate pass. `borders.korPrk` and `borders.indChn` fail at 3 of 16 against at most 2 of
+16, a failure accepted by the author in package 9's plan, after a critic's measurement on the planned engine showed both
+failing, and before the package's own measurement (`docs/package-9-plan.md`, line 219, D10 (a); A32; SPEC §2.12). The climate
 rows are classed as verification of the input data, not as external validation: they compare the model's temperature
 inputs, built from NOAA normals, with ERA5 city normals, so they test the data pipeline, not model behaviour (SPEC §7.4;
 A17's exempt list); `climate.maeAll`: 1.17 is a report row of the same kind.
@@ -1428,8 +1453,9 @@ presets. Every held-out row id is listed in SPEC §7.5: six zombie rows (the `he
 package 11's 31 pathogen held-out rows (A35). This document does not reproduce the id list (section 9.6 and the list of
 unverified items). **This is held-out (out-of-sample) external validation, intended as independent in Eddy's sense;
 its independence is qualified by** the re-use of the set and the project director's sight of its results, the agents'
-exposures that the log records, and one present-day network standing in for 2003 and 2022 (all below). This document
-never calls it simply independent validation.
+exposures that the log records and their general knowledge of where the held-out outbreaks went, the observer's design
+anchors, one of which is a reporting event of a held-out outbreak (section 4), and one present-day network standing in
+for 2003 and 2022 (all below). This document never calls it simply independent validation.
 
 **The rule** (SPEC §7.5; A6): held-out rows are never targets; no constant, data value, list entry, mechanism or variant
 is to be picked, adjusted, kept or removed for what it does to them; the harness computes them only when asked by flag,
@@ -1487,16 +1513,25 @@ expectation, with a mechanical comparison labelled as not a verdict) were fixed 
 - A6: package 3's design prototype printed held-out rows in 12 of its 35 logged results while mechanisms were still
   changing, and nothing was chosen on them. "Never used to tune" therefore needs that qualification.
 - The repeated measurement above.
+- Agents carry general knowledge of where the held-out outbreaks went (`docs/package-11-plan.md`, lines 796–798).
+- SPEC §2.13's evidence table includes a reporting event of one held-out outbreak, so that outbreak's held-out reporting
+  row is not independent of the observer's design anchors (section 4).
 - The Δρ sub-rows of package 11's pathogen held-out rows (`deltaZombie`) carry the zombie held-out ρ on their countries,
   an exposure of the zombie rows (H9; entry 47).
 - **A35's recorded exposures around the measurement**, each without a held-out value: among them, the README writer's
-  verifier first printed counts of verdict phrases, from which the verdicts can be partly inferred (removed); the others
-  are named in A35's step 9 and held-out handling records, cited here by name, never by figure.
+  verifier first printed counts of verdict phrases, from which the verdicts can be partly inferred (removed); before the
+  held-out reporting row's threshold was fixed, the writer had read a trainer's approximate observation of reporting in
+  a run of one held-out preset (the threshold sits far from it and from the predicted band; logged); and after the
+  measurement, trainer agents and their skeptics ran both held-out presets for the page's wording (A35's step 9 and
+  held-out handling records, cited by name, never by figure).
 - The held-out preset surfaces were shown to agents before the measurement (selected in the page, never started) and run
   after it (A35).
 - One present-day air network stands in for 2003 and 2022 alike (SPEC §5.8 item 9).
 - The SARS-like preset's totals are partly a model artefact (severity acts on transmission; its final size overshoots on
   one pool), found only after the measurement (section 7; SPEC B.1 item 63).
+- **No verification row covers the held-out presets** (section 9.1): no row K or M of package 11 and no design-check run
+  ran either of them, and the held-out rows of one outbreak were computed on the preset whose totals are partly a model
+  artefact (section 10, limit 10). This is a limit of method; it implies no held-out value or verdict.
 - No held-out value and no verdict is given in this document.
 
 **What the pointer cannot vouch for.** No package 13 reviewer assessed the held-out results, how they are interpreted, or
@@ -1545,12 +1580,20 @@ decides (an open choice, plan section 11.2).
   tenfold area, against 15).
 - **A2:** the surveillance check was re-based on the §7 set after it failed.
 - **A5:** `REG_LOCK` was re-calibrated (0.5 → 0.6) after the survivor tail failed.
+- **A9:** second waves in play, an approved target, were not reached (`src/sim.js:281` (`second waves in play`)):
+  "every knob that made troughs broke a band or the tail target" (A9), and the `waves.pooled` and `waves.split` rows are
+  report only, by decision.
+- **Realism package 1:** an islands expectation of SPEC §7.1's unit tests (then test 6, in `test/sim.test.mjs`) was
+  redefined: New Zealand used to count if it was reached at any point in the run, and now counts only if it is reached
+  by day 180, a change made when the dense air network replaced the top-24 network, which never flew there
+  (`src/sim.js:369` (`islands (test 6)`)).
 - **A15:** the survivor check was re-based on 72 seeds (chosen before any engine change, A15).
 - **A20:** the dense gravity air network ("allMin1") was chosen on the COVID-19 and H1N1 references: model selection on
   the data that section 9.3 then uses for dependent validation.
 - **A27:** in the observer, `D_POW` was changed from 1.5 to 1 and `RAMP0_D` was added after a prototype check of the
   death gaps against the 2.74 anchor, before any harness measurement.
-- **Package 9** shipped two failing targets (`borders.korPrk`, `borders.indChn`), accepted by the author before measuring
+- **Package 9** shipped two failing targets (`borders.korPrk`, `borders.indChn`), accepted by the author in package 9's
+  plan, after a critic's measurement on the planned engine showed both failing, and before the package's own measurement
   (A32).
 - **Package 11** (A35): M1 (Fraser's ordering) fails as worded with a correct kernel and holds with tracing saturated;
   three design-check bands were missed (DC-1, DC-5, DC-6); `pathogen.nh.h1n1Attack` fell outside its prediction; the
@@ -1569,6 +1612,9 @@ decides (an open choice, plan section 11.2).
     runs' starts, A35);
   - package 12's `test/readiness.test.mjs` took 5.70–6.40 s alone against its 5 s budget (5.865–5.950 s at acceptance),
     and the budget was left unchanged for the author (A36; SPEC B.1 item 114).
+- **Test procedures changed after a failure** (each recorded "After a failure: yes"): A22 (spec-check item 8's
+  exemptions), A24 (the identity suite's V8 flag, after P5-1 failed under heavy parallel load) and A30 (P6-12 run alone;
+  the end card's domain read once settled).
 - **A frozen erratum:** the `src/sim.js` header record gives DC-2's first two attack rates as "15.3% · 0.35%"
   (`src/sim.js:465` (`15.3%`)), against the design-check file's 15.2% · 0.34%; A35 records the misrounding, and the engine
   is frozen under H10.
@@ -1604,7 +1650,8 @@ reading rules withhold are cited by number only: SPEC B.1 items 19, 51, 55, 84, 
 9. **The reporting model (official figures) is anchored on COVID-19, Ebola, cholera and death registration and is not
    disease-specific:** with the H1N1-like preset, official figures are far more complete than they were in 2009 (section
    4; SPEC B.1 item 54).
-10. **The SARS-like preset's totals are partly a model artefact:** its final size overshoots the final-size relation on
+10. **The two held-out presets have no verification row (section 9.1), and the SARS-like preset's totals are partly a
+    model artefact:** its final size overshoots the final-size relation on
     one pool, found after the held-out measurement (section 7; SPEC B.1 item 63).
 11. **Arrival order is scored by rank only, and the simulated arrival tempo is not reproduced:** in-sample, the
     interquartile span of the simulated first arrivals is 1.56 times the real one for the COVID-19-like preset and 0.31
@@ -1639,16 +1686,18 @@ reading rules withhold are cited by number only: SPEC B.1 items 19, 51, 55, 84, 
   rule for every disease (item 62); hospital figures are the model's occupancy and admitted patients pass nothing on
   (item 64); assumptions and two unverified values (item 65); the mpox-like G and θ mismatch (item 56); the world-falls
   rule can stop an extreme custom disease (item 68); the official figures are the same for every disease (item 54).
-- **Reproducibility records:** no results file records its Node.js and V8 versions (section 8); package 13 re-ran
-  nothing, so the reproduction commands were not exercised by package 13.
+- **Reproducibility records:** no results file records its Node.js and V8 versions (section 8); package 13 re-computed
+  no results file and, of the reproduction commands, ran only `npm test` (with spec-check and its own test) as its gate
+  and acceptance checks (A37).
 - **Data provenance:** the 177 geometry rows' attributes are estimates without per-row sources; 359 of 383 airports
   have no per-row source and predate version control, so their freedom from OpenFlights-derived material cannot be shown
   in the repository (SPEC §4.3); the map file's conversion source and Natural Earth version are not recorded (plan
   section 11.1).
 - **Data vintages:** one present-day network, data from the 2020 to 2025 releases, and climate normals for 1991–2020.
 - **The air network is a gravity construction, not observed traffic:** it has never been compared with route-level
-  traffic data; SPEC §4.3 records a check against OpenFlights' route list of which no method, script or figure survives,
-  so its only recorded check is the in-sample arrival order it was chosen on (section 2; A20).
+  traffic data; SPEC §4.3 records a check against OpenFlights' route list of which no method or script survives (whether
+  any figure from it survives in protected or frozen text cannot be checked), so the only check whose method and result
+  are recorded is the in-sample arrival order it was chosen on (section 2; A20).
 - **The review:** internal, by agents of the same system; it did not cover the held-out results, and no agent saw the
   page in use (section 11).
 - **Training:** exercise mode, the facilitator guide and the handouts are untested with trainers or participants; every
@@ -1657,8 +1706,9 @@ reading rules withhold are cited by number only: SPEC B.1 items 19, 51, 55, 84, 
   item 19's old airport-baseline claim; the comment in `tools/heldout-guard.mjs` that names `tools/realism-v5.json`
   (`tools/heldout-guard.mjs:54` (`realism-v5`)), a frozen instrument; the `src/sim.js` header's martial-law day for
   Brazil (`src/sim.js:439` (`report of day 23`): "orders martial law on day 27 on its report of day 23", against the
-  README's "orders martial law on day 24, on its report of day 23, in force from day 27", README line 660); and the header
-  record's DC-2 attack rates (`src/sim.js:465` (`15.3%`); section 9.8).
+  README's "orders martial law on day 24, on its report of day 23, in force from day 27", README line 660); the header
+  record's DC-2 attack rates (`src/sim.js:465` (`15.3%`); section 9.8); and the README's "Fog of war" section, which
+  calls package 6's evidence reviewer independent (README line 610), though it was an internal Claude agent (section 4).
 - **Every finding that the review records as a limit** is added to this section and to SPEC B.1 (section 11;
   `docs/methods-review.md`).
 
@@ -1706,7 +1756,7 @@ checked against the protocol (https://www.jasss.org/23/2/7.html) by the internal
 | Entities, state variables and scales | section 3.2; section 2 (nodes, regions, edges); SPEC §2.1; one day with 4–24 sub-steps (SPEC §2.7.1); the world map's countries and 273 regions |
 | Process overview and scheduling | section 3.3; SPEC §2.5 |
 | Design concepts: basic principles | section 3.1 (metapopulation compartment model on a gravity air network) |
-| Design concepts: emergence | arrival order, collapses, falls and second waves emerge from coupled pools (SPEC §2.9, §2.10; A9) |
+| Design concepts: emergence | arrival order, collapses and falls emerge from coupled pools (SPEC §2.9, §2.10); second waves are rare, an approved target that was not reached (A9: 2 in 8,266 country-epidemics after package 3; 72 in 1,565 split-country epidemics after package 4, almost all Sprinter), as the guide's list says ("so few second waves", SPEC §5.8 item 9) |
 | Design concepts: adaptation, objectives, learning | governments follow fixed rules, not objectives (section 5); fighters' learning (SPEC §2.7.5) |
 | Design concepts: prediction, sensing | governments act on announcements and on their own lagged, under-counted count (section 5; A32); no agent predicts |
 | Design concepts: interaction | travel, border closures, announcements and the global alert couple countries (SPEC §2.6, §2.8) |
@@ -1717,7 +1767,8 @@ checked against the protocol (https://www.jasss.org/23/2/7.html) by the internal
 | Input data | section 2; SPEC §4.3; `NOTICE.md` |
 | Submodels | sections 3.4, 4, 5 and 7 |
 
-**TRACE** (Grimm et al. 2014): where SPEC, the plans and the A-records document each element [V for the element names]:
+**TRACE** (Grimm et al. 2014): where SPEC, the plans and the A-records document each element (the element names
+[unverified]; unverified item 4):
 
 | TRACE element | Where it is documented |
 | --- | --- |
@@ -1985,7 +2036,10 @@ document [unverified].
 ## Appendix D. Reproduction commands
 
 Taken from README lines 17–63 (the run instructions at the top of "Test it") and SPEC §7 (with §2.12 and §4.3 where
-they hold a command). **Package 13 re-ran nothing, so none of these commands was exercised by package 13.** Paths that
+they hold a command). **Package 13 re-computed no results file. Of these commands it ran only `npm test` and
+`node tools/spec-check.mjs`, as its gate and acceptance checks, with its own test (A37); `npm test` ends with
+`npm run test:perf`, and its test files run the identity tool in their own configurations, not as the rows below give
+it. The other commands listed here were not exercised by package 13.** Paths that
 the README writes to a committed results file are given here as a scratch path, so that a reproduction does not change
 the record; `--compare` then shows the differences (SPEC §7.4).
 
@@ -2026,7 +2080,7 @@ line 677). There is no glossary file in the repository.
 | Under-count | the share of true cases or deaths a report does not count (SPEC §2.13) |
 | Announced | a government has told the world of its outbreak (SPEC §2.6.2) |
 | Denying | a government knows of its outbreak and has not yet announced it (SPEC §2.6.2) |
-| Cover-up | a planned announcement delay of at least `COVERUP_DAYS` (21) days, reported in the news (SPEC §2.6.2) |
+| Cover-up | the time a government knows of its outbreak and has not announced it: the reveal lists as cover-ups the countries that announced after detecting (SPEC §2.13), and the "Cover-up exposed" inject acts on a country denying now (SPEC §3.9); the engine's news reports a cover-up, as a `coverup` dispatch, only if the delay a government plans before announcing is at least `COVERUP_DAYS` (21) days (SPEC §2.6.2) |
 | Own count | a government's count of its outbreak from detection, by the rules of its published figures (SPEC §2.13; A32) |
 | Recorded only | an exercise decision logged in the record and the report but not simulated (README line 708) |
 | Illustrative scenario | the stamp on every disease-mode surface: "Illustrative scenario: not a forecast" (SPEC §3.9) |
@@ -2083,8 +2137,9 @@ held-out outbreaks are cited from their bibliographic records only, never opened
   (bibliographic record only).
 - Munz P, Hudea I, Imad J, Smith? RJ (2009). When zombies attack!: mathematical modelling of an outbreak of zombie
   infection. In: Tchuenche JM, Chiyaka C (eds), *Infectious Disease Modelling Research Progress*, Nova Science
-  Publishers, Hauppauge NY, pp. 133–150, ISBN 978-1-60741-347-9 (no DOI; verified from secondary listings, not the book,
-  by the internal citation checker, 2026-10-22).
+  Publishers, Hauppauge NY, pp. 133–150, ISBN 978-1-60741-347-9 (no DOI; title, chapter pages and
+  ISBN checked against secondary listings by the internal citation checker, 2026-10-22) [unverified: from secondary
+  listings, not the book].
 - Rvachev LA, Longini IM (1985). A mathematical model for the global spread of influenza. *Mathematical Biosciences*
   75(1):3–22, https://doi.org/10.1016/0025-5564(85)90064-1.
 - Viboud C, Bjørnstad ON, Smith DL, Simonsen L, Miller MA, Grenfell BT (2006). Synchrony, waves, and spatial hierarchies
@@ -2188,14 +2243,16 @@ read; each identified with SPEC §4.3's author-year name by author, year and top
 
 ## Unverified items
 
-Each item below is marked "[unverified]" where it occurs. Items 3 and 8 were resolved. The internal citation
-checker could not resolve the others by gate G3 (2026-10-22), so each stands as unverified, with what was checked.
+Each item below is marked "[unverified]" where it occurs. Item 8 was resolved; items 11 and 12 are package 11's own
+unverified values, carried forward. The internal citation checker could not resolve the others by gate G3 (2026-10-22)
+(item 3 was relabelled at the final review: secondary listings are not the book), so each stands as unverified, with
+what was checked.
 1. The held-out outbreaks: that the held-out rows compare arrival order with the international spread of SARS in 2003
    and of mpox in 2022 is inferred from SPEC §2.14.3's admissibility rule and A35; SPEC §7.5's list of references is
    withheld by this package's strict reading rule (sections 0 and 9.5).
 2. The number of zombie held-out computations: nine recorded computations in seven files is a lower bound; the repeats
    SPEC §7.5 mentions are not counted in the A-records (section 9.5).
-3. Resolved: Munz et al. (2009), from secondary listings (no DOI).
+3. Munz et al. (2009): no DOI; title, chapter pages and ISBN from secondary listings, not the book.
 4. The TRACE element names (Grimm et al. 2014), as listed in Appendix A, were written from the protocol as this document
    reads it, not re-read. (The ODD element names were checked against Grimm et al. 2020.)
 5. The EPIFORGE 2020 checklist's item numbers and wording (Appendix C): written from the checklist as this document
@@ -2209,3 +2266,7 @@ checker could not resolve the others by gate G3 (2026-10-22), so each stands as 
 10. What the "±" of the `rhoPerSeed` rows is (a standard deviation over the seeds or a standard error): SPEC §7.4 does
     not say, and the harness's code was not read (section 9.3): `node tools/protected.mjs --filter tools/realism.mjs`
     refuses the file, and the README's protected results text is not read in package 13.
+11. The 2009 H1N1-like onset to death, 12 days (Louie et al. 2009): unverified in package 11 because the full text could
+    not be reached (A35; SPEC §2.14.3); it sets an in-sample preset's hospital stay (section 7).
+12. A held-out preset's infection fatality ratio from Leung et al. (2004): unverified in package 11 for the same reason
+    (A35); section 7's table marks it.

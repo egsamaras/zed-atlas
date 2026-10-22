@@ -225,18 +225,20 @@ unconditionally, for `README.md`, `SPEC.md`, `SPEC-MAP.md`, `SPEC-HISTORY.md` an
 **The CC BY carve-out.** The CC BY 4.0 grant over the documents excepts these figures: they stay under ODbL's Produced
 Work terms (section 1).
 
-**The ODbL section 4.6 offer.** Where such a figure came from a filtered or processed table (a Derivative Database), ODbL
-section 4.6 requires, on Public Use of that database or of a Produced Work from it, an offer of the database or of the
-alterations or method used to make it. That is due on public use, not only on request. **This notice makes the offer,
-unconditionally, effective when the material is used publicly.** The facts it has to meet: the processing scripts and
-any filtered tables were never tracked (a search of the tracked `tools/` scripts for the names openflights, routes.dat, openstreetmap and osm_pair found
-none, leaving out the files package 13 may not open, and no file of such a name appears in the repository's history,
-as the internal licence review found on 2026-10-22); the download folder
-`data/raw/` is git-ignored; and the repository records only that OpenFlights routes validated the gravity network and
-that OpenStreetMap border-crossing counts served as a reference (SPEC §4.3). **So the offer cannot be met from the
-repository today.** Before any public use it must be met, either by recovering and publishing the method or the
-alterations, or by removing or replacing the figures. This is recorded as a known limit and as an open choice for the
-author and counsel (SPEC B.1, SPEC B.2).
+**The ODbL section 4.6 offer.** Where such a figure came from a filtered or processed table (a Derivative Database),
+ODbL section 4.6 requires, on Public Use of that database or of a Produced Work from it, an offer of the database or of
+the alterations or method used to make it. That is due on public use, not only on request. **This notice makes the
+offer, unconditionally, effective when the material is used publicly.** The facts it has to meet: the processing scripts
+and any filtered tables were never tracked (a search of the tracked `tools/` scripts for the names openflights,
+routes.dat, openstreetmap and osm_pair, leaving out the files package 13 may not open, found no script that reads or
+processes such data: the names occur only in `tools/borders.mjs`, which states that OpenStreetMap and OpenFlights data
+are not used, and in `tools/spec-check.mjs`'s list of source names; and no file of such a name appears in the
+repository's history, as the internal licence review found on 2026-10-22); the download folder `data/raw/` is
+git-ignored; and the repository records only that OpenFlights routes were used to validate the gravity network and that
+OpenStreetMap border-crossing counts served as a reference (SPEC §4.3). **So the offer cannot be met from the repository
+today.** Before any public use it must be met, either by recovering and publishing the method or the alterations, or by
+removing or replacing the figures. This is recorded as a known limit and as an open choice for the author and counsel
+(SPEC B.1, SPEC B.2).
 
 **The airports.** `data/airports.json` is the one place where an ODbL origin of shipped data cannot be ruled out from the
 repository. It therefore receives no CC BY grant, and no terms are asserted for it (section 2).

@@ -29,6 +29,10 @@ text. In its own words:
 In disease mode the page also stamps every brief, report, sheet and copied or saved text with this line (SPEC §3.9):
 "Illustrative scenario: not a forecast".
 
+In disease mode the page also follows the statement with a second sentence (SPEC §3.9), which this guide describes
+rather than quotes: unlike the virus, the disease is based on a real one. Its values are still illustrative, and a run
+is not a forecast of that disease (the stamp above).
+
 ### What exercise mode does
 
 A facilitator prepares a plan away from the room. In the session, a room (a cell) makes outbreak decisions week by
@@ -37,6 +41,11 @@ facilitator adds events (injects) and answers requests. At the end the page reve
 and builds an after-action report for the debrief. The README's
 [Exercise mode (package 10)](../README.md#exercise-mode-package-10) section describes it in full; SPEC §5.10 is the
 page's specification.
+
+**Which version.** This guide describes v14 (package 12's accepted head, `56679e3`), which at the time of writing
+(2026-10-22) is not released. Exercise mode, disease mode and the offline file arrived in v12 to v14, which await the
+author's review; the version published on claude.ai at the time of writing is v11, which has none of them
+(`CHANGELOG.md`).
 
 ### Who the guide is for
 
@@ -69,11 +78,11 @@ Zed Atlas carries no WHO emblem and claims no endorsement by WHO or any governme
 ### Languages
 
 The page, the offline file, this guide and the handouts are in **English only**. Arabic and French were dropped for now
-by the user's own decision of 2026-10-18 ("we should drop arabic and french for now"). The conditions for reviving each
+by the author's own decision of 2026-10-18 ("we should drop arabic and french for now"). The conditions for reviving each
 language (Arabic as its own package once a partner commits to a pilot and can supply a native public-health reviewer,
-French likewise if a francophone partner appears) were proposed by the orchestrator, not stated by the user, and stay
-proposals for the user's review (SPEC Appendix A36; SPEC B.2 item 47). Editions of this guide and the handouts in other
-languages belong to that later localisation work. Edge's built-in page translation is not a substitute: it was not
+French likewise if a francophone partner appears) were proposed by the AI agents that run the project, not stated by
+the author, and stay proposals for the author's review (SPEC Appendix A36; SPEC B.2 item 47). Editions of this guide
+and the handouts in other languages belong to that later localisation work. Edge's built-in page translation is not a substitute: it was not
 tested, it sends the page's text to a cloud service, and it is often disabled by policy (`docs/offline.md`, section 8).
 If participants work in another language, see "With interpretation" in section 7.
 
@@ -108,7 +117,7 @@ boundary of week 3" is the start of week 3 (day 49 in the sample), not its end.
 
 1. By the boundary of week 3, External relations has asked at least one silent government to share its figures, and the
    log shows the reason and the day.
-2. Every week, Health emergencies records what the cell tells all governments and on what information it based it. The
+2. Every turn, Health emergencies records what the cell tells all governments and on what information it based it. The
    desk has no act for telling all governments, so the team records it as an "Other" decision with its text and reason
    (which the report shows), or on its decision log (handout H3).
 3. Before any change to the recommended travel posture, Travel advice records the evidence it used and who bears the
@@ -231,23 +240,27 @@ The settings that matter for a 2–3 hour session:
 - **Rehearse.** It runs the outbreak with no decisions and shows the day of the first official report anywhere, the
   home's days for a Country cell, and the day the run ends; it warns when the run ends before the last planned week or
   the outbreak does not reach the home. Each scheduled inject is marked as supported or not, with the reason.
-- **Find a scenario.** It tries the next 40 seeds of the same outbreak and lists up to 5 that last the planned weeks
-  (and, for a Country cell, that reach the home after the start and at least 14 days before the end).
+- **Find a scenario.** It tries 40 seeds of the same outbreak, starting with the current one, and lists up to 5 that
+  last the planned weeks (and, for a Country cell, that reach the home after the start and at least 14 days before the end).
 - **The run sheet.** It holds the plan, the rehearsal's facts and every scheduled inject; it can be printed. It shows the
   truth, so it is the facilitator's only.
 
 ### Make your own seed for a real session
 
 The worked sample in section 8 is public: a participant could read its outcome in this guide. For a real session, keep
-the sample's structure but choose another seed with "Find a scenario", re-check the criteria of section 8 (a), and
+the sample's structure but choose another seed with "Find a scenario" (starting from the sample's code it may
+list seed 4 first; choose another), re-check the criteria of section 8 (a), and
 re-target the injects (section 9 says how). For an International cell, Rehearse confirms only the day of the first
 official report, the planned end and each scheduled inject's mark (supported or not, with the reason). Who covers up
 now shows in Truth now at each boundary of the dry run (it lists every country covering up); the world's reported
-figures against the truth show in the dry run's after-action report, in its Week by week table (press End now at the
-end of the dry run and open the report). How many countries are reached is not shown before the reveal. To find a country that covers up in the weeks you want, schedule a trial "Cover-up exposed" inject on candidate
+figures against the truth show in the dry run's after-action report, in its Week by week table (the page reveals by itself at the
+planned end; if you stop earlier, press End now at a boundary; then open the report). How many countries are reached is not shown before the reveal. To find a country that covers up in the weeks you want, schedule a trial "Cover-up exposed" inject on candidate
 countries (start with the origin and the countries the week-1 news names) in those weeks, Rehearse, and read each
-trial's mark: it is marked unsupported, with the reason, when the country is not covering up then. Keep the targets
-that apply and delete the trials. Check the lag criterion (the world's reported figures well behind the truth) in the
+trial's mark: it is marked unsupported, with the reason, when the country is not covering up then. A trial that
+applies also exposes that country in the rehearsal: it announces that day, which can start the world's alert, so the
+run changes for every later inject. So trial one inject at a time, starting with the earliest week, keeping only the
+injects you have chosen for the earlier weeks. Keep the targets that apply and delete the trials; then Rehearse again
+to confirm every kept inject's mark. Check the lag criterion (the world's reported figures well behind the truth) in the
 dry run's report (Week by week).
 
 ## 4. Roles
@@ -268,8 +281,9 @@ What each team sees and decides comes from the README's
 changes the run) or **recorded only** (it goes into the log and the report, marked "Recorded only", because the
 simulation has no lever for it). In brief:
 
-- **Health ministry** (Country): Go public now (simulated: in the page, a government's only way to tell the world;
-  under the IHR, notification to WHO through the National IHR Focal Point is a separate act, section 10); national surveillance and testing, national cordons,
+- **Health ministry** (Country): Go public now (simulated: in the page, a government tells the world only by a public
+  announcement: Go public now, or, as a side effect, a stay-at-home order in disease mode or the standing rules' martial
+  law in zombie mode; under the IHR, notification to WHO through the National IHR Focal Point is a separate act, section 10); national surveillance and testing, national cordons,
   hospitals and isolation, public guidance (recorded only). In disease mode also **Home stay-at-home order**: Standing
   policy, Order now or Bar orders (simulated).
 - **Border and aviation authority** (Country): Home airports and Home borders, each Standing policy, Closed by order or
@@ -292,11 +306,11 @@ The military lever is never a team decision. Handout H2 gives each team its own 
 
 | When | Step | Working time |
 |---|---|---|
-| Six to eight weeks before (several ministries invited), else four | Agree the objectives with the sponsor, and the report's distribution (section 13); choose the participants and send the invitations; decide which output to use (the page in the claude.ai viewer, or the offline file on a locked-down network). For the offline file, agree it with IT now: send IT `docs/offline.md` sections 2–4, ask for any policy exception or intranet server, obtain the file by the approved route and check its hash (below). A policy exception usually takes more than a week in a government estate | 2–3 hours |
+| Six to eight weeks before (several ministries invited), else four | Agree the objectives with the sponsor, and the report's distribution (section 13); choose the participants and send the invitations; decide which output to use (the page in the claude.ai viewer, once v14 is published there, or the offline file on a locked-down network); both come from the person who distributes Zed Atlas in your organisation (no public link or release exists yet). For the offline file, agree it with IT now: send IT `docs/offline.md` sections 2–4, ask for any policy exception or intranet server, obtain the file by the approved route and check its hash (below). A policy exception usually takes more than a week in a government estate | 2–3 hours |
 | Three weeks before | A solo walk-through of the whole flow on your own machine: plan, start, one turn, End now, the reveal, the report and Leave | 1 hour |
 | Two weeks before | Prepare the plan in the planner, away from the room and off the projector; Rehearse; Find a scenario if needed; schedule the injects; Copy plan and keep the text; print the run sheet and the handouts. In the claude.ai viewer the run sheet cannot be printed (below) | 2 hours |
-| One week before | A dry run with the co-facilitator on the session's machine and browser, with Truth now (section 3); an equipment check on that machine (below) | 1–2 hours |
-| On the day | Set up the room; practise blanking the projector; load the plan; copy the plan as text as a backup | 45 minutes |
+| One week before | A dry run with the co-facilitator on the session's machine and browser, with Truth now (section 3); after the dry run, copy what you need and Leave, so the machine holds no saved exercise on the day; an equipment check on that machine (below) | 1–2 hours |
+| On the day | Set up the room; practise blanking the projector; load the plan with the projector blanked (section 7, "Operating the page"); copy the plan as text as a backup | 45 minutes |
 
 The times are working time, not lead time.
 
@@ -402,11 +416,29 @@ two-week turn (SPEC B.1 item 46): read it as "news since the last turn".
 - What is said in the room stays in the room; the report and the record use role names, not personal names; the teams'
   reasons go into the record and the exercise report, by role, and the report goes to the sponsor (section 13).
 
+### Operating the page
+
+The controls a facilitator needs on the day (README, [Exercise mode (package 10)](../README.md#exercise-mode-package-10);
+SPEC §5.10):
+
+- **To plan:** open New outbreak and press **Plan an exercise** in its "Tabletop exercise" block.
+- **To load a copied plan on the day** (projector blanked): in the same block press **Open a plan or record**, paste the
+  plan, then press **Start this plan**, which goes straight to the briefing. **Edit this plan** reopens the planner,
+  which shows the truth: never press it in front of the room.
+- **To issue a scheduled inject:** the facilitator panel shows each due inject only as an opaque label ("Inject 1 of 3
+  due"); press **Issue next** for one inject or **Issue all**, or press the **Issue** button beside the inject on the run
+  sheet (projector blanked).
+- **If the page reloads or the browser closes:** reopen the page in the same browser and press **Resume** on its banner;
+  a reload during play returns to that week's boundary.
+- **If the official figures fail:** an opaque cover hides the page rather than show the truth. Copy the record from it;
+  the session can resume on another device with the same browser (paste the record into Open a plan or record, then
+  Resume).
+
 ### Inside a turn (about 25–30 minutes, two simulated weeks)
 
 | Minutes (25-minute turn; 30-minute turn) | What happens |
 |---|---|
-| 0–5 (0–5) | The weeks' news and the injects. Answers to earlier "share your figures" requests appear first, then the facilitator issues the injects; an interpreter or a bilingual controller reads them out where needed |
+| 0–5 (0–5) | The weeks' news and the injects. Answers to earlier "share your figures" requests appear first, then the facilitator issues the injects and answers the requests waiting on the facilitator panel (Agree, Decline or No reply: closures, and in a Country cell assistance); an interpreter or a bilingual controller reads them out where needed. A request still unanswered at this turn's commit lapses, and an answer given after the commit ends the chance to reopen the week |
 | 5–20 (5–23) | Team discussion. Each team writes its decisions and reasons on its decision log (handout H3): a reason in free text or a reason chip such as "Official figures", "Precaution" or "Public trust", and an optional confidence |
 | 20–23 (23–27) | Each team lead reads its decisions out, and the controller stages each on that team's tab with its reason; the cell commits. A commit needs at least one decision, which may be "No change this week"; committing with reasons missing needs a second press, and the report flags every decision without a reason |
 | 23–25 (27–30) | The facilitator presses Play with "Weeks in this turn" at 2; the map advances two weeks to the next boundary and stops |
@@ -449,8 +481,9 @@ is 15 + 10 + 6 × 15 + 10 + 10 + 30 + 5 = 170, plus 10. The facilitators' debrie
 In the 150-minute agenda the plan still has 6 weeks: after turn 5 the map stops at the boundary of week 6, and the
 facilitator presses **End now** there (two presses; it acts only at a boundary). Week 6's inject is then never issued.
 
-Inside a one-week turn (about 15 minutes): 0–2 the week's news and the injects; 2–10 team discussion, with decisions and
-reasons on H3; 10–12 the team leads read out, the controller stages and the cell commits; 12–14 the facilitator presses
+Inside a one-week turn (about 15 minutes): 0–2 the week's news, the injects and the answers to the
+requests waiting (a request still unanswered at this turn's commit lapses, and an answer given after the commit ends
+the chance to reopen the week); 2–10 team discussion, with decisions and reasons on H3; 10–12 the team leads read out, the controller stages and the cell commits; 12–14 the facilitator presses
 Play and the map advances to the next boundary.
 
 ### With interpretation
@@ -468,8 +501,9 @@ itself stays in English (section 1): give interpreters the handouts, and the glo
   turn the room took that the plan did not foresee. A live inject is recorded like a scheduled one.
 - **Keeping a scheduled inject for later.** A scheduled inject that is not issued stays due at the next boundary. Use
   this when the room is still busy with the previous one.
-- **Reopen is lost once an inject follows the commit.** A committed week can be reopened ("Reopen week k") only until
-  something else happens after the commit. So issue nothing between a commit and Play unless the room is done.
+- **Reopen is lost once an inject or an answer follows the commit.** A committed week can be reopened ("Reopen week
+  k") only until something else happens after the commit. So issue or answer nothing between a commit and Play unless
+  the room is done.
 - **End now acts only at a boundary**, with two presses; during play it says to pause at the end of the week first.
 - **Keep the clock.** The facilitator panel has a session clock and an optional countdown. Close the discussion on time
   (minute 20 of a 25-minute turn, minute 10 of a one-week turn) even if a team is mid-argument: the debrief can return
@@ -516,16 +550,17 @@ its turn. Every inject here is delivered by the page; the facilitator's voiced i
 | One-week turns | Two-week turns | Inject (kind and what the room sees) | From | To | Expected action | Objective | If it does not apply |
 |---|---|---|---|---|---|---|---|
 | Week 1 | Turn 1 (week 1) | **News** on the Philippines (library text, truth flag true): "Hospitals in the Philippines report unusual admissions" | News media | All teams | Ask the Philippines to share its figures; decide what, if anything, to tell all governments | 1, 2 | Always applies |
-| Week 2 | Turn 2 (week 3) | **Silence spotlight** on the Philippines: "The Philippines has reported no cases" | Public figures | All teams | Ask, or ask again, for the Philippines' figures; weigh the news against the silence | 1, 2 | If Truth now shows the Philippines has announced, drop it, or aim it at a silent country that Truth now lists |
+| Week 2 | Turn 2 (week 3) | **Silence spotlight** on the Philippines: "The Philippines has reported no cases" (the page words it from the public figures when it is issued; read it from the screen) | Public figures | All teams | Ask, or ask again, for the Philippines' figures; weigh the news against the silence | 1, 2 | If Truth now shows the Philippines has announced, drop it, or aim it at a silent country that Truth now lists |
 | Week 3 | Turn 2 (week 3) | **Leaked report** on the Philippines: "A leaked ministry report from the Philippines puts active cases at {figure} as of day {day}". The page computes the figure when the inject is issued (82 as of day 39 in the rehearsal with no decisions), so read it from the screen | A leaked document | All teams | Decide how to use an unconfirmed leak; press for verification; consider a public statement | 1, 4 | If the Philippines has announced, aim it at a country that Truth now lists as covering up |
-| Week 4 | Turn 3 (week 5) | **Imported cases**: 20 into Brazil, arriving from the Philippines: "Unconfirmed reports of infected travellers arriving in Brazil from the Philippines" | Unconfirmed reports | All teams | Ask Brazil to share its figures; review the travel posture and its trade-offs | 3, 2 | If the outbreak has already reached Brazil, aim it at a country it has not reached (section 9) |
+| Week 4 | Turn 3 (week 5) | **Imported cases**: 20 into Brazil, arriving from the Philippines: "Unconfirmed reports of infected travellers arriving in Brazil from the Philippines" | Unconfirmed reports | All teams | Ask Brazil to share its figures; review the travel posture and its trade-offs | 3, 2 | Truth now marks it as able to apply unless nobody there is left in the open (SPEC §3.9). In an International cell the page does not fully show before the reveal whether the outbreak has reached Brazil. In the rehearsal Brazil is reached only by this import; issue it anyway (the learning point is the unconfirmed report) |
 | Week 5 | Turn 3 (week 5) | **Cover-up exposed** in India: the room sees India admit its outbreak in the news | Video spread online | All teams | Ask what earlier signs were missed; decide whether to declare an international emergency (recorded only) | 2, 4 | Issue it anyway (a denial in the news is a learning point too), or issue a live Cover-up exposed on a country that Truth now lists |
 | Week 6 (180 minutes only) | Not issued: no turn starts in week 6 (or issue it live at week 5) | **Another government's order**: Japan grounds all flights; the room sees the order's public news | Japan's government | All teams | Decide how to respond to a measure that goes beyond the recommended posture | 3, 4 | Always applies |
 
 In the planner: the news inject uses the library text "hospitals" with the Philippines filled in and the truth flag set
 to true; every inject is announced and addressed to all teams. For two-week turns, schedule the injects at weeks 1, 3,
-3, 5 and 5, or leave them at weeks 1–5 (an inject not issued stays due at the next boundary); leave Japan's order out or
-issue it live at week 5.
+3, 5 and 5, so that Rehearse checks each on the day it will be issued (left at weeks 1–5, they still arrive at those
+boundaries, but the week-2 and week-4 injects are checked a week early); leave Japan's order out or issue it live at
+week 5.
 
 **Learning points and the expected discussion:**
 
@@ -611,7 +646,7 @@ their own.
 
 **The method:**
 
-- **Will the ministry face the notification decision?** In disease mode a country detects its own outbreak only once
+- **Will the ministry face the decision to go public?** In disease mode a country detects its own outbreak only once
   people are in hospital (imported cases and other countries' leaks still reach it: README, "Governments and official
   figures"; SPEC B.1 item 52), so detection often comes weeks after the first infection. In F's rehearsals with this
   preset (16 homes × 5 seeds, the outbreak from China), the home detected its outbreak inside a 6-week session in only
@@ -627,7 +662,10 @@ their own.
   before the briefing; allow a moment.
 - **The decisions specific to disease mode**: the Health ministry's **Home stay-at-home order** (Standing policy, Order
   now, Bar orders), and, in an International cell, Health emergencies' **Stay-at-home policy** (Never, Late, On the
-  count, Early). Both are simulated.
+  count, Early). Both are simulated. Every stay-at-home order also announces that government's outbreak and seals its
+  land borders, which stay sealed after the order lifts. This applies to the ministry's Order now, the home's standing
+  rules, and any government under the world's Stay-at-home policy. So in disease mode Order now also ends a cover-up,
+  from the next day, as Go public now does the same day.
 - **The stamp.** Every pathogen brief, report, sheet and copied or saved text carries the line
   "Illustrative scenario: not a forecast". Point it out at the welcome.
 - **Injects** keep their kinds. A leak's field estimate reads "Aid workers in … estimate about … people infected", an
@@ -666,17 +704,20 @@ their own.
 | **Another government's order** | The order's public news | Measures beyond recommendations; pressure to follow | Week 3 onwards | All teams; announced |
 | **World posture** (Country cells only) | The change's public news | A changed international context | Any week | All teams; announced |
 | **Imported cases** | "Unconfirmed reports of infected travellers arriving in …" | Points of entry; verification; travel measures | Weeks 3–5 | All teams; announced |
-| **Cover-up exposed** | The government admits its outbreak, if it was covering up; otherwise a denial, or nothing if it had announced | The cost of late notification | Weeks 4–6 | All teams; announced |
+| **Cover-up exposed** | The government admits its outbreak, if it was covering up; otherwise a denial, or nothing if it had announced | The cost of a late public announcement (IHR notification is a separate question for the debrief: section 10) | Weeks 4–6 | All teams; announced |
 
-Any inject can be made silent (it is recorded but the room is not told), for example to change the run without a
-headline. The README's [Exercise mode (package 10)](../README.md#exercise-mode-package-10) section has the full inject
+Any inject can be made silent: it is still recorded, and only its own line is hidden from the room. The public news of a
+simulated change shows either way: another government's order, a World posture change, or a government's admission
+after Cover-up exposed. So only a silent Imported cases inject changes the run with no headline (the simulation's own
+news of the arrival is hidden too). The README's [Exercise mode (package 10)](../README.md#exercise-mode-package-10) section has the full inject
 table.
 
 **Re-targeting the injects for your own seed.** In the planner each scheduled inject shows whether it would apply in
 the rehearsal, with the reason. Aim the silence spotlight and the leaked report at a country that covers up in weeks
-2–3, the cover-up exposed at one that covers up at week 5, and the imports at a country the outbreak has not reached.
-To find a country that covers up in a given week, schedule trial Cover-up exposed injects and read their marks (section
-3, "Make your own seed for a real session").
+2–3, the cover-up exposed at one that covers up at week 5, and the imports at a country the outbreak has not reached (to find such a
+country for your own seed, end a dry run with End now at that week's boundary and use Show the true map). To find a
+country that covers up in a given week, schedule trial Cover-up exposed injects and read their marks, one trial at a
+time, then Rehearse again without them (section 3, "Make your own seed for a real session").
 
 ### Injects the facilitator voices (never entered in the page)
 
@@ -770,11 +811,14 @@ amendments; they apply differently by State, since some States Parties rejected 
 works:
 - In this simulation every government follows the International cell's recommended travel posture. Real States Parties
   decide their own measures.
+- In disease mode every government also follows the International cell's Stay-at-home policy, and each order announces
+  that government's outbreak; real States Parties decide their own measures.
 - "Declare an international emergency" is recorded only, because the simulation's global alert cannot be set by hand
   (README, [Cells, teams and decisions](../README.md#cells-teams-and-decisions)); a real declaration has effects the page
   does not model. Under the IHR, temporary recommendations follow the determination of an emergency (article 15); the
   page lets the posture change at any time.
-- **Notifying is not going public.** In the page a government's only way to tell the world is to go public, and the
+- **Notifying is not going public.** In the page a government tells the world only by a public announcement: Go public now,
+  or, as a side effect, a stay-at-home order in disease mode or the standing rules' martial law in zombie mode; the
   model's cover-up ends only with a public announcement. Under the IHR, notification goes to WHO through the National
   IHR Focal Point within 24 hours of assessment (article 6) and is not itself a public announcement; WHO shares it with
   other States Parties in confidence. Information from a notification is not made generally available until an
@@ -822,7 +866,8 @@ From exercise mode (package 10; SPEC B.1 items 21–46):
 - **Recorded-only decisions** change nothing in the run.
 - **A sealed border cuts only inbound crossings**, and "Kept open by order" holds through a collapse.
 - **The standing rules keep acting**: the home government's own rules still announce on their planned day, order
-  martial law on their count and close on their triggers; teams can act earlier, not delay an announcement.
+  martial law (in disease mode, a stay-at-home order) on their count, which also announces the outbreak and seals the
+  land borders, and close on their triggers; teams can act earlier, not delay an announcement.
 - **Imported cases** enter in the country's default region.
 - **The record's check** catches damage in transit, not deliberate editing.
 - **Replay across browsers**: replay, Resume and verification are exact only in the same browser engine.
@@ -854,6 +899,8 @@ From disease mode (package 11; those of SPEC B.1 items 47–87 a facilitator nee
 - **"Where it went next" in one run is not evidence about real spread**: the arrival order a session shows is one
   stochastic run, and in-sample, arrival order mostly tests the air network and the origin, not the disease parameters
   (SPEC B.1 item 47; the methods write-up, `docs/methods.md`, section 9, reports what was checked).
+- **World posture in the planner**: the Setting list stays empty while the lever is the default (Surveillance); choose
+  another lever and back to fill it (SPEC B.1 item 85).
 
 From government-network readiness (package 12; those of SPEC B.1 items 88–114 a facilitator needs):
 

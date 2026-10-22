@@ -375,8 +375,10 @@ const SPEC_CHANGED = (() => {
 // R-H's partial-run check (round 2, H-2; resolved by Claude under the user's delegation): a line fails D13-13 when it
 // shares a run of RUN_MIN characters or more with a README protected line and the run occurs in no public source. Read in
 // memory and never printed: the protected lines (the fixture's ranges, less the marker lines), SPEC.md at 56679e3,
-// SPEC-MAP.md, the package plans, docs/offline.md, docs/accessibility.md and the README outside the ranges (less the
-// in-place lines). A failure prints the file, the line number and the run's length only.
+// SPEC-MAP.md, the plans of the earlier packages, docs/offline.md (less its in-place line), docs/accessibility.md and the
+// README outside the ranges (less the in-place lines). Package 13's own plan and the in-place lines are package 13 texts,
+// so a run found only there is not counted as public (the final review's K77). A failure prints the file, the line
+// number and the run's length only.
 const RUN_MIN = 40, GRAM = 20;
 const PROT_RUN_LINES = [];
 for (const [a, b] of README_RANGES) for (let n = a; n <= b; n++) {
@@ -389,8 +391,9 @@ for (const t of PROT_RUN_LINES) for (let k = 0; k + GRAM <= t.length; k++) PROT_
 const PUBLIC_TEXT = (() => {
   let spec0 = null;
   try { spec0 = git('show', `${'56679e3'}:SPEC.md`); } catch { return null; }
-  const plans = git('ls-files', '-z', 'docs').split('\0').filter((f) => /^docs\/package-\d+-plan\.md$/.test(f));
-  return [spec0, rd('SPEC-MAP.md'), ...plans.map(rd), rd('docs/offline.md'), rd('docs/accessibility.md'), README_OUTSIDE].join(NL);
+  const plans = git('ls-files', '-z', 'docs').split('\0').filter((f) => /^docs\/package-\d+-plan\.md$/.test(f) && f !== 'docs/package-13-plan.md');
+  const offlineOutside = OL.filter((_, k) => !FX.offline.inPlace.includes(k + 1)).join(NL);
+  return [spec0, rd('SPEC-MAP.md'), ...plans.map(rd), offlineOutside, rd('docs/accessibility.md'), README_OUTSIDE].join(NL);
 })();
 // the length of the longest run of l (RUN_MIN or more) held in a README protected line and in no public source; 0 if none
 const privateRun = (l) => {
