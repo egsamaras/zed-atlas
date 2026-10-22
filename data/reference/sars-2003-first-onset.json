@@ -701,6 +701,20 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator; plan section 0.1 records these items (follow-up commit)."
+  },
+  {
+   "stage": "package-12: build, reviews and acceptance (gates G0-G4, R-V, R-H, R-A, R-P, R-L, the record verifier, the final reviews and the acceptance runs)",
+   "date": "2026-10-22",
+   "configs": [
+    "No held-out score was computed, neither held-out reference file was opened and no SARS-like or mpox-like world was run. Every scratch build and page load held tools/realism-v9.json's zombie rows (held-out ones included) as window.ZREALISM in memory, never printed; the English-identity capture and every axe scan hashed and hid the guide's realism section and package 11's held-out preset surfaces (K4).",
+    "Exposures and slips (each read only, no held-out value): docs/package-11-plan.md lines 1380-1392 and 1497-1505 printed at G0 (they quote two held-out preset surfaces' wording); README line 493's first ~80 characters printed by the record verifier through git's hunk-context heading (inside 64-493; a sentence about the reference files' use, now also in that workflow's journal and two scratch extracts); R-A round 3 ran a plain git diff over src/app.js and four other files, not through the protected filter, whose 4.7 MB output the harness persisted (only a 2 KB preview seen; the file is no longer on disk); a smoke line with a 15-character protected-text match masked and the guideRealism declaration line printed in R-H's closing rounds; builder O's two G2 screenshots without K4's full hiding (nothing held-out in view); V's git archive of HEAD at G1 round 4 (held-out references and SPEC-HISTORY.md unopened, deleted).",
+    "At acceptance (2026-10-22) the spec builder's grep of SPEC.md printed 200 characters around a match on line 1084, which is section 2.14.3's mpox-like preset ihr row (a literature parameter, its value and citation; already printed once by the final review's fixer); logged in A36. Literature input, not a held-out result.",
+    "The protected-range filter (tools/protected.mjs --filter) was made default-deny after R-H found it passed build outputs and mis-attributed paths; npm test now checks the protected ranges first.",
+    "Acceptance: npm test on the package and on a temporary worktree of package 11's accepted head 89d2ead (the standing Test suite exposure; the worktree checked out the held-out reference files with the repository and was removed), two builds, three smoke runs with --no-shots (the guide checks read #g-real inside the page and count only).",
+    "The full read list (no held-out value in it), compiled by the final held-out auditor, is kept at ~/Documents/zed-atlas-work-backup/p12f/reads-package-12.md; A36 records the handling."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator at package 12's acceptance. Package 12 changes the page, the build and the tools only; src/sim.js, src/official.js and package 11's held-out dependency set are unchanged."
   }
  ],
  "origin": "CHN",

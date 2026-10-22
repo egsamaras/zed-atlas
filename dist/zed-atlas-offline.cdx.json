@@ -1,0 +1,379 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "tools/sbom.mjs",
+          "description": "Zed Atlas: writes this SBOM from vendor/manifest.json"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "zed-atlas-offline",
+      "name": "zed-atlas-offline.html",
+      "description": "Zed Atlas, the offline file (package 12): one standalone HTML document with every library and font inline"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/d3@7.9.0",
+      "name": "d3",
+      "version": "7.9.0",
+      "description": "d3.min.js, vendored as vendor/d3/7.9.0/d3.min.js (279706 bytes); inlined in zed-atlas-offline.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539"
+        },
+        {
+          "alg": "SHA-512",
+          "content": "bdce7caafbc176b0d1e1eb5bc4c7654ede06050935aa3bf23914769ebb0fb053f2aecfbfbb9737fb50adeaea4e81d668225edeaba9376b550f0d2340422ff7d8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "purl": "pkg:npm/d3@7.9.0",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3/-/d3-7.9.0.tgz"
+        }
+      ],
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "pkg:npm/d3@7.9.0?bundled=d3-ease",
+          "name": "d3-ease",
+          "description": "the easing functions, including Robert Penner's easing equations; the notice is d3-ease 3.0.1's LICENSE verbatim (the newest 3.x when d3 7.9.0 was published), from its registry-signed tarball; d3's package.json asks for d3-ease 3; the bundle records no module versions",
+          "licenses": [
+            {
+              "license": {
+                "id": "BSD-3-Clause"
+              }
+            }
+          ],
+          "purl": "pkg:npm/d3-ease"
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:npm/d3@7.9.0?bundled=d3-geo%20(GeographicLib)",
+          "name": "d3-geo (GeographicLib)",
+          "description": "d3-geo's geodesic code, from GeographicLib; the notice is d3-geo 3.1.1's LICENSE verbatim (the newest 3.x when d3 7.9.0 was published), from its registry-signed tarball: d3-geo's own ISC licence, then GeographicLib's MIT notice, which this entry is for; d3's package.json asks for d3-geo 3; the bundle records no module versions",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:npm/d3@7.9.0?bundled=internmap",
+          "name": "internmap",
+          "description": "InternMap and InternSet (through d3-array); the notice is internmap 2.0.3's LICENSE verbatim (the newest in d3-array's range 1 - 2 when d3 7.9.0 was published), from its registry-signed tarball; bundled through d3-array; d3's package.json asks for d3-array 3; the bundle records no module versions",
+          "licenses": [
+            {
+              "license": {
+                "id": "ISC"
+              }
+            }
+          ],
+          "purl": "pkg:npm/internmap"
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:npm/d3@7.9.0?bundled=d3-delaunay",
+          "name": "d3-delaunay",
+          "description": "d3-delaunay's Delaunay triangulation and Voronoi diagram (Delaunay, Voronoi, cellPolygon); the notice is d3-delaunay 6.0.4's LICENSE verbatim (the newest 6.x when d3 7.9.0 was published), from its registry-signed tarball; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
+          "licenses": [
+            {
+              "license": {
+                "id": "ISC"
+              }
+            }
+          ],
+          "purl": "pkg:npm/d3-delaunay"
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:npm/d3@7.9.0?bundled=delaunator",
+          "name": "delaunator",
+          "description": "the Delaunay triangulation (through d3-delaunay); the notice is delaunator 5.0.1's LICENSE verbatim, from its registry-signed tarball: 5.0.1 is the newest in d3-delaunay 6.0.4's range 5 when d3 7.9.0 was published, and dist/d3.js's Delaunator class and helpers are 5.0.1's index.js (5.1.0's are not); bundled through d3-delaunay; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
+          "licenses": [
+            {
+              "license": {
+                "id": "ISC"
+              }
+            }
+          ],
+          "purl": "pkg:npm/delaunator"
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:npm/d3@7.9.0?bundled=robust-predicates",
+          "name": "robust-predicates",
+          "description": "the robust geometric predicates (through delaunator); the notice is robust-predicates 3.0.2's LICENSE verbatim, from its registry-signed tarball: 3.0.2 is the newest in delaunator 5.0.1's range ^3.0.2 when d3 7.9.0 was published, and dist/d3.js's orient2d and the helpers it uses are 3.0.2's esm/orient2d.js and esm/util.js (3.0.3's are not); bundled through d3-delaunay > delaunator; d3's package.json asks for d3-delaunay 6; the bundle records no module versions",
+          "licenses": [
+            {
+              "license": {
+                "id": "Unlicense"
+              }
+            }
+          ],
+          "purl": "pkg:npm/robust-predicates"
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:npm/d3@7.9.0?bundled=quickselect",
+          "name": "quickselect",
+          "description": "d3-array's quickselect (behind quantile, median and quickselect), based on mourner/quickselect; copied into d3-array's source; dist/d3.js says \"Based on https://github.com/mourner/quickselect\" and \"ISC license, Copyright 2018 Vladimir Agafonkin.\" The notice is that Copyright statement, verbatim from the bundle, with the ISC text of d3's own LICENSE; d3's package.json asks for d3-array 3; the bundle records no module versions",
+          "licenses": [
+            {
+              "license": {
+                "id": "ISC"
+              }
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:npm/d3@7.9.0?bundled=d3-scale-chromatic%20(ColorBrewer)",
+          "name": "d3-scale-chromatic (ColorBrewer)",
+          "description": "the ColorBrewer colour schemes of d3-scale-chromatic (its categorical, diverging and sequential schemes); the notice is d3-scale-chromatic 3.1.0's LICENSE verbatim (the newest 3.x, published the day of d3 7.9.0; the bundle holds its schemeObservable10), from its registry-signed tarball, then the Apache License 2.0 that it refers to, verbatim (chromium-bidi 0.11.0's registry-signed LICENSE, the Apache Software Foundation's text); d3's package.json asks for d3-scale-chromatic 3; the bundle records no module versions",
+          "licenses": [
+            {
+              "license": {
+                "id": "Apache-2.0"
+              }
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:npm/d3@7.9.0?bundled=d3-array%20(CPython%20fsum)",
+          "name": "d3-array (CPython fsum)",
+          "description": "d3-array's Adder (exact floating-point summation, behind fsum and fcumsum and d3-geo's area, bounds, centroid, length and polygon containment, which geoContains uses), a port of CPython's math.fsum; ported into d3-array's source; dist/d3.js names its source above class Adder, CPython's Modules/mathmodule.c at commit a74eea238f5baba15797e2e8b570d153bc8690a7 (math.fsum). The notice is PSF's notice of copyright and the PSF License Agreement, verbatim as Python 3.9.6's LICENSE holds it (whether a port of this size is a derivative version is a legal judgement; the notice is kept as the conservative reading); d3's package.json asks for d3-array 3; the bundle records no module versions",
+          "licenses": [
+            {
+              "license": {
+                "id": "PSF-2.0"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/topojson-client@3.1.0",
+      "name": "topojson-client",
+      "version": "3.1.0",
+      "description": "topojson-client.min.js, vendored as vendor/topojson-client/3.1.0/topojson-client.min.js (7169 bytes); inlined in zed-atlas-offline.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "25cd02ae486cc5063e0215a4e4cfb15de83700c87ac48bac4d57dc6aaf3ebb89"
+        },
+        {
+          "alg": "SHA-512",
+          "content": "17a2d16f2c3565d104d8b7f0f095cf7aab0f925e2097765d8f17d0f9303d0b026e65307e3790c035bd2a42d10d922f97dc83005499d1b1cdcd4e0047df3728ac"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "purl": "pkg:npm/topojson-client@3.1.0",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/topojson-client/-/topojson-client-3.1.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "pkg:npm/%40fontsource-variable/archivo@5.3.0",
+      "name": "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2",
+      "version": "5.3.0",
+      "description": "archivo-latin-wdth-normal.woff2, vendored as vendor/fonts/archivo/5.3.0/archivo-latin-wdth-normal.woff2 (90104 bytes); inlined in zed-atlas-offline.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e"
+        },
+        {
+          "alg": "SHA-512",
+          "content": "c9eb0c4ce606b0d998078babb5890847a65fa48c443a92147e0101a4b3c136c091a1c3b99abfe29d028f47f8db4befdc0ea926857ccfd46cf4e6d587ff071127"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40fontsource-variable/archivo@5.3.0",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource-variable/archivo/-/archivo-5.3.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-400-normal.woff2",
+      "name": "@fontsource/newsreader/files/newsreader-latin-400-normal.woff2",
+      "version": "5.2.8",
+      "description": "newsreader-latin-400-normal.woff2, vendored as vendor/fonts/newsreader/5.2.8/newsreader-latin-400-normal.woff2 (22480 bytes); inlined in zed-atlas-offline.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e66067814f1c672d33a457e4f4d102c818b481420e2234cf685ebdbf2f443904"
+        },
+        {
+          "alg": "SHA-512",
+          "content": "8996d14d1d53ec1285041e08dde5f8dd7e9758d5901e7dda8176d6042396b4dcd66e5026b767462d4c5c56f031a0831347f79961d99bcd5579b8345b3cd9ee0b"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-400-normal.woff2",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource/newsreader/-/newsreader-5.2.8.tgz"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-600-normal.woff2",
+      "name": "@fontsource/newsreader/files/newsreader-latin-600-normal.woff2",
+      "version": "5.2.8",
+      "description": "newsreader-latin-600-normal.woff2, vendored as vendor/fonts/newsreader/5.2.8/newsreader-latin-600-normal.woff2 (23876 bytes); inlined in zed-atlas-offline.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "05c91a26d19a61eafe7ce8e0b77eff3fd279ce994dc89f432f4cd06784935e84"
+        },
+        {
+          "alg": "SHA-512",
+          "content": "490ff3d05e9afbefc1daf9f6dd785e5760c223cbeee215800a15849896c7e8b87e1cddfe9d2831afaa8942739bf73f0907da6748694648fbb3982070e6d9e301"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-600-normal.woff2",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource/newsreader/-/newsreader-5.2.8.tgz"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-700-normal.woff2",
+      "name": "@fontsource/newsreader/files/newsreader-latin-700-normal.woff2",
+      "version": "5.2.8",
+      "description": "newsreader-latin-700-normal.woff2, vendored as vendor/fonts/newsreader/5.2.8/newsreader-latin-700-normal.woff2 (23796 bytes); inlined in zed-atlas-offline.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8b5c3b65cbda1d79ed371d23df3ef1fe194e590558965cf9942042441480ec61"
+        },
+        {
+          "alg": "SHA-512",
+          "content": "fa461ea96b769efbead85ea64c9209239e4bfd21f62bdc276f0957a251bdcb2c2286fb552fa3eb3def25dda7653132e177b9108835d063509a0b8b95ebb1b9f8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-700-normal.woff2",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource/newsreader/-/newsreader-5.2.8.tgz"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-400-italic.woff2",
+      "name": "@fontsource/newsreader/files/newsreader-latin-400-italic.woff2",
+      "version": "5.2.8",
+      "description": "newsreader-latin-400-italic.woff2, vendored as vendor/fonts/newsreader/5.2.8/newsreader-latin-400-italic.woff2 (24340 bytes); inlined in zed-atlas-offline.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fa9b900403949d9a723106752a5c8ad2797012a0c9057427b1da2db72d552148"
+        },
+        {
+          "alg": "SHA-512",
+          "content": "afb724005d16053aa26cb84fda57cb9afb95ebe81647182d871ba94648afd7b3dfbad9ef383a757a2754643930e54e6aa61c7cd1003a0ccbd7f50e835460bf71"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-400-italic.woff2",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource/newsreader/-/newsreader-5.2.8.tgz"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "zed-atlas-offline",
+      "dependsOn": [
+        "pkg:npm/d3@7.9.0",
+        "pkg:npm/topojson-client@3.1.0",
+        "pkg:npm/%40fontsource-variable/archivo@5.3.0",
+        "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-400-normal.woff2",
+        "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-600-normal.woff2",
+        "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-700-normal.woff2",
+        "pkg:npm/%40fontsource/newsreader@5.2.8#files/newsreader-latin-400-italic.woff2"
+      ]
+    }
+  ]
+}
