@@ -65,7 +65,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // baseline on another (parseLogLine; review round 2).
 import { writeFile, readdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { NET_ALLOW, isOfflineDoc, netVerdict } from '../build.mjs';
+import { NET_ALLOW, isOfflineDoc, netVerdict, NOTICES } from '../build.mjs';
 import { parseNetLine, parseLogLine, k4Check, k4Guard, k4Unhide, k4Screenshot, k4Note, k4Selectors, k4Release, diffEntries, remapBaseline, allowed as identityAllowed } from './en-identity.mjs';
 // Package 12, step 4 (builder A): axe.min.js's sha256 against the manifest (U12-4), and U12-7's slider pixels (a PNG's IDAT).
 import { createHash } from 'node:crypto';
@@ -96,13 +96,16 @@ function parseArgs(argv) {
       o.compare = true;
       if (argv[k + 1] != null && !argv[k + 1].startsWith('--')) o.compareWith = argv[++k];
     } else if (a === '--fog-only') o.fogOnly = true; else if (a === '--exercise-only') o.exOnly = true; else if (a === '--pathogen-only') o.pgOnly = true; else if (a === '--p12-only') o.p12Only = true;
+    // (final review: with --p12-only, only the package-12 groups whose name matches, for working on one check)
+    else if (a === '--p12-pick') { o.p12Pick = new RegExp(argv[++k] || '.'); }
     else if (a === '-h' || a === '--help') {
-      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful] [--fog-only] [--exercise-only] [--pathogen-only] [--p12-only]\n' +
+      console.log('usage: node tools/smoke.mjs [--shots DIR] [--no-shots] [--url URL] [--chrome PATH] [--headful] [--fog-only] [--exercise-only] [--pathogen-only] [--p12-only [--p12-pick REGEX]]\n' +
         '       node tools/smoke.mjs --futures N [--compare [PAGE]] [--url URL] [--chrome PATH] [--headful]');
       process.exit(0);
     } else { console.error('unknown argument: ' + a); process.exit(2); }
   }
   if (o.compare && !o.futures) { console.error('--compare is part of the paired futures mode: give --futures N too'); process.exit(2); }
+  if (o.p12Pick && !o.p12Only) { console.error('--p12-pick works with --p12-only'); process.exit(2); }
   return o;
 }
 
@@ -118,6 +121,7 @@ function check(name, ok, detail) {
 async function attempt(name, fn) {
   try { await fn(); } catch (e) { check(name, false, 'threw: ' + (e && e.message ? e.message.split('\n')[0] : e)); }
 }
+const attemptAll = attempt;
 
 // ---------------------------------------------------------------- package 12: request interception on every page (U12-2)
 // Every page of every run (each one a browser or a browser context opens) intercepts its requests (the one-page graft,
@@ -8243,6 +8247,10 @@ async function p12OfflineBoot(ctx) {
 // U12-3 (static parts): JavaScript off shows the <noscript> notice and not #z-damaged; #z-damaged shows, with no script
 // of the page needed, for a truncated copy and for copies with one altered script byte (in ZBOOT, which the CSP then
 // blocks, so the CSS rule shows it; in the app, which the CSP blocks, so ZBOOT flags it at load), and not for the file.
+// (Final review, MUST and SHOULD: a copy with one altered byte in each of the 10 scripts, so a blocked observer, strings,
+// exercise module or scores script is caught too (ZBOOT checks each later script's global at load), and copies cut in the
+// head before the notices and inside the notice, where ZBOOT writes the notice itself: each shows the notice's whole text.
+// The scores script's byte is its first letter; nothing of any script is read or printed.)
 async function p12OfflineNotices(ctx) {
   const f = p12Files();
   if (!f) { check('[p12-offline] U12-3: the offline file\'s notices (needs a file: --url)', false, opt.url); return; }
@@ -8262,7 +8270,17 @@ async function p12OfflineNotices(ctx) {
   const zbAt = zb.index + '<script>'.length + zb[1].indexOf('documentElement') + 3;
   let appAt = app.index + '<script>'.length + Math.floor(app[1].length / 2);
   while (!/[A-Za-z]/.test(html[appAt])) appAt++;
-  const copies = { real: html, truncated: html.slice(0, app.index + '<script>'.length + Math.floor(app[1].length / 2)), 'altered-zboot': flipAt(zbAt), 'altered-app': flipAt(appAt) };
+  const head = '<div id="z-damaged" class="z-notice" role="alert">';
+  const copies = { real: html, truncated: html.slice(0, app.index + '<script>'.length + Math.floor(app[1].length / 2)), 'altered-zboot': flipAt(zbAt), 'altered-app': flipAt(appAt),
+    'cut-at-100000': html.slice(0, 100000), 'cut-before-the-notices': html.slice(0, html.indexOf('<div id="z-legacy"')), 'cut-inside-the-notice': html.slice(0, html.indexOf(head) + head.length + 40) };
+  // each later script, its first letter changed (1 d3, 2 topojson, 3 ZDATA, 4 the scores, 5 SIM, 6 OFFICIAL, 7 TERMS, 8 EXERCISE)
+  const NAMES = ['zboot', 'd3', 'topojson', 'zdata', 'scores', 'sim', 'official', 'terms', 'exercise', 'app'];
+  if (scripts.length !== NAMES.length) throw new Error(`the offline file has ${scripts.length} inline scripts, not ${NAMES.length}`);
+  for (let k = 1; k < NAMES.length - 1; k++) {
+    let at = scripts[k].index + '<script>'.length;
+    while (!/[A-Za-z]/.test(html[at])) at++;
+    copies['altered-' + NAMES[k]] = flipAt(at);
+  }
   const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-p12-dmg-'));
   const got = {};
   try {
@@ -8271,18 +8289,19 @@ async function p12OfflineNotices(ctx) {
       await writeFile(file, text);
       const p = await p12Open(ctx, `p12-damaged-${k}`, pathToFileURL(file).href, { boot: false });
       await sleep(400);
-      const s = await p.evaluate(() => ({ shown: getComputedStyle(document.getElementById('z-damaged')).display !== 'none' && document.getElementById('z-damaged').getClientRects().length > 0,
-        cls: document.documentElement.className, app: !!window.ZedDebug }));
+      const s = await p.evaluate((want) => { const z = document.getElementById('z-damaged'); return { shown: !!z && getComputedStyle(z).display !== 'none' && z.getClientRects().length > 0,
+        whole: !!z && z.textContent === want, cls: document.documentElement.className, app: !!window.ZedDebug }; }, NOTICES.damaged);
       got[k] = { ...s, csp: (await p12Csp(p)).length, http: p._log.http.length };
       await p.close();
     }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-  const ok = !got.real.shown && got.real.app && got.real.csp === 0 && got.truncated.shown && !got.truncated.app && got['altered-zboot'].shown && got['altered-zboot'].csp > 0 &&
-    !/zboot/.test(got['altered-zboot'].cls) && got['altered-app'].shown && !got['altered-app'].app && got['altered-app'].csp > 0 && Object.values(got).every((g) => g.http === 0);
-  check('[p12-offline] U12-3: #z-damaged shows for a truncated copy and for a copy with one altered script byte (in ZBOOT: no script of it runs, the CSS rule shows it; in the app: the CSP blocks it, ZBOOT flags it at load), and not for the real file; none of them makes a request',
-    ok, Object.entries(got).map(([k, g]) => `${k}: ${g.shown ? 'shown' : 'hidden'} (class "${g.cls}", app ${g.app ? 'ran' : 'did not run'}, ${g.csp} CSP violation${g.csp === 1 ? '' : 's'}, ${g.http} requests)`).join('; '));
+  const bad = Object.keys(copies).filter((k) => k !== 'real' && (!got[k].shown || !got[k].whole || (/^altered-/.test(k) && got[k].csp === 0)));
+  const ok = !got.real.shown && got.real.app && got.real.csp === 0 && !bad.length && !got.truncated.app && !/zboot/.test(got['altered-zboot'].cls) && !got['altered-app'].app &&
+    Object.values(got).every((g) => g.http === 0);
+  check('[p12-offline] U12-3: #z-damaged shows, its whole text, for truncated copies (cut in the app, in the head before the notices, inside the notice: ZBOOT writes it) and for a copy with one altered byte in each of the offline file\'s 10 scripts (in ZBOOT: no script of it runs, the CSS rule shows it; in any later script: the CSP blocks it, ZBOOT finds its global or the end marker missing at load and flags it), and not for the real file; none of them makes a request',
+    ok, (bad.length ? 'NOT SHOWN WHOLE: ' + bad.join(', ') + '; ' : '') + Object.entries(got).map(([k, g]) => `${k}: ${g.shown ? 'shown' : 'hidden'}${g.shown && !g.whole ? ' (text cut)' : ''} (class "${g.cls}", app ${g.app ? 'ran' : 'did not run'}, ${g.csp} CSP violation${g.csp === 1 ? '' : 's'}, ${g.http} requests)`).join('; '));
 }
 
 // U12-1: the three English-identity runs against G0's baseline (test/fixtures/en-identity.json), each by
@@ -9603,6 +9622,59 @@ async function p12FocusBack(ctx) {
     eb.length === 0, eb.slice(0, 4).join('; ') || en.join('; '));
 }
 
+// U12-5 (final review, MUST; WCAG 2.4.11): the setup drawer and the help are non-modal layers fixed over the page. With
+// either open, Tab past its last control (on through the page, and round through the document's end) and Shift+Tab past its
+// first never stop on a control hidden under it: keyboard focus that leaves the layer closes it, and focus stays where it
+// went. Real Tab and Shift+Tab presses, both outputs, 1,440 × 900 and 390 × 844; P12_OBSCURED at every stop.
+async function p12LayerFocus(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-keys] U12-5: focus leaving the setup drawer and the help (needs a file: --url)', false, opt.url); return; }
+  const bad = [], notes = [];
+  const LAYERS = { setup: { open: '#btn-setup', first: '#setup-close', last: '#btn-start' }, help: { open: '#btn-help', first: null, last: '#help-guide' } };   // (the help backwards: from where opening it put focus, the popover itself)
+  for (const [out, file] of [['fragment', f.preview], ['offline', f.offline]]) {
+    for (const [vl, view] of [['1440', { width: 1440, height: 900, deviceScaleFactor: 1 }], ['390', VIEW.phone]]) {
+      const p = await p12Open(ctx, `p12-layerfocus-${out}-${vl}`, pathToFileURL(file).href, { view });
+      try {
+        await p.evaluate(() => window.ZedDebug.pause());
+        for (const [name, L] of Object.entries(LAYERS)) {
+          for (const dir of ['forward', 'backward']) {
+            const tag = `${out} ${vl} ${name} ${dir}`;
+            await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); window.scrollTo(0, 0); });
+            if (await p.evaluate((id) => document.getElementById(id).hidden, name)) await p12Press(p, L.open);
+            await p12Want(p, (id) => !document.getElementById(id).hidden, name, `${tag}: the layer did not open`);
+            await sleep(300);
+            const from = dir === 'forward' ? L.last : L.first;
+            if (from) await p.evaluate((q) => document.querySelector(q).focus(), from);
+            await sleep(100);
+            let n = 0, left = false;
+            const hid = [];
+            for (let k = 0; k < (dir === 'forward' ? 30 : 12); k++) {
+              if (dir === 'forward') await p.keyboard.press('Tab'); else await p12ShiftTab(p);
+              await sleep(60);
+              const o = await p.evaluate(P12_OBSCURED);
+              const st = await p.evaluate((id) => ({ inside: !!(document.activeElement && document.activeElement.closest('#' + id)), open: !document.getElementById(id).hidden }), name);
+              if (!st.inside) left = true;
+              if (o.none || o.zero) continue;
+              n++;
+              if (!o.ok) hid.push(`${o.tag} ${o.out ? 'out of view' : 'under ' + o.covered}${st.open ? ' (the ' + name + ' open)' : ''}`);
+            }
+            const still = await p.evaluate((id) => !document.getElementById(id).hidden, name);
+            if (hid.length || !left || still) bad.push(`${tag}: ${hid.length} of ${n} stops hidden${hid.length ? ' (' + hid.slice(0, 3).join(', ') + ')' : ''}${!left ? '; focus never left it' : ''}${still ? '; still open after focus left' : ''}`);
+            notes.push(`${tag} ${n} stops`);
+            await p.evaluate((id) => { if (!document.getElementById(id).hidden) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }, name);
+            await sleep(150);
+          }
+        }
+      } catch (e) { bad.push(`${out} ${vl} threw: ` + String(e && e.message ? e.message : e).split('\n')[0]); } finally {
+        if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push(`${out} ${vl}: errors` + errNote(p));
+        await p.close();
+      }
+    }
+  }
+  check('[p12-keys] U12-5: with the setup drawer or the help open, Tab past its last control and Shift+Tab past its first never stop on a control hidden under it: keyboard focus that leaves the layer closes it (both outputs, 1,440 × 900 and 390 × 844; final review, WCAG 2.4.11)',
+    bad.length === 0, bad.slice(0, 4).join('; ') || notes.join(', '));
+}
+
 // U12-6: the Table as the map's equivalent, from the accessibility tree alone (CDP), against the page's own state.
 async function p12AxTable(page) {
   const h = await page.$('#country-table');
@@ -9653,9 +9725,11 @@ async function p12TableChecks(ctx) {
       // (Chrome's tree carries the rendered text: the heads and the status chips are upper case on screen, so names compare
       // without case)
       const hi = (t, h) => t.head.findIndex((x) => x.toLowerCase() === h.toLowerCase()), same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
-      const si = hi(t1, 'Status'), m0 = new Map(t0.rows.map((r) => [r[0] && r[0].name, r[si] && r[si].name]));
+      // (final review: a Status cell names the map's stage after the status, "Outbreak Spreading"; the task reads the status)
+      const status = (x) => String(x || '').replace(/\s+(Trace|Spreading|Epidemic|Overrun|Widespread)$/i, '');
+      const si = hi(t1, 'Status'), m0 = new Map(t0.rows.map((r) => [r[0] && r[0].name, r[si] && status(r[si].name)]));
       if (si < 0) throw new Error('no Status column in the tree: ' + t1.head.join(' | '));
-      const got = t1.rows.filter((r) => r[si] && same(r[si].name, want) && !same(m0.get(r[0].name), want)).map((r) => r[0].name).sort();
+      const got = t1.rows.filter((r) => r[si] && same(status(r[si].name), want) && !same(m0.get(r[0].name), want)).map((r) => r[0].name).sort();
       if (JSON.stringify(got) !== JSON.stringify(task.names)) bad.push(`(a) day ${task.d}: the tree says ${got.join(', ') || 'none'}, the page ${task.names.join(', ')}`);
       notes.push(`(a) "${want}" in the 7 days to day ${task.d}: ${got.length} countries, as the page`);
       // structure: every body row has one row header naming its country, then status, the figures and Measures
@@ -10667,12 +10741,401 @@ async function p12IdentityAllow() {
     !bad, bad || note);
 }
 
+// The final review's checks (each fails on the tree the review read, 37ea7c0, and passes after its fix): the Table's order
+// after a mouse click (E5), the stage beside each status (U12-6), the scenario code's line (E10), a search that finds a
+// country (E10), the skip link and the address (U12-5), the sort arrow under forced colours (U12-7), a long country name
+// in the dispatch feed and a zombie exercise's leaderboard under the text-spacing overrides (U12-8), and (G3 review round 3)
+// the standfirst beside the widest day stamp (E23), pathogen mode's row headers and the phone Measures head (E5), and the
+// offline help's verify commands under the overrides (K20). Pathogen mode runs the COVID-19-like preset only (K4).
+const p12Num = `(t) => { const m = /^([\\d.]+)\\s*([KMB]?)$/.exec(String(t).trim()); return m ? +m[1] * ({ K: 1e3, M: 1e6, B: 1e9 }[m[2]] || 1) : 0; }`;
+async function p12FinalReview(ctx) {
+  const f = p12Files();
+  if (!f) { check('[p12-final] the final review\'s checks (needs a file: --url)', false, opt.url); return; }
+  const url = pathToFileURL(f.preview).href, err = (e) => String(e && e.message ? e.message : e).split('\n')[0];
+  // (1) E5: the Table's order after a mouse click on a sort head and on a row while the run plays; a keyboard's focus on a
+  // row still holds it
+  {
+    const bad = [], notes = [];
+    const p = await p12Open(ctx, 'p12-final-tablehold', url, { view: { width: 1440, height: 900, deviceScaleFactor: 1 } });
+    try {
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p.evaluate(() => window.ZedDebug.runTo(30));
+      await p12Press(p, '#btn-table');
+      await p12Want(p, () => !document.getElementById('table-wrap').hidden && document.querySelectorAll('#country-table tbody tr').length > 100, null, 'the Table did not open');
+      await p.evaluate(() => document.querySelector('#speed [data-speed="3"]').click());
+      const read = () => p.evaluate((num) => {
+        const v = eval(num), th = document.querySelector('#country-table thead th[aria-sort]'), a = document.activeElement;
+        const trs = [...document.querySelectorAll('#country-table tbody tr')].slice(0, 12), rows = trs.map((tr) => v(tr.cells[3].textContent));
+        return { sort: th ? th.querySelector('button').dataset.col + ' ' + th.getAttribute('aria-sort') : '', sorted: rows.every((x, k) => k === 0 || rows[k - 1] >= x),
+          keys: [...document.querySelectorAll('#country-table tbody tr')].map((tr) => tr.dataset.key).join(','), day: window.ZedDebug.sim.day,
+          focus: a ? (a.closest('#country-table thead') ? 'head' : a.closest('#country-table tbody') ? 'row' : a.id || a.tagName) : '', rows: rows.slice(0, 5).join('|') };
+      }, p12Num);
+      const playFor = async (ms) => { await p.evaluate(() => window.ZedDebug.play()); await sleep(ms); await p.evaluate(() => window.ZedDebug.pause()); await sleep(400); };
+      const box = await (await p.$('#country-table thead button[data-col="zombies"]')).boundingBox();
+      await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await sleep(200);
+      const d0 = (await read()).day;
+      await playFor(2500);
+      const a = await read();
+      const brief = (x) => JSON.stringify({ sort: x.sort, focus: x.focus, day: x.day, sorted: x.sorted, first: x.rows });
+      if (a.sort !== 'zombies descending' || a.focus !== 'head' || !a.sorted || a.day <= d0) bad.push(`after a click on the Zombies head: ${brief(a)}`);
+      notes.push(`head click: ${a.sort}, focus on the ${a.focus}, days ${d0}-${a.day}, sorted ${a.sorted}`);
+      const rb = await (await p.$('#country-table tbody tr:nth-child(6) th button')).boundingBox();
+      await p.mouse.click(rb.x + 10, rb.y + rb.height / 2);
+      await sleep(300);
+      const d1 = (await read()).day;
+      await playFor(2500);
+      const b = await read();
+      if (b.focus !== 'row' || !b.sorted || b.day <= d1) bad.push(`after a click on a row: ${brief(b)}`);
+      notes.push(`row click: focus on a ${b.focus}, days ${d1}-${b.day}, sorted ${b.sorted}`);
+      // a keyboard's focus on a row: the order holds while the values move (E5)
+      await p.keyboard.press('Tab');
+      await sleep(200);
+      const c0 = await read();
+      await playFor(2500);
+      const c1 = await read();
+      if (c0.focus !== 'row' || c1.focus !== 'row' || c0.keys !== c1.keys || c1.day <= c0.day) bad.push(`keyboard focus on a row: before ${JSON.stringify({ focus: c0.focus, day: c0.day })}, after ${JSON.stringify({ focus: c1.focus, day: c1.day, same: c0.keys === c1.keys })}`);
+      notes.push(`Tab to a row: the order held over days ${c0.day}-${c1.day}`);
+    } catch (e) { bad.push('threw: ' + err(e)); } finally {
+      if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push('errors' + errNote(p));
+      await p.close();
+    }
+    check('[p12-table] E5 (final review, WCAG 1.3.1): after a mouse click on a column head or on a row while the run plays, the Table keeps sorting, so the sorted column is never shown out of order under its aria-sort; a keyboard\'s focus on a row still holds the order',
+      bad.length === 0, bad.slice(0, 3).join('; ') || notes.join('; '));
+  }
+  // (2) U12-6: the stage of each country on the map, from the accessibility tree alone: its Status cell names it in the
+  // legend's words, against the map's own class (zombie demo, fog off and on; COVID-19-like, fog off and on)
+  {
+    const bad = [], notes = [], seen = new Set();
+    for (const [tag, P] of [['zombie', false], ['covid', true]]) {
+      const p = await p12Open(ctx, `p12-final-stage-${tag}`, url, { view: VIEW.desktop });
+      try {
+        await p.evaluate(() => window.ZedDebug.pause());
+        if (P) await p11Load(p, await p11Code(p, 'covid', '156', 1));
+        await p.evaluate((d) => window.ZedDebug.runTo(d), P ? 150 : 60);
+        await p12Press(p, '#btn-table');
+        await p12Want(p, () => !document.getElementById('table-wrap').hidden && document.querySelectorAll('#country-table tbody tr').length > 100, null, 'the Table did not open');
+        for (const fog of [false, true]) {
+          await p.evaluate((x) => { window.ZedDebug.setFog(x); window.ZedDebug.view(window.ZedDebug.sim.day); }, fog);
+          await sleep(500);
+          // the page's state: the legend's word for each stage class, and each country's class on the map, by name
+          const st = await p.evaluate(() => {
+            const words = {};
+            // (the first key of each stage class: the collapse hatch's key reuses st-4's swatch)
+            for (const it of document.querySelectorAll('#legend .legend-item')) { const r = it.querySelector('rect[class^="st-"]'), c = r && r.getAttribute('class'); if (/^st-[1-4]$/.test(c) && !(c in words)) words[c] = it.textContent.trim(); }
+            const byName = {};
+            for (const tr of document.querySelectorAll('#country-table tbody tr[data-key]')) {
+              // (a country's path, or a small country's dot)
+              const path = document.querySelector(`#map .country[data-key="${tr.dataset.key}"]`), c = path ? (path.getAttribute('class').match(/\bst-[1-4]\b/) || [''])[0] : '';
+              byName[tr.cells[0].textContent.trim()] = c ? words[c] || '?' + c : '';
+            }
+            return { words, byName };
+          });
+          const ax = await p12AxTable(p);
+          const W = Object.values(st.words);
+          let n = 0, staged = 0;
+          const wrong = [];
+          for (const r of ax.rows) {
+            const name = (r.find((c) => c.role === 'rowheader') || {}).name, cell = r[1] ? r[1].name : '';
+            if (!name || !(name in st.byName)) continue;
+            n++;
+            const said = W.filter((w) => new RegExp(`(^|\\s)${w}$`).test(cell));
+            const want = st.byName[name];
+            if (want) staged++;
+            if ((want && (said.length !== 1 || said[0] !== want)) || (!want && said.length)) wrong.push(`${name}: map "${want}", Table "${cell}"`);
+          }
+          const label = `${tag}${fog ? ' fog' : ''}`;
+          for (const w of Object.values(st.byName)) if (w) seen.add(w);
+          if (n < 150 || staged < 1 || Object.keys(st.words).length !== 4 || wrong.length) bad.push(`${label}: ${wrong.length} of ${n} rows wrong (${staged} staged)${wrong.length ? ': ' + wrong.slice(0, 3).join('; ') : ''}; legend ${JSON.stringify(st.words)}`);
+          notes.push(`${label}: ${n} rows, ${staged} with a stage, each as on the map`);
+        }
+      } catch (e) { bad.push(`${tag} threw: ` + err(e)); } finally {
+        if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push(`${tag}: errors` + errNote(p));
+        await p.close();
+      }
+    }
+    if (seen.size < 4) bad.push(`only ${seen.size} stages seen in the four states (${[...seen].join(', ')})`);
+    check('[p12-table] U12-6 (final review, WCAG 1.1.1, 1.4.1): the Table names each country\'s stage on the map in the legend\'s words beside its status, read from the accessibility tree and checked against the map\'s own colour class (zombie and COVID-19-like, fog off and on)',
+      bad.length === 0, bad.slice(0, 3).join('; ') || notes.join('; ') + `; stages seen: ${[...seen].join(', ')}`);
+  }
+  // (3) E10: the scenario code's line: a second Load is said again; its message goes when the code changes or the drawer is
+  // opened again
+  {
+    const bad = [], notes = [];
+    const p = await p12Open(ctx, 'p12-final-code', url, { view: VIEW.desktop });
+    try {
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p12Clip(p, 'keep');
+      await p12Press(p, '#btn-setup');
+      await p12Want(p, () => !document.getElementById('setup').hidden, null, 'the setup did not open');
+      await p.evaluate(() => { const s = document.getElementById('code-status'); window.__cw = []; new MutationObserver(() => window.__cw.push(s.textContent)).observe(s, { childList: true, characterData: true, subtree: true }); });
+      const line = () => p.evaluate(() => { const s = document.getElementById('code-status'); return { text: s.textContent, field: document.getElementById('code-input').value, writes: window.__cw.filter(Boolean).length }; });
+      const load = async (code) => { await p.evaluate((c) => { const i = document.getElementById('code-input'); i.value = c; i.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('btn-start').focus(); document.getElementById('code-load').click(); }, code); await sleep(300); };
+      const CODE = 'Z2-GBR-6-I02130A2045102';
+      await load(CODE);
+      const l1 = await line();
+      await p.evaluate(() => document.getElementById('code-load').click());
+      await sleep(300);
+      const l2 = await line();
+      if (!/^Scenario loaded: /.test(l1.text) || l2.text !== l1.text || l2.writes !== l1.writes + 1) bad.push(`a second Load: first ${JSON.stringify(l1)}, second ${JSON.stringify(l2)}`);
+      notes.push(`a second Load said again (${l1.writes} then ${l2.writes} writes)`);
+      const steps = [
+        ['New seed', async () => { await p12Press(p, '#seed-reroll'); }],
+        ['Copy, then New seed', async () => { await p12Press(p, '#code-copy'); await sleep(300); const c = await line(); if (c.text !== 'Copied.') bad.push(`Copy said "${c.text}"`); await p12Press(p, '#seed-reroll'); }],
+        ['another strain', async () => { await p.evaluate(() => { const r = [...document.querySelectorAll('#preset-options input[name="preset"]:not(:checked):not(:disabled)')][0]; r.click(); }); }],
+        ['Start, then the drawer opened again', async () => { await p12Press(p, '#btn-start'); await p.evaluate(() => window.ZedDebug.pause()); await p12Press(p, '#btn-setup'); await p12Want(p, () => !document.getElementById('setup').hidden, null, 'the setup did not open again'); }],
+      ];
+      for (const [what, act] of steps) {
+        await load(CODE);
+        const before = await line();
+        await act();
+        await sleep(300);
+        const after = await line();
+        if (!before.text || after.text) bad.push(`${what}: before "${before.text}", after "${after.text}" (field ${after.field})`);
+        notes.push(`${what}: "${after.text}"`);
+      }
+    } catch (e) { bad.push('threw: ' + err(e)); } finally {
+      if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push('errors' + errNote(p));
+      await p.close();
+    }
+    check('[p12-status] E10 (final review, WCAG 4.1.3, 3.3.2): the scenario code\'s line says a second Load of the same code again, and its message ("Scenario loaded", "Copied.") goes when the code changes (New seed, another strain) or the drawer is opened again, so it never names a scenario the form no longer holds',
+      bad.length === 0, bad.slice(0, 3).join('; ') || notes.join('; '));
+  }
+  // (4) E10: a search that finds a country says which one it opened; (5) U12-5: the skip link keeps the address's code
+  {
+    const bad = [], notes = [];
+    const p = await p12Open(ctx, 'p12-final-search', url, { view: VIEW.desktop });
+    try {
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p.evaluate(() => { const i = document.getElementById('country-search'); i.scrollIntoView({ block: 'center' }); i.focus(); });
+      await p.keyboard.type('Fran', { delay: 30 });
+      await p.keyboard.press('Enter');
+      await sleep(500);
+      const s1 = await p.evaluate(() => ({ line: document.getElementById('search-status').textContent, panel: document.getElementById('cp-name').textContent, focus: document.activeElement.id }));
+      if (s1.line !== 'Showing France.' || s1.panel !== 'France') bad.push(`search "Fran": ${JSON.stringify(s1)}`);
+      notes.push(`"Fran" + Enter: "${s1.line}", the panel ${s1.panel}`);
+    } catch (e) { bad.push('search threw: ' + err(e)); } finally {
+      if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push('errors' + errNote(p));
+      await p.close();
+    }
+    check('[p12-status] E10 (final review): a search that finds a country says which one it opened in its status line ("Fran" and Enter: "Showing France."), as a miss says "No country matches."',
+      bad.length === 0, bad.slice(0, 2).join('; ') || notes.join('; '));
+    const kb = [], kn = [];
+    for (const [out, file] of [['fragment', f.preview], ['offline', f.offline]]) {
+      const CODE = 'Z2-GBR-6-I02130A2045102';
+      const p = await p12Open(ctx, `p12-final-skip-${out}`, pathToFileURL(file).href + '#' + CODE, { view: VIEW.desktop });
+      try {
+        await p12Want(p, () => !document.body.classList.contains('is-demo'), null, 'the code did not load');
+        await p.evaluate(() => { window.ZedDebug.pause(); if (document.activeElement) document.activeElement.blur(); window.scrollTo(0, 0); });
+        await p.keyboard.press('Tab');
+        await sleep(150);
+        const on = await p.evaluate(() => document.activeElement && document.activeElement.classList.contains('skip-link'));
+        await p.keyboard.press('Enter');
+        await sleep(400);
+        const a = await p.evaluate(() => ({ hash: decodeURIComponent(location.hash), focus: document.activeElement ? document.activeElement.id || document.activeElement.tagName : '' }));
+        await p.keyboard.press('Tab');
+        await sleep(150);
+        const next = await p.evaluate(() => !!(document.activeElement && document.activeElement.closest('#main')));
+        await p.reload({ waitUntil: 'load' });
+        await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+        await sleep(300);
+        const demo = await p.evaluate(() => document.body.classList.contains('is-demo'));
+        if (!on || a.hash !== '#' + CODE || a.focus !== 'main' || !next || demo) kb.push(`${out}: ${JSON.stringify({ on, ...a, next, demo })}`);
+        kn.push(`${out}: hash kept, focus on #main, then into it; after a reload the run, not the demo`);
+      } catch (e) { kb.push(`${out} threw: ` + err(e)); } finally {
+        if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) kb.push(`${out}: errors` + errNote(p));
+        await p.close();
+      }
+    }
+    check('[p12-keys] U12-5 (final review): the skip link moves focus to the simulation (#main, then Tab goes into it) without writing over the address\'s scenario code, so a reload opens the same run, both outputs',
+      kb.length === 0, kb.slice(0, 2).join('; ') || kn.join('; '));
+  }
+  // (6) U12-7: the sort arrow keeps its shape under forced colours
+  {
+    const bad = [], notes = [];
+    const p = await p12Open(ctx, 'p12-final-arrow', url, { view: VIEW.desktop });
+    try {
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p12Press(p, '#btn-table');
+      await p12Want(p, () => !document.getElementById('table-wrap').hidden, null, 'the Table did not open');
+      const cdp = await p.createCDPSession();
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
+      await sleep(300);
+      const arrow = () => p.evaluate(() => {
+        const th = document.querySelector('#country-table thead th[aria-sort]'), cs = getComputedStyle(th.querySelector('button'), '::after');
+        const clear = (c) => /rgba\(0, 0, 0, 0\)|transparent/.test(c);
+        return { sort: th.getAttribute('aria-sort'), sides: clear(cs.borderLeftColor) && clear(cs.borderRightColor), top: !clear(cs.borderTopColor) && parseFloat(cs.borderTopWidth) > 0, bottom: !clear(cs.borderBottomColor) && parseFloat(cs.borderBottomWidth) > 0, forced: matchMedia('(forced-colors: active)').matches };
+      });
+      const a1 = await arrow();
+      await p.evaluate(() => document.querySelector('#country-table thead th[aria-sort] button').click());
+      await sleep(300);
+      const a2 = await arrow();
+      const shape = (a) => (a.top && !a.bottom ? 'down' : a.bottom && !a.top ? 'up' : 'bar');
+      if (!a1.forced || !a1.sides || !a2.sides || shape(a1) === 'bar' || shape(a2) === 'bar' || shape(a1) === shape(a2)) bad.push(`${JSON.stringify(a1)} then ${JSON.stringify(a2)}`);
+      notes.push(`${a1.sort}: ${shape(a1)}, ${a2.sort}: ${shape(a2)}, the sides transparent`);
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'none' }] });
+      await cdp.detach().catch(() => {});
+    } catch (e) { bad.push('threw: ' + err(e)); } finally {
+      if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push('errors' + errNote(p));
+      await p.close();
+    }
+    check('[p12-forced] U12-7 (final review, WCAG 1.4.1): under forced colours the sorted column\'s arrow keeps its shape (its transparent sides stay transparent), so ascending and descending still differ',
+      bad.length === 0, bad.slice(0, 2).join('; ') || notes.join('; '));
+  }
+  // (7) U12-8: a long country name in the dispatch feed never scrolls it sideways (720 × 450 with the Table open, both
+  // outputs; 1,440 × 900 under the text-spacing overrides); a zombie exercise's leaderboard under the overrides at 390 × 844
+  {
+    const bad = [], notes = [];
+    for (const [out, file] of [['fragment', f.preview], ['offline', f.offline]]) {
+      for (const [view, spacing] of [[{ width: 720, height: 450, deviceScaleFactor: 1 }, false], [{ width: 1440, height: 900, deviceScaleFactor: 1 }, true]]) {
+        const tag = `${out} ${view.width}${spacing ? ' spacing' : ''}`;
+        const p = await p12Open(ctx, `p12-final-feed-${out}-${view.width}`, pathToFileURL(file).href, { view, init: spacing ? [[p12Spacing]] : [] });
+        try {
+          await p.evaluate(() => window.ZedDebug.pause());
+          await p.evaluate(() => window.ZedDebug.runTo(60));
+          if (view.width === 720) await p12Press(p, '#btn-table');
+          await sleep(600);
+          const m = await p.evaluate(() => { const fd = document.getElementById('feed'), w = [...fd.querySelectorAll('.dispatch-text .nw')].map((x) => Math.round(x.getBoundingClientRect().width)); return { sw: fd.scrollWidth, cw: fd.clientWidth, widest: Math.max(0, ...w), long: [...fd.querySelectorAll('.dispatch-text .nw')].some((x) => /Democratic Republic of the Congo/.test(x.textContent)) }; });
+          if (!m.long || m.sw > m.cw + 1) bad.push(`${tag}: the feed ${m.sw} wide in ${m.cw}${m.long ? '' : ' (no long name in view: the state changed)'}; widest kept-together span ${m.widest}`);
+          notes.push(`${tag}: ${m.sw}/${m.cw}`);
+        } catch (e) { bad.push(`${tag} threw: ` + err(e)); } finally {
+          if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push(`${tag}: errors` + errNote(p));
+          await p.close();
+        }
+      }
+      const tag = `${out} 390 exercise spacing`;
+      const p = await p12Open(ctx, `p12-final-board-${out}`, pathToFileURL(file).href, { view: VIEW.phone, init: [[p12Spacing]] });
+      try {
+        await p.evaluate(() => window.ZedDebug.pause());
+        await p12ExStart(p, false);
+        await sleep(800);
+        for (const where of ['top', 'end']) {
+          if (where === 'end') { await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(800); }
+          const m = await p.evaluate(() => {
+            const vw = document.documentElement.clientWidth, t = document.getElementById('transport').getBoundingClientRect();
+            const vals = [...document.querySelectorAll('#board-list .val')].map((v) => { const g = document.createRange(); g.selectNodeContents(v); return Math.max(0, ...[...g.getClientRects()].map((q) => q.right)); });
+            return { sw: document.documentElement.scrollWidth, vw, transport: Math.round(t.width), docked: document.body.classList.contains('transport-docked'), vals: vals.length, valRight: Math.round(Math.max(0, ...vals)) };
+          });
+          if (m.sw > m.vw || m.transport > m.vw || m.valRight > m.vw || !m.vals) bad.push(`${tag} ${where}: ${JSON.stringify(m)}`);
+          notes.push(`${tag} ${where}: page ${m.sw}/${m.vw}, transport ${m.transport}${m.docked ? ' docked' : ''}, values end at ${m.valRight}`);
+        }
+      } catch (e) { bad.push(`${tag} threw: ` + err(e)); } finally {
+        if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push(`${tag}: errors` + errNote(p));
+        await p.close();
+      }
+    }
+    check('[p12-spacing] U12-8 (final review, WCAG 1.4.10, 1.4.12): a long country name in the dispatch feed wraps rather than scroll it sideways (720 × 450 with the Table open; 1,440 × 900 under the text-spacing overrides), and under the overrides at 390 × 844 a zombie exercise\'s leaderboard values wrap inside their column, so the page and the docked transport stay the view\'s width, both outputs',
+      bad.length === 0, bad.slice(0, 4).join('; ') || notes.join('; '));
+  }
+  // (8) E23 (G3 review round 3): the standfirst beside the widest day stamp ("Day 730 · September", set in place), a zombie
+  // run, fog off and on, 1,000 to 1,100 px, both outputs: one line or dropped, and the brand row the same height either way
+  {
+    const bad = [], notes = [];
+    for (const [out, file] of [['fragment', f.preview], ['offline', f.offline]]) {
+      const p = await p12Open(ctx, `p12-final-standfirst-${out}`, pathToFileURL(file).href, { view: { width: 1100, height: 900, deviceScaleFactor: 1 } });
+      try {
+        await p.evaluate(() => window.ZedDebug.pause());
+        await p11Load(p, 'Z2-GBR-6-I02130A2045102');
+        await p.evaluate(() => window.ZedDebug.runTo(40));
+        const at = [];
+        for (let w = 1000; w <= 1100; w += 4) {
+          await p.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
+          const m = [];
+          for (const fog of [false, true]) {
+            await p.evaluate((x) => window.ZedDebug.setFog(x), fog);
+            await sleep(80);
+            m.push(await p.evaluate(() => {
+              document.getElementById('day-label').textContent = 'Day 730 · September';
+              const sf = document.querySelector('.standfirst'), cs = getComputedStyle(sf), shown = cs.display !== 'none' && sf.getClientRects().length > 0;
+              return { row: Math.round(document.querySelector('.brand').getBoundingClientRect().height), lines: shown ? Math.round(sf.getBoundingClientRect().height / parseFloat(cs.lineHeight)) : 0 };
+            }));
+          }
+          if (m[0].lines > 1 || m[1].lines > 1 || m[0].row !== m[1].row) bad.push(`${out} ${w} px: fog off ${JSON.stringify(m[0])}, on ${JSON.stringify(m[1])}`);
+          if (m[0].lines) at.push(w);
+        }
+        await p.evaluate(() => window.ZedDebug.setFog(false));
+        notes.push(`${out}: one line from ${at[0] || 'none'} px, dropped below`);
+      } catch (e) { bad.push(`${out} threw: ` + err(e)); } finally {
+        if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push(`${out}: errors` + errNote(p));
+        await p.close();
+      }
+    }
+    check('[p12-present] E23 (G3 review round 3): beside the widest day stamp ("Day 730 · September") zombie mode\'s standfirst keeps to one line or is dropped at 1,000 to 1,100 px, fog off and on, both outputs, so the page never moves as the months change',
+      bad.length === 0, bad.slice(0, 4).join('; ') || notes.join('; '));
+  }
+  // (9) E5 (G3 review round 3): on a phone, pathogen mode's row headers keep "Turkmenistan" whole at 390 to 600 px, and the
+  // Measures head starts where its cells do at 320 to 412 px
+  {
+    const bad = [], notes = [];
+    const p = await p12Open(ctx, 'p12-final-phonetable', url, { view: VIEW.phone });
+    try {
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p11Load(p, await p11Code(p, 'covid', '156', 1));
+      await p.evaluate(() => window.ZedDebug.runTo(120));
+      await p12Press(p, '#btn-table');
+      await p12Want(p, () => !document.getElementById('table-wrap').hidden && document.getElementById('table-wrap').clientWidth > 0, null, 'the Table did not open');
+      for (const w of [320, 360, 379, 390, 412, 430, 600]) {
+        await p.setViewport(Object.assign({}, VIEW.phone, { width: w }));
+        await sleep(600);
+        const m = await p.evaluate(() => {
+          const tr = document.querySelector('#country-table tbody tr[data-key="795"]'), b = tr ? tr.querySelector('th button') : null;
+          let lines = 0;
+          if (b) { const g = document.createRange(); g.selectNodeContents(b); lines = new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; }
+          const left = (el) => { const g = document.createRange(); g.selectNodeContents(el); const q = g.getClientRects()[0]; return q ? Math.round(q.left) : null; };
+          const th = document.querySelector('#country-table thead th.measures'), td = document.querySelector('#country-table tbody td.measures');
+          return { tk: lines, head: left(th), cell: left(td) };
+        });
+        if ((w >= 390 && m.tk !== 1) || m.head == null || Math.abs(m.head - m.cell) > 1) bad.push(`${w} px: Turkmenistan on ${m.tk} line(s); Measures head at ${m.head}, its cells at ${m.cell}`);
+        notes.push(`${w}: ${m.tk} line, Measures ${m.head}/${m.cell}`);
+      }
+    } catch (e) { bad.push('threw: ' + err(e)); } finally {
+      if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push('errors' + errNote(p));
+      await p.close();
+    }
+    check('[p12-present] E5 (G3 review round 3): on a phone pathogen mode\'s row header keeps "Turkmenistan" on one line at 390 to 600 px, and the Measures head starts where its cells do at 320 to 600 px',
+      bad.length === 0, bad.slice(0, 4).join('; ') || notes.join('; '));
+  }
+  // (10) K20 (G3 review round 3): under the text-spacing overrides the offline help's verify commands never scroll the help
+  // sideways at 320 × 568 and 320 × 256, and at the page's own spacing each token still keeps to one line
+  {
+    const bad = [], notes = [];
+    for (const spacing of [false, true]) {
+      for (const view of [{ width: 320, height: 568, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, { width: 320, height: 256, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, { width: 1440, height: 900, deviceScaleFactor: 1 }]) {
+        const tag = `${view.width}x${view.height}${spacing ? ' spacing' : ''}`;
+        const p = await p12Open(ctx, `p12-final-verify-${view.width}-${view.height}-${spacing}`, pathToFileURL(f.offline).href, { view, init: spacing ? [[p12Spacing]] : [] });
+        try {
+          await p.evaluate(() => window.ZedDebug.pause());
+          await p12Press(p, '#btn-help');
+          await p12Want(p, () => !document.getElementById('help').hidden && !document.getElementById('help-offline').hidden, null, 'the offline help did not open');
+          await sleep(300);
+          const m = await p.evaluate(() => {
+            const h = document.getElementById('help'), dd = document.querySelector('#help-offline code').closest('dd').getBoundingClientRect();
+            const toks = [...document.querySelectorAll('#help-offline code .nw')].map((s) => { const g = document.createRange(); g.selectNodeContents(s); const rs = [...g.getClientRects()]; return { lines: new Set(rs.map((q) => Math.round(q.top))).size, right: Math.max(...rs.map((q) => q.right)) }; });
+            return { hsw: h.scrollWidth, hcw: h.clientWidth, over: Math.round(Math.max(...toks.map((t) => t.right)) - dd.right), split: toks.filter((t) => t.lines > 1).length, n: toks.length };
+          });
+          if (m.hsw > m.hcw + 1 || m.over > 1 || (!spacing && m.split)) bad.push(`${tag}: ${JSON.stringify(m)}`);
+          notes.push(`${tag}: help ${m.hsw}/${m.hcw}, ${m.split} of ${m.n} tokens split`);
+        } catch (e) { bad.push(`${tag} threw: ` + err(e)); } finally {
+          if (p._log.errors.filter((x) => !P12_NETFAIL.test(x)).length) bad.push(`${tag}: errors` + errNote(p));
+          await p.close();
+        }
+      }
+    }
+    check('[p12-present] K20 (G3 review round 3, WCAG 1.4.12 with 1.4.10): the offline help\'s verify commands stay inside its column and never scroll the help sideways, under the text-spacing overrides too (320 × 568, 320 × 256 and 1,440 × 900); at the page\'s own spacing each token keeps to one line',
+      bad.length === 0, bad.slice(0, 4).join('; ') || notes.join('; '));
+  }
+}
+
 // The package-12 checks, after the package-11 checks and before the fog checks (or alone with --p12-only).
 async function p12Main(browser) {
+  // (final review: --p12-pick runs only the groups whose name matches)
+  const pick = (name) => !opt.p12Pick || opt.p12Pick.test(name);
   const each = async (name, fn) => {
+    if (!pick(name)) return;
     const ctx = await browser.createBrowserContext();
     try { await attempt(name, () => fn(ctx)); } finally { await ctx.close(); }
   };
+  const attempt = (name, fn) => (pick(name) ? attemptAll(name, fn) : Promise.resolve());
   await each('[p12-net] U12-2 the fragment\'s network', p12FragmentNet);
   await each('[p12-offline] U12-3 the offline file\'s boot and network', p12OfflineBoot);
   await each('[p12-offline] U12-3 the offline file\'s notices', p12OfflineNotices);
@@ -10686,6 +11149,7 @@ async function p12Main(browser) {
   await each('[p12-axe] U12-4 #z-damaged and a saved report', p12AxeExtras);
   await each('[p12-keys] U12-5 the keyboard', p12Keyboard);
   await each('[p12-keys] U12-5 focus going backwards', p12FocusBack);
+  await each('[p12-keys] U12-5 focus leaving the setup drawer and the help', p12LayerFocus);
   await each('[p12-table] U12-6 the Table', p12TableChecks);
   await each('[p12-forced] U12-7 forced colours', p12ForcedColours);
   await each('[p12-spacing] U12-8 text spacing and zoom', p12SpacingZoom);
@@ -10697,6 +11161,7 @@ async function p12Main(browser) {
   await each('[p12-present] the review\'s presentation checks', p12Presentation);
   await attempt('[p12-present] diff hygiene', p12CssVars);
   await each('[p12-contrast] E27 the guide\'s contrast under gradients', p12GuideContrast);
+  await each('[p12-final] the final review\'s checks', p12FinalReview);
   await attempt('[p12-identity] U12-1\'s allow-list (E5)', p12IdentityAllow);
   // review G2 round 1 (builder O): K4's screenshot guard
   await each('[p12-k4] K4 the screenshot guard', p12K4Guard);

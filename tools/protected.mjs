@@ -342,12 +342,77 @@ export function protectedTexts(judged, extra = []) {
   return [...inside].filter((t) => !outside.has(t));
 }
 
-// The content checks every printed line passes, whichever file it came from: the held-out-name scan, no ZREALISM, and
-// neither holding a protected text nor being part of one. Returns the reason to drop the line, or null.
-function contentGuard(texts) {
+// K4's held-out preset surfaces (final review, SHOULD 5): package 11's SARS-like and mpox-like presets' blurb, caveat and
+// sources in src/sim.js (ZSim.PATHOGEN.PRESETS) and the three close-contact sentences in src/terms.js (ZTerms.PATHOGEN),
+// test/fixtures/protected.json's heldOutPresets. None holds a word of the held-out-name scan, so the filter printed them
+// from those known files. They are read here in memory, from the side judged, by tools/en-identity.mjs's rule in the page
+// (12 characters or more; a string a shown preset also carries is ordinary text), and never printed. A file that is there
+// but cannot be read this way fails the call (closed); a tree without the file has none.
+export const K4_IDS = Object.freeze(['sars', 'mpox']);
+export const K4_TERMS = Object.freeze(['setup.orders.contact', 'travel.contact', 'lock.contact']);
+const k4Cache = new Map();
+function k4Module(text, what) {
+  if (typeof text !== 'string') return null;
+  const module = { exports: {} };
+  try { vm.runInNewContext(text, { module, exports: module.exports }, { timeout: 10000 }); } catch (e) {
+    throw new Error(`the held-out preset surfaces could not be read from ${what} (${errName(e)})`);
+  }
+  return module.exports;
+}
+export function k4Texts({ sim = null, terms = null } = {}) {
+  const key = sha256(String(sim)) + sha256(String(terms));
+  if (k4Cache.has(key)) return k4Cache.get(key);
+  const out = new Set();
+  const Z = k4Module(sim, 'src/sim.js'), P = Z && Z.PATHOGEN && Z.PATHOGEN.PRESETS;
+  if (P && typeof P === 'object') {
+    const held = (id) => !!(P[id] && (P[id].heldOut || K4_IDS.includes(id)));
+    const strs = (p) => [p.blurb, p.caveat].concat(Array.isArray(p.sources) ? p.sources : []).filter((s) => typeof s === 'string').map((s) => s.trim());
+    const shared = new Set();
+    for (const id of Object.keys(P)) if (!held(id)) for (const s of strs(P[id])) shared.add(s);
+    for (const id of Object.keys(P)) if (held(id)) for (const s of strs(P[id])) if (s.length >= MIN_PART && !shared.has(s)) out.add(s);
+  }
+  const TT = k4Module(terms, 'src/terms.js'), TP = TT && TT.PATHOGEN;
+  if (TP && typeof TP === 'object') for (const k of K4_TERMS) if (typeof TP[k] === 'string' && TP[k].trim().length >= MIN_PART) out.add(TP[k].trim());
+  const r = Object.freeze([...out]);
+  k4Cache.set(key, r);
+  return r;
+}
+// A string literal of a line (single, double or back quotes), unescaped.
+const LITERAL = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
+const unescapeJs = (s) => s.replace(/\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})|\\(.)/g, (m, a, b, c, d) => (a || b || c ? String.fromCodePoint(parseInt(a || b || c, 16)) : d));
+// Does a line hold a K4 surface, or any 24 characters running of one (the part rule of tools/en-identity.mjs, which also
+// catches a surface split across lines or written inside a regular expression), or a string literal of 12 characters or
+// more that is part of one, or is its text part of one?
+export const K4_WINDOW = 24;
+const k4Windows = new WeakMap();
+export function k4Holds(raw, text, k4) {
+  if (!k4 || !k4.length) return false;
+  const r = String(raw);
+  if (k4.some((s) => r.includes(s))) return true;
+  let win = k4Windows.get(k4);
+  if (!win) {
+    win = new Set();
+    for (const s of k4) for (let i = 0; i + K4_WINDOW <= s.length; i++) win.add(s.slice(i, i + K4_WINDOW));
+    k4Windows.set(k4, win);
+  }
+  for (let i = 0; i + K4_WINDOW <= r.length; i++) if (win.has(r.slice(i, i + K4_WINDOW))) return true;
+  const t = String(text).trim();
+  if (t.length >= MIN_PART && k4.some((s) => s.includes(t))) return true;
+  for (const m of r.matchAll(LITERAL)) {
+    const seg = unescapeJs(m[1] ?? m[2] ?? m[3] ?? '').trim();
+    if (seg.length >= MIN_PART && k4.some((s) => s.includes(seg))) return true;
+  }
+  return false;
+}
+
+// The content checks every printed line passes, whichever file it came from: the held-out-name scan, no ZREALISM, no K4
+// surface (final review), and neither holding a protected text nor being part of one. Returns the reason to drop the
+// line, or null.
+function contentGuard(texts, k4 = []) {
   return (raw, text) => {
     if (HELD_OUT_SCAN.test(raw)) return 'the held-out-name scan';
     if (/ZREALISM/.test(raw)) return 'it names the realism global';
+    if (k4Holds(raw, text, k4)) return 'it holds a held-out preset surface (K4)';
     for (const p of texts) if (raw.includes(p)) return `it holds a line of a protected range ± ${MARGIN}`;
     const t = String(text).trim();
     if (t.length >= MIN_PART) for (const p of texts) if (p.includes(t)) return `it is part of a line of a protected range ± ${MARGIN}`;
@@ -402,11 +467,14 @@ function sourceOf(root, commit) {
   try { indexText = commit ? fileAt(root, `${commit}:${INDEX}`) : readFileSync(path.join(root, INDEX), 'utf8'); } catch { indexText = null; }
   const label = commit ? `${commit.slice(0, 7)}:${APP}` : `the live ${APP}`;
   if (appText == null) throw new FilterRefusal(`${label} could not be read`);
+  // (final review: K4's surfaces, from the same side)
+  const other = (rel) => { if (commit) return fileAt(root, `${commit}:${rel}`); try { return readFileSync(path.join(root, rel), 'utf8'); } catch { return null; } };
+  const k4 = k4Texts({ sim: other('src/sim.js'), terms: other('src/terms.js') });
   const { ranges, problems } = locateProtected({ src: appText });
   if (problems.length || !ranges.length) throw new Error(`the protected ranges could not be located${commit ? ' in ' + label : ''}: ` + problems.join('; '));
   const app = textLines(appText);
   return { commit, label, ranges, appText, indexText, app, lines: app, index: indexText == null ? null : textLines(indexText),
-    flagged: indexText == null ? new Set() : heldOutFlaggedLines(indexText) };
+    flagged: indexText == null ? new Set() : heldOutFlaggedLines(indexText), k4 };
 }
 
 // A diff's old side, rebuilt from its new side through its hunks (in order; '+' and ' ' rows are the new side's lines c..,
@@ -607,7 +675,7 @@ export function filterOutput(input, { root = ROOT, cwd = root, file = null, live
       f.why = why; f.F = F;
     }
     // pass 2: print what passed, every header and row through the content checks
-    const guard = contentGuard(protectedTexts([liveSrc, ...(revSrc ? [revSrc] : [])], oldSources));
+    const guard = contentGuard(protectedTexts([liveSrc, ...(revSrc ? [revSrc] : [])], oldSources), [...new Set([...liveSrc.k4, ...(revSrc ? revSrc.k4 : [])])]);
     for (const f of files) {
       const hw = f.why || f.head.map((h) => guard(h, h)).find(Boolean);
       if (hw) { drop(hw); out.push(`[file section withheld: ${hw}]`); continue; }
@@ -635,7 +703,7 @@ export function filterOutput(input, { root = ROOT, cwd = root, file = null, live
   }
 
   // ---- grep mode
-  const guard = contentGuard(protectedTexts([liveSrc, ...(revSrc ? [revSrc] : [])]));
+  const guard = contentGuard(protectedTexts([liveSrc, ...(revSrc ? [revSrc] : [])]), [...new Set([...liveSrc.k4, ...(revSrc ? revSrc.k4 : [])])]);
   const appF = known.byPath.get(APP), indexF = known.byPath.get(INDEX);
   const judge = (f, n, text) => {
     const t = textAt(f);

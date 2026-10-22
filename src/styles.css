@@ -402,8 +402,8 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
   background: var(--muted);
 }
 /* One line saying what the page is, in the brand row's empty space (wide screens only). (Package 12, E23, WCAG 1.4.12: it
-   wraps where the row is too narrow, under the text-spacing overrides or beside the demo's stamp at 1,000–1,040 px, instead
-   of losing its end to an ellipsis.) */
+   wraps where the row is too narrow, under the text-spacing overrides or in pathogen mode's brand row, instead of losing
+   its end to an ellipsis; at the page's own spacing zombie mode drops it where one line would not fit, below.) */
 .standfirst {
   order: 2; min-width: 0; margin-left: 4px;
   font-family: var(--font-news); font-style: italic; font-size: 14px; line-height: 1.3;
@@ -418,6 +418,10 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
    1,065 px), beside an exercise's (fog's stamp with the week) under 1,300 px (from 1,290 px at week 12). Where it shows, it
    still wraps under the text-spacing overrides. Pathogen mode's brand row wraps its parts as package 11's did.) */
 @media (max-width: 1079px) { body.is-demo:not(.is-pathogen) .standfirst { display: none; } }
+/* (G3 review round 3: the day stamp widens through a run, "Day 730 · September" at its widest, and beside it the standfirst
+   wrapped at 1,000–1,040 px, so the page moved as the months changed: zombie mode drops it under 1,050 px whatever the
+   stamps, measured with the widest stamp in both outputs) */
+@media (max-width: 1049px) { body:not(.is-pathogen) .standfirst { display: none; } }
 @media (max-width: 1239px) { body:not(.is-pathogen) .brand:has(> #fog-stamp:not([hidden])) > .standfirst { display: none; } }
 @media (max-width: 1299px) { body.is-exercise:not(.is-pathogen) .standfirst { display: none; } }
 .mast-tools {
@@ -907,6 +911,11 @@ svg.tt-spark { display: block; width: 200px; max-width: 100%; height: 44px; marg
 }
 #country-table thead th[aria-sort="ascending"] button::after { border-bottom: 5px solid currentColor; }
 #country-table thead th[aria-sort="descending"] button::after { border-top: 5px solid currentColor; }
+/* (final review, WCAG 1.4.1 and 1.3.1: the stage of a country on the map, in the legend's words, beside its status; on a
+   phone on a line of its own under the chip, so the Status column keeps its width) */
+.tbl-stage { margin-inline-start: 2px; font-size: 11.5px; color: var(--ink-2); }
+.tbl-stage:empty { display: none; }
+@media (max-width: 699px) { .tbl-stage { display: block; margin-inline-start: 0; margin-block-start: 2px; } }
 #country-table td, #country-table tbody th { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 #country-table tbody th { font: inherit; text-align: start; color: inherit; }
 #country-table td:nth-child(n+3), #country-table thead th:nth-child(n+3) { text-align: right; }
@@ -1180,8 +1189,10 @@ p.dispatch-text { margin: 0; }
   content: "\00d7"; content: "\00d7" / ""; width: auto; height: auto; margin-top: 0; border: 0;
   font-size: 15px; line-height: 1; font-weight: 600; letter-spacing: 0; color: var(--fx-held);
 }
-/* Grouped dispatches: an article stays on the line of the country name it belongs to ("the Democratic ..."). */
-.dispatch-text .nw { white-space: nowrap; }
+/* Grouped dispatches: an article stays on the line of the country name it belongs to ("the Democratic ..."). (Final review,
+   WCAG 1.4.10 and 1.4.12: kept whole as one box, which moves to the next line as a unit and wraps inside only when it is
+   wider than a line, so a long name never scrolls the feed sideways.) */
+.dispatch-text .nw { display: inline-block; max-inline-size: 100%; white-space: normal; }
 /* Country panel and tooltip: how the first infected flight landed. */
 .zf-note { color: var(--zombie-text); font-weight: 600; white-space: nowrap; }
 
@@ -1205,6 +1216,10 @@ button[role="tab"][aria-selected="true"] { color: var(--ink); box-shadow: inset 
 .board-row .rank { font-weight: 800; font-stretch: 75%; color: var(--ink-2); }
 .board-row .name { min-width: 0; overflow-wrap: break-word; }   /* (package 12, E19, WCAG 1.4.12: wraps, never an ellipsis) */
 .board-row .val { text-align: right; font-weight: 700; font-stretch: 87.5%; }
+/* (final review, WCAG 1.4.12: under the text-spacing overrides a zombie-mode value wider than its column ("<0.00001% cases")
+   wraps inside it, as pathogen mode's does, instead of running past the board and scrolling a phone's page sideways, which
+   also widened the docked transport; at the page's own spacing every value keeps to one line) */
+.board-row .val { white-space: normal; overflow-wrap: anywhere; }
 svg.minibar { display: block; width: 56px; height: 8px; }
 .mb-track { fill: var(--grid); }
 .mb-fill { fill: var(--zombie); }
@@ -1668,6 +1683,10 @@ svg.glyph { display: block; width: 14px; height: 14px; flex: none; fill: current
 .about-list dd, .about-note { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
 .about-note { margin-top: 8px; }
 .help-about .nw { white-space: nowrap; }
+/* (G3 review round 3, WCAG 1.4.12 with 1.4.10: each token of the verify commands is one box that moves whole to the next line
+   at the page's own spacing, and breaks inside only when it is wider than the column, under the text-spacing overrides at
+   320 px, so the help never scrolls sideways; the copied text is unchanged) */
+#help-offline code .nw { display: inline-block; max-inline-size: 100%; white-space: normal; }
 .help-guide-row { margin-top: 12px; }
 #help-guide { font-weight: 700; color: var(--ink); }
 
@@ -2078,7 +2097,7 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   /* (G3 review: pathogen mode's third column, "Acquired here %", is wider than zombie mode's, so its row header is narrower
      and the first three columns fill the first view, as before E5. Round 2: where the view leaves less beside the next two
      columns, below about 390 px, app.js narrows them to what it leaves (--th-fit), in both modes.) */
-  body.is-pathogen #country-table tbody th { min-width: min(7.25em, var(--th-fit, 7.25em)); }
+  body.is-pathogen #country-table tbody th { min-width: min(7.35em, var(--th-fit, 7.35em)); }
 
   /* Transport: in the page flow (nothing on the first screen hides under it); once it has
      scrolled up out of view, app.js docks it to the bottom edge (body.transport-docked). */
@@ -2343,10 +2362,11 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
   #map-tools > #search-status { grid-column: 1 / -1; order: 0; }
 }
 /* (E5, G3 review round 2: under 380 px the Table's cells and sort buttons keep 6 px at each side, not 8, so at 360 px pathogen
-   mode's first three columns fit whole beside its longest single-word names, with app.js's fitted row headers) */
+   mode's first three columns fit whole beside app.js's fitted row headers, where a long name breaks inside a word, as
+   package 11's did; round 3: the Measures head too, so it starts where its cells do) */
 @media (max-width: 379px) {
   #country-table td, #country-table tbody th { padding-inline: 6px; }
-  #country-table thead th button { padding-inline: 6px; }
+  #country-table thead th button, #country-table thead th.measures { padding-inline: 6px; }
 }
 /* (K20, G3 review round 2: the offline help's verify commands break only at their spaces, each cmdlet, option and file name
    kept whole by .nw spans; under 360 px they are set a little smaller, so the file name and the full stop after it fit the
@@ -2383,6 +2403,9 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
   #map, #legend, #timeline-svg, #cp-chart, #fallen-strip, #odds-bar, .bar-track, .bullet-track, svg.minibar, svg.tt-spark { forced-color-adjust: none; }
   :focus-visible, #scrubber:focus-visible, .story-marker:focus-visible, #guide-title:focus-visible, .g-sec h3:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
   .scrub-handle { forced-color-adjust: none; background: Highlight; border-color: Canvas; }
+  /* (final review: the sort arrow is a triangle of borders; its transparent sides stay transparent, so ascending and
+     descending still differ) */
+  #country-table thead th[aria-sort] button::after { forced-color-adjust: none; }
   .sm-dot { forced-color-adjust: none; color: Canvas; background: CanvasText; box-shadow: none; }
   input[type="range"]::-webkit-slider-runnable-track { background: Canvas; border-color: CanvasText; }
   input[type="range"]::-webkit-slider-thumb { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1.5px Canvas; }

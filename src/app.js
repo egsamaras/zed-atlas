@@ -94,6 +94,9 @@
   function setDisabled(el, dis) { if (el && el.disabled !== !!dis) el.disabled = !!dis; }
   function bodyClass(name, on) { document.body.classList.toggle(name, !!on); }
   function focusEl(el) { if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } }
+  // (package 12, final review) Focus that a keyboard put there (:focus-visible), not a pointer's; where the selector is
+  // unknown, any focus.
+  function keyFocus(el) { try { return !!el && el.matches(':focus-visible'); } catch (e) { return !!el; } }
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -1338,6 +1341,13 @@
     if (p >= 1e-4) return 'st-3';
     if (p >= 1e-6) return 'st-2';
     return 'st-1';
+  }
+  // Package 12 (final review, WCAG 1.1.1 and 1.4.1): the legend's word for a country's stage on the map (cases per person,
+  // reported cases under fog), for the Table, the map's equivalent; empty where the status says it (no case, fallen,
+  // cleared). The words are the legend's (fillLegendStages, fillLegendStagesFog).
+  function stageWord(i, v) {
+    const c = stageClass(i, v);
+    return c === 'st-1' ? 'Trace' : c === 'st-2' ? 'Spreading' : c === 'st-3' ? 'Epidemic' : c === 'st-4' ? (pg() ? T('legend.st4') : 'Overrun') : '';
   }
   // Share of the starting population still human (S+E, plus anyone in hiding). Per-day history stores S as
   // Float32, so big untouched countries read 1 − 1e-8: snap that noise to exactly 1.
@@ -4011,9 +4021,11 @@
     const tb = $('country-table').tBodies[0];
     const act = document.activeElement, hadFocus = !!(act && act !== document.body && tb.contains(act));
     // A press lasts well under 2 s; an older hold is a release the window never saw. (Package 12, E5: the order also holds
-    // while focus is inside the table, so a screen reader keeps its place; values still update, and the rows re-sort when
-    // focus leaves the table or a column head is pressed.)
-    const inside = force !== true && !!(act && act !== document.body && $('country-table').contains(act));
+    // while keyboard focus is on a row, so a screen reader keeps its place; values still update, and the rows re-sort when
+    // focus leaves the rows or a column head is pressed. Final review, MUST: only a keyboard's focus on a row holds it, never
+    // a column head's, nor the focus a mouse click or a tap leaves on a row's button, so after a click the sorted column is
+    // never shown out of order under its aria-sort while the run plays.)
+    const inside = force !== true && !!(act && act !== document.body && tb.contains(act) && keyFocus(act));
     const hold = (table.hold > 0 && performance.now() - table.hold < 2000) || inside;
     rows.forEach((r, k) => {
       let tr = table.rows.get(r.i);
@@ -4025,6 +4037,8 @@
       const [ck, cl] = chipOf(r.i, v);
       setClass(c.chip, 'chip chip--' + ck);
       setText(c.chip, cl);
+      // (its leading space keeps the cell's name "Outbreak Spreading"; a row without the cell, as Measures, is skipped)
+      if (c.stage) { const sw = stageWord(r.i, v); setText(c.stage, sw ? ' ' + sw : ''); }
       setText(c.left, pg() ? pgTablePct(r.left) : fmtPct(r.left, 1));
       setText(c.z, fmtCount(r.z));
       setText(c.first, r.first === Infinity ? '—' : 'Day ' + r.first);
@@ -4039,9 +4053,11 @@
   // (package 12, E5, G3 review round 2: on a phone every column stays inside #table-wrap, so the row headers no longer take
   // what the view leaves, as package 11's did; they are as wide as the view leaves beside the next two columns, measured
   // (--th-fit), up to the stylesheet's width, so the first view holds the first three columns whole at every phone width
-  // where the names allow it (they wrap between words). Where even the narrowest names would leave the third column cut, as
-  // under zombie mode's fog heads, the stylesheet's width stays, so the rows do not grow for nothing. Measured again only
-  // when the view's width or the next two columns' change. Wider than a phone, nothing is set.)
+  // where the names allow it; at the narrowest widths a long name breaks inside a word, as package 11's did. Where even the
+  // narrowest row header leaves the third column's head cut, as under zombie mode's fog heads, it stays at its narrowest, so
+  // the third column's figures stay in the first view, as package 11's did (G3 review round 3: the stylesheet's width came
+  // back there and took them out). Measured again only when the view's width or the next two columns' change. Wider than a
+  // phone, nothing is set.)
   let thFit = '';
   function fitTableHead() {
     const t = $('country-table'), w = $('table-wrap'), hs = t.tHead.rows[0] ? t.tHead.rows[0].cells : [];
@@ -4053,14 +4069,15 @@
     if (key === thFit) return;
     thFit = key;
     setPad(t, '--th-fit', room >= 40 ? room + 'px' : '');
-    if (room >= 40 && end() > w.clientWidth + 1) setPad(t, '--th-fit', '');
   }
   function makeTableRow(i) {
     const tr = hel('tr', { 'data-key': keyOf(i) });
     // (package 12, E5: the country cell is the row's header)
     const btn = hel('button', { type: 'button', class: 'link' }, nameOf(i), hel('th', { scope: 'row' }, null, tr));
-    const chip = hel('span', { class: 'chip' }, '', hel('td', null, null, tr));
-    tr._c = { btn, chip, left: hel('td', null, '', tr), z: hel('td', null, '', tr), first: hel('td', null, '', tr), meas: hel('td', { class: 'measures' }, '', tr) };
+    const stc = hel('td', null, null, tr), chip = hel('span', { class: 'chip' }, '', stc);
+    // (final review, WCAG 1.1.1 and 1.4.1: the map's stage beside the status, in the legend's words)
+    const stage = hel('span', { class: 'tbl-stage' }, '', stc);
+    tr._c = { btn, chip, stage, left: hel('td', null, '', tr), z: hel('td', null, '', tr), first: hel('td', null, '', tr), meas: hel('td', { class: 'measures' }, '', tr) };
     return tr;
   }
   function setTable(on) {
@@ -5351,8 +5368,9 @@
       inp.value = encodeCode(setup.pz, setup.seed, setupParams(), setup.region) || inp.value;
       flashButton($('code-load'), 'Loaded');
       const di = world.indexOf(dec.pz), where = isSplit(di) ? `${rName(rFirstOf(di) + dec.region)}, ${nameOfKey(dec.pz)}` : nameOfKey(dec.pz);
+      // (final review: a second Load of the same code is said again, as package 11's was)
       codeStatus(setup.mode === 'pathogen' ? T('setup.loaded', { where, preset: strainName(setup.dis), seed: seedStr(dec.seed) })
-        : `Scenario loaded: ${where}, ${strainName(setup.strain)} strain, seed ${seedStr(dec.seed)}.`);
+        : `Scenario loaded: ${where}, ${strainName(setup.strain)} strain, seed ${seedStr(dec.seed)}.`, false, true);
     });
     $('code-input').addEventListener('input', () => { $('code-input').removeAttribute('aria-invalid'); codeStatus(''); });
     $('code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('code-load').click(); } });
@@ -5573,6 +5591,9 @@
     if (document.activeElement === inp) return;
     inp.value = code;
     if (inp.getAttribute('aria-invalid') === 'true') { inp.removeAttribute('aria-invalid'); codeStatus(''); }
+    // (final review: a message about the field's code, "Scenario loaded" or "Copied.", goes when the code changes (New seed,
+    // a preset, a setting), as the seed's does, so the visible line never names a scenario the form no longer holds)
+    else if ($('code-status')._code && $('code-status')._code !== code) codeStatus('');
   }
   function toKey(pz) {
     if (pz == null) return null;
@@ -5626,7 +5647,8 @@
   }
   const CODE_BAD = 'That scenario code is not valid.';
   // The scenario-code row's own status line (role=status; package 12, E10: visible, and an error in the alarm colour).
-  function codeStatus(text, err, again) { fieldStatus($('code-status'), text, err, again); }
+  // (final review: the line remembers the code its message is about, so updateCode can take a stale one away)
+  function codeStatus(text, err, again) { const el = $('code-status'); el._code = text ? $('code-input').value : ''; fieldStatus(el, text, err, again); }
   // Package 12 (E10): a field's status line (role=status). A new message is cleared first, then written a beat later, so it
   // is announced; the same message is not written again on every keystroke (G3 review: it was said once per key), unless
   // `again` asks for it (a deliberate repeat: Load, Copy, Enter in the search); the same words turning into an error are
@@ -5654,6 +5676,8 @@
   function openSetup(trigger) {
     const el = $('setup');
     if (!el.hidden || ex.lock) return;
+    // (final review: the drawer opened again starts without the last visit's message about the code, as the seed's line does)
+    if ($('code-status')._code) codeStatus('');
     syncSetupForm();
     el.hidden = false;
     $('btn-setup').setAttribute('aria-expanded', 'true');
@@ -6726,6 +6750,23 @@
     if (restore) focusEl($('btn-help'));
   }
   function toggleHelp() { if ($('help').hidden) openHelp(); else closeHelp(true); }
+  // Package 12 (final review, MUST; WCAG 2.4.11): the setup drawer and the help are non-modal layers fixed over the page, so
+  // keyboard focus that left one (Tab past its last control, Shift+Tab past its first, or back in from the browser's own
+  // controls) landed on controls hidden under it. Such a move now closes the layer, focus staying where it went (as a
+  // pointer press outside closes the help); a pointer's focus (a click beside the drawer) and the page's own focus moves
+  // leave it open.
+  let tabAt = -1e9, docLeft = false;
+  function initFocusLeave() {
+    window.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabAt = performance.now(); }, true);
+    window.addEventListener('blur', () => { docLeft = true; });
+    document.addEventListener('focusin', (e) => {
+      const t = e.target, byKey = docLeft || performance.now() - tabAt < 1000;
+      docLeft = false;
+      if (!byKey || !t || !t.closest || !keyFocus(t) || t.closest('#guide, #ex-sheet, #ex-halt')) return;
+      if (!$('help').hidden && !t.closest('#help')) closeHelp(false);
+      if (!$('setup').hidden && !t.closest('#setup, #help')) closeSetup(false);
+    });
+  }
 
   // Package 12 (E2, K17; WCAG 1.4.13): Esc dismisses the map's tooltip (it stays away until the pointer leaves that
   // country) and the timeline's story or order tip, before anything else it closes.
@@ -6843,7 +6884,10 @@
       // (package 12, E10: no match is said in a visible status line, not only by aria-invalid)
       if (!c) { if (fuzzy) { inp.setAttribute('aria-invalid', 'true'); searchStatus('No country matches.'); } return; }
       inp.removeAttribute('aria-invalid');
-      fieldStatus($('search-status'), '');
+      // (final review: a search that finds a country says which one it opened, as a miss says "No country matches.", so
+      // Enter is never silent; said again on a repeat)
+      fieldStatus(sst, `Showing ${c.name}.`, false, true);
+      alignSearch();
       if (selIdx === world.indexOf(c.key) && !$('country').hidden) return;
       selectCountry(c.key, { trigger: inp });
     };
@@ -6855,6 +6899,18 @@
       if (e.inputType === 'insertReplacementText') go(false);   // picked from the list
     });
 
+    // (final review: the skip link moves focus to the simulation without writing "#main" over the address's scenario code,
+    // so a reload still opens the visitor's run; #main takes focus only for that move)
+    const skip = document.querySelector('a.skip-link[href="#main"]'), main = $('main');
+    if (skip && main) {
+      skip.addEventListener('click', (e) => {
+        e.preventDefault();
+        main.setAttribute('tabindex', '-1');
+        focusEl(main);
+        try { main.scrollIntoView({ block: 'start' }); } catch (err) { /* ignore */ }
+      });
+      main.addEventListener('blur', () => main.removeAttribute('tabindex'));
+    }
     if (mq('(pointer: coarse)').matches) setText($('demo-verb'), 'Tap');
     $('demo-dismiss').addEventListener('click', () => {
       setHidden($('demo-banner'), true);
@@ -10125,6 +10181,7 @@
     initOdds();
     initTransport();
     initHelp();
+    initFocusLeave();
     initGuide();
     initMapTools();
     initFog();

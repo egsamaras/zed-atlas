@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// tools/vendor-fetch.mjs (package 12, plan §2.2 and §2.3): the package's only network step, run once by builder V.
+// tools/vendor-fetch.mjs (package 12, plan §2.2 and §2.3): the package's only download tool. Builder V ran it once for the
+// pinned set (2026-10-20), and once more at R-V's round 4 with --modules-fetch for three module tarballs, as licence
+// evidence only (no vendored byte comes from them; SPEC A36). (Header corrected by the final review.)
 //
 //   node tools/vendor-fetch.mjs --dir <new empty scratch directory> [--modules <directory>]
 //       downloads the pinned set (below) into that directory and nowhere else: the npm registry's signing keys, each

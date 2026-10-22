@@ -4,7 +4,9 @@
 // added N-6 and N-7, the shared output filter (tools/protected.mjs --filter) on placeholder sources; review G2 round 4 made
 // the filter default-deny and added N-8 (build outputs, copies, documents and held-out paths; the four ways a line was
 // attributed to another file; the content checks); review G2c round 1 added N-6 (6), the lines that start with a backslash
-// (only the no-newline marker, directly after a row, through the content checks). src/app.js is
+// (only the no-newline marker, directly after a row, through the content checks); the final review added N-9, K4's
+// held-out preset surfaces in src/sim.js and src/terms.js withheld by the filter (placeholders, then the real files by line
+// number only: no surface is ever printed, a failure names line numbers). src/app.js is
 // read in memory only: nothing is printed but pass or fail, range and declaration names and line numbers (the protected
 // ranges are hashed by tools/protected.mjs and skipped by the lint, never printed). src/app.js is compiled and run only
 // through tools/protected.mjs's guard (compileGuarded, runGuarded): a SyntaxError's stack, and a runtime error's under
@@ -17,7 +19,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkProtected, locateProtected, filterOutput, knownFiles, scanBrackets, OUTSIDE, FIXTURE, compileGuarded, runGuarded, guardNote, checkSyntax, syntaxNote, trimmedApp } from '../tools/protected.mjs';
+import { checkProtected, locateProtected, filterOutput, knownFiles, scanBrackets, OUTSIDE, FIXTURE, compileGuarded, runGuarded, guardNote, checkSyntax, syntaxNote, trimmedApp, k4Texts, K4_TERMS, K4_WINDOW } from '../tools/protected.mjs';
 import { k4Selectors } from '../tools/en-identity.mjs';
 import { NOTICES } from '../build.mjs';
 
@@ -691,4 +693,117 @@ test('N-8. the shared filter is default-deny (review G2 round 4): a line is prin
       assert.equal(g.status, 0); assert.equal(g.stdout, '');
     });
   } finally { S.done(); }
+});
+
+// N-9 (final review, SHOULD 5): the filter withholds K4's held-out preset surfaces, which hold no word of the held-out-name
+// scan: the SARS-like and mpox-like presets' blurb, caveat and sources in src/sim.js and the three close-contact sentences of
+// ZTerms.PATHOGEN in src/terms.js (test/fixtures/protected.json heldOutPresets), read in memory from the side judged by
+// tools/en-identity.mjs's rule. (1) On placeholder sources in a temporary repository; (2) on this repository's files, by line
+// number only: every line holding a surface, or 24 characters running of one, is withheld (a failure names line numbers,
+// never text; assert.ok only, so no line is ever quoted).
+const K4_SIM = [
+  "(function (root, f) { const api = f(); if (typeof module === 'object' && module.exports) module.exports = api; else root.ZSim = api; })(this, function () {",
+  'const P = (blurb, caveat, sources) => ({ blurb, caveat, sources });',
+  'const PRESETS = {',
+  "  covid: P('K4PH ordinary blurb of a shown preset, printed',",
+  "    'K4PH ordinary caveat of a shown preset',",
+  "    ['K4PH a citation both kinds of preset carry, 2003', 'K4PH a shown source of its own']),",
+  '  sars: P(',
+  "    'K4PH_SURFACE_ONE: a hidden preset blurb, a placeholder',",
+  "    'K4PH_SURFACE_TWO: its caveat, writ' +",
+  "      'ten on two lines',",
+  "    ['K4PH a citation both kinds of preset carry, 2003',",
+  "      'K4PH_SURFACE_THREE: a source of its own']),",
+  '  x9: Object.assign(P(',
+  "    'K4PH_SURFACE_FOUR: a preset flagged by its own marker',",
+  "    'K4PH short',",
+  '    []), { heldOut: true }),',
+  '};',
+  'return { PATHOGEN: { PRESETS } };',
+  '});',
+  ''].join('\n');
+const K4_TERMS_SRC = [
+  "(function (root, f) { const api = f(); if (typeof module === 'object' && module.exports) module.exports = api; else root.ZTerms = api; })(this, function () {",
+  'const PATHOGEN = {',
+  "  'setup.orders.contact': 'K4PH_SURFACE_FIVE: a close-contact sentence placeholder.',",
+  "  'travel.contact': 'K4PH_SURFACE_SIX: the travel close-contact placeholder.',",
+  "  'lock.contact': 'K4PH_SURFACE_SEVEN: the lockdown close-contact placeholder.',",
+  "  'setup.other': 'K4PH ordinary pathogen text, shown for every preset.',",
+  '};',
+  'return { PATHOGEN };',
+  '});',
+  ''].join('\n');
+const K4_TOOL = ['// K4PH_KEEP: a known tool line', 'const re = /K4PH_SURFACE_SIX: the travel close/;', '// K4PH_END', ''].join('\n');
+const noK4 = (out, what) => assert.ok(!/K4PH_SURFACE/.test(out), what + ': no surface placeholder came through');
+
+test('N-9. the shared filter withholds K4\'s held-out preset surfaces (final review): (1) placeholder presets and close-contact sentences in src/sim.js and src/terms.js, in grep and diff output, a surface split across lines and one inside a regular expression; a shown preset\'s strings and a citation both kinds carry are printed; an unreadable src/sim.js fails closed; (2) this repository\'s src/sim.js and src/terms.js, line numbers only', async (t) => {
+  await t.test('(1) placeholders', () => {
+    const S = synthRepo();
+    try {
+      const { T } = S;
+      mkdirSync(path.join(T, 'tools'), { recursive: true });
+      writeFileSync(path.join(T, 'src', 'sim.js'), K4_SIM); writeFileSync(path.join(T, 'src', 'terms.js'), K4_TERMS_SRC); writeFileSync(path.join(T, 'tools', 'k4-ph.mjs'), K4_TOOL);
+      tgit(T, 'add', '-A'); tgit(T, 'commit', '-q', '-m', 'k4');
+      const k4 = k4Texts({ sim: K4_SIM, terms: K4_TERMS_SRC });
+      assert.equal(k4.length, 7, 'seven surfaces: three of the named preset (the shared citation is not one), one of the flagged preset (its 10-character caveat is not one), three sentences');
+      assert.ok(k4.every((x) => /^K4PH_SURFACE_/.test(x)), 'only the surfaces');
+      // grep, a file named
+      const st = {};
+      const sim = filterOutput(runIn(T, 'grep', ['-n', '', 'src/sim.js']), { root: T, file: 'src/sim.js', stats: st });
+      noK4(sim, 'src/sim.js');
+      for (const keep of ['K4PH ordinary blurb of a shown preset', 'K4PH ordinary caveat', 'K4PH a shown source', "['K4PH a citation both kinds of preset carry, 2003',", "'K4PH short',"]) assert.ok(sim.includes(keep), 'printed: ' + keep);
+      assert.ok(!sim.includes("'ten on two lines'"), 'the second line of the split caveat is withheld too');
+      assert.equal(st.reasons['it holds a held-out preset surface (K4)'], 5, 'five lines of src/sim.js withheld as K4');
+      assert.equal(st.reasons['the held-out-name scan'], 2, 'the named preset\'s key line and the flag\'s line, by the name scan');
+      const st2 = {};
+      const terms = filterOutput(runIn(T, 'grep', ['-n', 'contact\\|other', 'src/terms.js']), { root: T, file: 'src/terms.js', stats: st2 });
+      noK4(terms, 'src/terms.js');
+      assert.ok(terms.includes("'setup.other'"), 'an ordinary pathogen string is printed');
+      assert.equal(st2.reasons['it holds a held-out preset surface (K4)'], 3, 'the three close-contact sentences');
+      // multi-file grep, and a surface inside a regular expression in another known file
+      const st3 = {};
+      const many = filterOutput(runIn(T, 'grep', ['-n', 'K4PH', 'src/sim.js', 'src/terms.js', 'tools/k4-ph.mjs']), { root: T, stats: st3 });
+      noK4(many, 'multi-file');
+      assert.ok(many.includes('tools/k4-ph.mjs:1:// K4PH_KEEP: a known tool line') && many.includes('tools/k4-ph.mjs:3:// K4PH_END'), 'the tool\'s other lines');
+      assert.equal(st3.reasons['it holds a held-out preset surface (K4)'], 8, 'four of src/sim.js (the split caveat\'s second line holds no "K4PH"), three of src/terms.js and the regular expression');
+      // grep -o of a part of a surface (its text 12 characters or more)
+      assert.equal(filterOutput('3:K4PH_SURFACE_SIX: the', { root: T, file: 'src/terms.js' }), '', 'a part of a surface');
+      // a diff that adds a surface line, judged against the live side
+      writeFileSync(path.join(T, 'src', 'terms.js'), K4_TERMS_SRC.replace("  'setup.other'", "  'again.contact': 'K4PH_SURFACE_FIVE: a close-contact sentence placeholder.',\n  'setup.other'"));
+      const d = filterOutput(runIn(T, 'git', ['diff', '-U0', '--', 'src/terms.js']), { root: T, live: true });
+      noK4(d, 'the diff');
+      assert.ok(d.includes('[line withheld: it holds a held-out preset surface (K4)]'), 'the added row is withheld');
+      // fails closed: a src/sim.js that is there but cannot be read
+      writeFileSync(path.join(T, 'src', 'sim.js'), K4_SIM.replace('const PRESETS = {', 'const PRESETS = {{'));
+      assert.throws(() => filterOutput('1:// K4PH_KEEP: a known tool line', { root: T, file: 'tools/k4-ph.mjs' }), /held-out preset surfaces could not be read from src\/sim\.js/, 'fails closed');
+    } finally { S.done(); }
+  });
+  await t.test('(2) this repository, line numbers only', () => {
+    const sim = readFileSync(path.join(ROOT, 'src', 'sim.js'), 'utf8'), terms = readFileSync(path.join(ROOT, 'src', 'terms.js'), 'utf8');
+    const k4 = k4Texts({ sim, terms });
+    assert.ok(k4.length >= 12, `the surfaces are read (${k4.length} strings)`);
+    const win = new Set();
+    for (const x of k4) for (let i = 0; i + K4_WINDOW <= x.length; i++) win.add(x.slice(i, i + K4_WINDOW));
+    const holds = (l) => k4.some((x) => l.includes(x)) || [...Array(Math.max(0, l.length - K4_WINDOW + 1)).keys()].some((i) => win.has(l.slice(i, i + K4_WINDOW)));
+    const counts = {};
+    for (const [rel, text] of [['src/sim.js', sim], ['src/terms.js', terms]]) {
+      const lines = text.split('\n'), printed = [];
+      let n = 0;
+      lines.forEach((l, k) => {
+        if (!holds(l)) return;
+        n++;
+        if (filterOutput(`${k + 1}:${l}`, { file: rel }) !== '') printed.push(k + 1);
+      });
+      assert.ok(printed.length === 0, `${rel}: lines holding a surface printed: ${printed.join(', ')}`);
+      counts[rel] = n;
+    }
+    assert.ok(counts['src/sim.js'] >= 8 && counts['src/terms.js'] >= 3, `lines checked: ${JSON.stringify(counts)}`);
+    // the three ZTerms keys' own lines, found by key in memory
+    const tl = terms.split('\n');
+    for (const key of K4_TERMS) {
+      const at = tl.findIndex((l) => l.includes(`'${key}'`) && /:\s*['"`]/.test(l));
+      assert.ok(at >= 0, `${key}: its line is found`);
+      assert.ok(filterOutput(`${at + 1}:${tl[at]}`, { file: 'src/terms.js' }) === '', `${key}: line ${at + 1} is withheld`);
+    }
+  });
 });

@@ -176,13 +176,26 @@ export const NOSCRIPT_HEAD = '<noscript><style>#z-damaged{display:none!important
 // when the page's last script did not finish. The page's end marker is window.ZEND (the last statement of src/app.js,
 // added in step 3 by builder O, N-3); until then window.ZedDebug, which src/app.js's init sets before load, stands for it.
 // An old browser that shows #z-legacy gets no damaged flag (the legacy notice says enough).
-export function zbootScript(prefix) {
+// (Final review, MUST and SHOULD: the end marker alone missed a blocked script that the app does not need to boot: one
+// altered byte in the observer, the keyed strings, the exercise module or the guide's scores left the page running without
+// that part and with no notice. So at load ZBOOT also checks the global each later script defines (`need`, from what the
+// build inlined: the vendored libraries, ZDATA, the scores, the engine, the observer, the strings and the exercise module),
+// and any one still undefined flags the file. A copy cut inside its head, before the notices, has no #z-damaged: ZBOOT then
+// adds it, with the notice's text, as the body's first element, and it restores that text when the cut fell inside it.)
+// Each vendored page script's global, by package (vendor/manifest.json's role "page"); an unknown package fails the build.
+export const VENDOR_GLOBALS = Object.freeze({ d3: 'd3', 'topojson-client': 'topojson' });
+export function zbootScript(prefix, need = []) {
   const ver = (/^zed-offline-(\d+)\.$/.exec(prefix) || [])[1];
   if (!ver) throw new Error(`the offline storage prefix ${JSON.stringify(prefix)} is not zed-offline-<version>.`);
+  if (!Array.isArray(need) || need.some((g) => !/^[A-Za-z_$][\w$]*$/.test(String(g)))) throw new Error('ZBOOT\'s globals must be plain names');
   return '(function(){var d=document,h=d.documentElement;h.className=h.className?h.className+" zboot":"zboot";' +
     'window.ZBOOT=' + JSON.stringify({ out: 'offline', ver, prefix }) + ';' +
-    'function end(){if(window.ZEND||window.ZedDebug)return;var l=d.getElementById("z-legacy");' +
-    'if(l&&window.getComputedStyle&&window.getComputedStyle(l,null).display!=="none")return;h.className+=" zdamaged";}' +
+    'var n=' + JSON.stringify(need) + ',t=' + JSON.stringify(NOTICES.damaged) + ';' +
+    'function end(){var k,m=!(window.ZEND||window.ZedDebug);for(k=0;k<n.length;k++)if(typeof window[n[k]]==="undefined")m=true;' +
+    'if(!m)return;var l=d.getElementById("z-legacy");' +
+    'if(l&&window.getComputedStyle&&window.getComputedStyle(l,null).display!=="none")return;h.className+=" zdamaged";' +
+    'var z=d.getElementById("z-damaged"),b=d.body||h;if(!z){z=d.createElement("div");z.id="z-damaged";z.className="z-notice";' +
+    'z.setAttribute("role","alert");b.insertBefore(z,b.firstChild);}if(z.textContent!==t)z.textContent=t;}' +
     'if(window.addEventListener)window.addEventListener("load",end,false);})();';
 }
 // The Content-Security-Policy (K6 (a)): one sha256 per inline script, in document order. The headers file adds
@@ -462,7 +475,9 @@ export async function build({
   if (want.has('offline')) {
     const cfg = OUTPUTS.offline;
     const v = await vendorParts(vendorRoot);
-    const zboot = zbootScript(cfg.prefix);
+    // (final review: the globals ZBOOT checks at load, one per later script, from what this build inlined)
+    const need = v.globals.concat(['ZDATA', 'ZREALISM', 'ZSim', 'ZOfficial'], terms === null ? [] : ['ZTerms'], exercise === null ? [] : ['ZExercise']);
+    const zboot = zbootScript(cfg.prefix, need);
     const body = expand(template.slice(headEnd), { VENDOR: v.scripts.join('\n') });
     const CSP_MARK = '\u0001csp\u0001';
     let doc = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
@@ -553,8 +568,10 @@ async function vendorParts(vendorRoot) {
   if (!check.ok) throw new Error(`vendor hash mismatch: vendor/ does not match vendor/manifest.json (${check.problems.slice(0, 3).join('; ')})`);
   const manifest = loadManifest(vendorRoot);
   const vread = (rel) => readFile(path.join(vendorRoot, 'vendor', rel));
-  const scripts = [], escapeRewrites = {};
+  const scripts = [], escapeRewrites = {}, globals = [];
   for (const f of pageEntries(manifest)) {
+    if (!Object.prototype.hasOwnProperty.call(VENDOR_GLOBALS, f.package)) throw new Error(`build.mjs: no global named for the vendored page script ${f.package} (VENDOR_GLOBALS)`);
+    globals.push(VENDOR_GLOBALS[f.package]);
     const text = (await vread(f.path)).toString('utf8');
     const n = countEscapes(text);
     if (n !== (f.escapeRewrites ?? 0)) throw new Error(`vendor/manifest.json: escapeRewrites of ${f.name} is ${f.escapeRewrites ?? 0}, the build counts ${n}`);
@@ -594,7 +611,7 @@ async function vendorParts(vendorRoot) {
   const names = [...new Set([...pageEntries(manifest), ...fontEntries(manifest)].map((f) => `${f.package} ${f.version} (${f.licence})`))];
   const noticesComment = `<!-- Third-party notices. This file inlines ${names.join(', ')}. Their licence texts follow; ` +
     `vendor/manifest.json in the source repository lists every inlined file with its hashes.\n\n${texts.join('\n\n')}\n-->`;
-  return { manifest, scripts, fontCss: faces.join('\n'), escapeRewrites, noticesComment };
+  return { manifest, scripts, globals, fontCss: faces.join('\n'), escapeRewrites, noticesComment };
 }
 
 // The ban list of plan §3.9 (B12-4), outside <script> bodies: a src, srcset or href attribute holding a URL with a scheme

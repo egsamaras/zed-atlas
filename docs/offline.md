@@ -31,7 +31,7 @@ Distributed with it:
 |---|---|
 | `zed-atlas-offline.html` | The page |
 | `SHA256SUMS` | The SHA-256 of the page, of the two files below and of the viewer's version (`index.html`), one line each: 64 hexadecimal characters, two spaces, the file name |
-| `zed-atlas-offline.cdx.json` | Its software bill of materials (CycloneDX 1.5 JSON): each vendored file as a component, with its package URL and version, SHA-256 and SHA-512 and licence, and the modules d3 bundles as its sub-components |
+| `zed-atlas-offline.cdx.json` | Its software bill of materials (CycloneDX 1.5 JSON): each vendored file as a component, with its package URL and version, SHA-256 and SHA-512 and licence, and, as d3's sub-components, the nine pieces of code it bundles under notices of their own (without versions; d3's other bundled modules, under d3's own licence, are not listed) |
 | `zed-atlas-offline.headers.txt` | Two HTTP headers for an intranet web server (§3.2) |
 | `docs/offline.md` | This guide |
 
@@ -88,8 +88,10 @@ This extracts each library and font from the file and checks that they are exact
 from separately operated services (the npm registry and jsDelivr, and cdnjs for d3), carried a valid npm registry
 signature, and was at least 14 days old when fetched. That proves the bytes were not changed in transport or at a mirror;
 it cannot prove that the original publication was honest (the registry signature and the 14-day rule are the only guards
-against that). `npm run build` at the same commit gives the same bytes again: the build takes no clock or random input
-(a test builds twice on one machine and compares the bytes; a rebuild on another machine was not tried).
+against that). `npm run build` at the same commit gives the same bytes again, with `SOURCE_DATE_EPOCH` unset: the build takes no clock
+or random input (a test builds twice on one machine and compares the bytes; a rebuild on another machine was not tried).
+When `SOURCE_DATE_EPOCH` is set, as reproducible-build environments often do, the build uses it as the data's build time,
+so the bytes, and every hash in `SHA256SUMS`, differ from the published ones: unset it to reproduce them.
 
 ## 3. Running it
 
@@ -183,7 +185,7 @@ These notices are in English and need no script, so they show even when the file
 |---|---|---|
 | "This page needs Microsoft Edge or Google Chrome, version 111 or later." | An older browser, or Internet Explorer mode | Open the file in a current Edge or Chrome |
 | "Zed Atlas needs JavaScript. If your organisation blocks scripts in local files, ask IT to allow this file, or to serve it from an intranet web server (see the instructions distributed with this file)." | JavaScript is turned off | Ask IT (§4) |
-| "This file is incomplete or damaged, or its scripts were blocked. Download it again and compare its SHA-256 with the one published with it; if it matches, ask IT to allow this file's scripts (see the instructions distributed with this file)." | The file was cut short or altered (one changed byte in a script is enough: its hash no longer matches the policy, so the browser refuses to run it), or a policy or a server blocked its scripts | Check the hash (§2.2); if it matches, ask IT (§4) |
+| "This file is incomplete or damaged, or its scripts were blocked. Download it again and compare its SHA-256 with the one published with it; if it matches, ask IT to allow this file's scripts (see the instructions distributed with this file)." | The file was cut short or altered (one changed byte in a script is enough: its hash no longer matches the policy, so the browser refuses to run it; the file's first script checks, once loading ends, that every later script ran, and writes this notice itself when the copy was cut before it), or a policy or a server blocked its scripts | Check the hash (§2.2); if it matches, ask IT (§4) |
 
 **The slow-engine notice.** After it starts, the page times one piece of work it always does at start-up. When that takes
 much longer than usual (as when Edge's enhanced security mode has turned the JIT off), a dismissible line at the top of

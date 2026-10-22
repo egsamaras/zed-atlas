@@ -487,6 +487,45 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.match(NOTICES.damaged, /^This file is incomplete or damaged, or its scripts were blocked\. Download it again and compare its SHA-256/);
   });
 
+  // (final review, MUST and SHOULD: one altered byte in a script the app does not need to boot (the observer, the strings,
+  // the exercise module, the guide's scores) left the page running without that part and with no notice; a copy cut in its
+  // head, before the notices, was a blank page. ZBOOT is run here in a vm with a stand-in document.)
+  await t.test('B12-12: ZBOOT flags the file at load when any later script\'s global is missing, not only the end marker, and writes the damaged-file notice itself when the copy was cut before it or inside it', () => {
+    const zboot = inlineScripts(off)[0];
+    const need = ['d3', 'topojson', 'ZDATA', 'ZREALISM', 'ZSim', 'ZOfficial', 'ZTerms', 'ZExercise'];
+    assert.ok(zboot.includes('var n=' + JSON.stringify(need) + ','), 'ZBOOT checks one global per later script, as the build inlined them');
+    assert.ok(zboot.includes(JSON.stringify(NOTICES.damaged)), 'ZBOOT carries the notice\'s text');
+    const run = (missing, { legacy = 'none', notice = 'whole' } = {}) => {
+      const els = {}, kids = [];
+      const mk = (id) => ({ id, className: '', textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } });
+      if (notice !== 'absent') els['z-damaged'] = Object.assign(mk('z-damaged'), { className: 'z-notice', textContent: notice === 'whole' ? NOTICES.damaged : NOTICES.damaged.slice(0, 30) });
+      els['z-legacy'] = mk('z-legacy');
+      const body = { firstChild: { id: 'first' }, insertBefore(n, ref) { kids.push([n, ref]); els[n.id] = n; return n; } };
+      const h = { className: '' };
+      const document = { documentElement: h, body, getElementById: (id) => els[id] || null, createElement: () => mk('') };
+      let onload = null;
+      const window = { addEventListener: (ev, f) => { if (ev === 'load') onload = f; }, getComputedStyle: (el) => ({ display: el.id === 'z-legacy' ? legacy : 'block' }) };
+      for (const g of need.concat(['ZEND'])) if (!missing.includes(g)) window[g] = g === 'ZREALISM' ? null : {};
+      vm.runInNewContext(zboot, { window, document });
+      assert.equal(h.className, 'zboot', 'zboot is set first');
+      onload();
+      return { cls: h.className, els, kids };
+    };
+    assert.equal(run([]).cls, 'zboot', 'every global set (the scores may be null): no flag');
+    for (const g of need.concat(['ZEND'])) {
+      const r = run([g]);
+      assert.equal(r.cls, 'zboot zdamaged', `${g} missing: flagged`);
+      assert.equal(r.els['z-damaged'].textContent, NOTICES.damaged, `${g} missing: the notice whole`);
+    }
+    const cut = run(['ZDATA', 'ZEND'], { notice: 'absent' });
+    assert.equal(cut.cls, 'zboot zdamaged');
+    assert.equal(cut.kids.length, 1, 'cut before the notices: one element added');
+    const [el, ref] = cut.kids[0];
+    assert.ok(el.id === 'z-damaged' && el.className === 'z-notice' && el.attrs.role === 'alert' && el.textContent === NOTICES.damaged && ref.id === 'first', 'as the body\'s first element, with the notice\'s id, class, role and text');
+    assert.equal(run(['ZEND'], { notice: 'cut' }).els['z-damaged'].textContent, NOTICES.damaged, 'cut inside the notice: its text restored');
+    assert.equal(run(['ZTerms'], { legacy: 'block' }).cls, 'zboot', 'an old browser that shows #z-legacy gets no flag');
+  });
+
   await t.test('B12-4: the ban list (plan §3.9) on the offline file', () => {
     assert.deepEqual(offlineBanList(off), []);
     // An independent scan: markup outside scripts and comments (style bodies apart), every tag's attributes.
