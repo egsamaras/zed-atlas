@@ -1,9 +1,9 @@
 # Zed Atlas: methods
 
-**Version:** v14, package 12's accepted head `56679e3` (untagged and unreleased as of 2026-10-22; `CHANGELOG.md`).
-**Date:** 2026-10-22. **Author:** Stratos Samaras (proposed; flagged for the author's review, plan section 0.1, L3).
-**Licence of this document:** CC BY 4.0, proposed in package 13 and adopted only if the author merges `package-13`
-(plan section 0.1, L4; `NOTICE.md`).
+**Version:** v14, package 12's accepted head `56679e3`, tagged v14 and released on 2026-10-23 (A38; `CHANGELOG.md`).
+**Date:** 2026-10-22; status lines updated on 2026-10-23 (A38). **Author:** Stratos Samaras (plan section 0.1, L3; adopted by the author on 2026-10-23, A38).
+**Licence of this document:** CC BY 4.0, adopted by the author on 2026-10-23 (A38; plan section 0.1, L4;
+`NOTICE.md`); third-party material quoted in it keeps its owners' terms.
 
 > **Status.** Internal document. Not peer reviewed. Internal review by Claude agents, not independent:
 > [`docs/methods-review.md`](methods-review.md).
@@ -30,9 +30,9 @@ place, and none of the internal reviews is independent. The work followed packag
 project's private git history before the measurement; not externally registered or independently time-stamped.** Since
 2026-10-15 the agents have worked under the author's delegation ("go ahead. finish all steps without asking my feedback.
 I will review at the end. I trust you and you know what I want us to achieve.", A34), and every decision taken under it
-is recorded as Claude's, for the author's end review. The author's own decisions are marked as such where they occur: the
+is recorded as Claude's, for the author's end review, which the author gave on 2026-10-23 (A38). The author's own decisions are marked as such where they occur: the
 four item 8 exemptions of 2026-10-19 (A35) and the decision of 2026-10-18 to drop Arabic and French for now ("we should
-drop arabic and french for now", A36).
+drop arabic and french for now", A36), and the release and licence decisions of 2026-10-23 (A38).
 
 **How to read the citations.**
 - "SPEC §x.y" (or a bare "§x.y") is a section of `SPEC.md`, the authoritative current-state specification. "A35",
@@ -234,8 +234,8 @@ directed land edges (456 normal, 106 open, 34 restricted, 42 closed) and 18 dire
 **Climate** (SPEC §2.2.1, §4.4): 12 monthly normals per country for 1991–2020 (NOAA PSL GHCN_CAMS), corrected for
 elevation and weighted by where people live (GeoNames places of 15,000+); regions get their own shifted normals.
 
-**Sources, vintages and licences** (SPEC §4.3, which gives the exact credit lines; `NOTICE.md`, package 13's proposed
-licence notice, gives the terms of each file):
+**Sources, vintages and licences** (SPEC §4.3, which gives the exact credit lines; `NOTICE.md`, package 13's licence
+notice, adopted by the author on 2026-10-23 (A38), gives the terms of each file):
 
 | Data | Source | Vintage | Licence (as SPEC §4.3 records it) |
 | --- | --- | --- | --- |
@@ -1179,7 +1179,7 @@ validation into dependent and independent comes from the report's body, which wa
 - **Package 11's rows K1–K9 and M1–M10, P11-A and P11-O** (A35): kernel checks against analytic values on isolated pools,
   mechanism tests on synthetic diseases and hand-set clones, and the observer contract. **They verify two of the four
   presets** (COVID-19-like and H1N1-like) and synthetic diseases, never a held-out preset (README lines 883 and 891); the
-  values are in A35's predictions-against-results table (`SPEC.md` line 3459 onwards). For example K1 checks the early
+  values are in A35's predictions-against-results table (`SPEC.md` line 3460 onwards). For example K1 checks the early
   growth (0.1276 and 0.2321 a day against 0.1279 and 0.2323), K2 the final size, K3–K5 the deaths, admissions and onset to
   death, K6 conservation (`massError` 3.5e-16), K7 sub-step convergence, K8 a small discrete pool and K9 an at-risk
   disease (A35). M1 (Fraser's ordering) fails as worded with a correct kernel (section 9.8).
@@ -1725,7 +1725,7 @@ material, are questions for the author (plan section 0, L3; `NOTICE.md`).
 built from a plan committed before its code (`docs/package-6-plan.md` to `docs/package-13-plan.md`), and earlier
 packages' designs are in `SPEC-HISTORY.md`. Since 2026-10-15 the agents have worked under the author's delegation (A34),
 and the author's own decisions are recorded as such: the four item 8 exemptions of 2026-10-19 (A35) and the decision of
-2026-10-18 to drop Arabic and French for now (A36).
+2026-10-18 to drop Arabic and French for now (A36), and the release and licence decisions of 2026-10-23 (A38).
 
 **The review record** (`docs/methods-review.md`; plan section 3; L12): internal review by Claude agents briefed to take
 the perspective of an epidemic modeller (R-M) and of a public-health trainer (R-TR), with citation (R-C), licence (R-LX)
@@ -1785,7 +1785,7 @@ A STRESS-ABS map (Monks et al. 2019) was optional and is not given.
 
 **Re-implementation depends on SPEC.** Where this document summarises a construction (the land volumes, the domestic
 rates, a split country's air allocation), SPEC is the authoritative ODD Details, so an outside re-implementation depends
-on SPEC being released with the code; the repository is private, and release is the author's decision.
+on SPEC being published with the code; the repository is private, and making it public is the author's decision (not taken at the release of 2026-10-23, A38).
 
 ---
 
@@ -2022,7 +2022,7 @@ document [unverified].
 | The target being predicted, its time horizon, and real-time or retrospective use | no | no target is predicted; the closest analogue is arrival order, scored retrospectively on past outbreaks (sections 9.3, 9.5) |
 | Data sources, versions and access | yes | section 2; SPEC §4.3; the data are in the (private) repository |
 | Model description, assumptions and parameterisation | yes | sections 3–7; this document's Appendix B |
-| Code availability | partly | the repository is private; a code licence is proposed (`LICENSE`), and publication is the author's decision |
+| Code availability | partly | the repository is private; the code is under the MIT licence (`LICENSE`), adopted by the author on 2026-10-23 (A38), and publication is the author's decision |
 | Evaluation methods and metrics | yes | section 9.3 (Spearman ρ, country bootstrap, paired Δ) |
 | Uncertainty in the outputs | partly | a country bootstrap only; no run-to-run or parameter uncertainty interval (sections 9.3, 9.7) |
 | Comparison with baseline or null models | yes | distance and airport-size baselines (section 9.3) |

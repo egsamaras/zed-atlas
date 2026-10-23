@@ -6,6 +6,17 @@
     "readmeAsOf": "56679e3",
     "date": "2026-10-22"
   },
+  "refreshed": {
+    "date": "2026-10-23",
+    "record": "A38",
+    "base": "98168f9",
+    "readmeLinesChanged": [
+      671,
+      830,
+      1089,
+      1093
+    ]
+  },
   "readme": {
     "file": "README.md",
     "lines": 1191,
@@ -32,8 +43,8 @@
       "from": 1,
       "to": 1191,
       "lines": 1191,
-      "sha256": "115b8391c952f42808402a4865560e39dc77ecbf1b8b2eff130850ab4662fbf4",
-      "sha256ExceptInPlace": "71534d7bc04a1799a79de9ac12fe274dcd080b69aaecb092a8f63e49bdb821fe"
+      "sha256": "85f91c8e001b2808e75861077a53caa2d49bf6760199d7abf26eca73d10dbeca",
+      "sha256ExceptInPlace": "ec0516b1455abf5ac49dd5ce07577fe8d687430b2d22f54d2b69f11ab6b86050"
     },
     "inPlace": [
       5,

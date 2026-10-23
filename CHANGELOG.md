@@ -3,18 +3,18 @@
 All notable changes to Zed Atlas, newest first, in the style of "Keep a Changelog" 1.1.0
 (https://keepachangelog.com/en/1.1.0/).
 
-**Status.** This changelog is one of package 13's documents. Like the licences it describes in its first entry, it is a
-proposal: it takes effect only if the author, Stratos Samaras, adopts it by merging the `package-13` branch. Nothing in
-it has been released, published or sent.
+**Status.** This changelog is one of package 13's documents. With the licences it describes in its first entry, it was
+adopted by the author, Stratos Samaras, on 2026-10-23 (A38), when `package-13` was merged into `main`; v12, v13 and v14
+were tagged and the artifact was republished with v14's page the same day. The repository stays private.
 
 **How this was made.** The code, the data estimates, the specification, the documents (this changelog included) and
 every internal review of them were produced by Claude agents (Anthropic's AI system) directed by the author. There has
 been no external review and no independent review of the work.
 
 **How the versions are numbered.**
-- The versions are the published artifact's versions. v4 to v11 are git tags. v12, v13 and v14 are the accepted heads of
-  packages 10, 11 and 12: untagged and unreleased, awaiting the author's review (package 10's decision D22, SPEC
-  Appendix A, record A34).
+- The versions are the published artifact's versions. v4 to v14 are git tags. v12, v13 and v14 are the accepted heads of
+  packages 10, 11 and 12, tagged on 2026-10-23 after the author's review (package 10's decision D22, SPEC Appendix A,
+  records A34 and A38). v12 and v13 were not published separately: the artifact went from v11 to v14 on 2026-10-23.
 - v1 to v3 predate the repository: its root commit, `bb4af36`, is v4. What survives of the earlier engines is what SPEC
   §0.3's frozen-engines table records: `tools/baseline-v2/` is the engine before realism package 1, `tools/baseline-v3/`
   the engine after it, and `tools/baseline-v4/` the engine after realism package 2, that is, v4's own. Nothing of v1
@@ -34,7 +34,7 @@ time-stamped.
 
 ---
 
-## [Unreleased]: documents (package 13)
+## [Package 13]: documents, merged into `main` on 2026-10-23, untagged (no page change)
 
 Built on v14 (`56679e3`), on the branch `package-13`; documents only.
 
@@ -51,6 +51,7 @@ Built on v14 (`56679e3`), on the branch `package-13`; documents only.
     offer (carried unconditionally; it cannot be met from the repository today, SPEC B.1 and B.2), the vendored code and fonts by reference to `vendor/manifest.json`, the
     no-endorsement statement and the map disclaimer. Neither output carries the project's own notice yet, so `LICENSE`
     and `NOTICE.md` must accompany a distributed copy of either.
+    - Adopted by the author on 2026-10-23 (A38).
   - `package.json` gains `"license": "MIT"`; this changelog.
   - The README gains a final section on these documents and pointers to them; one sentence of `docs/offline.md` and
     some documentary statements in SPEC and the README (that the code had no licence yet, and about OpenFlights and the
@@ -63,7 +64,7 @@ Built on v14 (`56679e3`), on the branch `package-13`; documents only.
   with its fixture `test/fixtures/p13-readme.json`, and spec-check item 15 extended to these documents.
 - **Records:** A37; the plan `docs/package-13-plan.md`.
 
-## [v14]: unreleased (package 12, accepted at `56679e3` on 2026-10-22)
+## [v14] - 2026-10-23 (tag on `56679e3`, published as the artifact; package 12, accepted on 2026-10-22)
 
 - **For users:** government-network readiness. The offline file `dist/zed-atlas-offline.html` (English; no network
   request; a content security policy), with d3 7.9.0, topojson-client 3.1.0 and the Archivo and Newsreader fonts
@@ -77,7 +78,7 @@ Built on v14 (`56679e3`), on the branch `package-13`; documents only.
   took about 5.7–6.4 s against its 5 s budget, and the budget was left unchanged for the author (SPEC B.1, item 114).
 - **Records:** A36; the plan `docs/package-12-plan.md`.
 
-## [v13]: unreleased (package 11, accepted at `89d2ead` on 2026-10-20)
+## [v13] - 2026-10-23 (tag on `89d2ead`, not published separately; package 11, accepted on 2026-10-20)
 
 - **For users:** pathogen mode (disease mode in the page): an illustrative infectious-disease model on the same world,
   governments and official figures, with four illustrative disease presets (COVID-19-like, H1N1-like, SARS-like and
@@ -102,7 +103,7 @@ Built on v14 (`56679e3`), on the branch `package-13`; documents only.
   quiet machine by SPEC §7.7's rule: the 1-minute load average stood at 2.6–11.5 at the runs' starts (A35).
 - **Records:** A35; the plan `docs/package-11-plan.md`.
 
-## [v12]: unreleased (package 10, accepted at `5227a32` on 2026-10-16)
+## [v12] - 2026-10-23 (tag on `5227a32`, not published separately; package 10, accepted on 2026-10-16)
 
 - **For users:** exercise mode, for facilitated tabletop exercises (country and international cells, turns, injects,
   decisions with reasons, an after-action review and a saved record), and the intended-use statement

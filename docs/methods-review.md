@@ -1,5 +1,7 @@
 # Zed Atlas: methods review record
 
+Adopted by the author on 2026-10-23 (A38). The record below is kept as written, except the last counsel question of the external review brief (section 8), updated that day for the adoption.
+
 Internal review by Claude agents briefed to take the perspective of an epidemic modeller and of a public-health trainer,
 with citation, licence and held-out checkers. Not independent. Not external peer review. Every reviewer is the same AI
 system as the writers, working under the same project rules and framing, so blind spots are likely shared. The reviewers
@@ -847,7 +849,7 @@ suffice, given that the offer cannot be met from the repository today? Are the c
 references right, and which terms attach to the UHC values (the World Bank's or WHO's)? Is the vendored set's notice
 complete? May the airports compilation, of unrecorded origin, be shipped? What is the copyright status of AI-generated
 material, and does any employer hold rights? Is MIT's notice condition met when `LICENSE` travels beside an output?
-Should the proposed licences (L2, L3, L4 and L16, flagged for the user) be adopted as written?
+Are the licences the author adopted on 2026-10-23 (L2, L3, L4 and L16; SPEC Appendix A38) sound as written, or should any be changed?
 
 **The materials:** the package 13 texts, `SPEC.md`, the code, the in-sample results files and, for the modeller only
 and at the user's choice, the README's held-out results. **The exclusions:** no forecasting use; anyone who will later

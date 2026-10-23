@@ -750,6 +750,18 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator (acting for I, the plan's section 9 step 8.7) at package 13's acceptance; the last entry of package 13. A37 records the handling, the counts and the closing rule."
+  },
+  {
+   "stage": "release of v12 to v14 and the licences (the user's end review, 2026-10-23; docs/release-v14-plan.md, SPEC A38): the release change, its reviews and gates, the close-out, the merge, the tags and the republish",
+   "date": "2026-10-23",
+   "configs": [
+    "No held-out score was computed, neither held-out reference file was opened and no page was built: the release changed documents, SPEC, the README (in place), the D13-8 footer constant, one DECISION_RECORDS line and the D13-11 fixture. The artifact was republished with v14's page (dist/index.html, byte-identical to 56679e3's), which, like every published version since v6, carries the guide's realism rows (held-out ones included) as window.ZREALISM; the orchestrator did not open it.",
+    "Standing tool reads, each in memory with counts, hashes or pass/fail printed: npm test at the release run's final gate and at the close-out's gate (the standing Test suite exposure); test/docs.test.mjs and spec-check after each owner's edits and at every gate (as package 13's entry 54 lists); the D13-11 fixture refreshes (protected README ranges hashed, numbers only); every strict-printer read and its withheld counts.",
+    "Two withheld lines were edited unseen by the orchestrator, each by an owner's prepared exact-substring script that printed counts and pass/fail only: NOTICE.md:117 (its '(proposed)' marker) and README.md:830 (package 11's release-status sentence, a sentence R-H had checked for shared runs appended).",
+    "Departures, nothing held-out printed (A38 names them as a class): a grep -rln over test/ and tools/ by the documents owner scanned the contents of tools/heldout-refs.mjs and of realism result files (only test/docs.test.mjs:731 printed); the spec owner's grep over tools/*.mjs opened tools/heldout-refs.mjs (nothing printed); a git diff hunk header printed about 80 characters of a withheld SPEC line (Appendix A's introduction); the release run's final gate grep printed three withheld SPEC heading lines (A23, Appendix B, B.2)."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator after the release (merge of package-13 into main, tags v12-v14, the republish). Full reads: the release workflows' journals (harness-held, private) and ~/Documents/zed-atlas-work-backup/release-v14/."
   }
  ],
  "window": [

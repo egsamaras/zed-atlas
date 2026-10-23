@@ -214,14 +214,14 @@ export const SOURCE_NAMES = Object.freeze([
 const LICENCE_RES = [/CC BY(?:-[A-Z]{2})*(?:-[A-Z]{2})? \d\.\d(?: IGO)?/g, /public domain/gi, /ODbL/g, /WHO terms(?: of use)?/g,
   /no restrictions/gi];
 // Item 6: the decision records of the package-5 plan (SPEC-HISTORY §13.5.1), each a heading of Appendix A with a keyword of its title.
-// Package 6 adds its plan's records (A25–A27) and the user's decisions after its build (A28: U1–U5); package 7 its own (A29); package 8 its own (A31); package 9 its own (A32); package 10 its own (A34); package 11 its own (A35); package 12 its own (A36); package 13 its own (A37).
+// Package 6 adds its plan's records (A25–A27) and the user's decisions after its build (A28: U1–U5); package 7 its own (A29); package 8 its own (A31); package 9 its own (A32); package 10 its own (A34); package 11 its own (A35); package 12 its own (A36); package 13 its own (A37); the release after the user's end review its own (A38).
 export const DECISION_RECORDS = Object.freeze([
   ["A1", "D1"], ["A2", "test 8"], ["A3", "busiest airport"], ["A4", "air routes"], ["A5", "REG_LOCK"],
   ["A6", "held-out rule"], ["A7", "origin rule"], ["A8", "isolated instrument"], ["A9", "Second waves"],
   ["A10", "holdout definition"], ["A11", "domestic flights"], ["A12", "Web Worker"], ["A13", "futures"],
   ["A14", "test 12"], ["A15", "survivor check"], ["A16", "near-limit"], ["A17", "NEAR_EXEMPT"], ["A18", "identity"],
   ["A19", "consolidation"], ["A25", "ceiling"], ["A26", "observer"], ["A27", "official-figures constants"],
-  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"], ["A33", "no size ceiling"], ["A34", "exercise"], ["A35", "pathogen"], ["A36", "government-network"], ["A37", "credibility"],
+  ["A28", "U1"], ["A29", "route"], ["A30", "timing checks"], ["A31", "polish"], ["A32", "own figures"], ["A33", "no size ceiling"], ["A34", "exercise"], ["A35", "pathogen"], ["A36", "government-network"], ["A37", "credibility"], ["A38", "release"],
 ]);
 // Item 12: the 13 items of the old known-limits list (SPEC-HISTORY §12.12), the README's "Choices still open" and the declined
 // amendment C1, each by a keyword that Appendix B must contain.

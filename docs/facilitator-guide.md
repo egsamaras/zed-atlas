@@ -5,8 +5,8 @@ mode, for trainers in governments and international health organisations. It cov
 worked sample scenario, timings, roles, injects, a debrief tied to the International Health Regulations (2005), and
 printable handouts (`docs/facilitator/handouts.html`).
 
-**Licence of this guide:** CC BY 4.0, proposed in package 13 and adopted only if the author merges `package-13`
-(`NOTICE.md`). The WHO works it cites keep their own licences (section 14).
+**Licence of this guide:** CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), adopted by the author, Stratos Samaras, on 2026-10-23 (SPEC Appendix A38); attribute it as `NOTICE.md` section 1 says.
+The WHO works it cites keep their own licences (section 14).
 
 Everything the guide says about the page comes from the README's "Exercise mode (package 10)" section, SPEC §5.10,
 §5.11 and §5.12, SPEC §3.9, SPEC Appendix A34, A35 and A36, [`docs/offline.md`](offline.md) and
@@ -42,9 +42,9 @@ and builds an after-action report for the debrief. The README's
 [Exercise mode (package 10)](../README.md#exercise-mode-package-10) section describes it in full; SPEC §5.10 is the
 page's specification.
 
-**Which version.** This guide describes v14 (package 12's accepted head, `56679e3`), which at the time of writing
-(2026-10-22) is not released. Exercise mode, disease mode and the offline file arrived in v12 to v14, which await the
-author's review; the version published on claude.ai at the time of writing is v11, which has none of them
+**Which version.** This guide describes v14 (package 12's accepted head, `56679e3`), released on 2026-10-23 after the
+author's end review (SPEC Appendix A38). Exercise mode, disease mode and the offline file arrived in v12 to v14, all
+three tagged that day; the version published on claude.ai is now v14, and v12 and v13 were not published separately
 (`CHANGELOG.md`).
 
 ### Who the guide is for
@@ -306,7 +306,7 @@ The military lever is never a team decision. Handout H2 gives each team its own 
 
 | When | Step | Working time |
 |---|---|---|
-| Six to eight weeks before (several ministries invited), else four | Agree the objectives with the sponsor, and the report's distribution (section 13); choose the participants and send the invitations; decide which output to use (the page in the claude.ai viewer, once v14 is published there, or the offline file on a locked-down network); both come from the person who distributes Zed Atlas in your organisation (no public link or release exists yet). For the offline file, agree it with IT now: send IT `docs/offline.md` sections 2–4, ask for any policy exception or intranet server, obtain the file by the approved route and check its hash (below). A policy exception usually takes more than a week in a government estate | 2–3 hours |
+| Six to eight weeks before (several ministries invited), else four | Agree the objectives with the sponsor, and the report's distribution (section 13); choose the participants and send the invitations; decide which output to use (the page in the claude.ai viewer, where v14 is published, or the offline file on a locked-down network); both come from the person who distributes Zed Atlas in your organisation (no public link or public release exists yet). For the offline file, agree it with IT now: send IT `docs/offline.md` sections 2–4, ask for any policy exception or intranet server, obtain the file by the approved route and check its hash (below). A policy exception usually takes more than a week in a government estate | 2–3 hours |
 | Three weeks before | A solo walk-through of the whole flow on your own machine: plan, start, one turn, End now, the reveal, the report and Leave | 1 hour |
 | Two weeks before | Prepare the plan in the planner, away from the room and off the projector; Rehearse; Find a scenario if needed; schedule the injects; Copy plan and keep the text; print the run sheet and the handouts. In the claude.ai viewer the run sheet cannot be printed (below) | 2 hours |
 | One week before | A dry run with the co-facilitator on the session's machine and browser, with Truth now (section 3); after the dry run, copy what you need and Leave, so the machine holds no saved exercise on the day; an equipment check on that machine (below) | 1–2 hours |
@@ -937,7 +937,7 @@ From government-network readiness (package 12; those of SPEC B.1 items 88–114 
 
 Verified on 2026-10-22 against WHO's own publication pages or the document itself, unless marked. Every WHO work listed
 is cited, never adapted, and keeps its own licence (CC BY-NC-SA 3.0 IGO where the entry states one); this guide's own
-proposed licence (CC BY 4.0, `NOTICE.md`) does not extend to them.
+licence (CC BY 4.0, `NOTICE.md`) does not extend to them.
 
 **WHO**
 

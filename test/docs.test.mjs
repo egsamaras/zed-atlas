@@ -728,7 +728,7 @@ test('D13-8. the handouts file: no script, no on… attribute, no remote src, hr
     return out;
   };
   const text = (s) => norm(decodeEnt(s.replace(/<style\b[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]*>/g, ' ')));
-  const FOOTER = 'Zed Atlas · for training, not forecasting · v14 · licence proposed: CC BY 4.0 (see NOTICE.md)';
+  const FOOTER = 'Zed Atlas · for training, not forecasting · v14 · © 2026 Stratos Samaras · CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/ (see NOTICE.md)';
   const handouts = byClass('handout');
   if (!handouts.length) bad.push('no handout sections (elements with the class "handout")');
   for (const h of handouts) if (!text(h.inner).includes(FOOTER)) bad.push(`the handout at line ${h.line} lacks the footer "${FOOTER}"`);

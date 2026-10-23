@@ -1,6 +1,6 @@
-# Proposed in package 13: this citation file, like LICENSE and the CC BY 4.0 grant in NOTICE.md, takes effect only if
-# the author adopts it by merging the package-13 branch. Unreleased: date-released, repository-code, url, doi and
-# contact are left for the author to add at release.
+# Prepared in package 13 and adopted by the author on 2026-10-23 (A38), with LICENSE and the CC BY 4.0 grant in
+# NOTICE.md. v14 was tagged and released that day; the repository stays private, so date-released, repository-code,
+# url, doi and contact are still left for the author to add at a public release.
 cff-version: 1.2.0
 message: "If you use Zed Atlas in training material, teaching or research, please cite it as below. Zed Atlas is a training and tabletop-exercise tool, not a forecasting tool."
 type: software
@@ -10,7 +10,7 @@ authors:
   - family-names: "Samaras"
     given-names: "Stratos"
 version: "v14"
-# MIT is the code's licence; the documents and the project's own data follow NOTICE.md (CC BY 4.0, proposed).
+# MIT is the code's licence; the documents and the project's own data follow NOTICE.md (CC BY 4.0, adopted 2026-10-23).
 license: MIT
 keywords:
   - "tabletop exercise"
