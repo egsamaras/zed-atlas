@@ -762,6 +762,19 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator after the release (merge of package-13 into main, tags v12-v14, the republish). Full reads: the release workflows' journals (harness-held, private) and ~/Documents/zed-atlas-work-backup/release-v14/."
+  },
+  {
+   "stage": "the user's read of the held-out pathogen results (2026-10-24): README lines 961-1009, package 11's protected subsection (H11), shown in full to the orchestrator as well",
+   "date": "2026-10-24",
+   "configs": [
+    "The user read README 961-1009 (the measurement paragraphs and the lines between the p11-heldout markers) for the first time, as A35's H11 and the end review intended. The orchestrator offered the command (sed -n '961,1009p' README.md) as a runnable block; the user ran it twice from the Claude Code chat, and both times its output was returned in full to the orchestrator (Claude), the first agent to view the held-out pathogen results. The README sentence 'No agent has printed or viewed them' lies in the protected range and was left unedited: it was true when written and is not true from this date.",
+    "The orchestrator then summarised and interpreted the results for the user in the chat, quoting values, for a LinkedIn post the user is drafting. No held-out reference file, tools/realism-v9.json or other held-out file was opened, nothing was computed, and nothing in the repository changed apart from this entry.",
+    "A benchmark workflow (wf_8f43e43b-d2d: four web researchers and four checkers) looked up published results on predicting SARS 2003 and mpox 2022 arrival order, comparable outbreaks, and SARS ascertainment in 2003. Its agents were not given the held-out results and were told not to read local files. Output: ~/Documents/zed-atlas-work-backup/heldout-benchmarks-2026-10-24.json.",
+    "Checks after writing this entry, in memory with counts or pass/fail printed: heldout-keys (only the exposures arrays changed; earlier entries unchanged), spec-check, and test/realism.test.mjs (the standing test-suite exposure).",
+    "Consequence: SARS 2003 and mpox 2022 are now spent as blind tests for this orchestrator's later work as well as the user's. As package 11 set, any later change touching the SARS-like or mpox-like presets or the observer needs its own justification from non-held-out evidence, a new logged measurement and a record."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator at the user's request ('yes, record entry 56', 2026-10-24). Session transcript 45cddde2 (harness-held, private)."
   }
  ],
  "origin": "CHN",
