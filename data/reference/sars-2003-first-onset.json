@@ -789,6 +789,21 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator, as the user asked when approving the review ('Lift it, log entry 57', 2026-10-24). SARS 2003 and mpox 2022 were already spent as blind tests (entry 56). Session transcript 45cddde2 (harness-held, private)."
+  },
+  {
+   "stage": "Package 14 (UX) planning (2026-10-24): the planning workflow, the draft's two review rounds, the user's answers and the plan commit",
+   "date": "2026-10-24",
+   "configs": [
+    "Workflow wf_f4ea7d97-195 (setup mapper, ZM-1 mapper, triage, three designers, two judges, writer, completeness critic, held-out critic, reviser) and workflow wf_37cd7589-66f (independent reviewer, two skeptics, second reviser) read maintained sources through tools/protected.mjs --filter or fixed-token grep -o; SPEC.md, README.md (outside 64-493 and 961-1009), plans and docs by section; results.json via python; UX review screenshots. Each agent's reads are listed in docs/package-14-plan.md section 7.2, the orchestrator's included.",
+    "Departures, as section 7.1 lists them: the setup mapper printed src/sim.js 4595-4618 (the disease presets in full, including the SARS-like and mpox-like descriptions, sources, caveat and values) and 4694-4700 (the close-contact reason); the ZM-1 mapper read src/sim.js 4595-4625 and ran the SARS-like and mpox-like presets in node for timing only, because the orchestrator's brief allowed engine timing runs without limiting the presets. It printed: SARS-like 191 ms; mpox-like 11 ms, the run ending on day 378. No other output of those runs was looked at, and the plan now forbids such runs (section 1.5 rule 12).",
+    "Further departures: several agents and the orchestrator viewed disease/03-setup-disease-top.png (the SARS-like and mpox-like cards with their descriptions) and some read results.json's DM-1 text (a close-contact note); two agents' greps over test/*.mjs reached test/realism.test.mjs and test/spec.test.mjs (nothing from them printed); the writer's SPEC 'exposure' grep printed about 10 lines naming a held-out preset (the held-out critic's in-memory count) and its SPEC 3892-3960 read 1 more; the held-out critic read docs/package-13-plan.md directly (lines naming the held-out presets and reference file names); in the final round, README 1-8 and 50-56 and docs/offline.md 135 and 192-195 were read by sed (screened), two pattern greps of src/sim.js printed fragments of lines 13, 490, 493, 1875 and 5170 (outside the preset block), and skeptic 2 listed test/ (held-out names removed before printing).",
+    "No held-out reference file, data/raw/owid-mpox*, tools/heldout-*, tools/realism-*.json, test/realism.test.mjs, test/spec.test.mjs or SPEC-HISTORY.md was opened by any agent or the orchestrator; no built page was opened; no test, smoke, build or realism or held-out measurement was run during planning; no web read. The P1 codes named by the plan were passed to PATHOGEN.decode by the held-out critic, which returned nothing; no world was made from them.",
+    "The user's answers (2026-10-24): D1 (a) chooser of five, D2 (a) set it and start ready (the demo's quick start too), D3 (a) paired futures, D4 (a) all findings staged; D5-D20 the recommendations, not objected to; Q1 remove the four-diseases drop-down fallback, Q2 checked backup pushes of package-14 after each gate, Q3 375x760, Q4 accept report changes against package 10.",
+    "Evidence: the agents' scratch folders under the session scratchpad p14/, and ~/Documents/zed-atlas-work-backup/p14-plan/ (the workflows' structured results).",
+    "Checks after writing this entry, in memory with counts or pass/fail printed: heldout-keys, tools/protected.mjs, spec-check, and test/realism.test.mjs (the standing test-suite exposure)."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator at the plan commit, as docs/package-14-plan.md section 7.1 requires. Session transcript 45cddde2 (harness-held, private)."
   }
  ],
  "origin": "CHN",
