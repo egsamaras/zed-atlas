@@ -775,6 +775,20 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator at the user's request ('yes, record entry 56', 2026-10-24). Session transcript 45cddde2 (harness-held, private)."
+  },
+  {
+   "stage": "UX review of the v14 page (2026-10-24): twelve agents opened the built page in headless Chrome, with the user's approval",
+   "date": "2026-10-24",
+   "configs": [
+    "The user approved lifting the rule that no agent opens a built page, for a UX review of four areas (playing an outbreak, fog of war and the reveal, exercise mode, phone and tablet), to be logged as this entry. Workflow wf_4fd3c7b0-be6: six reviewers (zombie play, disease mode, fog of war, exercise planning, exercise running, phone/tablet/themes) and six checkers drove dist/zed-atlas-offline.html (the v14 page, which carries the guide's realism rows, held-out ones included, as window.ZREALISM) in headless Chrome. The orchestrator also loaded it once to test the recipe (one screenshot of the demo, not viewed).",
+    "Guide sections opened, as the agents reported them: What this is; the first lines of One day in the simulation; The rules, including its Official figures (fog of war) sub-section; How the world ends; The strains (its preset table, on the phone); and the list of section headings. No agent reported opening How realistic it is or What was checked.",
+    "Two scripts printed realism content without opening its section: the zombie-area checker's whole-guide text search (for 'long night', 'exercise' and 'tabletop') returned one table row of How realistic it is, and the responsive reviewer's horizontal-overflow scan at tablet width printed text fragments of one of that section's tables. Neither agent copied a value into a finding.",
+    "The orchestrator read the agents' structured results (findings, verdicts, guide-section lists), not the page or its guide. No held-out reference file, tools/realism-*.json, tools/heldout-refs.mjs or SPEC-HISTORY.md was opened: the agents were told not to and reported none. README was read only outside its protected ranges. The orchestrator also grepped src/app.js, src/index.html, src/sim.js and tools/smoke.mjs through tools/protected.mjs --filter.",
+    "Evidence (screenshots, scripts and page-text dumps, which may include guide text): ~/Documents/zed-atlas-work-backup/ux-review-2026-10-24/, with the workflow's results in results.json.",
+    "Checks after writing this entry, in memory with counts or pass/fail printed: heldout-keys, tools/protected.mjs, spec-check, and test/realism.test.mjs (the standing test-suite exposure)."
+   ],
+   "files": [],
+   "note": "Logged by the orchestrator, as the user asked when approving the review ('Lift it, log entry 57', 2026-10-24). SARS 2003 and mpox 2022 were already spent as blind tests (entry 56). Session transcript 45cddde2 (harness-held, private)."
   }
  ],
  "window": [
