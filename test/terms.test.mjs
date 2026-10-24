@@ -2,7 +2,8 @@
 // (src/terms.js, Builder P). It loads with no DOM; its tables are frozen; both modes have the same keys and the same
 // named placeholders; the zombie values are package 10's literals (a frozen fixture, and each still among the page's own
 // sources, where zombie mode renders them from); no pathogen string says a banned word, and none but the stamp the
-// words the framing scan bans.
+// words the framing scan bans. Package 14 (plan §2.1, §4.3): the masthead's line in zombie mode names the five simulations
+// (the markup's own line, so the disease line with its count is pathogen-only), and five keys are new (P14 below).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -18,7 +19,6 @@ const SRC = path.join(ROOT, 'src', 'terms.js');
 // The zombie values: the page's literals at package 10's acceptance (src/app.js and src/index.html at 5227a32), as
 // src/terms.js carries them. Frozen here: a change to a zombie value is a change to the zombie page.
 const ZOMBIE_FIXTURE = Object.freeze({
-  "mast.standfirst": "A fictional zombie virus, simulated across {n} countries.",
   "headline.none": "Patient zero confirmed",
   "tile.people": "Humans left",
   "tile.people.fog": "Humans left (reported)",
@@ -125,6 +125,12 @@ const ZOMBIE_FIXTURE = Object.freeze({
   "tbl.people.fog": "Humans left % (reported)",
   "tbl.active.fog": "Reported zombies",
   "board.title": "Leaderboard",
+  // package 14 (plan §2.1): the run label (long and a phone's), the World response's note in Ready, the month's hint, the guide
+  "run.label": "{sim}",
+  "run.labelShort": "{sim}",
+  "resp.note0": "Day 0: changes here are starting settings. Replay and the scenario code keep them.",
+  "setup.monthHint": "Sets the season the outbreak starts in.",
+  "guide.five": "There are five simulations: this fictional zombie virus and four illustrative diseases ({list}). Choose one in New outbreak.",
 });
 
 async function load() {
@@ -1150,4 +1156,27 @@ test('P11-T (final review): the end card of a stopped run, whole orders helps, t
   assert.ok(app.includes('nobody starts immune, so with responses off a mild influenza-like disease infects far more people than serology found in 2009 (with the default responses, about as many).'));
   assert.ok(!app.includes('nobody starts immune, so a mild influenza-like disease infects far more people than serology found in 2009.'));
   assert.ok(app.includes('`<p>Disease mode runs an illustrative infectious disease through the tool\'s model world:'));
+});
+
+// Package 14 (plan §2.1, §2.6.5, §4.2): the new keys in both modes with the same placeholders (the tests above), and their
+// disease values: the run label keeps "illustrative" in both lengths (the stamp alone says "forecast"), the month's hint
+// says diseases have no seasons (DM-10), the guide's line names the five with the four labels in a {list}; zombie mode's
+// masthead line has no count, so the disease line with {n} is in the pathogen-only table and still reads as before.
+test('P14: the run label, the Ready note, the month hint and the guide line in both modes; the masthead\'s count is pathogen-only', async () => {
+  const Z = await load();
+  for (const k of ['run.label', 'run.labelShort', 'resp.note0', 'setup.monthHint', 'guide.five']) {
+    assert.equal(typeof Z.STRINGS.zombie[k], 'string', k);
+    assert.equal(typeof Z.STRINGS.pathogen[k], 'string', k);
+  }
+  assert.equal(Z.t('zombie', 'run.label', { sim: 'S' }), 'S');
+  assert.equal(Z.t('pathogen', 'run.label', { sim: 'S' }), 'S · illustrative scenario');
+  assert.match(Z.t('pathogen', 'run.labelShort', { sim: 'S' }), /^S · illustrative$/);
+  assert.equal(Z.t('pathogen', 'resp.note0'), Z.t('zombie', 'resp.note0'));
+  assert.match(Z.t('pathogen', 'setup.monthHint'), /no seasons/);
+  assert.match(Z.t('zombie', 'setup.monthHint'), /season/);
+  assert.deepEqual([...Z.placeholders(Z.STRINGS.pathogen['guide.five'])], ['list']);
+  assert.ok(!('mast.standfirst' in Z.STRINGS.zombie) && !('mast.standfirst' in Z.STRINGS.pathogen));
+  assert.equal(Z.t('pathogen', 'mast.standfirst', { n: 202 }), 'An illustrative disease scenario, simulated across 202 countries.');
+  const html = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8');
+  assert.ok(html.includes('<span class="standfirst">Five simulations: a fictional zombie virus and four diseases.</span>'));
 });

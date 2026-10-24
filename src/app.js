@@ -4157,7 +4157,7 @@
         // During the demo, "here" means the outbreak the visitor just watched: the demo's strain.
         // The new run then becomes the setup form's starting point (adoptRunSetup).
         // (package 11: outside the demo the setup form's mode decides; the demo's quick start is its own zombie strain)
-        startRun({ pz: key, params: demoMode ? Object.assign(setupParams('zombie'), quickStrain()) : setupParams(), seed: setup.seed, autoplay: true });
+        startRun({ pz: key, params: demoMode ? Object.assign(setupParams('zombie'), quickStrain()) : setupParams(), seed: setup.seed });
       });
     });
     $('country').addEventListener('keydown', trapSheetTab);
@@ -5007,7 +5007,9 @@
     const next = ov[kind] === 'closed' ? 'auto' : 'closed';
     const what = kind === 'air' ? (pg() ? T('ghost.air') : 'flight ban') : 'sealed borders'; // (disease mode: most flights, never all)
     const label = next === 'closed' ? `${nm} ${what}` : `lifting ${nm} ${what}`;
+    const r0 = ready();
     intervene(label, () => sim.setOverride(key, { [kind]: next }));
+    if (r0) { run.orders0.push({ key, kind, v: next }); syncResponseState(); }
     renderPanel(false);
   }
 
@@ -5080,8 +5082,12 @@
     if (meta.key === 'surveillance' && fogActive()) return `${meta.help} Higher surveillance also raises the reported figures.`;
     return meta.help;
   }
-  // px: an id prefix ('s' for the setup's disease block, whose orders lever is not the World response's).
-  function sliderRow(meta, value, onInput, onChange, px) {
+  // px: an id prefix ('s' for the setup's disease block, whose orders lever is not the World response's; 'r' for New
+  // outbreak's start levers). Package 14: bare rows have no help paragraph; a keyboard step's settled change waits in
+  // settles, which flushSettle runs at once (Play, Space, ".", Replay, New seed, the drawer opened) or drops (Start).
+  const settles = new Set();
+  const flushSettle = (drop) => settles.forEach((f) => f(drop));
+  function sliderRow(meta, value, onInput, onChange, px, bare) {
     px = px || '';
     const idx = stepIndex(meta, value);
     const row = hel('div', { class: 'slider-row', 'data-param': meta.key });
@@ -5089,9 +5095,9 @@
     const out = hel('output', { id: px + 'o-' + meta.key, for: px + 'p-' + meta.key }, fmtParam(meta, meta.steps[idx]), row);
     const inp = hel('input', {
       type: 'range', id: px + 'p-' + meta.key, min: 0, max: meta.steps.length - 1, step: 1, value: idx,
-      'aria-valuetext': fmtParam(meta, meta.steps[idx], true), 'aria-describedby': meta.help ? px + 'h-' + meta.key : null,
+      'aria-valuetext': fmtParam(meta, meta.steps[idx], true), 'aria-describedby': meta.help && !bare ? px + 'h-' + meta.key : null,
     }, null, row);
-    if (meta.help) hel('p', { class: 'help', id: px + 'h-' + meta.key }, sliderHelp(meta, meta.steps[idx]), row);
+    if (meta.help && !bare) hel('p', { class: 'help', id: px + 'h-' + meta.key }, sliderHelp(meta, meta.steps[idx]), row);
     inp.addEventListener('input', () => {
       const v = meta.steps[+inp.value];
       out.textContent = fmtParam(meta, v);
@@ -5103,19 +5109,19 @@
       // Each arrow-key step fires "change": settle keyboard steps for a moment, so stepping
       // Measured → Fortress is one intervention (one ghost line), not two.
       let kbd = false, timer = 0;
+      const go = (drop) => { clearTimeout(timer); settles.delete(go); if (!drop) onChange(meta, meta.steps[+inp.value]); };
       inp.addEventListener('keydown', () => { kbd = true; });
       inp.addEventListener('pointerdown', () => { kbd = false; });
       inp.addEventListener('change', () => {
         clearTimeout(timer);
-        if (kbd) timer = setTimeout(() => onChange(meta, meta.steps[+inp.value]), 700);
-        else onChange(meta, meta.steps[+inp.value]);
+        if (kbd) { timer = setTimeout(go, 700); settles.add(go); } else go();
       });
     }
     return row;
   }
   function setSlider(key, value, px) {
     px = px || '';
-    const inp = $(px + 'p-' + key), meta = px ? PGM[key] : metaOf(key);
+    const inp = $(px + 'p-' + key), meta = px === 'r' ? fMeta(key) : px ? PGM[key] : metaOf(key);
     if (!inp || !meta) return;
     const idx = stepIndex(meta, value);
     if (+inp.value !== idx) inp.value = String(idx);
@@ -5140,14 +5146,14 @@
   function syncResponseState() {
     const over = !!(sim && sim.outcome);
     respMeta().forEach((m) => setDisabled($('p-' + m.key), over));
-    setText($('resp-note'), over ? 'This run has ended. Replay it or start a new outbreak to try other responses.' : pg() ? T('resp.note') : RESP_NOTE);
+    setText($('resp-note'), over ? 'This run has ended. Replay it or start a new outbreak to try other responses.' : ready() ? note0() : pg() ? T('resp.note') : RESP_NOTE);
   }
   function onResponseChange(meta, v) {
     if (!sim || sim.outcome || ex.lock) return;
-    (pg() ? setup.presp : setup.resp)[meta.key] = v;
-    updateCode();
     const old = sim.params[meta.key];
     if (old === v) return;
+    if (ready()) { rebuild0(meta, v); return; }
+    if (run) run.setDay = sim.day;
     intervene(changePhrase(meta, v), () => sim.setParams({ [meta.key]: v }), keptPhrase(meta, old));
   }
   // What a response change is called in "Without …" (the ghost label) and in the result sentence.
@@ -5270,7 +5276,10 @@
   // the country's busiest airport (defRegion; the approved fix of item 3), 0 for a one-pool country.
   // Package 11: mode is the form's (zombie or pathogen, never stored), dis the disease settings, presp the pathogen run's
   // response levers (orders included) and ordersSet whether the orders lever was chosen by hand since the last preset.
-  const setup = { pz: '076', region: 0, strain: {}, month: 3, seed: 1, resp: {}, mode: 'zombie', dis: {}, presp: {}, ordersSet: false };
+  // Package 14: src, where each mode's start levers came from (D6); lastStrain and lastPg, Custom's "Back to"; desc, a
+  // phone's descriptions shown; msg, the start levers' status line.
+  const setup = { pz: '076', region: 0, strain: {}, month: 3, seed: 1, resp: {}, mode: 'zombie', dis: {}, presp: {}, ordersSet: false,
+    src: { zombie: 'def', pathogen: 'def' }, lastStrain: 'shambler', lastPg: 'covid', desc: false, msg: '' };
   let setupReturn = null;
 
   // The params a run of the form starts with: a zombie run's never carry `model`.
@@ -5317,7 +5326,7 @@
       hel('span', { class: 'preset-blurb' }, p.blurb, lab);
       r.addEventListener('change', () => { if (r.checked) applyPreset(id); });
     });
-    const lab = hel('label', { class: 'preset' }, null, po);
+    const lab = hel('label', { class: 'preset', hidden: true }, null, po);
     hel('input', { type: 'radio', name: 'preset', value: 'custom', disabled: true }, null, lab);
     hel('span', { class: 'preset-name' }, 'Custom', lab);
     hel('span', { class: 'preset-blurb' }, 'Your own mix of strain settings.', lab);
@@ -5378,13 +5387,16 @@
     $('btn-start').addEventListener('click', () => keepFocus(() => {
       // (package 11: a disease the engine refuses never starts; the disease block says why)
       if (setup.mode === 'pathogen' && !PGE.check(setup.dis).ok) return;
+      flushSettle(true);
       closeSetup(false);
-      startRun({ pz: setup.pz, region: setup.region, params: setupParams(), seed: setup.seed, autoplay: true });
+      startRun({ pz: setup.pz, region: setup.region, params: setupParams(), seed: setup.seed });
+      rdyFocus();
     }));
     $('setup-close').addEventListener('click', () => closeSetup(true));
     // During an exercise #btn-setup reads "Exercise" and takes focus to the facilitator panel (package 10).
     $('btn-setup').addEventListener('click', () => (ex.lock ? exFocusIn($('ex-fac-title')) : $('setup').hidden ? openSetup($('btn-setup')) : closeSetup(true)));
     initPgSetup();
+    suInit();
     syncSetupForm();
   }
 
@@ -5412,21 +5424,25 @@
       `<details id="pg-advanced"><summary>${esc(T('setup.advanced'))}</summary><div id="pg-sliders-adv"></div></details>` +
       '<p id="pg-derived" class="help"></p><p id="pg-check" class="pg-check" hidden></p><div id="pg-orders"></div><p id="pg-orders-note" class="help"></p>';
     const po = $('pg-preset-options');
-    PGE.PRESET_ORDER.forEach((id) => {
+    PGE.PRESET_ORDER.forEach((id, k) => {
       const P = PGE.PRESETS[id], lab = hel('label', { class: 'preset' }, null, po);
-      const r = hel('input', { type: 'radio', name: 'pg-preset', value: id }, null, lab);
+      const r = hel('input', { type: 'radio', name: 'pg-preset', value: id, 'aria-label': `${P.label}, simulation ${k + 2} of 5` }, null, lab);
+      hel('span', { class: 'su-n', 'aria-hidden': 'true' }, String(k + 2), lab);
       hel('span', { class: 'preset-name' }, P.label, lab);
       hel('span', { class: 'preset-blurb' }, P.blurb, lab);
       r.addEventListener('change', () => {
         if (!r.checked) return;
         Object.assign(setup.dis, P.params);
-        setup.ordersSet = false;
-        setup.presp.orders = PGE.ordersFor(setup.dis).level;
-        syncPgSetup();
+        // (package 14: a preset chosen in zombie mode chooses disease mode; Stay-at-home is re-selected only while it was
+        // not set by hand, carried over or loaded, and the status line says so)
+        setup.lastPg = id;
+        if (!setup.ordersSet) { setup.presp.orders = PGE.ordersFor(setup.dis).level; setup.msg = `Stay-at-home set to ${PGM.orders.labels[setup.presp.orders]} for ${P.label}`; }
+        if (setup.mode !== 'pathogen') { setup.mode = 'pathogen'; syncSetupMode(); } else syncPgSetup();
         updateCode();
+        announce(`Disease outbreak: ${P.label}`);
       });
     });
-    const lab = hel('label', { class: 'preset' }, null, po);
+    const lab = hel('label', { class: 'preset', hidden: true }, null, po);
     hel('input', { type: 'radio', name: 'pg-preset', value: 'custom', disabled: true }, null, lab);
     hel('span', { class: 'preset-name' }, 'Custom', lab);
     hel('span', { class: 'preset-blurb' }, T('setup.custom'), lab);
@@ -5440,9 +5456,14 @@
     $('pg-orders').appendChild(sliderRow(PGM.orders, setup.presp.orders, (m, v) => {
       setup.presp.orders = v;
       setup.ordersSet = true;
+      setup.src.pathogen = 'you'; setup.msg = '';
       pgOrdersNote(PGE.PRESETS[PGE.presetOf(setup.dis)] || null);
       updateCode();
-    }, null, 's'));
+    }, null, 's', true));
+    // (package 14, DM-5: the four levels as tick labels in the lever's row, the first and last at its ends)
+    const tk = hel('div', { class: 'su-ticks', 'aria-hidden': 'true' });
+    PGM.orders.labels.forEach((x) => hel('span', null, x, tk));
+    $('sp-orders').after(tk);
   }
   // The form's mode on screen: its radios, the zombie controls or the disease block, the labels that differ.
   function syncSetupMode() {
@@ -5453,13 +5474,14 @@
     setHidden($('pg-setup'), !on);
     setText(document.querySelector('label[for="pz-select"]'), on ? T('setup.pz') : setupZ.pz);
     setText($('setup-fog-help'), on ? T('setup.fogHelp') : setupZ.fog);
+    suMode(on);
     syncPgSetup();
     if (selIdx >= 0 && sim) renderStart(selIdx);
   }
   function syncPgSetup() {
     if (!PGE || !$('pg-setup')) return;
     const d = setup.dis, id = PGE.presetOf(d), P = PGE.PRESETS[id] || null, c = PGE.check(d);
-    document.querySelectorAll('#pg-preset-options input[name="pg-preset"]').forEach((r) => { r.checked = r.value === (P ? id : 'custom'); });
+    document.querySelectorAll('#pg-preset-options input[name="pg-preset"]').forEach((r) => { r.checked = setup.mode === 'pathogen' && r.value === (P ? id : 'custom'); });
     DIS_META.forEach((m) => setSlider(m.key, d[m.key], 's'));
     setSlider('orders', setup.presp.orders, 's');
     setText($('pg-caveat'), P && P.caveat ? P.caveat : '');
@@ -5503,6 +5525,7 @@
   function applyPreset(id) {
     const p = ZSim.PRESETS[id];
     if (!p) return;
+    setup.lastStrain = id;
     STRAIN_META.forEach((m) => { setup.strain[m.key] = p.params[m.key]; setSlider(m.key, p.params[m.key]); });
     syncPresetRadio();
     renderStrainCard();
@@ -5579,6 +5602,7 @@
     try { return ZSim.encode({ patientZero: pz, seed: seed >>> 0, params, region: rg }); } catch (e) { return ''; }
   }
   function updateCode() {
+    suSync();
     const inp = $('code-input');
     if (!inp) return;
     const code = encodeCode(setup.pz, setup.seed, setupParams(), setup.region);
@@ -5630,6 +5654,7 @@
       RESPONSE_META.forEach((m) => { if (dec.params[m.key] != null) setup.resp[m.key] = dec.params[m.key]; });
     }
     if (dec.params.startMonth != null) setup.month = dec.params.startMonth;
+    setup.src[setup.mode] = 'code'; setup.msg = '';
     syncSetupForm();
   }
   // (package 12, E10: the outcome is also said in the row's status line, with what to do when the clipboard is refused)
@@ -5673,16 +5698,21 @@
     btn._flash = setTimeout(() => { btn.textContent = btn._label; }, 1600);
   }
 
-  function openSetup(trigger) {
+  function openSetup(trigger, first) {
     const el = $('setup');
     if (!el.hidden || ex.lock) return;
     // (final review: the drawer opened again starts without the last visit's message about the code, as the seed's line does)
     if ($('code-status')._code) codeStatus('');
+    // (package 14, ZM-12: your own run pauses behind the drawer and stays paused; a settled panel change is applied first)
+    flushSettle();
+    if (ownRun()) pause();
+    setup.msg = '';
+    suPlace();
     syncSetupForm();
     el.hidden = false;
     $('btn-setup').setAttribute('aria-expanded', 'true');
     setupReturn = trigger || (document.activeElement !== document.body ? document.activeElement : null);
-    setTimeout(() => focusEl($('pz-select')), 0);
+    setTimeout(() => focusEl((first && first()) || $('pz-select')), 0);
   }
   function closeSetup(restore) {
     const el = $('setup');
@@ -5694,11 +5724,247 @@
   }
 
   /* ================
+   * 18a. Package 14 (plan §2.1): the chooser of five, World response at the start, Ready, the run label
+   * ================ */
+  // The form's mode (setup.mode) decides the start levers' metas, levels and defaults (Stay-at-home's: the disease's
+  // pre-selection); the run's mode (MODE) decides Ready's words and the run label.
+  const SRC = { def: 'Defaults for a new outbreak.', run: 'Carried over from the start of your last run.', demo: 'The demo\'s starting settings.', code: 'From the scenario code you loaded.', you: 'Your changes.' };
+  const fPg = () => setup.mode === 'pathogen';
+  const fLv = () => (fPg() ? setup.presp : setup.resp);
+  const fMetas = () => (fPg() ? PRESP_META : RESPONSE_META);
+  const fMeta = (k) => (fPg() && PGM[k]) || META_BY_KEY[k];
+  const fDef = (k) => (k === 'orders' ? PGE.ordersFor(setup.dis).level : (fPg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS)[k]);
+  const rDef = (k) => (k === 'orders' ? PGE.ordersFor(run.params0).level : (pg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS)[k]);
+  const ownRun = () => !!(run && !run.demo && sim && !ex.lock);
+  // Ready (D2): your own run paused at day 0 before its first step; a panel change is then a starting setting.
+  const ready = () => ownRun() && sim.day === 0 && !sim.outcome;
+  const lvList = (metas, p, def) => metas.filter((m) => stepIndex(m, p[m.key]) !== stepIndex(m, def(m.key))).map((m) => `${pgLabel(m)} ${fmtParam(m, p[m.key])}`).join(', ');
+  const lvSay = () => { const l = lvList(respMeta(), run.params0, rDef); return l ? ` World response at the start: ${l}.` : ''; };
+  const pgList = () => PGE.PRESET_ORDER.map((id) => PGE.PRESETS[id].label).join(', ');
+  const suChecked = () => (fPg() ? document.querySelector('#pg-preset-options input:checked') : null) || document.querySelector(`#outbreak-group input[value="${setup.mode}"]`);
+  function rdyFocus() {
+    focusEl($('btn-play'));
+    if (isPhone()) { try { $('btn-play').scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+  }
+  // D6: the run's starting levels become its mode's start levers in the form, with where they came from.
+  function carry(src) {
+    respMeta().forEach((m) => { (pg() ? setup.presp : setup.resp)[m.key] = run.params0[m.key]; });
+    setup.src[MODE] = src;
+    if (pg()) setup.ordersSet = true;
+  }
+  // A panel change in Ready rebuilds the run from day 0 with the new starting level (the same start, seed and day-0 orders):
+  // quiet, focus kept, no ghost or dispatch.
+  function rebuild0(meta, v) {
+    const a = document.activeElement;
+    startRun({ pz: run.pz, region: run.region, params: Object.assign({}, run.params0, { [meta.key]: v }), seed: run.seed, seedCount: run.seedCount,
+      orders0: run.orders0, quiet: `Starting setting: ${pgLabel(meta)} ${fmtParam(meta, v)}.` });
+    if (document.activeElement !== a) focusEl(a);
+  }
+  // The day-0 country orders in force (the last of each country and kind).
+  function orders0Net() {
+    const m = new Map();
+    (run && run.orders0 || []).forEach((o) => m.set(o.key + o.kind, o));
+    return [...m.values()].filter((o) => o.v === 'closed');
+  }
+  function note0() {
+    const o = orders0Net().map((x) => `${nameIn(world.indexOf(x.key))} ${x.kind === 'air' ? (pg() ? 'grounds most flights' : 'grounds flights') : 'seals its borders'}`);
+    return (pg() ? T('resp.note0') : 'Day 0: changes here are starting settings. Replay and the scenario code keep them.') +
+      (o.length ? ` Day-0 orders: ${o.join('; ')}. Replay keeps them; the scenario code does not.` : '');
+  }
+  function syncReady() {
+    const c = $('ready-cue'), on = ready();
+    if (!c) return;
+    setHidden(c, !on);
+    setHidden($('resp-ready'), !on);
+    if (on !== c._on) { c._on = on; syncResponseState(); }
+    if (on) setText($('rc-lv'), `World response at the start: ${respMeta().map((m) => fmtParam(m, run.params0[m.key])).join(' · ')}`);
+  }
+  // Set: on a desktop the rail's World response is in view; narrower, New outbreak opens for this run at its first lever.
+  function rcSet() {
+    if (!ready()) return;
+    if (isDesktop()) { const f = $('response-sliders').querySelector('input'); focusEl(f); try { f.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } return; }
+    adoptRunSetup();
+    setup.seed = run.seed;
+    carry('run');
+    openSetup($('rc-set'), () => $('rp-surveillance'));
+  }
+  // The run label (§2.1 A): which of the five is on screen, outside the demo notice; hidden while the banner shows.
+  function syncRunLabel() {
+    const el = $('run-label');
+    if (!el || !run) return;
+    const show = !ex.lock && (!run.demo || $('demo-banner').hidden);
+    setHidden(el, !show);
+    if (!show) return;
+    const P = isPgParams(run.params0), id = P ? PGE.presetOf(run.params0) : ZSim.strainOf(run.params0), k = P ? PGE.PRESET_ORDER.indexOf(id) : 0;
+    let a, b;
+    if (!P) { const c = !ZSim.PRESETS[id]; a = `Simulation 1 of 5: Zombie outbreak (fictional)${c ? ', custom strain' : ''}`; b = `1 of 5: Zombie (fictional)${c ? ', custom' : ''}`; }
+    else if (k >= 0) { a = `Simulation ${k + 2} of 5: ${PGE.PRESETS[id].label}`; b = `${k + 2} of 5: ${PGE.PRESETS[id].label}`; }
+    else { a = 'Disease outbreak, custom settings'; b = 'Custom disease'; }
+    setText($('rl-long'), P ? T('run.label', { sim: a }) : a);
+    setText($('rl-short'), P ? T('run.labelShort', { sim: b }) : b);
+  }
+  // The drawer's parts, made from the markup's controls (ids kept): 1 where and when, 2 the chooser, 3 World response at
+  // the start, 4 Fog of war (left column 1-2, right 3-4 from 700 px), 5 seed and code, 6 the folded settings, the footer.
+  function suInit() {
+    const d = $('setup'), head = d.querySelector('.panel-head');
+    head.insertBefore(hel('span', { id: 'su-paused', hidden: true }, 'Your run is paused'), $('setup-close'));
+    const cols = hel('div', { id: 'su-cols' }), L = hel('div', { class: 'su-col' }, null, cols), R = hel('div', { class: 'su-col' }, null, cols);
+    head.after(cols);
+    const w = hel('div', { id: 'su-where' }, null, L), pzRow = $('pz-select').parentNode;
+    w.append(pzRow);
+    // (a phone: patient zero and a button for the rest, which shows Random, "Start in" and Start month in place)
+    pzRow.insertBefore(hel('button', { id: 'su-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'su-when' }), $('pz-random'));
+    const when = hel('div', { id: 'su-when' }, null, w);
+    hel('div', { class: 'su-two' }, null, when).append($('setup-region-row'), $('month-select').parentNode);
+    hel('p', { id: 'su-hint', class: 'help' }, null, when);
+    $('su-more').addEventListener('click', () => setAttr($('su-more'), 'aria-expanded', w.classList.toggle('is-open')));
+    const ch = hel('div', { id: 'su-chooser', role: 'group', 'aria-labelledby': 'su-ch-h' }, null, L);
+    hel('h3', { id: 'su-ch-h', class: 'su-h' }, 'Simulation: choose 1 of 5', ch);
+    ch.append($('outbreak-group'), $('preset-group'));
+    $('outbreak-group').querySelector('input[value="zombie"]').setAttribute('aria-label', 'Zombie outbreak (fictional), simulation 1 of 5');
+    hel('p', { id: 'su-sdesc', class: 'preset-blurb' }, null, ch);
+    const cu = hel('div', { id: 'su-custom', hidden: true }, null, ch);
+    hel('span', null, 'Custom: you changed the settings below', cu);
+    hel('button', { id: 'su-back', type: 'button' }, null, cu).addEventListener('click', suBack);
+    const r = hel('div', { id: 'su-resp', role: 'group', 'aria-labelledby': 'su-r-h' }, null, R), rh = hel('div', { class: 'su-rhead' }, null, r);
+    hel('h3', { id: 'su-r-h', class: 'su-h' }, 'World response at the start', rh);
+    hel('button', { id: 'su-reset', type: 'button', 'aria-label': 'Reset to defaults' }, 'Reset', rh).addEventListener('click', suReset);
+    hel('p', { id: 'su-source', class: 'help', role: 'status' }, null, r);
+    hel('div', { id: 'su-levers' }, null, r);
+    R.append($('setup-fog-row'));
+    hel('p', { class: 'help su-fognote' }, 'Also switches the view of the run on screen.', $('setup-fog-row'));
+    const adj = hel('details', { id: 'su-adjust', class: 'su-fold' });
+    hel('summary', null, 'Adjust strain settings', adj);
+    $('code-status').after(adj);
+    adj.append($('strain-card'), $('strain-sliders'), $('strain-advanced'));
+    if (PGE) {
+      const pgs = $('pg-setup');
+      ch.append(pgs.querySelector('.pg-stamp-line'), $('pg-preset-group'));
+      $('pg-preset-group').querySelector('legend').textContent = 'Disease outbreak (illustrative): 4 diseases';
+      r.append($('pg-orders'));
+      const why = hel('details', { id: 'su-why', class: 'su-fold' }, null, r);
+      hel('summary', null, 'Why this level?', why);
+      why.append($('pg-orders-note'));
+      const ul = hel('ul', { class: 'help su-means' }, null, why);
+      PGM.orders.steps.forEach((v) => hel('li', null, pgSliderHelp(PGM.orders, v), ul));
+      const ab = hel('details', { id: 'su-about', class: 'su-fold' }), body = hel('div', { id: 'su-about-body' }, null, ab);
+      ab.prepend(hel('summary', null, 'About this disease and its settings'));
+      body.append(...pgs.childNodes);
+      pgs.append(ab);
+      adj.after(pgs);
+    }
+    r.insertBefore(hel('p', { id: 'su-use', class: 'help', hidden: true }), PGE ? $('su-why') : null).appendChild(hel('button', { type: 'button', class: 'link' })).addEventListener('click', suUse);
+    r.insertBefore(hel('p', { id: 'su-fixed', class: 'help' }, 'Applies from day 0. You can still change every lever during the run.'), PGE ? $('su-why') : null);
+    $('btn-start').before(hel('p', { id: 'su-foot', class: 'help' }));
+    $('btn-start').setAttribute('aria-describedby', 'su-foot');
+    // a phone: a tap on the checked card shows or hides the descriptions
+    d.querySelectorAll('.preset').forEach((lab) => lab.addEventListener('click', (e) => {
+      const i = lab.querySelector('input');
+      if (e.target !== i && i.checked && isPhone()) { setup.desc = !setup.desc; suDesc(); }
+    }));
+    onMQ(MQ.phone, () => { suPlace(); suDesc(); });
+    // the run label, outside the demo notice; the banner's button; Ready's cue under the transport and the panel's kicker
+    const rl = hel('div', { id: 'run-label', hidden: true });
+    $('demo-note').after(rl);
+    hel('span', { id: 'rl-long', class: 'rl-long' }, null, rl);
+    hel('span', { id: 'rl-short', class: 'rl-short' }, null, rl);
+    hel('button', { id: 'rl-all', type: 'button', class: 'link' }, 'All five', rl).addEventListener('click', () => openSetup($('rl-all'), suChecked));
+    $('demo-choose').addEventListener('click', () => openSetup($('demo-choose'), suChecked));
+    const rc = hel('p', { id: 'ready-cue', hidden: true });
+    $('transport-slot').after(rc);
+    hel('span', { id: 'rc-lv' }, null, rc);
+    hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-lv' }, 'Set', rc).addEventListener('click', rcSet);
+    $('resp-title').before(hel('p', { id: 'resp-ready', class: 'kicker', hidden: true }, 'Ready · day 0'));
+  }
+  function suLevers() {
+    const box = $('su-levers');
+    if (box._m === setup.mode) return;
+    box._m = setup.mode;
+    box.textContent = '';
+    fMetas().forEach((m) => { if (m.key !== 'orders') box.appendChild(sliderRow(m, fLv()[m.key], suInput, null, 'r', true)); });
+  }
+  function suInput(m, v) { fLv()[m.key] = v; setup.src[setup.mode] = 'you'; setup.msg = ''; updateCode(); }
+  function suReset() {
+    const lv = fLv();
+    if (fPg()) setup.ordersSet = false;
+    fMetas().forEach((m) => { lv[m.key] = fDef(m.key); });
+    setup.src[setup.mode] = 'def';
+    setup.msg = 'Reset to defaults.';
+    updateCode();
+    focusEl($('rp-surveillance'));
+  }
+  function suUse() {
+    fMetas().forEach((m) => { fLv()[m.key] = sim.params[m.key]; });
+    if (fPg()) setup.ordersSet = true;
+    setup.src[setup.mode] = 'you';
+    setup.msg = '';
+    updateCode();
+    focusEl($('rp-surveillance'));
+  }
+  function suBack() {
+    if (fPg()) { const r = document.querySelector(`#pg-preset-options input[value="${setup.lastPg}"]`); r.checked = true; r.dispatchEvent(new Event('change')); }
+    else applyPreset(setup.lastStrain);
+    focusEl(suChecked());
+  }
+  // The form's mode: its folds, Stay-at-home and its "Why this level?", the month's hint (DM-10).
+  function suMode(on) {
+    if (!$('su-adjust')) return;
+    setHidden($('su-adjust'), on);
+    setHidden($('pg-orders'), !on);
+    setHidden($('su-why'), !on);
+    setText($('su-hint'), on ? T('setup.monthHint') : 'Sets the season the outbreak starts in.');
+  }
+  // Descriptions: the checked strain's under the chips, the checked disease's on its own card; a phone shows them on a tap.
+  function suDesc() {
+    const show = !isPhone() || setup.desc, s = ZSim.PRESETS[ZSim.strainOf(setup.strain)];
+    $('setup').querySelectorAll('.preset').forEach((c) => setHidden(c.querySelector('.preset-blurb'), !(show && c.querySelector('input').checked && c.closest('#pg-preset-options'))));
+    setText($('su-sdesc'), s ? s.blurb : '');
+    setHidden($('su-sdesc'), fPg() || !show || !s);
+  }
+  // The checked disease's caveat: under the grid from 700 px, first in the disease's fold on a phone.
+  function suPlace() {
+    const c = $('pg-caveat'), b = $('su-about-body');
+    if (!c || !b) return;
+    if (isPhone()) { if (c.parentNode !== b) b.prepend(c); } else if (c.previousElementSibling !== $('pg-preset-group')) $('pg-preset-group').after(c);
+  }
+  function suSync() {
+    if (!$('su-resp')) return;
+    const P = fPg(), lv = fLv(), own = ownRun();
+    suLevers();
+    let dif = false;
+    fMetas().forEach((m) => {
+      const px = m.key === 'orders' ? 's' : 'r', inp = $(px + 'p-' + m.key), d = fDef(m.key);
+      if (!inp) return;
+      setSlider(m.key, lv[m.key], px);
+      const ch = stepIndex(m, lv[m.key]) !== stepIndex(m, d);
+      dif = dif || ch;
+      inp.closest('.slider-row').classList.toggle('is-changed', ch);
+      if (ch) setAttr(inp, 'aria-valuetext', `${fmtParam(m, lv[m.key], true)}, changed from the default ${fmtParam(m, d, true)}`);
+    });
+    setDisabled($('su-reset'), !dif);
+    setText($('su-source'), setup.msg || SRC[setup.src[setup.mode]]);
+    // the run on screen changed its levels after day 0: offer them
+    const rm = own && isPgParams(sim.params) === P ? respMeta() : [];
+    const use = rm.some((m) => sim.params[m.key] !== run.params0[m.key]) && rm.some((m) => sim.params[m.key] !== lv[m.key]);
+    setHidden($('su-use'), !use);
+    if (use) setText($('su-use').firstChild, run.fromDemo ? `Use the levels you set on day ${run.setDay} (${lvList(rm, sim.params, (k) => run.params0[k])})` : `Use your run's levels on day ${run.setDay} instead`);
+    setHidden($('su-paused'), !(own && !sim.outcome));
+    const n0 = own && sim.day === 0 ? orders0Net().length : 0;
+    setText($('su-foot'), `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${n0} day-0 order${n0 > 1 ? 's' : ''}).` : `Replaces your run (day ${sim.day}).`}`);
+    const cus = P ? !PGE.PRESETS[PGE.presetOf(setup.dis)] : !ZSim.PRESETS[ZSim.strainOf(setup.strain)];
+    setHidden($('su-custom'), !cus);
+    if (cus) setText($('su-back'), `Back to ${(P ? PGE.PRESETS[setup.lastPg] : ZSim.PRESETS[setup.lastStrain]).label}`);
+    const i = world.indexOf(setup.pz);
+    setText($('su-more'), (isSplit(i) ? rName(rFirstOf(i) + setup.region) + ' · ' : '') + MONTHS[setup.month - 1]);
+    suDesc();
+  }
+
+  /* ================
    * 19. End card
    * ================ */
   function initEndcard() {
     $('ec-replay').addEventListener('click', () => keepFocus(replay));
-    $('ec-replay').title = 'Replay from day 0 with the same seed and starting settings (mid-run changes are not kept)';
+    $('ec-replay').title = 'Replay from day 0 with the same seed and starting settings (changes after day 0 are not kept)';
     $('ec-new').addEventListener('click', () => {
       if (run && run.demo) { closeEndcard(false); openSetup($('btn-setup')); }
       else keepFocus(newSeed);
@@ -6223,8 +6489,9 @@
     // not the last tenth day the tick refreshed it on)
     if (sim && !ex.halted) updateMapAria();
   }
-  function togglePlay() { if (ex.lock) { exToggle(); return; } if (playing) pause(); else play(); }
+  function togglePlay() { if (ex.lock) { exToggle(); return; } flushSettle(); if (playing) pause(); else play(); }
   function stepOnce() {
+    flushSettle();
     if (!sim || sim.outcome || ex.lock) return;
     pause();
     if (scrubbing()) setViewDay(sim.day);
@@ -6256,8 +6523,9 @@
     else if (scrubbing()) status = `Viewing day ${viewDay()} of ${sim.day}`;
     else if (sim.outcome) status = `Final edition: day ${sim.outcome.day}`;
     else if (playing) status = `Playing · ${SPEED_DPS[speed]} days/s`;
-    else status = `Paused · day ${sim.day}`;
+    else status = ready() ? 'Ready · day 0 · press Play' : `Paused · day ${sim.day}`;
     setText($('transport-status'), status);
+    syncReady();
     if (ex.lock) exTransport();
   }
 
@@ -6350,13 +6618,13 @@
   // padding, where Start stands on its cover, a fixed 18 px in styles.css), pads the drawer's scroller at its end, and the
   // drawer's sticky head, measured, pads it at its top. (G3 review round 2: nothing else is measured.)
   function padDrawer() {
-    const d = $('setup'), s = $('btn-start'), h = d ? d.querySelector('.panel-head') : null;
+    const d = $('setup'), s = $('btn-start'), h = d ? d.querySelector('.panel-head') : null, n = $('su-foot');
     if (!d || !s) return;
     const f = () => {
-      if (s.offsetHeight) setPad(d, 'scroll-padding-block-end', `calc(${s.offsetHeight + 34}px + env(safe-area-inset-bottom, 0px))`);
+      if (s.offsetHeight) setPad(d, 'scroll-padding-block-end', `calc(${s.offsetHeight + 34 + (n ? n.offsetHeight + 4 : 0)}px + env(safe-area-inset-bottom, 0px))`);
       if (h && h.offsetHeight) setPad(d, 'scroll-padding-block-start', h.offsetHeight + 8 + 'px');
     };
-    if (window.ResizeObserver) { const ro = new ResizeObserver(f); ro.observe(s); if (h) ro.observe(h); } else window.addEventListener('resize', f);
+    if (window.ResizeObserver) { const ro = new ResizeObserver(f); ro.observe(s); if (h) ro.observe(h); if (n) ro.observe(n); } else window.addEventListener('resize', f);
     f();
   }
   // Package 12 (E12, WCAG 4.1.2): on a phone the country panel and the end card are bottom sheets over the page, so they are
@@ -6521,6 +6789,8 @@
         pgNote(s);
         // Fog of war: a fresh observer follows every live run from before its first stepped day (guarded).
         fogAttach(s);
+        // (package 14, D7: day-0 country orders, re-applied in their order by Replay, New seed and a day-0 rebuild)
+        (cfg.orders0 || []).forEach((o) => s.setOverride(o.key, { [o.kind]: o.v }));
         while (s.day < (cfg.preDays || 0) && !s.outcome) { if (!stepLive(s)) break; }
       }
     } catch (e) {
@@ -6532,7 +6802,8 @@
     // Package 11: the run's mode is the page's (every surface built for a mode follows, before anything is drawn).
     applyMode(isPgParams(sim.params) ? 'pathogen' : 'zombie');
     run = { pz: cfg.pz, pzIdx: world.indexOf(cfg.pz), region: startRegion(world.indexOf(cfg.pz), cfg.region),
-      params0: Object.assign({}, sim.params, cfg.adopt ? cfg.params : null), seed: sim.seed, seedCount: cfg.seedCount || 5, demo: !!cfg.demo };
+      params0: Object.assign({}, sim.params, cfg.adopt ? cfg.params : null), seed: sim.seed, seedCount: cfg.seedCount || 5, demo: !!cfg.demo,
+      orders0: (cfg.orders0 || []).slice(), setDay: 0 };
     selRegion = -1;
     feed.open.clear();
     headline.seen.clear();
@@ -6544,6 +6815,7 @@
     demoMode = run.demo;
     bodyClass('is-demo', demoMode);
     setHidden($('demo-banner'), !demoMode || store.get('zed.demoDismissed') === '1');
+    syncRunLabel();
     scrubDay = null;
     bodyClass('is-scrubbing', false);
     setHidden($('btn-live'), true);
@@ -6571,7 +6843,7 @@
     resetOdds();
     syncResponseSliders();
     syncResponseState();
-    if (!cfg.adopt) respMeta().forEach((m) => { (pg() ? setup.presp : setup.resp)[m.key] = sim.params[m.key]; });
+    if (!cfg.adopt && !run.demo) carry(cfg.src || 'run');
     rebuildFeed();
     headlineForView();
     positionPz();
@@ -6584,16 +6856,16 @@
     if (!run.demo && !cfg.adopt) {
       const code = encodeCode(run.pz, run.seed, run.params0, run.region);
       if (code) { try { history.replaceState(null, '', '#' + code); } catch (e) { /* sandboxed */ } }
-      setup.seed = run.seed;
-      adoptRunSetup();
+      if (cfg.quiet) updateCode(); else { setup.seed = run.seed; adoptRunSetup(); }
     }
     const willPlay = !!(cfg.autoplay && !reduced());
     // The live region forgets the old run and says what just started.
     const pzWhere = pzRegion() >= 0 ? rAddress(pzRegion()) : nameIn(run.pzIdx);
-    if (cfg.adopt) resetLive(cfg.live || '');
+    if (cfg.quiet) announce(cfg.quiet);
+    else if (cfg.adopt) resetLive(cfg.live || '');
     else resetLive((pg() ? T('live.start', { kind: 'New outbreak', preset: strainName(run.params0), where: pzWhere })
       : `${run.demo ? 'Demo outbreak' : 'New outbreak'}: ${strainName(run.params0)} strain, patient zero in ${pzWhere}. `) +
-      (willPlay || (run.demo && !reduced()) ? 'Playing.' : `Paused at day ${sim.day}.`) + (fogActive() ? ' Fog of war is on: you see only official figures.' : ''));
+      (willPlay || (run.demo && !reduced()) ? 'Playing.' : ready() ? 'Ready at day 0: press Play to begin.' + lvSay() : `Paused at day ${sim.day}.`) + (fogActive() ? ' Fog of war is on: you see only official figures.' : ''));
     // An observer that failed while the run was starting says so once.
     if (fog.failMsg) { announce(fog.failMsg); fog.failMsg = ''; }
     if (willPlay) play();
@@ -6610,11 +6882,13 @@
   }
   function replay() {
     if (!run || ex.lock) return;
-    startRun({ pz: run.pz, region: run.region, params: run.params0, seed: run.seed, seedCount: run.seedCount, demo: run.demo, autoplay: true });
+    flushSettle();
+    startRun({ pz: run.pz, region: run.region, params: run.params0, seed: run.seed, seedCount: run.seedCount, demo: run.demo, orders0: run.orders0, autoplay: true });
   }
   function newSeed() {
     if (!run || ex.lock) return;
-    startRun({ pz: run.pz, region: run.region, params: run.params0, seed: randSeed(), seedCount: run.seedCount, demo: false, autoplay: true });
+    flushSettle();
+    startRun({ pz: run.pz, region: run.region, params: run.params0, seed: randSeed(), seedCount: run.seedCount, demo: false, orders0: run.orders0, autoplay: true });
   }
   // A run of the visitor's own becomes the setup form's starting point: its patient zero, strain
   // and start month (so the panel's "Start a {Strain} outbreak here" names the strain on screen,
@@ -6635,9 +6909,10 @@
   function leaveDemo() {
     if (!demoMode || ex.lock) return;
     demoMode = false;
-    if (run) { run.demo = false; adoptRunSetup(); }
+    if (run) { run.demo = false; run.fromDemo = true; adoptRunSetup(); carry('demo'); }
     bodyClass('is-demo', false);
     setHidden($('demo-banner'), true);
+    syncRunLabel();
     if (selIdx >= 0) { renderLevers(selIdx); renderStart(selIdx); }
     if (!$('endcard').hidden) setText($('ec-new'), 'New seed');
   }
@@ -6647,6 +6922,10 @@
     const params = Object.assign({}, ZSim.DEFAULT_PARAMS, ZSim.PRESETS[D.preset].params);
     const ok = startRun({ pz: D.patientZero, params, seed: D.seed, seedCount: D.seedCount, demo: true, preDays: D.startDay, autoplay: false });
     if (!ok) return;
+    // (package 14, ZM-9: the form starts from the demo's own outbreak, its country and strain)
+    STRAIN_META.forEach((m) => { setup.strain[m.key] = params[m.key]; });
+    setup.lastStrain = D.preset;
+    setup.pz = D.patientZero; setup.region = defRegion(world.indexOf(D.patientZero));
     // First frame: the last 3 days of infected flights, already in the air.
     fxAddFlights(fxFlights(D.startDay - 3), true);
     fxRender(performance.now());
@@ -6914,6 +7193,7 @@
     if (mq('(pointer: coarse)').matches) setText($('demo-verb'), 'Tap');
     $('demo-dismiss').addEventListener('click', () => {
       setHidden($('demo-banner'), true);
+      syncRunLabel();
       store.set('zed.demoDismissed', '1');
       focusEl($('btn-play'));
     });
@@ -6975,16 +7255,15 @@
     MODE = mode;
     const on = pg();
     if (!modeTexts) {
-      // [element, its zombie text (the markup's), the pathogen key]; the standfirst's two text nodes around its count
-      const sf = $('standfirst-n');
-      modeTexts = [[sf.previousSibling, null, 'mast.standfirst', 0], [sf.nextSibling, null, 'mast.standfirst', 1], [$('btn-metric'), null, 'map.metric'],
+      // [element, its zombie text (the markup's), the pathogen key]; the standfirst (package 14: zombie mode's names the five
+      // simulations; disease mode's counts the countries, #standfirst-n)
+      modeTexts = [[document.querySelector('.standfirst'), null, 'mast.standfirst'], [$('btn-metric'), null, 'map.metric'],
         [$('cp-bitten').previousElementSibling, null, 'cp.exposed'], [$('cp-hidden-row').querySelector('dt'), null, 'cp.fifth'],
         [$('cp-route-title'), null, 'cp.route'], [$('cp-why-title'), null, 'cp.why'], [$('board-title'), null, 'board.title']];
       for (const m of modeTexts) m[1] = m[0].textContent;
     }
-    for (const [el, z, key, part] of modeTexts) {
-      let t = on ? T(key, { n: '\u0000' }) : z;
-      if (on && part != null) t = t.split('\u0000')[part];
+    for (const [el, z, key] of modeTexts) {
+      const t = on ? T(key, { n: $('standfirst-n').textContent }) : z;
       if (el.textContent !== t) el.textContent = t;
     }
     bodyClass('is-pathogen', on);
@@ -7665,6 +7944,7 @@
         : 'Each country is one crowd of people, with no cities inside it.') +
       ' Every day, in every country, people are bitten, turn, fight back, hide or die, and some of them travel.</p>' +
       '<p>The randomness is seeded: the same seed and settings replay exactly, and a scenario code stores both. The virus, the strains and the news are invented. The countries, their people, airports, borders, climate and sea routes are real data.</p>' +
+      (PGE ? `<p>There are five simulations: this fictional zombie virus and four illustrative diseases (${esc(pgList())}). Choose one in New outbreak.</p>` : '') +
       (ZX ? `<p class="g-use">${esc(ZX.USE)} To run one, open <strong>New outbreak</strong> and choose <strong>Plan an exercise</strong>.</p>` : ''));
 
     h += gSec('g-day', 'One day in the simulation', '<ol class="g-steps">' +
@@ -7796,6 +8076,7 @@
       (NR > 0 ? gReg(`, the ${gv('world.splitCount', 'int')} largest split into ${gv('world.nR', 'int')} regions`) : '') + '. The same governments notice, deny, announce, close airports and borders and order people to stay at home, and the same model of official figures publishes what they report.</p>' +
       '<p>A disease is nine settings taken from published estimates. Four presets are modelled on COVID-19 in early 2020, the 2009 H1N1 influenza pandemic, SARS in 2003 and mpox in 2022, and every setting can be changed. The values are illustrative: every run is a scenario for training and tabletop exercises, never a statement about a real outbreak.</p>' +
       '<p>The randomness is seeded: the same seed and settings replay exactly, and a scenario code (beginning P1 or P2) stores both.</p>' +
+      `<p>${esc(T('guide.five', { list: pgList() }))}</p>` +
       (ZX ? `<p class="g-use">${esc(ZX.USE)} ${esc(ZX.t('use.disease'))} To run an exercise, open <strong>New outbreak</strong>, choose <strong>Disease outbreak</strong> and then <strong>Plan an exercise</strong>.</p>` : ''));
 
     h += gSec('g-day', 'One day in the simulation', '<ol class="g-steps">' +
@@ -8119,6 +8400,10 @@
       // Package 11: the mode on screen and the setup form's (pathogen mode is offered when `pathogen` is true).
       get mode() { return MODE; },
       get setupMode() { return setup.mode; },
+      // Package 14: the run's start (its levels and day-0 orders), Ready, and the form's start levers with their source.
+      get run() { return run ? { pz: run.pz, region: run.region, seed: run.seed, demo: run.demo, params0: Object.assign({}, run.params0), orders0: (run.orders0 || []).map((o) => Object.assign({}, o)) } : null; },
+      get ready() { return ready(); },
+      get setupLevels() { return { levels: Object.assign({}, fLv()), src: setup.src[setup.mode], ordersSet: setup.ordersSet }; },
       get pathogen() { return !!PGE; },
       // (U11-5) how the page treats an event type in the mode on screen: a callout of its own, a feed group, its fog class
       classify(type) { return { callout: !!CALLOUT[type], group: !!groupText(type), fog: FOG_NEVER.has(type) ? 'never' : FOG_IF_ANNOUNCED.has(type) ? 'announced' : 'visible' }; },

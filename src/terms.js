@@ -19,7 +19,6 @@ const VERSION = '1';
 const STAMP = 'Illustrative scenario: not a forecast';
 
 const ZOMBIE = {
-  'mast.standfirst': 'A fictional zombie virus, simulated across {n} countries.',
   'headline.none': 'Patient zero confirmed',
   'tile.people': 'Humans left',
   'tile.people.fog': 'Humans left (reported)',
@@ -125,11 +124,16 @@ const ZOMBIE = {
   'tbl.active': 'Zombies',
   'tbl.people.fog': 'Humans left % (reported)',
   'tbl.active.fog': 'Reported zombies',
-  'board.title': 'Leaderboard'
+  'board.title': 'Leaderboard',
+  // Package 14 (plan §2.1): the run label (long and phone), the World response's note in Ready, the month's hint, the guide
+  'run.label': '{sim}',
+  'run.labelShort': '{sim}',
+  'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
+  'setup.monthHint': 'Sets the season the outbreak starts in.',
+  'guide.five': 'There are five simulations: this fictional zombie virus and four illustrative diseases ({list}). Choose one in New outbreak.'
 };
 
 const PATHOGEN_SHARED = {
-  'mast.standfirst': 'An illustrative disease scenario, simulated across {n} countries.',
   'headline.none': 'No outbreak reported yet',
   'tile.people': 'Infected so far',
   'tile.people.fog': 'Cases (reported)',
@@ -254,12 +258,19 @@ const PATHOGEN_SHARED = {
   'tbl.people.fog': 'Cases % (reported)',
   'tbl.active.fog': 'Active cases (reported estimate)',
   // R-T step 9: no "Leaderboard" over rankings of the infected; one heading for both tabs (Hardest hit, Holding out).
-  'board.title': 'Countries compared'
+  'board.title': 'Countries compared',
+  'run.label': '{sim} · illustrative scenario',
+  'run.labelShort': '{sim} · illustrative',
+  'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
+  'setup.monthHint': 'Sets the calendar only; diseases in this tool have no seasons.',
+  'guide.five': 'Disease mode holds four of the tool\'s five simulations ({list}); the fifth is the fictional virus of the demo.'
 };
 
 // Strings only pathogen mode shows (no zombie surface carries them).
 const PATHOGEN_ONLY = {
   'stamp': STAMP,
+  // (package 14: zombie mode's masthead line names the five simulations, so the count is disease mode's only)
+  'mast.standfirst': 'An illustrative disease scenario, simulated across {n} countries.',
   // (final review, SHOULD: true for a custom disease too, beside its own caveat)
   'mode.help': 'The presets\' disease settings come from published estimates; changed settings make a custom disease. Every run is an illustrative scenario for training and exercises.',
   'setup.advanced': 'More disease settings',

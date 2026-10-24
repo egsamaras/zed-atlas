@@ -3,7 +3,7 @@
 <!--@STYLES-->
 <a class="skip-link" href="#main">Skip to simulation</a>
 <header id="masthead">
-  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span id="fog-stamp" class="fog-stamp" hidden>Official figures</span><span class="standfirst">A fictional zombie virus, simulated across <span id="standfirst-n">202</span> countries.</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
+  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span id="fog-stamp" class="fog-stamp" hidden>Official figures</span><span class="standfirst">Five simulations: a fictional zombie virus and four diseases.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
     <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)"><span class="guide-long">How it works</span><span class="guide-short">Guide</span></button>
@@ -13,12 +13,12 @@
   </nav>
 </header>
 <div id="ex-resume" hidden></div>
-<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p>Demo of a fictional outbreak. <span id="demo-verb">Click</span> any country to start your own.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
+<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p>Demo of the fictional zombie outbreak, 1 of 5 simulations. <span id="demo-verb">Click</span> any country to start your own, or <button id="demo-choose" type="button" class="link">Choose a simulation</button>.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
 <section id="tiles" aria-label="World status">
   <div class="tile" id="tile-day"><span class="tile-label">Day</span><span class="tile-value" id="tv-day"></span><span class="tile-sub" id="ts-day"></span></div>
   <div class="tile" id="tile-humans"><span class="tile-label">Humans left</span><span class="tile-value" id="tv-humans"></span><span class="tile-sub" id="ts-humans"></span></div>
   <div class="tile" id="tile-zombies"><span class="tile-label">Zombies</span><span class="tile-value" id="tv-zombies"></span><span class="tile-sub" id="ts-zombies"></span></div>
-  <div class="tile" id="tile-fallen"><span class="tile-label">Countries fallen</span><span class="tile-value" id="tv-fallen"></span><svg id="fallen-strip" aria-hidden="true"></svg><span class="tile-sub" id="ts-fallen"></span></div>
+  <div class="tile" id="tile-fallen"><span class="tile-label">Countries fallen</span><span class="tile-value" id="tv-fallen"></span><span id="tn-fallen" class="tile-note">on the map</span><svg id="fallen-strip" aria-hidden="true"></svg><span class="tile-sub" id="ts-fallen"></span></div>
 </section>
 <main id="main">
   <section id="map-col" aria-label="World map and playback">

@@ -2031,6 +2031,15 @@ zombie mode), one at a time, and 4 keys are reworded (`aar.dec.loo` and `aar.dec
 **Carried to G1's first step:** the ledger's cited line numbers per page file (§3.5) and the Chrome check under A24's
 flag (§4.1), which G0 did not do.
 
+**Stage 1's stop and the user's answer (24 October 2026).** Builder D stopped under §6.2: B12-5 in
+`test/build.test.mjs` (lines 32–36 and 550–558) still pins package 12's fragment bound, min(S11 + 40,000, 1,560,000) =
+1,553,119 bytes, which leaves 13,059 bytes of room, while D19 (a) and §1.3 set the fragment bound at 1,620,000. Neither
+§4.3 nor G0's lists named B12-5. The user chose to re-pin it: **B12-5 is a changed check** (name kept), its fragment
+bound is D19 (a)'s 1,620,000 bytes, and the offline bound (2,200,000) and the 3 MiB limit are unchanged. A39 records it.
+
+**The run label's disease value** drops §2.1 A's "not a forecast": terms.test P11-T forbids "forecast" in every pathogen
+string except the stamp, and §2.1 A requires no banned word. The value says "illustrative scenario".
+
 ---
 
 ## 6. Acceptance and stop rules
