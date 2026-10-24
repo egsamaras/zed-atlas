@@ -615,9 +615,9 @@ Every builder, reviewer and checker receives these rules in their brief and repo
    they touch. Every edit is an in-memory script that finds its target by text and prints only "done" or the failure.
    `--ranges` is re-run after every `src/app.js` edit, because edits above the ranges move them.
 7. The K4-bearing lines of the sections S and I will edit are edited only by such scripts. At `b299815` they are SPEC
-   1990 (§5.3), 2435, 2437, 2462 and 2464 (§5.11), 2942 (§7.6), 3979, 3983 and 4012 (B.1) and 4101 (B.2); README 830,
-   832, 1024 and 1058; and two lines in README 598–637 that name a held-out preset. G0 re-counts them, printing line
-   numbers only.
+   1990 (§5.3), 2435, 2436, 2437, 2462 and 2464 (§5.11), 2942 (§7.6), 3979, 3983 and 4012 (B.1) and 4101 (B.2); README 830,
+   832, 834, 1024 and 1058; and two lines in README 598–637 that name a held-out preset. G0 re-counted them, printing line
+   numbers only, and added SPEC 2436 and README 834, which hold a K4 text in another letter case (§5.4).
 8. Diffs are made per named file, with `-U0`, through the filter (README and SPEC through the printer, with hunk headers
    cut). No diff, `git show` or `git log -p` ever touches `data/**` or the held-out references.
 
@@ -1944,6 +1944,92 @@ thresholds); 4 EP-16 and RS-14 (card-style options in the planner); 5 ER-17 (the
 RS-9 (timeline label collisions); 7 ZM-16 (speed labels); 8 ZM-14 (dispatch line breaks). Never dropped: any major,
 DM-16 (part of item 1), FW-5 and FW-13 (fog wording) and the per-million shares (DM-12, FW-14). A dropped item is listed
 in A39 and SPEC B.1 with its reason.
+
+### 5.4 G0 results and amendments (binding for stages 1 to 6)
+
+G0 ran on 24 October 2026 at `c7da4d2` and changed no page code. Its record is exposure entry 59; its reports are in
+`zed-atlas-work-backup/p14-g0/`.
+
+**Baseline (all match).** `src/sim.js` equals `tools/baseline-v9/sim.js` (`5bc81557`), `src/official.js` is
+`20917397` and ZDATA `e125cde4`. `tools/protected.mjs` passes with 3 ranges (guideRealism 7347–7496,
+guideHTML.g-real 7767, guideHTMLPg.g-real 7894–7901). The fragment is 1,540,060 bytes and the offline file 2,117,623;
+the tracked `dist/` files rebuild byte-identical. Rule 9's counts are 22, 1, 2 and 1, with no line passed. Both P codes
+of §4.1 decode to preset index 0.
+
+**Printer of record.** `print.mjs` sha256 `0e6633da`, with `selftest.mjs` (`4f9b386d`) and `rh-test.mjs`
+(`c65e1949`). It is R-H's revision of I's `bf8b21a0`: it also withholds K4 texts split across lines or disguised
+(look-alike letters, escapes, entities), long runs of README's protected text in any file, and more spellings of the
+held-out names. R-H's edit departed from rule 17; it only adds withholding, and the G0 audit found no line that I's build
+withheld printed by the revision. From G1 only I changes the printer, R-H reviews each change, and both test files must
+exit 0. Agents print only each test file's last line.
+
+**Brief rules added from G1** (G0's departures, entry 59):
+- every `git diff`, `git show` and `git log` names its paths; never a bare revision range;
+- no bare listing of the repository root, `tools/`, `test/` or `data/`: name the file, or use
+  `git ls-files -- <named path>`;
+- reports never write out a held-out pointer (an expanded disease name, a place, a date), and the orchestrator passes
+  on only cleaned reports.
+
+**The drawer (§2.1 B) fits as the compact layout**, measured at 375×760 with touch in the worst case (your own run
+paused at day 47 after a change, a custom strain, a split country): slack +27.4 px in zombie mode and +18.7 in disease
+mode, against the plan's 38. The two-row layout fails in every variant. D20's fallback is not triggered (every lever
+fits one 44 px row). Stage 1 builds these conditions, each measured:
+1. On phones the drawer head is 52 px with no top padding (4/3 px around the 44 px close button), and the title, "Your
+   run is paused" and the close button share one line (no day number in the head). A 12 px gap follows.
+2. No vertical gap between the chooser's rows; 4 px between grid cells and between levers.
+3. Family radios with 4/10 px padding (44 px).
+4. Strain chips at 12 px with 4 px side padding, four across (44 px).
+5. The Custom card as a text and button grid (46 px zombie, 50.8 disease).
+6. The 2×2 disease cells with 4/8 px padding (grid 92 px).
+7. The World response heading and Reset on one row: the visible label is "Reset" and the accessible name "Reset to
+   defaults".
+8. The footer is note plus Start (84.9 px); the long note fits one line at 343 px, so no phone text.
+9. Lever rows use the one-row form (name | slider | level) at every width: 44 px on touch, 32 px elsewhere, with
+   Stay-at-home in a 38 px cell and its first and last tick labels aligned to the ends. With today's stacked rows the
+   1280×720 drawer fails (−128.6 px in disease mode); with one-row levers its worst case is +29.3.
+The margin is thin (4 px gaps between the chooser's rows would leave −1.3 px in disease mode), so U14's fit check runs
+in the worst case, not from the demo. At 375×667 (information only, Q3) the last lever needs one scroll; A39 records it
+as a known limit. At 768×1024 the lowest slack is +69.4 and at 1440×900 +25.4.
+
+**Run label (§2.1 A).** At 343 px the disease, custom-zombie and custom-disease values take two lines (35.1 px), more
+than §2.1 A allows. Stage 1 adds a short value for phone widths: a second ZTerms key with the same placeholders, whose
+disease form keeps "illustrative" and no banned word, and which fits one line at 343 px in every case.
+
+**Masthead line (§2.1 A).** The planned value is 510 px wide and would be hidden at 1280 px, so §2.1 A's own rule
+applies and a shorter value is used. It must contain "Five simulations", "fictional" and "zombie" (U11-1 matches
+/zombie/ at smoke 7681), and fit one line at 1280 and 1440 px in the demo, the demo with fog and your own run with fog,
+with today's breakpoints raised by at most 40 px. Stage 1 measures these in order and takes the first that passes:
+(1) "Five simulations: a fictional zombie virus and four diseases."; (2) "Five simulations, one of them a fictional zombie
+virus." If neither passes, the stage stops and reports. A check that pins the zombie standfirst's country count
+(`#standfirst-n`) becomes a changed check. Stage 1 also measures E23 and U12-8's widths (1,000–1,240 px).
+
+**Changed checks added to §4.3** (found by G0; each is listed in A39 if its stage changes it):
+- smoke U10-7 (5593–5597): Truth now's armed label (ER-2).
+- P11-X6 (exercise.test 2664): the package-10 EN keys whose values the plan changes: `fac.truthConfirm` and
+  `fac.runsheetConfirm` (ER-2), `fac.endConfirm` (ER-15) and `card.unknown` (ER-14); and, if their values change,
+  `resume.*` (ER-1), `unsupported.cell` (EP-6), `desk.reopenBlocked` and `dec.req.*` (ER-17) and `inj.held` (ER-3).
+- U12-9 (smoke 8728–8737) and U12-4's resume state (9194–9199), if ER-1's cover builds no run after a reload.
+- terms.test's source pins on `src/app.js` in code that a stage rewrites. The 89 pins are listed in
+  `p14-g0/terms-app-pins.txt`; those near planned edits are at terms.test 352, 368, 380, 393–394, 461–463, 534–536,
+  539, 548–549, 639, 642, 736–739, 777–781, 801–856, 866–871, 932–947, 1003, 1026, 1041, 1077, 1081, 1105, 1136 and
+  1146.
+- E23 (smoke 10489–10526 and 11030–11064) and U12-8 (10074–10095): the masthead line.
+- The end card's row count and its Last stand text (smoke 691–693 and 701), if FW-2 adds a row or changes that text.
+- terms.test ZOMBIE_FIXTURE's `live.start` (111), `setup.custom` (114) and `setup.fogHelp` (115), if their values
+  are edited rather than new keys added.
+- Step-only: U10-11's Enter on `#ex-play` (smoke 5988 and 6138–6139). Smoke 6604–6627 needs no step. No check pins
+  `#country` before `#response`, so §4.3's last bullet has no member.
+- U12-1 will see the `sh-orders` node removed: `test/fixtures/en-identity.json` lists 2 strings that mention it.
+- D13-11: growing `docs/offline.md`'s inPlace to [40, 135, 192, 193, 194, 195] makes those lines package-13 text units
+  and removes them from D13-13's public-text corpus. This is expected.
+- For R-I's vacuity review at each gate: smoke 7581 (U11-10) and U10-12 (5037 and 5041).
+
+**Other G0 findings.** The six `#pg-*` selectors in `test/fixtures/protected.json` are all unscoped and still match
+after the moves. ER-12: the report lists every committed decision; leave-one-out is offered for the 8 engine kinds (6 in
+zombie mode), one at a time, and 4 keys are reworded (`aar.dec.loo` and `aar.dec.looWorld` in EN and PG_EN).
+
+**Carried to G1's first step:** the ledger's cited line numbers per page file (§3.5) and the Chrome check under A24's
+flag (§4.1), which G0 did not do.
 
 ---
 

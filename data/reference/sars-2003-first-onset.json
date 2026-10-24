@@ -804,6 +804,37 @@
    ],
    "files": [],
    "note": "Logged by the orchestrator at the plan commit, as docs/package-14-plan.md section 7.1 requires. Session transcript 45cddde2 (harness-held, private)."
+  },
+  {
+   "stage": "Package 14 G0 baseline (2026-10-24)",
+   "date": "2026-10-24",
+   "configs": [
+    "Agent I built the printer at its fixed scratch path and ran its self-test in memory over README.md, SPEC.md, docs/package-13-plan.md and a diff of docs/package-14-plan.md; the printer imports tools/protected.mjs, reads src/sim.js, src/terms.js and README.md at b299815, HEAD and the working tree, and evaluates src/sim.js in a vm to compare the two held-out preset labels as booleans.",
+    "R-H reviewed the printer, extended what it withholds, and ran the self-test and a new adversarial test over all 22 allowed files and over diffs of four files against the v1 tags, in memory, printing counts, booleans and line numbers only.",
+    "Through the printer, the G0 agents read headings and sections of docs/package-14-plan.md, headings, sections, single lines and fixed-string greps of SPEC.md (including section 7.5 and lines 4074 to 4080), README.md headings and lines 62 to 63 with only withheld-marker line numbers elsewhere, and the headings of docs/package-13-plan.md, docs/package-11-plan.md and docs/facilitator/handouts.html.",
+    "The K4 lines of rule 7 were re-counted by the printer's builder, the lists agent and R-H, printing line numbers only: 26 in SPEC.md and 5 in README.md, two more than the plan lists because two lines hold a K4 text in another letter case.",
+    "Maintained sources were read through the filter or by token grep: src/app.js, src/index.html, src/sim.js, src/terms.js, src/exercise.js, src/styles.css, build.mjs, tools/protected.mjs, tools/zdata.mjs, tools/smoke.mjs and four named test files; filtered whole copies of the test and smoke files were kept in a scratch folder and deleted.",
+    "In-memory scripts read the K4 texts, README.md's protected ranges, src/exercise.js now and at 37edf92, and test/fixtures/protected.json, p13-readme.json and en-identity.json, printing only counts, booleans, hashes, key names, masked selectors and line numbers.",
+    "The rule 9 counts were taken twice: a name grep of each of the four page files piped to the filter withheld 22, 1, 2 and 1 lines, and no line passed.",
+    "Tool read: npm run build rebuilt dist/, reading the realism file; its output was cut to the size lines, dist/ was otherwise read only by stat, and the tracked dist/ files came out byte-identical to the plan commit.",
+    "Tool read: an in-memory buildZData run over the data inputs (not the held-out references) and the baseline zdata.json gave the ZDATA hash; only 8-character hashes were printed.",
+    "Tool read: node tools/protected.mjs passed with 3 ranges, and its --ranges listing was printed.",
+    "Decode runs: the plan's two P codes were decoded with the page's own decoder and mapped by the engine's preset lookup in a vm in which createWorld and createSim threw; both gave preset index 0 and no world was made.",
+    "Page opened: dist/zed-atlas-offline.html, not rebuilt, in 12 headless Chrome sessions at 375x760 and 375x667 with touch, 768x1024 with touch, 1280x720 and 1440x900, and widths 1000 to 1700 for the masthead; #g-real and every K4 selector of test/fixtures/protected.json, with conservative cover for its three descriptive entries, were hidden before any layout read and checked 328 times with none visible; no screenshots were taken and the console was reported as counts.",
+    "Runs on that page were the zombie demo, the agent's own zombie run with a custom strain from Brazil to day 47, and its own COVID-19-like run (preset index 0, read before and after Start) to day 47; no held-out preset was selected, checked or run, and their cards were read as heights only, unchecked, with their descriptions hidden.",
+    "Git was used read-only: subject-only logs, status, rev-parse, branch, ls-files, tag lists, quiet diffs on named paths, diffs through the printer in memory, and git show of named files into memory.",
+    "Departure: two diffs between b299815 and c7da4d2 ran without a pathspec and printed the names of held-out reference files, one with its insertion count; nothing in those files was read.",
+    "Departure: directory listings printed held-out file names (SPEC-HISTORY.md at the repository root, the held-out test files in test/ and the held-out tools in tools/); nothing was opened.",
+    "Departure: plan text was printed outside the printer: a direct grep matched about 45 lines, one of which names the held-out presets by label, an awk read printed lines 53 to 60, and a sed read printed the held-out rules whole after the printer existed; the plan holds no K4 text.",
+    "Departure: R-H's printer report wrote out held-out pointers (an expanded disease name, a cluster-site name and a province name) without dates, counts or countries, and that report was passed on in the G0 audit brief.",
+    "Departure: R-H changed the printer, which rule 17 leaves to agent I; an in-memory comparison over the 22 allowed files found no line printed that the G0 build withheld.",
+    "Departure: the printer's builder wrote two empty files at the scratch root and deleted them, and the build agent listed the other agents' scratch folder names.",
+    "R-H's G0 audit screened every G0 scratch file in memory, re-ran the printer's two test files, re-counted rules 7 and 9 and checked git status; its own find by modification time crossed data/ by name only and printed one count.",
+    "The orchestrator read the six G0 reports in full from the workflow result, so it received R-H's printer report with the held-out pointers noted above and the K4 and protected line numbers; it copied the reports, the printer files, the measurement JSON and the list of terms.test's app.js pins to zed-atlas-work-backup/p14-g0/. It read docs/package-14-plan.md only through the reviewed printer (its headings, lines 590 to 640, 617 to 621, 694 to 730 and 1940 to 1951, and a fixed-string grep for standfirst) and edited it with an in-memory script (rule 7's line list and a new section 5.4 recording G0's results). Git was used read-only: status, rev-parse, branch and a diff --stat of the plan only.",
+    "Checks after writing this entry, in memory with counts or pass/fail printed: heldout-keys, tools/protected.mjs, spec-check, and test/realism.test.mjs (the standing test-suite exposure)."
+   ],
+   "files": [],
+   "note": "G0 changed no page code. No G0 agent printed a K4 text, a line of README 64-493 or 961-1009, text from src/app.js's protected ranges or a held-out value, and no world was made or run for a held-out preset. The departures are names and pointers only, and the engine is frozen for package 14 (src/sim.js equals tools/baseline-v9/sim.js), so they cannot reach the held-out results. The printer of record after G0 is print.mjs sha256 0e6633da, R-H's revision of agent I's bf8b21a0. Logged by the orchestrator at the G0 commit, as docs/package-14-plan.md section 7.1 requires. Session transcript 45cddde2 (harness-held, private)."
   }
  ],
  "origin": "CHN",
