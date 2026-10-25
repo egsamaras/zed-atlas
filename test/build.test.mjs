@@ -29,10 +29,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FONT_URL =
   'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400&display=swap';
 const LS = String.fromCharCode(0x2028);
-// Package 12 (K16, B12-5): S11, the fragment's size at package 11's accepted head, measured at G0 (a scratch build of
-// de01824, whose sources equal 89d2ead); the fragment's bound; the offline file's package bound.
-const S11 = 1513119;
-const FRAGMENT_BOUND = Math.min(S11 + 40000, 1560000);
+// B12-5's bounds. Package 14 re-pins the fragment's bound to D19 (a)'s 1,620,000 bytes (package 12 pinned
+// min(S11 + 40,000, 1,560,000) = 1,553,119, S11 being package 11's fragment, 1,513,119). The offline file's package
+// bound is unchanged.
+const FRAGMENT_BOUND = 1620000;
 const OFFLINE_BOUND = 2200000;
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
@@ -341,6 +341,20 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.match(markup, /<div id="cp-bars"><\/div><div id="cp-behaviour" hidden><\/div>/);
   });
 
+  // Package 14 (plan §4.2): stage 1's new ids, each exactly once: in the markup (the banner's button, the fallen tile's note,
+  // the masthead's count, now apart from zombie mode's line), and made once by src/app.js at run time, never in the markup
+  // (with §2.5's folded bar and pause button, RS-5's cover and EP-1's line and Ready link).
+  await t.test('Package 14: stage 1\'s new ids each exactly once, in the markup or made once by src/app.js', async () => {
+    const markup = markupOnly(html), app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+    for (const id of ['demo-choose', 'tn-fallen', 'standfirst-n']) assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
+    for (const id of ['su-paused', 'su-cols', 'su-where', 'su-more', 'su-when', 'su-hint', 'su-chooser', 'su-ch-h', 'su-sdesc', 'su-custom', 'su-back', 'su-resp',
+      'su-r-h', 'su-reset', 'su-source', 'su-levers', 'su-use', 'su-fixed', 'su-why', 'su-adjust', 'su-about', 'su-about-body', 'su-foot', 'run-label', 'rl-long',
+      'rl-short', 'rl-all', 'ready-cue', 'rc-lv', 'rc-set', 'resp-ready', 'resp-bar', 'rb-lv', 'rb-adj', 'cp-pause', 'su-cover', 'su-ex', 'rc-ex', 'rc-exh']) {
+      assert.equal(app.split(`id: '${id}'`).length - 1, 1, `#${id} made once`);
+      assert.ok(!markup.includes(`id="${id}"`), `#${id} not in the markup`);
+    }
+  });
+
   // U11-B (package 11, SPEC §5.3 and §5.11): the setup's "Outbreak" choice, exactly this markup (hidden: the page shows it
   // when pathogen mode is offered), right before the strains (#preset-group) and after the "Start in" row; zombie
   // outbreak chosen. Every other pathogen surface is made by the page at run time, so the markup gains nothing else.
@@ -548,8 +562,8 @@ test('real build: fragment, preview and contract', async (t) => {
   });
 
   await t.test('B12-5: sizes: the fragment within the bound recorded at G0, the offline file within 2,200,000 bytes and its 3 MiB limit', () => {
-    assert.ok(bytes <= FRAGMENT_BOUND, `${bytes} bytes, bound ${FRAGMENT_BOUND} (S11 ${S11} + 40,000, at most 1,560,000)`);
-    assert.equal(FRAGMENT_BOUND, 1553119);
+    assert.ok(bytes <= FRAGMENT_BOUND, `${bytes} bytes, bound ${FRAGMENT_BOUND} (package 14, D19 (a))`);
+    assert.equal(FRAGMENT_BOUND, 1620000);
     const ob = Buffer.byteLength(off, 'utf8');
     assert.equal(res.offline.bytes, ob);
     assert.ok(ob <= OFFLINE_BOUND, `${ob} bytes, package bound ${OFFLINE_BOUND}`);

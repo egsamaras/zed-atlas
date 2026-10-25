@@ -1178,5 +1178,6 @@ test('P14: the run label, the Ready note, the month hint and the guide line in b
   assert.ok(!('mast.standfirst' in Z.STRINGS.zombie) && !('mast.standfirst' in Z.STRINGS.pathogen));
   assert.equal(Z.t('pathogen', 'mast.standfirst', { n: 202 }), 'An illustrative disease scenario, simulated across 202 countries.');
   const html = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8');
-  assert.ok(html.includes('<span class="standfirst">Five simulations: a fictional zombie virus and four diseases.</span>'));
+  // (§5.4's second value: the first needed the demo's breakpoint raised by more than 40 px in the fragment)
+  assert.ok(html.includes('<span class="standfirst">Five simulations, one of them a fictional zombie virus.</span>'));
 });

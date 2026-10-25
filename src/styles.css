@@ -414,16 +414,17 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
 /* (G3 review round 2: at the page's own spacing the zombie mode's standfirst keeps to one line, as package 11's did: where
    the brand row cannot hold it on one line beside a stamp, it is dropped, as under 1,000 px, so switching fog of war, or an
    exercise's week, never changes the row's height and moves the page below it. The widths are measured, with room to
-   spare: beside the fog's stamp under 1,240 px (one line from 1,220 px in the demo), beside the demo's under 1,080 px (from
-   1,065 px), beside an exercise's (fog's stamp with the week) under 1,300 px (from 1,290 px at week 12). Where it shows, it
+   spare (package 14's line naming the five simulations, measured in both outputs): beside the fog's stamp under 1,252 px
+   (one line from 1,248 px in the demo), beside the demo's under 1,100 px (from 1,096 px), beside an exercise's (fog's
+   stamp with the week) under 1,316 px (from 1,312 px at week 12). Where it shows, it
    still wraps under the text-spacing overrides. Pathogen mode's brand row wraps its parts as package 11's did.) */
-@media (max-width: 1079px) { body.is-demo:not(.is-pathogen) .standfirst { display: none; } }
+@media (max-width: 1099px) { body.is-demo:not(.is-pathogen) .standfirst { display: none; } }
 /* (G3 review round 3: the day stamp widens through a run, "Day 730 · September" at its widest, and beside it the standfirst
    wrapped at 1,000–1,040 px, so the page moved as the months changed: zombie mode drops it under 1,050 px whatever the
    stamps, measured with the widest stamp in both outputs) */
 @media (max-width: 1049px) { body:not(.is-pathogen) .standfirst { display: none; } }
-@media (max-width: 1239px) { body:not(.is-pathogen) .brand:has(> #fog-stamp:not([hidden])) > .standfirst { display: none; } }
-@media (max-width: 1299px) { body.is-exercise:not(.is-pathogen) .standfirst { display: none; } }
+@media (max-width: 1251px) { body:not(.is-pathogen) .brand:has(> #fog-stamp:not([hidden])) > .standfirst { display: none; } }
+@media (max-width: 1315px) { body.is-exercise:not(.is-pathogen) .standfirst { display: none; } }
 .mast-tools {
   grid-area: tools;
   display: flex; align-items: center; justify-content: flex-end; gap: 6px;
@@ -1990,13 +1991,13 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
       "lead lead"
       "stats why"
       "asof why"
+      "actions why"
+      "note why"
       "origin why"
       "route why"
       "chart why"
       "tl why"
-      "regions regions"
-      "actions actions"
-      "note note";
+      "regions regions";
   }
   #country > #panel-regions { grid-area: regions; }
   #country > .panel-head { grid-area: head; }
@@ -2424,15 +2425,14 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 #su-cols, .su-col, #su-where, #su-when, #su-resp, #su-chooser { display: flex; flex-direction: column; min-width: 0; }
 #su-cols, .su-col { gap: 12px; }
 #su-where, #su-when { gap: 4px; }
-#su-hint, #su-source, #su-use, #su-fixed, #su-foot, #su-why { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+#su-hint, #su-source, #su-use, #su-fixed, #su-foot, #su-why, #su-ex, #rc-exh { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
 #pg-orders, #su-use, #su-fixed { margin-top: 4px; }
 .su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
 .su-two > .row > select { flex-basis: 0; }
 #su-more { display: none; }
 #su-more::after { content: "▸"; }
-#su-hint, #su-source, #su-use, #su-fixed, .su-fognote, .su-means { margin: 0; }
+#su-hint, #su-source, #su-use, #su-fixed, .su-fognote, .su-means, #su-ex { margin: 0; }
 .su-h { margin: 0 0 6px; font-size: 11px; line-height: 16px; font-weight: 800; font-stretch: 87.5%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
-#su-chooser :is(#outbreak-group, #preset-group, #pg-preset-group) > legend { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #su-chooser .mode-options, #su-chooser #pg-preset-options { gap: 4px; }
 #su-chooser .mode-opt { padding: 4px 10px; }
 #outbreak-group .mode-opt:first-child > span::before { content: "1"; margin-right: 6px; font-weight: 800; color: var(--ink-2); }
@@ -2440,6 +2440,7 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 #outbreak-group .mode-opt:first-child > span::after { content: "fictional"; margin-left: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
 #su-chooser #preset-options { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 #su-chooser #preset-options .preset { padding: 6px 4px; align-items: center; justify-content: center; }
+#su-chooser .preset > input { top: 0; left: 0; }
 #su-chooser #preset-options .preset-name { padding-right: 0; font-size: 12px; letter-spacing: 0.04em; }
 #su-chooser #preset-options .preset:has(> input:checked)::after { top: 4px; right: 4px; width: 6px; height: 6px; }
 #su-sdesc { margin: 4px 0; }
@@ -2470,7 +2471,7 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 @media (max-width: 699px) {
   #su-where > .row > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #su-where > .row > select { flex: 1 1 0; }
-  #su-more { display: inline-flex; flex: none; max-width: 60%; overflow: hidden; }
+  #su-more { display: inline-flex; flex: none; max-width: 60%; }
   #su-where:not(.is-open) :is(#pz-random, #su-when) { display: none; }
 }
 @media (min-width: 700px) {
@@ -2482,19 +2483,27 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
   .drawer { width: min(760px, 100%); }
   .drawer-cover { width: calc(min(760px, 100%) - 3px); }
 }
-/* The run label (§2.1 A): which of the five is on screen, beside the demo notice; a phone's shorter value */
+/* The run label (§2.1 A): which of the five is on screen, beside the demo notice (hidden in an exercise by the page); a phone's
+   shorter value, as the demo banner's (.rl-long and .rl-short) */
 #run-label { width: min(100% - var(--gutter) * 2, var(--page) - var(--gutter) * 2); margin: 6px auto 0; font-size: 13px; font-weight: 600; line-height: 1.35; }
 #rl-all { margin-left: 6px; }
 .rl-short { display: none; }
 @media (max-width: 699px) { .rl-long { display: none; } .rl-short { display: inline; } }
-body.is-exercise #run-label { display: none; }
 /* Ready (§2.1 C): the cue under the transport */
 #ready-cue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
 /* ZM-11: the fallen tile's denominator, the countries on the map (zombie mode) */
 body:not(.is-pathogen) #tile-fallen { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 1px; align-content: start; }
 body:not(.is-pathogen) #tile-fallen > :not(#tv-fallen, #tn-fallen) { grid-column: 1 / -1; }
-#tn-fallen { align-self: end; padding-bottom: 3px; overflow: hidden; font-size: 11px; color: var(--ink-2); white-space: nowrap; text-overflow: ellipsis; }
+#tn-fallen { align-self: end; padding-bottom: 3px; font-size: 11px; color: var(--ink-2); }
 body.is-pathogen #tn-fallen { display: none; }
+/* §2.5 and §2.6.8: World response as one line beside an open country from 700 px (ZM-4); the phone sheet's pause button
+   (RS-3); the cover outside New outbreak (RS-5); EP-1's line and Ready's exercise link */
+#resp-bar, #cp-pause, #su-cover { display: none; }
+#response.is-folded > :not(#resp-bar) { display: none; }
+#response.is-folded > #resp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; font-size: 13px; font-weight: 600; }
+@media (max-width: 1099px) { #response.is-folded, #response.is-folded ~ #dispatches { grid-column: 1 / -1; } }
+@media (max-width: 699px) { #cp-pause { display: inline-flex; justify-content: center; width: var(--tap); padding: 0; flex: none; } }
+#setup:not([hidden]) + #su-cover { display: block; position: fixed; inset: 0; z-index: 49; }
 
 /* ---------- 23. Exercise mode (package 10, SPEC §5.10) ----------
    Appended last, so no earlier rule moves. Every selector is scoped to #ex-*, #setup-ex, .ex-* or body.is-exercise

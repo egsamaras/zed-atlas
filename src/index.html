@@ -3,7 +3,7 @@
 <!--@STYLES-->
 <a class="skip-link" href="#main">Skip to simulation</a>
 <header id="masthead">
-  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span id="fog-stamp" class="fog-stamp" hidden>Official figures</span><span class="standfirst">Five simulations: a fictional zombie virus and four diseases.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
+  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span id="fog-stamp" class="fog-stamp" hidden>Official figures</span><span class="standfirst">Five simulations, one of them a fictional zombie virus.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
     <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)"><span class="guide-long">How it works</span><span class="guide-short">Guide</span></button>
@@ -13,7 +13,7 @@
   </nav>
 </header>
 <div id="ex-resume" hidden></div>
-<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p>Demo of the fictional zombie outbreak, 1 of 5 simulations. <span id="demo-verb">Click</span> any country to start your own, or <button id="demo-choose" type="button" class="link">Choose a simulation</button>.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
+<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p><span class="rl-long">Demo of the fictional zombie outbreak, 1 of 5 simulations.</span><span class="rl-short">Fictional zombie demo, 1 of 5.</span> <span id="demo-verb">Click</span> <span class="rl-long">any country to start your own</span><span class="rl-short">a country to start</span>, or <button id="demo-choose" type="button" class="link">Choose a simulation</button>.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
 <section id="tiles" aria-label="World status">
   <div class="tile" id="tile-day"><span class="tile-label">Day</span><span class="tile-value" id="tv-day"></span><span class="tile-sub" id="ts-day"></span></div>
   <div class="tile" id="tile-humans"><span class="tile-label">Humans left</span><span class="tile-value" id="tv-humans"></span><span class="tile-sub" id="ts-humans"></span></div>
@@ -66,6 +66,10 @@
       <section id="ec-reveal" class="ec-reveal" aria-labelledby="ec-reveal-title" hidden><h3 id="ec-reveal-title" class="ec-chain-title">What the reports missed</h3><ul id="ec-reveal-list"></ul><button id="ec-reveal-map" type="button" aria-pressed="false" hidden>Show the true map</button></section>
       <div class="actions"><button id="ec-replay">Replay</button><button id="ec-new" class="primary">New seed</button><button id="ec-odds">Run 10 futures</button><button id="ec-close" aria-label="Close">×</button></div>
     </section>
+    <section id="response" class="panel" aria-labelledby="resp-title">
+      <h2 id="resp-title">World response</h2><p id="resp-note" class="muted">Changes apply immediately. The old future stays as a dashed ghost line on the timeline.</p>
+      <div id="response-sliders"></div><p id="resp-result" class="resp-result" hidden></p>
+    </section>
     <section id="country" class="panel" hidden aria-labelledby="cp-name">
       <header class="panel-head"><h2 id="cp-name"></h2><span id="cp-status" class="chip"></span><button id="cp-close" aria-label="Close country panel">×</button></header>
       <div id="cp-lead" class="cp-lead" hidden><button id="cp-strain" type="button" class="link">Change strain</button></div>
@@ -75,6 +79,8 @@
         <div id="cp-hidden-row" hidden><dt>In hiding</dt><dd id="cp-hidden"></dd></div>
       </dl>
       <p id="cp-asof" class="cp-asof" hidden></p>
+      <div class="actions"><button id="cp-air" aria-pressed="false">Ground flights</button><button id="cp-border" aria-pressed="false">Seal borders</button><button id="cp-start" class="primary">Start outbreak here</button></div>
+      <p id="cp-note" class="cp-note" hidden></p>
       <p id="cp-origin"></p>
       <div id="cp-route-box" class="cp-route" hidden><h3 id="cp-route-title" class="ec-chain-title">Route from patient zero</h3><ol id="cp-route" aria-labelledby="cp-route-title"></ol></div>
       <svg id="cp-chart" aria-hidden="true"></svg><div id="cp-chart-table" class="sr-only"></div>
@@ -86,12 +92,6 @@
         <details id="cp-regions-news" class="rg-news"><summary>Regional dispatches</summary><ol class="rg-news-list"></ol></details>
       </section>
       <div id="cp-why"><h3 id="cp-why-title">Why it held or fell</h3><p id="cp-why-text"></p><div id="cp-bars"></div><div id="cp-behaviour" hidden></div></div>
-      <div class="actions"><button id="cp-air" aria-pressed="false">Ground flights</button><button id="cp-border" aria-pressed="false">Seal borders</button><button id="cp-start" class="primary">Start outbreak here</button></div>
-      <p id="cp-note" class="cp-note" hidden></p>
-    </section>
-    <section id="response" class="panel" aria-labelledby="resp-title">
-      <h2 id="resp-title">World response</h2><p id="resp-note" class="muted">Changes apply immediately. The old future stays as a dashed ghost line on the timeline.</p>
-      <div id="response-sliders"></div><p id="resp-result" class="resp-result" hidden></p>
     </section>
     <section id="dispatches" class="panel" aria-labelledby="disp-title"><h2 id="disp-title">Dispatches</h2><ol id="feed"></ol></section>
   </aside>

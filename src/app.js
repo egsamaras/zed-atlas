@@ -4152,6 +4152,8 @@
       const key = keyOf(selIdx);
       setup.pz = key;
       setup.region = defRegion(selIdx);
+      // (package 14, ZM-3: in your own run it opens New outbreak there, the run paused; nothing is replaced until Start)
+      if (!demoMode) { const ph = isPhone(); if (ph) closePanel(false); openSetup(ph ? $('btn-setup') : $('cp-start')); return; }
       keepFocus(() => {
         if (isPhone()) closePanel(false);
         // During the demo, "here" means the outbreak the visitor just watched: the demo's strain.
@@ -4263,8 +4265,16 @@
     if (rg >= 0) revealRegionRow(rg);
     if (tableOn) renderTable();
     if (wasHidden) sheetOpened(panel, opts.trigger);
-    if (!isPhone() && !isDesktop() && !opts.fromCard) {
-      try { panel.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
+    // (package 14: the map's tooltip goes once the panel opens, ZM-4; RS-3: a phone's sheet leaves the map's top in view, and a
+    // tablet scrolls only as far as from the World response bar to the country's orders, focus on its name)
+    if (tip.el && !tip.el.hidden) { tip.gone = tip.idx; setHidden(tip.el, true); }
+    const H = innerHeight, m = $('map-wrap').getBoundingClientRect();
+    if (isPhone()) { if (wasHidden && m.bottom > 0 && m.top < H && (m.top < 0 || m.top > H - panel.offsetHeight - 120)) scrollBy(0, m.top - 4); }
+    else if (!isDesktop() && !opts.fromCard) {
+      const a = $('response').getBoundingClientRect().top, b = panel.querySelector('.actions').getBoundingClientRect().bottom;
+      const dy = a < 0 ? a - 8 : Math.max(0, Math.min(b - H + 8, a - 8));
+      if (dy) scrollBy({ top: dy, behavior: reduced() ? 'auto' : 'smooth' });
+      if (focusLost()) focusEl($('cp-name'));
     }
   }
   function closePanel(restore) {
@@ -4276,6 +4286,8 @@
     endDisplaced = false;
     const trigger = sheetReturn.get(p);
     p.hidden = true;
+    respAdj = false;
+    respFold();
     // A closed panel keeps no route in the DOM (package 7).
     setHTML($('cp-route'), '');
     setHidden($('cp-route-box'), true);
@@ -4344,6 +4356,8 @@
     renderBehaviour(i, x);
     renderLevers(i);
     renderStart(i);
+    cpKind();
+    respFold();
   }
 
   /* Regions list (package 4, SPEC §5.6, #panel-regions): a split country's regions by population, each with its
@@ -5744,7 +5758,7 @@
   const suChecked = () => (fPg() ? document.querySelector('#pg-preset-options input:checked') : null) || document.querySelector(`#outbreak-group input[value="${setup.mode}"]`);
   function rdyFocus() {
     focusEl($('btn-play'));
-    if (isPhone()) { try { $('btn-play').scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+    try { $('btn-play').scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
   }
   // D6: the run's starting levels become its mode's start levers in the form, with where they came from.
   function carry(src) {
@@ -5777,16 +5791,39 @@
     setHidden(c, !on);
     setHidden($('resp-ready'), !on);
     if (on !== c._on) { c._on = on; syncResponseState(); }
-    if (on) setText($('rc-lv'), `World response at the start: ${respMeta().map((m) => fmtParam(m, run.params0[m.key])).join(' · ')}`);
+    if (on) setText($('rc-lv'), `World response at the start: ${lvLine(run.params0)}`);
   }
-  // Set: on a desktop the rail's World response is in view; narrower, New outbreak opens for this run at its first lever.
+  const lvLine = (p) => respMeta().map((m) => fmtParam(m, p[m.key])).join(' · ');
+  // The form takes this run's outbreak and starting levels (Set, and Ready's exercise link).
+  function fromRun() { adoptRunSetup(); setup.seed = run.seed; carry('run'); }
+  // Set: on a desktop the rail's World response unfolds in place at its first lever; narrower, New outbreak opens for this
+  // run at its first lever.
   function rcSet() {
     if (!ready()) return;
-    if (isDesktop()) { const f = $('response-sliders').querySelector('input'); focusEl(f); try { f.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } return; }
-    adoptRunSetup();
-    setup.seed = run.seed;
-    carry('run');
+    if (isDesktop()) { respOpen(); return; }
+    fromRun();
     openSetup($('rc-set'), () => $('rp-surveillance'));
+  }
+  // ZM-4 (D10): from 700 px, with a country open, World response is one line, "World response: ×1 · … [Adjust]"; Adjust
+  // (or Set) opens it in place until the panel closes.
+  let respAdj = false;
+  function respFold() {
+    const f = !!sim && !isPhone() && !$('country').hidden && !respAdj;
+    $('response').classList.toggle('is-folded', f);
+    if (f) setText($('rb-lv'), `World response: ${lvLine(sim.params)}`);
+  }
+  function respOpen() {
+    const s = $('response-sliders');
+    respAdj = true;
+    respFold();
+    focusEl(s.querySelector('input'));
+    s.scrollIntoView({ block: 'nearest' });
+  }
+  // ZM-3: outside the demo the quick start opens New outbreak (a dialog), and is not the panel's primary action.
+  function cpKind() {
+    const b = $('cp-start');
+    b.classList.toggle('primary', demoMode);
+    b.ariaHasPopup = demoMode ? null : 'dialog';
   }
   // The run label (§2.1 A): which of the five is on screen, outside the demo notice; hidden while the banner shows.
   function syncRunLabel() {
@@ -5839,7 +5876,9 @@
     adj.append($('strain-card'), $('strain-sliders'), $('strain-advanced'));
     if (PGE) {
       const pgs = $('pg-setup');
-      ch.append(pgs.querySelector('.pg-stamp-line'), $('pg-preset-group'));
+      // (the stamp: the chooser's own, over the four; the disease block keeps package 11's, above its fold, U11-6)
+      const stamp = pgs.querySelector('.pg-stamp-line');
+      ch.append(stamp.cloneNode(true), $('pg-preset-group'));
       $('pg-preset-group').querySelector('legend').textContent = 'Disease outbreak (illustrative): 4 diseases';
       r.append($('pg-orders'));
       const why = hel('details', { id: 'su-why', class: 'su-fold' }, null, r);
@@ -5850,9 +5889,11 @@
       const ab = hel('details', { id: 'su-about', class: 'su-fold' }), body = hel('div', { id: 'su-about-body' }, null, ab);
       ab.prepend(hel('summary', null, 'About this disease and its settings'));
       body.append(...pgs.childNodes);
-      pgs.append(ab);
+      pgs.append(stamp, ab);
       adj.after(pgs);
     }
+    // (the chooser's legends stay as its groups' names, visually hidden: the heading and the stamp name them on screen)
+    ch.querySelectorAll('legend').forEach((l) => l.classList.add('sr-only'));
     r.insertBefore(hel('p', { id: 'su-use', class: 'help', hidden: true }), PGE ? $('su-why') : null).appendChild(hel('button', { type: 'button', class: 'link' })).addEventListener('click', suUse);
     r.insertBefore(hel('p', { id: 'su-fixed', class: 'help' }, 'Applies from day 0. You can still change every lever during the run.'), PGE ? $('su-why') : null);
     $('btn-start').before(hel('p', { id: 'su-foot', class: 'help' }));
@@ -5862,7 +5903,7 @@
       const i = lab.querySelector('input');
       if (e.target !== i && i.checked && isPhone()) { setup.desc = !setup.desc; suDesc(); }
     }));
-    onMQ(MQ.phone, () => { suPlace(); suDesc(); });
+    onMQ(MQ.phone, () => { suPlace(); suDesc(); respFold(); });
     // the run label, outside the demo notice; the banner's button; Ready's cue under the transport and the panel's kicker
     const rl = hel('div', { id: 'run-label', hidden: true });
     $('demo-note').after(rl);
@@ -5875,6 +5916,16 @@
     hel('span', { id: 'rc-lv' }, null, rc);
     hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-lv' }, 'Set', rc).addEventListener('click', rcSet);
     $('resp-title').before(hel('p', { id: 'resp-ready', class: 'kicker', hidden: true }, 'Ready · day 0'));
+    // ZM-4's folded bar; RS-3's pause button in the phone sheet's head; RS-5's cover outside the drawer (a click there only
+    // closes it)
+    const rb = hel('p', { id: 'resp-bar' });
+    $('response').prepend(rb);
+    hel('span', { id: 'rb-lv' }, null, rb);
+    hel('button', { id: 'rb-adj', type: 'button', class: 'link', 'aria-describedby': 'rb-lv' }, 'Adjust', rb).addEventListener('click', respOpen);
+    $('cp-close').before(hel('button', { id: 'cp-pause', type: 'button' }));
+    $('cp-pause').addEventListener('click', () => $('btn-play').click());
+    d.after(hel('div', { id: 'su-cover' }));   // (empty: nothing to hide from assistive technology)
+    $('su-cover').addEventListener('click', () => closeSetup(true));
   }
   function suLevers() {
     const box = $('su-levers');
@@ -6515,6 +6566,8 @@
     if (!b) return;
     const want = playing ? 'pause' : 'play';
     if (b._state !== want) { b._state = want; b.innerHTML = ICON[want]; b.setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+    setHTML($('cp-pause'), b.innerHTML);
+    setAttr($('cp-pause'), 'aria-label', b.getAttribute('aria-label'));
     const over = !sim || !!sim.outcome;
     setAttr(b, 'aria-disabled', over);
     setAttr($('btn-step'), 'aria-disabled', over);
@@ -6913,7 +6966,7 @@
     bodyClass('is-demo', false);
     setHidden($('demo-banner'), true);
     syncRunLabel();
-    if (selIdx >= 0) { renderLevers(selIdx); renderStart(selIdx); }
+    if (selIdx >= 0) { renderLevers(selIdx); renderStart(selIdx); cpKind(); }
     if (!$('endcard').hidden) setText($('ec-new'), 'New seed');
   }
 
@@ -6926,6 +6979,7 @@
     STRAIN_META.forEach((m) => { setup.strain[m.key] = params[m.key]; });
     setup.lastStrain = D.preset;
     setup.pz = D.patientZero; setup.region = defRegion(world.indexOf(D.patientZero));
+    syncSetupForm();
     // First frame: the last 3 days of infected flights, already in the air.
     fxAddFlights(fxFlights(D.startDay - 3), true);
     fxRender(performance.now());
@@ -8632,6 +8686,15 @@
     setHidden(box, false);
     $('ex-plan').addEventListener('click', () => { closeSetup(false); ex.pl = null; exOpenSheet('plan', $('btn-setup')); });
     $('ex-open').addEventListener('click', () => { closeSetup(false); ex.pasted = null; exOpenSheet('record', $('btn-setup')); });
+    // Package 14 (EP-1): after Fog of war, a line that scrolls to this block and focuses "Plan an exercise" (the drawer stays
+    // open); in Ready, a link that plans an exercise with this outbreak (its day-0 orders are not carried)
+    const ep = hel('p', { id: 'su-ex', class: 'help' });
+    $('setup-fog-row').after(ep);
+    hel('button', { type: 'button', class: 'link' }, xt('entry.five'), ep).addEventListener('click', () => { box.scrollIntoView({ block: 'nearest' }); focusEl($('ex-plan')); });
+    ep.append(' ' + xt('entry.fiveHelp'));
+    const rx = hel('button', { id: 'rc-ex', type: 'button', class: 'link', 'aria-describedby': 'rc-exh' }, xt('entry.fromReady'), $('ready-cue'));
+    hel('span', { id: 'rc-exh', class: 'muted' }, xt('entry.fromReadyHelp'), $('ready-cue'));
+    rx.addEventListener('click', () => { if (!ready()) return; fromRun(); ex.pl = null; exOpenSheet('plan', rx); });
     ex.orig = { setup: $('btn-setup').textContent, stamp: $('fog-stamp').textContent, air: $('cp-air').textContent, border: $('cp-border').textContent, route: $('cp-route-title').textContent };
     // a static node's class and attributes
     const attrs = (el, cls, o) => { el.className = cls; for (const k in o) el.setAttribute(k, o[k]); return el; };
