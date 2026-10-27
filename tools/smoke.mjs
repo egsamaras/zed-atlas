@@ -11988,6 +11988,52 @@ async function p14Small(ctx) {
   check('[p14-small] U14-27: from the untouched demo New outbreak shows Brazil and Sprinter; the fallen tile\'s "on the map" in visible text outside ts-fallen; Fog of war\'s note; zombie and disease keep their own starting levels; the month\'s hint in each mode\'s words; the demo\'s quick start opens Ready; at 768 × 1,024 and 375 × 760 with touch the Ready cue\'s Set brings every lever into view with focus on the first',
     bad.length === 0, bad.slice(0, 3).join('; '));
 }
+// §4.1's accessibility runs for stage 1's new states, beside U12-4's matrix (which scans New outbreak from the demo, and an
+// open country, so the folded bar beside it): axe as U12-4 runs it (p12Axe: K4 hidden first, every scroll place) on Ready
+// (its cue, Set and the exercise link), the folded bar (1,440 px) or the country sheet with its pause button (390 px) in your
+// own run, and New outbreak over your paused run (two columns at 1,440 px, one at 390), zombie and disease (preset 0), light
+// and dark. Rule ids, impacts and selectors only.
+async function p14Axe(ctx) {
+  const c = p12Cell('p14'), errs = [];
+  for (const view of [VIEW.desktop, VIEW.phone]) {
+    for (const P of [false, true]) {
+      const page = await openPage(ctx, `p14-axe-${view.width}-${P ? 'disease' : 'zombie'}`, { view });
+      const scan = async (name) => {
+        for (const th of ['light', 'dark']) {
+          const k = `${P ? 'disease' : 'zombie'} ${name} ${th} ${view.width}`;
+          await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: th }]);
+          await sleep(120);
+          try { c.add(k, await p12Axe(page)); } catch (e) { c.fail(k, e); }
+        }
+        await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+      };
+      try {
+        await page.evaluate(() => window.ZedDebug.pause());
+        await p14Open(page);
+        if (P) await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+        await p14Rule12(page);
+        await p14Start(page);
+        await p14Rule12(page);
+        await scan('Ready');
+        await page.evaluate(() => { window.ZedDebug.runTo(20); window.ZedDebug.select('076'); });
+        if (!await waitFor(page, () => !document.getElementById('country').hidden)) throw new Error('no country panel');
+        await sleep(400);
+        await scan(view.width > 699 ? 'the folded bar' : 'the country sheet');
+        await page.evaluate(() => document.getElementById('cp-close').click());
+        await p14Open(page);
+        await scan('New outbreak over your run');
+        await p14Rule12(page);
+      } catch (e) { c.fail(`${P ? 'disease' : 'zombie'} ${view.width}`, e); if (/rule 12 stop/.test(e.message)) throw e; }
+      finally {
+        const pe = page._log.errors.filter((x) => !P12_NETFAIL.test(x));
+        if (pe.length) errs.push(`${P ? 'disease' : 'zombie'} ${view.width}: ${pe.length} page error(s)`);
+        await page.close();
+      }
+    }
+  }
+  check('[p14-axe] §4.1: axe 4.13.0 as U12-4 runs it on Ready, the folded bar (1,440 px) or the country sheet (390 px) in your own run, and New outbreak over your paused run, zombie and disease, light and dark, 1,440 and 390 px: no WCAG or serious best-practice violation',
+    c.bad.length === 0 && c.notRun.size === 0 && c.errors.length === 0 && c.states === 24 && errs.length === 0, c.note() + (errs.length ? '; ' + errs.join('; ') : ''));
+}
 async function p14Main(browser) {
   let stop = false;
   const each = async (name, fn) => {
@@ -12010,6 +12056,7 @@ async function p14Main(browser) {
   await each('[p14-label] U14-8 the drawer\'s cover', p14Cover);
   await each('[p14-during] U14-20 setting up during a run', p14During);
   await each('[p14-small] U14-27 the smaller items', p14Small);
+  await each('[p14-axe] §4.1 axe on stage 1\'s new states', p14Axe);
 }
 
 (opt.futures ? futuresMain() : main()).catch((e) => { console.error('smoke: fatal', e); process.exit(1); });

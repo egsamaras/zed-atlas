@@ -5747,8 +5747,8 @@
   const fLv = () => (fPg() ? setup.presp : setup.resp);
   const fMetas = () => (fPg() ? PRESP_META : RESPONSE_META);
   const fMeta = (k) => (fPg() && PGM[k]) || META_BY_KEY[k];
-  const fDef = (k) => (k === 'orders' ? PGE.ordersFor(setup.dis).level : (fPg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS)[k]);
-  const rDef = (k) => (k === 'orders' ? PGE.ordersFor(run.params0).level : (pg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS)[k]);
+  const defLv = (P, p, k) => (k === 'orders' ? PGE.ordersFor(p).level : (P ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS)[k]);
+  const fDef = (k) => defLv(fPg(), setup.dis, k), rDef = (k) => defLv(pg(), run.params0, k);
   const ownRun = () => !!(run && !run.demo && sim && !ex.lock);
   // Ready (D2): your own run paused at day 0 before its first step; a panel change is then a starting setting.
   const ready = () => ownRun() && sim.day === 0 && !sim.outcome;
@@ -5758,7 +5758,7 @@
   const suChecked = () => (fPg() ? document.querySelector('#pg-preset-options input:checked') : null) || document.querySelector(`#outbreak-group input[value="${setup.mode}"]`);
   function rdyFocus() {
     focusEl($('btn-play'));
-    try { $('btn-play').scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
+    $('btn-play').scrollIntoView({ block: 'nearest' });
   }
   // D6: the run's starting levels become its mode's start levers in the form, with where they came from.
   function carry(src) {
@@ -5814,7 +5814,7 @@
   }
   function respOpen() {
     const s = $('response-sliders');
-    respAdj = true;
+    respAdj = !$('country').hidden;
     respFold();
     focusEl(s.querySelector('input'));
     s.scrollIntoView({ block: 'nearest' });
@@ -5835,7 +5835,7 @@
     const P = isPgParams(run.params0), id = P ? PGE.presetOf(run.params0) : ZSim.strainOf(run.params0), k = P ? PGE.PRESET_ORDER.indexOf(id) : 0;
     let a, b;
     if (!P) { const c = !ZSim.PRESETS[id]; a = `Simulation 1 of 5: Zombie outbreak (fictional)${c ? ', custom strain' : ''}`; b = `1 of 5: Zombie (fictional)${c ? ', custom' : ''}`; }
-    else if (k >= 0) { a = `Simulation ${k + 2} of 5: ${PGE.PRESETS[id].label}`; b = `${k + 2} of 5: ${PGE.PRESETS[id].label}`; }
+    else if (k >= 0) { b = `${k + 2} of 5: ${PGE.PRESETS[id].label}`; a = 'Simulation ' + b; }
     else { a = 'Disease outbreak, custom settings'; b = 'Custom disease'; }
     setText($('rl-long'), P ? T('run.label', { sim: a }) : a);
     setText($('rl-short'), P ? T('run.labelShort', { sim: b }) : b);
@@ -5844,13 +5844,13 @@
   // the start, 4 Fog of war (left column 1-2, right 3-4 from 700 px), 5 seed and code, 6 the folded settings, the footer.
   function suInit() {
     const d = $('setup'), head = d.querySelector('.panel-head');
-    head.insertBefore(hel('span', { id: 'su-paused', hidden: true }, 'Your run is paused'), $('setup-close'));
+    $('setup-close').before(hel('span', { id: 'su-paused', hidden: true }, 'Your run is paused'));
     const cols = hel('div', { id: 'su-cols' }), L = hel('div', { class: 'su-col' }, null, cols), R = hel('div', { class: 'su-col' }, null, cols);
     head.after(cols);
     const w = hel('div', { id: 'su-where' }, null, L), pzRow = $('pz-select').parentNode;
     w.append(pzRow);
     // (a phone: patient zero and a button for the rest, which shows Random, "Start in" and Start month in place)
-    pzRow.insertBefore(hel('button', { id: 'su-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'su-when' }), $('pz-random'));
+    $('pz-random').before(hel('button', { id: 'su-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'su-when' }));
     const when = hel('div', { id: 'su-when' }, null, w);
     hel('div', { class: 'su-two' }, null, when).append($('setup-region-row'), $('month-select').parentNode);
     hel('p', { id: 'su-hint', class: 'help' }, null, when);
@@ -5935,23 +5935,17 @@
     fMetas().forEach((m) => { if (m.key !== 'orders') box.appendChild(sliderRow(m, fLv()[m.key], suInput, null, 'r', true)); });
   }
   function suInput(m, v) { fLv()[m.key] = v; setup.src[setup.mode] = 'you'; setup.msg = ''; updateCode(); }
-  function suReset() {
-    const lv = fLv();
-    if (fPg()) setup.ordersSet = false;
-    fMetas().forEach((m) => { lv[m.key] = fDef(m.key); });
-    setup.src[setup.mode] = 'def';
-    setup.msg = 'Reset to defaults.';
+  // Reset (the defaults) and the link (the run's levels now) set every lever of the form's mode, then focus the first.
+  function suSet(get, src, msg) {
+    if (fPg()) setup.ordersSet = src !== 'def';
+    fMetas().forEach((m) => { fLv()[m.key] = get(m.key); });
+    setup.src[setup.mode] = src;
+    setup.msg = msg;
     updateCode();
     focusEl($('rp-surveillance'));
   }
-  function suUse() {
-    fMetas().forEach((m) => { fLv()[m.key] = sim.params[m.key]; });
-    if (fPg()) setup.ordersSet = true;
-    setup.src[setup.mode] = 'you';
-    setup.msg = '';
-    updateCode();
-    focusEl($('rp-surveillance'));
-  }
+  function suReset() { suSet(fDef, 'def', 'Reset to defaults.'); }
+  function suUse() { suSet((k) => sim.params[k], 'you', ''); }
   function suBack() {
     if (fPg()) { const r = document.querySelector(`#pg-preset-options input[value="${setup.lastPg}"]`); r.checked = true; r.dispatchEvent(new Event('change')); }
     else applyPreset(setup.lastStrain);
