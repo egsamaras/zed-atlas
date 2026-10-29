@@ -7582,7 +7582,9 @@ async function p11ExerciseChecks(ctx) {
   const scan = async (where) => { for (const sel of ['#ex-desk', '#ex-fac', '#ex-sheet']) for (const t of p11Banned(await p11Text(page, sel, true), leakWords)) bad.push(`${where} ${sel}: ${t.slice(0, 60)}`); };
   await scan('brief');
   // the strain lock: the setup cannot open, so the PSI note, the derived values and the caveat never show
-  const hidden = async () => !(await p11Vis(page, '#pg-orders-note')) && !(await p11Vis(page, '#pg-derived')) && !(await p11Vis(page, '#pg-caveat')) && !(await p11Vis(page, '#pg-totals'));
+  // (package 14, a step only, G1-RI-R3-3: the notes now sit in New outbreak's folds, "Why this level?" and "About this disease
+  // and its settings", which are opened first so that each read can fail)
+  const hidden = async () => (await page.evaluate(() => { for (const id of ['su-why', 'su-about']) document.getElementById(id).open = true; }), !(await p11Vis(page, '#pg-orders-note')) && !(await p11Vis(page, '#pg-derived')) && !(await p11Vis(page, '#pg-caveat')) && !(await p11Vis(page, '#pg-totals')));
   let lockOk = await hidden();
   await page.click('#ex-begin');
   await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide');
@@ -8010,13 +8012,14 @@ async function p11LayoutChecks(ctx) {
       if (w === 390 || w === 1440) await shot(page, `pathogen-${w}-${dark ? 'dark' : 'light'}`);
       await page.click('#btn-setup');
       await waitFor(page, () => !document.getElementById('setup').hidden);
-      await page.evaluate(() => { for (const id of ['su-about', 'su-why', 'pg-advanced']) document.getElementById(id).open = true; });
+      // (G1-RI-R3-5: on a phone the compact row's button first, so that Random, "Start in", Start month and the hint are scanned)
+      await page.evaluate(() => { for (const id of ['su-about', 'su-why', 'pg-advanced']) document.getElementById(id).open = true; const m = document.getElementById('su-more'); if (m.getClientRects().length && m.getAttribute('aria-expanded') !== 'true') m.click(); });
       await sleep(200);
       // (the drawer's content box: nothing of the outbreak choice, the disease block, the four diseases (package 14: moved
       // beside the chooser) or World response at the start reaches past it)
       const s = await page.evaluate(() => {
         const d = document.getElementById('setup'), R = d.getBoundingClientRect(), cs = getComputedStyle(d), right = R.left + d.clientLeft + d.clientWidth - parseFloat(cs.paddingRight) + 0.5, out = [];
-        for (const el of d.querySelectorAll('#outbreak-group, #outbreak-group *, #pg-setup, #pg-setup *, #pg-preset-group, #pg-preset-group *, #su-resp, #su-resp *')) {
+        for (const el of d.querySelectorAll('#su-cols, #su-cols *, #su-foot, #su-adjust, #su-adjust *, #pg-setup, #pg-setup *')) {
           const r = el.getBoundingClientRect();
           if (r.width && !el.closest('[hidden]') && r.right > right) out.push(el.id || el.className || el.tagName);
         }
@@ -11175,11 +11178,11 @@ async function p12Main(browser) {
 }
 
 // ---------------------------------------------------------------- package 14 (SPEC §7.6): U14-1 … U14-8, stage 1
-// Package 14 (plan §2.1, §4.1, §5.4): New outbreak's chooser of five, World response at the start, Ready, the day-0 rule,
+// Package 14 (plan 2.1, plan 4.1, plan 5.4): New outbreak's chooser of five, World response at the start, Ready, the day-0 rule,
 // the carry-over, old codes, the banner and the run label; each group in a browser context of its own, after the
 // package-12 checks (or alone with --p14-only). Only the zombie strains and presets 0 and 1 of PRESET_ORDER are chosen or
 // run: after every choice the checked preset's and the run's PRESET_ORDER index are read (numbers only), and anything but
-// 0 or 1 stops the group (§1.5 rule 12); the other two are read by `.label` only. Every layout read follows k4Guard
+// 0 or 1 stops the group (plan 1.5 rule 12); the other two are read by `.label` only. Every layout read follows k4Guard
 // (rule 14), so visibility is read from the hidden attribute or class state, never from computed style. Stage 1's second
 // part adds U14-7 (the planner and the exercise links), U14-8's drawer cover (RS-5), U14-20 (setting up during a run: ZM-3,
 // ZM-4, RS-3) and U14-27 (the smaller items).
@@ -11192,7 +11195,7 @@ async function p14Rule12(page) {
     const P = window.ZSim.PATHOGEN, c = document.querySelector('#pg-preset-options input:checked'), p = window.ZedDebug.sim.params;
     return [c && c.value !== 'custom' ? P.PRESET_ORDER.indexOf(c.value) : -1, p.model === 'pathogen' ? P.PRESET_ORDER.indexOf(P.presetOf(p)) : -1];
   });
-  if (k.some((x) => x > 1)) throw new Error('§1.5 rule 12 stop: a preset other than COVID-19-like or 2009 H1N1-like is checked or running');
+  if (k.some((x) => x > 1)) throw new Error('plan 1.5 rule 12 stop: a preset other than COVID-19-like or 2009 H1N1-like is checked or running');
 }
 async function p14Guard(page) {
   const g = await k4Guard(page);
@@ -11203,6 +11206,8 @@ async function p14Open(page, sel = '#btn-setup') {
   if (!await waitFor(page, () => !document.getElementById('setup').hidden)) throw new Error('New outbreak did not open');
   await sleep(450);
 }
+// The page's scrolling settled (a smooth scroll over): scrollY unchanged over 4 reads 100 ms apart, at most 4 s.
+const p14Settle = async (page) => { for (let y = null, n = 0, k = 0; k < 40 && n < 4; k++) { await sleep(100); const z = await page.evaluate(() => scrollY); n = z === y ? n + 1 : 0; y = z; } };
 // A range input moved to step `k` (or by `d` steps), as a pointer does: input, and with `change` the panel's change too.
 const p14Set = (page, id, k, change, d) => page.evaluate((i, v, c, dv) => {
   const r = document.getElementById(i);
@@ -11210,18 +11215,24 @@ const p14Set = (page, id, k, change, d) => page.evaluate((i, v, c, dv) => {
   r.dispatchEvent(new Event('input', { bubbles: true }));
   if (c) r.dispatchEvent(new Event('change', { bubbles: true }));
 }, id, k, !!change, d || 0);
+// (plan 5.4, U14-20's seed) One fixed live seed for the runs that stage 1's p14 steps start and run forward: about 1 in 100
+// random seeds end the demo's run before day 40. On this seed each such run (zombie mode, and preset 0 as set) goes on past
+// day 90, well past day 47, the latest day a step uses. Start sets it, and so do the steps that run a demo's quick start.
+const P14_SEED = 'D1SEED';
+const p14Seed = (page) => page.evaluate((s) => { const i = document.getElementById('seed-input'); i.value = s; i.dispatchEvent(new Event('input', { bubbles: true })); }, P14_SEED);
 const p14Start = async (page) => {
+  await p14Seed(page);
   await page.evaluate(() => document.getElementById('btn-start').click());
   if (!await waitFor(page, () => window.ZedDebug.ready)) throw new Error('Start did not open Ready');
 };
 // A disease preset by its PRESET_ORDER index, 0 or 1 only.
 const p14Pick = async (page, k) => {
-  if (k !== 0 && k !== 1) throw new Error('§1.5 rule 12: presets 0 and 1 only');
+  if (k !== 0 && k !== 1) throw new Error('plan 1.5 rule 12: presets 0 and 1 only');
   await page.evaluate((x) => document.querySelector(`#pg-preset-options input[value="${window.ZSim.PATHOGEN.PRESET_ORDER[x]}"]`).click(), k);
   await sleep(150);
   await p14Rule12(page);
 };
-// §2.1's worst case: your own run, a custom strain or disease, paused at day 47 after a mid-run change, Brazil (split).
+// plan 2.1's worst case: your own run, a custom strain or disease, paused at day 47 after a mid-run change, Brazil (split).
 async function p14Worst(page, mode) {
   await p14Open(page);
   if (mode === 'disease') {
@@ -11261,13 +11272,15 @@ const P14_DRAWER = () => {
   const groups = !!ch && ch.getAttribute('role') === 'group' && ch.getAttribute('aria-labelledby') === 'su-ch-h' && $('su-ch-h').textContent === 'Simulation: choose 1 of 5' &&
     ch.contains($('outbreak-group')) && ch.contains(pg) && pg.tagName === 'FIELDSET' && pg.querySelector('legend').textContent === 'Disease outbreak (illustrative): 4 diseases' &&
     shown(ch.querySelector('.pg-stamp-line'));
-  const none = dis || (!d.querySelector('#pg-preset-options input:checked') && [...d.querySelectorAll('#pg-preset-options .preset-blurb')].every((b) => b.hidden));
+  const none = dis || (!d.querySelector('#pg-preset-options input:checked') && [...d.querySelectorAll('#pg-preset-options .preset-blurb')].every((b) => b.hidden) && $('pg-caveat').hidden);
+  const tap = !matchMedia('(pointer: coarse)').matches || ['#su-ex button', '#su-use button', '#sp-orders'].every((s) => { const e = d.querySelector(s); return !e || !!e.closest('[hidden]') || e.getBoundingClientRect().height >= 43.5; });
   const levers = [...d.querySelectorAll('#su-levers .slider-row')].concat(dis ? [$('sp-orders').closest('.slider-row')] : []);
   const L = P.PARAM_META.find((m) => m.key === 'orders').labels, tk = dis ? $('sp-orders').closest('.slider-row').querySelector('.su-ticks') : null;
   const help = !d.querySelector('[id^="rh-"], #sh-orders') && [...$('su-resp').querySelectorAll('.help')].every((h) => ['su-source', 'su-use', 'su-fixed'].includes(h.id) || !!h.closest('#su-why'));
   const last = levers.length ? levers[levers.length - 1].getBoundingClientRect().bottom : 0, pz = D.world.indexOf($('pz-select').value);
-  return { dis, reading, named, groups, none, chooser: order.every(inView), levers: levers.length === (dis ? 5 : 4) && levers.every(inView) && inView($('btn-start')),
-    help, ticks: !dis || (!!tk && [...tk.children].map((s) => s.textContent).join('|') === L.join('|')), top: d.scrollTop,
+  const hit = (el) => { const b = el.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && (h === el || el.contains(h)); };
+  return { dis, reading, named, groups, none, tap, chooser: order.every(inView), levers: levers.length === (dis ? 5 : 4) && levers.every(inView) && inView($('btn-start')),
+    hits: levers.every((r) => hit(r.querySelector('input[type=range]'))) && hit($('btn-start')), help, ticks: !dis || (!!tk && [...tk.children].map((s) => s.textContent).join('|') === L.join('|')), top: d.scrollTop,
     slack: Math.round(($('su-foot').getBoundingClientRect().top - last) * 10) / 10, split: D.world.split[pz] === 1 };
 };
 async function p14Fit(ctx, name, vp, state, mode) {
@@ -11286,6 +11299,40 @@ async function p14Fit(ctx, name, vp, state, mode) {
     return r;
   } finally { await page.close(); }
 }
+// U14-1 (R-A): at 375 × 760 with touch the checked card's description is a disclosure, by keyboard: Enter and Space on
+// #su-dsc show and hide the strain's #su-sdesc and, in disease mode (preset 0), that card's own description only; the checked
+// radio is described by it only while it shows. The hidden state is read, never the text.
+async function p14Desc(ctx, vp) {
+  const page = await openPage(ctx, 'p14-desc-375', { view: vp }), bad = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Open(page);
+    const st = () => page.evaluate(() => {
+      const b = document.getElementById('su-dsc'), c = document.getElementById(b.getAttribute('aria-controls') || 'x'), sh = [...document.querySelectorAll('#setup .preset-blurb')].filter((e) => !e.hidden);
+      const ins = [...document.querySelectorAll('#setup .preset input[aria-describedby]')];
+      return { btn: !b.hidden, exp: b.getAttribute('aria-expanded'), ctl: !!c, open: !!c && !c.hidden, shown: sh.length, only: sh.every((e) => e === c),
+        desc: ins.length === (c && !c.hidden ? 1 : 0) && ins.every((i) => i.checked && i.getAttribute('aria-describedby') === c.id) };
+    });
+    for (const mode of ['zombie', 'pathogen']) {
+      if (mode === 'pathogen') { await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click()); await sleep(150); }
+      await p14Rule12(page);
+      const a = await st();
+      await page.focus('#su-dsc');
+      await page.keyboard.press('Enter');
+      await sleep(100);
+      const b = await st();
+      await page.keyboard.press('Space');
+      await sleep(100);
+      const c = await st();
+      await p14Rule12(page);
+      if (!a.btn || a.exp !== 'false' || !a.ctl || a.open || a.shown || !a.desc || !b.btn || b.exp !== 'true' || !b.open || b.shown !== 1 || !b.only || !b.desc || c.exp !== 'false' || c.open || c.shown || !c.desc)
+        bad.push(`${mode} ${JSON.stringify([a, b, c])}`);
+    }
+    if (page._log.errors.length) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-drawer] U14-1: at 375 × 760 with touch the checked card\'s description is a disclosure ("Description", with aria-expanded and aria-controls): by keyboard, Enter shows and Space hides the strain\'s description and, in disease mode, that card\'s own description only; the checked radio is described by it only while it shows',
+    bad.length === 0, bad.slice(0, 2).join('; '));
+}
 async function p14Drawer(ctx) {
   for (const [name, vp] of P14_SIZES) {
     const b1 = [], b2 = [], notes = [];
@@ -11293,16 +11340,18 @@ async function p14Drawer(ctx) {
       for (const mode of ['zombie', 'disease']) {
         const r = await p14Fit(ctx, name, vp, state, mode), tag = `${state} ${mode}`;
         if (r.dis !== (mode === 'disease') || !r.reading || !r.named || !r.groups || !r.none || !r.chooser || r.top || r.errors) b1.push(`${tag}: ${JSON.stringify(r)}`);
-        if (!r.levers || !r.help || !r.ticks || r.top || r.errors) b2.push(`${tag}: levers ${r.levers}, no help ${r.help}, ticks ${r.ticks}, scrolled ${r.top}, errors ${r.errors}`);
+        if (!r.levers || !r.hits || r.slack < 0 || (state === 'worst' && !r.split) || !r.help || !r.ticks || !r.tap || r.top || r.errors)
+          b2.push(`${tag}: levers ${r.levers}, hit ${r.hits}, slack ${r.slack}, split ${r.split}, no help ${r.help}, ticks ${r.ticks}, 44 px ${r.tap}, scrolled ${r.top}, errors ${r.errors}`);
         if (state === 'worst' && mode === 'disease') notes.push(`worst disease, Brazil (split ${r.split}): ${r.slack} px below the last lever`);
       }
     }
     if (vp.width === 375) {
+      await p14Desc(ctx, vp);
       for (const [state, mode] of [['demo', 'zombie'], ['worst', 'disease']]) { const r = await p14Fit(ctx, name, P14_SHORT, state, mode); notes.push(`375×667 ${state} ${mode} (information): ${r.slack} px`); }
     }
     check(`[p14-drawer] U14-1: at ${name}, New outbreak just opened, from the demo and in the worst case, both modes: "Simulation: choose 1 of 5", the zombie choice and the four disease labels (PRESET_ORDER's, numbered 2 to 5, with the stamp) all in view without scrolling, in reading order as in the page; the group's name, the nested group's and the five "simulation k of 5" names; in zombie mode no preset checked and no disease description shown`,
       b1.length === 0, b1.slice(0, 2).join('; '));
-    check(`[p14-drawer] U14-2: at ${name}, both modes, from the demo and in the worst case: every lever of World response at the start and Start in view without scrolling; no rh-* or sh-orders node in #setup and no help text outside "Why this level?" but the source, the link and the fixed line; Stay-at-home's four tick labels in its row`,
+    check(`[p14-drawer] U14-2: at ${name}, both modes, from the demo and in the worst case: every lever of World response at the start and Start in view without scrolling, each hit at its centre, the last lever above the pinned footer (in the worst case with a split country); no rh-* or sh-orders node in #setup and no help text outside "Why this level?" but the source, the link and the fixed line; Stay-at-home's four tick labels in its row; on touch, the exercise line's and the link's buttons and Stay-at-home's slider 44 px tall`,
       b2.length === 0, b2.slice(0, 2).join('; ') || notes.join('; '));
   }
 }
@@ -11373,13 +11422,57 @@ async function p14Choices(ctx) {
       await sleep(100);
     }
     check('[p14-choices] U14-2: in New outbreak, Military response ×1.5 and Travel policy Fortress change the scenario code\'s digits (zombie and disease)', dg.length === 0, dg.join('; '));
+    // (G1-RI-R3-1) Custom's "Back to" after a loaded code, not a click: a Z3 code of a strain other than the last one chosen
+    // (Sprinter), and a P2 code made from preset 1 (its index read first) after a click on preset 0; one slider step each, then
+    // Back. (RA-G1R3-5) The status line is each mode's own: Reset's message in zombie mode is not disease mode's.
+    const lc = [];
+    const cd = await page.evaluate(() => {
+      const Z = window.ZSim, P = Z.PATHOGEN, w = window.ZedDebug.world, bra = w.indexOf('076'), other = (Z.defaultRegion(w, bra) + 1) % (w.rFirst[bra + 1] - w.rFirst[bra]);
+      const s = Object.keys(Z.PRESETS).find((k) => k !== 'sprinter' && k !== 'shambler');
+      const p = P.encode({ patientZero: '076', seed: 9, region: other, params: Object.assign({ model: 'pathogen' }, P.DEFAULT_PARAMS, P.PRESETS[P.PRESET_ORDER[1]].params) }, w);
+      return { s, label: s ? Z.PRESETS[s].label : '', z: s ? Z.encode({ patientZero: '076', seed: 9, region: other, params: Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS[s].params) }) : '', p,
+        k: P.PRESET_ORDER.indexOf(P.presetOf(P.decode(p, w).params)) };
+    });
+    if (cd.k !== 1) throw new Error('plan 1.5 rule 12 stop: a P code that is not preset 1');
+    const load = async (c) => { await page.evaluate((x) => { const i = document.getElementById('code-input'); i.value = x; document.getElementById('code-load').click(); }, c); await sleep(150); await p14Rule12(page); };
+    await page.evaluate(() => document.querySelector('#outbreak-group input[value="zombie"]').click());
+    await load(cd.z);
+    await page.evaluate(() => { const r = document.querySelector('#strain-sliders input[type=range]'); r.value = String(+r.value < +r.max ? +r.value + 1 : +r.value - 1); r.dispatchEvent(new Event('input', { bubbles: true })); });
+    await sleep(150);
+    const zl = await st();
+    await page.evaluate(() => document.getElementById('su-back').click());
+    await sleep(150);
+    const zb = await st();
+    if (!cd.s || !/^Z3-/.test(cd.z) || zl.mode !== 'zombie' || !zl.custom || zl.back !== `Back to ${cd.label}` || zb.custom || zb.strain !== cd.s) lc.push('a Z3 code ' + JSON.stringify([cd.z.slice(0, 2), zl.mode, zl.custom, zl.back === `Back to ${cd.label}`, zb.custom, zb.strain === cd.s]));
+    await p14Pick(page, 0);
+    await load(cd.p);
+    await p14Set(page, 'sp-R0', 0, false, 1);
+    await sleep(150);
+    const pl = await st();
+    await page.evaluate(() => document.getElementById('su-back').click());
+    await sleep(150);
+    await p14Rule12(page);
+    const pb = await st();
+    if (!/^P2-/.test(cd.p) || pl.mode !== 'pathogen' || !pl.custom || pl.back !== `Back to ${L[1]}` || pb.custom || pb.k !== 1) lc.push('a P2 code ' + JSON.stringify([cd.p.slice(0, 2), pl.mode, pl.custom, pl.back === `Back to ${L[1]}`, pb.custom, pb.k]));
+    await page.evaluate(() => document.querySelector('#outbreak-group input[value="zombie"]').click());
+    await sleep(150);
+    await p14Set(page, 'rp-military', 0, false, 1);
+    await page.evaluate(() => document.getElementById('su-reset').click());
+    const m1 = await page.evaluate(() => document.getElementById('su-source').textContent);
+    await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+    await sleep(150);
+    await p14Rule12(page);
+    const m2 = await page.evaluate(() => document.getElementById('su-source').textContent);
+    if (m1 !== 'Reset to defaults.' || m2 === m1) lc.push('the status line by mode ' + JSON.stringify([m1 === 'Reset to defaults.', m2 === m1]));
+    check('[p14-choices] U14-1: after a loaded code Custom\'s "Back to" names and returns to the code\'s own strain (a Z3 code of a strain not chosen before) and preset (a 2009 H1N1-like P2 code, after a COVID-19-like click), one slider step each; Reset\'s status line in zombie mode is not shown in disease mode',
+      lc.length === 0 && page._log.errors.length === 0, lc.slice(0, 3).join('; ') || errNote(page));
   } finally { await page.close(); }
 }
 // U14-3: Start gives Ready at each size, with and without reduced motion; keyboard steps just before Start and Play;
 // the demo's quick start and its Ready cue's Set on tablet and phone.
 async function p14Ready(ctx) {
   for (const [name, vp] of P14_SIZES) {
-    for (const reduced of vp.width === 1440 || vp.width === 375 ? [false, true] : [false]) {
+    for (const reduced of [false, true]) {
       const page = await openPage(ctx, `p14-ready-${vp.width}${reduced ? '-rm' : ''}`, { view: vp, reduced });
       let r = null;
       try {
@@ -11408,6 +11501,7 @@ async function p14Ready(ctx) {
   try {
     await page.evaluate(() => window.ZedDebug.pause());
     await p14Open(page);
+    await p14Seed(page);   // (plan 5.4: before the key step, so that Start still follows it at once; the run is played below)
     await page.focus('#rp-surveillance');
     await page.keyboard.press('ArrowRight');
     await page.evaluate(() => document.getElementById('btn-start').click());
@@ -11425,8 +11519,8 @@ async function p14Ready(ctx) {
   } finally { await page.close(); }
   for (const [name, vp] of P14_SIZES.slice(2)) {
     const r = await p14Cue(ctx, vp);
-    check(`[p14-ready] U14-3: at ${name}, after the demo's quick start the Ready cue's Set opens New outbreak for this run (Brazil) with every lever and Start in view and focus on the first lever, and its Start reopens the outbreak in Ready with the new level`,
-      r && r.focus && r.inView && r.pz === '076' && r.ready && r.pz2 === '076' && r.mil === 1.2 && !r.demo && !r.errors, JSON.stringify(r));
+    check(`[p14-ready] U14-3: at ${name}, after the demo's quick start, with the form then made to differ from the run (Kenya by ZM-3's quick start, disease mode, another seed) and New outbreak left scrolled by a Tab walk to Start, Esc returns to the country with focus on its quick start, and the Ready cue's Set pressed by keyboard opens New outbreak for this run (Brazil, zombie mode, the run's code) with every lever and Start in view and focus on the first lever, every lever and Start hit at its centre; its Start reopens the outbreak in Ready with the new level`,
+      r && r.differ && r.esc && r.focus && r.hit && r.inView && r.same && r.pz === '076' && r.ready && r.pz2 === '076' && r.mil === 1.2 && !r.demo && !r.errors, JSON.stringify(r));
   }
 }
 // U14-3's and U14-27's cue: after the demo's quick start (Brazil), the Ready cue's Set opens New outbreak for this run with every
@@ -11440,14 +11534,40 @@ async function p14Cue(ctx, vp) {
     await page.evaluate(() => document.getElementById('cp-start').click());
     if (!await waitFor(page, () => window.ZedDebug.ready)) throw new Error('the quick start did not open Ready');
     await sleep(300);
-    await page.evaluate(() => document.getElementById('rc-set').click());
+    // (G1-RI-3, RA-G1-1) the form made to differ from the run (ZM-3's quick start on Kenya, disease mode with preset 0, another
+    // seed), New outbreak left scrolled by a Tab walk to Start, then Esc; then Set by keyboard
+    await page.evaluate(() => window.ZedDebug.select('404'));
+    await waitFor(page, () => !document.getElementById('country').hidden);
+    await page.evaluate(() => document.getElementById('cp-start').click());
+    if (!await waitFor(page, () => !document.getElementById('setup').hidden)) throw new Error('the quick start did not open New outbreak');
+    await sleep(300);
+    await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+    await sleep(150);
+    await p14Rule12(page);
+    await page.evaluate(() => { const i = document.getElementById('seed-input'); i.value = 'P14X'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.focus('#code-input');
+    for (let k = 0; k < 40 && !await page.evaluate(() => document.activeElement === document.getElementById('btn-start')); k++) await page.keyboard.press('Tab');
+    const differ = await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id);
+      return document.activeElement === $('btn-start') && $('setup').scrollTop > 0 && $('pz-select').value === '404' && window.ZedDebug.setupMode === 'pathogen' && $('code-input').value !== decodeURIComponent(location.hash.slice(1));
+    });
+    await page.keyboard.press('Escape');
+    await waitFor(page, () => document.getElementById('setup').hidden);
+    await sleep(300);
+    const esc = await page.evaluate(() => !document.getElementById('country').hidden && document.activeElement === document.getElementById('cp-start'));
+    await page.focus('#rc-set');
+    await page.keyboard.press('Enter');
     if (!await waitFor(page, () => !document.getElementById('setup').hidden)) throw new Error('Set did not open New outbreak');
     await sleep(450);
     await p14Guard(page);
     r = await page.evaluate(() => {
-      const $ = (id) => document.getElementById(id), d = $('setup'), inView = (el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.top >= -0.5 && b.bottom <= innerHeight + 0.5; };
-      return { focus: document.activeElement === $('rp-surveillance'), inView: [...d.querySelectorAll('#su-levers .slider-row')].every(inView) && inView($('btn-start')), pz: $('pz-select').value };
+      const $ = (id) => document.getElementById(id), D = window.ZedDebug, d = $('setup'), inView = (el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.top >= -0.5 && b.bottom <= innerHeight + 0.5; };
+      const lv = $('rp-surveillance');
+      const hit = (el) => { const b = el.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && (h === el || el.contains(h)); };
+      return { focus: document.activeElement === lv, hit: [...d.querySelectorAll('#su-levers input[type=range]'), $('btn-start')].every(hit), inView: [...d.querySelectorAll('#su-levers .slider-row')].every(inView) && inView($('btn-start')), pz: $('pz-select').value,
+        same: $('pz-select').value === D.run.pz && D.setupMode === 'zombie' && D.mode === 'zombie' && $('code-input').value === decodeURIComponent(location.hash.slice(1)) };
     });
+    Object.assign(r, { differ, esc });
     await p14Set(page, 'rp-military', 0, false, 2);
     await page.evaluate(() => document.getElementById('btn-start').click());
     await waitFor(page, () => window.ZedDebug.ready);
@@ -11459,12 +11579,27 @@ async function p14Cue(ctx, vp) {
 // U14-4: the day-0 rule at 1,440 px.
 async function p14Day0(ctx) {
   const vp = P14_SIZES[0][1], page = await openPage(ctx, 'p14-day0', { view: vp });
-  let p2 = null;
+  let p2 = null, rm = null;
   try {
     const bad = [];
     await page.evaluate(() => window.ZedDebug.pause());
     const demo = await page.evaluate(() => { const D = window.ZedDebug, s = D.sim, r = D.ready; const i = document.getElementById('p-cordons'); i.value = '1'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); return { r, same: D.sim === s }; });
     if (demo.r || !demo.same) bad.push('in the demo ' + JSON.stringify(demo));
+    // (G1-RI-1) the demo replayed to day 0 under reduced motion: a first change ends the demo as a starting level; a second keeps it
+    rm = await openPage(ctx, 'p14-day0-rm', { view: vp, reduced: true });
+    await rm.evaluate(() => { window.ZedDebug.pause(); document.getElementById('ec-replay').click(); });
+    await sleep(300);
+    const r0 = await rm.evaluate(() => ({ demo: window.ZedDebug.run.demo, day: window.ZedDebug.sim.day, playing: document.body.classList.contains('is-playing') }));
+    await p14Set(rm, 'p-cordons', 2, true);
+    await sleep(200);
+    const r1 = await rm.evaluate(() => { const D = window.ZedDebug; return { demo: D.run.demo, ready: D.ready, p0: D.run.params0.cordons, now: D.sim.params.cordons, ints: D.sim.events.filter((e) => e.type === 'intervention').length }; });
+    await p14Set(rm, 'p-military', 0, true, 2);
+    await sleep(200);
+    const r2 = await rm.evaluate(() => { const D = window.ZedDebug; return { ready: D.ready, c: D.run.params0.cordons, m: D.run.params0.military, now: D.sim.params.military, ints: D.sim.events.filter((e) => e.type === 'intervention').length,
+      hash: decodeURIComponent(location.hash.slice(1)) === document.getElementById('code-input').value }; });
+    if (!r0.demo || r0.day || r0.playing || r1.demo || !r1.ready || r1.p0 !== 2 || r1.now !== 2 || r1.ints || !r2.ready || r2.c !== 2 || r2.m === 1 || r2.m !== r2.now || r2.ints || !r2.hash || rm._log.errors.length)
+      bad.push('the replayed demo at day 0 ' + JSON.stringify([r0, r1, r2]));
+    await rm.close(); rm = null;
     await p14Open(page);
     await p14Start(page);
     await page.evaluate(() => { window.__p14 = { s: window.ZedDebug.sim, o: window.ZedDebug.obs, feed: document.getElementById('feed').textContent }; document.getElementById('p-cordons').focus(); });
@@ -11498,23 +11633,56 @@ async function p14Day0(ctx) {
       kept.push(await page.evaluate(() => { const D = window.ZedDebug; D.pause(); const ov = D.sim.overrides && D.sim.overrides.get('076'); return D.run.orders0.length === 1 && !!ov && ov.air === 'closed'; }));
     }
     if (o.n !== 1 || !o.note || !kept.every(Boolean)) bad.push('the day-0 order ' + JSON.stringify([o, kept]));
-    // a change after day 0 draws a ghost; Replay drops it and keeps the starting level
+    // a change after day 0, from day 1 (G1-RI-R3-4: the day-0 rule's boundary), is a mid-run change: an intervention on the
+    // same sim, the starting levels unchanged, and a ghost; Replay drops it and keeps the starting level
     await p14Open(page);
     await p14Start(page);
-    await page.evaluate(() => window.ZedDebug.runTo(5));
+    await page.evaluate(() => { const D = window.ZedDebug; D.runTo(1); window.__p14 = { s: D.sim, day: D.sim.day, p0: JSON.stringify(D.run.params0) }; });
     await p14Set(page, 'p-military', 0, true, 2);
     const gh = await waitFor(page, () => window.ZedDebug.ghostEnds.length > 0, null, 15000);
+    const d1 = await page.evaluate(() => { const D = window.ZedDebug, w = window.__p14; return { day: w.day === 1, same: D.sim === w.s, p0: JSON.stringify(D.run.params0) === w.p0, ints: D.sim.events.filter((e) => e.type === 'intervention').length, ready: D.ready }; });
     await page.evaluate(() => document.getElementById('ec-replay').click());
     await sleep(200);
     const g = await page.evaluate(() => { const D = window.ZedDebug; D.pause(); return { ghosts: D.ghostEnds.length, mil: D.run.params0.military }; });
-    if (!gh || g.ghosts || g.mil !== 1) bad.push('a day-5 change ' + JSON.stringify([gh, g]));
-    // never in an exercise
-    await p10Start(page, P10_NODATA, null, false);
-    const x = await page.evaluate(() => ({ ready: window.ZedDebug.ready, label: document.getElementById('run-label').hidden }));
-    if (x.ready || !x.label) bad.push('in an exercise ' + JSON.stringify(x));
-    check('[p14-day0] U14-4: at day 0 of your own run a panel change rebuilds the run quietly (a new sim and observer; the starting level, hash, code and New outbreak\'s level updated; focus kept; no dispatch, ghost, intervention or result; "Starting setting" said), and a page from the new hash equals it at day 30; a day-0 Ground flights order is kept by Replay and New seed and named in the Ready note; a change at day 5 draws a ghost that Replay drops; never in the demo or an exercise',
+    if (!gh || !d1.day || !d1.same || !d1.p0 || d1.ints < 1 || d1.ready || g.ghosts || g.mil !== 1) bad.push('a day-1 change ' + JSON.stringify([gh, d1, g]));
+    // (G1-RI-15) disease mode, preset 0: a Stay-at-home and then a Surveillance change at day 0 each rebuild quietly (a new
+    // sim, pgNote's day 0 kept for it, the event cursor at day 0's end, focus kept), and Stay-at-home stays as set by hand
+    await page.evaluate(() => document.getElementById('cp-close').click());   // (the panel's levers unfolded, ZM-4)
+    await p14Open(page);
+    await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+    await p14Pick(page, 0);
+    await p14Start(page);
+    await p14Rule12(page);
+    const dz = [];
+    for (const id of ['p-orders', 'p-surveillance']) {
+      const was = await page.evaluate((i) => { window.__p14 = window.ZedDebug.sim; document.getElementById(i).focus(); return document.getElementById('live').textContent; }, id);
+      await p14Set(page, id, 0, true, 1);
+      await waitFor(page, (t) => { const l = document.getElementById('live').textContent; return l !== t && /Starting setting: /.test(l); }, was, 7000);
+      dz.push(await page.evaluate((i) => {
+        const D = window.ZedDebug, R = D.run, k = i.slice(2), $ = (x) => document.getElementById(x);
+        return { fresh: D.sim !== window.__p14 && D.obs != null, ready: D.ready, cursor: R.ev === D.sim.events.length && D.sim.events.every((e) => e.day === 0), pg0: R.pg0, lv: R.params0[k] === D.sim.params[k] && D.setupLevels.levels[k] === R.params0[k],
+          orders: R.params0.orders, set: D.setupLevels.ordersSet && D.setupLevels.levels.orders === R.params0.orders, focus: document.activeElement === $(i), say: /Starting setting: /.test($('live').textContent),
+          quiet: !D.sim.events.some((e) => e.type === 'intervention') && !D.ghostEnds.length && $('resp-result').hidden, hash: decodeURIComponent(location.hash.slice(1)) === $('code-input').value };
+      }, id));
+    }
+    await p14Rule12(page);
+    if (dz.some((r) => !r.fresh || !r.ready || !r.cursor || !r.pg0 || !r.lv || !r.set || !r.focus || !r.say || !r.quiet || !r.hash) || dz[0].orders !== dz[1].orders) bad.push('disease mode at day 0 ' + JSON.stringify(dz));
+    // never in an exercise, also one that starts at day 0, before and after Begin (G1-RI-15): no Ready, and a panel change
+    // rebuilds nothing
+    const exAt = () => page.evaluate(() => {
+      const D = window.ZedDebug, $ = (id) => document.getElementById(id), s = D.sim, i = $('p-cordons');
+      i.value = String(+i.value ? 0 : 1); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true }));
+      return { day: D.sim.day, ready: D.ready, tr: $('transport-status').textContent === 'Ready · day 0 · press Play', cue: $('ready-cue').hidden, same: D.sim === s, label: $('run-label').hidden };
+    });
+    await p10Start(page, Object.assign({}, P10_NODATA, { day: 0 }), null, false);
+    const x = [await exAt()];
+    await page.click('#ex-begin');
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide')) throw new Error('week 1 did not begin');
+    x.push(await exAt());
+    if (x.some((e) => e.day !== 0 || e.ready || e.tr || !e.cue || !e.same || !e.label)) bad.push('in an exercise at day 0 ' + JSON.stringify(x));
+    check('[p14-day0] U14-4: at day 0 of your own run a panel change rebuilds the run quietly (a new sim and observer; the starting level, hash, code and New outbreak\'s level updated; focus kept; no dispatch, ghost, intervention or result; "Starting setting" said), and a page from the new hash equals it at day 30; a day-0 Ground flights order is kept by Replay and New seed and named in the Ready note; a change at day 1 is a mid-run change (an intervention on the same sim, the starting levels unchanged) and draws a ghost that Replay drops; in a COVID-19-like run Stay-at-home and Surveillance changes at day 0 each rebuild quietly (a new sim, pgNote\'s day 0 kept for it, the event cursor at day 0\'s end) and Stay-at-home stays set by hand; never in the demo or an exercise (one that starts at day 0, before and after Begin: no Ready and no rebuild), but in the demo replayed to day 0 under reduced motion a change ends the demo as a starting level, which a second change keeps',
       bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page));
-  } finally { if (p2) await p2.close(); await page.close(); }
+  } finally { if (p2) await p2.close(); if (rm) await rm.close(); await page.close(); }
 }
 // U14-5: the carry-over, at 1,440 px.
 async function p14Carry(ctx) {
@@ -11595,7 +11763,9 @@ async function p14Codes(ctx) {
   try {
     await z1.evaluate(() => window.ZedDebug.pause());
     const a = await z1.evaluate(() => ({ c: window.ZedDebug.run.params0.cordons, hash: location.hash, code: document.getElementById('code-input').value }));
-    if (a.c !== 0 || a.hash !== '#Z2-ISL-5-75562253245102' || a.code !== 'Z2-ISL-5-75562253245102') bad.push('Z1 ' + JSON.stringify(a));
+    await p14Open(z1);
+    a.src = await z1.evaluate(() => document.getElementById('su-source').textContent === 'From the scenario code you loaded.');
+    if (a.c !== 0 || a.hash !== '#Z2-ISL-5-75562253245102' || a.code !== 'Z2-ISL-5-75562253245102' || !a.src) bad.push('Z1 ' + JSON.stringify(a));
   } finally { await z1.close(); }
   const page = await openPage(ctx, 'p14-codes', { view: vp });
   try {
@@ -11610,7 +11780,7 @@ async function p14Codes(ctx) {
         pc(0, undefined, { orders: 3 }), pc(1, other, { orders: 0, surveillance: 0.5 })];
     });
     for (const [code, k] of codes) {
-      if (k > 1 || (code[0] === 'P' && k < 0)) throw new Error('§1.5 rule 12 stop: a P code that is not preset 0 or 1');
+      if (k > 1 || (code[0] === 'P' && k < 0)) throw new Error('plan 1.5 rule 12 stop: a P code that is not preset 0 or 1');
       await page.evaluate((c) => { const i = document.getElementById('code-input'); i.value = c; document.getElementById('code-load').click(); }, code);
       await sleep(150);
       await p14Rule12(page);
@@ -11621,11 +11791,15 @@ async function p14Codes(ctx) {
       }, code);
       if (r.mode !== (code[0] === 'P' ? 'pathogen' : 'zombie') || r.src !== 'From the scenario code you loaded.' || !r.ok || !r.code) bad.push(code.slice(0, 2) + ' ' + JSON.stringify(r));
     }
-    check('[p14-codes] U14-6: Z1-ISL-5-7556225324512 loads with Cordons Off and shows as Z2-ISL-5-75562253245102; a Z2, a Z3, a COVID-19-like P1 and a 2009 H1N1-like P2 code set New outbreak\'s levers to their digits with "From the scenario code you loaded."',
+    check('[p14-codes] U14-6: Z1-ISL-5-7556225324512 loads with Cordons Off, shows as Z2-ISL-5-75562253245102 and New outbreak says it came from the code; a Z2, a Z3, a COVID-19-like P1 and a 2009 H1N1-like P2 code set New outbreak\'s levers to their digits with "From the scenario code you loaded."',
       bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page));
   } finally { await page.close(); }
 }
 // U14-8: the banner, the run label, the masthead line, and New outbreak pausing your own run.
+// (G1-RI-12) Focus after "Choose a simulation" or "All five": inside New outbreak, on a checked, visible simulation (never the
+// hidden Custom radio); its value, or '' when it is not there.
+const P14_FOCUS = () => { const a = document.activeElement; return !!a && document.getElementById('setup').contains(a) && a.checked === true && a.value !== 'custom' && !a.closest('[hidden]') ? a.value : ''; };
+const p14Shut = async (page) => { await page.evaluate(() => document.getElementById('setup-close').click()); await sleep(250); };
 async function p14Label(ctx) {
   const bad = [];
   for (const [name, vp] of P14_SIZES) {
@@ -11644,13 +11818,26 @@ async function p14Label(ctx) {
         await page.evaluate(() => document.getElementById('demo-choose').click());
         await waitFor(page, () => !document.getElementById('setup').hidden);
         await sleep(300);
-        const f = await page.evaluate(() => document.activeElement === document.querySelector('#outbreak-group input[value="zombie"]') && document.activeElement.checked);
-        if (!f) bad.push('"Choose a simulation" did not focus the checked simulation');
+        const f = await page.evaluate(P14_FOCUS);
+        if (f !== 'zombie') bad.push('"Choose a simulation" did not focus the checked simulation');
+        // with a custom disease left in the form (preset 0, one sp-R0 step): the disease choice, checked
+        await p14Shut(page);
+        await p14Open(page);
+        await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+        await p14Pick(page, 0);
+        await p14Set(page, 'sp-R0', 0, false, 1);
+        await p14Shut(page);
+        await page.evaluate(() => document.getElementById('demo-choose').click());
+        await waitFor(page, () => !document.getElementById('setup').hidden);
+        await sleep(300);
+        const fc = await page.evaluate(P14_FOCUS);
+        await p14Rule12(page);
+        if (fc !== 'pathogen') bad.push(`"Choose a simulation" with a custom disease in the form focused ${fc || 'nothing checked in New outbreak'}`);
       }
       if (page._log.errors.length) bad.push(`${name} errors` + errNote(page));
     } finally { await page.close(); }
   }
-  check('[p14-label] U14-8: the banner (in "Demo notice", "1 of 5" and "Choose a simulation" in the first view, Tap at 375 and Click at 1,440, at most two lines at 375) at the four sizes; the masthead line on one line at 1,280 and 1,440; "Choose a simulation" opens New outbreak with focus on the checked simulation',
+  check('[p14-label] U14-8: the banner (in "Demo notice", "1 of 5" and "Choose a simulation" in the first view, Tap at 375 and Click at 1,440, at most two lines at 375) at the four sizes; the masthead line on one line at 1,280 and 1,440; "Choose a simulation" opens New outbreak with focus on the checked simulation, also with a custom disease left in the form (then the disease choice)',
     bad.length === 0, bad.slice(0, 3).join('; '));
   // the run label in each kind of run, at 1,440 (long) and 375 (short)
   const lb = [];
@@ -11658,10 +11845,23 @@ async function p14Label(ctx) {
     const page = await openPage(ctx, `p14-label-${vp.width}`, { view: vp });
     try {
       await page.evaluate(() => window.ZedDebug.pause());
+      await p14Guard(page);
       const L = await page.evaluate(() => { const P = window.ZSim.PATHOGEN; return P.PRESETS[P.PRESET_ORDER[0]].label; });
+      const all = async (want, tag) => {
+        await page.evaluate(() => document.getElementById('rl-all').click());
+        await waitFor(page, () => !document.getElementById('setup').hidden);
+        await sleep(300);
+        const f = await page.evaluate(P14_FOCUS);
+        await p14Rule12(page);
+        if (f !== want) lb.push(`${vp.width} All five in ${tag} focused ${f || 'nothing checked in New outbreak'}`);
+        await p14Shut(page);
+      };
       const read = () => page.evaluate(() => {
         const $ = (id) => document.getElementById(id), Z = window.ZTerms, el = $('run-label'), t = (window.innerWidth < 700 ? $('rl-short') : $('rl-long')).textContent;
-        return { hidden: el.hidden, t, out: !$('demo-note').contains(el), all: !!$('rl-all'), lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+        // (RA-G1R3-2) All five takes a tap at its centre and in its lower quarter, which on touch reaches over the tiles below
+        el.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const ab = $('rl-all').getBoundingClientRect(), hit = !el.hidden && [0.5, 0.875].every((f) => { const h = document.elementFromPoint(ab.left + ab.width / 2, ab.top + ab.height * f); return !!h && $('rl-all').contains(h); });
+        return { hidden: el.hidden, t, hit, out: !$('demo-note').contains(el), all: !!$('rl-all'), lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
           ban: Z.BAN.some((w) => new RegExp('\\b' + w.replace(/ /g, '\\s+'), 'i').test(t)) || /\b(forecast|prediction|projection|futures)/i.test(t),
           names: window.ZSim.PATHOGEN.PRESET_ORDER.some((id) => t.includes(window.ZSim.PATHOGEN.PRESETS[id].label)) };
       });
@@ -11671,7 +11871,8 @@ async function p14Label(ctx) {
       await p14Open(page);
       await p14Start(page);
       const z = await read();
-      if (z.hidden || z.t !== want.z || !z.out || !z.all || z.lines !== 1) lb.push(`${vp.width} zombie ${JSON.stringify(z)}`);
+      if (z.hidden || z.t !== want.z || !z.out || !z.all || z.lines !== 1 || !z.hit) lb.push(`${vp.width} zombie ${JSON.stringify(z)}`);
+      await all('zombie', 'a zombie run');
       // opening New outbreak pauses your own run, and closing leaves it paused
       await page.evaluate(() => window.ZedDebug.play());
       await p14Open(page);
@@ -11691,17 +11892,29 @@ async function p14Label(ctx) {
       await p14Start(page);
       await p14Rule12(page);
       const p = await read();
-      if (p.t !== want.p || p.ban || p.lines !== 1) lb.push(`${vp.width} disease ${JSON.stringify([p.t === want.p, p.ban, p.lines])}`);
+      if (p.t !== want.p || p.ban || p.lines !== 1 || !p.hit) lb.push(`${vp.width} disease ${JSON.stringify([p.t === want.p, p.ban, p.lines, p.hit])}`);
+      await all(await page.evaluate(() => window.ZSim.PATHOGEN.PRESET_ORDER[0]), 'a COVID-19-like run');
+      // (G1-RI-21) the phone's value for each of the four, written in place from .label (no choice, no run): one line each
+      if (phone) {
+        const w = await page.evaluate(() => {
+          const P = window.ZSim.PATHOGEN, s = document.getElementById('rl-short'), el = document.getElementById('run-label'), t0 = s.textContent, lh = parseFloat(getComputedStyle(el).lineHeight);
+          const n = P.PRESET_ORDER.map((id, k) => { s.textContent = `${k + 2} of 5: ${P.PRESETS[id].label} · illustrative`; return (k || s.textContent === t0 ? 0 : 9) + Math.round(el.getBoundingClientRect().height / lh); });
+          s.textContent = t0;
+          return n;
+        });
+        if (w.length !== 4 || w.some((n) => n !== 1)) lb.push(`375 the four phone values written in place: lines ${w.join(',')} (9+ when the first differs from the page's own)`);
+      }
       await p14Open(page);
       await p14Set(page, 'sp-R0', 0, false, 1);
       await p14Start(page);
       await p14Rule12(page);
       const pc = await read();
       if (pc.t !== want.pc || pc.ban || pc.names || pc.lines !== 1) lb.push(`${vp.width} custom disease ${JSON.stringify([pc.t === want.pc, pc.ban, pc.names, pc.lines])}`);
+      await all('pathogen', 'a custom disease (made from preset 0 by one sp-R0 step)');
       if (page._log.errors.length) lb.push(`${vp.width} errors` + errNote(page));
     } finally { await page.close(); }
   }
-  check('[p14-label] U14-8: the run label, outside "Demo notice", one line at 1,440 and 375 px, with "All five": a zombie run, a custom strain ("Simulation 1 of 5: Zombie outbreak (fictional), custom strain"), a COVID-19-like run and a custom disease (no number, no preset name), no banned word in the disease ones; opening New outbreak pauses your own run and closing leaves it paused',
+  check('[p14-label] U14-8: the run label, outside "Demo notice", one line at 1,440 and 375 px, with "All five" (a tap at its centre and in its lower quarter reaches it): a zombie run, a custom strain ("Simulation 1 of 5: Zombie outbreak (fictional), custom strain"), a COVID-19-like run and a custom disease (no number, no preset name), no banned word in the disease ones; at 375 px the phone value of each of the four, written in place, on one line; "All five" after each run focuses the checked simulation in New outbreak (the disease choice for a custom disease); opening New outbreak pauses your own run and closing leaves it paused',
     lb.length === 0, lb.slice(0, 3).join('; '));
   // hidden while the banner shows and in an exercise
   const page = await openPage(ctx, 'p14-label-ex', { view: P14_SIZES[0][1] });
@@ -11716,7 +11929,7 @@ async function p14Label(ctx) {
       a.banner && a.label && b && c && page._log.errors.length === 0, JSON.stringify([a, b, c]));
   } finally { await page.close(); }
 }
-// U14-7 (plan §2.1, §2.4.1) at 1,440 px: EP-1's line after Fog of war focuses "Plan an exercise", in view, with the drawer
+// U14-7 (plan 2.1, plan 2.4.1) at 1,440 px: EP-1's line after Fog of war focuses "Plan an exercise", in view, with the drawer
 // open, and U10-1's block keeps its text and place; the planner opened from New outbreak uses its outbreak ("Use the outbreak
 // set in New outbreak": the plan holds the drawer's code, after two levers moved), and Ready's link, with its help, plans this
 // run's outbreak. Codes and texts are compared, never printed.
@@ -11766,10 +11979,19 @@ async function p14Exercise(ctx) {
       return { shown: !$('ready-cue').hidden && $('ready-cue').contains(l), text: l.textContent === X.t('entry.fromReady'), help: l.getAttribute('aria-describedby') === 'rc-exh' && $('rc-exh').textContent === X.t('entry.fromReadyHelp'),
         code: decodeURIComponent(location.hash.slice(1)) };
     });
+    // (G1-RI-3) the form made to differ from the run first: ZM-3's quick start on Kenya, then Esc
+    await page.evaluate(() => window.ZedDebug.select('404'));
+    await waitFor(page, () => !document.getElementById('country').hidden);
+    await page.evaluate(() => document.getElementById('cp-start').click());
+    await waitFor(page, () => !document.getElementById('setup').hidden);
+    const dif = await page.evaluate((x) => document.getElementById('pz-select').value === '404' && document.getElementById('code-input').value !== x, c0.code);
+    await page.keyboard.press('Escape');
+    await waitFor(page, () => document.getElementById('setup').hidden);
     await page.evaluate(() => document.getElementById('rc-ex').click());
     const c = await plan();
-    if (!c0.shown || !c0.text || !c0.help || c.src !== 'setup' || !c.clip.includes(c0.code)) bad.push(`Ready's link: ${JSON.stringify([c0.shown, c0.text, c0.help, c.src, c.clip.includes(c0.code)])}`);
-    check('[p14-exercise] U14-7: New outbreak\'s exercise line (after Fog of war) focuses "Plan an exercise", in view, with the drawer open, and U10-1\'s block keeps its text and place; the planner opened from it uses the outbreak set in New outbreak (the plan holds the drawer\'s code, Military ×1.5 and Fortress set); Ready\'s "Plan an exercise with this outbreak", with its help on day-0 orders, opens the planner on this run\'s outbreak',
+    const back = await page.evaluate((x) => document.getElementById('code-input').value === x, c0.code);
+    if (!c0.shown || !c0.text || !c0.help || !dif || !back || c.src !== 'setup' || !c.clip.includes(c0.code)) bad.push(`Ready's link: ${JSON.stringify([c0.shown, c0.text, c0.help, dif, back, c.src, c.clip.includes(c0.code)])}`);
+    check('[p14-exercise] U14-7: New outbreak\'s exercise line (after Fog of war) focuses "Plan an exercise", in view, with the drawer open, and U10-1\'s block keeps its text and place; the planner opened from it uses the outbreak set in New outbreak (the plan holds the drawer\'s code, Military ×1.5 and Fortress set); Ready\'s "Plan an exercise with this outbreak", with its help on day-0 orders, opens the planner on this run\'s outbreak (after the form was made to differ: Kenya by ZM-3\'s quick start)',
       bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page));
   } finally { await page.close(); }
 }
@@ -11803,7 +12025,7 @@ async function p14Cover(ctx) {
   check('[p14-label] U14-8: a click on the map beside New outbreak lands on its cover and only closes it (RS-5): no country panel opens and the run stays as it was, in the demo and in your own run, at 1,440 × 900 and 1,280 × 720',
     bad.length === 0, bad.slice(0, 3).join('; '));
 }
-// U14-20 (plan §2.5): setting up during a run. ZM-3 at 1,440 px: in your own run at day 30 the quick start on Kenya opens New
+// U14-20 (plan 2.5): setting up during a run. ZM-3 at 1,440 px: in your own run at day 30 the quick start on Kenya opens New
 // outbreak there (the same sim and day, paused), Esc leaves the run, Start begins in Kenya; the demo's one press opens Ready.
 // ZM-4 at 1,440 × 900, 1,280 × 720 and 768 × 1,024 with touch: India, the United States and Germany clicked or tapped on the
 // map at day 40 show their Ground flights and the World response bar in view (the rail reads the end card, World response,
@@ -11828,6 +12050,7 @@ async function p14During(ctx) {
   {
     const page = await openPage(ctx, 'p14-during-zm3', { view: P14_SIZES[0][1] }), bad = [];
     try {
+      await p14Seed(page);   // (plan 5.4: the quick start's run is stepped to day 30 below)
       await page.evaluate(() => window.ZedDebug.pause());
       await page.evaluate(() => window.ZedDebug.select('076'));
       await waitFor(page, () => !document.getElementById('country').hidden);
@@ -11849,15 +12072,30 @@ async function p14During(ctx) {
       await page.keyboard.press('Escape');
       await waitFor(page, () => document.getElementById('setup').hidden);
       const c = await st();
+      // (G1-RI-R3-2) a cancel by tabbing out of New outbreak puts the form's country back too, and leaves focus where it went
+      // (Shift+Tab from its first stop: a Tab past the page's last control can leave a background page's document)
+      await page.evaluate(() => document.getElementById('cp-start').click());
+      await waitFor(page, () => !document.getElementById('setup').hidden);
+      await page.evaluate(() => document.getElementById('setup-close').focus());
+      let tabs = 0;
+      for (; tabs < 60 && !(await page.evaluate(() => document.getElementById('setup').hidden)); tabs++) { await page.keyboard.down('Shift'); await page.keyboard.press('Tab'); await page.keyboard.up('Shift'); await sleep(90); await p14Rule12(page); }
+      await sleep(150);
+      const t = await page.evaluate(() => { const a = document.activeElement; return { shut: document.getElementById('setup').hidden, out: !!a && a !== document.body && !document.getElementById('setup').contains(a), pz0: window.ZedDebug.run.pz }; });
+      t.tabs = tabs;
+      await p14Open(page);
+      t.pz = await page.evaluate(() => document.getElementById('pz-select').value);
+      await page.keyboard.press('Escape');
+      await waitFor(page, () => document.getElementById('setup').hidden);
       await page.evaluate(() => document.getElementById('cp-start').click());
       await waitFor(page, () => !document.getElementById('setup').hidden);
       await p14Start(page);
       const d = await page.evaluate(() => ({ pz: window.ZedDebug.run.pz, day: window.ZedDebug.sim.day, fresh: window.ZedDebug.sim !== window.__p14 }));
-      if (a.popup !== 'dialog' || a.primary || !a.label || !b.open || b.pz !== '404' || !b.same || b.day !== 30 || b.playing || c.open || !c.same || c.day !== 30 || c.playing || d.pz !== '404' || d.day !== 0 || !d.fresh)
-        bad.push('ZM-3 ' + JSON.stringify([a, b, c, d]));
+      if (a.popup !== 'dialog' || a.primary || !a.label || !b.open || b.pz !== '404' || !b.same || b.day !== 30 || b.playing || c.open || !c.same || c.day !== 30 || c.playing || d.pz !== '404' || d.day !== 0 || !d.fresh ||
+        !t.shut || !t.out || t.pz !== t.pz0)
+        bad.push('ZM-3 ' + JSON.stringify([a, b, c, t, d]));
       if (page._log.errors.length) bad.push('errors' + errNote(page));
     } finally { await page.close(); }
-    check('[p14-during] U14-20: in your own run at day 30 "Start a … outbreak here" on Kenya (a secondary button that opens a dialog) opens New outbreak with Kenya, the same sim and day, paused; Esc leaves the run; Start begins in Kenya; in the demo it is the primary button and one press opens Ready',
+    check('[p14-during] U14-20: in your own run at day 30 "Start a … outbreak here" on Kenya (a secondary button that opens a dialog) opens New outbreak with Kenya, the same sim and day, paused; Esc, and tabbing out of it (focus left where it went), leave the run and put the form\'s country back; Start begins in Kenya; in the demo it is the primary button and one press opens Ready',
       bad.length === 0, bad.slice(0, 2).join('; '));
   }
   for (const [name, vp] of P14_SIZES.slice(0, 3)) {
@@ -11874,17 +12112,19 @@ async function p14During(ctx) {
         if (!pt) { bad.push(`${key}: no point on the map`); continue; }
         if (vp.hasTouch) await page.touchscreen.tap(pt.x, pt.y); else await page.mouse.click(pt.x, pt.y);
         await waitFor(page, () => !document.getElementById('country').hidden);
-        await sleep(900);
+        await p14Settle(page);
         await p14Guard(page);
         const a = await page.evaluate(P14_RAIL, tablet);
         await page.evaluate(() => document.getElementById('rb-adj').click());
-        await sleep(600);
+        await sleep(300);
+        await p14Settle(page);
         await p14Guard(page);
         const b = await page.evaluate(P14_LEVERS);
         await page.evaluate(() => document.getElementById('cp-close').click());
         await sleep(150);
         const c = await page.evaluate(() => !document.getElementById('response').classList.contains('is-folded'));
-        if (!a.open || !a.order || !a.fold || !a.bar || !a.air || !a.tip || !a.focus || !a.map || !b.unfolded || !b.levers || !b.focus || !c) bad.push(`${key} ${JSON.stringify([a, b, c])}`);
+        const no = [...Object.keys(a).filter((k) => !a[k]), ...Object.keys(b).filter((k) => !b[k]).map((k) => 'Adjust ' + k), ...(c ? [] : ['unfolded after closing'])];
+        if (no.length) bad.push(`${key}: ${no.join(', ')}`);   // (G1-RI-7: the failing fields by name)
       }
       if (!tablet) {
         await p14Open(page);
@@ -11896,15 +12136,34 @@ async function p14During(ctx) {
         await p14Guard(page);
         const s = await page.evaluate(P14_LEVERS);
         if (!s.unfolded || !s.levers || !s.focus) bad.push('Set in Ready ' + JSON.stringify(s));
+      } else if (vp.hasTouch) {
+        // (G1-RI-13) in an exercise, whose World response is hidden, a tapped country's name and orders come into view
+        await p10Start(page, P10_NODATA);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await sleep(150);
+        const pt = await countryPoint(page, '356');
+        if (!pt) bad.push('exercise: no point on the map');
+        else {
+          await page.touchscreen.tap(pt.x, pt.y);
+          await waitFor(page, () => !document.getElementById('country').hidden);
+          await p14Settle(page);
+          await p14Guard(page);
+          const e = await page.evaluate(() => {
+            const $ = (id) => document.getElementById(id); const iv = (el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.top >= -0.5 && b.bottom <= innerHeight + 0.5; };
+            return { respHidden: !$('response').getClientRects().length, name: iv($('cp-name')), orders: iv($('cp-air')) && iv($('cp-border')), focus: document.activeElement === $('cp-name') };
+          });
+          if (Object.values(e).some((v) => !v)) bad.push('exercise ' + JSON.stringify(e));
+        }
       }
       if (page._log.errors.length) bad.push('errors' + errNote(page));
     } finally { await page.close(); }
-    check(`[p14-during] U14-20: at ${name}, India, the United States and Germany opened from the map at day 40: their Ground flights and Seal borders and the folded World response bar (its levels, above the country) in view, the rail in the page's order, the tooltip gone${tablet ? ', focus on the country\'s name and the map still on screen' : ''}; Adjust${tablet ? '' : ', and Set in Ready,'} brings every lever into view with focus on the first`,
+    check(`[p14-during] U14-20: at ${name}, India, the United States and Germany opened from the map at day 40: their Ground flights and Seal borders and the folded World response bar (its levels, above the country) in view, the rail in the page's order, the tooltip gone${tablet ? ', focus on the country\'s name and the map still on screen' : ''}; Adjust${tablet ? '' : ', and Set in Ready,'} brings every lever into view with focus on the first${vp.hasTouch ? '; in an exercise (World response hidden) a tapped country\'s name and orders come into view with focus on its name' : ''}`,
       bad.length === 0, bad.slice(0, 2).join('; '));
   }
   const page = await openPage(ctx, 'p14-during-375', { view: P14_SIZES[3][1] });
   let r = null, p = null;
   try {
+    await p14Seed(page);   // (plan 5.4: the quick start's run is played below)
     await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.select('076'); });
     await waitFor(page, () => !document.getElementById('country').hidden);
     await page.evaluate(() => document.getElementById('cp-start').click());
@@ -11933,8 +12192,52 @@ async function p14During(ctx) {
   } finally { await page.close(); }
   check('[p14-during] U14-20: at 375 × 760 with touch, after the demo\'s quick start, a country tapped on the map shows its Ground flights and Seal borders in view in the sheet, which has not scrolled; the sheet\'s head holds a pause button that plays and pauses the run, and the map\'s top stays in view above the sheet',
     !!r && r.name && r.air && r.border && !r.top && r.pause && r.map && r.label === 'Play' && p.playing && p.label === 'Pause' && !p.after && !r.errors, JSON.stringify([r, p]));
+  // (RA-G1R1-1, G1-RI-24) at 375 × 760 with touch, your own run at day 30: Kenya tapped, its sheet closed (where focus goes
+  // without a detour), Kenya tapped again, its quick start (New outbreak), Esc; the sheet comes back with focus on the quick
+  // start, and closing it sends focus to the same place as before, in view; New outbreak then shows the run's country again
+  const pz = await openPage(ctx, 'p14-during-375-zm3', { view: P14_SIZES[3][1] });
+  let z = null;
+  try {
+    await p14Seed(pz);   // (plan 5.4: the quick start's run is stepped to day 30 below)
+    await pz.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.select('076'); });
+    await waitFor(pz, () => !document.getElementById('country').hidden);
+    await pz.evaluate(() => document.getElementById('cp-start').click());
+    if (!await waitFor(pz, () => window.ZedDebug.ready && document.getElementById('country').hidden)) throw new Error('the quick start did not open Ready');
+    await pz.evaluate(() => { window.ZedDebug.runTo(30); window.ZedDebug.pause(); });
+    const tap = async () => {
+      await pz.evaluate(() => window.scrollTo(0, 0));
+      await sleep(200);
+      const pt = await countryPoint(pz, '404');
+      if (!pt) throw new Error('no point on Kenya');
+      await pz.touchscreen.tap(pt.x, pt.y);
+      await waitFor(pz, () => !document.getElementById('country').hidden);
+      await sleep(600);
+    };
+    await tap();
+    await pz.evaluate(() => document.getElementById('cp-close').click());
+    await sleep(300);
+    const base = await pz.evaluate(() => (document.activeElement || {}).id || '');
+    await tap();
+    await pz.evaluate(() => document.getElementById('cp-start').click());
+    await waitFor(pz, () => !document.getElementById('setup').hidden);
+    await sleep(300);
+    await pz.keyboard.press('Escape');
+    await waitFor(pz, () => document.getElementById('setup').hidden && !document.getElementById('country').hidden);
+    await sleep(300);
+    const back = await pz.evaluate(() => document.activeElement === document.getElementById('cp-start'));
+    await pz.evaluate(() => document.getElementById('cp-close').click());
+    await sleep(300);
+    await p14Guard(pz);
+    z = await pz.evaluate((b) => { const a = document.activeElement, r = a.getBoundingClientRect(); return { to: !!b && a.id === b, inView: r.height > 0 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5 }; }, base);
+    Object.assign(z, { base, back, day: await pz.evaluate(() => window.ZedDebug.sim.day) });
+    await p14Open(pz);
+    z.pz = await pz.evaluate(() => document.getElementById('pz-select').value);
+    z.errors = pz._log.errors.length;
+  } finally { await pz.close(); }
+  check('[p14-during] U14-20: at 375 × 760 with touch, in your own run at day 30, Kenya\'s quick start cancelled by Esc brings its sheet back with focus on the quick start; closing the sheet then sends focus where it goes without that detour, in view; New outbreak afterwards shows the run\'s country, not Kenya',
+    !!z && z.back && z.to && z.inView && z.day === 30 && z.pz === '076' && !z.errors, JSON.stringify(z));
 }
-// U14-27 (plan §2.1's smaller items) at 1,440 px: New outbreak opened from the untouched demo shows Brazil and Sprinter (ZM-9);
+// U14-27 (plan 2.1's smaller items) at 1,440 px: New outbreak opened from the untouched demo shows Brazil and Sprinter (ZM-9);
 // the fallen tile's denominator is explained in visible text outside ts-fallen (ZM-11); Fog of war's note (FW-11); zombie and
 // disease keep separate starting levels (D6); the month's hint in each mode's words (DM-10); the demo's quick start opens Ready
 // (D2); and at 768 × 1,024 and 375 × 760 with touch the Ready cue's Set brings every lever into view (p14Cue).
@@ -11988,14 +12291,14 @@ async function p14Small(ctx) {
   check('[p14-small] U14-27: from the untouched demo New outbreak shows Brazil and Sprinter; the fallen tile\'s "on the map" in visible text outside ts-fallen; Fog of war\'s note; zombie and disease keep their own starting levels; the month\'s hint in each mode\'s words; the demo\'s quick start opens Ready; at 768 × 1,024 and 375 × 760 with touch the Ready cue\'s Set brings every lever into view with focus on the first',
     bad.length === 0, bad.slice(0, 3).join('; '));
 }
-// §4.1's accessibility runs for stage 1's new states, beside U12-4's matrix (which scans New outbreak from the demo, and an
+// plan 4.1's accessibility runs for stage 1's new states, beside U12-4's matrix (which scans New outbreak from the demo, and an
 // open country, so the folded bar beside it): axe as U12-4 runs it (p12Axe: K4 hidden first, every scroll place) on Ready
 // (its cue, Set and the exercise link), the folded bar (1,440 px) or the country sheet with its pause button (390 px) in your
 // own run, and New outbreak over your paused run (two columns at 1,440 px, one at 390), zombie and disease (preset 0), light
 // and dark. Rule ids, impacts and selectors only.
 async function p14Axe(ctx) {
   const c = p12Cell('p14'), errs = [];
-  for (const view of [VIEW.desktop, VIEW.phone]) {
+  for (const view of [VIEW.desktop, VIEW.phone, P14_SIZES[2][1], P14_SIZES[1][1]]) {
     for (const P of [false, true]) {
       const page = await openPage(ctx, `p14-axe-${view.width}-${P ? 'disease' : 'zombie'}`, { view });
       const scan = async (name) => {
@@ -12020,7 +12323,16 @@ async function p14Axe(ctx) {
         await sleep(400);
         await scan(view.width > 699 ? 'the folded bar' : 'the country sheet');
         await page.evaluate(() => document.getElementById('cp-close').click());
+        // (RA-G1R3-1) a mid-run change first, so that New outbreak offers the run's levels (#su-use), and a custom strain or
+        // disease in the form, so that the Custom card shows
+        await p14Set(page, 'p-military', 0, true, 1);
+        await page.evaluate(() => window.ZedDebug.pause());
+        await sleep(300);
         await p14Open(page);
+        if (P) await p14Set(page, 'sp-R0', 0, false, 1);
+        else await page.evaluate(() => { const r = document.querySelector('#strain-sliders input[type=range]'); r.value = String(+r.value < +r.max ? +r.value + 1 : +r.value - 1); r.dispatchEvent(new Event('input', { bubbles: true })); });
+        await p14Rule12(page);
+        if (!await page.evaluate(() => !document.getElementById('su-use').hidden && !document.getElementById('su-custom').hidden)) errs.push(`${P ? 'disease' : 'zombie'} ${view.width}: the link or the Custom card not shown`);
         await scan('New outbreak over your run');
         await p14Rule12(page);
       } catch (e) { c.fail(`${P ? 'disease' : 'zombie'} ${view.width}`, e); if (/rule 12 stop/.test(e.message)) throw e; }
@@ -12031,8 +12343,98 @@ async function p14Axe(ctx) {
       }
     }
   }
-  check('[p14-axe] §4.1: axe 4.13.0 as U12-4 runs it on Ready, the folded bar (1,440 px) or the country sheet (390 px) in your own run, and New outbreak over your paused run, zombie and disease, light and dark, 1,440 and 390 px: no WCAG or serious best-practice violation',
-    c.bad.length === 0 && c.notRun.size === 0 && c.errors.length === 0 && c.states === 24 && errs.length === 0, c.note() + (errs.length ? '; ' + errs.join('; ') : ''));
+  check('[p14-axe] plan 4.1: axe 4.13.0 as U12-4 runs it on Ready, the folded bar (from 700 px) or the country sheet (390 px) in your own run, and New outbreak over your paused run after a mid-run change (the run\'s-levels link and the Custom card shown), zombie and disease, light and dark, 1,440, 1,280, 768 (touch) and 390 px: no WCAG or serious best-practice violation',
+    c.bad.length === 0 && c.notRun.size === 0 && c.errors.length === 0 && c.states === 48 && errs.length === 0, c.note() + (errs.length ? '; ' + errs.join('; ') : ''));
+}
+// (G1-RI-20, RA-G1R1-7) plan 4.1's accessibility runs for stage 1's states. 2.4.11 while tabbing: New outbreak from its first
+// control to Start (zombie and disease at 390 × 844 with touch, zombie at 320 × 256), your own run from Play through the
+// folded World response bar to the country's orders at 1,280 × 720, and the country sheet round to its pause button at
+// 390 px; every focus stop at least partly visible (a point of it inside the view hits it; a radio counts as its card).
+// Forced colours at 1,440 px: the checked simulation, strain chip and disease card have a solid outline of 2 px or more.
+// Rule 12 is read after every key; stops are named by id or tag only.
+const P14_SEEN = () => {
+  const a = document.activeElement;
+  if (!a || a === document.body) return { id: '', ok: false };
+  const el = a.closest('.preset, .mode-opt') || a, r = el.getBoundingClientRect();
+  const x0 = Math.max(0, r.left), x1 = Math.min(innerWidth, r.right), y0 = Math.max(0, r.top), y1 = Math.min(innerHeight, r.bottom);
+  let ok = false;
+  for (let i = 1; i < 4 && x1 > x0 && y1 > y0 && !ok; i++) for (let j = 1; j < 4 && !ok; j++) { const h = document.elementFromPoint(x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * j / 4); ok = !!h && el.contains(h); }
+  return { id: a.id || a.tagName + (a.name ? '[' + a.name + ']' : ''), ok };
+};
+async function p14Walk(page, start, stop, need, tag, bad) {
+  await page.evaluate((s) => document.querySelector(s).focus(), start);
+  const seen = new Set();
+  for (let k = 0; k < 60; k++) {
+    await page.keyboard.press('Tab');
+    await sleep(90);
+    await p14Rule12(page);
+    const s = await page.evaluate(P14_SEEN);
+    seen.add(s.id);
+    if (!s.ok) bad.push(`${tag}: ${s.id || 'nothing'} not visible`);
+    if (s.id === stop) break;
+  }
+  for (const n of [...need, stop]) if (!seen.has(n)) bad.push(`${tag}: ${n} not reached`);
+}
+async function p14Focus(ctx) {
+  const bad = [];
+  for (const [tag, vp] of [['390', VIEW.phone], ['320×256', { width: 320, height: 256, deviceScaleFactor: 1 }]]) {
+    const page = await openPage(ctx, `p14-walk-${vp.width}`, { view: vp });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Guard(page);
+      await p14Walk(page, '#pz-select', 'btn-start', ['su-more', 'rp-surveillance'], `New outbreak ${tag} zombie`, bad);
+      if (vp.width === 390) {
+        await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+        await sleep(150);
+        await p14Rule12(page);
+        await p14Walk(page, '#pz-select', 'btn-start', ['su-more', 'sp-orders'], `New outbreak ${tag} disease`, bad);
+        await p14Start(page);
+        await page.evaluate(() => window.ZedDebug.select('356'));
+        await waitFor(page, () => !document.getElementById('country').hidden);
+        await sleep(500);
+        await p14Rule12(page);
+        await p14Walk(page, '#cp-close', 'cp-pause', [], `the country sheet ${tag}`, bad);
+      }
+      if (page._log.errors.length) bad.push(`${tag} errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  {
+    const page = await openPage(ctx, 'p14-walk-1280', { view: P14_SIZES[1][1] });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Start(page);
+      await page.evaluate(() => { window.ZedDebug.runTo(20); window.ZedDebug.select('076'); });
+      await waitFor(page, () => document.getElementById('response').classList.contains('is-folded'));
+      await sleep(400);
+      await p14Guard(page);
+      await p14Walk(page, '#btn-play', 'cp-air', ['rb-adj'], 'the folded bar 1,280', bad);
+      if (page._log.errors.length) bad.push('1,280 errors' + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-a11y] plan 4.1: 2.4.11 while tabbing, every focus stop at least partly visible: New outbreak to Start (zombie and disease at 390 × 844 with touch, zombie at 320 × 256), your own run from Play through the folded World response bar to the country\'s orders at 1,280 × 720, and the country sheet to its pause button at 390 px',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+  const page = await openPage(ctx, 'p14-forced', { view: P14_SIZES[0][1] }), fc = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Open(page);
+    await p14Guard(page);
+    const cdp = await page.createCDPSession();
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
+    await sleep(300);
+    const look = (sels) => page.evaluate((ss) => ss.map((s) => { const e = document.querySelector(s); if (!e) return s + ' missing'; const c = getComputedStyle(e); return c.outlineStyle === 'solid' && parseFloat(c.outlineWidth) >= 2 ? '' : `${s} ${c.outlineStyle} ${c.outlineWidth}`; }).filter(Boolean), sels);
+    if (!await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) fc.push('forced colours were not emulated');
+    fc.push(...await look(['#outbreak-group .mode-opt:has(> input:checked)', '#preset-options .preset:has(> input:checked)']));
+    await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+    await p14Pick(page, 0);
+    fc.push(...await look(['#outbreak-group .mode-opt:has(> input:checked)', '#pg-preset-options .preset:has(> input:checked)']));
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'none' }] });
+    await cdp.detach().catch(() => {});
+    if (page._log.errors.length) fc.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-a11y] plan 4.1: forced colours: in New outbreak the checked simulation and strain chip (zombie mode) and the checked simulation and disease card (preset 0) each have a solid outline of 2 px or more',
+    fc.length === 0, fc.join('; '));
 }
 async function p14Main(browser) {
   let stop = false;
@@ -12056,7 +12458,8 @@ async function p14Main(browser) {
   await each('[p14-label] U14-8 the drawer\'s cover', p14Cover);
   await each('[p14-during] U14-20 setting up during a run', p14During);
   await each('[p14-small] U14-27 the smaller items', p14Small);
-  await each('[p14-axe] §4.1 axe on stage 1\'s new states', p14Axe);
+  await each('[p14-axe] plan 4.1 axe on stage 1\'s new states', p14Axe);
+  await each('[p14-a11y] plan 4.1 2.4.11 while tabbing and forced colours', p14Focus);
 }
 
 (opt.futures ? futuresMain() : main()).catch((e) => { console.error('smoke: fatal', e); process.exit(1); });

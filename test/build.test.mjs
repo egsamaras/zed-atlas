@@ -341,15 +341,15 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.match(markup, /<div id="cp-bars"><\/div><div id="cp-behaviour" hidden><\/div>/);
   });
 
-  // Package 14 (plan §4.2): stage 1's new ids, each exactly once: in the markup (the banner's button, the fallen tile's note,
+  // Package 14 (plan 4.2): stage 1's new ids, each exactly once: in the markup (the banner's button, the fallen tile's note,
   // the masthead's count, now apart from zombie mode's line), and made once by src/app.js at run time, never in the markup
-  // (with §2.5's folded bar and pause button, RS-5's cover and EP-1's line and Ready link).
+  // (with plan 2.5's folded bar and pause button, RS-5's cover and EP-1's line and Ready link).
   await t.test('Package 14: stage 1\'s new ids each exactly once, in the markup or made once by src/app.js', async () => {
     const markup = markupOnly(html), app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
     for (const id of ['demo-choose', 'tn-fallen', 'standfirst-n']) assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
     for (const id of ['su-paused', 'su-cols', 'su-where', 'su-more', 'su-when', 'su-hint', 'su-chooser', 'su-ch-h', 'su-sdesc', 'su-custom', 'su-back', 'su-resp',
       'su-r-h', 'su-reset', 'su-source', 'su-levers', 'su-use', 'su-fixed', 'su-why', 'su-adjust', 'su-about', 'su-about-body', 'su-foot', 'run-label', 'rl-long',
-      'rl-short', 'rl-all', 'ready-cue', 'rc-lv', 'rc-set', 'resp-ready', 'resp-bar', 'rb-lv', 'rb-adj', 'cp-pause', 'su-cover', 'su-ex', 'rc-ex', 'rc-exh']) {
+      'rl-short', 'rl-all', 'ready-cue', 'rc-lv', 'rc-set', 'resp-ready', 'resp-bar', 'rb-lv', 'rb-adj', 'cp-pause', 'su-cover', 'su-ex', 'rc-ex', 'rc-exh', 'su-dsc', 'su-exh']) {
       assert.equal(app.split(`id: '${id}'`).length - 1, 1, `#${id} made once`);
       assert.ok(!markup.includes(`id="${id}"`), `#${id} not in the markup`);
     }

@@ -2414,7 +2414,7 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
   input[type="range"]::-moz-range-thumb { background: Highlight; }
 }
 
-/* ---------- 22d. Package 14 (plan §2.1, §5.4): New outbreak, Ready, the run label ----------
+/* ---------- 22d. Package 14 (plan 2.1, plan 5.4): New outbreak, Ready, the run label ----------
    The drawer: its head 52 px on touch (no top padding), 12 px between parts; from 700 px two columns (where and when and the
    chooser; World response at the start and Fog of war), 760 px wide from 1,100 px; touch sizes under pointer: coarse. */
 #setup [hidden], #run-label[hidden], #ready-cue[hidden] { display: none !important; }
@@ -2422,16 +2422,22 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 .drawer { gap: 12px; padding-top: env(safe-area-inset-top, 0px); }
 .drawer > .panel-head { top: calc(0px - env(safe-area-inset-top, 0px)); margin-bottom: 0; padding-block: 4px 3px; }
 #su-paused { flex: none; font-size: 12.5px; color: var(--ink-2); }
-#su-cols, .su-col, #su-where, #su-when, #su-resp, #su-chooser { display: flex; flex-direction: column; min-width: 0; }
+#su-cols, .su-col, #su-where, #su-when, #su-resp, #su-chooser, #su-levers { display: flex; flex-direction: column; min-width: 0; }
 #su-cols, .su-col { gap: 12px; }
-#su-where, #su-when { gap: 4px; }
+#su-where, #su-when, #su-levers { gap: 4px; }
 #su-hint, #su-source, #su-use, #su-fixed, #su-foot, #su-why, #su-ex, #rc-exh { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
 #pg-orders { margin-top: 4px; }
 .su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
 .su-two > .row > select { flex-basis: 0; }
 #su-more, .rl-short, #resp-bar, #cp-pause, #su-cover { display: none; }
-#su-more::after { content: "▸"; }
+#su-more::after, #su-dsc::after { content: "▸" / ""; }
+#su-dsc[aria-expanded="true"]::after { content: "▾" / ""; }
+/* (a phone: the checked card's description is a disclosure in the chooser's heading row, its 44 px reaching into the gap above) */
+#su-dsc { display: inline-flex; align-items: flex-end; gap: 4px; min-height: var(--tap); margin-top: -12px; }
+#su-chooser > .su-rhead { align-items: flex-end; margin-bottom: 6px; }
 #su-hint, #su-source, #su-use, #su-fixed, .su-fognote, .su-means, #su-ex, #su-chooser > .pg-stamp-line, .su-rhead > .su-h { margin: 0; }
+/* (RA-G1R3-1, WCAG 2.5.8: the link's target is 24 px tall at every pointer; 44 px on touch, below) */
+#su-use button { display: inline-flex; align-items: center; min-height: 24px; }
 .su-h { margin: 0 0 6px; line-height: 16px; }
 #su-chooser .mode-options, #su-chooser #pg-preset-options { gap: 4px; }
 #su-chooser .mode-opt { padding: 4px 10px; }
@@ -2450,13 +2456,12 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 #su-chooser #pg-preset-options .preset-name { padding-right: 12px; }
 #su-chooser > .pg-caveat { margin-top: 4px; }
 .su-rhead { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-#su-levers { display: flex; flex-direction: column; gap: 4px; }
 /* One row per lever at every width: name, slider, level (Stay-at-home's tick labels under its slider) */
 #su-resp .slider-row { grid-template-columns: 7.4em minmax(0, 1fr) 6.8em; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-height: var(--tap); padding: 0; border: 0; }
 #su-resp .slider-row > label { grid-area: 1 / 1 / 3 / 2; line-height: 1.2; }
 #su-resp .slider-row > input[type="range"] { grid-area: 1 / 2 / 2 / 3; height: var(--tap); margin: 0; }
 #su-resp .slider-row > output { grid-area: 1 / 3 / 3 / 4; }
-#su-resp .slider-row.is-changed > output::before { content: "●"; margin-right: 4px; font-size: 9px; vertical-align: 2px; color: var(--zombie-text); }
+#su-resp .slider-row.is-changed > output::before { content: "●" / ""; margin-right: 4px; font-size: 9px; vertical-align: 2px; color: var(--zombie-text); }
 #pg-orders .slider-row > input[type="range"] { height: 26px; }
 .su-ticks { grid-area: 2 / 2 / 3 / 3; display: flex; justify-content: space-between; gap: 2px; font-size: 10px; line-height: 12px; color: var(--ink-2); white-space: nowrap; }
 .su-fold > summary { display: flex; align-items: center; min-height: var(--tap); font-size: 12px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
@@ -2464,10 +2469,11 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 #su-adjust[open] > :not(summary) + *, #su-about-body > * + * { margin-top: 12px; }
 #su-about-body { padding-bottom: 6px; }
 .su-means { padding-left: 18px; }
-#su-foot { position: sticky; bottom: 50px; z-index: 2; margin: 0 0 -8px; background: var(--surface); box-shadow: 0 -10px 16px -6px var(--surface); }
+/* (46 px, Start's height: no strip between the note and Start through which a control beneath could be hit) */
+#su-foot { position: sticky; bottom: 46px; z-index: 2; margin: 0 0 -8px; background: var(--surface); box-shadow: 0 -10px 16px -6px var(--surface); }
 #btn-start { margin-top: 0; }
 @media (max-width: 699px) {
-  #su-where > .row > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #su-where > .row { row-gap: 2px; }
   #su-where > .row > select { flex: 1 1 0; }
   #su-more { display: inline-flex; flex: none; max-width: 60%; }
   #su-where:not(.is-open) :is(#pz-random, #su-when) { display: none; }
@@ -2480,25 +2486,40 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
   .drawer { width: min(760px, 100%); }
   .drawer-cover { width: calc(min(760px, 100%) - 3px); }
 }
-/* The run label (§2.1 A): which of the five is on screen, beside the demo notice (hidden in an exercise by the page); a phone's
+/* The run label (plan 2.1 A): which of the five is on screen, beside the demo notice (hidden in an exercise by the page); a phone's
    shorter value, as the demo banner's (.rl-long and .rl-short) */
-#run-label { width: min(100% - var(--gutter) * 2, var(--page) - var(--gutter) * 2); margin: 6px auto 0; font-size: 13px; font-weight: 600; line-height: 1.35; }
+/* (RA-G1R3-2: above the tiles that follow, so All five's 44 px on touch, reaching into them, takes every tap and shows its ring;
+   RA-G1R3-3: the banner's inset ring is its square dismiss button's, so Choose a simulation's sits outside) */
+#run-label { position: relative; z-index: 1; width: min(100% - var(--gutter) * 2, var(--page) - var(--gutter) * 2); margin: 6px auto 0; font-size: 13px; font-weight: 600; line-height: 1.35; }
 #rl-all { margin-left: 6px; }
+#demo-choose:focus-visible { outline-offset: 2px; }
 @media (max-width: 699px) { .rl-long { display: none; } .rl-short { display: inline; } }
-/* Ready (§2.1 C): the cue under the transport */
+/* Ready (plan 2.1 C): the cue under the transport */
 #ready-cue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
 /* ZM-11: the fallen tile's denominator, the countries on the map (zombie mode) */
 body:not(.is-pathogen) #tile-fallen { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 1px; align-content: start; }
 body:not(.is-pathogen) #tile-fallen > :not(#tv-fallen, #tn-fallen) { grid-column: 1 / -1; }
 #tn-fallen { align-self: end; padding-bottom: 3px; font-size: 11px; color: var(--ink-2); }
 body.is-pathogen #tn-fallen { display: none; }
-/* §2.5 and §2.6.8: World response as one line beside an open country from 700 px (ZM-4); the phone sheet's pause button
+/* plan 2.5 and plan 2.6.8: World response as one line beside an open country from 700 px (ZM-4); the phone sheet's pause button
    (RS-3); the cover outside New outbreak (RS-5); EP-1's line and Ready's exercise link */
 #response.is-folded > :not(#resp-bar) { display: none; }
 #response.is-folded > #resp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; font-size: 13px; font-weight: 600; }
 @media (max-width: 1099px) { #response.is-folded, #response.is-folded ~ #dispatches { grid-column: 1 / -1; } }
 @media (max-width: 699px) { #cp-pause { display: inline-flex; justify-content: center; width: var(--tap); padding: 0; flex: none; } }
 #setup:not([hidden]) + #su-cover { display: block; position: fixed; inset: 0; z-index: 49; }
+/* (R-A: on touch, 44 px for the links and buttons stage 1 added (All five's reaching above and below its line), the folds'
+   summaries and every slider in the drawer, and Stay-at-home's slider fills its row under its tick labels, which let a tap
+   through) */
+@media (pointer: coarse) {
+  #su-ex button, #su-use button, #rc-set, #rc-ex, #rb-adj, #rl-all { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+  #rc-set, #rb-adj, #rl-all { min-width: 44px; }
+  #rl-all { margin-block: -13px; }
+  #setup input[type="range"] { height: var(--tap); }
+  #setup summary { min-height: var(--tap); align-content: center; }
+  #pg-orders .slider-row > input[type="range"] { grid-row: 1 / 3; height: var(--tap); }
+  .su-ticks { pointer-events: none; }
+}
 
 /* ---------- 23. Exercise mode (package 10, SPEC §5.10) ----------
    Appended last, so no earlier rule moves. Every selector is scoped to #ex-*, #setup-ex, .ex-* or body.is-exercise

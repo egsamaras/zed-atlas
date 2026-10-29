@@ -1717,7 +1717,8 @@ record texts unchanged (P10-2 also checks every new ZExercise key: used by the p
 
 **The English identity allow-list** (`test/fixtures/en-identity.json`) is updated by a script that prints counts only,
 stores any text node naming a held-out preset as a sha256 only (package 12's rule), and proves that the `#g-real` and
-K4 entries are unchanged.
+K4 entries are unchanged and that the package's entries newly allow no K4 or `#g-real` change or addition (their one
+removal-only K4 entry: §5.4, "G1's held-out descriptions").
 
 **Engine identity:** `cmp src/sim.js tools/baseline-v9/sim.js` and both sha256 values at every gate and at acceptance;
 `npm test`'s identity and P6-0 tests unchanged. **Scenario codes:** P14-2 and U14-6, plus the existing code tests in
@@ -2039,6 +2040,63 @@ bound is D19 (a)'s 1,620,000 bytes, and the offline bound (2,200,000) and the 3 
 
 **The run label's disease value** drops §2.1 A's "not a forecast": terms.test P11-T forbids "forecast" in every pathogen
 string except the stamp, and §2.1 A requires no banned word. The value says "illustrative scenario".
+
+**G1's first stop and its fix (27 October 2026).** Gate G1 stopped under §5.2 and §6.2: spec-check's guards found names
+outside their lists. Builder D's new lines cited plan sections as "§N.N", which spec-check reads as SPEC citations (seven
+name no SPEC heading; others name an unrelated SPEC section), and a new terms.test test began with the bare id "P14". The
+stop was put to the user, who said to resume; the orchestrator took the recommended fix. D rewrites every plan citation
+in its new lines as "plan N.N", keeps "SPEC §N.N" only where SPEC is meant, and renames the test, with no change in
+behaviour; then G1 is re-run in full. **Brief rule added:** in new lines a plan section is cited as "plan N.N", never
+with "§", and a test name begins with a registered id (P14-n, U14-n) or with no id.
+
+**Work folder (27 October 2026).** The system cleared the session's scratchpad between 25 and 27 October, taking the
+printer's working copy and the scratch folders of G0's and stage 1's agents. The printer was restored from
+`zed-atlas-work-backup/p14-g0/printer/` (all three hashes match) and both its tests pass. From here the printer and every
+agent's folder are in `~/Documents/zed-atlas-p14-work/`. R-H audits the lost folders through the agents' transcripts.
+
+**G1's later runs (27 October 2026).** After the citation fix G1 ran three times, with two fix rounds between, and the user
+paused the run during round 2's reviews. Four things carry into the next run:
+- **The English identity allow-list** is agent I's (§4.2, §5.1), but the gate's brief told I to change no file, so U12-1
+  failed on stage 1's texts and moves. From now on I updates `test/fixtures/en-identity.json` as §4.2 says, as its own
+  step before each gate that needs it.
+- **U12-4's axe matrix** failed in all three runs on the stage 1 page (a protocol time-out over 180 s, then a closed
+  browser; one run hung for about 40 minutes), while f140d83's page passed the same matrix 9/9. D finds and fixes the
+  cause before the gate runs again; raising a time-out or skipping a cell would loosen a check (§6.2).
+- **Stage 1's size** is 27,746 bytes, 2,746 over its 20–25 KB budget and 2,254 under §5.3's alert; D could not trim 2 KB
+  more without cutting features. The orchestrator recommended accepting the overrun and the user said to resume: G1
+  passes on size while stage 1's growth stays under 30,000 bytes. The overrun comes out of the later stages' room
+  (52,194 bytes left for an estimated 40–50 KB); §5.3's running-total alerts are unchanged.
+- **Rule 9's pattern.** The gate's brief spelled out rule 9's grep pattern, and gate runs copied it into two scripts and
+  one report; R-H found it, and the orchestrator deleted the files unread. From now on the pattern is built in memory
+  from the printer's own list and never written into a file, a typed command line or a report.
+
+**G1's held-out descriptions (28 October 2026).** D could not reproduce U12-4's crash: the matrix passed in every run,
+and in the state that had failed the page was idle, with the same profile as f140d83's page. Nothing in the page was
+changed. I's allow-list step added 37 entries, and U12-1 was left with 136 differences in each run, all of one kind: the
+stored K4 entries of the third and fourth disease cards' descriptions no longer show in the 34 setup-panel states. Rule
+10 (§1.5) shows a preset description only on the checked card, and the identity runs never check those two cards, so
+§4.2's proof that the K4 entries are unchanged could not hold. I stopped (§6.2). The orchestrator recommended one narrow
+entry and the user said to resume:
+- **One removal-only K4 entry.** It allows removal only, of those two cards' description element, only in the 34
+  setup-panel states, and names nothing. The stored `#g-real` and K4 entries stay byte-identical. A K4 text that changes
+  or newly appears still fails, and the guide's K4 entries are still compared. R-H reviews the entry at the next gate run.
+- **§4.2's proof** now reads: the stored `#g-real` and K4 entries are unchanged, and the package's entries newly allow
+  no K4 or `#g-real` change or addition; their only K4 allowance is this removal. Four pre-package entries (E5, E10,
+  E13 and E15) allow such changes generically; they are unchanged (R-H, 28 October).
+- **The machine.** Before every smoke run the agent counts leftover headless Chrome processes (expected 0), logs Chrome's
+  version, and runs one smoke at a time; stopping a run stops its Chrome too. A U12-4 failure after that is a real
+  failure.
+- **U14-20's seed.** About 1 in 100 random seeds end the demo run before day 40, which U14-20's bar check at 1440x900 did
+  not allow for. D makes stage 1's p14 steps that run a random seed forward use a fixed live seed. This is stage 1's own
+  new check, and what it asserts is unchanged.
+
+**P5-1 under load (28 October 2026).** At G1's third run P5-1 (`test/identity.test.mjs`) failed in the first whole
+`npm test`, then passed alone and in a second whole run. The engine is identical to the record, and the first run's
+load was about 97 on 10 cores, so its child most likely passed the test's 300 s time-out. P5-1 is a pre-package check:
+nothing in it changes, and raising its time-out would loosen it. From now on a P5-1 failure in a whole `npm test` is
+re-run once alone and once in a second whole `npm test`, one at a time on a quiet machine. If both pass and the engine
+identity holds, the failure is recorded and is not a gate failure; if either fails, it is a real failure (§6.2). The
+orchestrator said it would decide this before the last fix round, and the user said to resume.
 
 ---
 

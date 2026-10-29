@@ -125,7 +125,7 @@ const ZOMBIE = {
   'tbl.people.fog': 'Humans left % (reported)',
   'tbl.active.fog': 'Reported zombies',
   'board.title': 'Leaderboard',
-  // Package 14 (plan §2.1): the run label (long and phone), the World response's note in Ready, the month's hint, the guide
+  // Package 14 (plan 2.1): the run label (long and phone), the World response's note in Ready, the month's hint, the guide
   'run.label': '{sim}',
   'run.labelShort': '{sim}',
   'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',

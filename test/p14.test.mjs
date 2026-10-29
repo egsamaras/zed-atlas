@@ -1,4 +1,4 @@
-// Package 14 (plan §4.2): unit tests of what the page's start relies on. Stage 1: P14-1 and P14-2. Only the zombie
+// Package 14 (plan 4.2): unit tests of what the page's start relies on. Stage 1: P14-1 and P14-2. Only the zombie
 // strains Shambler and Sprinter and the disease presets 0 and 1 of PRESET_ORDER (COVID-19-like and 2009 H1N1-like) run;
 // every P code is made here from one of those two, and each decoded one is checked to map back to index 0 or 1.
 // The page's own region and code helpers are evaluated from src/app.js (sliced by their opening lines), as terms.test
@@ -43,10 +43,14 @@ if (process.env.P14_CHILD === 'P14-1') {
   // P14-1's work, in the child: for each lever, one step up from its default and down to its lowest step (Travel policy
   // Open, Stay-at-home Never), a run rebuilt at day 0 as the page's rebuild0 does (the run's params0 with the new level,
   // its seed, patient zero, region and seed count) against a fresh start from the rebuilt run's params0 and one from the
-  // code that the page encodes for it, over 200 days: each day's totals and statuses, then the final state.
+  // code that the page encodes for it, over 200 days: each day's totals and statuses, then the final state. (G1-RI-22) With
+  // day-0 orders re-applied in their order after the seeding, as startRun does for Replay, New seed and the rebuild, the
+  // rebuild also equals a Replay (a fresh start from its params0 with the same orders), and the orders change most runs.
   if (process.execArgv.includes(FLAG)) console.log(`p14: running under ${FLAG} (process.execArgv ${JSON.stringify(process.execArgv)})`);
   const t0 = Date.now(), bad = [];
-  let cases = 0, days = 0, moved = 0;
+  let cases = 0, days = 0, moved = 0, ordMoved = 0;
+  const ORDERS0 = [{ key: BRA, kind: 'air', v: 'closed' }, { key: '356', kind: 'border', v: 'closed' }];
+  const withOrders = (params, seed, region) => { const s = build(params, seed, region); ORDERS0.forEach((o) => s.setOverride(o.key, { [o.kind]: o.v })); return s; };
   const build = (params, seed, region) => { const s = ZSim.createSim(world, params, seed >>> 0, { history: true }); s.seedOutbreak(BRA, 5, { region }); return s; };
   const today = (s) => [s.day, ...Object.keys(s.history).map((k) => s.history[k][s.day]), ...s.state.status, ...s.state.flags].join();
   const hash = (s) => {
@@ -70,22 +74,26 @@ if (process.env.P14_CHILD === 'P14-1') {
         if (!dec || (mode === 'pathogen' && !inSample(dec.params))) { bad.push(`${tag}: the code does not decode to preset 0 or 1`); continue; }
         if (re.params[key] !== steps[to] || old.params[key] !== steps[from]) bad.push(`${tag}: the level did not change`);
         const coded = build(dec.params, dec.seed, dec.region);
+        const reO = withOrders({ ...old.params, [key]: steps[to] }, old.seed, region), rpO = withOrders({ ...reO.params }, reO.seed, region);
         cases++;
         for (let d = 0; d <= 200; d++) {
-          if (d) for (const s of [old, re, fresh, coded]) if (!s.outcome) s.step();
+          if (d) for (const s of [old, re, fresh, coded, reO, rpO]) if (!s.outcome) s.step();
           const a = today(re);
           if (a !== today(fresh) || a !== today(coded)) { bad.push(`${tag}: day ${re.day} differs`); break; }
+          if (today(reO) !== today(rpO)) { bad.push(`${tag}: with day-0 orders, day ${reO.day} differs`); break; }
           days++;
         }
         const h = hash(re);
         if (h !== hash(fresh) || h !== hash(coded)) bad.push(`${tag}: the final state differs`);
+        if (hash(reO) !== hash(rpO)) bad.push(`${tag}: with day-0 orders, the final state differs`);
         if (h !== hash(old)) moved++;
+        if (hash(reO) !== h) ordMoved++;
       }
     }
   }
-  console.log(JSON.stringify({ cases, days, moved, bad, ms: Date.now() - t0 }));
+  console.log(JSON.stringify({ cases, days, moved, ordMoved, bad, ms: Date.now() - t0 }));
 } else {
-  test('P14-1. day 0: for each World response lever, both ways, a day-0 rebuild with the new starting level equals a fresh start from the new params0 and from the code it encodes, over 200 days (daily totals, statuses, final state); under A24\'s flag', async () => {
+  test('P14-1. day 0: for each World response lever, both ways, a day-0 rebuild with the new starting level equals a fresh start from the new params0 and from the code it encodes, over 200 days (daily totals, statuses, final state), and with day-0 orders re-applied a rebuild equals a Replay; under A24\'s flag', async () => {
     const { code, stdout, stderr } = await new Promise((done) => execFile(process.execPath, [FLAG, fileURLToPath(import.meta.url)],
       { cwd: ROOT, env: Object.fromEntries(Object.entries({ ...process.env, P14_CHILD: 'P14-1' }).filter(([k]) => k !== 'NODE_TEST_CONTEXT')), maxBuffer: 1 << 24, timeout: 120000 },
       (err, out, errOut) => done({ code: err ? (err.code ?? err.signal) : 0, stdout: out, stderr: errOut })));
@@ -93,10 +101,11 @@ if (process.env.P14_CHILD === 'P14-1') {
     assert.match(lines[0], /^p14: running under --no-maglev-escape-analysis \(process\.execArgv \[[^\]]*"--no-maglev-escape-analysis"/,
       `the child does not report running under ${FLAG} (exit ${code}):\n${stdout}${stderr}`);
     const res = JSON.parse(lines[lines.length - 1]);
-    console.log(`# P14-1: ${res.cases} cases, ${res.days} compared days, ${res.moved} differing from the run before the change, ${res.ms} ms`);
+    console.log(`# P14-1: ${res.cases} cases, ${res.days} compared days, ${res.moved} differing from the run before the change, ${res.ordMoved} changed by the day-0 orders, ${res.ms} ms`);
     assert.deepEqual(res.bad, []);
     assert.equal(res.cases, 2 * (LEVERS.zombie.length + LEVERS.pathogen.length));
     assert.ok(res.moved > res.cases / 2, 'the new levels change most runs');
+    assert.ok(res.ordMoved > res.cases / 2, 'the day-0 orders change most runs');
     assert.equal(code, 0, stderr);
   });
 

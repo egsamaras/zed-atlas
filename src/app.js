@@ -4150,11 +4150,13 @@
     $('cp-start').addEventListener('click', () => {
       if (selIdx < 0 || !world.inhabited[selIdx] || ex.lock) return;
       const key = keyOf(selIdx);
+      // (package 14, ZM-3: in your own run it opens New outbreak there, the run paused; nothing is replaced until Start. A
+      // cancel puts the form's place back (plan 2.5, G1-RI-24), and a phone's sheet returns with the trigger it had, RA-G1R1-1)
+      if (!demoMode) { const ph = isPhone(); suSheet = [setup.pz, setup.region, ph && key, sheetReturn.get($('country'))]; setup.pz = key; setup.region = defRegion(selIdx); if (ph) closePanel(false); openSetup(ph ? $('btn-setup') : $('cp-start')); return; }
       setup.pz = key;
       setup.region = defRegion(selIdx);
-      // (package 14, ZM-3: in your own run it opens New outbreak there, the run paused; nothing is replaced until Start)
-      if (!demoMode) { const ph = isPhone(); if (ph) closePanel(false); openSetup(ph ? $('btn-setup') : $('cp-start')); return; }
       keepFocus(() => {
+        flushSettle(true);   // (G1-RI-R3-6: a pending keyboard step on a panel lever is dropped, as Start drops it)
         if (isPhone()) closePanel(false);
         // During the demo, "here" means the outbreak the visitor just watched: the demo's strain.
         // The new run then becomes the setup form's starting point (adoptRunSetup).
@@ -4229,6 +4231,9 @@
     sheetReturn.delete(el);
     if (restore === false || !(hadFocus || isPhone())) return;
     focusEl(focusable(t) ? t : $('btn-play'));
+    // (package 14, RA-G1R1-1: a return target outside the view is brought into it)
+    const f = document.activeElement, b = f.getBoundingClientRect();
+    if (b.bottom < 0 || b.top > innerHeight) f.scrollIntoView({ block: 'nearest' });
   }
   // Phone sheets cover the rail: Tab and Shift+Tab wrap inside the open sheet instead of walking
   // to controls hidden under it. The sheets stay non-modal (the map above is still tappable).
@@ -4266,12 +4271,13 @@
     if (tableOn) renderTable();
     if (wasHidden) sheetOpened(panel, opts.trigger);
     // (package 14: the map's tooltip goes once the panel opens, ZM-4; RS-3: a phone's sheet leaves the map's top in view, and a
-    // tablet scrolls only as far as from the World response bar to the country's orders, focus on its name)
+    // tablet scrolls only as far as from the World response bar to the country's orders, focus on its name; in an exercise,
+    // whose World response is hidden, from the panel's own top, G1-RI-13)
     if (tip.el && !tip.el.hidden) { tip.gone = tip.idx; setHidden(tip.el, true); }
     const H = innerHeight, m = $('map-wrap').getBoundingClientRect();
     if (isPhone()) { if (wasHidden && m.bottom > 0 && m.top < H && (m.top < 0 || m.top > H - panel.offsetHeight - 120)) scrollBy(0, m.top - 4); }
     else if (!isDesktop() && !opts.fromCard) {
-      const a = $('response').getBoundingClientRect().top, b = panel.querySelector('.actions').getBoundingClientRect().bottom;
+      const rs = $('response'), a = (rs.getClientRects().length ? rs : panel).getBoundingClientRect().top, b = panel.querySelector('.actions').getBoundingClientRect().bottom;
       const dy = a < 0 ? a - 8 : Math.max(0, Math.min(b - H + 8, a - 8));
       if (dy) scrollBy({ top: dy, behavior: reduced() ? 'auto' : 'smooth' });
       if (focusLost()) focusEl($('cp-name'));
@@ -5166,6 +5172,8 @@
     if (!sim || sim.outcome || ex.lock) return;
     const old = sim.params[meta.key];
     if (old === v) return;
+    // (the demo replayed to day 0 under reduced motion: a change there ends the demo and is a starting level)
+    if (demoMode && !sim.day) leaveDemo();
     if (ready()) { rebuild0(meta, v); return; }
     if (run) run.setDay = sim.day;
     intervene(changePhrase(meta, v), () => sim.setParams({ [meta.key]: v }), keptPhrase(meta, old));
@@ -5291,7 +5299,7 @@
   // Package 11: mode is the form's (zombie or pathogen, never stored), dis the disease settings, presp the pathogen run's
   // response levers (orders included) and ordersSet whether the orders lever was chosen by hand since the last preset.
   // Package 14: src, where each mode's start levers came from (D6); lastStrain and lastPg, Custom's "Back to"; desc, a
-  // phone's descriptions shown; msg, the start levers' status line.
+  // phone's descriptions shown; msg, the start levers' status line, by mode ({ zombie or pathogen: text }, RA-G1R3-5).
   const setup = { pz: '076', region: 0, strain: {}, month: 3, seed: 1, resp: {}, mode: 'zombie', dis: {}, presp: {}, ordersSet: false,
     src: { zombie: 'def', pathogen: 'def' }, lastStrain: 'shambler', lastPg: 'covid', desc: false, msg: '' };
   let setupReturn = null;
@@ -5429,6 +5437,8 @@
     PRESP_META.forEach((m) => { setup.presp[m.key] = PGE.DEFAULT_PARAMS[m.key]; });
     setup.presp.orders = PGE.ordersFor(setup.dis).level;
     grp.addEventListener('change', (e) => { if (e.target.name === 'outbreak') { setup.mode = e.target.value === 'pathogen' ? 'pathogen' : 'zombie'; syncSetupMode(); updateCode(); } });
+    // (package 14, RA-G1R1-6: disease mode chosen by its family radio says which disease it holds, as a preset choice does)
+    grp.addEventListener('change', (e) => { const P = e.target.value === 'pathogen' && PGE.PRESETS[PGE.presetOf(setup.dis)]; if (P) announce(`Disease outbreak: ${P.label}`); });
     setHidden(grp, false);
     const box = hel('div', { id: 'pg-setup', hidden: true });
     $('strain-advanced').after(box);
@@ -5448,9 +5458,8 @@
         if (!r.checked) return;
         Object.assign(setup.dis, P.params);
         // (package 14: a preset chosen in zombie mode chooses disease mode; Stay-at-home is re-selected only while it was
-        // not set by hand, carried over or loaded, and the status line says so)
-        setup.lastPg = id;
-        if (!setup.ordersSet) { setup.presp.orders = PGE.ordersFor(setup.dis).level; setup.msg = `Stay-at-home set to ${PGM.orders.labels[setup.presp.orders]} for ${P.label}`; }
+        // not set by hand, carried over or loaded, and the status line says so, in disease mode only, RA-G1R3-5)
+        if (!setup.ordersSet) { setup.presp.orders = PGE.ordersFor(setup.dis).level; setup.msg = { pathogen: `Stay-at-home set to ${PGM.orders.labels[setup.presp.orders]} for ${P.label}` }; }
         if (setup.mode !== 'pathogen') { setup.mode = 'pathogen'; syncSetupMode(); } else syncPgSetup();
         updateCode();
         announce(`Disease outbreak: ${P.label}`);
@@ -5495,11 +5504,14 @@
   function syncPgSetup() {
     if (!PGE || !$('pg-setup')) return;
     const d = setup.dis, id = PGE.presetOf(d), P = PGE.PRESETS[id] || null, c = PGE.check(d);
+    // (package 14, G1-RI-R3-1: Custom's "Back to" names the last preset the form had, however it came there: a click, a code, a run)
+    if (P) setup.lastPg = id;
     document.querySelectorAll('#pg-preset-options input[name="pg-preset"]').forEach((r) => { r.checked = setup.mode === 'pathogen' && r.value === (P ? id : 'custom'); });
     DIS_META.forEach((m) => setSlider(m.key, d[m.key], 's'));
     setSlider('orders', setup.presp.orders, 's');
-    setText($('pg-caveat'), P && P.caveat ? P.caveat : '');
-    setHidden($('pg-caveat'), !(P && P.caveat));
+    const cv = setup.mode === 'pathogen' && P && P.caveat || '';
+    setText($('pg-caveat'), cv);
+    setHidden($('pg-caveat'), !cv);
     setText($('pg-totals'), pgTotals(d));
     setText($('pg-sources'), P ? T('setup.sources', { list: P.sources.join('; ') }) : '');
     setHidden($('pg-sources'), !P);
@@ -5539,7 +5551,6 @@
   function applyPreset(id) {
     const p = ZSim.PRESETS[id];
     if (!p) return;
-    setup.lastStrain = id;
     STRAIN_META.forEach((m) => { setup.strain[m.key] = p.params[m.key]; setSlider(m.key, p.params[m.key]); });
     syncPresetRadio();
     renderStrainCard();
@@ -5548,6 +5559,7 @@
   function syncPresetRadio() {
     const id = ZSim.strainOf(setup.strain);
     const want = ZSim.PRESETS[id] ? id : 'custom';
+    if (ZSim.PRESETS[id]) setup.lastStrain = id;   // (as syncPgSetup's lastPg, G1-RI-R3-1)
     document.querySelectorAll('#preset-options input[name="preset"]').forEach((r) => { r.checked = r.value === want; });
   }
   function renderStrainCard() {
@@ -5724,21 +5736,27 @@
     suPlace();
     syncSetupForm();
     el.hidden = false;
+    el.scrollTop = 0;
     $('btn-setup').setAttribute('aria-expanded', 'true');
     setupReturn = trigger || (document.activeElement !== document.body ? document.activeElement : null);
-    setTimeout(() => focusEl((first && first()) || $('pz-select')), 0);
+    setTimeout(() => { const t = (first && first()) || $('pz-select'); focusEl(t); (t.closest('.preset, .mode-opt') || t).scrollIntoView({ block: 'nearest' }); }, 0);
   }
   function closeSetup(restore) {
     const el = $('setup');
     if (el.hidden) return;
     el.hidden = true;
     $('btn-setup').setAttribute('aria-expanded', 'false');
-    if (restore && setupReturn && document.contains(setupReturn)) focusEl(setupReturn);
-    setupReturn = null;
+    // (G1-RI-R3-2: restore 0, focus gone from the drawer by keyboard, is a cancel too: the form's place and a phone's sheet
+    // come back, and focus stays where it went)
+    const z = restore !== false && suSheet, a = document.activeElement;
+    if (z) [setup.pz, setup.region] = z;
+    if (z && z[2]) { selectCountry(z[2], { trigger: z[3] }); setTimeout(() => focusEl(restore ? $('cp-start') : a), 0); }
+    else if (restore && setupReturn && document.contains(setupReturn)) focusEl(setupReturn);
+    setupReturn = suSheet = null;
   }
 
   /* ================
-   * 18a. Package 14 (plan §2.1): the chooser of five, World response at the start, Ready, the run label
+   * 18a. Package 14 (plan 2.1): the chooser of five, World response at the start, Ready, the run label
    * ================ */
   // The form's mode (setup.mode) decides the start levers' metas, levels and defaults (Stay-at-home's: the disease's
   // pre-selection); the run's mode (MODE) decides Ready's words and the run label.
@@ -5755,7 +5773,7 @@
   const lvList = (metas, p, def) => metas.filter((m) => stepIndex(m, p[m.key]) !== stepIndex(m, def(m.key))).map((m) => `${pgLabel(m)} ${fmtParam(m, p[m.key])}`).join(', ');
   const lvSay = () => { const l = lvList(respMeta(), run.params0, rDef); return l ? ` World response at the start: ${l}.` : ''; };
   const pgList = () => PGE.PRESET_ORDER.map((id) => PGE.PRESETS[id].label).join(', ');
-  const suChecked = () => (fPg() ? document.querySelector('#pg-preset-options input:checked') : null) || document.querySelector(`#outbreak-group input[value="${setup.mode}"]`);
+  const suChecked = () => (fPg() ? document.querySelector('#pg-preset-options input:checked:not([value="custom"])') : null) || document.querySelector(`#outbreak-group input[value="${setup.mode}"]`);
   function rdyFocus() {
     focusEl($('btn-play'));
     $('btn-play').scrollIntoView({ block: 'nearest' });
@@ -5790,8 +5808,8 @@
     if (!c) return;
     setHidden(c, !on);
     setHidden($('resp-ready'), !on);
-    if (on !== c._on) { c._on = on; syncResponseState(); }
-    if (on) setText($('rc-lv'), `World response at the start: ${lvLine(run.params0)}`);
+    if (on !== c._on) { c._on = on; syncResponseState(); respFold(); }
+    if (on) { setText($('rc-lv'), `World response at the start: ${lvLine(run.params0)}`); $('rc-set').ariaHasPopup = isDesktop() ? null : 'dialog'; }
   }
   const lvLine = (p) => respMeta().map((m) => fmtParam(m, p[m.key])).join(' · ');
   // The form takes this run's outbreak and starting levels (Set, and Ready's exercise link).
@@ -5806,11 +5824,11 @@
   }
   // ZM-4 (D10): from 700 px, with a country open, World response is one line, "World response: ×1 · … [Adjust]"; Adjust
   // (or Set) opens it in place until the panel closes.
-  let respAdj = false;
+  let respAdj = false, suSheet = null;
   function respFold() {
     const f = !!sim && !isPhone() && !$('country').hidden && !respAdj;
     $('response').classList.toggle('is-folded', f);
-    if (f) setText($('rb-lv'), `World response: ${lvLine(sim.params)}`);
+    if (f) setText($('rb-lv'), `${ready() ? 'Ready · day 0 · ' : ''}World response: ${lvLine(sim.params)}`);
   }
   function respOpen() {
     const s = $('response-sliders');
@@ -5825,7 +5843,7 @@
     b.classList.toggle('primary', demoMode);
     b.ariaHasPopup = demoMode ? null : 'dialog';
   }
-  // The run label (§2.1 A): which of the five is on screen, outside the demo notice; hidden while the banner shows.
+  // The run label (plan 2.1 A): which of the five is on screen, outside the demo notice; hidden while the banner shows.
   function syncRunLabel() {
     const el = $('run-label');
     if (!el || !run) return;
@@ -5854,9 +5872,12 @@
     const when = hel('div', { id: 'su-when' }, null, w);
     hel('div', { class: 'su-two' }, null, when).append($('setup-region-row'), $('month-select').parentNode);
     hel('p', { id: 'su-hint', class: 'help' }, null, when);
+    $('month-select').setAttribute('aria-describedby', 'su-hint');
     $('su-more').addEventListener('click', () => setAttr($('su-more'), 'aria-expanded', w.classList.toggle('is-open')));
     const ch = hel('div', { id: 'su-chooser', role: 'group', 'aria-labelledby': 'su-ch-h' }, null, L);
-    hel('h3', { id: 'su-ch-h', class: 'su-h' }, 'Simulation: choose 1 of 5', ch);
+    const chh = hel('div', { class: 'su-rhead' }, null, ch);
+    hel('h3', { id: 'su-ch-h', class: 'su-h' }, 'Simulation: choose 1 of 5', chh);
+    hel('button', { id: 'su-dsc', type: 'button', class: 'link', hidden: true }, 'Description', chh).addEventListener('click', () => { setup.desc = !setup.desc; suDesc(); });
     ch.append($('outbreak-group'), $('preset-group'));
     $('outbreak-group').querySelector('input[value="zombie"]').setAttribute('aria-label', 'Zombie outbreak (fictional), simulation 1 of 5');
     hel('p', { id: 'su-sdesc', class: 'preset-blurb' }, null, ch);
@@ -5905,11 +5926,12 @@
     }));
     onMQ(MQ.phone, () => { suPlace(); suDesc(); respFold(); });
     // the run label, outside the demo notice; the banner's button; Ready's cue under the transport and the panel's kicker
-    const rl = hel('div', { id: 'run-label', hidden: true });
+    const rl = hel('div', { id: 'run-label', role: 'region', 'aria-label': 'Simulation', hidden: true });
     $('demo-note').after(rl);
     hel('span', { id: 'rl-long', class: 'rl-long' }, null, rl);
     hel('span', { id: 'rl-short', class: 'rl-short' }, null, rl);
-    hel('button', { id: 'rl-all', type: 'button', class: 'link' }, 'All five', rl).addEventListener('click', () => openSetup($('rl-all'), suChecked));
+    hel('button', { id: 'rl-all', type: 'button', class: 'link', 'aria-haspopup': 'dialog' }, 'All five', rl).addEventListener('click', () => openSetup($('rl-all'), suChecked));
+    $('demo-choose').ariaHasPopup = 'dialog';
     $('demo-choose').addEventListener('click', () => openSetup($('demo-choose'), suChecked));
     const rc = hel('p', { id: 'ready-cue', hidden: true });
     $('transport-slot').after(rc);
@@ -5940,7 +5962,7 @@
     if (fPg()) setup.ordersSet = src !== 'def';
     fMetas().forEach((m) => { fLv()[m.key] = get(m.key); });
     setup.src[setup.mode] = src;
-    setup.msg = msg;
+    setup.msg = { [setup.mode]: msg };
     updateCode();
     focusEl($('rp-surveillance'));
   }
@@ -5961,10 +5983,24 @@
   }
   // Descriptions: the checked strain's under the chips, the checked disease's on its own card; a phone shows them on a tap.
   function suDesc() {
-    const show = !isPhone() || setup.desc, s = ZSim.PRESETS[ZSim.strainOf(setup.strain)];
-    $('setup').querySelectorAll('.preset').forEach((c) => setHidden(c.querySelector('.preset-blurb'), !(show && c.querySelector('input').checked && c.closest('#pg-preset-options'))));
-    setText($('su-sdesc'), s ? s.blurb : '');
-    setHidden($('su-sdesc'), fPg() || !show || !s);
+    const ph = isPhone(), show = !ph || setup.desc, s = ZSim.PRESETS[ZSim.strainOf(setup.strain)], sd = $('su-sdesc'), bt = $('su-dsc');
+    let d = null;
+    $('setup').querySelectorAll('.preset').forEach((c) => {
+      const i = c.querySelector('input'), b = c.querySelector('.preset-blurb'), on = i.checked && !!c.closest('#pg-preset-options');
+      setHidden(b, !(show && on));
+      i.removeAttribute('aria-describedby');
+      if (b.id) b.removeAttribute('id');
+      if (on && i.value !== 'custom') { b.id = 'su-pdesc'; d = b; }
+    });
+    setText(sd, s ? s.blurb : '');
+    setHidden(sd, fPg() || !show || !s);
+    if (!fPg() && s) d = sd;
+    setHidden(bt, !ph || !d);
+    if (!d) return;
+    setAttr(bt, 'aria-controls', d.id);
+    setAttr(bt, 'aria-expanded', show);
+    const i = d === sd ? document.querySelector('#preset-options input:checked') : d.parentNode.querySelector('input');
+    if (show && i) i.setAttribute('aria-describedby', d.id);
   }
   // The checked disease's caveat: under the grid from 700 px, first in the disease's fold on a phone.
   function suPlace() {
@@ -5987,20 +6023,25 @@
       if (ch) setAttr(inp, 'aria-valuetext', `${fmtParam(m, lv[m.key], true)}, changed from the default ${fmtParam(m, d, true)}`);
     });
     setDisabled($('su-reset'), !dif);
-    setText($('su-source'), setup.msg || SRC[setup.src[setup.mode]]);
+    setText($('su-source'), setup.msg[setup.mode] || SRC[setup.src[setup.mode]]);
     // the run on screen changed its levels after day 0: offer them
     const rm = own && isPgParams(sim.params) === P ? respMeta() : [];
     const use = rm.some((m) => sim.params[m.key] !== run.params0[m.key]) && rm.some((m) => sim.params[m.key] !== lv[m.key]);
     setHidden($('su-use'), !use);
     if (use) setText($('su-use').firstChild, run.fromDemo ? `Use the levels you set on day ${run.setDay} (${lvList(rm, sim.params, (k) => run.params0[k])})` : `Use your run's levels on day ${run.setDay} instead`);
-    setHidden($('su-paused'), !(own && !sim.outcome));
+    const pa = own && !sim.outcome;
+    setHidden($('su-paused'), !pa);
+    if (pa) $('setup').setAttribute('aria-describedby', 'su-paused'); else $('setup').removeAttribute('aria-describedby');
     const n0 = own && sim.day === 0 ? orders0Net().length : 0;
     setText($('su-foot'), `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${n0} day-0 order${n0 > 1 ? 's' : ''}).` : `Replaces your run (day ${sim.day}).`}`);
     const cus = P ? !PGE.PRESETS[PGE.presetOf(setup.dis)] : !ZSim.PRESETS[ZSim.strainOf(setup.strain)];
     setHidden($('su-custom'), !cus);
     if (cus) setText($('su-back'), `Back to ${(P ? PGE.PRESETS[setup.lastPg] : ZSim.PRESETS[setup.lastStrain]).label}`);
     const i = world.indexOf(setup.pz);
-    setText($('su-more'), (isSplit(i) ? rName(rFirstOf(i) + setup.region) + ' · ' : '') + MONTHS[setup.month - 1]);
+    const mt = (isSplit(i) ? rName(rFirstOf(i) + setup.region) + ' · ' : '') + MONTHS[setup.month - 1];
+    setText($('su-more'), mt);
+    // (G1-RI-R3-7, RA-G1R3-4: its name starts with the value it shows, then says what it opens)
+    setAttr($('su-more'), 'aria-label', `${mt}: more where and when settings`);
     suDesc();
   }
 
@@ -6903,7 +6944,7 @@
     if (!run.demo && !cfg.adopt) {
       const code = encodeCode(run.pz, run.seed, run.params0, run.region);
       if (code) { try { history.replaceState(null, '', '#' + code); } catch (e) { /* sandboxed */ } }
-      if (cfg.quiet) updateCode(); else { setup.seed = run.seed; adoptRunSetup(); }
+      setup.seed = run.seed; adoptRunSetup();
     }
     const willPlay = !!(cfg.autoplay && !reduced());
     // The live region forgets the old run and says what just started.
@@ -6971,7 +7012,6 @@
     if (!ok) return;
     // (package 14, ZM-9: the form starts from the demo's own outbreak, its country and strain)
     STRAIN_META.forEach((m) => { setup.strain[m.key] = params[m.key]; });
-    setup.lastStrain = D.preset;
     setup.pz = D.patientZero; setup.region = defRegion(world.indexOf(D.patientZero));
     syncSetupForm();
     // First frame: the last 3 days of infected flights, already in the air.
@@ -6992,7 +7032,7 @@
     const dec = decodeCode(h);
     if (!dec) return false;
     loadIntoSetup(dec);
-    return startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPgParams(dec.params) ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, autoplay: false });
+    return startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPgParams(dec.params) ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, src: 'code', autoplay: false });
   }
 
   /* ================
@@ -7091,7 +7131,7 @@
       docLeft = false;
       if (!byKey || !t || !t.closest || !keyFocus(t) || t.closest('#guide, #ex-sheet, #ex-halt')) return;
       if (!$('help').hidden && !t.closest('#help')) closeHelp(false);
-      if (!$('setup').hidden && !t.closest('#setup, #help')) closeSetup(false);
+      if (!$('setup').hidden && !t.closest('#setup, #help')) closeSetup(0);
     });
   }
 
@@ -7477,7 +7517,7 @@
       const cur = run && !run.demo ? encodeCode(run.pz, run.seed, run.params0, run.region) : '';
       if (encodeCode(dec.pz, dec.seed, dec.params, dec.region) === cur) return;
       loadIntoSetup(dec);
-      startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPgParams(dec.params) ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, autoplay: false });
+      startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPgParams(dec.params) ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, src: 'code', autoplay: false });
     });
   }
 
@@ -8448,8 +8488,9 @@
       // Package 11: the mode on screen and the setup form's (pathogen mode is offered when `pathogen` is true).
       get mode() { return MODE; },
       get setupMode() { return setup.mode; },
-      // Package 14: the run's start (its levels and day-0 orders), Ready, and the form's start levers with their source.
-      get run() { return run ? { pz: run.pz, region: run.region, seed: run.seed, demo: run.demo, params0: Object.assign({}, run.params0), orders0: (run.orders0 || []).map((o) => Object.assign({}, o)) } : null; },
+      // Package 14: the run's start (its levels and day-0 orders; ev, the event cursor; pg0, pgNote's day 0 kept for this sim),
+      // Ready, and the form's start levers with their source.
+      get run() { return run ? { pz: run.pz, region: run.region, seed: run.seed, demo: run.demo, params0: Object.assign({}, run.params0), orders0: (run.orders0 || []).map((o) => Object.assign({}, o)), ev: evCursor, pg0: !!(pgRec.get(sim) && pgRec.get(sim).has[0]) } : null; },
       get ready() { return ready(); },
       get setupLevels() { return { levels: Object.assign({}, fLv()), src: setup.src[setup.mode], ordersSet: setup.ordersSet }; },
       get pathogen() { return !!PGE; },
@@ -8684,11 +8725,12 @@
     // open); in Ready, a link that plans an exercise with this outbreak (its day-0 orders are not carried)
     const ep = hel('p', { id: 'su-ex', class: 'help' });
     $('setup-fog-row').after(ep);
-    hel('button', { type: 'button', class: 'link' }, xt('entry.five'), ep).addEventListener('click', () => { box.scrollIntoView({ block: 'nearest' }); focusEl($('ex-plan')); });
-    ep.append(' ' + xt('entry.fiveHelp'));
+    hel('button', { type: 'button', class: 'link', 'aria-describedby': 'su-exh' }, xt('entry.five'), ep).addEventListener('click', () => { box.scrollIntoView({ block: 'nearest' }); focusEl($('ex-plan')); });
+    hel('span', { id: 'su-exh' }, ' ' + xt('entry.fiveHelp'), ep);
     const rx = hel('button', { id: 'rc-ex', type: 'button', class: 'link', 'aria-describedby': 'rc-exh' }, xt('entry.fromReady'), $('ready-cue'));
     hel('span', { id: 'rc-exh', class: 'muted' }, xt('entry.fromReadyHelp'), $('ready-cue'));
-    rx.addEventListener('click', () => { if (!ready()) return; fromRun(); ex.pl = null; exOpenSheet('plan', rx); });
+    // (G1-RI-R3-6: a pending keyboard step on a panel lever is applied first, as before anything that reads the start)
+    rx.addEventListener('click', () => { flushSettle(); if (!ready()) return; fromRun(); ex.pl = null; exOpenSheet('plan', rx); });
     ex.orig = { setup: $('btn-setup').textContent, stamp: $('fog-stamp').textContent, air: $('cp-air').textContent, border: $('cp-border').textContent, route: $('cp-route-title').textContent };
     // a static node's class and attributes
     const attrs = (el, cls, o) => { el.className = cls; for (const k in o) el.setAttribute(k, o[k]); return el; };

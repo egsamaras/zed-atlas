@@ -2,8 +2,8 @@
 // (src/terms.js, Builder P). It loads with no DOM; its tables are frozen; both modes have the same keys and the same
 // named placeholders; the zombie values are package 10's literals (a frozen fixture, and each still among the page's own
 // sources, where zombie mode renders them from); no pathogen string says a banned word, and none but the stamp the
-// words the framing scan bans. Package 14 (plan §2.1, §4.3): the masthead's line in zombie mode names the five simulations
-// (the markup's own line, so the disease line with its count is pathogen-only), and five keys are new (P14 below).
+// words the framing scan bans. Package 14 (plan 2.1, plan 4.3): the masthead's line in zombie mode names the five simulations
+// (the markup's own line, so the disease line with its count is pathogen-only), and five keys are new (the 'Package 14' test below).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -125,7 +125,7 @@ const ZOMBIE_FIXTURE = Object.freeze({
   "tbl.people.fog": "Humans left % (reported)",
   "tbl.active.fog": "Reported zombies",
   "board.title": "Leaderboard",
-  // package 14 (plan §2.1): the run label (long and a phone's), the World response's note in Ready, the month's hint, the guide
+  // package 14 (plan 2.1): the run label (long and a phone's), the World response's note in Ready, the month's hint, the guide
   "run.label": "{sim}",
   "run.labelShort": "{sim}",
   "resp.note0": "Day 0: changes here are starting settings. Replay and the scenario code keep them.",
@@ -1158,11 +1158,11 @@ test('P11-T (final review): the end card of a stopped run, whole orders helps, t
   assert.ok(app.includes('`<p>Disease mode runs an illustrative infectious disease through the tool\'s model world:'));
 });
 
-// Package 14 (plan §2.1, §2.6.5, §4.2): the new keys in both modes with the same placeholders (the tests above), and their
+// Package 14 (plan 2.1, plan 2.6.5, plan 4.2): the new keys in both modes with the same placeholders (the tests above), and their
 // disease values: the run label keeps "illustrative" in both lengths (the stamp alone says "forecast"), the month's hint
 // says diseases have no seasons (DM-10), the guide's line names the five with the four labels in a {list}; zombie mode's
 // masthead line has no count, so the disease line with {n} is in the pathogen-only table and still reads as before.
-test('P14: the run label, the Ready note, the month hint and the guide line in both modes; the masthead\'s count is pathogen-only', async () => {
+test('Package 14: the run label, the Ready note, the month hint and the guide line in both modes; the masthead\'s count is pathogen-only', async () => {
   const Z = await load();
   for (const k of ['run.label', 'run.labelShort', 'resp.note0', 'setup.monthHint', 'guide.five']) {
     assert.equal(typeof Z.STRINGS.zombie[k], 'string', k);
@@ -1178,6 +1178,6 @@ test('P14: the run label, the Ready note, the month hint and the guide line in b
   assert.ok(!('mast.standfirst' in Z.STRINGS.zombie) && !('mast.standfirst' in Z.STRINGS.pathogen));
   assert.equal(Z.t('pathogen', 'mast.standfirst', { n: 202 }), 'An illustrative disease scenario, simulated across 202 countries.');
   const html = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8');
-  // (§5.4's second value: the first needed the demo's breakpoint raised by more than 40 px in the fragment)
+  // (plan 5.4's second value: the first needed the demo's breakpoint raised by more than 40 px in the fragment)
   assert.ok(html.includes('<span class="standfirst">Five simulations, one of them a fictional zombie virus.</span>'));
 });

@@ -337,10 +337,10 @@ color: var(--ink-2);
 overflow-wrap: break-word;
 }
 @media (max-width: 999px) { .standfirst { display: none; } }
-@media (max-width: 1079px) { body.is-demo:not(.is-pathogen) .standfirst { display: none; } }
+@media (max-width: 1099px) { body.is-demo:not(.is-pathogen) .standfirst { display: none; } }
 @media (max-width: 1049px) { body:not(.is-pathogen) .standfirst { display: none; } }
-@media (max-width: 1239px) { body:not(.is-pathogen) .brand:has(> #fog-stamp:not([hidden])) > .standfirst { display: none; } }
-@media (max-width: 1299px) { body.is-exercise:not(.is-pathogen) .standfirst { display: none; } }
+@media (max-width: 1251px) { body:not(.is-pathogen) .brand:has(> #fog-stamp:not([hidden])) > .standfirst { display: none; } }
+@media (max-width: 1315px) { body.is-exercise:not(.is-pathogen) .standfirst { display: none; } }
 .mast-tools {
 grid-area: tools;
 display: flex; align-items: center; justify-content: flex-end; gap: 6px;
@@ -1701,13 +1701,13 @@ grid-template-areas:
 "lead lead"
 "stats why"
 "asof why"
+"actions why"
+"note why"
 "origin why"
 "route why"
 "chart why"
 "tl why"
-"regions regions"
-"actions actions"
-"note note";
+"regions regions";
 }
 #country > #panel-regions { grid-area: regions; }
 #country > .panel-head { grid-area: head; }
@@ -1927,7 +1927,7 @@ color: var(--ink-2); border-left: 3px solid var(--ink-2);
 #guide-body > .pg-stamp-line, .ex-sheet-body > .pg-stamp-line { margin-bottom: 10px; }
 #outbreak-group { min-width: 0; padding: 0; border: 0; }
 #outbreak-group > legend { padding: 0; margin-bottom: 7px; }
-#outbreak-group > legend, #pg-preset-group > legend {
+#outbreak-group > legend, #pg-preset-group > legend, .su-h {
 font-size: 11px; font-weight: 800; font-stretch: 87.5%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2);
 }
 .mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -2019,6 +2019,94 @@ input[type="range"]::-webkit-slider-runnable-track { background: Canvas; border-
 input[type="range"]::-webkit-slider-thumb { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1.5px Canvas; }
 input[type="range"]::-moz-range-track { background: Canvas; border-color: CanvasText; }
 input[type="range"]::-moz-range-thumb { background: Highlight; }
+}
+#setup [hidden], #run-label[hidden], #ready-cue[hidden] { display: none !important; }
+@media (pointer: coarse) { #setup { --tap: 44px; } }
+.drawer { gap: 12px; padding-top: env(safe-area-inset-top, 0px); }
+.drawer > .panel-head { top: calc(0px - env(safe-area-inset-top, 0px)); margin-bottom: 0; padding-block: 4px 3px; }
+#su-paused { flex: none; font-size: 12.5px; color: var(--ink-2); }
+#su-cols, .su-col, #su-where, #su-when, #su-resp, #su-chooser, #su-levers { display: flex; flex-direction: column; min-width: 0; }
+#su-cols, .su-col { gap: 12px; }
+#su-where, #su-when, #su-levers { gap: 4px; }
+#su-hint, #su-source, #su-use, #su-fixed, #su-foot, #su-why, #su-ex, #rc-exh { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+#pg-orders { margin-top: 4px; }
+.su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+.su-two > .row > select { flex-basis: 0; }
+#su-more, .rl-short, #resp-bar, #cp-pause, #su-cover { display: none; }
+#su-more::after, #su-dsc::after { content: "▸" / ""; }
+#su-dsc[aria-expanded="true"]::after { content: "▾" / ""; }
+#su-dsc { display: inline-flex; align-items: flex-end; gap: 4px; min-height: var(--tap); margin-top: -12px; }
+#su-chooser > .su-rhead { align-items: flex-end; margin-bottom: 6px; }
+#su-hint, #su-source, #su-use, #su-fixed, .su-fognote, .su-means, #su-ex, #su-chooser > .pg-stamp-line, .su-rhead > .su-h { margin: 0; }
+#su-use button { display: inline-flex; align-items: center; min-height: 24px; }
+.su-h { margin: 0 0 6px; line-height: 16px; }
+#su-chooser .mode-options, #su-chooser #pg-preset-options { gap: 4px; }
+#su-chooser .mode-opt { padding: 4px 10px; }
+#outbreak-group .mode-opt:first-child > span::before { content: "1"; margin-right: 6px; font-weight: 800; color: var(--ink-2); }
+.su-n { margin-right: 6px; font-size: 13px; font-weight: 800; color: var(--ink-2); }
+#outbreak-group .mode-opt:first-child > span::after { content: "fictional"; margin-left: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+#su-chooser #preset-options { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+#su-chooser #preset-options .preset { padding: 6px 4px; align-items: center; justify-content: center; }
+#su-chooser .preset > input { top: 0; left: 0; }
+#su-chooser #preset-options .preset-name { padding-right: 0; font-size: 12px; letter-spacing: 0.04em; }
+#su-chooser #preset-options .preset:has(> input:checked)::after { top: 4px; right: 4px; width: 6px; height: 6px; }
+#su-sdesc { margin: 4px 0; }
+#su-custom { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; min-height: 44px; padding-left: 10px; border: 1px dashed var(--line-2); font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+#su-chooser #pg-preset-options .preset { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0; align-content: center; padding: 4px 8px; }
+#su-chooser #pg-preset-options .preset > :not(.su-n) { grid-column: 2; }
+#su-chooser #pg-preset-options .preset-name { padding-right: 12px; }
+#su-chooser > .pg-caveat { margin-top: 4px; }
+.su-rhead { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+#su-resp .slider-row { grid-template-columns: 7.4em minmax(0, 1fr) 6.8em; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-height: var(--tap); padding: 0; border: 0; }
+#su-resp .slider-row > label { grid-area: 1 / 1 / 3 / 2; line-height: 1.2; }
+#su-resp .slider-row > input[type="range"] { grid-area: 1 / 2 / 2 / 3; height: var(--tap); margin: 0; }
+#su-resp .slider-row > output { grid-area: 1 / 3 / 3 / 4; }
+#su-resp .slider-row.is-changed > output::before { content: "●" / ""; margin-right: 4px; font-size: 9px; vertical-align: 2px; color: var(--zombie-text); }
+#pg-orders .slider-row > input[type="range"] { height: 26px; }
+.su-ticks { grid-area: 2 / 2 / 3 / 3; display: flex; justify-content: space-between; gap: 2px; font-size: 10px; line-height: 12px; color: var(--ink-2); white-space: nowrap; }
+.su-fold > summary { display: flex; align-items: center; min-height: var(--tap); font-size: 12px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+#su-adjust, #su-about { border-top: 1px solid var(--line-2); }
+#su-adjust[open] > :not(summary) + *, #su-about-body > * + * { margin-top: 12px; }
+#su-about-body { padding-bottom: 6px; }
+.su-means { padding-left: 18px; }
+#su-foot { position: sticky; bottom: 46px; z-index: 2; margin: 0 0 -8px; background: var(--surface); box-shadow: 0 -10px 16px -6px var(--surface); }
+#btn-start { margin-top: 0; }
+@media (max-width: 699px) {
+#su-where > .row { row-gap: 2px; }
+#su-where > .row > select { flex: 1 1 0; }
+#su-more { display: inline-flex; flex: none; max-width: 60%; }
+#su-where:not(.is-open) :is(#pz-random, #su-when) { display: none; }
+}
+@media (min-width: 700px) {
+.drawer, .drawer-cover { width: 100%; }
+#su-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+}
+@media (min-width: 1100px) {
+.drawer { width: min(760px, 100%); }
+.drawer-cover { width: calc(min(760px, 100%) - 3px); }
+}
+#run-label { position: relative; z-index: 1; width: min(100% - var(--gutter) * 2, var(--page) - var(--gutter) * 2); margin: 6px auto 0; font-size: 13px; font-weight: 600; line-height: 1.35; }
+#rl-all { margin-left: 6px; }
+#demo-choose:focus-visible { outline-offset: 2px; }
+@media (max-width: 699px) { .rl-long { display: none; } .rl-short { display: inline; } }
+#ready-cue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
+body:not(.is-pathogen) #tile-fallen { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 1px; align-content: start; }
+body:not(.is-pathogen) #tile-fallen > :not(#tv-fallen, #tn-fallen) { grid-column: 1 / -1; }
+#tn-fallen { align-self: end; padding-bottom: 3px; font-size: 11px; color: var(--ink-2); }
+body.is-pathogen #tn-fallen { display: none; }
+#response.is-folded > :not(#resp-bar) { display: none; }
+#response.is-folded > #resp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; font-size: 13px; font-weight: 600; }
+@media (max-width: 1099px) { #response.is-folded, #response.is-folded ~ #dispatches { grid-column: 1 / -1; } }
+@media (max-width: 699px) { #cp-pause { display: inline-flex; justify-content: center; width: var(--tap); padding: 0; flex: none; } }
+#setup:not([hidden]) + #su-cover { display: block; position: fixed; inset: 0; z-index: 49; }
+@media (pointer: coarse) {
+#su-ex button, #su-use button, #rc-set, #rc-ex, #rb-adj, #rl-all { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+#rc-set, #rb-adj, #rl-all { min-width: 44px; }
+#rl-all { margin-block: -13px; }
+#setup input[type="range"] { height: var(--tap); }
+#setup summary { min-height: var(--tap); align-content: center; }
+#pg-orders .slider-row > input[type="range"] { grid-row: 1 / 3; height: var(--tap); }
+.su-ticks { pointer-events: none; }
 }
 #setup-ex { margin-block-start: 18px; padding-block-start: 12px; border-block-start: 1px solid var(--line-2); }
 .ex-entry-h, .ex-desk-head h2, #ex-fac-title, .ex-sec > h3, #ex-fac h3, .ex-card h3 {
@@ -2185,7 +2273,7 @@ body.ex-sheet-open { overflow: visible; }
 }</style>
 <a class="skip-link" href="#main">Skip to simulation</a>
 <header id="masthead">
-  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span id="fog-stamp" class="fog-stamp" hidden>Official figures</span><span class="standfirst">A fictional zombie virus, simulated across <span id="standfirst-n">202</span> countries.</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
+  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><span id="fog-stamp" class="fog-stamp" hidden>Official figures</span><span class="standfirst">Five simulations, one of them a fictional zombie virus.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
     <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)"><span class="guide-long">How it works</span><span class="guide-short">Guide</span></button>
@@ -2195,12 +2283,12 @@ body.ex-sheet-open { overflow: visible; }
   </nav>
 </header>
 <div id="ex-resume" hidden></div>
-<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p>Demo of a fictional outbreak. <span id="demo-verb">Click</span> any country to start your own.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
+<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p><span class="rl-long">Demo of the fictional zombie outbreak, 1 of 5 simulations.</span><span class="rl-short">Fictional zombie demo, 1 of 5.</span> <span id="demo-verb">Click</span> <span class="rl-long">any country to start your own</span><span class="rl-short">a country to start</span>, or <button id="demo-choose" type="button" class="link">Choose a simulation</button>.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
 <section id="tiles" aria-label="World status">
   <div class="tile" id="tile-day"><span class="tile-label">Day</span><span class="tile-value" id="tv-day"></span><span class="tile-sub" id="ts-day"></span></div>
   <div class="tile" id="tile-humans"><span class="tile-label">Humans left</span><span class="tile-value" id="tv-humans"></span><span class="tile-sub" id="ts-humans"></span></div>
   <div class="tile" id="tile-zombies"><span class="tile-label">Zombies</span><span class="tile-value" id="tv-zombies"></span><span class="tile-sub" id="ts-zombies"></span></div>
-  <div class="tile" id="tile-fallen"><span class="tile-label">Countries fallen</span><span class="tile-value" id="tv-fallen"></span><svg id="fallen-strip" aria-hidden="true"></svg><span class="tile-sub" id="ts-fallen"></span></div>
+  <div class="tile" id="tile-fallen"><span class="tile-label">Countries fallen</span><span class="tile-value" id="tv-fallen"></span><span id="tn-fallen" class="tile-note">on the map</span><svg id="fallen-strip" aria-hidden="true"></svg><span class="tile-sub" id="ts-fallen"></span></div>
 </section>
 <main id="main">
   <section id="map-col" aria-label="World map and playback">
@@ -2248,6 +2336,10 @@ body.ex-sheet-open { overflow: visible; }
       <section id="ec-reveal" class="ec-reveal" aria-labelledby="ec-reveal-title" hidden><h3 id="ec-reveal-title" class="ec-chain-title">What the reports missed</h3><ul id="ec-reveal-list"></ul><button id="ec-reveal-map" type="button" aria-pressed="false" hidden>Show the true map</button></section>
       <div class="actions"><button id="ec-replay">Replay</button><button id="ec-new" class="primary">New seed</button><button id="ec-odds">Run 10 futures</button><button id="ec-close" aria-label="Close">×</button></div>
     </section>
+    <section id="response" class="panel" aria-labelledby="resp-title">
+      <h2 id="resp-title">World response</h2><p id="resp-note" class="muted">Changes apply immediately. The old future stays as a dashed ghost line on the timeline.</p>
+      <div id="response-sliders"></div><p id="resp-result" class="resp-result" hidden></p>
+    </section>
     <section id="country" class="panel" hidden aria-labelledby="cp-name">
       <header class="panel-head"><h2 id="cp-name"></h2><span id="cp-status" class="chip"></span><button id="cp-close" aria-label="Close country panel">×</button></header>
       <div id="cp-lead" class="cp-lead" hidden><button id="cp-strain" type="button" class="link">Change strain</button></div>
@@ -2257,6 +2349,8 @@ body.ex-sheet-open { overflow: visible; }
         <div id="cp-hidden-row" hidden><dt>In hiding</dt><dd id="cp-hidden"></dd></div>
       </dl>
       <p id="cp-asof" class="cp-asof" hidden></p>
+      <div class="actions"><button id="cp-air" aria-pressed="false">Ground flights</button><button id="cp-border" aria-pressed="false">Seal borders</button><button id="cp-start" class="primary">Start outbreak here</button></div>
+      <p id="cp-note" class="cp-note" hidden></p>
       <p id="cp-origin"></p>
       <div id="cp-route-box" class="cp-route" hidden><h3 id="cp-route-title" class="ec-chain-title">Route from patient zero</h3><ol id="cp-route" aria-labelledby="cp-route-title"></ol></div>
       <svg id="cp-chart" aria-hidden="true"></svg><div id="cp-chart-table" class="sr-only"></div>
@@ -2268,12 +2362,6 @@ body.ex-sheet-open { overflow: visible; }
         <details id="cp-regions-news" class="rg-news"><summary>Regional dispatches</summary><ol class="rg-news-list"></ol></details>
       </section>
       <div id="cp-why"><h3 id="cp-why-title">Why it held or fell</h3><p id="cp-why-text"></p><div id="cp-bars"></div><div id="cp-behaviour" hidden></div></div>
-      <div class="actions"><button id="cp-air" aria-pressed="false">Ground flights</button><button id="cp-border" aria-pressed="false">Seal borders</button><button id="cp-start" class="primary">Start outbreak here</button></div>
-      <p id="cp-note" class="cp-note" hidden></p>
-    </section>
-    <section id="response" class="panel" aria-labelledby="resp-title">
-      <h2 id="resp-title">World response</h2><p id="resp-note" class="muted">Changes apply immediately. The old future stays as a dashed ghost line on the timeline.</p>
-      <div id="response-sliders"></div><p id="resp-result" class="resp-result" hidden></p>
     </section>
     <section id="dispatches" class="panel" aria-labelledby="disp-title"><h2 id="disp-title">Dispatches</h2><ol id="feed"></ol></section>
   </aside>
@@ -8078,7 +8166,6 @@ return ZOfficial;});
 const VERSION = '1';
 const STAMP = 'Illustrative scenario: not a forecast';
 const ZOMBIE = {
-'mast.standfirst': 'A fictional zombie virus, simulated across {n} countries.',
 'headline.none': 'Patient zero confirmed',
 'tile.people': 'Humans left',
 'tile.people.fog': 'Humans left (reported)',
@@ -8184,10 +8271,14 @@ const ZOMBIE = {
 'tbl.active': 'Zombies',
 'tbl.people.fog': 'Humans left % (reported)',
 'tbl.active.fog': 'Reported zombies',
-'board.title': 'Leaderboard'
+'board.title': 'Leaderboard',
+'run.label': '{sim}',
+'run.labelShort': '{sim}',
+'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
+'setup.monthHint': 'Sets the season the outbreak starts in.',
+'guide.five': 'There are five simulations: this fictional zombie virus and four illustrative diseases ({list}). Choose one in New outbreak.'
 };
 const PATHOGEN_SHARED = {
-'mast.standfirst': 'An illustrative disease scenario, simulated across {n} countries.',
 'headline.none': 'No outbreak reported yet',
 'tile.people': 'Infected so far',
 'tile.people.fog': 'Cases (reported)',
@@ -8293,10 +8384,16 @@ const PATHOGEN_SHARED = {
 'tbl.active': 'Infected now',
 'tbl.people.fog': 'Cases % (reported)',
 'tbl.active.fog': 'Active cases (reported estimate)',
-'board.title': 'Countries compared'
+'board.title': 'Countries compared',
+'run.label': '{sim} · illustrative scenario',
+'run.labelShort': '{sim} · illustrative',
+'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
+'setup.monthHint': 'Sets the calendar only; diseases in this tool have no seasons.',
+'guide.five': 'Disease mode holds four of the tool\'s five simulations ({list}); the fifth is the fictional virus of the demo.'
 };
 const PATHOGEN_ONLY = {
 'stamp': STAMP,
+'mast.standfirst': 'An illustrative disease scenario, simulated across {n} countries.',
 'mode.help': 'The presets\' disease settings come from published estimates; changed settings make a custom disease. Every run is an illustrative scenario for training and exercises.',
 'setup.advanced': 'More disease settings',
 'setup.sources': 'Sources: {list}.',
@@ -8498,6 +8595,10 @@ const EN = {
 "use.disease": "Unlike the fictional virus above, the disease in disease mode is modelled on published estimates for a real disease; its values are illustrative, and a run is a scenario, not a forecast of that disease.",
 "entry.plan": "Plan an exercise",
 "entry.open": "Open a plan or record",
+"entry.five": "Any of the five can also run as a tabletop exercise",
+"entry.fiveHelp": "Plan timed news and decisions, pause each week for the group to decide, then reveal the truth and keep a record.",
+"entry.fromReady": "Plan an exercise with this outbreak",
+"entry.fromReadyHelp": "Day-0 country orders are not carried into an exercise.",
 "record.title": "Open a plan or record",
 "record.paste": "Paste a plan or record",
 "record.open": "Open",
@@ -14823,11 +14924,13 @@ $('cp-border').addEventListener('click', () => (ex.lock ? exPropose('border') : 
 $('cp-start').addEventListener('click', () => {
 if (selIdx < 0 || !world.inhabited[selIdx] || ex.lock) return;
 const key = keyOf(selIdx);
+if (!demoMode) { const ph = isPhone(); suSheet = [setup.pz, setup.region, ph && key, sheetReturn.get($('country'))]; setup.pz = key; setup.region = defRegion(selIdx); if (ph) closePanel(false); openSetup(ph ? $('btn-setup') : $('cp-start')); return; }
 setup.pz = key;
 setup.region = defRegion(selIdx);
 keepFocus(() => {
+flushSettle(true);
 if (isPhone()) closePanel(false);
-startRun({ pz: key, params: demoMode ? Object.assign(setupParams('zombie'), quickStrain()) : setupParams(), seed: setup.seed, autoplay: true });
+startRun({ pz: key, params: demoMode ? Object.assign(setupParams('zombie'), quickStrain()) : setupParams(), seed: setup.seed });
 });
 });
 $('country').addEventListener('keydown', trapSheetTab);
@@ -14883,6 +14986,8 @@ const t = sheetReturn.get(el);
 sheetReturn.delete(el);
 if (restore === false || !(hadFocus || isPhone())) return;
 focusEl(focusable(t) ? t : $('btn-play'));
+const f = document.activeElement, b = f.getBoundingClientRect();
+if (b.bottom < 0 || b.top > innerHeight) f.scrollIntoView({ block: 'nearest' });
 }
 function trapSheetTab(e) {
 if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || !isPhone()) return;
@@ -14915,8 +15020,14 @@ renderPanel(true);
 if (rg >= 0) revealRegionRow(rg);
 if (tableOn) renderTable();
 if (wasHidden) sheetOpened(panel, opts.trigger);
-if (!isPhone() && !isDesktop() && !opts.fromCard) {
-try { panel.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { }
+if (tip.el && !tip.el.hidden) { tip.gone = tip.idx; setHidden(tip.el, true); }
+const H = innerHeight, m = $('map-wrap').getBoundingClientRect();
+if (isPhone()) { if (wasHidden && m.bottom > 0 && m.top < H && (m.top < 0 || m.top > H - panel.offsetHeight - 120)) scrollBy(0, m.top - 4); }
+else if (!isDesktop() && !opts.fromCard) {
+const rs = $('response'), a = (rs.getClientRects().length ? rs : panel).getBoundingClientRect().top, b = panel.querySelector('.actions').getBoundingClientRect().bottom;
+const dy = a < 0 ? a - 8 : Math.max(0, Math.min(b - H + 8, a - 8));
+if (dy) scrollBy({ top: dy, behavior: reduced() ? 'auto' : 'smooth' });
+if (focusLost()) focusEl($('cp-name'));
 }
 }
 function closePanel(restore) {
@@ -14927,6 +15038,8 @@ const back = endDisplaced && restore !== false && !!(sim && sim.outcome) && endS
 endDisplaced = false;
 const trigger = sheetReturn.get(p);
 p.hidden = true;
+respAdj = false;
+respFold();
 setHTML($('cp-route'), '');
 setHidden($('cp-route-box'), true);
 selIdx = -1;
@@ -14988,6 +15101,8 @@ if (full || !$('cp-bars')._for || $('cp-bars')._for !== i) renderBullets(i);
 renderBehaviour(i, x);
 renderLevers(i);
 renderStart(i);
+cpKind();
+respFold();
 }
 const RG_PHONE_ROWS = 8;
 const cpr = { i: -1, sim: null, rows: [], walk: null, all: false, newsKey: '' };
@@ -15577,7 +15692,9 @@ const ov = (sim.overrides && sim.overrides.get(key)) || {};
 const next = ov[kind] === 'closed' ? 'auto' : 'closed';
 const what = kind === 'air' ? (pg() ? T('ghost.air') : 'flight ban') : 'sealed borders';
 const label = next === 'closed' ? `${nm} ${what}` : `lifting ${nm} ${what}`;
+const r0 = ready();
 intervene(label, () => sim.setOverride(key, { [kind]: next }));
+if (r0) { run.orders0.push({ key, kind, v: next }); syncResponseState(); }
 renderPanel(false);
 }
 function stepIndex(meta, value) {
@@ -15635,7 +15752,9 @@ if (meta.key === 'orders') return T('orders.help.' + k, { inv: k ? Math.round(1 
 if (meta.key === 'surveillance' && fogActive()) return `${meta.help} Higher surveillance also raises the reported figures.`;
 return meta.help;
 }
-function sliderRow(meta, value, onInput, onChange, px) {
+const settles = new Set();
+const flushSettle = (drop) => settles.forEach((f) => f(drop));
+function sliderRow(meta, value, onInput, onChange, px, bare) {
 px = px || '';
 const idx = stepIndex(meta, value);
 const row = hel('div', { class: 'slider-row', 'data-param': meta.key });
@@ -15643,9 +15762,9 @@ hel('label', { for: px + 'p-' + meta.key }, pgLabel(meta), row);
 const out = hel('output', { id: px + 'o-' + meta.key, for: px + 'p-' + meta.key }, fmtParam(meta, meta.steps[idx]), row);
 const inp = hel('input', {
 type: 'range', id: px + 'p-' + meta.key, min: 0, max: meta.steps.length - 1, step: 1, value: idx,
-'aria-valuetext': fmtParam(meta, meta.steps[idx], true), 'aria-describedby': meta.help ? px + 'h-' + meta.key : null,
+'aria-valuetext': fmtParam(meta, meta.steps[idx], true), 'aria-describedby': meta.help && !bare ? px + 'h-' + meta.key : null,
 }, null, row);
-if (meta.help) hel('p', { class: 'help', id: px + 'h-' + meta.key }, sliderHelp(meta, meta.steps[idx]), row);
+if (meta.help && !bare) hel('p', { class: 'help', id: px + 'h-' + meta.key }, sliderHelp(meta, meta.steps[idx]), row);
 inp.addEventListener('input', () => {
 const v = meta.steps[+inp.value];
 out.textContent = fmtParam(meta, v);
@@ -15655,19 +15774,19 @@ if (onInput) onInput(meta, v);
 });
 if (onChange) {
 let kbd = false, timer = 0;
+const go = (drop) => { clearTimeout(timer); settles.delete(go); if (!drop) onChange(meta, meta.steps[+inp.value]); };
 inp.addEventListener('keydown', () => { kbd = true; });
 inp.addEventListener('pointerdown', () => { kbd = false; });
 inp.addEventListener('change', () => {
 clearTimeout(timer);
-if (kbd) timer = setTimeout(() => onChange(meta, meta.steps[+inp.value]), 700);
-else onChange(meta, meta.steps[+inp.value]);
+if (kbd) { timer = setTimeout(go, 700); settles.add(go); } else go();
 });
 }
 return row;
 }
 function setSlider(key, value, px) {
 px = px || '';
-const inp = $(px + 'p-' + key), meta = px ? PGM[key] : metaOf(key);
+const inp = $(px + 'p-' + key), meta = px === 'r' ? fMeta(key) : px ? PGM[key] : metaOf(key);
 if (!inp || !meta) return;
 const idx = stepIndex(meta, value);
 if (+inp.value !== idx) inp.value = String(idx);
@@ -15688,14 +15807,15 @@ const RESP_NOTE = 'Changes apply immediately. The old future stays as a dashed g
 function syncResponseState() {
 const over = !!(sim && sim.outcome);
 respMeta().forEach((m) => setDisabled($('p-' + m.key), over));
-setText($('resp-note'), over ? 'This run has ended. Replay it or start a new outbreak to try other responses.' : pg() ? T('resp.note') : RESP_NOTE);
+setText($('resp-note'), over ? 'This run has ended. Replay it or start a new outbreak to try other responses.' : ready() ? note0() : pg() ? T('resp.note') : RESP_NOTE);
 }
 function onResponseChange(meta, v) {
 if (!sim || sim.outcome || ex.lock) return;
-(pg() ? setup.presp : setup.resp)[meta.key] = v;
-updateCode();
 const old = sim.params[meta.key];
 if (old === v) return;
+if (demoMode && !sim.day) leaveDemo();
+if (ready()) { rebuild0(meta, v); return; }
+if (run) run.setDay = sim.day;
 intervene(changePhrase(meta, v), () => sim.setParams({ [meta.key]: v }), keptPhrase(meta, old));
 }
 function changePhrase(meta, v) {
@@ -15787,7 +15907,8 @@ checkDomain(true);
 });
 }, 250);
 }
-const setup = { pz: '076', region: 0, strain: {}, month: 3, seed: 1, resp: {}, mode: 'zombie', dis: {}, presp: {}, ordersSet: false };
+const setup = { pz: '076', region: 0, strain: {}, month: 3, seed: 1, resp: {}, mode: 'zombie', dis: {}, presp: {}, ordersSet: false,
+src: { zombie: 'def', pathogen: 'def' }, lastStrain: 'shambler', lastPg: 'covid', desc: false, msg: '' };
 let setupReturn = null;
 function setupParams(mode) {
 if ((mode || setup.mode) === 'pathogen') return Object.assign({ model: 'pathogen' }, setup.dis, { startMonth: setup.month }, setup.presp);
@@ -15828,7 +15949,7 @@ hel('span', { class: 'preset-name' }, p.label, lab);
 hel('span', { class: 'preset-blurb' }, p.blurb, lab);
 r.addEventListener('change', () => { if (r.checked) applyPreset(id); });
 });
-const lab = hel('label', { class: 'preset' }, null, po);
+const lab = hel('label', { class: 'preset', hidden: true }, null, po);
 hel('input', { type: 'radio', name: 'preset', value: 'custom', disabled: true }, null, lab);
 hel('span', { class: 'preset-name' }, 'Custom', lab);
 hel('span', { class: 'preset-blurb' }, 'Your own mix of strain settings.', lab);
@@ -15876,12 +15997,15 @@ $('code-input').addEventListener('input', () => { $('code-input').removeAttribut
 $('code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('code-load').click(); } });
 $('btn-start').addEventListener('click', () => keepFocus(() => {
 if (setup.mode === 'pathogen' && !PGE.check(setup.dis).ok) return;
+flushSettle(true);
 closeSetup(false);
-startRun({ pz: setup.pz, region: setup.region, params: setupParams(), seed: setup.seed, autoplay: true });
+startRun({ pz: setup.pz, region: setup.region, params: setupParams(), seed: setup.seed });
+rdyFocus();
 }));
 $('setup-close').addEventListener('click', () => closeSetup(true));
 $('btn-setup').addEventListener('click', () => (ex.lock ? exFocusIn($('ex-fac-title')) : $('setup').hidden ? openSetup($('btn-setup')) : closeSetup(true)));
 initPgSetup();
+suInit();
 syncSetupForm();
 }
 const setupZ = {};
@@ -15894,6 +16018,7 @@ Object.assign(setup.dis, PGE.PRESETS.covid.params);
 PRESP_META.forEach((m) => { setup.presp[m.key] = PGE.DEFAULT_PARAMS[m.key]; });
 setup.presp.orders = PGE.ordersFor(setup.dis).level;
 grp.addEventListener('change', (e) => { if (e.target.name === 'outbreak') { setup.mode = e.target.value === 'pathogen' ? 'pathogen' : 'zombie'; syncSetupMode(); updateCode(); } });
+grp.addEventListener('change', (e) => { const P = e.target.value === 'pathogen' && PGE.PRESETS[PGE.presetOf(setup.dis)]; if (P) announce(`Disease outbreak: ${P.label}`); });
 setHidden(grp, false);
 const box = hel('div', { id: 'pg-setup', hidden: true });
 $('strain-advanced').after(box);
@@ -15903,21 +16028,22 @@ box.innerHTML = `<p class="pg-stamp-line">${esc(T('stamp'))}<\/p><p class="help"
 `<details id="pg-advanced"><summary>${esc(T('setup.advanced'))}<\/summary><div id="pg-sliders-adv"><\/div><\/details>` +
 '<p id="pg-derived" class="help"><\/p><p id="pg-check" class="pg-check" hidden><\/p><div id="pg-orders"><\/div><p id="pg-orders-note" class="help"><\/p>';
 const po = $('pg-preset-options');
-PGE.PRESET_ORDER.forEach((id) => {
+PGE.PRESET_ORDER.forEach((id, k) => {
 const P = PGE.PRESETS[id], lab = hel('label', { class: 'preset' }, null, po);
-const r = hel('input', { type: 'radio', name: 'pg-preset', value: id }, null, lab);
+const r = hel('input', { type: 'radio', name: 'pg-preset', value: id, 'aria-label': `${P.label}, simulation ${k + 2} of 5` }, null, lab);
+hel('span', { class: 'su-n', 'aria-hidden': 'true' }, String(k + 2), lab);
 hel('span', { class: 'preset-name' }, P.label, lab);
 hel('span', { class: 'preset-blurb' }, P.blurb, lab);
 r.addEventListener('change', () => {
 if (!r.checked) return;
 Object.assign(setup.dis, P.params);
-setup.ordersSet = false;
-setup.presp.orders = PGE.ordersFor(setup.dis).level;
-syncPgSetup();
+if (!setup.ordersSet) { setup.presp.orders = PGE.ordersFor(setup.dis).level; setup.msg = { pathogen: `Stay-at-home set to ${PGM.orders.labels[setup.presp.orders]} for ${P.label}` }; }
+if (setup.mode !== 'pathogen') { setup.mode = 'pathogen'; syncSetupMode(); } else syncPgSetup();
 updateCode();
+announce(`Disease outbreak: ${P.label}`);
 });
 });
-const lab = hel('label', { class: 'preset' }, null, po);
+const lab = hel('label', { class: 'preset', hidden: true }, null, po);
 hel('input', { type: 'radio', name: 'pg-preset', value: 'custom', disabled: true }, null, lab);
 hel('span', { class: 'preset-name' }, 'Custom', lab);
 hel('span', { class: 'preset-blurb' }, T('setup.custom'), lab);
@@ -15931,9 +16057,13 @@ DIS_META.forEach((m) => (m.advanced ? $('pg-sliders-adv') : $('pg-sliders')).app
 $('pg-orders').appendChild(sliderRow(PGM.orders, setup.presp.orders, (m, v) => {
 setup.presp.orders = v;
 setup.ordersSet = true;
+setup.src.pathogen = 'you'; setup.msg = '';
 pgOrdersNote(PGE.PRESETS[PGE.presetOf(setup.dis)] || null);
 updateCode();
-}, null, 's'));
+}, null, 's', true));
+const tk = hel('div', { class: 'su-ticks', 'aria-hidden': 'true' });
+PGM.orders.labels.forEach((x) => hel('span', null, x, tk));
+$('sp-orders').after(tk);
 }
 function syncSetupMode() {
 if (!PGE || !$('pg-setup')) return;
@@ -15943,17 +16073,20 @@ for (const id of ['preset-group', 'strain-card', 'strain-sliders', 'strain-advan
 setHidden($('pg-setup'), !on);
 setText(document.querySelector('label[for="pz-select"]'), on ? T('setup.pz') : setupZ.pz);
 setText($('setup-fog-help'), on ? T('setup.fogHelp') : setupZ.fog);
+suMode(on);
 syncPgSetup();
 if (selIdx >= 0 && sim) renderStart(selIdx);
 }
 function syncPgSetup() {
 if (!PGE || !$('pg-setup')) return;
 const d = setup.dis, id = PGE.presetOf(d), P = PGE.PRESETS[id] || null, c = PGE.check(d);
-document.querySelectorAll('#pg-preset-options input[name="pg-preset"]').forEach((r) => { r.checked = r.value === (P ? id : 'custom'); });
+if (P) setup.lastPg = id;
+document.querySelectorAll('#pg-preset-options input[name="pg-preset"]').forEach((r) => { r.checked = setup.mode === 'pathogen' && r.value === (P ? id : 'custom'); });
 DIS_META.forEach((m) => setSlider(m.key, d[m.key], 's'));
 setSlider('orders', setup.presp.orders, 's');
-setText($('pg-caveat'), P && P.caveat ? P.caveat : '');
-setHidden($('pg-caveat'), !(P && P.caveat));
+const cv = setup.mode === 'pathogen' && P && P.caveat || '';
+setText($('pg-caveat'), cv);
+setHidden($('pg-caveat'), !cv);
 setText($('pg-totals'), pgTotals(d));
 setText($('pg-sources'), P ? T('setup.sources', { list: P.sources.join('; ') }) : '');
 setHidden($('pg-sources'), !P);
@@ -15996,6 +16129,7 @@ updateCode();
 function syncPresetRadio() {
 const id = ZSim.strainOf(setup.strain);
 const want = ZSim.PRESETS[id] ? id : 'custom';
+if (ZSim.PRESETS[id]) setup.lastStrain = id;
 document.querySelectorAll('#preset-options input[name="preset"]').forEach((r) => { r.checked = r.value === want; });
 }
 function renderStrainCard() {
@@ -16055,6 +16189,7 @@ if (isPgParams(params)) { try { return PGE.encode({ patientZero: pz, seed: seed 
 try { return ZSim.encode({ patientZero: pz, seed: seed >>> 0, params, region: rg }); } catch (e) { return ''; }
 }
 function updateCode() {
+suSync();
 const inp = $('code-input');
 if (!inp) return;
 const code = encodeCode(setup.pz, setup.seed, setupParams(), setup.region);
@@ -16096,6 +16231,7 @@ STRAIN_META.forEach((m) => { if (dec.params[m.key] != null) setup.strain[m.key] 
 RESPONSE_META.forEach((m) => { if (dec.params[m.key] != null) setup.resp[m.key] = dec.params[m.key]; });
 }
 if (dec.params.startMonth != null) setup.month = dec.params.startMonth;
+setup.src[setup.mode] = 'code'; setup.msg = '';
 syncSetupForm();
 }
 function copyCode() {
@@ -16129,27 +16265,292 @@ btn.textContent = text;
 clearTimeout(btn._flash);
 btn._flash = setTimeout(() => { btn.textContent = btn._label; }, 1600);
 }
-function openSetup(trigger) {
+function openSetup(trigger, first) {
 const el = $('setup');
 if (!el.hidden || ex.lock) return;
 if ($('code-status')._code) codeStatus('');
+flushSettle();
+if (ownRun()) pause();
+setup.msg = '';
+suPlace();
 syncSetupForm();
 el.hidden = false;
+el.scrollTop = 0;
 $('btn-setup').setAttribute('aria-expanded', 'true');
 setupReturn = trigger || (document.activeElement !== document.body ? document.activeElement : null);
-setTimeout(() => focusEl($('pz-select')), 0);
+setTimeout(() => { const t = (first && first()) || $('pz-select'); focusEl(t); (t.closest('.preset, .mode-opt') || t).scrollIntoView({ block: 'nearest' }); }, 0);
 }
 function closeSetup(restore) {
 const el = $('setup');
 if (el.hidden) return;
 el.hidden = true;
 $('btn-setup').setAttribute('aria-expanded', 'false');
-if (restore && setupReturn && document.contains(setupReturn)) focusEl(setupReturn);
-setupReturn = null;
+const z = restore !== false && suSheet, a = document.activeElement;
+if (z) [setup.pz, setup.region] = z;
+if (z && z[2]) { selectCountry(z[2], { trigger: z[3] }); setTimeout(() => focusEl(restore ? $('cp-start') : a), 0); }
+else if (restore && setupReturn && document.contains(setupReturn)) focusEl(setupReturn);
+setupReturn = suSheet = null;
+}
+const SRC = { def: 'Defaults for a new outbreak.', run: 'Carried over from the start of your last run.', demo: 'The demo\'s starting settings.', code: 'From the scenario code you loaded.', you: 'Your changes.' };
+const fPg = () => setup.mode === 'pathogen';
+const fLv = () => (fPg() ? setup.presp : setup.resp);
+const fMetas = () => (fPg() ? PRESP_META : RESPONSE_META);
+const fMeta = (k) => (fPg() && PGM[k]) || META_BY_KEY[k];
+const defLv = (P, p, k) => (k === 'orders' ? PGE.ordersFor(p).level : (P ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS)[k]);
+const fDef = (k) => defLv(fPg(), setup.dis, k), rDef = (k) => defLv(pg(), run.params0, k);
+const ownRun = () => !!(run && !run.demo && sim && !ex.lock);
+const ready = () => ownRun() && sim.day === 0 && !sim.outcome;
+const lvList = (metas, p, def) => metas.filter((m) => stepIndex(m, p[m.key]) !== stepIndex(m, def(m.key))).map((m) => `${pgLabel(m)} ${fmtParam(m, p[m.key])}`).join(', ');
+const lvSay = () => { const l = lvList(respMeta(), run.params0, rDef); return l ? ` World response at the start: ${l}.` : ''; };
+const pgList = () => PGE.PRESET_ORDER.map((id) => PGE.PRESETS[id].label).join(', ');
+const suChecked = () => (fPg() ? document.querySelector('#pg-preset-options input:checked:not([value="custom"])') : null) || document.querySelector(`#outbreak-group input[value="${setup.mode}"]`);
+function rdyFocus() {
+focusEl($('btn-play'));
+$('btn-play').scrollIntoView({ block: 'nearest' });
+}
+function carry(src) {
+respMeta().forEach((m) => { (pg() ? setup.presp : setup.resp)[m.key] = run.params0[m.key]; });
+setup.src[MODE] = src;
+if (pg()) setup.ordersSet = true;
+}
+function rebuild0(meta, v) {
+const a = document.activeElement;
+startRun({ pz: run.pz, region: run.region, params: Object.assign({}, run.params0, { [meta.key]: v }), seed: run.seed, seedCount: run.seedCount,
+orders0: run.orders0, quiet: `Starting setting: ${pgLabel(meta)} ${fmtParam(meta, v)}.` });
+if (document.activeElement !== a) focusEl(a);
+}
+function orders0Net() {
+const m = new Map();
+(run && run.orders0 || []).forEach((o) => m.set(o.key + o.kind, o));
+return [...m.values()].filter((o) => o.v === 'closed');
+}
+function note0() {
+const o = orders0Net().map((x) => `${nameIn(world.indexOf(x.key))} ${x.kind === 'air' ? (pg() ? 'grounds most flights' : 'grounds flights') : 'seals its borders'}`);
+return (pg() ? T('resp.note0') : 'Day 0: changes here are starting settings. Replay and the scenario code keep them.') +
+(o.length ? ` Day-0 orders: ${o.join('; ')}. Replay keeps them; the scenario code does not.` : '');
+}
+function syncReady() {
+const c = $('ready-cue'), on = ready();
+if (!c) return;
+setHidden(c, !on);
+setHidden($('resp-ready'), !on);
+if (on !== c._on) { c._on = on; syncResponseState(); respFold(); }
+if (on) { setText($('rc-lv'), `World response at the start: ${lvLine(run.params0)}`); $('rc-set').ariaHasPopup = isDesktop() ? null : 'dialog'; }
+}
+const lvLine = (p) => respMeta().map((m) => fmtParam(m, p[m.key])).join(' · ');
+function fromRun() { adoptRunSetup(); setup.seed = run.seed; carry('run'); }
+function rcSet() {
+if (!ready()) return;
+if (isDesktop()) { respOpen(); return; }
+fromRun();
+openSetup($('rc-set'), () => $('rp-surveillance'));
+}
+let respAdj = false, suSheet = null;
+function respFold() {
+const f = !!sim && !isPhone() && !$('country').hidden && !respAdj;
+$('response').classList.toggle('is-folded', f);
+if (f) setText($('rb-lv'), `${ready() ? 'Ready · day 0 · ' : ''}World response: ${lvLine(sim.params)}`);
+}
+function respOpen() {
+const s = $('response-sliders');
+respAdj = !$('country').hidden;
+respFold();
+focusEl(s.querySelector('input'));
+s.scrollIntoView({ block: 'nearest' });
+}
+function cpKind() {
+const b = $('cp-start');
+b.classList.toggle('primary', demoMode);
+b.ariaHasPopup = demoMode ? null : 'dialog';
+}
+function syncRunLabel() {
+const el = $('run-label');
+if (!el || !run) return;
+const show = !ex.lock && (!run.demo || $('demo-banner').hidden);
+setHidden(el, !show);
+if (!show) return;
+const P = isPgParams(run.params0), id = P ? PGE.presetOf(run.params0) : ZSim.strainOf(run.params0), k = P ? PGE.PRESET_ORDER.indexOf(id) : 0;
+let a, b;
+if (!P) { const c = !ZSim.PRESETS[id]; a = `Simulation 1 of 5: Zombie outbreak (fictional)${c ? ', custom strain' : ''}`; b = `1 of 5: Zombie (fictional)${c ? ', custom' : ''}`; }
+else if (k >= 0) { b = `${k + 2} of 5: ${PGE.PRESETS[id].label}`; a = 'Simulation ' + b; }
+else { a = 'Disease outbreak, custom settings'; b = 'Custom disease'; }
+setText($('rl-long'), P ? T('run.label', { sim: a }) : a);
+setText($('rl-short'), P ? T('run.labelShort', { sim: b }) : b);
+}
+function suInit() {
+const d = $('setup'), head = d.querySelector('.panel-head');
+$('setup-close').before(hel('span', { id: 'su-paused', hidden: true }, 'Your run is paused'));
+const cols = hel('div', { id: 'su-cols' }), L = hel('div', { class: 'su-col' }, null, cols), R = hel('div', { class: 'su-col' }, null, cols);
+head.after(cols);
+const w = hel('div', { id: 'su-where' }, null, L), pzRow = $('pz-select').parentNode;
+w.append(pzRow);
+$('pz-random').before(hel('button', { id: 'su-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'su-when' }));
+const when = hel('div', { id: 'su-when' }, null, w);
+hel('div', { class: 'su-two' }, null, when).append($('setup-region-row'), $('month-select').parentNode);
+hel('p', { id: 'su-hint', class: 'help' }, null, when);
+$('month-select').setAttribute('aria-describedby', 'su-hint');
+$('su-more').addEventListener('click', () => setAttr($('su-more'), 'aria-expanded', w.classList.toggle('is-open')));
+const ch = hel('div', { id: 'su-chooser', role: 'group', 'aria-labelledby': 'su-ch-h' }, null, L);
+const chh = hel('div', { class: 'su-rhead' }, null, ch);
+hel('h3', { id: 'su-ch-h', class: 'su-h' }, 'Simulation: choose 1 of 5', chh);
+hel('button', { id: 'su-dsc', type: 'button', class: 'link', hidden: true }, 'Description', chh).addEventListener('click', () => { setup.desc = !setup.desc; suDesc(); });
+ch.append($('outbreak-group'), $('preset-group'));
+$('outbreak-group').querySelector('input[value="zombie"]').setAttribute('aria-label', 'Zombie outbreak (fictional), simulation 1 of 5');
+hel('p', { id: 'su-sdesc', class: 'preset-blurb' }, null, ch);
+const cu = hel('div', { id: 'su-custom', hidden: true }, null, ch);
+hel('span', null, 'Custom: you changed the settings below', cu);
+hel('button', { id: 'su-back', type: 'button' }, null, cu).addEventListener('click', suBack);
+const r = hel('div', { id: 'su-resp', role: 'group', 'aria-labelledby': 'su-r-h' }, null, R), rh = hel('div', { class: 'su-rhead' }, null, r);
+hel('h3', { id: 'su-r-h', class: 'su-h' }, 'World response at the start', rh);
+hel('button', { id: 'su-reset', type: 'button', 'aria-label': 'Reset to defaults' }, 'Reset', rh).addEventListener('click', suReset);
+hel('p', { id: 'su-source', class: 'help', role: 'status' }, null, r);
+hel('div', { id: 'su-levers' }, null, r);
+R.append($('setup-fog-row'));
+hel('p', { class: 'help su-fognote' }, 'Also switches the view of the run on screen.', $('setup-fog-row'));
+const adj = hel('details', { id: 'su-adjust', class: 'su-fold' });
+hel('summary', null, 'Adjust strain settings', adj);
+$('code-status').after(adj);
+adj.append($('strain-card'), $('strain-sliders'), $('strain-advanced'));
+if (PGE) {
+const pgs = $('pg-setup');
+const stamp = pgs.querySelector('.pg-stamp-line');
+ch.append(stamp.cloneNode(true), $('pg-preset-group'));
+$('pg-preset-group').querySelector('legend').textContent = 'Disease outbreak (illustrative): 4 diseases';
+r.append($('pg-orders'));
+const why = hel('details', { id: 'su-why', class: 'su-fold' }, null, r);
+hel('summary', null, 'Why this level?', why);
+why.append($('pg-orders-note'));
+const ul = hel('ul', { class: 'help su-means' }, null, why);
+PGM.orders.steps.forEach((v) => hel('li', null, pgSliderHelp(PGM.orders, v), ul));
+const ab = hel('details', { id: 'su-about', class: 'su-fold' }), body = hel('div', { id: 'su-about-body' }, null, ab);
+ab.prepend(hel('summary', null, 'About this disease and its settings'));
+body.append(...pgs.childNodes);
+pgs.append(stamp, ab);
+adj.after(pgs);
+}
+ch.querySelectorAll('legend').forEach((l) => l.classList.add('sr-only'));
+r.insertBefore(hel('p', { id: 'su-use', class: 'help', hidden: true }), PGE ? $('su-why') : null).appendChild(hel('button', { type: 'button', class: 'link' })).addEventListener('click', suUse);
+r.insertBefore(hel('p', { id: 'su-fixed', class: 'help' }, 'Applies from day 0. You can still change every lever during the run.'), PGE ? $('su-why') : null);
+$('btn-start').before(hel('p', { id: 'su-foot', class: 'help' }));
+$('btn-start').setAttribute('aria-describedby', 'su-foot');
+d.querySelectorAll('.preset').forEach((lab) => lab.addEventListener('click', (e) => {
+const i = lab.querySelector('input');
+if (e.target !== i && i.checked && isPhone()) { setup.desc = !setup.desc; suDesc(); }
+}));
+onMQ(MQ.phone, () => { suPlace(); suDesc(); respFold(); });
+const rl = hel('div', { id: 'run-label', role: 'region', 'aria-label': 'Simulation', hidden: true });
+$('demo-note').after(rl);
+hel('span', { id: 'rl-long', class: 'rl-long' }, null, rl);
+hel('span', { id: 'rl-short', class: 'rl-short' }, null, rl);
+hel('button', { id: 'rl-all', type: 'button', class: 'link', 'aria-haspopup': 'dialog' }, 'All five', rl).addEventListener('click', () => openSetup($('rl-all'), suChecked));
+$('demo-choose').ariaHasPopup = 'dialog';
+$('demo-choose').addEventListener('click', () => openSetup($('demo-choose'), suChecked));
+const rc = hel('p', { id: 'ready-cue', hidden: true });
+$('transport-slot').after(rc);
+hel('span', { id: 'rc-lv' }, null, rc);
+hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-lv' }, 'Set', rc).addEventListener('click', rcSet);
+$('resp-title').before(hel('p', { id: 'resp-ready', class: 'kicker', hidden: true }, 'Ready · day 0'));
+const rb = hel('p', { id: 'resp-bar' });
+$('response').prepend(rb);
+hel('span', { id: 'rb-lv' }, null, rb);
+hel('button', { id: 'rb-adj', type: 'button', class: 'link', 'aria-describedby': 'rb-lv' }, 'Adjust', rb).addEventListener('click', respOpen);
+$('cp-close').before(hel('button', { id: 'cp-pause', type: 'button' }));
+$('cp-pause').addEventListener('click', () => $('btn-play').click());
+d.after(hel('div', { id: 'su-cover' }));
+$('su-cover').addEventListener('click', () => closeSetup(true));
+}
+function suLevers() {
+const box = $('su-levers');
+if (box._m === setup.mode) return;
+box._m = setup.mode;
+box.textContent = '';
+fMetas().forEach((m) => { if (m.key !== 'orders') box.appendChild(sliderRow(m, fLv()[m.key], suInput, null, 'r', true)); });
+}
+function suInput(m, v) { fLv()[m.key] = v; setup.src[setup.mode] = 'you'; setup.msg = ''; updateCode(); }
+function suSet(get, src, msg) {
+if (fPg()) setup.ordersSet = src !== 'def';
+fMetas().forEach((m) => { fLv()[m.key] = get(m.key); });
+setup.src[setup.mode] = src;
+setup.msg = { [setup.mode]: msg };
+updateCode();
+focusEl($('rp-surveillance'));
+}
+function suReset() { suSet(fDef, 'def', 'Reset to defaults.'); }
+function suUse() { suSet((k) => sim.params[k], 'you', ''); }
+function suBack() {
+if (fPg()) { const r = document.querySelector(`#pg-preset-options input[value="${setup.lastPg}"]`); r.checked = true; r.dispatchEvent(new Event('change')); }
+else applyPreset(setup.lastStrain);
+focusEl(suChecked());
+}
+function suMode(on) {
+if (!$('su-adjust')) return;
+setHidden($('su-adjust'), on);
+setHidden($('pg-orders'), !on);
+setHidden($('su-why'), !on);
+setText($('su-hint'), on ? T('setup.monthHint') : 'Sets the season the outbreak starts in.');
+}
+function suDesc() {
+const ph = isPhone(), show = !ph || setup.desc, s = ZSim.PRESETS[ZSim.strainOf(setup.strain)], sd = $('su-sdesc'), bt = $('su-dsc');
+let d = null;
+$('setup').querySelectorAll('.preset').forEach((c) => {
+const i = c.querySelector('input'), b = c.querySelector('.preset-blurb'), on = i.checked && !!c.closest('#pg-preset-options');
+setHidden(b, !(show && on));
+i.removeAttribute('aria-describedby');
+if (b.id) b.removeAttribute('id');
+if (on && i.value !== 'custom') { b.id = 'su-pdesc'; d = b; }
+});
+setText(sd, s ? s.blurb : '');
+setHidden(sd, fPg() || !show || !s);
+if (!fPg() && s) d = sd;
+setHidden(bt, !ph || !d);
+if (!d) return;
+setAttr(bt, 'aria-controls', d.id);
+setAttr(bt, 'aria-expanded', show);
+const i = d === sd ? document.querySelector('#preset-options input:checked') : d.parentNode.querySelector('input');
+if (show && i) i.setAttribute('aria-describedby', d.id);
+}
+function suPlace() {
+const c = $('pg-caveat'), b = $('su-about-body');
+if (!c || !b) return;
+if (isPhone()) { if (c.parentNode !== b) b.prepend(c); } else if (c.previousElementSibling !== $('pg-preset-group')) $('pg-preset-group').after(c);
+}
+function suSync() {
+if (!$('su-resp')) return;
+const P = fPg(), lv = fLv(), own = ownRun();
+suLevers();
+let dif = false;
+fMetas().forEach((m) => {
+const px = m.key === 'orders' ? 's' : 'r', inp = $(px + 'p-' + m.key), d = fDef(m.key);
+if (!inp) return;
+setSlider(m.key, lv[m.key], px);
+const ch = stepIndex(m, lv[m.key]) !== stepIndex(m, d);
+dif = dif || ch;
+inp.closest('.slider-row').classList.toggle('is-changed', ch);
+if (ch) setAttr(inp, 'aria-valuetext', `${fmtParam(m, lv[m.key], true)}, changed from the default ${fmtParam(m, d, true)}`);
+});
+setDisabled($('su-reset'), !dif);
+setText($('su-source'), setup.msg[setup.mode] || SRC[setup.src[setup.mode]]);
+const rm = own && isPgParams(sim.params) === P ? respMeta() : [];
+const use = rm.some((m) => sim.params[m.key] !== run.params0[m.key]) && rm.some((m) => sim.params[m.key] !== lv[m.key]);
+setHidden($('su-use'), !use);
+if (use) setText($('su-use').firstChild, run.fromDemo ? `Use the levels you set on day ${run.setDay} (${lvList(rm, sim.params, (k) => run.params0[k])})` : `Use your run's levels on day ${run.setDay} instead`);
+const pa = own && !sim.outcome;
+setHidden($('su-paused'), !pa);
+if (pa) $('setup').setAttribute('aria-describedby', 'su-paused'); else $('setup').removeAttribute('aria-describedby');
+const n0 = own && sim.day === 0 ? orders0Net().length : 0;
+setText($('su-foot'), `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${n0} day-0 order${n0 > 1 ? 's' : ''}).` : `Replaces your run (day ${sim.day}).`}`);
+const cus = P ? !PGE.PRESETS[PGE.presetOf(setup.dis)] : !ZSim.PRESETS[ZSim.strainOf(setup.strain)];
+setHidden($('su-custom'), !cus);
+if (cus) setText($('su-back'), `Back to ${(P ? PGE.PRESETS[setup.lastPg] : ZSim.PRESETS[setup.lastStrain]).label}`);
+const i = world.indexOf(setup.pz);
+const mt = (isSplit(i) ? rName(rFirstOf(i) + setup.region) + ' · ' : '') + MONTHS[setup.month - 1];
+setText($('su-more'), mt);
+setAttr($('su-more'), 'aria-label', `${mt}: more where and when settings`);
+suDesc();
 }
 function initEndcard() {
 $('ec-replay').addEventListener('click', () => keepFocus(replay));
-$('ec-replay').title = 'Replay from day 0 with the same seed and starting settings (mid-run changes are not kept)';
+$('ec-replay').title = 'Replay from day 0 with the same seed and starting settings (changes after day 0 are not kept)';
 $('ec-new').addEventListener('click', () => {
 if (run && run.demo) { closeEndcard(false); openSetup($('btn-setup')); }
 else keepFocus(newSeed);
@@ -16594,8 +16995,9 @@ updateTransport();
 if (sim) { wkTimeline(); if (selIdx >= 0 && !$('country').hidden) wkCountry(selIdx); }
 if (sim && !ex.halted) updateMapAria();
 }
-function togglePlay() { if (ex.lock) { exToggle(); return; } if (playing) pause(); else play(); }
+function togglePlay() { if (ex.lock) { exToggle(); return; } flushSettle(); if (playing) pause(); else play(); }
 function stepOnce() {
+flushSettle();
 if (!sim || sim.outcome || ex.lock) return;
 pause();
 if (scrubbing()) setViewDay(sim.day);
@@ -16618,6 +17020,8 @@ const b = $('btn-play');
 if (!b) return;
 const want = playing ? 'pause' : 'play';
 if (b._state !== want) { b._state = want; b.innerHTML = ICON[want]; b.setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+setHTML($('cp-pause'), b.innerHTML);
+setAttr($('cp-pause'), 'aria-label', b.getAttribute('aria-label'));
 const over = !sim || !!sim.outcome;
 setAttr(b, 'aria-disabled', over);
 setAttr($('btn-step'), 'aria-disabled', over);
@@ -16626,8 +17030,9 @@ if (!sim) status = '';
 else if (scrubbing()) status = `Viewing day ${viewDay()} of ${sim.day}`;
 else if (sim.outcome) status = `Final edition: day ${sim.outcome.day}`;
 else if (playing) status = `Playing · ${SPEED_DPS[speed]} days/s`;
-else status = `Paused · day ${sim.day}`;
+else status = ready() ? 'Ready · day 0 · press Play' : `Paused · day ${sim.day}`;
 setText($('transport-status'), status);
+syncReady();
 if (ex.lock) exTransport();
 }
 function initTransport() {
@@ -16698,13 +17103,13 @@ if (window.ResizeObserver) { const ro = new ResizeObserver(f); for (const el of 
 f();
 }
 function padDrawer() {
-const d = $('setup'), s = $('btn-start'), h = d ? d.querySelector('.panel-head') : null;
+const d = $('setup'), s = $('btn-start'), h = d ? d.querySelector('.panel-head') : null, n = $('su-foot');
 if (!d || !s) return;
 const f = () => {
-if (s.offsetHeight) setPad(d, 'scroll-padding-block-end', `calc(${s.offsetHeight + 34}px + env(safe-area-inset-bottom, 0px))`);
+if (s.offsetHeight) setPad(d, 'scroll-padding-block-end', `calc(${s.offsetHeight + 34 + (n ? n.offsetHeight + 4 : 0)}px + env(safe-area-inset-bottom, 0px))`);
 if (h && h.offsetHeight) setPad(d, 'scroll-padding-block-start', h.offsetHeight + 8 + 'px');
 };
-if (window.ResizeObserver) { const ro = new ResizeObserver(f); ro.observe(s); if (h) ro.observe(h); } else window.addEventListener('resize', f);
+if (window.ResizeObserver) { const ro = new ResizeObserver(f); ro.observe(s); if (h) ro.observe(h); if (n) ro.observe(n); } else window.addEventListener('resize', f);
 f();
 }
 function syncSheetRoles() {
@@ -16841,6 +17246,7 @@ s = ZSim.createSim(world, cfg.params, cfg.seed >>> 0, { history: true });
 s.seedOutbreak(cfg.pz, cfg.seedCount || 5, seedOpts(cfg.pz, cfg.region));
 pgNote(s);
 fogAttach(s);
+(cfg.orders0 || []).forEach((o) => s.setOverride(o.key, { [o.kind]: o.v }));
 while (s.day < (cfg.preDays || 0) && !s.outcome) { if (!stepLive(s)) break; }
 }
 } catch (e) {
@@ -16851,7 +17257,8 @@ return false;
 sim = s;
 applyMode(isPgParams(sim.params) ? 'pathogen' : 'zombie');
 run = { pz: cfg.pz, pzIdx: world.indexOf(cfg.pz), region: startRegion(world.indexOf(cfg.pz), cfg.region),
-params0: Object.assign({}, sim.params, cfg.adopt ? cfg.params : null), seed: sim.seed, seedCount: cfg.seedCount || 5, demo: !!cfg.demo };
+params0: Object.assign({}, sim.params, cfg.adopt ? cfg.params : null), seed: sim.seed, seedCount: cfg.seedCount || 5, demo: !!cfg.demo,
+orders0: (cfg.orders0 || []).slice(), setDay: 0 };
 selRegion = -1;
 feed.open.clear();
 headline.seen.clear();
@@ -16862,6 +17269,7 @@ if (pg()) fillLegendStages();
 demoMode = run.demo;
 bodyClass('is-demo', demoMode);
 setHidden($('demo-banner'), !demoMode || store.get('zed.demoDismissed') === '1');
+syncRunLabel();
 scrubDay = null;
 bodyClass('is-scrubbing', false);
 setHidden($('btn-live'), true);
@@ -16888,7 +17296,7 @@ endDisplaced = false;
 resetOdds();
 syncResponseSliders();
 syncResponseState();
-if (!cfg.adopt) respMeta().forEach((m) => { (pg() ? setup.presp : setup.resp)[m.key] = sim.params[m.key]; });
+if (!cfg.adopt && !run.demo) carry(cfg.src || 'run');
 rebuildFeed();
 headlineForView();
 positionPz();
@@ -16900,15 +17308,15 @@ updateMapAria();
 if (!run.demo && !cfg.adopt) {
 const code = encodeCode(run.pz, run.seed, run.params0, run.region);
 if (code) { try { history.replaceState(null, '', '#' + code); } catch (e) { } }
-setup.seed = run.seed;
-adoptRunSetup();
+setup.seed = run.seed; adoptRunSetup();
 }
 const willPlay = !!(cfg.autoplay && !reduced());
 const pzWhere = pzRegion() >= 0 ? rAddress(pzRegion()) : nameIn(run.pzIdx);
-if (cfg.adopt) resetLive(cfg.live || '');
+if (cfg.quiet) announce(cfg.quiet);
+else if (cfg.adopt) resetLive(cfg.live || '');
 else resetLive((pg() ? T('live.start', { kind: 'New outbreak', preset: strainName(run.params0), where: pzWhere })
 : `${run.demo ? 'Demo outbreak' : 'New outbreak'}: ${strainName(run.params0)} strain, patient zero in ${pzWhere}. `) +
-(willPlay || (run.demo && !reduced()) ? 'Playing.' : `Paused at day ${sim.day}.`) + (fogActive() ? ' Fog of war is on: you see only official figures.' : ''));
+(willPlay || (run.demo && !reduced()) ? 'Playing.' : ready() ? 'Ready at day 0: press Play to begin.' + lvSay() : `Paused at day ${sim.day}.`) + (fogActive() ? ' Fog of war is on: you see only official figures.' : ''));
 if (fog.failMsg) { announce(fog.failMsg); fog.failMsg = ''; }
 if (willPlay) play();
 else updateTransport();
@@ -16921,11 +17329,13 @@ return isSplit(i) ? { region: startRegion(i, region) } : undefined;
 }
 function replay() {
 if (!run || ex.lock) return;
-startRun({ pz: run.pz, region: run.region, params: run.params0, seed: run.seed, seedCount: run.seedCount, demo: run.demo, autoplay: true });
+flushSettle();
+startRun({ pz: run.pz, region: run.region, params: run.params0, seed: run.seed, seedCount: run.seedCount, demo: run.demo, orders0: run.orders0, autoplay: true });
 }
 function newSeed() {
 if (!run || ex.lock) return;
-startRun({ pz: run.pz, region: run.region, params: run.params0, seed: randSeed(), seedCount: run.seedCount, demo: false, autoplay: true });
+flushSettle();
+startRun({ pz: run.pz, region: run.region, params: run.params0, seed: randSeed(), seedCount: run.seedCount, demo: false, orders0: run.orders0, autoplay: true });
 }
 function adoptRunSetup() {
 if (!run) return;
@@ -16942,10 +17352,11 @@ if (selIdx >= 0) renderStart(selIdx);
 function leaveDemo() {
 if (!demoMode || ex.lock) return;
 demoMode = false;
-if (run) { run.demo = false; adoptRunSetup(); }
+if (run) { run.demo = false; run.fromDemo = true; adoptRunSetup(); carry('demo'); }
 bodyClass('is-demo', false);
 setHidden($('demo-banner'), true);
-if (selIdx >= 0) { renderLevers(selIdx); renderStart(selIdx); }
+syncRunLabel();
+if (selIdx >= 0) { renderLevers(selIdx); renderStart(selIdx); cpKind(); }
 if (!$('endcard').hidden) setText($('ec-new'), 'New seed');
 }
 function startDemo() {
@@ -16953,6 +17364,9 @@ const D = ZSim.DEMO;
 const params = Object.assign({}, ZSim.DEFAULT_PARAMS, ZSim.PRESETS[D.preset].params);
 const ok = startRun({ pz: D.patientZero, params, seed: D.seed, seedCount: D.seedCount, demo: true, preDays: D.startDay, autoplay: false });
 if (!ok) return;
+STRAIN_META.forEach((m) => { setup.strain[m.key] = params[m.key]; });
+setup.pz = D.patientZero; setup.region = defRegion(world.indexOf(D.patientZero));
+syncSetupForm();
 fxAddFlights(fxFlights(D.startDay - 3), true);
 fxRender(performance.now());
 if (!reduced()) play();
@@ -16968,7 +17382,7 @@ if (!h) return false;
 const dec = decodeCode(h);
 if (!dec) return false;
 loadIntoSetup(dec);
-return startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPgParams(dec.params) ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, autoplay: false });
+return startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPgParams(dec.params) ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, src: 'code', autoplay: false });
 }
 const SHORTCUTS = [
 [['Space'], 'Play or pause'], [['.'], 'Step one day'], [['←', '→'], 'View day −1 / +1 (Shift: ±10)'],
@@ -17047,7 +17461,7 @@ const t = e.target, byKey = docLeft || performance.now() - tabAt < 1000;
 docLeft = false;
 if (!byKey || !t || !t.closest || !keyFocus(t) || t.closest('#guide, #ex-sheet, #ex-halt')) return;
 if (!$('help').hidden && !t.closest('#help')) closeHelp(false);
-if (!$('setup').hidden && !t.closest('#setup, #help')) closeSetup(false);
+if (!$('setup').hidden && !t.closest('#setup, #help')) closeSetup(0);
 });
 }
 const tipsShown = () => !!(tip.el && !tip.el.hidden) || !!(tl.tip && !tl.tip.hidden);
@@ -17166,6 +17580,7 @@ main.addEventListener('blur', () => main.removeAttribute('tabindex'));
 if (mq('(pointer: coarse)').matches) setText($('demo-verb'), 'Tap');
 $('demo-dismiss').addEventListener('click', () => {
 setHidden($('demo-banner'), true);
+syncRunLabel();
 store.set('zed.demoDismissed', '1');
 focusEl($('btn-play'));
 });
@@ -17213,15 +17628,13 @@ if (mode === MODE || !PGE) return;
 MODE = mode;
 const on = pg();
 if (!modeTexts) {
-const sf = $('standfirst-n');
-modeTexts = [[sf.previousSibling, null, 'mast.standfirst', 0], [sf.nextSibling, null, 'mast.standfirst', 1], [$('btn-metric'), null, 'map.metric'],
+modeTexts = [[document.querySelector('.standfirst'), null, 'mast.standfirst'], [$('btn-metric'), null, 'map.metric'],
 [$('cp-bitten').previousElementSibling, null, 'cp.exposed'], [$('cp-hidden-row').querySelector('dt'), null, 'cp.fifth'],
 [$('cp-route-title'), null, 'cp.route'], [$('cp-why-title'), null, 'cp.why'], [$('board-title'), null, 'board.title']];
 for (const m of modeTexts) m[1] = m[0].textContent;
 }
-for (const [el, z, key, part] of modeTexts) {
-let t = on ? T(key, { n: '\u0000' }) : z;
-if (on && part != null) t = t.split('\u0000')[part];
+for (const [el, z, key] of modeTexts) {
+const t = on ? T(key, { n: $('standfirst-n').textContent }) : z;
 if (el.textContent !== t) el.textContent = t;
 }
 bodyClass('is-pathogen', on);
@@ -17375,7 +17788,7 @@ if (!dec) return;
 const cur = run && !run.demo ? encodeCode(run.pz, run.seed, run.params0, run.region) : '';
 if (encodeCode(dec.pz, dec.seed, dec.params, dec.region) === cur) return;
 loadIntoSetup(dec);
-startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPgParams(dec.params) ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, autoplay: false });
+startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPgParams(dec.params) ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, src: 'code', autoplay: false });
 });
 }
 const GUIDE_FORMULA_FACTS = Object.freeze({
@@ -17806,6 +18219,7 @@ h += gSec('g-what', 'What this is',
 : 'Each country is one crowd of people, with no cities inside it.') +
 ' Every day, in every country, people are bitten, turn, fight back, hide or die, and some of them travel.<\/p>' +
 '<p>The randomness is seeded: the same seed and settings replay exactly, and a scenario code stores both. The virus, the strains and the news are invented. The countries, their people, airports, borders, climate and sea routes are real data.<\/p>' +
+(PGE ? `<p>There are five simulations: this fictional zombie virus and four illustrative diseases (${esc(pgList())}). Choose one in New outbreak.<\/p>` : '') +
 (ZX ? `<p class="g-use">${esc(ZX.USE)} To run one, open <strong>New outbreak<\/strong> and choose <strong>Plan an exercise<\/strong>.<\/p>` : ''));
 h += gSec('g-day', 'One day in the simulation', '<ol class="g-steps">' +
 '<li>The calendar moves on, and temperatures follow each country\'s monthly normals.<\/li>' +
@@ -17923,6 +18337,7 @@ h += gSec('g-what', T('guide.toc.g-what'),
 (NR > 0 ? gReg(`, the ${gv('world.splitCount', 'int')} largest split into ${gv('world.nR', 'int')} regions`) : '') + '. The same governments notice, deny, announce, close airports and borders and order people to stay at home, and the same model of official figures publishes what they report.<\/p>' +
 '<p>A disease is nine settings taken from published estimates. Four presets are modelled on COVID-19 in early 2020, the 2009 H1N1 influenza pandemic, SARS in 2003 and mpox in 2022, and every setting can be changed. The values are illustrative: every run is a scenario for training and tabletop exercises, never a statement about a real outbreak.<\/p>' +
 '<p>The randomness is seeded: the same seed and settings replay exactly, and a scenario code (beginning P1 or P2) stores both.<\/p>' +
+`<p>${esc(T('guide.five', { list: pgList() }))}<\/p>` +
 (ZX ? `<p class="g-use">${esc(ZX.USE)} ${esc(ZX.t('use.disease'))} To run an exercise, open <strong>New outbreak<\/strong>, choose <strong>Disease outbreak<\/strong> and then <strong>Plan an exercise<\/strong>.<\/p>` : ''));
 h += gSec('g-day', 'One day in the simulation', '<ol class="g-steps">' +
 '<li>The calendar moves on. A disease here has no seasons.<\/li>' +
@@ -18204,6 +18619,9 @@ fogEvents(upto) { const u = upto == null ? viewDay() : upto; return fogActive() 
 tokens() { return Object.assign({}, tok); },
 get mode() { return MODE; },
 get setupMode() { return setup.mode; },
+get run() { return run ? { pz: run.pz, region: run.region, seed: run.seed, demo: run.demo, params0: Object.assign({}, run.params0), orders0: (run.orders0 || []).map((o) => Object.assign({}, o)), ev: evCursor, pg0: !!(pgRec.get(sim) && pgRec.get(sim).has[0]) } : null; },
+get ready() { return ready(); },
+get setupLevels() { return { levels: Object.assign({}, fLv()), src: setup.src[setup.mode], ordersSet: setup.ordersSet }; },
 get pathogen() { return !!PGE; },
 classify(type) { return { callout: !!CALLOUT[type], group: !!groupText(type), fog: FOG_NEVER.has(type) ? 'never' : FOG_IF_ANNOUNCED.has(type) ? 'announced' : 'visible' }; },
 exercise: exApi,
@@ -18372,6 +18790,13 @@ box.innerHTML = `<h3 class="ex-entry-h">${exT('entry.heading')}<\/h3><p class="e
 setHidden(box, false);
 $('ex-plan').addEventListener('click', () => { closeSetup(false); ex.pl = null; exOpenSheet('plan', $('btn-setup')); });
 $('ex-open').addEventListener('click', () => { closeSetup(false); ex.pasted = null; exOpenSheet('record', $('btn-setup')); });
+const ep = hel('p', { id: 'su-ex', class: 'help' });
+$('setup-fog-row').after(ep);
+hel('button', { type: 'button', class: 'link', 'aria-describedby': 'su-exh' }, xt('entry.five'), ep).addEventListener('click', () => { box.scrollIntoView({ block: 'nearest' }); focusEl($('ex-plan')); });
+hel('span', { id: 'su-exh' }, ' ' + xt('entry.fiveHelp'), ep);
+const rx = hel('button', { id: 'rc-ex', type: 'button', class: 'link', 'aria-describedby': 'rc-exh' }, xt('entry.fromReady'), $('ready-cue'));
+hel('span', { id: 'rc-exh', class: 'muted' }, xt('entry.fromReadyHelp'), $('ready-cue'));
+rx.addEventListener('click', () => { flushSettle(); if (!ready()) return; fromRun(); ex.pl = null; exOpenSheet('plan', rx); });
 ex.orig = { setup: $('btn-setup').textContent, stamp: $('fog-stamp').textContent, air: $('cp-air').textContent, border: $('cp-border').textContent, route: $('cp-route-title').textContent };
 const attrs = (el, cls, o) => { el.className = cls; for (const k in o) el.setAttribute(k, o[k]); return el; };
 const st = attrs($('ex-status'), 'sr-only', { role: 'status', 'aria-live': 'polite' });
