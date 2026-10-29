@@ -2098,6 +2098,19 @@ re-run once alone and once in a second whole `npm test`, one at a time on a quie
 identity holds, the failure is recorded and is not a gate failure; if either fails, it is a real failure (§6.2). The
 orchestrator said it would decide this before the last fix round, and the user said to resume.
 
+**G1's last round (29 October 2026).** G1's fourth run passed every item, and R-H passed rounds 3 and 4. R-I and R-A
+still had three must-fix issues: the demo's quick start leaves Play focused below the fold at 1280x720; U11-10's
+`hidden()` reads still cannot fail (as at f140d83); and on phones, Tab from the timeline reaches World response's levers
+hidden behind the open country sheet (a 2.4.11 regression from ZM-4). Each review round had found a few new edge cases,
+so the loop had not converged. The orchestrator recommended one bounded round and the user said to resume:
+- D fixes those three issues and the Ready cue below the fold at 1280x720, and nothing else.
+- G1 runs again in full. R-I and R-A then check only those fixes, and look for regressions in the code the round changed
+  (diffs against checkpoint 4, `2771280`); R-H audits the round and drafts the stage's exposure entry.
+- A must-fix in this round is a fix that is missing or does not work, a regression in the code the round changed, or a
+  broken rule. Any other new finding goes on a list for stage 5's re-check (U), not into another round.
+- If the gate passes and no such must-fix remains, G1 passes. Otherwise the package stops for the user (§6.2).
+- Gate output prints failing held-out tests by id and spec-check items by number only, never S-1's subtest titles (R-H).
+
 ---
 
 ## 6. Acceptance and stop rules

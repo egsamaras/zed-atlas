@@ -7582,9 +7582,18 @@ async function p11ExerciseChecks(ctx) {
   const scan = async (where) => { for (const sel of ['#ex-desk', '#ex-fac', '#ex-sheet']) for (const t of p11Banned(await p11Text(page, sel, true), leakWords)) bad.push(`${where} ${sel}: ${t.slice(0, 60)}`); };
   await scan('brief');
   // the strain lock: the setup cannot open, so the PSI note, the derived values and the caveat never show
-  // (package 14, a step only, G1-RI-R3-3: the notes now sit in New outbreak's folds, "Why this level?" and "About this disease
-  // and its settings", which are opened first so that each read can fail)
-  const hidden = async () => (await page.evaluate(() => { for (const id of ['su-why', 'su-about']) document.getElementById(id).open = true; }), !(await p11Vis(page, '#pg-orders-note')) && !(await p11Vis(page, '#pg-derived')) && !(await p11Vis(page, '#pg-caveat')) && !(await p11Vis(page, '#pg-totals')));
+  // (package 14, a step only, G1-RI-R3-3 and G1-RI-R4-2: the notes now sit in New outbreak's folds, "Why this level?" and
+  // "About this disease and its settings". The exercise's run leaves the form in zombie mode, whose disease block is hidden, so
+  // the form is first put in disease mode (its preset read by PRESET_ORDER index, 0 or 1 only, plan 1.5 rule 12) and the folds
+  // are opened: the lock alone then hides the notes, and each read can fail)
+  const hidden = async () => {
+    await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+    await sleep(150);
+    const k = await page.evaluate(() => { const c = document.querySelector('#pg-preset-options input:checked'); return c && c.value !== 'custom' ? window.ZSim.PATHOGEN.PRESET_ORDER.indexOf(c.value) : -1; });
+    if (k !== 0 && k !== 1) throw new Error('plan 1.5 rule 12 stop: the form\'s preset is not 0 or 1');
+    await page.evaluate(() => { for (const id of ['su-why', 'su-about']) document.getElementById(id).open = true; });
+    return !(await p11Vis(page, '#pg-orders-note')) && !(await p11Vis(page, '#pg-derived')) && !(await p11Vis(page, '#pg-caveat')) && !(await p11Vis(page, '#pg-totals'));
+  };
   let lockOk = await hidden();
   await page.click('#ex-begin');
   await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide');
@@ -11483,18 +11492,18 @@ async function p14Ready(ctx) {
         await sleep(2000);
         await p14Guard(page);
         r = await page.evaluate(() => {
-          const D = window.ZedDebug, $ = (id) => document.getElementById(id), p0 = D.run.params0, lv = D.setupLevels.levels, play = $('btn-play').getBoundingClientRect();
+          const D = window.ZedDebug, $ = (id) => document.getElementById(id), p0 = D.run.params0, lv = D.setupLevels.levels, play = $('btn-play').getBoundingClientRect(), set = $('rc-set').getBoundingClientRect();
           const keys = ['surveillance', 'military', 'travelPolicy', 'cordons'];
           return { day: D.sim.day, ready: D.ready, playing: document.body.classList.contains('is-playing'), tr: $('transport-status').textContent === 'Ready · day 0 · press Play',
-            focus: document.activeElement === $('btn-play'), inView: play.top >= -0.5 && play.bottom <= innerHeight + 0.5, form: keys.every((k) => p0[k] === lv[k]) && p0.military === 1.5,
+            focus: document.activeElement === $('btn-play'), inView: play.top >= -0.5 && play.bottom <= innerHeight + 0.5, setIn: set.top >= -0.5 && set.bottom <= innerHeight + 0.5, form: keys.every((k) => p0[k] === lv[k]) && p0.military === 1.5,
             panel: keys.every((k) => +$('p-' + k).value === window.ZSim.PARAM_META.find((m) => m.key === k).steps.indexOf(p0[k])),
             ints: D.sim.events.filter((e) => e.type === 'intervention').length, ghosts: D.ghostEnds.length, result: $('resp-result').hidden && !$('resp-result').textContent,
             hash: location.hash.slice(1) === $('code-input').value, say: /Ready at day 0: press Play to begin\. World response at the start: Military response ×1\.5\./.test($('live').textContent) };
         });
         r.errors = page._log.errors.length;
       } finally { await page.close(); }
-      check(`[p14-ready] U14-3: at ${name}${reduced ? ' with reduced motion' : ''}, Start gives Ready: day 0, still paused after 2 s, "Ready · day 0 · press Play", focus on Play and Play in view; the run's levels are the form's and the panel shows them; no intervention event, no ghost, an empty #resp-result; the hash is the code; the announcement names Military response ×1.5`,
-        r && r.day === 0 && r.ready && !r.playing && r.tr && r.focus && r.inView && r.form && r.panel && !r.ints && !r.ghosts && r.result && r.hash && r.say && !r.errors, JSON.stringify(r));
+      check(`[p14-ready] U14-3: at ${name}${reduced ? ' with reduced motion' : ''}, Start gives Ready: day 0, still paused after 2 s, "Ready · day 0 · press Play", focus on Play, and Play and the Ready cue's Set in view; the run's levels are the form's and the panel shows them; no intervention event, no ghost, an empty #resp-result; the hash is the code; the announcement names Military response ×1.5`,
+        r && r.day === 0 && r.ready && !r.playing && r.tr && r.focus && r.inView && r.setIn && r.form && r.panel && !r.ints && !r.ghosts && r.result && r.hash && r.say && !r.errors, JSON.stringify(r));
     }
   }
   const page = await openPage(ctx, 'p14-ready-keys', { view: P14_SIZES[0][1] });
@@ -12288,7 +12297,27 @@ async function p14Small(ctx) {
     const r = await p14Cue(ctx, vp);
     if (!r || !r.focus || !r.inView || r.errors) bad.push(`${name}: Set ${JSON.stringify(r)}`);
   }
-  check('[p14-small] U14-27: from the untouched demo New outbreak shows Brazil and Sprinter; the fallen tile\'s "on the map" in visible text outside ts-fallen; Fog of war\'s note; zombie and disease keep their own starting levels; the month\'s hint in each mode\'s words; the demo\'s quick start opens Ready; at 768 × 1,024 and 375 × 760 with touch the Ready cue\'s Set brings every lever into view with focus on the first',
+  // (G1-RI-R4-1) the demo's quick start by keyboard at each of the four sizes, 1,280 × 720 included: Ready with focus on Play,
+  // and Play and the Ready cue's Set in view
+  for (const [name, vp] of P14_SIZES) {
+    const q = await openPage(ctx, `p14-quick-${vp.width}`, { view: vp });
+    try {
+      await q.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.select('076'); });
+      await waitFor(q, () => !document.getElementById('country').hidden);
+      await q.focus('#cp-start');
+      await q.keyboard.press('Enter');
+      if (!await waitFor(q, () => window.ZedDebug.ready && !window.ZedDebug.run.demo)) { bad.push(`${name}: the quick start did not open Ready`); continue; }
+      await sleep(300);
+      await p14Rule12(q);
+      await p14Guard(q);
+      const v = await q.evaluate(() => {
+        const $ = (id) => document.getElementById(id), i = (e) => { const b = e.getBoundingClientRect(); return b.top >= -0.5 && b.bottom <= innerHeight + 0.5; };
+        return { focus: document.activeElement === $('btn-play'), play: i($('btn-play')), set: i($('rc-set')) };
+      });
+      if (!v.focus || !v.play || !v.set || q._log.errors.length) bad.push(`${name}: the quick start ${JSON.stringify(v)}${errNote(q)}`);
+    } finally { await q.close(); }
+  }
+  check('[p14-small] U14-27: from the untouched demo New outbreak shows Brazil and Sprinter; the fallen tile\'s "on the map" in visible text outside ts-fallen; Fog of war\'s note; zombie and disease keep their own starting levels; the month\'s hint in each mode\'s words; the demo\'s quick start opens Ready, and by keyboard at 1,440 × 900, 1,280 × 720, 768 × 1,024 and 375 × 760 with touch leaves focus on Play with Play and the Ready cue\'s Set in view; at 768 × 1,024 and 375 × 760 with touch the Ready cue\'s Set brings every lever into view with focus on the first',
     bad.length === 0, bad.slice(0, 3).join('; '));
 }
 // plan 4.1's accessibility runs for stage 1's new states, beside U12-4's matrix (which scans New outbreak from the demo, and an
@@ -12349,7 +12378,8 @@ async function p14Axe(ctx) {
 // (G1-RI-20, RA-G1R1-7) plan 4.1's accessibility runs for stage 1's states. 2.4.11 while tabbing: New outbreak from its first
 // control to Start (zombie and disease at 390 × 844 with touch, zombie at 320 × 256), your own run from Play through the
 // folded World response bar to the country's orders at 1,280 × 720, and the country sheet round to its pause button at
-// 390 px; every focus stop at least partly visible (a point of it inside the view hits it; a radio counts as its card).
+// 390 px, and from Play into the open sheet at 390 px and 320 × 256 (RA-G1R4-1); every focus stop at least partly
+// visible (a point of it inside the view hits it; a radio counts as its card).
 // Forced colours at 1,440 px: the checked simulation, strain chip and disease card have a solid outline of 2 px or more.
 // Rule 12 is read after every key; stops are named by id or tag only.
 const P14_SEEN = () => {
@@ -12396,6 +12426,17 @@ async function p14Focus(ctx) {
         await p14Rule12(page);
         await p14Walk(page, '#cp-close', 'cp-pause', [], `the country sheet ${tag}`, bad);
       }
+      // (RA-G1R4-1) your own run in Ready with a country's sheet open: from Play through the transport, the Ready cue, the
+      // timeline and World response's levers into the sheet, each stop that sits under the sheet is scrolled above it (WCAG C43)
+      if (vp.width !== 390) {
+        await p14Start(page);
+        await page.evaluate(() => window.ZedDebug.select('076'));
+        await waitFor(page, () => !document.getElementById('country').hidden);
+        await sleep(500);
+        await p14Rule12(page);
+      }
+      await p14Guard(page);
+      await p14Walk(page, '#btn-play', 'cp-pause', ['scrubber', 'p-surveillance', 'p-cordons'], `Play to the country sheet ${tag}`, bad);
       if (page._log.errors.length) bad.push(`${tag} errors` + errNote(page));
     } finally { await page.close(); }
   }
@@ -12413,7 +12454,7 @@ async function p14Focus(ctx) {
       if (page._log.errors.length) bad.push('1,280 errors' + errNote(page));
     } finally { await page.close(); }
   }
-  check('[p14-a11y] plan 4.1: 2.4.11 while tabbing, every focus stop at least partly visible: New outbreak to Start (zombie and disease at 390 × 844 with touch, zombie at 320 × 256), your own run from Play through the folded World response bar to the country\'s orders at 1,280 × 720, and the country sheet to its pause button at 390 px',
+  check('[p14-a11y] plan 4.1: 2.4.11 while tabbing, every focus stop at least partly visible: New outbreak to Start (zombie and disease at 390 × 844 with touch, zombie at 320 × 256), your own run from Play through the folded World response bar to the country\'s orders at 1,280 × 720, and the country sheet to its pause button at 390 px; from Play into the open country sheet at 390 × 844 with touch and 320 × 256, through World response\'s levers, each stop under the sheet scrolled above it',
     bad.length === 0, bad.slice(0, 4).join('; '));
   const page = await openPage(ctx, 'p14-forced', { view: P14_SIZES[0][1] }), fc = [];
   try {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uko/OzjmW7iCec+Q3bIK4GVGxbfNtXiEmAnFASLbjg8=' 'sha256-8glLv2FBs1lyLE/kVOtsSw8OQswQzHr5IfwVj864ZTk=' 'sha256-Jc0CrkhsxQY+AhWk5M+xXeg3AMh6xIusTVfcaq8+u4k=' 'sha256-C+fCkURy5+w6FJwI7xgmQYL3zhaRakK3ljI3Ll1LSzg=' 'sha256-rIxcnnro3LIgFJWVN+KuAynrVWnRciOIME+Ch8Mn8K8=' 'sha256-W8gVVzX5cnoN0Up/1K4GGIXD3QGvsThOqPdes4dO8rQ=' 'sha256-IJFzlxhcuXK2skcEteD9VeP+ELpmGwdSbMOgicBfrv4=' 'sha256-JMmxxD/XVBY7AUDdWleTZhx4XP/OZZx/PGjFdo2bk5k=' 'sha256-iV8loPfnhUENxixoaY0/S7RBmFHfJ5+QuYYDY60MlGg=' 'sha256-Hyao3bUfFvg45kkCaom5jypF35OC4To/thJAbWXz3Vg='; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uko/OzjmW7iCec+Q3bIK4GVGxbfNtXiEmAnFASLbjg8=' 'sha256-8glLv2FBs1lyLE/kVOtsSw8OQswQzHr5IfwVj864ZTk=' 'sha256-Jc0CrkhsxQY+AhWk5M+xXeg3AMh6xIusTVfcaq8+u4k=' 'sha256-C+fCkURy5+w6FJwI7xgmQYL3zhaRakK3ljI3Ll1LSzg=' 'sha256-rIxcnnro3LIgFJWVN+KuAynrVWnRciOIME+Ch8Mn8K8=' 'sha256-W8gVVzX5cnoN0Up/1K4GGIXD3QGvsThOqPdes4dO8rQ=' 'sha256-IJFzlxhcuXK2skcEteD9VeP+ELpmGwdSbMOgicBfrv4=' 'sha256-JMmxxD/XVBY7AUDdWleTZhx4XP/OZZx/PGjFdo2bk5k=' 'sha256-iV8loPfnhUENxixoaY0/S7RBmFHfJ5+QuYYDY60MlGg=' 'sha256-yr89yCPsRWKlLhs36cdyMGE3Dc8VGVbb+sAhjg/lHZs='; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Zed Atlas</title>
 <script>(function(){var d=document,h=d.documentElement;h.className=h.className?h.className+" zboot":"zboot";window.ZBOOT={"out":"offline","ver":"12","prefix":"zed-offline-12."};var n=["d3","topojson","ZDATA","ZREALISM","ZSim","ZOfficial","ZTerms","ZExercise"],t="This file is incomplete or damaged, or its scripts were blocked. Download it again and compare its SHA-256 with the one published with it; if it matches, ask IT to allow this file's scripts (see the instructions distributed with this file).";function end(){var k,m=!(window.ZEND||window.ZedDebug);for(k=0;k<n.length;k++)if(typeof window[n[k]]==="undefined")m=true;if(!m)return;var l=d.getElementById("z-legacy");if(l&&window.getComputedStyle&&window.getComputedStyle(l,null).display!=="none")return;h.className+=" zdamaged";var z=d.getElementById("z-damaged"),b=d.body||h;if(!z){z=d.createElement("div");z.id="z-damaged";z.className="z-notice";z.setAttribute("role","alert");b.insertBefore(z,b.firstChild);}if(z.textContent!==t)z.textContent=t;}if(window.addEventListener)window.addEventListener("load",end,false);})();</script>
@@ -14951,6 +14951,7 @@ keepFocus(() => {
 flushSettle(true);
 if (isPhone()) closePanel(false);
 startRun({ pz: key, params: demoMode ? Object.assign(setupParams('zombie'), quickStrain()) : setupParams(), seed: setup.seed });
+if (ready()) rdyFocus();
 });
 });
 $('country').addEventListener('keydown', trapSheetTab);
@@ -15058,6 +15059,7 @@ const back = endDisplaced && restore !== false && !!(sim && sim.outcome) && endS
 endDisplaced = false;
 const trigger = sheetReturn.get(p);
 p.hidden = true;
+padSheet();
 respAdj = false;
 respFold();
 setHTML($('cp-route'), '');
@@ -16327,7 +16329,9 @@ const suChecked = () => (fPg() ? document.querySelector('#pg-preset-options inpu
 function rdyFocus() {
 focusEl($('btn-play'));
 $('btn-play').scrollIntoView({ block: 'nearest' });
+if (!$('ready-cue').hidden) $('ready-cue').scrollIntoView({ block: 'nearest' });
 }
+function padSheet() { document.documentElement.style.scrollPaddingBottom = isPhone() && !$('country').hidden ? $('country').offsetHeight + 8 + 'px' : ''; }
 function carry(src) {
 respMeta().forEach((m) => { (pg() ? setup.presp : setup.resp)[m.key] = run.params0[m.key]; });
 setup.src[MODE] = src;
@@ -16467,6 +16471,8 @@ $('demo-choose').ariaHasPopup = 'dialog';
 $('demo-choose').addEventListener('click', () => openSetup($('demo-choose'), suChecked));
 const rc = hel('p', { id: 'ready-cue', hidden: true });
 $('transport-slot').after(rc);
+new ResizeObserver(padSheet).observe($('country'));
+onMQ(MQ.phone, padSheet);
 hel('span', { id: 'rc-lv' }, null, rc);
 hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-lv' }, 'Set', rc).addEventListener('click', rcSet);
 $('resp-title').before(hel('p', { id: 'resp-ready', class: 'kicker', hidden: true }, 'Ready · day 0'));

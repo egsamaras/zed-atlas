@@ -4162,6 +4162,7 @@
         // The new run then becomes the setup form's starting point (adoptRunSetup).
         // (package 11: outside the demo the setup form's mode decides; the demo's quick start is its own zombie strain)
         startRun({ pz: key, params: demoMode ? Object.assign(setupParams('zombie'), quickStrain()) : setupParams(), seed: setup.seed });
+        if (ready()) rdyFocus();   // (G1-RI-R4-1: Ready as Start opens it)
       });
     });
     $('country').addEventListener('keydown', trapSheetTab);
@@ -4292,6 +4293,7 @@
     endDisplaced = false;
     const trigger = sheetReturn.get(p);
     p.hidden = true;
+    padSheet();
     respAdj = false;
     respFold();
     // A closed panel keeps no route in the DOM (package 7).
@@ -5777,7 +5779,10 @@
   function rdyFocus() {
     focusEl($('btn-play'));
     $('btn-play').scrollIntoView({ block: 'nearest' });
+    if (!$('ready-cue').hidden) $('ready-cue').scrollIntoView({ block: 'nearest' });   // (G1-RI-R4-3: its Set too)
   }
+  // (RA-G1R4-1, WCAG C43) A phone's open country sheet covers the page's foot: a control focused under it scrolls above it.
+  function padSheet() { document.documentElement.style.scrollPaddingBottom = isPhone() && !$('country').hidden ? $('country').offsetHeight + 8 + 'px' : ''; }
   // D6: the run's starting levels become its mode's start levers in the form, with where they came from.
   function carry(src) {
     respMeta().forEach((m) => { (pg() ? setup.presp : setup.resp)[m.key] = run.params0[m.key]; });
@@ -5935,6 +5940,8 @@
     $('demo-choose').addEventListener('click', () => openSetup($('demo-choose'), suChecked));
     const rc = hel('p', { id: 'ready-cue', hidden: true });
     $('transport-slot').after(rc);
+    new ResizeObserver(padSheet).observe($('country'));
+    onMQ(MQ.phone, padSheet);
     hel('span', { id: 'rc-lv' }, null, rc);
     hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-lv' }, 'Set', rc).addEventListener('click', rcSet);
     $('resp-title').before(hel('p', { id: 'resp-ready', class: 'kicker', hidden: true }, 'Ready · day 0'));

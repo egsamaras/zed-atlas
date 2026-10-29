@@ -14931,6 +14931,7 @@ keepFocus(() => {
 flushSettle(true);
 if (isPhone()) closePanel(false);
 startRun({ pz: key, params: demoMode ? Object.assign(setupParams('zombie'), quickStrain()) : setupParams(), seed: setup.seed });
+if (ready()) rdyFocus();
 });
 });
 $('country').addEventListener('keydown', trapSheetTab);
@@ -15038,6 +15039,7 @@ const back = endDisplaced && restore !== false && !!(sim && sim.outcome) && endS
 endDisplaced = false;
 const trigger = sheetReturn.get(p);
 p.hidden = true;
+padSheet();
 respAdj = false;
 respFold();
 setHTML($('cp-route'), '');
@@ -16307,7 +16309,9 @@ const suChecked = () => (fPg() ? document.querySelector('#pg-preset-options inpu
 function rdyFocus() {
 focusEl($('btn-play'));
 $('btn-play').scrollIntoView({ block: 'nearest' });
+if (!$('ready-cue').hidden) $('ready-cue').scrollIntoView({ block: 'nearest' });
 }
+function padSheet() { document.documentElement.style.scrollPaddingBottom = isPhone() && !$('country').hidden ? $('country').offsetHeight + 8 + 'px' : ''; }
 function carry(src) {
 respMeta().forEach((m) => { (pg() ? setup.presp : setup.resp)[m.key] = run.params0[m.key]; });
 setup.src[MODE] = src;
@@ -16447,6 +16451,8 @@ $('demo-choose').ariaHasPopup = 'dialog';
 $('demo-choose').addEventListener('click', () => openSetup($('demo-choose'), suChecked));
 const rc = hel('p', { id: 'ready-cue', hidden: true });
 $('transport-slot').after(rc);
+new ResizeObserver(padSheet).observe($('country'));
+onMQ(MQ.phone, padSheet);
 hel('span', { id: 'rc-lv' }, null, rc);
 hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-lv' }, 'Set', rc).addEventListener('click', rcSet);
 $('resp-title').before(hel('p', { id: 'resp-ready', class: 'kicker', hidden: true }, 'Ready · day 0'));
