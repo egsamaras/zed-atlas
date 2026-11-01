@@ -2111,6 +2111,47 @@ so the loop had not converged. The orchestrator recommended one bounded round an
 - If the gate passes and no such must-fix remains, G1 passes. Otherwise the package stops for the user (§6.2).
 - Gate output prints failing held-out tests by id and spec-check items by number only, never S-1's subtest titles (R-H).
 
+**G1's result (29 October 2026).** G1 passed in its last round: `npm test` with the expected failures only, the whole
+smoke 429 of 429 (U12-4 22 of 22), the drawer fit at the four sizes, and the fragment at 1,568,539 bytes (+28,479 since
+`b299815`, under the accepted 30,000). R-I, R-A and R-H passed with no must-fix item. Committed as `1025b05` with
+exposure entry 60 and pushed through the checked-push script. The reviewers' open should-fix items are on the
+orchestrator's list for stage 5's re-check (U).
+
+**Stage 2 and the later gates (29 October 2026).** The user said to resume after G1's report. From stage 2:
+- **The printer of record** is its second revision: `print.mjs` `60def863`, `selftest.mjs` `e768d588`, `rh-test.mjs`
+  `71e82826`, made by I and reviewed by R-H for RH3-3 and RH4-4, after two fix rounds and a bounded last round that
+  closed RH7-1 to RH7-4 and R3B-1 (the user chose to finish it that way on 1 November). It also judges each line
+  de-escaped (regex escapes and classes removed, JSON, JS and other escapes decoded, colour codes and invisible
+  characters removed), with separators between letters removed, and case-folded, and it applies the README-run check
+  to a single line and across lines. Screens judge whole lines, never single tokens; runs across lines go through
+  `makeDoc`. Over the 22 allowed files, the four rule-9 page files and this plan it prints no line the first revision
+  withholds and withholds 9 more README-run lines. Its header lists its known limits (RH7-5 to RH7-8, R3B-2, R3B-3,
+  RH8-2). The first revision (`0e6633da`) is kept read-only beside it.
+- **Agents' output rules, added after the printer rounds:** everything an agent prints from a printer folder, error
+  output and stack traces included, goes through the judge; temporary files and redirected error output stay in the
+  agent's own folder; agents start long runs in the background with the shell, never with the harness's background
+  option; and no agent prints facts about the held-out names themselves (lengths, word counts, letters), only totals of
+  cases.
+- **Briefs** name the held-out files of rule 1 only generically, never by a file name that names a disease (R-H RH5-2).
+  Every agent names U11-2's selection of the other disease cards whenever a run includes the package-11 checks (a whole
+  smoke or `--pathogen-only`) (RH5-1).
+- **G1's later rules carry over to every gate:** rule 9's names are built in memory only; I updates the English identity
+  allow-list as its own step after the build and after each fix round, before the gate runs, and a K4 or `#g-real`
+  change, addition or removal it would need is a §6.2 stop; the environment rule; P5-1 under load; the output rule;
+  built-page copies are deleted at the end of a run and listed (rule 15); `npm run build` runs before the smoke; long
+  runs are kept under control; a quiet machine is a 1-minute load under 5, waited for at most 15 minutes.
+- **Bounded rounds.** Following the user's choice for G1, each gate has its first run and at most three fix rounds. If
+  must-fix items remain, one bounded last round follows, as G1's: the builder fixes only the open must-fix items; the
+  gate runs in full; R-I and R-A check those fixes and regressions in the code the round changed (each fix report lists
+  the line ranges it changed); R-H audits. New findings that are not regressions go to stage 5's list. A must-fix left
+  after the last round, or a failing gate, is a §6.2 stop.
+- **R-A at G2.** R-A also reviews at G2, in addition to §5.2 item 3: a regression against G1's commit `1025b05` is
+  must-fix; its other findings go to stage 5's list.
+- **Sizes.** A stage's growth since the previous gate's build, in both files, is a gate item against its §5.3 budget
+  (stage 2: at most 19 KB, 19,456 bytes). The running total is reported against §5.3, and B12-5's 1,620,000 is the hard
+  bound. After G1, 51,461 bytes are left for stages 2 to 4.
+- **Fixes come with checks.** Every fix in a fix round adds or extends a check that would fail without it.
+
 ---
 
 ## 6. Acceptance and stop rules
