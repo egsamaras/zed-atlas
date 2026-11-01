@@ -2152,6 +2152,32 @@ orchestrator's list for stage 5's re-check (U).
   bound. After G1, 51,461 bytes are left for stages 2 to 4.
 - **Fixes come with checks.** Every fix in a fix round adds or extends a check that would fail without it.
 
+**Stage 2's rulings (1 November 2026).** Builder R's first session built plan 2.2.1 and 2.2.5. Its second session
+stopped under §6.2 before any edit: two pre-package smoke checks that neither §4.3 nor this section listed pin texts
+that plan 2.2.2 and 2.6.4 change, and two terms.test assertions needed a ruling. The user took the orchestrator's
+recommendations:
+- **U6-4** (the smoke's fog check of tiles, panel and tooltip) is a changed check. For a country that is down or
+  fallen, the panel's "What officials report" text ends with "No reports since day N" (FW-1) in place of the reporting
+  sentence; a country still reporting keeps "Reports come about every 7 days, N days behind." Its other parts are
+  unchanged: the tile labels, the as-of line, the origin and chips, the tooltip and the table's columns.
+- **U11-4** (the smoke's check of fog in a COVID-19-like run) is a changed check. The disease gap list states its
+  definition once, and every gap row has the compact form "X: A reported, B in truth (r×)" (FW-12, DM-14); no row says
+  "over-reported". Its other parts are unchanged: the Cases row ending with `rv.cases.truth`, the neutral words of the
+  late announcement and the silent countries, the totals note right after `#ec-stats`, and the hospital row.
+- **terms.test's pins of the disease `rv.gap` and `rv.firstOnly` values** change to FW-12's compact wording. The two
+  keys carry it; no new keys are added for the old wording.
+- **terms.test's zombie-mode fog assertions on re-infection** (from `evText` and from `groupText`) change to the
+  wording FW-5 sets for zombie fog.
+- **The common day** of plan 2.2.1 is the first day any of the compared futures fell. If none fell, it is the latest
+  end day, and a future that ended sooner (contained, or the epidemic over) is held at its final figure. This is the
+  reading that gives the plan's own figures (+22 at a common day; the world still fell in all 5, about 80 days later);
+  comparing each future at its own final figure gives nationwide cordons -6 to -19 points. P14-3 pins it.
+- **Spec-check item 16** fails at `1025b05` and at `bd27600` with the same single missing entry. It is part of G1's
+  expected S-1 failure, not stage 2's.
+- **Flags before building.** From stage 3, when the prep agent flags a pre-package check that the stage's units would
+  change and that neither §4.3 nor this section lists, the orchestrator brings it to the user (§6.2) before the
+  builder starts.
+
 ---
 
 ## 6. Acceptance and stop rules
