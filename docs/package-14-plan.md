@@ -2178,6 +2178,23 @@ recommendations:
   change and that neither §4.3 nor this section lists, the orchestrator brings it to the user (§6.2) before the
   builder starts.
 
+**Stage 2's second rulings (1 November 2026).** R's second session built plan 2.2.2, 2.2.3 and 2.6.4, then stopped
+under §6.2 once more, before its last test runs. The user took the orchestrator's recommendations:
+- **U6-4's sentence for a country still reporting** also accepts exactly "1 case" (FW-13):
+  `(1 case|[\d.,]+[KMB]? cases) and`. Nothing else in it is loosened.
+- **U6-6's reveal list** also takes FW-13's wording when one country alone stayed silent ("it knew and kept quiet", ";
+  it fell"), besides FW-6, FW-7 and FW-12 (§4.3).
+- **FW-5 and exercises.** In stage 2, a run inside an exercise keeps the engine's re-infection wording, so U10's
+  parity check (the exercise's news equals the page's official feed) holds by design at G2. Stage 3 (X) moves the
+  exercise's own news in `src/exercise.js` to FW-5's wording and removes the page's exception in the same stage;
+  exercise.test's pin of that news (`test/exercise.test.mjs` line 2789 at `528f96b`) is one of stage 3's changed
+  checks.
+- **Wording-only changes for the rest of stage 2.** Until G2 is committed, a pre-package check that fails only because
+  it pins wording that FW-1, FW-5, FW-12 and DM-14, or FW-13 change may be changed in the smallest way that admits
+  exactly the new wording, with nothing else loosened. Each is listed in the builder's changed checks with its unit,
+  R-I checks each at G2, and the list is added to this section with G2's commit. Any other new expected value is still
+  a §6.2 stop.
+
 ---
 
 ## 6. Acceptance and stop rules
