@@ -2195,6 +2195,20 @@ under §6.2 once more, before its last test runs. The user took the orchestrator
   R-I checks each at G2, and the list is added to this section with G2's commit. Any other new expected value is still
   a §6.2 stop.
 
+**G2's rulings (2 November 2026).** Gate G2's first run passed every test, size, fit and timing item; its one open
+item was U6-9's registration. R-I, R-A and R-H found must-fix items, and R's first fix round stopped under §6.2 before
+any edit, over the true-map toggle. The user took the orchestrator's recommendations:
+- **The true-map toggle** (`#ec-reveal-map`, RA-G2R0-1) is a plain button with FW-9's two labels, "Show the true map"
+  and "Back to official figures", and no `aria-pressed`; a class styles its on state. U6-6's two toggle checks (smoke
+  lines 2070 and 2080 in the tree G2 tested) and U8-3's two (4141 and 4157) are changed checks: each reads the
+  toggle's state from its label and requires that the toggle carries no `aria-pressed`. Nothing else in them changes.
+  U14-12's pressed assertions change with them.
+- **U6-9's wider leak scan** is U14-11's extension of U6-9, as plan 2.2.2 and §4.1's U14-11 row say, and is registered
+  here as a changed check: it also hovers the most populous frozen country, scans its panel and the Table, and
+  requires such a pass. No expected value changes and nothing is loosened; U10-7's lines are unchanged.
+- **RI-G2R0-5** (when all five pairs are within a point, the template's middle sentence is false) goes to stage 5's
+  list; plan 2.2.1's template is unchanged in stage 2.
+
 ---
 
 ## 6. Acceptance and stop rules
