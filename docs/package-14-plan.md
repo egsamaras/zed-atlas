@@ -2263,6 +2263,24 @@ the later gates, and its figures replace the ones they name wherever this plan g
   kept `desk.reopenBlocked`'s value (U10-3 pins it) and added `desk.reopenAnswer` for the answer case, which needed no
   ruling.
 
+**G3's allow-list stop and the user's answer (3 November 2026).** E's second session finished: the whole smoke passed
+449 of 452, its three failures U12-1 (a), (b) and (c) only; stage 3 had grown 24,666 bytes of its 28,672, and the
+running total since `b299815` was 72,588. Agent I's allow-list step then stopped under §6.2 before any write, because
+U12-1 failed in three ways that no fixture entry can express. `tools/en-identity.mjs`, frozen by §1.2 item 6, presses
+Play once in its halt session, which D14 now arms rather than plays, and its resume reload waits for a run that ER-1's
+cover does not build; and the pseudo-locale cross-check missed 8 texts in the brief's section-2 list. The user chose
+as follows.
+- **Two step-only changes to the tool, made by I.** The halt session presses Play again when it is armed, as the
+  smoke's Play presses do (§4.3, D14). The resume reload accepts the shown cover as ready, as `openPage` and `p10Open`
+  do (the paragraph above), and presses Resume only if a later step of that session needs the run. No assertion,
+  state, session or comparison is removed or loosened, the K4 and `#g-real` guards are untouched, and no line the
+  filter withholds is edited. This is the one exception to §1.2 item 6 for this file: it gets its own line in A39, and
+  R-H reviews it at G3.
+- **The pseudo-locale misses go to E.** E finds their cause and fixes the page so that the brief's English and
+  pseudo-locale pages have the same structure, with a check that fails without the fix; a fix that would need a change
+  to the tool is a §6.2 stop. Then I writes the fixture's entries for stage 3's groups with the tool's changes in
+  place, and the p12 identity group passes before G3 runs.
+
 ---
 
 ## 6. Acceptance and stop rules
