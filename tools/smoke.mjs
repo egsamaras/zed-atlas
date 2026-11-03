@@ -158,7 +158,9 @@ async function netGuard(page) {
   });
 }
 function guardBrowser(browser) {
-  const wrap = (o) => { const np = o.newPage.bind(o); o.newPage = async (...a) => { const p = await np(...a); await netGuard(p); return p; }; return o; };
+  // (package 14, plan 2.2.1 and plan 4.3: the set-up turns the paired-futures batches off before every page's scripts; the
+  // checks of plan 2.2.1 turn them on with ZedDebug.batches)
+  const wrap = (o) => { const np = o.newPage.bind(o); o.newPage = async (...a) => { const p = await np(...a); await netGuard(p); await p.evaluateOnNewDocument(() => { window.ZedBatches = false; }); return p; }; return o; };
   wrap(browser);
   const cc = browser.createBrowserContext.bind(browser);
   browser.createBrowserContext = async (...a) => wrap(await cc(...a));
@@ -465,7 +467,7 @@ async function interactionChecks(page) {
       r.label === 'Internal cordons' && /^Seal infected districts .* Nationwide: /.test(r.help), `${r.labels.join(' / ')}; "${r.vt}"`);
     await page.evaluate(() => document.getElementById('p-cordons').dispatchEvent(new Event('change', { bubbles: true })));
     const ghost = await waitFor(page, () => [...document.querySelectorAll('#timeline-svg .ghost-label')]
-      .some((g) => /^Without nationwide cordons: [<>]?\d+% left$/.test(g.textContent)), null, 10000);
+      .some((g) => /^This future without nationwide cordons: [<>]?\d+% left$/.test(g.textContent)), null, 10000);
     const s = await page.evaluate(() => ({
       ev: window.ZedDebug.sim.events.filter((e) => e.type === 'intervention' && e.data && e.data.param === 'cordons').map((e) => e.text),
       cordons: window.ZedDebug.sim.params.cordons,
@@ -482,11 +484,11 @@ async function interactionChecks(page) {
       inp.dispatchEvent(new Event('change', { bubbles: true }));
     });
     const kept = await waitFor(page, () => [...document.querySelectorAll('#timeline-svg .ghost-label')]
-      .some((g) => /^With nationwide cordons kept: [<>]?\d+% left$/.test(g.textContent)), null, 10000);
+      .some((g) => /^This future with nationwide cordons kept: [<>]?\d+% left$/.test(g.textContent)), null, 10000);
     const k = await page.evaluate(() => ({ labels: [...document.querySelectorAll('#timeline-svg .ghost-label')].map((g) => g.textContent),
       result: document.getElementById('resp-result').textContent, cordons: window.ZedDebug.sim.params.cordons }));
     check('cordons Nationwide -> Hot zones: the ghost is labelled with the setting it kept', kept && k.cordons === 1 &&
-      !k.labels.some((t) => /^Without hot-zone cordons/.test(t)) && /^Hot-zone cordons: [<>]?\d+% of humans left by day \d+, against [<>]?\d+% with nationwide cordons kept \(/.test(k.result),
+      !k.labels.some((t) => /^This future without hot-zone cordons/.test(t)) && /^Hot-zone cordons, in this one future: [<>]?\d+% of humans left by day \d+, against [<>]?\d+% with nationwide cordons kept \(/.test(k.result),
       `${k.labels.join(' | ')}; "${k.result}"`);
   });
 
@@ -626,13 +628,13 @@ async function interactionChecks(page) {
       btn: !!document.querySelector('#odds .odds-stage #odds-run'),
     }));
     check('odds: empty state (outlined "10 futures", one sentence, placeholder bar, button)',
-      /is-empty/.test(e.fig) && e.num === '10' && /10 times/.test(e.blurb) && e.bar === 0 && e.btn, JSON.stringify(e));
+      /is-empty/.test(e.fig) && e.num === '10' && / ten times /.test(e.blurb) && e.bar === 0 && e.btn, JSON.stringify(e));
     const t0 = Date.now();
     await page.click('#odds-run');
     const ok = await waitFor(page, () => /^In \d+ futures/.test(document.getElementById('odds-text').textContent), null, 30000);
     const s = await page.evaluate(() => ({ text: document.getElementById('odds-text').textContent, segs: document.querySelectorAll('#odds-bar .seg').length,
       num: document.getElementById('odds-num').textContent, unit: document.getElementById('odds-unit').textContent }));
-    check('odds: 10 futures', ok && /^In 10 futures/.test(s.text) && s.segs >= 1 && /^\d+%$/.test(s.num) && /^of futures /.test(s.unit),
+    check('odds: 10 futures', ok && /^In 10 futures/.test(s.text) && s.segs >= 1 && /^\d+$/.test(s.num) && /^of 10 futures /.test(s.unit),
       `${s.num} ${s.unit} / ${s.text} (${Date.now() - t0} ms)`);
     // BEH-8: a mid-run change makes those odds stale, so they are cleared.
     await page.evaluate(() => {
@@ -1612,15 +1614,16 @@ async function oddsRegionChecks(page, label) {
   }
   const ms = times[1], first = times[0];
   const r = await page.evaluate(() => {
-    const D = window.ZedDebug, s = D.sim, n = { fell: 0, survived: 0, contained: 0 }, left = [];
+    // (package 14, DM-2: counts in the end card's categories; "The dead are gone" is not Contained)
+    const D = window.ZedDebug, s = D.sim, n = [0, 0, 0, 0], left = [];
     for (let k = 0; k < 10; k++) {
       const h = window.ZSim.runHeadless(D.world, Object.assign({}, s.params), (s.seed + k + 1) >>> 0, '076', { seedCount: 5 });
-      n[h.outcome]++; left.push(h.humansLeftFrac);
+      n[h.outcome === 'fell' ? 0 : h.outcome !== 'contained' ? 1 : h.humansLeftFrac > 0.99 ? 3 : 2]++; left.push(h.humansLeftFrac);
     }
     left.sort((a, b2) => a - b2);
-    const med = (left[4] + left[5]) / 2, pct = (k) => Math.round(100 * k / 10);
+    const med = (left[4] + left[5]) / 2;
     return { text: document.getElementById('odds-text').textContent,
-      want: `In 10 futures: fell ${pct(n.fell)}%, long night ${pct(n.survived)}%, contained ${pct(n.contained)}%. Median humans left ${Math.round(med * 100)}%.` };
+      want: `In 10 futures: ${n[0]} fell, ${n[1]} reached the long night, ${n[2]} ended with the dead gone, ${n[3]} were contained. Median humans left ${Math.round(med * 100)}%.` };
   });
   check(`[${label}] U4-8: "Run 10 futures"; 10 Lurker futures from Brazil in under 5 s the first time and under 3 s the second, matching 10 runHeadless calls`,
     b[0] === 'Run 10 futures' && b[1] === 'Run 10 futures' && ok && first < 5000 && ms < 3000 && r.text === r.want, `${b.join(' / ')}; ${times.join(' then ')} ms; "${r.text}" vs "${r.want}"`);
@@ -1788,15 +1791,16 @@ async function fogOffChecks(ctx) {
   await A.p.click('#odds-run');
   const ok = await waitFor(A.p, () => /^In \d+ futures/.test(document.getElementById('odds-text').textContent), null, 30000);
   const f = await A.p.evaluate(() => {
-    const D = window.ZedDebug, s = D.sim, n = { fell: 0, survived: 0, contained: 0 }, left = [];
+    // (package 14, DM-2: counts in the end card's categories)
+    const D = window.ZedDebug, s = D.sim, n = [0, 0, 0, 0], left = [];
     for (let k = 0; k < 10; k++) {
       const h = window.ZSim.runHeadless(D.world, Object.assign({}, s.params), (s.seed + k + 1) >>> 0, '076', { seedCount: 5 });
-      n[h.outcome]++; left.push(h.humansLeftFrac);
+      n[h.outcome === 'fell' ? 0 : h.outcome !== 'contained' ? 1 : h.humansLeftFrac > 0.99 ? 3 : 2]++; left.push(h.humansLeftFrac);
     }
     left.sort((a, b) => a - b);
-    const med = (left[4] + left[5]) / 2, pct = (k) => Math.round(100 * k / 10);
+    const med = (left[4] + left[5]) / 2;
     return { text: document.getElementById('odds-text').textContent,
-      want: `In 10 futures: fell ${pct(n.fell)}%, long night ${pct(n.survived)}%, contained ${pct(n.contained)}%. Median humans left ${Math.round(med * 100)}%.` };
+      want: `In 10 futures: ${n[0]} fell, ${n[1]} reached the long night, ${n[2]} ended with the dead gone, ${n[3]} were contained. Median humans left ${Math.round(med * 100)}%.` };
   });
   check('[fog] U6-2: with fog on, the 10 futures still match 10 runHeadless calls (U4-8)', ok && f.text === f.want, `"${f.text}" vs "${f.want}"`);
   reportLog(A.p); reportLog(B.p);
@@ -1946,14 +1950,18 @@ async function fogMapChecks(ctx) {
   const sr = reporting ? await fogSurfaceState(dm, reporting) : null;
   const okLabels = (x) => x.labels.join('|') === 'Day|Humans left (reported)|Zombies (reported)|Countries fallen (known)' &&
     x.dts.join('|') === 'Humans left (reported)|Reported zombies|Reported dead';
-  const okPanel = (x) => !x.bars && !x.bitten && !x.behaviour && /^(As of day \d+ \(report of day \d+\)|No data since day \d+ · last report day \d+)$/.test(x.asof) &&
+  // (package 14, FW-1; plan 5.4, stage 2's rulings: a country down or fallen ends with "No reports since day N", its last
+  // report's day; a country still reporting keeps the reporting sentence, which also takes exactly "1 case" (FW-13; plan 5.4,
+  // stage 2's second rulings))
+  const okPanel = (x, down) => !x.bars && !x.bitten && !x.behaviour && /^(As of day \d+ \(report of day \d+\)|No data since day \d+ · last report day \d+)$/.test(x.asof) &&
     !/Infected via|across the border|by air from|by sea from|first cases in/.test(x.origin) && /^First reported on day \d+/.test(x.origin) &&
     !x.chips.some((c) => /^(Arrived|Detected|Burned out|Returned)\b/.test(c)) && x.whyTitle === 'What officials report' &&
-    /^Officials report [\d.,]+[KMB]? cases and [\d.,]+[KMB]? dead as of day \d+\. Reports come about every 7 days, \d+ days behind\.$/.test(x.why);
+    (down ? /^Officials report [\d.,]+[KMB]? cases and [\d.,]+[KMB]? dead as of day \d+\. No reports since day \d+\.$/.test(x.why) && x.why.endsWith(` since day ${(/ last report day (\d+)$/.exec(x.asof) || [])[1]}.`)
+      : /^Officials report (1 case|[\d.,]+[KMB]? cases) and [\d.,]+[KMB]? dead as of day \d+\. Reports come about every 7 days, \d+ days behind\.$/.test(x.why));
   const okTip = (x) => x.tipRows.slice(0, 3).join('|') === 'Reported cases|Reported dead|Reported zombies' && x.tipRows.includes('First reported') &&
     !x.tipRows.includes('Humans left') && !x.tipRows.includes('First case') && /(As of day \d+ \(report of day \d+\)|No data since day \d+ · last report day \d+)/.test(x.tip);
   check('[fog] U6-4: tiles, panel and tooltip say "reported" or "known"; the panel has an as-of line and no rates, bitten figure or arrival lineage; the tooltip the report\'s date',
-    okLabels(sv) && okPanel(sv) && okTip(sv) && !!sr && okPanel(sr) && okTip(sr) && /^No data since/.test(sv.asof),
+    okLabels(sv) && okPanel(sv, true) && okTip(sv) && !!sr && okPanel(sr) && okTip(sr) && /^No data since/.test(sv.asof),
     `Brazil: ${sv.asof} | ${sv.origin} | ${sv.chips.join(', ')} | ${sv.why} | tip ${sv.tip.slice(0, 140)}; ${reporting}: ${sr ? sr.asof + ' | ' + sr.tip.slice(0, 120) : 'none'}`);
   check('[fog] U6-4: the table\'s columns are Country, Status, Humans left % (reported), Reported zombies, Last report',
     // (package 12, E5: the Table's Measures column follows them; the expected value changed with the fix, the name did not)
@@ -1992,6 +2000,8 @@ const revealState = (page) => page.evaluate(() => {
   if (R) {
     want.push(`Cases ${fc(R.world.cases[0])} reported · ${fc(R.world.cases[1])} in truth`, `Dead ${fc(R.world.deaths[0])} reported · ${fc(R.world.deaths[1])} in truth`,
       `Countries fallen ${R.world.fallenRule[0]} known · ${R.world.fallenRule[1]} in truth`);
+    // (package 14, plan 4.3: FW-6, reported cases and dead that read the same)
+    if (R.world.deaths[0] >= 1 && fc(R.world.cases[0]) === fc(R.world.deaths[0])) want.push('Every reported death is also counted as a case');
     const phone = matchMedia('(max-width: 699px)').matches;
     for (const g of R.gaps.slice(0, phone ? 3 : 5)) {
       want.push(g.ratio == null ? `${nm(g.key, true)}: only its first case reported, ${fc(g.victims)} in truth`
@@ -2000,13 +2010,25 @@ const revealState = (page) => page.evaluate(() => {
     let big = null;
     for (const c of R.coverups) if (!big || c.victims > big.victims) big = c;
     if (big) want.push(`The cover-up in ${nm(big.key)} hid ${fc(big.victims)} victims for ${big.days} ${big.days === 1 ? 'day' : 'days'}`);
-    if (R.silent.count > 0) want.push(`${R.silent.count} ${R.silent.count === 1 ? 'country was' : 'countries were'} hit but never reported a case` +
-      (R.silent.coveredUp > 0 ? ` (${R.silent.coveredUp} of them knew and kept quiet)` : '') + (R.silent.fell > 0 ? `; ${R.silent.fell} of them fell` : ''));
+    // (package 14, plan 4.3: FW-13's one country as "it"; FW-7's names, after each count, when reveal()'s own tests on the
+    // truth (restated here) give the same count, more than three behind "Show which")
+    const one = R.silent.count === 1, v = D.obs.view(R.day), O = window.ZOfficial.OSTATUS, st = D.sim.state, gd = D.sim._govDown || [], sil = [], frz = [];
+    for (let i = 0; i < w.n; i++) {
+      if (!w.inhabited[i]) continue;
+      const a = st.announceDay[i];
+      if (!(a >= 0 && a <= R.day)) { if (st.firstDay[i] >= 0 && st.firstDay[i] <= R.day) sil.push(i); }
+      else if (v.status[i] === O.NODATA || (v.status[i] === O.FALLEN && (st.fallDay[i] < R.day || gd[i] === 1))) frz.push(i);
+    }
+    const names = (a) => (a.length > 3 ? 'Show which' : '') + a.map((i) => Z.nameOf(w, i, { cap: true })).join(', ');
+    if (R.silent.count > 0) want.push(`${R.silent.count} ${one ? 'country was' : 'countries were'} hit but never reported a case` +
+      (R.silent.coveredUp > 0 ? (one ? ' (it knew and kept quiet)' : ` (${R.silent.coveredUp} of them knew and kept quiet)`) : '') + (R.silent.fell > 0 ? (one ? '; it fell' : `; ${R.silent.fell} of them fell`) : ''));
+    if (R.silent.count > 0 && sil.length === R.silent.count) want.push(names(sil));
     if (R.frozen.count > 0) want.push(R.frozen.count === 1 ? '1 country stopped reporting: its government fell or lost contact' : `${R.frozen.count} countries stopped reporting: their governments fell or lost contact`);
+    if (R.frozen.count > 0 && frz.length === R.frozen.count) want.push(names(frz));
   }
   const svg = document.getElementById('timeline-svg'), hum = svg.querySelector('.area-humans');
   return { shown: vis(document.getElementById('ec-reveal')), title: (document.getElementById('ec-reveal-title') || {}).textContent, got, want, coverups: R ? R.coverups.length : 0,
-    type: D.sim.outcome && D.sim.outcome.type, map: vis(document.getElementById('ec-reveal-map')), pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'),
+    type: D.sim.outcome && D.sim.outcome.type, map: vis(document.getElementById('ec-reveal-map')), pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), tm: document.getElementById('ec-reveal-map').textContent,
     areas: (hum.getAttribute('d') || '').length > 0, fade: svg.classList.contains('fog-reveal'), anim: getComputedStyle(hum).animationName,
     ghosts: svg.querySelectorAll('.ghost-line').length, res: document.getElementById('resp-result').hidden ? '' : document.getElementById('resp-result').textContent,
     sheet: getComputedStyle(document.getElementById('endcard')).position, fog: D.fog };
@@ -2029,7 +2051,7 @@ async function fogRevealChecks(ctx) {
   const a = await revealState(dm);
   check('[fog] U6-6: mid-run in fog no truth areas and no ghost line, the result waits; at the end they appear (the areas fading in) with the true result',
     mid.ghosts === 0 && mid.resShown && mid.res === FOG_RESP && mid.areas === 0 && a.ghosts >= 1 && a.areas && a.fade && a.anim === 'fog-reveal-in' &&
-    /^Fortress travel policy: [<>]?\d+% of humans left by day \d+/.test(a.res), `mid ${JSON.stringify(mid)}; end ghosts ${a.ghosts}, areas ${a.areas}, ${a.anim}, "${a.res.slice(0, 80)}"`);
+    /^Fortress travel policy, in this one future: [<>]?\d+% of humans left by day \d+/.test(a.res), `mid ${JSON.stringify(mid)}; end ghosts ${a.ghosts}, areas ${a.areas}, ${a.anim}, "${a.res.slice(0, 80)}"`);
   check('[fog] U6-6: the world fell: "What the reports missed" equals obs.reveal() (totals, biggest gaps, the cover-up, the silent and the frozen countries)',
     a.type === 'fell' && a.shown && a.title === 'What the reports missed' && JSON.stringify(a.got) === JSON.stringify(a.want) && (a.coverups === 0 || a.got.some((t) => /^The cover-up in /.test(t))),
     a.got.join(' | ').slice(0, 400) + (JSON.stringify(a.got) === JSON.stringify(a.want) ? '' : ` ≠ ${a.want.join(' | ').slice(0, 300)}`));
@@ -2037,25 +2059,26 @@ async function fogRevealChecks(ctx) {
   const nd0 = await dm.evaluate(() => document.querySelectorAll('#map .fog-nodata').length);
   await dm.click('#ec-reveal-map');
   await sleep(200);
-  const b = await dm.evaluate(() => ({ pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), fog: window.ZedDebug.fog,
+  const b = await dm.evaluate(() => ({ pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), tm: document.getElementById('ec-reveal-map').textContent, fog: window.ZedDebug.fog,
     stamp: !document.getElementById('fog-stamp').hidden, nd: document.querySelectorAll('#map .fog-nodata').length, label: document.querySelector('#tile-humans .tile-label').textContent,
     btn: document.getElementById('btn-fog').getAttribute('aria-pressed') }));
   await dm.click('#ec-reveal-map');
   await sleep(200);
-  const c = await dm.evaluate(() => ({ pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), fog: window.ZedDebug.fog,
+  const c = await dm.evaluate(() => ({ pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), tm: document.getElementById('ec-reveal-map').textContent, fog: window.ZedDebug.fog,
     btn: document.getElementById('btn-fog').getAttribute('aria-pressed') }));
+  // (plan 5.4, G2's rulings: the toggle is a plain button: its state is read from its label, and it carries no aria-pressed)
   check('[fog] U6-6: "Show the true map" switches the map to the truth and back',
-    a.map && a.pressed === 'false' && b.pressed === 'true' && !b.fog.active && b.fog.on && !b.stamp && b.nd === 0 && nd0 > 0 && b.label === 'Humans left' && c.pressed === 'false' && c.fog.active,
+    a.map && a.pressed === null && a.tm === 'Show the true map' && b.pressed === null && b.tm === 'Back to official figures' && !b.fog.active && b.fog.on && !b.stamp && b.nd === 0 && nd0 > 0 && b.label === 'Humans left' && c.pressed === null && c.tm === 'Show the true map' && c.fog.active,
     `before ${nd0} no data; pressed ${JSON.stringify(b)}; again ${JSON.stringify(c)}`);
   // While the true map shows, "Fog of war" reads not pressed, and one press of it returns to the official view
   await dm.click('#ec-reveal-map');
   await sleep(200);
   await dm.click('#btn-fog');
   await sleep(200);
-  const tp = await dm.evaluate(() => ({ pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), fog: window.ZedDebug.fog,
+  const tp = await dm.evaluate(() => ({ pressed: document.getElementById('ec-reveal-map').getAttribute('aria-pressed'), tm: document.getElementById('ec-reveal-map').textContent, fog: window.ZedDebug.fog,
     btn: document.getElementById('btn-fog').getAttribute('aria-pressed'), stamp: !document.getElementById('fog-stamp').hidden }));
   check('[fog] U6-6: while the true map shows, "Fog of war" reads not pressed; one press of it shows the official figures again, fog still on',
-    b.btn === 'false' && c.btn === 'true' && tp.btn === 'true' && tp.pressed === 'false' && tp.fog.on && tp.fog.active && !tp.fog.trueMap && tp.stamp,
+    b.btn === 'false' && c.btn === 'true' && tp.btn === 'true' && tp.pressed === null && tp.tm === 'Show the true map' && tp.fog.on && tp.fog.active && !tp.fog.trueMap && tp.stamp,
     `true map ${b.btn}; back ${c.btn}; after a press ${JSON.stringify(tp)}`);
   // Replay resets it
   await dm.evaluate(() => document.getElementById('ec-reveal-map').click());
@@ -2241,7 +2264,9 @@ async function leakScan(page, day) {
   await sleep(250);
   const pick = await page.evaluate(() => {
     const D = window.ZedDebug, s = D.sim, w = D.world, st = s.state, d = D.viewDay;
-    let silent = null, ann = null, ord = null;
+    // (package 14, U14-11: also the most populous country frozen on the day, No data or Fallen in the official view)
+    const v = D.obs ? D.obs.view(d) : null, O = window.ZOfficial ? window.ZOfficial.OSTATUS : {};
+    let silent = null, ann = null, ord = null, frz = null;
     const ordered = new Set(s.events.filter((e) => e.day <= d && e.type === 'lockdown' && e.data && e.data.basis).map((e) => e.key));
     for (let i = 0; i < w.n; i++) {
       if (!w.inhabited[i] || (w.point && w.point[i]) || i === w.indexOf('010')) continue;
@@ -2249,12 +2274,13 @@ async function leakScan(page, day) {
       if (reached && !a && (!silent || +w.countries[i].pop > +w.countries[silent].pop)) silent = i;
       if (a && (!ann || +w.countries[i].pop > +w.countries[ann].pop)) ann = i;
       if (ordered.has(w.countries[i].key) && (!ord || +w.countries[i].pop > +w.countries[ord].pop)) ord = i;
+      if (v && (v.status[i] === O.NODATA || v.status[i] === O.FALLEN) && (frz == null || +w.countries[i].pop > +w.countries[frz].pop)) frz = i;
     }
     const key = (i) => (i == null ? null : w.countries[i].key);
-    return { silent: key(silent), ann: key(ann), ord: key(ord) };
+    return { silent: key(silent), ann: key(ann), ord: key(ord), frz: key(frz) };
   });
   const tips = [];
-  for (const k of [pick.silent, pick.ann]) {
+  for (const k of [pick.silent, pick.ann, pick.frz]) {
     if (!k) continue;
     const pt = await page.evaluate((key) => window.ZedDebug.mapXY(key), k);
     await page.mouse.move(pt.x, pt.y);
@@ -2328,6 +2354,23 @@ async function leakScan(page, day) {
     r.skipped.push(...b.skipped.filter((x) => /^basis /.test(x)));
     Object.assign(r, { basis: b.basis, guide: r.guide || b.guide });
   }
+  // package 14 (plan 4.1, U14-11): the frozen country's panel (its tooltip is among the tooltips above), then the Table with
+  // its frozen cells, each scanned the same way for every true-only figure
+  if (pick.frz) {
+    await page.evaluate((k) => window.ZedDebug.select(k), pick.frz);
+    await sleep(350);
+    const f = await page.evaluate(scan, '', pick.frz, null);
+    r.leaks.push(...f.leaks.map((x) => `${x} (${pick.frz}'s panel)`));
+    if (await page.evaluate(() => { const b = document.getElementById('btn-table'); return !!b && !b.disabled && !b.closest('[hidden]') && b.getClientRects().length > 0; })) {
+      await page.evaluate(() => document.getElementById('btn-table').click());
+      await sleep(350);
+      const t = await page.evaluate(scan, '', pick.frz, null);
+      r.leaks.push(...t.leaks.map((x) => `${x} (the Table)`));
+      r.table = t.truth;
+      await page.evaluate(() => document.getElementById('btn-table').click());
+      await sleep(200);
+    }
+  }
   await page.evaluate(() => { const c = document.getElementById('cp-close'); if (!document.getElementById('country').hidden) c.click(); });
   return Object.assign(r, { pick });
 }
@@ -2351,7 +2394,7 @@ async function fogLeakChecks(ctx) {
   const leaks = res.flatMap((x) => x.leaks.map((l) => `${x.page} day ${x.day}: ${l}`));
   const skipped = [...new Set(res.flatMap((x) => x.skipped))];
   check('[fog] U6-9: leak scan (guide closed): no true-only figure in the visible text, titles, aria-labels, aria-valuetexts or tooltips, on a Lurker before any announcement and on the demo with many collapses',
-    leaks.length === 0 && res.every((x) => !x.guide && x.truth >= 3) && res.slice(0, 2).every((x) => !!x.pick.silent) && res.some((x) => !!x.pick.ord),
+    leaks.length === 0 && res.every((x) => !x.guide && x.truth >= 3) && res.slice(0, 2).every((x) => !!x.pick.silent) && res.some((x) => !!x.pick.ord) && res.some((x) => !!x.pick.frz && x.table >= 3),
     (leaks.slice(0, 4).join('; ') || `${res.length} scans, ${res.reduce((a, x) => a + x.truth, 0)} true-only figures; ` +
       `${res.filter((x) => x.pick.ord).length} with the panel of a country ordered on its own count, ${res.reduce((a, x) => a + (x.basis || 0), 0)} of its reported figures`) +
       `; skipped under 3 characters: ${skipped.join(', ') || 'none'}`);
@@ -4092,13 +4135,14 @@ const p8Card = (page) => page.evaluate(() => {
   const $ = (id) => document.getElementById(id);
   return { hidden: $('endcard').hidden, texts: ['ec-kicker', 'ec-title', 'ec-sub', 'ec-chain-title'].map((id) => $(id).textContent),
     nodes: ['ec-stats', 'ec-chain', 'ec-reveal-list'].map((id) => $(id).childNodes.length), links: document.querySelectorAll('#endcard .chain-link').length,
-    reveal: $('ec-reveal').hidden, pressed: $('ec-reveal-map').getAttribute('aria-pressed'),
+    reveal: $('ec-reveal').hidden, pressed: $('ec-reveal-map').getAttribute('aria-pressed'), tm: $('ec-reveal-map').textContent,
     chain: $('ec-chain').innerHTML, stats: $('ec-stats').innerHTML, items: $('ec-reveal-list').children.length,
     resp: $('resp-result').textContent, respHidden: $('resp-result').hidden };
 });
-const p8Empty = (x) => x.hidden && x.texts.every((t) => t === '') && x.nodes.every((k) => k === 0) && x.links === 0 && x.reveal && x.pressed === 'false';
+// (plan 5.4, G2's rulings: the true-map toggle's state is read from its label, and it carries no aria-pressed)
+const p8Empty = (x) => x.hidden && x.texts.every((t) => t === '') && x.nodes.every((k) => k === 0) && x.links === 0 && x.reveal && x.pressed === null && x.tm === 'Show the true map';
 const p8EmptyNote = (x) => `card ${x.hidden ? 'hidden' : 'shown'}, texts [${x.texts.map((t) => JSON.stringify(t.slice(0, 30))).join(', ')}], nodes [${x.nodes}], ${x.links} links, ` +
-  `reveal ${x.reveal ? 'hidden' : 'shown'}, aria-pressed ${x.pressed}`;
+  `reveal ${x.reveal ? 'hidden' : 'shown'}, toggle "${x.tm}", aria-pressed ${x.pressed}`;
 async function p8EndcardChecks(ctx) {
   const bad = [];
   let note = '';
@@ -4111,8 +4155,8 @@ async function p8EndcardChecks(ctx) {
     if (!loaded || !fog || a.hidden || !a.chain || !a.stats || a.items === 0) bad.push(`first end: ${loaded ? '' : 'the code did not load; '}fog ${fog ? 'on' : 'off'}, card ${a.hidden ? 'hidden' : 'shown'}, ${a.items} reveal items`);
     await p.click('#ec-reveal-map');
     await sleep(200);
-    const pressed = await p.evaluate(() => document.getElementById('ec-reveal-map').getAttribute('aria-pressed'));
-    if (pressed !== 'true') bad.push(`"Show the true map": aria-pressed ${pressed}`);
+    const pressed = await p.evaluate(() => { const b = document.getElementById('ec-reveal-map'); return { tm: b.textContent, aria: b.getAttribute('aria-pressed') }; });
+    if (pressed.tm !== 'Back to official figures' || pressed.aria !== null) bad.push(`"Show the true map": reads "${pressed.tm}", aria-pressed ${pressed.aria}`);
     await p.click('#ec-replay');
     await sleep(300);
     const r = await p8Card(p);
@@ -6663,7 +6707,7 @@ async function p11RunChecks(ctx) {
   const oddsPh = () => page.evaluate(() => {
     const b = document.getElementById('odds-bar'), T = (k) => window.ZTerms.t('pathogen', k);
     return { empty: !b.firstChild, vis: !b.closest('[hidden]') && b.getClientRects().length > 0, ph: getComputedStyle(b, '::before').content,
-      want: JSON.stringify([T('odds.seg.spreading'), T('odds.seg.over')].join(' · ')) };
+      want: JSON.stringify([1, 2, 3].map((i) => T('odds.s' + i)).join(' · ')) };
   });
   const ph0 = await oddsPh();
   // R-T step 9, round 4: on day 1 every untouched country's panel reads no infections acquired there, live and scrubbed
@@ -7133,7 +7177,9 @@ async function p11FogChecks(ctx) {
     // announcement and the silent countries in neutral words; under the totals, the model's sentence)
     const rest = [...document.querySelectorAll('#ec-reveal-list .rv-coverup, #ec-reveal-list .rv-silent')].map((li) => li.textContent), note = document.getElementById('ec-pg-note');
     return { cases: cases ? cases.textContent : '', ok: !!cases && cases.querySelector('.rv-t').textContent.endsWith(' ' + truth), gaps: gaps.length,
-      gapsOk: gaps.every((g) => /: (reported cases, imported ones included: [^;]+|only its first case reported); infections acquired there, in truth: /.test(g) && !/over-reported/.test(g)),
+      // (package 14, FW-12 and DM-14; plan 5.4, stage 2's rulings: the definition stated once, every row in the compact form)
+      gapsOk: gaps.every((g) => /^[^:]+: ([\d.,]+[KMB]? reported, [\d.,]+[KMB]? in truth \([\d.,]+×\)|only its first case reported, [\d.,]+[KMB]? in truth)$/.test(g) && !/over-reported/.test(g)) &&
+        [...document.querySelectorAll('#ec-reveal-list .rv-def')].map((li) => li.textContent).join('|') === T('rv.def'),
       rest: rest.length, restOk: rest.every((x) => !/\b(cover-up|hid|kept quiet|den(y|ies|ied|ial))\b/i.test(x)),
       note: !!note && !note.hidden && note.getClientRects().length > 0 && note.textContent === T('caveat.totals') && note.previousElementSibling === document.getElementById('ec-stats'),
       hosp: [...document.querySelectorAll('#ec-stats dt')].some((dt) => dt.textContent === T('ec.hospital')) };
@@ -7371,20 +7417,21 @@ async function p11EndChecks(ctx) {
   await page.click('#odds-run');
   const ran = await waitFor(page, () => /^In \d+ replays/.test(document.getElementById('odds-text').textContent), null, 60000);
   const f = await page.evaluate(() => {
-    const D = window.ZedDebug, s = D.sim, w = D.world, n = { survived: 0, contained: 0 }, inf = [], i = w.indexOf('484');
+    const D = window.ZedDebug, s = D.sim, w = D.world, n = [0, 0, 0, 0], inf = [], i = w.indexOf('484'), T = (k, p) => window.ZTerms.t('pathogen', k, p);
     for (let k = 0; k < 10; k++) {
       const x = window.ZSim.createSim(w, Object.assign({}, s.params), (s.seed + k + 1) >>> 0, { history: false });
       x.seedOutbreak('484', 5, w.split && w.split[i] === 1 ? { region: D.runRegion } : undefined);
       while (!x.outcome && x.step(1));
-      n[x.outcome.type]++;
-      inf.push(x.outcome.summary.pathogen.everInfected / w.W0);
+      // (package 14, DM-2: the end card's categories, by its own rule)
+      const e = x.outcome.summary.pathogen.everInfected;
+      n[x.outcome.type === 'fell' ? 0 : x.outcome.type !== 'contained' ? 1 : e <= window.ZSim.PATHOGEN.CONSTANTS.CONTAINED_FRAC * w.W0 ? 3 : 2]++;
+      inf.push(e / w.W0);
     }
     inf.sort((a, b) => a - b);
-    const pct = (k) => Math.round(100 * k / 10);
     // the median share in the end card's share format (R-T step 9, round 3: "<0.1%", never "0%" for a run that infected people)
     const share = (f) => { const p = f * 100; return !(p > 0) ? '0%' : p >= 100 ? '100%' : p < 0.1 ? '<0.1%' : (p > 99.9 ? '>99.9' : p.toFixed(1)) + '%'; };
     return { text: document.getElementById('odds-text').textContent, unit: document.getElementById('odds-unit').textContent,
-      want: window.ZTerms.t('pathogen', 'odds.text', { total: 10, c: pct(n.contained), b: pct(n.survived), m: share((inf[4] + inf[5]) / 2) }) };
+      want: T('odds.text', { total: 10, list: [0, 1, 2, 3].filter((k) => k || n[k]).map((k) => `${n[k]} ${T('odds.v' + k)}`).join(', '), m: share((inf[4] + inf[5]) / 2) }) };
   });
   // (R-T step 9, round 4: the hospital label short for its column, the rule in its value)
   const rows = ['Peak ill', 'Infected in all', 'Deaths', 'Peak needing hospital care', 'Countries reached', 'Hardest hit'];
@@ -7396,7 +7443,7 @@ async function p11EndChecks(ctx) {
     (e.dds[0] === 'None' || peakRe(e.illDay === e.end, false).test(e.dds[0])) && (e.dds[3] === 'None' || peakRe(e.hospDay === e.end, true).test(e.dds[3]));
   check('[p11-end] U11-7: an H1N1-like run\'s end card reads the engine\'s own outcome words and the pathogen rows (no zombie word) with the sentence that its totals are the model\'s, and "Run 10 replays" gives what 10 runs made in the page give (the median share in the end card\'s format); a peak on the run\'s last day says it is still rising at the end (R-T round 5)',
     banned.length === 0 && e.title === e.want && /^(Contained|The epidemic is over|Still spreading)\. Day \d+\.$/.test(e.title) && rows.every((x, k) => e.dts[k] === x) && e.dds[1].startsWith(e.ever + ' (') && peaksOk &&
-    e.dds[2] === e.dead && e.note && e.odds.every((x) => x === 'Run 10 replays') && ran && f.text === f.want && /^of replays /.test(f.unit) && page._log.errors.length === 0,
+    e.dds[2] === e.dead && e.note && e.odds.every((x) => x === 'Run 10 replays') && ran && f.text === f.want && /^of 10 replays /.test(f.unit) && page._log.errors.length === 0,
     `${banned.length ? 'banned ' + banned.slice(0, 2).join(' | ') + '; ' : ''}"${e.title}" (${e.type}); peaks on days ${e.illDay}/${e.hospDay} of ${e.end} worded ${peaksOk}; ${e.dts.map((x, k) => `${x}: ${e.dds[k]}`).join('; ')}; the totals sentence ${e.note}; ${e.odds[0]}; "${f.text}" vs "${f.want}"${p11Errs(page)}`);
   await page.close();
 }
@@ -12477,6 +12524,683 @@ async function p14Focus(ctx) {
   check('[p14-a11y] plan 4.1: forced colours: in New outbreak the checked simulation and strain chip (zombie mode) and the checked simulation and disease card (preset 0) each have a solid outline of 2 px or more',
     fc.length === 0, fc.join('; '));
 }
+// ---------------------------------------------------------------- package 14, stage 2: U14-9, U14-10, U14-14, U14-4's caches
+// Package 14 (plan 2.2.1, plan 2.2.5, plan 4.1): the result of a change from five pairs of futures (U14-9: the verdicts in
+// their templates, judged on the batch's common day; the waiting state; a newer change; fog; figures that add up; the same
+// verdict again; a session's history untouched by batches; the fallback, the caps, a pressed check and a hidden tab), "Was it
+// luck?" replaying the run's changes and orders on their days (U14-10), its outcomes in the end card's categories with
+// DM-6's, DM-7's, RS-13's and ZM-7's lines (U14-14), and stage 2's caches after Start, Replay, New seed and a day-0 rebuild
+// (U14-4). Batches are on only in these groups (ZedDebug.batches; the set-up turns them off). Every code is decoded by the
+// page's own decoder before it is loaded (ZedDebug.codeIndex; a P code must be preset 0 or 1, plan 1.5 rule 12). The codes
+// beside the review's were made by the page's encoder from Shambler and from preset 0. No layout read, no screenshot.
+const P14_REVIEW = 'Z2-BRA-YLWNIL-I02130A2045102', P14_CONTAIN = 'Z2-GBR-25-75562253245102', P14_EARLY = 'P1-CHN-2-B7962755A451012', P14_ENDS = 'P1-CHN-URDBDW-B7962755A451012';
+async function p14Code(page, code) {
+  const k = await page.evaluate((c) => window.ZedDebug.codeIndex(c), code);
+  if (code[0] === 'P' ? k !== 0 && k !== 1 : k !== -1) throw new Error('plan 1.5 rule 12 stop: a code that is not a zombie code or preset 0 or 1');
+  await p11Load(page, code);
+  await p14Rule12(page);
+}
+const p14Settled = (page, ms = 30000) => waitFor(page, () => { const b = window.ZedDebug.batch; return !!b && /done|cap|off|cancel/.test(b.state); }, null, ms);
+const p14Running = (page) => waitFor(page, () => { const b = window.ZedDebug.batch; return !!b && b.state === 'run'; }, null, 10000);
+// Ground flights in a country's panel (any open panel closed first).
+async function p14Order(page, key) {
+  await page.evaluate(() => { if (!document.getElementById('country').hidden) document.getElementById('cp-close').click(); });
+  await page.evaluate((k) => window.ZedDebug.select(k), key);
+  await waitFor(page, () => !document.getElementById('country').hidden);
+  await page.evaluate(() => document.getElementById('cp-air').click());
+}
+// A World response lever moved to the step holding value v, as a pointer does (input, then change).
+const p14Lever = (page, key, v) => page.evaluate((k, x) => {
+  const i = document.getElementById('p-' + k), m = (window.ZedDebug.mode === 'pathogen' ? window.ZSim.PATHOGEN : window.ZSim).PARAM_META.find((q) => q.key === k);
+  i.value = String(m.steps.indexOf(x)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true }));
+}, key, v);
+const p14Res = (page) => page.evaluate(() => {
+  const $ = (id) => document.getElementById(id);
+  return { text: $('resp-result').textContent, shown: !$('resp-result').hidden, check: !$('resp-check').hidden, cancel: !$('resp-cancel').hidden,
+    b: window.ZedDebug.batch, labels: [...document.querySelectorAll('#timeline-svg .ghost-label')].map((g) => g.textContent) };
+});
+const p14Replay = async (page, day) => { await page.evaluate(() => document.getElementById('ec-replay').click()); await sleep(200); await page.evaluate((d) => window.ZedDebug.runTo(d), day); };
+// plan 2.2.1's common day from the futures the page reports: the first day one fell, else the latest end day
+const p14Day = (pairs) => { const all = pairs.flat(), F = all.filter((f) => f.t === 'fell').map((f) => f.day); return F.length ? Math.min(...F) : Math.max(...all.map((f) => f.day)); };
+const p14Pts = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+// A finished batch's sentence says its numbers: the common day, the range of points, and the median or the counts.
+function p14Agrees(r) {
+  const b = r.b, t = r.text, pts = b && b.r ? b.r.pp.map((p) => p.pts).sort((x, y) => x - y) : [];
+  if (!b || b.state !== 'done' || pts.length !== 5 || b.pairs.length !== 5 || b.r.D !== p14Day(b.pairs) || !t.includes(' by day ' + b.r.D)) return false;
+  if (!t.includes(pts[0] === pts[4] ? p14Pts(pts[0]) + ' point' : `${p14Pts(pts[0])} to ${p14Pts(pts[4])} points`)) return false;
+  if (b.r.clear) return t.includes(' in 5 of 5 ') && t.includes(` (median ${p14Pts(pts[2])}`);
+  const n = [['up', 1], ['down', -1], ['within a point', 0]].map(([w, d]) => [b.r.pp.filter((p) => p.dir === d).length, w]).filter(([k]) => k);
+  return t.includes(' not clear from 5 ') && t.includes(' (' + n.map(([k, w]) => k + ' ' + w).join(', '));
+}
+// U14-9: the verdicts, the waiting state, the same verdict again, a newer change, fog, the figures and the history.
+async function p14Futures(ctx) {
+  const page = await openPage(ctx, 'p14-futures', { view: VIEW.desktop });
+  let p2 = null;
+  try {
+    const bad = [], on = (p) => p.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.batches = true; });
+    await on(page);
+    await p14Code(page, P14_REVIEW);
+    await page.evaluate(() => window.ZedDebug.runTo(20));
+    // Iceland's ban at day 20: the waiting state, then not clear with counts and a range; the ghost says it is one future
+    await p14Order(page, '352');
+    const run = await p14Running(page), w = await p14Res(page);
+    if (!run || !/^Iceland's flight ban: checking against luck \([1-5] of 5 futures\)…$/.test(w.text) || !w.shown || w.check || w.cancel) bad.push('waiting ' + JSON.stringify([run, w.text, w.check, w.cancel]));
+    await p14Settled(page);
+    const ice = await p14Res(page);
+    if (!/^Iceland's flight ban: not clear from 5 futures\. Run with and without it on the same luck from day 20, it changed humans left by day \d+ by [−+]?\d+ to [−+]?\d+ points \([^)]+\)\. Its effect was not the same in every future: it may be small, or depend on luck\.$/.test(ice.text) ||
+      !p14Agrees(ice) || ice.check || !ice.labels.some((l) => /^This future without Iceland's flight ban: [<>]?\d+% left \(one future; see the result for five\)$/.test(l))) bad.push('Iceland ' + JSON.stringify([ice.text.slice(0, 160), ice.labels]));
+    // the same change after Replay, and in a second page of the same run: the same verdict
+    await p14Replay(page, 20);
+    await p14Order(page, '352');
+    await p14Settled(page);
+    const again = (await p14Res(page)).text;
+    p2 = await openPage(ctx, 'p14-futures-2', { view: VIEW.desktop });
+    await on(p2);
+    await p14Code(p2, P14_REVIEW);
+    await p2.evaluate(() => window.ZedDebug.runTo(20));
+    await p14Order(p2, '352');
+    await p14Settled(p2);
+    const other = (await p14Res(p2)).text;
+    if (again !== ice.text || other !== ice.text) bad.push('the same verdict again ' + JSON.stringify([again === ice.text, other === ice.text]));
+    await p2.close(); p2 = null;
+    // nationwide cordons at day 20: 5 of 5
+    await p14Replay(page, 20);
+    await p14Lever(page, 'cordons', 2);
+    await p14Settled(page);
+    const cor = await p14Res(page);
+    if (!/^Nationwide cordons: in 5 of 5 futures from day 20, (more|fewer) humans were left by day \d+: /.test(cor.text) || !p14Agrees(cor) || !cor.b.r.clear) bad.push('cordons ' + cor.text.slice(0, 160));
+    // a zombie change that causes containment, and a COVID-19-like change that ends the epidemic earlier, each judged on the
+    // batch's common day (no future fell: the latest end day, a future that ended sooner keeping its final figure)
+    await p14Code(page, P14_CONTAIN);
+    await page.evaluate(() => window.ZedDebug.runTo(6));
+    await p14Lever(page, 'military', 2);
+    await p14Settled(page);
+    const con = await p14Res(page);
+    if (!/^Military response ×2: in 5 of 5 futures from day 6, more humans were left by day 730: .*\. With it: contained 5; without it: long night 5\.$/.test(con.text) || !p14Agrees(con) || con.b.pairs.some((q) => q[1].t !== 'contained' || q[1].day >= con.b.r.D)) bad.push('containment ' + con.text.slice(0, 200));
+    // a newer change cancels the batch: afterwards the first batch's sentence stays as it was (Shambler's slower batch)
+    await p14Replay(page, 6);
+    await page.evaluate(() => { const r = document.getElementById('resp-result'), seen = (window.__p14seen = []); new MutationObserver(() => seen.push(r.textContent)).observe(r, { childList: true, characterData: true, subtree: true }); });
+    await p14Lever(page, 'military', 2);
+    await p14Running(page);
+    const ci = await page.evaluate(() => window.ZedDebug.batch.ci);
+    await page.evaluate(() => { window.__p14mark = window.__p14seen.length; window.__p14run = window.ZedDebug.batch.state; const i = document.getElementById('p-cordons'); i.value = '2'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); window.__p14now = document.getElementById('resp-result').textContent; });
+    await p14Settled(page);
+    await sleep(2000);
+    // (the dropped batch was running, and its waiting text went at once: RI-G2R0-7)
+    const nw = await page.evaluate(() => ({ late: window.__p14seen.slice(window.__p14mark).filter((t) => t.startsWith('Military')).length, b: window.ZedDebug.batch, text: document.getElementById('resp-result').textContent, run: window.__p14run, now: window.__p14now }));
+    if (nw.b.ci !== ci + 1 || nw.b.state !== 'done' || nw.b.pairs.length !== 5 || !nw.text.startsWith('Nationwide cordons: ') || nw.late || nw.run !== 'run' || nw.now.startsWith('Military')) bad.push('a newer change ' + JSON.stringify([ci, nw.b.ci, nw.b.state, nw.late, nw.run, nw.now.slice(0, 40)]));
+    await p14Code(page, P14_EARLY);
+    await page.evaluate(() => window.ZedDebug.runTo(5));
+    await p14Lever(page, 'cordons', 2);
+    await p14Settled(page);
+    const ear = await p14Res(page);
+    if (!/^Nationwide cordons: (not clear from 5 replays\. Run with and without it on the same luck from day 5, it changed the share ever infected by day 730 by .*; deaths and peaks not compared\)\.|in 5 of 5 replays from day 5, the share ever infected was (lower|higher) by day 730: .*; deaths and peaks not compared\)\.)/.test(ear.text) ||
+      !p14Agrees(ear) || !ear.b.pairs.some((q) => q[1].t === 'contained' && (q[0].t !== 'contained' || q[1].day < q[0].day))) bad.push('an earlier end ' + ear.text.slice(0, 200));
+    await p14Rule12(page);
+    // with batches off, the one future's figures add up: the difference is the rounded figures' (the Mongolia case)
+    await p14Code(page, P14_REVIEW);
+    await page.evaluate(() => { window.ZedDebug.batches = false; window.ZedDebug.runTo(19); });
+    const sums = [];
+    for (const key of ['496', '304', '540', '352']) {
+      await p14Order(page, key);
+      await p14Settled(page);
+      const r = await p14Res(page), m = /^.+, in this one future: (\d+)% of humans left by day \d+, against (\d+)% without it \((no change|[−+]\d+ points?)\)\. (.+ )?One future can differ by luck alone\.$/.exec(r.text);
+      sums.push(!!m && r.b.state === 'off' && r.check && (m[3] === 'no change' ? m[1] === m[2] : +m[3].replace('−', '-').split(' ')[0] === m[1] - m[2]));
+    }
+    if (!sums.every(Boolean)) bad.push('the figures ' + JSON.stringify(sums));
+    // under fog the result waits for the end
+    p2 = await openPage(ctx, 'p14-futures-fog', { view: VIEW.desktop, fog: true });
+    await on(p2);
+    await p14Code(p2, P14_REVIEW);
+    await p2.evaluate(() => window.ZedDebug.runTo(20));
+    await p14Order(p2, '352');
+    await p14Settled(p2);
+    const fm = await p14Res(p2);
+    await p2.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(500);
+    const fe = await p14Res(p2);
+    if (fm.text !== FOG_RESP || !fm.shown || fe.text !== ice.text) bad.push('fog ' + JSON.stringify([fm.text.slice(0, 60), fe.text.slice(0, 60)]));
+    reportLog(p2);
+    await p2.close(); p2 = null;
+    // a scripted session ends with the same history hash and events with batches on and off
+    const hist = [];
+    for (const on2 of [true, false]) {
+      p2 = await openPage(ctx, 'p14-futures-session', { view: VIEW.desktop });
+      await p2.evaluate((x) => { window.ZedDebug.pause(); window.ZedDebug.batches = x; }, on2);
+      await p14Code(p2, P14_REVIEW);
+      await p2.evaluate(() => window.ZedDebug.runTo(20));
+      await p14Order(p2, '352');
+      await p14Settled(p2);
+      await p2.evaluate(() => window.ZedDebug.runTo(40));
+      await p14Lever(p2, 'cordons', 2);
+      await p14Settled(p2);
+      hist.push(await p2.evaluate(async () => {
+        window.ZedDebug.runToEnd();
+        const s = window.ZedDebug.sim, parts = Object.keys(s.history).sort().map((k) => new Uint8Array(s.history[k].buffer, s.history[k].byteOffset, s.history[k].byteLength));
+        const all = new Uint8Array(parts.reduce((t, p) => t + p.length, 0));
+        let o = 0;
+        for (const p of parts) { all.set(p, o); o += p.length; }
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', all))].map((v) => v.toString(16).padStart(2, '0')).join('');
+        return { h, ev: JSON.stringify(s.events), b: window.ZedDebug.batch.state };
+      }));
+      reportLog(p2);
+      await p2.close(); p2 = null;
+    }
+    if (hist[0].h !== hist[1].h || hist[0].ev !== hist[1].ev || hist[0].b !== 'done' || hist[1].b !== 'off') bad.push('the session ' + JSON.stringify(hist.map((x) => [x.h.slice(0, 12), x.ev.length, x.b])));
+    check('[p14-futures] U14-9: on the review\'s code Iceland\'s ban at day 20 is not clear, in the pinned template with its counts, range and common day, after the waiting state, and its ghost says it is one future; the same change after Replay and in a second page gives the same verdict; nationwide cordons are 5 of 5; a newer change cancels the batch, its waiting text gone at once; a change that causes containment (Shambler) and a COVID-19-like change that ends the epidemic earlier are judged on the batch\'s common day; with batches off the one future\'s figures add up (the Mongolia case); under fog the result waits for the end; a scripted session ends with the same history hash and events with batches on and off',
+      bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page));
+  } finally { if (p2) await p2.close(); await page.close(); }
+}
+// U14-9's fallback: the offline file with a slow engine forced; in both outputs a first pair slowed by the test hook and a
+// batch past its cap; a check pressed past 8 s, and Cancel; a tab hidden.
+async function p14Slow(ctx) {
+  const files = p12Files();
+  if (!files) throw new Error('the offline file needs a file: --url');
+  const pages = [], off = pathToFileURL(files.offline).href;
+  try {
+    const bad = [];
+    const open = async (label, url, slow) => {
+      const p = await p12Open(ctx, label, url, { init: [[(x) => { window.ZedSlowOverride = x; window.ZedBatches = true; }, slow]] });
+      pages.push(p);
+      await p.evaluate(() => window.ZedDebug.pause());
+      await p14Code(p, P14_REVIEW);
+      await p.evaluate(() => window.ZedDebug.runTo(20));
+      return p;
+    };
+    const one = / One future can differ by luck alone\.$/, capped = / One future can differ by luck alone\. Not checked against luck: this took too long\.$/;
+    // the offline file with a slow engine forced: no batch starts, also once its notice is dismissed; "Check against luck"
+    // shows, and pressed it runs the five pairs
+    const s = await open('p14-slow-offline', off, true);
+    const sl = [await s.evaluate(() => !!document.getElementById('slow-note') && window.ZedDebug.slow.slow)];
+    for (const key of ['352', '304']) {
+      if (key === '304') await s.evaluate(() => document.getElementById('slow-dismiss').click());
+      await p14Order(s, key);
+      await p14Settled(s);
+      const r = await p14Res(s);
+      sl.push(r.b.state === 'off' && !r.b.pairs && r.check && !r.cancel && one.test(r.text) && (key === '352' || await s.evaluate(() => !document.getElementById('slow-note'))));
+    }
+    await s.evaluate(() => { document.getElementById('cp-close').click(); document.getElementById('resp-check').click(); });
+    await p14Settled(s);
+    const sc = await p14Res(s);
+    sl.push(sc.b.state === 'done' && sc.b.pressed && /^Greenland's flight ban: (not clear from 5 futures|in 5 of 5 futures)/.test(sc.text) && !sc.check);
+    if (!sl.every(Boolean)) bad.push('a slow engine ' + JSON.stringify(sl));
+    // in both outputs: a test hook slowing the first pair stops the batch at once, both when five such pairs would pass 8 s
+    // (its own time still under 8 s: the first pair's projection, RI-G2R0-2) and when it passes 8 s by itself; past 8 s
+    // later a batch says "not checked"; a fifth pair that crosses 8 s still gives the verdict (RI-G2R1-3)
+    for (const [label, url] of [['p14-slow-fragment', opt.url], ['p14-slow-offline-fast', off]]) {
+      const p = await open(label, url, false), cap = [];
+      for (const [key, hook, k, lo, st = 'cap'] of [['352', [9000], 1, false], ['496', [2000], 1, true], ['124', [0, 0, 0, 0, 9000], 5, false, 'done'], ['304', [0, 0, 9000], 3, false]]) {
+        await p.evaluate((v) => { window.ZedDebug.batchSlow = v; }, hook);
+        await p14Order(p, key);
+        await p14Settled(p);
+        const r = await p14Res(p);
+        cap.push(r.b.state === st && r.b.pairs.length === k && (st === 'cap' ? r.check && capped.test(r.text) : !r.check && !one.test(r.text) && !r.text.includes('not checked')) && (r.b.ms < 8000) === lo);
+      }
+      if (!cap.every(Boolean)) bad.push(label + ' ' + JSON.stringify(cap));
+    }
+    // a check pressed past 8 s still finishes, showing its progress and Cancel while it runs; Cancel stops the next
+    // (the page in front: a background tab is hidden and pauses its batch). Each is pressed with focus on it, as a key press
+    // does: focus goes on to Cancel when the check starts and to the sentence when it ends, and Cancel hands it back to
+    // Check (RI-G2R1-2, RA-G2R1-1)
+    const f = pages[1], pr = [];
+    await f.bringToFront();
+    await f.evaluate(() => {
+      const r = document.getElementById('resp-result'), c = document.getElementById('resp-cancel'), k = document.getElementById('resp-check'), seen = (window.__p14seen = []);
+      new MutationObserver(() => seen.push([r.textContent, !c.hidden, document.activeElement.id])).observe(r, { childList: true, characterData: true, subtree: true });
+      window.ZedDebug.batchSlow = [0, 9000];
+      document.getElementById('cp-close').click();
+      k.focus(); k.click();
+    });
+    await p14Settled(f);
+    const pd = await p14Res(f), pa = await f.evaluate(() => document.activeElement.id);
+    pr.push((await f.evaluate(() => window.__p14seen)).some(([t, c, a]) => /^Checking against luck \([1-5] of 5\)…$/.test(t) && c && a === 'resp-cancel'));
+    pr.push(pd.b.state === 'done' && pd.b.pressed && pd.b.ms > 8000 && !pd.cancel && !pd.check && /^Greenland's flight ban: /.test(pd.text) && pa === 'resp-result');
+    await f.evaluate(() => { window.ZedDebug.batchSlow = [0, 0, 9000]; });
+    await p14Order(f, '540');
+    await p14Settled(f);
+    await f.evaluate(() => { const k = document.getElementById('resp-check'); window.ZedDebug.batchSlow = []; document.getElementById('cp-close').click(); k.focus(); k.click(); document.activeElement.click(); });
+    await sleep(1500);
+    const pc = await p14Res(f);
+    const pf = await f.evaluate(() => document.activeElement === document.getElementById('resp-check'));
+    pr.push(pc.b.state === 'cancel' && pc.check && !pc.cancel && one.test(pc.text) && pf);
+    if (!pr.every(Boolean)) bad.push('a pressed check ' + JSON.stringify([pr, pc.b.state, pc.check, pc.cancel, pf, pa, pc.text.slice(-60)]));
+    // a hidden tab pauses the batch and says so; shown again, the batch finishes
+    await f.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await p14Order(f, '036');
+    await p14Running(f);
+    await sleep(1500);
+    const hd = await p14Res(f);
+    // (shown again, the note stays in every waiting text while the batch catches up, the next pairs' too, and the verdict
+    // leaves it out: plan 2.2.1, RI-G2R1-1)
+    const un = await f.evaluate(() => {
+      const r = document.getElementById('resp-result'), seen = (window.__p14un = []);
+      new MutationObserver(() => seen.push(r.textContent)).observe(r, { childList: true, characterData: true, subtree: true });
+      delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));
+      return r.textContent;
+    });
+    await p14Settled(f);
+    const hs = await p14Res(f), hw = await f.evaluate(() => window.__p14un.filter((t) => / checking against luck \(/.test(t)));
+    const note = / \(paused while the tab was hidden\)$/;
+    if (!(hd.b.state === 'run' && hd.b.hid && hd.b.pairs.length === 0 && note.test(hd.text) && / checking against luck \(1 of 5 futures\)… \(paused while the tab was hidden\)$/.test(un) &&
+      hw.some((t) => / checking against luck \([2-5] of 5 futures\)… \(paused while the tab was hidden\)$/.test(t)) && hw.every((t) => note.test(t)) && hs.b.state === 'done' && hs.b.pairs.length === 5 && !hs.text.includes('paused'))) {
+      bad.push('a hidden tab ' + JSON.stringify([hd.b.state, hd.b.hid, hd.text.slice(-40), un.slice(-40), hw.length, hw.filter((t) => !note.test(t)).length, hs.b.state, hs.text.includes('paused')]));
+    }
+    check('[p14-futures] U14-9: the fallback: in the offline file with a slow engine forced no batch starts, also after the notice is dismissed, and "Check against luck" shows and runs; in both outputs a first pair slowed by the test hook stops the batch at once, when five such pairs would pass the cap (its own time under 8 s) and when it passes the cap itself, a batch over the cap says "not checked against luck", and a fifth pair that crosses the cap still gives the verdict; a check pressed past 8 s still finishes, and Cancel stops one, focus moving from Check to Cancel to the sentence, and from Cancel back to Check; a tab hidden pauses the batch and says so, the note staying in the waiting text after the tab is shown again and left out of the verdict',
+      bad.length === 0 && pages.every((p) => p._log.errors.length === 0), bad.slice(0, 3).join('; ') || pages.map(errNote).join(''));
+  } finally { for (const p of pages) await p.close(); }
+}
+// U14-10: "Was it luck?" replays the run's changes and orders on their days.
+async function p14Luck(ctx) {
+  const page = await openPage(ctx, 'p14-luck', { view: VIEW.desktop });
+  try {
+    const bad = [], odds = async () => { await page.evaluate(() => document.getElementById('odds-run').click()); return waitFor(page, () => /^In 10 futures/.test(document.getElementById('odds-text').textContent), null, 60000); };
+    await page.evaluate(() => window.ZedDebug.pause());
+    // no change after day 0 and no orders: every future's outcome and humans left are what the run's levels from day 0 give
+    await p14Code(page, P14_REVIEW);
+    await page.evaluate(() => window.ZedDebug.runTo(30));
+    const r0 = await odds();
+    const same = await page.evaluate(() => {
+      const D = window.ZedDebug, s = D.sim, r = D.oddsResults;
+      return r.length === 10 && r.every((x, k) => { const h = window.ZSim.runHeadless(D.world, Object.assign({}, s.params), (s.seed + k + 1) >>> 0, '076', { seedCount: 5 }); return x.outcome === h.outcome && Object.is(x.humansLeftFrac, h.humansLeftFrac); });
+    });
+    if (!r0 || !same) bad.push('no change ' + JSON.stringify([r0, same]));
+    // a day-0 order, two levels and an order later: the log holds them on their days, and its replay on the run's seed ends as
+    // the run did; each future is that replay on its own seed
+    await p14Code(page, P14_CONTAIN);
+    await p14Order(page, '076');
+    await page.evaluate(() => window.ZedDebug.runTo(15));
+    await p14Lever(page, 'travelPolicy', 3);
+    await page.evaluate(() => window.ZedDebug.runTo(30));
+    await p14Order(page, '032');
+    await page.evaluate(() => window.ZedDebug.runTo(45));
+    await p14Lever(page, 'cordons', 2);
+    const e = await page.evaluate(() => {
+      const D = window.ZedDebug, log = D.run.log.map((c) => `${c.day} ${c.key} ${c.kind}`), o = D.runToEnd(), r = D.replayLog();
+      return { log, live: [o.type, o.day, o.summary.humansLeftFrac], rep: r && [r.type, r.day, r.humansLeftFrac] };
+    });
+    if (e.log.join() !== '0 076 air,15 travelPolicy p,30 032 air,45 cordons p' || JSON.stringify(e.live) !== JSON.stringify(e.rep)) bad.push('the log ' + JSON.stringify(e));
+    const r1 = await odds();
+    const fut = await page.evaluate(() => { const D = window.ZedDebug, s = D.run.seed; return D.oddsResults.every((x, k) => { const y = D.replayLog(s + k + 1); return x.outcome === y.type && Object.is(x.humansLeftFrac, y.humansLeftFrac); }); });
+    if (!r1 || !fut) bad.push('the futures ' + JSON.stringify([r1, fut]));
+    check('[p14-luck] U14-10: "Was it luck?" replays the run\'s changes and orders on their days: the log holds a day-0 order and later levels and orders, its replay with the run\'s seed (the ZedDebug hook) reproduces the run\'s end, and each future is the log replayed on its own seed; with no change after day 0 and no orders, every future\'s outcome and humans left equal a replay of the run\'s levels from day 0',
+      bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page));
+  } finally { await page.close(); }
+}
+// U14-14: the end card's outcomes in "Was it luck?" (DM-2), the day-730 card's two-year line (DM-6), the tiles' sub-lines and
+// peaks and a low rate in Hardest hit (DM-7), the outcomes defined under the strip (ZM-7), the phone's note (RS-13).
+async function p14Ends(ctx) {
+  const page = await openPage(ctx, 'p14-ends', { view: VIEW.desktop });
+  let ph = null;
+  try {
+    const bad = [];
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Code(page, P14_ENDS);
+    const pre = await page.evaluate(() => {
+      const T = (k, p) => window.ZTerms.t('pathogen', k, p), C = window.ZSim.PATHOGEN.CONSTANTS.CONTAINED_FRAC, $ = (id) => document.getElementById(id);
+      return [$('odds-ph').textContent === [1, 2, 3].map((i) => T('odds.s' + i)).join(' · '), $('odds-def').textContent === T('odds.def', { x: Math.round(C * 100) + '%' }), $('odds-blurb').textContent === T('odds.blurb', { nw: 'ten' })];
+    });
+    if (!pre.every(Boolean)) bad.push('before a run ' + JSON.stringify(pre));
+    await page.evaluate(() => window.ZedDebug.runTo(60));
+    const tiles = await page.evaluate(() => ['ts-humans', 'ts-zombies', 'ts-fallen'].map((id) => document.getElementById(id).textContent));
+    if (!/ · \d+ of \d+ countries reached · [−+]?[\d.,]+[KMBT]? today$/.test(tiles[0]) || !/ today · peak infected now [\d.,]+[KMBT]? on day \d+$/.test(tiles[1]) || !/^[−+]?[\d.,]+[KMBT]? today$/.test(tiles[2])) bad.push('the tiles ' + JSON.stringify(tiles));
+    await page.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(400);
+    const ec = await page.evaluate(() => ({ title: document.getElementById('ec-title').textContent, rows: [...document.querySelectorAll('#ec-stats > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]) }));
+    if (ec.title !== 'Contained. Day 188.' || ec.rows[0][0] !== 'Peak ill' || !ec.rows.some(([k, v]) => k === 'Hardest hit' && v === 'China: <1 death per 100,000')) bad.push('the end card ' + JSON.stringify(ec));
+    await page.bringToFront();
+    await page.evaluate(() => document.getElementById('odds-run').click());
+    const ran = await waitFor(page, () => /^In 10 replays: /.test(document.getElementById('odds-text').textContent), null, 60000);
+    const od = await page.evaluate(() => {
+      const T = (k, p) => window.ZTerms.t('pathogen', k, p), C = window.ZSim.PATHOGEN.CONSTANTS.CONTAINED_FRAC, n = [0, 0, 0, 0];
+      window.ZedDebug.oddsResults.forEach((x) => { n[x.outcome === 'fell' ? 0 : x.outcome !== 'contained' ? 1 : x.everInfectedFrac <= C ? 3 : 2]++; });
+      const cats = [0, 1, 2, 3].filter((k) => k || n[k]);
+      return { num: document.getElementById('odds-num').textContent, unit: document.getElementById('odds-unit').textContent, text: document.getElementById('odds-text').textContent, n,
+        list: cats.map((k) => `${n[k]} ${T('odds.v' + k)}`).join(', '), want: `of 10 replays ${T('odds.v3')}, like this one`,
+        segs: [...document.querySelectorAll('#odds-bar .seg-label')].map((x) => x.textContent).join(' | '), segWant: cats.filter((k) => n[k]).map((k) => `${T('odds.s' + k)} ${n[k]}`).join(' | ') };
+    });
+    if (!ran || od.num !== String(od.n[3]) || od.unit !== od.want || !od.text.startsWith(`In 10 replays: ${od.list}. Median share ever infected `) || od.segs !== od.segWant) bad.push('the replays ' + JSON.stringify(od));
+    // the day-730 card's two-year line: a COVID-19-like run still spreading at the end
+    await p14Code(page, P14_EARLY);
+    await page.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(400);
+    const lim = await page.evaluate(() => ({ title: document.getElementById('ec-title').textContent, sub: document.getElementById('ec-sub').textContent, want: window.ZTerms.t('pathogen', 'ec.limit') }));
+    if (lim.title !== 'Still spreading. Day 730.' || !lim.sub.endsWith(' ' + lim.want)) bad.push('the two-year line ' + JSON.stringify(lim));
+    // the phone keeps 8 futures and says why; the strip's words and their definitions in zombie mode
+    ph = await openPage(ctx, 'p14-ends-phone', { view: VIEW.phone });
+    const pn = await ph.evaluate(() => {
+      const $ = (id) => document.getElementById(id), Z = (k, p) => window.ZTerms.t('zombie', k, p);
+      return [$('odds-run').textContent === 'Run 8 futures', $('odds-blurb').textContent === 'Replay from day 0 eight times with different luck, making your changes and orders on the same days. 8 futures on this device, to keep it fast.',
+        $('odds-def').textContent === Z('odds.def', { x: Math.round(window.ZSim.CONSTANTS.WORLD_FELL_HUMANS * 100) + '%' }), $('odds-ph').textContent === 'Fell · Long night · The dead are gone · Contained'];
+    });
+    if (!pn.every(Boolean)) bad.push('the phone ' + JSON.stringify(pn));
+    check('[p14-ends] U14-14: a COVID-19-like run ends "Contained. Day 188." (Hardest hit "<1 death per 100,000", "Peak ill"), and its 10 replays read in the end card\'s categories, with a Contained category, counts ("N of 10") and "like this one"; the empty strip and its definitions; the day-730 card\'s two-year line; the tiles\' countries reached under Infected so far, Deaths with its change today and the peak named "infected now"; the phone\'s 8 futures and its note',
+      bad.length === 0 && page._log.errors.length === 0 && ph._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page) + errNote(ph));
+  } finally { if (ph) await ph.close(); await page.close(); }
+}
+// U14-4, stage 2's caches: the batch and its snapshot, the change log and its index, after Replay, New seed, Start and a
+// day-0 rebuild.
+async function p14Caches(ctx) {
+  const page = await openPage(ctx, 'p14-caches', { view: VIEW.desktop });
+  try {
+    const bad = [];
+    await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.batches = true; });
+    const st = () => page.evaluate(() => {
+      const D = window.ZedDebug, b = D.batch, $ = (id) => document.getElementById(id);
+      return { b: b && [b.state, b.snap, b.ci], log: D.run.log.map((c) => [c.day, c.key, c.kind].join(' ')).join(), empty: $('resp-result').hidden && !$('resp-result').textContent && $('resp-check').hidden && $('resp-cancel').hidden,
+      lost: D.lostCache };
+    });
+    // (session 2: FW-1's contact-lost days, filled to the day by a read, are dropped too)
+  const mid = async () => { await page.evaluate(() => { window.ZedDebug.runTo(10); window.ZedDebug.lostDay('076'); }); await p14Lever(page, 'military', 2); await p14Running(page); return st(); };
+    await p14Open(page);
+    await p14Start(page);
+    await p14Order(page, '076');
+    const z = await st();
+    const want = (s, log) => !s.b && s.log === log && s.empty && s.lost === -1;
+    const runs = [];
+    for (const [name, act, log] of [['Replay', () => page.evaluate(() => document.getElementById('ec-replay').click()), '0 076 air'],
+      ['New seed', () => page.evaluate(() => document.getElementById('ec-new').click()), '0 076 air'], ['Start', async () => { await p14Open(page); await p14Start(page); }, '']]) {
+      const m = await mid();
+      await act();
+      await sleep(200);
+      await page.evaluate(() => window.ZedDebug.pause());
+      const a = await st();
+      runs.push([name, m.b && m.b[0] === 'run' && m.b[1] === true && m.b[2] === (log ? 1 : 0) + (name === 'Start' ? 1 : 0) && m.log.endsWith('10 military p') && m.lost === 10, want(a, log)]);
+    }
+    // a day-0 rebuild: the log goes back to the day-0 orders, and the next change's index follows them
+    await p14Order(page, '076');
+    const pre = await page.evaluate(() => { window.ZedDebug.lostDay('076'); return window.ZedDebug.lostCache; });
+    await p14Lever(page, 'cordons', 2);
+    await sleep(300);
+    const rb = await st(), rm = await mid();
+    runs.push(['rebuild', pre === 0 && want(rb, '0 076 air'), rm.b && rm.b[2] === 1]);
+    if (!want(z, '0 076 air') || runs.some((r) => !r[1] || !r[2])) bad.push(JSON.stringify([z, runs]));
+    check('[p14-day0] U14-4 (stage 2): the paired-futures batch and its snapshot are dropped, the change log and its index go back to the day-0 orders, and the contact-lost days (FW-1) are worked out again, after Replay, New seed, Start and a day-0 rebuild; the result and its buttons are empty',
+      bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 2).join('; ') || errNote(page));
+  } finally { await page.close(); }
+}
+
+// ---------------------------------------------------------------- package 14, stage 2's second part: U14-11, U14-12, U14-24
+// Package 14 (plan 2.2.2, plan 2.2.3, plan 2.6.4, plan 4.1): fog during play (U14-11: a frozen country's tooltip, panel and
+// Table cell from the observer's public view, the same after scrubbing and after a reload from the code; a silent country;
+// the fog note; F, the button and the reveal toggle said within a second; the leak scan over the new strings; the dimmed
+// cell's contrast; SPEC B.1 item 34), the reveal (U14-12: its summary and toggle in the first view, "In truth", the toggle's
+// label, the masthead's stamp and the map's banner, the map in view on phones and tablets, the true series in each mode's
+// words) and its gap list (U14-24: names matching obs.reveal()'s counts, rows that open their country, the disease rows'
+// compact form under one definition, no item in lower case). Runs: Sprinters from Brazil of seeds 12 (the review's demo
+// run: country 826 fallen on day 45, its contact lost on day 41; 426 silent; one government denying at the end) and 7 (one
+// silent country that knew), the review's Shambler, the demo, and preset 0 from Brazil, seeds 3 and 21 (seed 21's largest
+// late announcement is a name written with "the"). Every code is decoded by the page first (p14Code). Layout and contrast
+// reads follow p14Guard.
+const P14_SHAMBLER = 'Z2-BRA-1NEHR4T-75562253245102';
+const p14Sprinter = async (page, seed) => { const c = await scenarioCode(page, '076', 'sprinter', seed); await p14Code(page, c); return c; };
+const p14Disease = async (page, seed) => { const c = await p11Code(page, await page.evaluate(() => window.ZSim.PATHOGEN.PRESET_ORDER[0]), '076', seed); await p14Code(page, c); return c; };
+// Country k on the view day from the observer's views alone: its status, last report and contact-lost day (the first day
+// of its run of No data or Fallen days, -1 if not frozen).
+const p14Lost = (page, k) => page.evaluate((key) => {
+  const D = window.ZedDebug, O = window.ZOfficial.OSTATUS, i = D.world.indexOf(key), d = D.viewDay, st = (t) => D.obs.view(t).status[i];
+  const fz = (t) => st(t) === O.NODATA || st(t) === O.FALLEN, v = D.obs.view(d);
+  let t = d;
+  while (fz(t) && t > 0 && fz(t - 1)) t--;
+  return { fallen: v.status[i] === O.FALLEN, nodata: v.status[i] === O.NODATA, none: v.status[i] === O.NONE, pub: v.pub[i], lost: fz(d) ? t : -1 };
+}, k);
+// What a fog page shows of country k: its tooltip (hovered), its panel's official line and its Table cell's frozen class.
+async function p14FogRead(page, k) {
+  await page.evaluate(() => { if (!document.getElementById('country').hidden) document.getElementById('cp-close').click(); });
+  const pt = await page.evaluate((key) => window.ZedDebug.mapXY(key), k);
+  await page.mouse.move(pt.x, pt.y);
+  await waitFor(page, () => !document.getElementById('tooltip').hidden, null, 1500);
+  const tip = await page.evaluate(() => document.getElementById('tooltip').innerText.replace(/\s+/g, ' '));
+  await page.mouse.move(5, 5);
+  await page.evaluate((key) => window.ZedDebug.select(key), k);
+  await waitFor(page, () => !document.getElementById('country').hidden);
+  return Object.assign(await page.evaluate((key) => {
+    const $ = (id) => document.getElementById(id), why = $('cp-why-text').textContent;
+    $('cp-close').click();
+    $('btn-table').click();
+    const td = document.querySelector(`#country-table tbody tr[data-key="${key}"] td:nth-child(3)`), frz = !!td && td.classList.contains('frz');
+    $('btn-table').click();
+    return { why, frz };
+  }, k), { tip });
+}
+const p14Said = (page, text) => waitFor(page, (t) => document.getElementById('live').textContent === t, text, 1000);
+// One axe rule on one part of the page (country k's Table row scrolled into view first, when given): [violations, passes,
+// incomplete results] among the nodes inside sel, then every violation in the part. Only passes count as checked (RA-G2R0-7).
+async function p14AxeIn(page, rule, part, sel, k) {
+  const src = await p12AxeText();
+  if (!await page.evaluate(() => !!(window.axe && window.axe.run))) await page.evaluate(src);
+  await p14Guard(page);
+  return page.evaluate(async (rule, part, sel, key, excl) => {
+    const tr = key && document.querySelector(`#country-table tbody tr[data-key="${key}"]`);
+    if (tr) tr.scrollIntoView({ block: 'center' });
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const r = await window.axe.run({ include: [[part]], exclude: excl }, { runOnly: { type: 'rule', values: [rule] }, rules: { [rule]: { enabled: true } } });
+    const n = (x) => x.nodes.filter((nd) => { let el = null; try { el = document.querySelector(String([].concat(nd.target)[0])); } catch (e) { el = null; } return !!el && !!el.closest(sel); }).length;
+    return [r.violations, r.passes, r.incomplete].map((l) => l.reduce((s, x) => s + n(x), 0)).concat(r.violations.reduce((s, x) => s + x.nodes.length, 0));
+  }, rule, part, sel, k || null, p12AxeExclude());
+}
+// U14-11: fog during play.
+async function p14Fog(ctx) {
+  const page = await openPage(ctx, 'p14-fog', { view: VIEW.desktop, fog: true });
+  let cdp = null;
+  try {
+    const bad = [];
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Sprinter(page, 12);
+    await page.evaluate(() => window.ZedDebug.runTo(45));
+    await sleep(300);
+    // the fallen country: "Final report: day N · contact lost day M" in its tooltip, "No reports since day N" in its panel, its
+    // Table cell dimmed and marked; the same scrubbed away and back, and after a reload from the code
+    const e = await p14Lost(page, '826'), a = await p14FogRead(page, '826');
+    const fin = `Final report: day ${e.pub} · contact lost day ${e.lost}`, okA = (x) => x.tip.includes(fin) && x.why.endsWith(` No reports since day ${e.pub}.`) && x.frz;
+    if (!e.fallen || e.lost < 0 || !okA(a)) bad.push(`day 45: ${JSON.stringify([e, a])}`);
+    await page.evaluate(() => window.ZedDebug.view(30));
+    await sleep(250);
+    const s30 = await p14FogRead(page, '826');
+    await page.evaluate(() => window.ZedDebug.view(45));
+    await sleep(250);
+    const s45 = await p14FogRead(page, '826');
+    if (s30.tip.includes('Final report') || s30.frz || !okA(s45) || s45.tip !== a.tip) bad.push(`scrubbed: ${JSON.stringify([s30, s45])}`);
+    // a country with no data (its cell dimmed, its panel's reports stopped), one silent, and one still reporting
+    const ks = await page.evaluate(() => {
+      const D = window.ZedDebug, O = window.ZOfficial.OSTATUS, w = D.world, v = D.obs.view(45);
+      let nd = null, rp = null;
+      for (let i = 0; i < w.n; i++) { if (!w.inhabited[i] || (w.point && w.point[i])) continue; if (!nd && v.status[i] === O.NODATA) nd = w.countries[i].key; if (!rp && v.status[i] === O.OUTBREAK && +w.countries[i].pop > 1e7) rp = w.countries[i].key; }
+      return [nd, rp];
+    });
+    const n = ks[0] ? await p14Lost(page, ks[0]) : null, b = ks[0] ? await p14FogRead(page, ks[0]) : null, si = await p14Lost(page, '426'), c = await p14FogRead(page, '426');
+    const r = ks[1] ? await p14FogRead(page, ks[1]) : null;
+    if (!n || !n.nodata || !b.frz || !b.why.endsWith(` No reports since day ${n.pub}.`) || !b.tip.includes('No data since day')) bad.push(`no data: ${JSON.stringify([n, b])}`);
+    if (!si.none || c.why !== 'No reported cases. Has not reported yet.' || c.frz) bad.push(`silent: ${JSON.stringify([si, c])}`);
+    if (!r || !/ Reports come about every 7 days, \d+ days behind\.$/.test(r.why) || r.frz) bad.push(`reporting: ${JSON.stringify(r)}`);
+    // the leak scan (U6-9's) over the new strings: the frozen country's tooltip and panel and the Table
+    const L = await leakScan(page, 45);
+    if (L.leaks.length || !L.pick.frz || !(L.table >= 3)) bad.push(`leaks: ${L.leaks.slice(0, 3).join('; ') || 'no frozen pass'}`);
+    // the dimmed cell's contrast: axe's colour-contrast rule in light, dark and forced colours
+    await page.evaluate(() => document.getElementById('btn-table').click());
+    cdp = await page.target().createCDPSession();
+    const media = (th, fc) => cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: th }, { name: 'forced-colors', value: fc }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    for (const [th, fc] of [['light', 'none'], ['dark', 'none'], ['light', 'active']]) {
+      await media(th, fc);
+      await sleep(150);
+      if (fc === 'active' && !await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) bad.push('forced colours were not emulated');
+      const x = await p14AxeIn(page, 'color-contrast', '#table-wrap', 'td.frz', '826');
+      if (x[0] !== 0 || x[1] < 1 || x[2] !== 0) bad.push(`contrast ${th}${fc === 'active' ? ', forced colours' : ''}: ${x[0]} violations in the dimmed cells, ${x[1]} passed, ${x[2]} incomplete`);
+    }
+    await media('light', 'none');
+    await page.evaluate(() => document.getElementById('btn-table').click());
+    // FW-13: a country still reporting a single case says "1 case" in its panel (the first such country and day up to day 45)
+    const one = await page.evaluate(() => {
+      const D = window.ZedDebug, O = window.ZOfficial.OSTATUS, w = D.world;
+      for (let d = 1; d <= 45; d++) {
+        const v = D.obs.view(d);
+        for (let i = 0; i < w.n; i++) if (w.inhabited[i] && v.cases[i] === 1 && v.pub[i] >= 0 && ![O.NONE, O.NODATA, O.FALLEN].includes(v.status[i])) { D.view(d); return w.countries[i].key; }
+      }
+      return null;   // (none up to day 45)
+    });
+    let one1 = null;
+    if (one) {
+      await sleep(250);
+      await page.evaluate((key) => window.ZedDebug.select(key), one);
+      await waitFor(page, () => !document.getElementById('country').hidden);
+      one1 = await page.evaluate(() => { const t = document.getElementById('cp-why-text').textContent; document.getElementById('cp-close').click(); return t; });
+      await page.evaluate(() => window.ZedDebug.view(45));
+    }
+    if (!one1 || !/^Officials report 1 case and \d+ dead as of day \d+\. /.test(one1)) bad.push(`one case: ${one} ${one1}`);
+    // the reload from the code: the same frozen figures
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+    await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(45); });
+    await sleep(300);
+    const rl = await p14FogRead(page, '826');
+    if (!okA(rl) || rl.tip !== a.tip) bad.push(`reloaded: ${JSON.stringify(rl)}`);
+    // the fog note and the announcements: F off, the button on (within 5 s of each other), each said within a second
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.keyboard.press('f');
+    const s1 = await p14Said(page, 'Fog of war off: you see the true state.');
+    await page.click('#btn-fog');
+    const s2 = await p14Said(page, 'Fog of war on: you see only what governments report, as of their last report.');
+    const nt = await page.evaluate(() => { const $ = (id) => document.getElementById(id); return { shown: !$('fog-note').hidden, text: $('fog-note-t').textContent, link: $('fog-note-g').textContent }; });
+    await page.click('#fog-note-x');
+    const dis = await page.evaluate(() => [document.getElementById('fog-note').hidden, document.activeElement.id]);
+    await page.click('#fog-stamp');
+    const re = await page.evaluate(() => !document.getElementById('fog-note').hidden);
+    // (RI-G2R0-8: while Fog of war is disabled, as in an exercise, the note's close, pressed with focus on it, returns focus to
+    // the stamp)
+    const dz = await page.evaluate(async () => {
+      const $ = (id) => document.getElementById(id), f = $('btn-fog'), x = $('fog-note-x');
+      f.disabled = true; x.focus(); x.click();
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const a = document.activeElement ? document.activeElement.id : '';
+      f.disabled = false; $('fog-stamp').click();
+      return a;
+    });
+    await page.click('#fog-note-g');
+    await sleep(400);
+    const gd = await page.evaluate(() => { const a = document.activeElement, s = document.getElementById('g-official'); return window.ZedDebug.guideOpen && !!s && !!a && s.contains(a); });
+    await page.evaluate(() => document.getElementById('guide-close').click());
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.keyboard.press('f');
+    const off = await page.evaluate(() => document.getElementById('fog-note').hidden);
+    await page.keyboard.press('f');
+    if (!s1 || !s2 || !nt.shown || !nt.text.includes('Cover-ups stay hidden until admitted') || nt.link !== 'Official figures (fog of war)' || !dis[0] || dis[1] !== 'btn-fog' || !re || dz !== 'fog-stamp' || !gd || !off) {
+      bad.push(`note and announcements: ${JSON.stringify({ s1, s2, nt: nt.shown, dis, re, dz, gd, off })}`);
+    }
+    // the end: the toggle said within a second each way; the true map's denying outline goes with it (SPEC B.1 item 34)
+    await page.evaluate(() => window.ZedDebug.runToEnd());
+    await waitFor(page, () => !document.getElementById('ec-rv-sum').hidden, null, 20000);
+    const dn = () => page.evaluate(() => (document.querySelector('#map .overlay-deny').getAttribute('d') || '').length);
+    const d0 = await dn();
+    await page.click('#ec-reveal-map');
+    const t1 = await p14Said(page, 'Showing the true map.'), d1 = await dn();
+    await page.click('#ec-reveal-map');
+    const t2 = await p14Said(page, 'Back to official figures.'), d2 = await dn();
+    if (!t1 || !t2 || d0 !== 0 || d1 === 0 || d2 !== 0) bad.push(`the toggle: ${JSON.stringify({ t1, t2, d0, d1, d2 })}`);
+    check('[p14-fog] U14-11: fog during play: a fallen country\'s tooltip says its final report and the day contact was lost, its panel "No reports since day N", its Table cell dimmed and marked, the same scrubbed back and forth and after a reload from the code; a country with no data likewise, a silent one "Has not reported yet", one reporting as before; the leak scan over the new strings; the dimmed cell\'s contrast in light, dark and forced colours (passes only); the fog note shows, dismisses (focus going to the stamp while Fog of war is disabled), links to the guide and comes back from the stamp; F, the button and the reveal toggle said within a second; the denying outline gone with the true map (SPEC B.1 item 34)',
+      bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page));
+  } finally { await page.close(); }
+}
+// U14-12: the reveal, after three fog runs at four sizes.
+async function p14Reveal(ctx) {
+  const bad = [];
+  let n = 0;
+  for (const [run, start] of [['Shambler', (p) => p14Code(p, P14_SHAMBLER)], ['demo', null], ['disease', (p) => p14Disease(p, 3)]]) {
+    for (const [sz, view] of P14_SIZES) {
+      const page = await openPage(ctx, `p14-reveal-${run}-${view.width}`, { view, fog: true });
+      try {
+        await page.evaluate(() => window.ZedDebug.pause());
+        if (start) await start(page);
+        await page.evaluate(() => window.ZedDebug.runToEnd());
+        if (!await waitFor(page, () => !document.getElementById('endcard').hidden && !document.getElementById('ec-rv-sum').hidden, null, 20000)) throw new Error('no reveal');
+        await sleep(500);
+        await p14Guard(page);
+        if (await page.evaluate(() => !document.getElementById('final-pill').hidden)) { await page.evaluate(() => document.getElementById('final-pill').click()); await p14Settle(page); }
+        const st = () => page.evaluate(() => {
+          const $ = (id) => document.getElementById(id), D = window.ZedDebug, P = D.mode === 'pathogen', t = (k, p) => window.ZTerms.t(P ? 'pathogen' : 'zombie', k, p), R = D.obs.reveal(), fc = window.ZSim.fmtCount;
+          const inView = (el) => { const r = el.getBoundingClientRect(); return !el.closest('[hidden]') && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; };
+          const svg = $('timeline-svg'), cap = svg.querySelector('.tl-cap'), m = $('map-wrap').getBoundingClientRect(), ec = $('endcard').getBoundingClientRect(), phone = innerWidth < 700;
+          return { line: $('ec-rv-line').textContent === t('rv.sum', { a: fc(R.world.cases[0]), b: fc(R.world.cases[1]) }), sum: inView($('ec-rv-line')), btn: inView($('ec-reveal-map')), label: $('ec-reveal-map').textContent,
+            pressed: $('ec-reveal-map').getAttribute('aria-pressed'), truth: !$('ec-truth').hidden && $('ec-truth').textContent === 'In truth',
+            stamp: $('fog-stamp').hidden ? (!$('true-stamp').hidden ? $('true-stamp').textContent : '') : 'Official figures', banner: !$('true-banner').hidden, strip: $('endcard').classList.contains('is-strip'),
+            labs: [...svg.querySelectorAll('text.band-label:not(.band-label--official):not(.band-label--hidden)')].map((x) => x.textContent), t0: t('tl.true0'), t3: t('tl.true3'),
+            cap: !cap.hasAttribute('hidden') && cap.textContent === t('tl.trueCap'), map: (Math.min(m.bottom, innerHeight, phone ? ec.top : Infinity) - Math.max(m.top, 0)) / m.height, phone };
+        });
+        const a = await st(), L = view.width >= 1280 ? await timelineLabels(page) : { bad: [] };
+        await page.evaluate(() => document.getElementById('ec-reveal-map').click());
+        await p14Settle(page);
+        const b = await st();
+        await page.evaluate((x) => document.getElementById(x).click(), view.width < 1280 ? 'true-off' : 'ec-reveal-map');
+        await sleep(300);
+        const c = await st();
+        // (the end labels apart: no overlap that involves a true series' label or the caption)
+        const touch = view.width < 1280, mine = L.bad.filter((x) => x.includes('(true)'));
+        const want = { summary: a.line && a.sum && a.btn, label: a.label === 'Show the true map' && a.pressed === null, truth: a.truth, stamp: a.stamp === 'Official figures' && !a.banner,
+          series: a.labs.includes(a.t0) && a.labs.includes(a.t3) && a.cap && mine.length === 0, pressed: b.label === 'Back to official figures' && b.pressed === null, trueStamp: b.stamp === 'True figures' && b.banner,
+          strip: b.strip === b.phone, truthView: !b.labs.includes(a.t0) && !b.cap, map: !touch || b.map >= 0.6, back: c.label === 'Show the true map' && c.pressed === null && c.stamp === 'Official figures' && !c.banner && !c.strip && c.labs.includes(a.t0) };
+        const no = Object.keys(want).filter((k) => !want[k]);
+        if (no.length) bad.push(`${run} ${sz}: ${no.join(', ')} (${JSON.stringify({ map: b.map, overlaps: mine.slice(0, 2), labs: a.labs })})`);
+        n++;
+        if (page._log.errors.length) bad.push(`${run} ${sz}: errors` + errNote(page));
+      } catch (e) { bad.push(`${run} ${sz}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+    }
+  }
+  check('[p14-reveal] U14-12: after a fog run (the Shambler to day 730, the demo, a COVID-19-like run) at 1440×900, 1280×720, 768×1024 and 375×760 with touch: the reveal\'s summary and "Show the true map" in the first view, "In truth" over the card\'s totals; the toggle (a plain button, no aria-pressed) reads "Back to official figures" with the masthead\'s "True figures" and the map\'s banner, the map comes into view on phone and tablet (a phone\'s card a strip), and the banner or the toggle turns the official figures back; the true series and the caption in each mode\'s words, the end labels apart',
+    bad.length === 0 && n === 12, bad.slice(0, 2).join('; ') || `${n} runs`);
+}
+// U14-24: the gap list.
+async function p14Gaps(ctx) {
+  const page = await openPage(ctx, 'p14-gaps', { view: VIEW.desktop, fog: true });
+  try {
+    const bad = [];
+    const rd = () => page.evaluate(() => {
+      const D = window.ZedDebug, w = D.world, R = D.obs.reveal(), v = D.obs.view(R.day), O = window.ZOfficial.OSTATUS, st = D.sim.state, gd = D.sim._govDown || [], sil = [], frz = [];
+      for (let i = 0; i < w.n; i++) {
+        if (!w.inhabited[i]) continue;
+        const a = st.announceDay[i];
+        if (!(a >= 0 && a <= R.day)) { if (st.firstDay[i] >= 0 && st.firstDay[i] <= R.day) sil.push(w.countries[i].key); }
+        else if (v.status[i] === O.NODATA || (v.status[i] === O.FALLEN && (st.fallDay[i] < R.day || gd[i] === 1))) frz.push(w.countries[i].key);
+      }
+      const lis = [...document.querySelectorAll('#ec-reveal-list > li')], keys = (li) => (li ? [...li.querySelectorAll('button[data-key]')].map((b) => b.dataset.key) : []);
+      const after = (cls) => { const k = lis.findIndex((li) => li.classList.contains(cls)); return k >= 0 && lis[k + 1] && lis[k + 1].classList.contains('rv-names') ? lis[k + 1] : null; };
+      const T = (k) => window.ZTerms.t('pathogen', k);
+      return { counts: [R.silent.count, R.frozen.count], silent: keys(after('rv-silent')), frozen: keys(after('rv-frozen')), sil, frz, many: !!after('rv-frozen') && !!after('rv-frozen').querySelector('details'),
+        texts: lis.map((li) => li.textContent.trim()), gaps: [...document.querySelectorAll('#ec-reveal-list .rv-gap')].map((li) => li.textContent), def: lis.filter((li) => li.classList.contains('rv-def')).map((li) => li.textContent),
+        defWant: T('rv.def'), cover: lis.filter((li) => li.classList.contains('rv-coverup')).length, silentText: (lis.find((li) => li.classList.contains('rv-silent')) || {}).textContent || '' };
+    });
+    const opens = async (sel) => {
+      const k = await page.evaluate((s) => { const b = document.querySelector(s); if (!b) return null; b.click(); return b.dataset.key; }, sel);
+      const ok = !!k && await waitFor(page, (key) => !document.getElementById('country').hidden && document.getElementById('cp-name').textContent === window.ZedDebug.world.countries[window.ZedDebug.world.indexOf(key)].name, k, 3000);
+      await page.evaluate(() => { if (!document.getElementById('country').hidden) document.getElementById('cp-close').click(); });
+      return ok;
+    };
+    // zombie mode: one silent country that knew (FW-13's "it"), the names behind both counts, rows that open their country
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Sprinter(page, 7);
+    await page.evaluate(() => window.ZedDebug.runToEnd());
+    await waitFor(page, () => !document.getElementById('ec-reveal').hidden, null, 20000);
+    const z = await rd();
+    const same = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
+    if (!same(z.silent, z.sil) || !same(z.frozen, z.frz) || z.silent.length !== z.counts[0] || z.frozen.length !== z.counts[1] || z.counts[0] !== 1 || !z.many ||
+      !/^1 country was hit but never reported a case \(it knew and kept quiet\)/.test(z.silentText) || z.def.length || z.texts.some((t) => /^[a-z]/.test(t))) bad.push(`zombie: ${JSON.stringify(z).slice(0, 500)}`);
+    const zo = [await opens('#ec-reveal-list .rv-gap button[data-key]'), await opens('#ec-reveal-list .rv-names button[data-key]'), await opens('#ec-reveal-list .rv-coverup button[data-key]')];
+    if (!zo.every(Boolean)) bad.push(`zombie rows open their country: ${zo.join(', ')}`);
+    // (RA-G2R0-2: the names shown, axe's target-size rule finds no violation in the list, and every "Show which" passes)
+    const nd = await page.evaluate(() => { const d = [...document.querySelectorAll('#ec-reveal-list details')]; for (const x of d) x.open = true; if (d[0]) d[0].scrollIntoView({ block: 'center' }); return d.length; });
+    const tz = await p14AxeIn(page, 'target-size', '#ec-reveal-list', 'summary');
+    if (!nd || tz[3] !== 0 || tz[1] !== nd) bad.push(`target size: ${nd} lists behind "Show which", ${tz[3]} violations in the list, ${tz[1]} summaries passed`);
+    // disease mode (preset 0, seed 21): the definition once, every row in the compact form, the late announcement capitalised
+    await p14Disease(page, 21);
+    await page.evaluate(() => window.ZedDebug.runToEnd());
+    await waitFor(page, () => !document.getElementById('ec-reveal').hidden && window.ZedDebug.mode === 'pathogen', null, 20000);
+    const p = await rd();
+    const compact = /^[^:]+: ([\d.,]+[KMB]? reported, [\d.,]+[KMB]? in truth \([\d.,]+×\)|only its first case reported, [\d.,]+[KMB]? in truth)$/;
+    if (p.def.length !== 1 || p.def[0] !== p.defWant || !p.gaps.length || !p.gaps.every((g) => compact.test(g)) || !p.cover || p.texts.some((t) => /^[a-z]/.test(t)) ||
+      !same(p.silent, p.sil) || !same(p.frozen, p.frz)) bad.push(`disease: ${JSON.stringify(p).slice(0, 500)}`);
+    if (!await opens('#ec-reveal-list .rv-gap button[data-key]')) bad.push('disease: a gap row does not open its country');
+    check('[p14-gaps] U14-24: the reveal names the countries behind its silent and frozen counts, equal to obs.reveal()\'s counts and to its own tests on the truth (many behind "Show which"), one silent country as "it"; gap rows, names and the late announcement open their country; the disease rows in the compact form under one definition; no item starts in lower case; with the names shown, axe\'s target-size rule finds no violation in the list and "Show which" passes',
+      bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page));
+  } finally { await page.close(); }
+}
+
 async function p14Main(browser) {
   let stop = false;
   const each = async (name, fn) => {
@@ -12499,6 +13223,15 @@ async function p14Main(browser) {
   await each('[p14-label] U14-8 the drawer\'s cover', p14Cover);
   await each('[p14-during] U14-20 setting up during a run', p14During);
   await each('[p14-small] U14-27 the smaller items', p14Small);
+  // (stage 2)
+  await each('[p14-futures] U14-9 the paired futures', p14Futures);
+  await each('[p14-futures] U14-9 the fallback, the caps and a hidden tab', p14Slow);
+  await each('[p14-luck] U14-10 "Was it luck?" replays the log', p14Luck);
+  await each('[p14-ends] U14-14 the end card\'s outcomes', p14Ends);
+  await each('[p14-day0] U14-4 stage 2\'s caches', p14Caches);
+  await each('[p14-fog] U14-11 fog during play', p14Fog);
+  await each('[p14-reveal] U14-12 the reveal', p14Reveal);
+  await each('[p14-gaps] U14-24 the gap list', p14Gaps);
   await each('[p14-axe] plan 4.1 axe on stage 1\'s new states', p14Axe);
   await each('[p14-a11y] plan 4.1 2.4.11 while tabbing and forced colours', p14Focus);
 }

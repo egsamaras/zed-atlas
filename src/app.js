@@ -303,7 +303,9 @@
   // Package 11: a pathogen run words six of the groups its own way (and folds its lifted orders); R-T round 5: groundings
   // cut most flights, never all of them, and (SHOULD) in fog a return of infection says its figures follow.
   const PG_GROUP = { lockdown: 'feed.lockdown', cleared: 'feed.cleared', coverup: 'feed.coverup', detectedLeak: 'feed.detectedLeak', lifted: 'feed.lifted', airClosed: 'feed.airClosed' };
-  const groupText = (gt) => (pg() && gt === 'reinfected' && fogActive() ? (n) => T('feed.reinfectedFog', { n }) : pg() && PG_GROUP[gt] ? (n) => T(PG_GROUP[gt], { n }) : GROUP_TEXT[gt]);
+  // (package 14, FW-5: zombie-mode fog words a return of infection as disease mode does; plan 5.4, stage 2's second
+  // rulings: not inside an exercise, whose own news keeps the engine's words until stage 3)
+  const groupText = (gt) => (gt === 'reinfected' && fogActive() && (pg() || !ex.lock) ? (n) => T('feed.reinfectedFog', { n }) : pg() && PG_GROUP[gt] ? (n) => T(PG_GROUP[gt], { n }) : GROUP_TEXT[gt]);
   const groupable = (e) => !!(e.key && prio(e) < 60 && groupText(groupType(e)));
   // The dispatch feed takes region dispatches of priority 25 and up (a region of 10M+ reached, 20M+ fallen, a last free
   // region); the others appear in the country panel's regional history (SPEC §5.6).
@@ -713,6 +715,23 @@
     if (o === OST.NONE || o === OST.UNINHABITED || v.pub[i] < 0) return 'No reported cases';
     if (o === OST.NODATA) return `No data since day ${fogDownDay(i, d)} · last report day ${v.pub[i]}`;
     return `As of day ${v.asOf[i]} (report of day ${v.pub[i]})`;
+  }
+  // Package 14 (FW-1): the first day of the run of days, up to day d, on which the observer's public view
+  // (obs.view(t)) showed country i as No data or Fallen; -1 if it did not on day d. Worked out day by day from the
+  // views, never from the frames drawn or the truth; cached per observer and per run (startRun, the build helper).
+  let fogLostC = null;
+  function fogLost(i, d) {
+    if (!fog.obs || i < 0) return -1;
+    if (!fogLostC || fogLostC.o !== fog.obs) fogLostC = { o: fog.obs, t: -1, s: [] };
+    const c = fogLostC, L = fogLast();
+    while (c.t < L) {
+      const v = fogCall((b) => b.view(c.t + 1), null);
+      if (!v) break;
+      const p = c.s[c.t], r = c.s[++c.t] = new Int16Array(N);
+      for (let k = 0; k < N; k++) r[k] = v.status[k] === OST.NODATA || v.status[k] === OST.FALLEN ? (p && p[k] >= 0 ? p[k] : c.t) : -1;
+    }
+    const r = c.s[Math.min(d, c.t)];
+    return r ? r[i] : -1;
   }
   // A region's reported phase: its phase on its country's latest data day (the engine's stamps), or −1 for a country
   // with no report (no dots, no rows).
@@ -1860,8 +1879,11 @@
   function renderTipFog(i, v, html) {
     const d = viewDay(), o = v.ost[i];
     if (!world.inhabited[i]) { setHTML(tip.el, html + ttRow('Population', 'None')); return; }
-    if (o !== OST.NONE) html += ttRow('Reported cases', fmtCount(v.cases[i])) + ttRow(pg() ? T('tip.dead.fog') : 'Reported dead', fmtCount(v.D[i])) + ttRow(pg() ? T('tip.active.fog') : 'Reported zombies', fmtCount(v.Z[i]));
-    html += `<div class="tt-asof">${esc(fogAsOf(i, v, d))}</div>`;
+    // (package 14, FW-6: equal reported cases and dead say the dead are among the cases; FW-1: a fallen country's last
+    // report is its final one, with the day contact was lost)
+    const cs = fmtCount(v.cases[i]), rc = ttRow('Reported cases', cs);
+    if (o !== OST.NONE) html += (v.D[i] >= 1 && cs === fmtCount(v.D[i]) ? rc.replace('</span>', '</span><span class="tt-q">(deaths included)</span>') : rc) + ttRow(pg() ? T('tip.dead.fog') : 'Reported dead', fmtCount(v.D[i])) + ttRow(pg() ? T('tip.active.fog') : 'Reported zombies', fmtCount(v.Z[i]));
+    html += `<div class="tt-asof">${esc(o === OST.FALLEN && v.pub[i] >= 0 ? `Final report: day ${v.pub[i]} · contact lost day ${fogLost(i, d)}` : fogAsOf(i, v, d))}</div>`;
     const a = sim.state.announceDay ? sim.state.announceDay[i] : -1;
     html += ttRow('First reported', o !== OST.NONE && a >= 0 && a <= d ? `Day ${a}` : 'None yet');
     if (regOn() && isSplit(i) && o !== OST.NONE) {
@@ -2593,14 +2615,15 @@
   function renderTilesPg(d) {
     const H = sim.history, ev = pgSeries().everInfected, x = ev[d], dx = d > 0 ? x - ev[d - 1] : 0;
     setText($('tv-humans'), fmtTile(x));
-    setHTML($('ts-humans'), `${esc(T('tile.people.share', { pct: fmtPct(x / world.W0) }))} · <span class="delta">${esc(fmtDeltaPg(dx))} today</span>`);
+    // (package 14, DM-7: the countries reached under Infected so far, not under Deaths; the tile's peak named as infected now)
+    setHTML($('ts-humans'), `${esc(T('tile.people.share', { pct: fmtPct(x / world.W0) }))} · ${esc(T('tile.third.sub', { hit: H.reached[d], total: world.inhabitedCount }))} · <span class="delta">${esc(fmtDeltaPg(dx))} today</span>`);
     const now = (t) => H.bitten[t] + H.zombies[t], z = now(d);
     let peak = 0, peakDay = 0;
     for (let t = 0; t <= d; t++) if (now(t) > peak) { peak = now(t); peakDay = t; }
     setText($('tv-zombies'), fmtTile(z));
-    setText($('ts-zombies'), peak > 0 ? `${fmtDeltaPg(d > 0 ? z - now(d - 1) : 0)} today · peak ${fmtCount(peak)} on day ${peakDay}` : 'None yet');
+    setText($('ts-zombies'), peak > 0 ? `${fmtDeltaPg(d > 0 ? z - now(d - 1) : 0)} today · peak infected now ${fmtCount(peak)} on day ${peakDay}` : 'None yet');
     setText($('tv-fallen'), fmtTile(H.dead[d]));
-    setText($('ts-fallen'), T('tile.third.sub', { hit: H.reached[d], total: world.inhabitedCount }));
+    setText($('ts-fallen'), `${fmtDeltaPg(d > 0 ? H.dead[d] - H.dead[d - 1] : 0)} today`);
     setAttr($('tile-fallen'), 'title', T('tile.title', { deaths: fmtCount(H.dead[d]), hit: H.reached[d], total: world.inhabitedCount, hosp: fmtCount(pgSeries().hospital[d]) }));
   }
   function renderTiles() {
@@ -2721,6 +2744,9 @@
     tl.fogEmpty = sv('text', { class: 'fog-empty-tl', 'text-anchor': 'middle', dy: '0.35em' }, svg);
     tl.fogEmpty.textContent = FOG_EMPTY;
     setHidden(tl.fogEmpty, true);
+    // (package 14, FW-4: the caption over the true series revealed at the end)
+    tl.cap = sv('text', { class: 'tl-cap', dy: '0.35em' }, svg);
+    setHidden(tl.cap, true);
     tl.offOn = false;
     tl.gGhost = sv('g', { class: 'ghosts' }, svg);
     tl.gInt = sv('g', { class: 'interventions' }, svg);
@@ -3141,6 +3167,11 @@
     wkTable(box, wkCp, `${wkRun(sim)}|${i}|${fogOn ? 'fog' : 'truth'}|${labels.join('|')}`, fogOn ? `${name}, week by week: official figures` : `${name}, week by week`, labels, row, D);
   }
   function drawAreas() {
+    // (package 14, FW-4: at the end in fog the true series are labelled as the truth, under a caption)
+    const rvl = fogActive() && !!sim.outcome && !!fogWorld();
+    [0, 3].forEach((k) => { const el = tl.labels[k], t = rvl ? W('tl.true' + k) : pg() ? T('tl.band.' + k) : k ? 'Dead' : 'Humans'; if (el.textContent !== t) { el.textContent = t; el._len = 0; } });
+    setHidden(tl.cap, !rvl);
+    if (rvl) { setText(tl.cap, W('tl.trueCap')); setAttr(tl.cap, 'x', tl.m.l + 6); setAttr(tl.cap, 'y', tl.m.t + 10); }
     wkTimeline();
     const last = sim.day, H = sim.history;
     // Fog of war: no truth areas until the end; then they fade in under the official lines (SPEC §5.9).
@@ -3435,7 +3466,8 @@
     // country's flights, while its dispatch, zombie mode's, says "grounds all flights"; src/sim.js is frozen)
     if (pg() && e.type === 'airClosed' && e.key) return T('ev.airClosed', { country: nameStart(world.indexOf(e.key)) });
     // (R-T round 5, SHOULD: in fog a return of infection is news on its true day, before the country's reports show it)
-    if (pg() && e.type === 'reinfected' && e.key && fogActive()) return T('ev.reinfectedFog', { country: nameStart(world.indexOf(e.key)) });
+    // (package 14, FW-5: zombie mode too, outside an exercise until stage 3; plan 5.4, stage 2's second rulings)
+    if (e.type === 'reinfected' && e.key && fogActive() && (pg() || !ex.lock)) return T('ev.reinfectedFog', { country: nameStart(world.indexOf(e.key)) });
     const h = e.key ? zfHost(e) : null;
     if (h) {
       const i = world.indexOf(e.key), from = flightFrom(h.zf);
@@ -3593,7 +3625,8 @@
 
   const live = { last: -1e9, pending: null, timer: 0 };
   // Halted, an exercise says nothing more here: #live stays outside the inert page, and the truth must not reach it.
-  function announce(text) { if (ex.halted) return; live.pending = text; flushLive(); }
+  // (package 14, FW-10: `now`, a change the user made, is said at once, replacing anything waiting)
+  function announce(text, now) { if (ex.halted) return; live.pending = text; if (now) live.last = -1e9; flushLive(); }
   // A new run drops anything queued from the old one and says what just started; with nothing to say (an exercise resumed
   // or reopened) the old run's last line is cleared, so it never speaks for the new one.
   function resetLive(text) {
@@ -4004,7 +4037,9 @@
       // (pathogen mode: the share of infections acquired there (in fog, of reported cases), and the infected now, ill or not,
       // in truth. R-T round 4: the share is pgEver's, unsnapped, as the board's and the panel's: leftFrac's snap read "0%"
       // beside the panel's "Infections acquired here 29 · <0.1%")
-      rows.push({ i, name: nameOf(i), st: v.status[i], left: pg() ? pgEverShare(i, v) : leftFrac(i, v), z: pg() && !v.official ? v.E[i] + v.Z[i] : v.Z[i], first: fd >= 0 && fd <= d ? fd : Infinity });
+      // (package 14, FW-1: fz, a country down or fallen in the official view: its figures are its last report)
+      rows.push({ i, name: nameOf(i), st: v.status[i], left: pg() ? pgEverShare(i, v) : leftFrac(i, v), z: pg() && !v.official ? v.E[i] + v.Z[i] : v.Z[i], first: fd >= 0 && fd <= d ? fd : Infinity,
+        fz: !!v.ost && (v.ost[i] === OST.NODATA || v.ost[i] === OST.FALLEN) });
     }
     const dir = table.dir;
     const cmp = {
@@ -4040,6 +4075,7 @@
       // (its leading space keeps the cell's name "Outbreak Spreading"; a row without the cell, as Measures, is skipped)
       if (c.stage) { const sw = stageWord(r.i, v); setText(c.stage, sw ? ' ' + sw : ''); }
       setText(c.left, pg() ? pgTablePct(r.left) : fmtPct(r.left, 1));
+      setClass(c.left, r.fz ? 'frz' : '');   // (dimmed and marked as the last report: the stylesheet)
       setText(c.z, fmtCount(r.z));
       setText(c.first, r.first === Infinity ? '—' : 'Day ' + r.first);
       if (c.meas) setText(c.meas, measuresText(r.i, v));
@@ -4826,10 +4862,13 @@
     if (fv) {
       setText(title, 'What officials report');
       const lag = fogHelper((Z) => Z.lagOf(world, i)), K = fogHelper((Z) => Z.CONSTANTS) || {};
-      const every = `Reports come about every ${K.CADENCE || 7} days` + (lag && lag.cases >= 0 ? `, ${lag.cases} days behind.` : '.');
-      setText(el, fv.ost[i] === OST.NONE || fv.pub[i] < 0 ? `No reported cases. ${every}`
-        : pg() ? T('why.fog', { cases: fmtCount(fv.cases[i]), dead: fmtCount(fv.D[i]), day: fv.asOf[i], every })
-          : `Officials report ${fmtCount(fv.cases[i])} cases and ${fmtCount(fv.D[i])} dead as of day ${fv.asOf[i]}. ${every}`);
+      // (package 14, FW-1: a country down or fallen says when its reports stopped, one yet to report says so; FW-13)
+      const o = fv.ost[i], none = o === OST.NONE || fv.pub[i] < 0, c = fmtCount(fv.cases[i]);
+      const every = none ? 'Has not reported yet.' : o === OST.NODATA || o === OST.FALLEN ? `No reports since day ${fv.pub[i]}.`
+        : `Reports come about every ${K.CADENCE || 7} days` + (lag && lag.cases >= 0 ? `, ${lag.cases} days behind.` : '.');
+      setText(el, none ? `No reported cases. ${every}`
+        : pg() ? T('why.fog', { cases: c, dead: fmtCount(fv.D[i]), day: fv.asOf[i], every })
+          : `Officials report ${c} ${c === '1' ? 'case and' : 'cases and'} ${fmtCount(fv.D[i])} dead as of day ${fv.asOf[i]}. ${every}`);
       return;
     }
     if (!x) { setText(el, ''); return; }
@@ -5030,7 +5069,7 @@
     const what = kind === 'air' ? (pg() ? T('ghost.air') : 'flight ban') : 'sealed borders'; // (disease mode: most flights, never all)
     const label = next === 'closed' ? `${nm} ${what}` : `lifting ${nm} ${what}`;
     const r0 = ready();
-    intervene(label, () => sim.setOverride(key, { [kind]: next }));
+    intervene(label, { key, kind, v: next });
     if (r0) { run.orders0.push({ key, kind, v: next }); syncResponseState(); }
     renderPanel(false);
   }
@@ -5178,7 +5217,7 @@
     if (demoMode && !sim.day) leaveDemo();
     if (ready()) { rebuild0(meta, v); return; }
     if (run) run.setDay = sim.day;
-    intervene(changePhrase(meta, v), () => sim.setParams({ [meta.key]: v }), keptPhrase(meta, old));
+    intervene(changePhrase(meta, v), { key: meta.key, kind: 'p', v }, keptPhrase(meta, old));
   }
   // What a response change is called in "Without …" (the ghost label) and in the result sentence.
   function changePhrase(meta, v) {
@@ -5207,17 +5246,22 @@
   })();
   const sliceBudget = () => (playing ? 4 : 8);
   const simDone = (s) => !!s.outcome || s.day >= (s.params.maxDays || 730);
-  // Steps each sim to its end, slice by slice; stops quietly once alive() is false.
-  function runSliced(sims, alive, onDone) {
+  // Steps each sim to its end, slice by slice; stops quietly once alive() is false. Package 14 (plan 2.2.1): a batch m
+  // adds up its own compute time (m.ms), stops once past its cap (m.over) and waits while the tab is hidden (m.wait).
+  function runSliced(sims, alive, onDone, m) {
     const tick = () => {
       if (!alive()) return;
+      if (m && m.ms > m.cap) return m.over();
+      if (m && document.hidden) { m.hid = 1; m.wait = tick; return pfShow(m); }
       const t0 = performance.now(), budget = sliceBudget();
-      for (const s of sims) {
-        while (!simDone(s)) {
-          if (!s.step(1)) break;
-          if (performance.now() - t0 >= budget) { yieldTask(tick); return; }
+      try {
+        for (const s of sims) {
+          while (!simDone(s)) {
+            if (!s.step(1)) break;
+            if (performance.now() - t0 >= budget) { yieldTask(tick); return; }
+          }
         }
-      }
+      } finally { if (m) m.ms += performance.now() - t0; }
       onDone();
     };
     yieldTask(tick);
@@ -5242,20 +5286,146 @@
   // The World response panel's result sentence (the projection of the latest change); in fog it waits for the end.
   let respText = '';
   function renderRespResult() {
-    const res = $('resp-result');
-    if (!respText) { setHidden(res, true); return; }
-    setText(res, fogActive() && sim && !sim.outcome ? FOG_RESP : respText);
-    setHidden(res, false);
+    const res = $('resp-result'), c = $('resp-check'), x = $('resp-cancel'), a = document.activeElement, m = fogActive() && sim && !sim.outcome, b = !m && pf && pf.owner === sim ? pf : null;
+    setText(res, m && respText ? FOG_RESP : respText);
+    setHidden(res, !respText);
+    // (package 14: "Check against luck" while a change waits unchecked, its snapshot kept; Cancel during a pressed check)
+    setHidden(c, !b || !/cap|off|cancel/.test(b.state));
+    setHidden(x, !b || b.state !== 'run' || !b.pressed);
+    // (focus on Check or Cancel, read before either hid (Chrome drops it as `hidden` is set), stays with the first of
+    // Cancel, Check and the sentence that shows: to Cancel when a pressed check starts, to Check when it is cancelled or
+    // capped, else to the sentence: RI-G2R1-2, WCAG 2.4.3)
+    [x, c].includes(a) && focusEl([x, c, res].find(focusable));
+  }
+  // Package 14 (plan 2.2.1, D3 (a), D8 (a)): what a mid-run change did. A change is a record {key, kind, v} (kind 'p': a
+  // World response level; 'air' or 'border': an order), applied to a given sim, never through the live closure; run.log
+  // keeps each with its day, and "Was it luck?" replays them (replayOf). After the ghost pair (one future, the live luck),
+  // five pairs run from a snapshot taken before the change, each on fresh luck with the change on one side, compared on
+  // one common day and worded by the 5-of-5 rule. No batch starts while the switch is off (ZedDebug.batches; the smoke's
+  // set-up) or the slow-engine probe says the engine is slow: the sentence is then the one future's, with "Check against
+  // luck". An automatic batch stops after 8 s of its own compute time, or at once when its first pair projects past that;
+  // a pressed one after 90 s; a hidden tab pauses it; a newer change, Start, Replay, New seed or a day-0 rebuild drops it.
+  // The batch's and "Was it luck?"'s words: ZTerms in disease mode; in zombie mode the page's own literals (ZW, equal to
+  // ZTerms' zombie values: test/terms.test.mjs and test/p14.test.mjs).
+  const ZW = {
+    'ghost.label': 'This future without {what}: {pct} left',
+    'ghost.kept': 'This future {kept}: {pct} left',
+    'ghost.note': ' (one future; see the result for five)',
+    'ghost.sentence': '{what}, in this one future: {pct} of humans left by day {day}, against {was} {kept} ({diff}).{out} One future can differ by luck alone.',
+    'pf.wait': '{what}: checking against luck ({k} of 5 futures)…',
+    'pf.clear': '{what}: in 5 of 5 futures from day {from}, {dir} by day {day}: {range} (median {med}).{out}',
+    'pf.up': 'more humans were left',
+    'pf.down': 'fewer humans were left',
+    'pf.unclear': '{what}: not clear from 5 futures. Run with and without it on the same luck from day {from}, it changed humans left by day {day} by {range} ({counts}).{out} Its effect was not the same in every future: it may be small, or depend on luck.',
+    'pf.later': ' The world still fell{all}, {n} {when}.',
+    'odds.blurb': 'Replay from day 0 {nw} times with different luck, making your changes and orders on the same days.',
+    'odds.phone': ' {n} futures on this device, to keep it fast.',
+    'odds.text': 'In {total} futures: {list}. Median humans left {m}.',
+    'odds.unitOf': 'of {total} futures {verb}',
+    'odds.def': 'Fell: fewer than {x} of humans are left, or half the countries on the map have fallen. Long night: neither by day 730. Contained: the last infection is gone and almost everyone survived; if not, the dead are gone.',
+    'odds.v0': 'fell', 'odds.v1': 'reached the long night', 'odds.v2': 'ended with the dead gone', 'odds.v3': 'were contained',
+    'odds.s0': 'Fell', 'odds.s1': 'Long night', 'odds.s2': 'The dead are gone', 'odds.s3': 'Contained',
+    // (plan 2.2.3: FW-2's summary and FW-4's true series, at the end of a fog run)
+    'rv.sum': 'Reports showed {a} cases; in truth {b}.', 'tl.true0': 'Humans (true)', 'tl.true3': 'Dead (true)', 'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak',
+  };
+  const W = (k, p) => (pg() ? T(k, p) : ZW[k].replace(/\{(\w+)\}/g, (m, x) => p[x]));
+  const rvSum = (a, b) => W('rv.sum', { a, b });   // (package 14, FW-2: the reveal's summary, renderReveal)
+  let pf = null, pfSlow = [];
+  document.addEventListener('visibilitychange', () => { const f = pf && !document.hidden && pf.wait; if (f) { pf.wait = null; pfShow(pf); yieldTask(f); } });
+  const applyCh = (s, c) => (c.kind === 'p' ? s.setParams({ [c.key]: c.v }) : s.setOverride(c.key, { [c.kind]: c.v }));
+  // Fresh luck for pair p after the run's change ci: the six random streams rewritten element by element from
+  // hash32(seed, ci, p, stream), as createSim seeds them (hash32(seed, offset + i)). The reporting noise is not rewritten.
+  const PF_RNG = ['_rng', '_arng', '_orng', '_rrng', '_drng', '_grng'];
+  function pfLuck(snap, seed, ci, p) {
+    const H = ZSim._internal.hash32, a = snap.clone();
+    PF_RNG.forEach((k, j) => { const r = a[k], h = H(H(H(seed >>> 0, ci), p), j); for (let i = 0; r && i < r.length; i++) r[i] = H(h, i); });
+    return a;
+  }
+  // A finished future: its outcome type, its end card category (endCat), its last day and its figure by day.
+  const pfFut = (s, P) => ({ t: s.outcome ? s.outcome.type : 'survived', c: endCat(s.outcome, P), day: s.day, y: P ? s.pathogenSeries().everInfected : s.history.humans });
+  const pfAt = (f, d) => f.y[Math.min(d, f.day)] / world.W0;
+  const pfMed = (v) => { const s = v.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
+  const pfPts = (n, u) => (n > 0 ? '+' : n < 0 ? MINUS : '') + Math.abs(n) + (u ? (Math.abs(n) === 1 ? ' point' : ' points') : '');
+  // The common day (plan 2.2.1): the first day any future fell, since a fallen run stops though its losses would go on;
+  // otherwise the last end day, with futures that ended sooner keeping their final figure. Points are differences of the
+  // rounded figures shown (ZM-8); a pair moves by at least one point, its points deciding the direction, or else with a
+  // change of end card category (endCat), a better one counting as more humans left or fewer people ever infected.
+  function pfCmp(pairs, P) {
+    const all = pairs.flat(), F = all.filter((f) => !f.c).map((f) => f.day);
+    const D = F.length ? Math.min(...F) : Math.max(...all.map((f) => f.day)), R = (f) => Math.round(clamp01(pfAt(f, D)) * 100);
+    const pp = pairs.map(([a, b]) => { const pts = R(b) - R(a); return { a: R(a), b: R(b), pts, dir: Math.sign(pts || (P ? a.c - b.c : b.c - a.c)) }; });
+    return { D, pp, clear: pp.every((p) => p.dir && p.dir === pp[0].dir) };
+  }
+  // Each side's end card categories when they differ; when every future fell, how much later (or earlier) with the change.
+  function pfOut(pairs) {
+    const one = pairs.length < 2, C = (k) => pairs.reduce((m, p) => (m[p[k].c]++, m), [0, 0, 0, 0]), a = C(0), b = C(1);
+    const L = (m) => m.map((n, i) => (n ? W('odds.s' + i).toLowerCase() + (one ? '' : ' ' + n) : '')).filter(Boolean).join(', ');
+    if (a + '' !== b + '') return ` With it: ${L(b)}; without it: ${L(a)}.`;
+    const v = pairs.map((p) => p[1].day - p[0].day), d = Math.round(pfMed(v)), e = Math.abs(d);
+    return a[0] === pairs.length && d && v.every((x) => x * d > 0) ? W('pf.later', { all: one ? '' : ' in all ' + pairs.length, n: (one ? '' : 'about ') + e + (e === 1 ? ' day' : ' days'), when: d > 0 ? 'later' : 'earlier' }) : '';
+  }
+  // The batch's sentence by the wording rule: clear only when all five pairs moved the same way.
+  function pfSay(b, r) {
+    const n = [0, 0, 0], v = r.pp.map((p) => (n[p.dir + 1]++, p.pts)).sort((x, y) => x - y), lo = v[0], hi = v[v.length - 1];
+    const q = { what: b.what, from: b.from, day: r.D, range: lo === hi ? pfPts(lo, 1) : `${pfPts(lo)} to ${pfPts(hi)} points`, out: pfOut(b.pairs) };
+    return r.clear ? W('pf.clear', Object.assign(q, { dir: W(n[2] ? 'pf.up' : 'pf.down'), med: pfPts(pfMed(v)) }))
+      : W('pf.unclear', Object.assign(q, { counts: [[n[2], 'up'], [n[0], 'down'], [n[1], 'within a point']].filter((x) => x[0]).map((x) => x.join(' ')).join(', ') }));
+  }
+  // The one future's sentence (the ghost pair, on the live luck), on its own common day; two figures shown alike (">99%")
+  // are no change.
+  function pfOne(b) {
+    const r = pfCmp([b.p1], b.P), p = r.pp[0], pct = fmtPct(pfAt(b.p1[1], r.D), 0), was = fmtPct(pfAt(b.p1[0], r.D), 0);
+    return W('ghost.sentence', { what: b.what, pct, day: r.D, was, kept: b.kept || 'without it', diff: p.pts && pct !== was ? pfPts(p.pts, 1) : 'no change', out: pfOut([b.p1]) });
+  }
+  const pfOn = () => window.ZedBatches !== false && !(OFFLINE && slow.slow);
+  // (a batch the tab's hiding paused keeps the note until it ends: its delay is why it is late, RI-G2R1-1)
+  function pfShow(b) {
+    const k = b.pairs.length + 1;
+    respText = (b.pressed ? `Checking against luck (${k} of 5)…` : W('pf.wait', { what: b.what, k })) + (b.hid ? ' (paused while the tab was hidden)' : '');
+    renderRespResult();
+  }
+  function pfSaid() { renderRespResult(); announce(fogActive() && !sim.outcome ? FOG_RESP : respText); }
+  function pfStop(b, why) {
+    b.state = why;
+    b.wait = null;
+    respText = pfOne(b) + (why === 'cap' ? ' Not checked against luck: this took too long.' : '');
+    pfSaid();
+  }
+  function pfStart(pressed) {
+    const b = pf;
+    if (!b || !b.snap || b.state === 'run' || b.owner !== sim) return;
+    Object.assign(b, { state: 'run', pressed, pairs: [], ms: 0, hid: 0, cap: pressed ? 9e4 : 8e3, over: () => pfStop(b, 'cap') });
+    const alive = () => pf === b && b.state === 'run' && sim === b.owner;
+    const next = () => {
+      if (!alive()) return;
+      const k = b.pairs.length;
+      // (five pairs give the verdict even when the last crossed the cap, which is tested only between pairs: RI-G2R1-3)
+      if (k === 5) {
+        const r = b.r = pfCmp(b.pairs, b.P);
+        b.state = 'done';
+        b.snap = null;
+        respText = pfSay(b, r);
+        if (!r.clear && b.gh) { b.gh.label += W('ghost.note'); drawGhosts(); placeEndLabels(); }
+        return pfSaid();
+      }
+      if (k && (b.ms > b.cap || (k === 1 && b.ms * 5 > b.cap))) return pfStop(b, 'cap');
+      let A, B;
+      try { A = pfLuck(b.snap, run.seed, b.ci, k); B = A.clone(); applyCh(B, b.ch); } catch (e) { return pfStop(b, 'off'); }
+      pfShow(b);
+      runSliced([A, B], alive, () => { b.ms += +pfSlow[k] || 0; b.pairs.push([pfFut(A, b.P), pfFut(B, b.P)]); next(); }, b);
+    };
+    next();
   }
   // kept: optional phrase for the ghost's old setting ("with nationwide cordons kept"); without it the ghost is
-  // "Without {what}".
-  function intervene(what, apply, kept) {
+  // "This future without {what}". ch: the change (applyCh).
+  function intervene(what, ch, kept) {
     // An exercise's actions refresh through exRefresh: no ghost line or projection (they are true futures).
     if (!sim || ex.lock) return;
     if (scrubbing()) setViewDay(sim.day);
     let g = null;
     if (sim.day > 0 && !sim.outcome) { try { g = lightClone(sim); } catch (e) { g = null; } }
-    try { apply(); } catch (e) { if (window.console) console.warn('Zed Atlas:', e); return; }
+    try { applyCh(sim, ch); } catch (e) { if (window.console) console.warn('Zed Atlas:', e); return; }
+    const ci = run.log.push(Object.assign({ day: sim.day }, ch)) - 1;
     if (demoMode) leaveDemo();
     // Odds computed under the old settings no longer describe this run.
     resetOdds();
@@ -5263,29 +5433,25 @@
     drawStory(true);
     renderView();
     if (!g) return;
-    const owner = sim, fromDay = sim.day, tok = ++ghostTok;
-    let now = null;
-    try { now = lightClone(sim); } catch (e) { now = null; }
+    const owner = sim, fromDay = sim.day, tok = ++ghostTok, P = isPgParams(g.params);
+    let now = null, snap = null;
+    try { now = lightClone(sim); snap = g.clone(); } catch (e) { now = null; }
+    // (a running batch is dropped: its waiting text goes at once)
+    if (pf && pf.state === 'run') { respText = ''; renderRespResult(); }
+    const b = pf = { owner, ch, ci, what: cap1(what), kept, from: fromDay, P, snap, state: 'wait' };
     const alive = () => tok === ghostTok && sim === owner;
     setTimeout(() => {
       if (!alive()) return;
       runSliced(now ? [g, now] : [g], alive, () => {
-        const P = isPgParams(g.params), end = P ? endInf : endLeft;
-        const was = end(g);
-        const label = P ? (kept ? T('ghost.kept', { kept: cap1(kept), pct: fmtPct(was, 0) }) : T('ghost.label', { what, pct: fmtPct(was, 0) }))
-          : kept ? `${cap1(kept)}: ${fmtPct(was, 0)} left` : `Without ${what}: ${fmtPct(was, 0)} left`;
-        if (now) {
-          const is = end(now), pts = Math.round((is - was) * 100);
-          const diff = pts === 0 ? 'no change' : `${pts > 0 ? '+' : MINUS}${Math.abs(pts)} ${Math.abs(pts) === 1 ? 'point' : 'points'}`;
-          const sentence = P ? T('ghost.sentence', { what: cap1(what), pct: fmtPct(is, 0), day: now.day, was: fmtPct(was, 0), kept: kept || 'without it', diff })
-            : `${cap1(what)}: ${fmtPct(is, 0)} of humans left by day ${now.day}, against ${fmtPct(was, 0)} ${kept || 'without it'} (${diff}).`;
-          // Fog of war: the projection is the truth, so it waits for the end.
-          respText = sentence;
-          renderRespResult();
-          announce(fogActive() && !sim.outcome ? FOG_RESP : sentence);
-        }
-        ghosts.push({ label, fromDay, humans: P ? Float64Array.from(g.pathogenSeries().everInfected, (x) => world.W0 - x) : Float64Array.from(g.history.humans.subarray(0, g.day + 1)), endDay: g.day });
+        const pct = fmtPct((P ? endInf : endLeft)(g), 0);
+        const gh = { label: kept ? W('ghost.kept', { kept, pct }) : W('ghost.label', { what, pct }), fromDay, endDay: g.day,
+          humans: P ? Float64Array.from(g.pathogenSeries().everInfected, (x) => world.W0 - x) : Float64Array.from(g.history.humans.subarray(0, g.day + 1)) };
+        ghosts.push(gh);
         while (ghosts.length > 2) ghosts.shift();
+        if (now && pf === b) {
+          Object.assign(b, { gh, p1: [pfFut(g, P), pfFut(now, P)] });
+          if (pfOn()) pfStart(false); else pfStop(b, 'off');
+        }
         drawGhosts();
         placeEndLabels();
         checkDomain(true);   // an ended run's fitted chart widens to show a ghost that ran longer
@@ -6168,6 +6334,12 @@
     if (o.type === 'contained') return s.humansLeftFrac > 0.99 ? `Contained. Day ${o.day}.` : `The dead are gone. Day ${o.day}.`;
     return `The long night. Day ${o.day}.`;
   }
+  // Package 14 (DM-2): the end card's outcome as a category, by endTitle's rule: 0 the world fell (disease: the run stopped),
+  // 1 the long night (still spreading at day 730), 2 the dead are gone (the epidemic over), 3 contained.
+  function endCat(o, P) {
+    const t = o ? o.type : 'survived', s = (o && o.summary) || {};
+    return t === 'fell' ? 0 : t !== 'contained' ? 1 : (P ? s.pathogen && s.pathogen.everInfected <= PGK.CONTAINED_FRAC * world.W0 : s.humansLeftFrac > 0.99) ? 3 : 2;
+  }
   // Humans (S+E1+E2, plus hiders) in the inhabited countries that have not fallen, from the final state. The
   // summary's world total stands in if the state has no status array.
   function standingHumans(s) {
@@ -6192,6 +6364,7 @@
     else if (P.everInfected > PGK.CONTAINED_FRAC * W0) sub = T('ec.sub.big', { day: d, deaths: fmtPop(s.dead) });
     else if (s.countriesReached === 1) sub = T('ec.sub.never', { country: nameIn(pzI) });
     else sub = T('ec.sub.contained', { n: s.countriesReached, deaths: fmtPop(s.dead) });
+    if (o.type === 'survived') sub += ' ' + T('ec.limit');   // (package 14, DM-6)
     let hard = -1, hx = 0;
     const st = sim.state;
     for (let i = 0; i < N; i++) {
@@ -6206,7 +6379,8 @@
       // (R-T step 9, round 4: the rule in the value, so the label fits its nowrap column)
       [T('ec.hospital'), P.peakHospital > 0 ? T(P.peakHospitalDay === d ? 'ec.atDayBedsRising' : 'ec.atDayBeds', { n: fmtCount(P.peakHospital), day: P.peakHospitalDay }) : T('ec.none')],
       [T('ec.countries'), T('ec.reached', { n: s.countriesReached, total: inhab })],
-      [T('ec.fastest'), hard >= 0 ? T('ec.hardest', { country: nameStart(hard), x: (+(hx * 1e5).toPrecision(3)).toLocaleString('en-US') }) : T('ec.none')],
+      // (package 14, DM-7: a rate that rounds to 0 reads "<1 death per 100,000")
+      [T('ec.fastest'), hard < 0 ? T('ec.none') : (hx = (+(hx * 1e5).toPrecision(3)).toLocaleString('en-US')) === '0' ? T('ec.hardestLow', { country: nameStart(hard) }) : T('ec.hardest', { country: nameStart(hard), x: hx })],
     ];
     if (o.type === 'contained') { const lc = lastToClear(o); rows.push(['Last to clear', lc && lc.i >= 0 ? `${nameStart(lc.i)}, on day ${lc.day}` : 'None']); }
     return { sub, rows, note: pgTotals(sim.params, true) };
@@ -6278,8 +6452,10 @@
     // Package 4: the region holding out best in a big country that is losing ground ("Last stand: {Region}, {Country}
     // ({open}% in the open)"), when there is one. It is region text (data-regional).
     const ls = s.lastStand;
-    if (ls && ls.region >= 0 && regOn() && !E) rows.push(['Last stand', `${rNameStart(ls.region)}, ${nameOf(rCountryOf(ls.region))} (${fmtPct(clamp01(+ls.openFrac || 0), 0)} in the open)`, true]);
-    setHTML($('ec-stats'), (E ? E.rows : rows).map(([k, v, reg]) => `<div${reg ? ' data-regional' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join(''));
+    // (package 14, ZM-13: "in the open" explained in a line of its own, a second value under the row)
+    if (ls && ls.region >= 0 && regOn() && !E) rows.push(['Last stand', `${rNameStart(ls.region)}, ${nameOf(rCountryOf(ls.region))} (${fmtPct(clamp01(+ls.openFrac || 0), 0)} in the open)`, true,
+      'In the open: the share of its people neither hiding, turned nor dead.']);
+    setHTML($('ec-stats'), (E ? E.rows : rows).map(([k, v, reg, x]) => `<div${reg ? ' data-regional' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd>${x ? `<dd class="ec-why">${esc(x)}</dd>` : ''}</div>`).join(''));
     // Package 11 (R-T step 9, round 3): under a disease run's totals, that they are the model's (and the preset's caveat)
     let en = $('ec-pg-note');
     if (!en && E) { en = hel('p', { id: 'ec-pg-note', class: 'pg-caveat' }); $('ec-stats').after(en); }
@@ -6305,9 +6481,29 @@
   // countries hit that never reported, and those that stopped reporting (fallen or out of contact). While fog is on,
   // "Show the true map" switches the map to the truth for the rest of the run. On a phone, the top 3 gaps.
   const fogRatio = (x) => (x >= 10 ? Math.round(x).toLocaleString('en-US') : x.toFixed(1));
+  // (package 14, FW-7: a country in the reveal is a button opening its panel; more than three names fold behind "Show which")
+  const rvB = (i, nm) => `<button type="button" class="link rv-c" data-key="${keyOf(i)}">${esc(nm)}</button>`;
+  const rvList = (a) => { const b = a.map((i) => rvB(i, nameStart(i))).join(', '); return `<li class="rv-names">${a.length > 3 ? `<details><summary>Show which</summary>${b}</details>` : b}</li>`; };
+  // (FW-9; plan 5.4, G2's rulings: the true-map toggle is a plain button with two labels, its on state a class)
+  function rvMap(on) { const b = $('ec-reveal-map'); setClass(b, on ? 'on' : ''); setText(b, on ? 'Back to official figures' : 'Show the true map'); }
+  // reveal()'s own tests on the truth, which is public at the end: [the countries hit that never reported, the frozen ones]
+  function rvNames(R) {
+    const st = sim.state, E = R.day, v = fogCall((o) => o.view(E), null), gd = sim._govDown || [], out = [[], []];
+    if (!v) return null;
+    for (let i = 0; i < N; i++) {
+      if (!world.inhabited[i]) continue;
+      const a = st.announceDay[i], o = v.status[i];
+      if (!(a >= 0 && a <= E)) { if (st.firstDay[i] >= 0 && st.firstDay[i] <= E) out[0].push(i); }
+      else if (o === OST.NODATA || (o === OST.FALLEN && (st.fallDay[i] < E || gd[i] === 1))) out[1].push(i);
+    }
+    return out;
+  }
   function renderReveal() {
     const box = $('ec-reveal'), btn = $('ec-reveal-map');
     const R = sim && sim.outcome && fog.everOn && fog.obs && fog.sim === sim ? fogCall((o) => o.reveal(), null) : null;
+    // (package 14, FW-2 and ZM-13: the card opens with the reveal, its summary and the toggle under the headline, and the
+    // card's own totals are headed "In truth")
+    for (const id of ['ec-rv-sum', 'ec-truth']) setHidden($(id), !R);
     if (!R) { setHidden(box, true); return; }
     const total = (k, a, b, ka, kb) => `<li class="rv-total"><span class="rv-k">${esc(k)}</span> <span class="rv-o">${esc(a)} ${ka}</span> · <span class="rv-t">${esc(b)} ${kb}</span></li>`;
     const W = R.world || {}, items = [];
@@ -6316,33 +6512,50 @@
     if (W.deaths) items.push(total(pg() ? T('rv.dead') : 'Dead', fmtCount(W.deaths[0]), fmtCount(W.deaths[1]), 'reported', 'in truth'));
     // (pathogen mode: no country falls)
     if (W.fallenRule && !pg()) items.push(total('Countries fallen', String(W.fallenRule[0]), String(W.fallenRule[1]), 'known', 'in truth'));
+    // (FW-6: reported cases and dead that read the same say why)
+    if (W.cases && W.deaths && W.deaths[0] >= 1 && fmtCount(W.cases[0]) === fmtCount(W.deaths[0])) items.push('<li class="rv-note">Every reported death is also counted as a case</li>');
+    setText($('ec-rv-line'), W.cases ? rvSum(fmtCount(W.cases[0]), fmtCount(W.cases[1])) : '');
     const gaps = (R.gaps || []).slice(0, isPhone() ? 3 : 5);
+    // (FW-12 and DM-14: disease mode states its definition once; every gap row in the zombie form, in two columns)
+    if (pg() && gaps.length) items.push(`<li class="rv-def">${esc(T('rv.def'))}</li>`);
     for (const g of gaps) {
       const i = world.indexOf(g.key);
       if (i < 0) continue;
       const ratio = g.ratio == null ? '' : g.cases > g.victims ? (pg() ? T('rv.overImported') : 'over-reported') : `${fogRatio(g.ratio)}×`;
-      items.push(`<li class="rv-gap">${esc(pg() ? T(g.ratio == null ? 'rv.firstOnly' : 'rv.gap', { country: nameStart(i), a: fmtCount(g.cases), b: fmtCount(g.victims), ratio })
-        : g.ratio == null ? `${nameStart(i)}: only its first case reported, ${fmtCount(g.victims)} in truth`
-          : `${nameStart(i)}: ${fmtCount(g.cases)} reported, ${fmtCount(g.victims)} in truth (${ratio})`)}</li>`);
+      const s = pg() ? T(g.ratio == null ? 'rv.firstOnly' : 'rv.gap', { country: '', a: fmtCount(g.cases), b: fmtCount(g.victims), ratio })
+        : g.ratio == null ? `: only its first case reported, ${fmtCount(g.victims)} in truth`
+          : `: ${fmtCount(g.cases)} reported, ${fmtCount(g.victims)} in truth (${ratio})`;
+      items.push(`<li class="rv-gap"><span>${rvB(i, nameStart(i))}:</span> <span>${esc(s.slice(2))}</span></li>`);
     }
     let big = null;
     for (const c of R.coverups || []) if (!big || c.victims > big.victims) big = c;
     const bi = big ? world.indexOf(big.key) : -1;
-    if (bi >= 0) items.push(`<li class="rv-coverup">${esc(pg() ? T('rv.coverup', { country: nameIn(bi), b: fmtCount(big.victims), n: big.days })
-      : `The cover-up in ${nameIn(bi)} hid ${fmtCount(big.victims)} victims for ${big.days} ${big.days === 1 ? 'day' : 'days'}`)}</li>`);
-    const S = R.silent || {};
+    // (FW-12: the disease item starts with its country, capitalised)
+    if (bi >= 0) items.push(`<li class="rv-coverup">${esc(pg() ? T('rv.coverup', { country: '\u0001', b: fmtCount(big.victims), n: big.days })
+      : `The cover-up in \u0001 hid ${fmtCount(big.victims)} victims for ${big.days} ${big.days === 1 ? 'day' : 'days'}`).replace('\u0001', rvB(bi, pg() ? nameStart(bi) : nameIn(bi)))}</li>`);
+    const S = R.silent || {}, nm = rvNames(R);
     if (S.count > 0 && pg()) items.push(`<li class="rv-silent">${esc(T('rv.never', { n: S.count }) + (S.coveredUp > 0 ? T('rv.neverKnew', { k: S.coveredUp }) : ''))}</li>`);
     else if (S.count > 0) {
       items.push(`<li class="rv-silent">${esc(`${S.count} ${S.count === 1 ? 'country was' : 'countries were'} hit but never reported a case` +
-        (S.coveredUp > 0 ? ` (${S.coveredUp} of them knew and kept quiet)` : '') + (S.fell > 0 ? `; ${S.fell} of them fell` : ''))}</li>`);
+        (S.coveredUp > 0 ? (S.count === 1 ? ' (it knew and kept quiet)' : ` (${S.coveredUp} of them knew and kept quiet)`) : '') + (S.fell > 0 ? (S.count === 1 ? '; it fell' : `; ${S.fell} of them fell`) : ''))}</li>`);
     }
+    // (FW-7: after the end, the countries behind each count, by reveal()'s own tests on the truth; the counts alone if
+    // those differ)
+    if (S.count > 0 && nm && nm[0].length === S.count) items.push(rvList(nm[0]));
     const F = R.frozen || {};
     // obs.reveal().frozen: announced and not reporting on day E, whether the government fell or lost contact
     if (F.count > 0) items.push(`<li class="rv-frozen">${esc(`${F.count} ${F.count === 1 ? 'country stopped reporting: its government fell or lost contact' : 'countries stopped reporting: their governments fell or lost contact'}`)}</li>`);
+    if (F.count > 0 && nm && nm[1].length === F.count) items.push(rvList(nm[1]));
     setHTML($('ec-reveal-list'), items.join(''));
+    // (FW-8: how late the first reports came, over the countries that announced)
+    const L = [];
+    for (let i = 0; i < N; i++) { const f = sim.state.firstDay[i], r = f >= 0 && announcedBy(i, R.day) && fogReports(i); if (r && r.pub.length) L.push(r.pub[0] - f); }
+    L.sort((a, b) => a - b);
+    const m = L.length ? Math.round((L[(L.length - 1) >> 1] + L[L.length >> 1]) / 2) : -1;
+    setText($('ec-rv-late'), m < 0 ? '' : `Countries first reported a median of ${m} ${m === 1 ? 'day' : 'days'} after their first true case.`);
     // The true map is one press away while fog is on; Replay and New seed reset it.
     setHidden(btn, !fog.on);
-    setAttr(btn, 'aria-pressed', fog.trueMap);
+    rvMap(fog.trueMap);
     setHidden(box, false);
   }
   // Tablet (and short or scrolled desktops): the end card can open off screen. A pill points to it
@@ -6396,6 +6609,9 @@
 
   function initOdds() {
     $('odds-run').addEventListener('click', runOdds);
+    // (package 14: the result's "Check against luck" and a pressed check's Cancel)
+    $('resp-check').addEventListener('click', () => pfStart(true));
+    $('resp-cancel').addEventListener('click', () => pf && pf.state === 'run' && pfStop(pf, 'cancel'));   // (focus: renderRespResult)
     labelOdds();
   }
   // 20 futures on wider screens, 8 on phone; 10 with regions, which roughly double a run's cost, so the batch stays
@@ -6406,12 +6622,14 @@
     const n = oddsTotal(), t = pg() ? T('odds.run', { n }) : `Run ${n} futures`;
     setText($('odds-run'), t);
     setText($('ec-odds'), t);
-    setText($('odds-blurb'), pg() ? T('odds.blurb', { n }) : `Replay this outbreak ${n} times from day 0, with the same settings and different luck.`);
+    // (package 14: what is replayed (DM-2), the phone's count (RS-13), the outcomes defined under the strip (ZM-7))
+    setText($('odds-blurb'), W('odds.blurb', { nw: { 8: 'eight', 10: 'ten', 20: 'twenty' }[n] || n }) + (isPhone() ? W('odds.phone', { n }) : ''));
+    setText($('odds-def'), W('odds.def', { x: fmtPct(pg() ? PGK.CONTAINED_FRAC : worldFallHumans(), 0) }));
     if ($('odds-figure').classList.contains('is-empty')) setOddsFigure(null);
   }
-  // The panel's big figure: "20 futures" (outlined) before a run, then the share of futures that
-  // ended the way this run did (or, mid-run, the commonest ending). Decorative: #odds-text says it all.
-  const ODDS_END = { fell: ['fell', 'is-fell'], survived: ['reached the long night', 'is-night'], contained: ['were contained', 'is-contained'] };
+  // The panel's big figure: "20 futures" (outlined) before a run, then how many futures ended the way this run did (or,
+  // mid-run, the commonest ending), in the end card's categories (package 14, DM-2). Decorative: #odds-text says it all.
+  const ODDS_CLS = ['fell', 'night', 'gone', 'contained'];
   let oddsLast = null;
   function setOddsFigure(r) {
     const fig = $('odds-figure');
@@ -6422,12 +6640,10 @@
       setText($('odds-unit'), pg() ? T('odds.unit') : 'futures');
       return;
     }
-    const mine = sim && sim.outcome && ODDS_END[sim.outcome.type] ? sim.outcome.type : null;
-    const key = mine || ['fell', 'survived', 'contained'].reduce((a, b) => (r.n[b] > r.n[a] ? b : a));
-    const [verb, cls] = pg() ? [T(key === 'contained' ? 'odds.verb.over' : 'odds.verb.spreading'), ODDS_END[key][1]] : ODDS_END[key];
-    setClass(fig, 'odds-figure ' + cls);
-    setText($('odds-num'), Math.round(100 * r.n[key] / r.total) + '%');
-    setText($('odds-unit'), pg() ? T('odds.unitOf', { verb }) + (mine ? ', like this one' : '') : `of futures ${verb}${mine ? ', like this one' : ''}`);
+    const mine = sim && sim.outcome ? endCat(sim.outcome, pg()) : -1, key = mine >= 0 ? mine : r.n.indexOf(Math.max(...r.n));
+    setClass(fig, 'odds-figure is-' + ODDS_CLS[key]);
+    setText($('odds-num'), String(r.n[key]));
+    setText($('odds-unit'), W('odds.unitOf', { total: r.total, verb: W('odds.v' + key) }) + (mine >= 0 ? ', like this one' : ''));
   }
   function cancelOdds() {
     oddsTok++;
@@ -6447,15 +6663,20 @@
   function oddsPh() {
     const el = $('odds-ph');
     if (!el) return;
-    setText(el, $('odds-bar').firstChild ? '' : pg() ? [T('odds.seg.spreading'), T('odds.seg.over')].join(' \u00b7 ') : 'Fell \u00b7 Long night \u00b7 Contained');
+    setText(el, $('odds-bar').firstChild ? '' : (pg() ? [1, 2, 3] : [0, 1, 2, 3]).map((i) => W('odds.s' + i)).join(' \u00b7 '));
+  }
+  // Package 14 (plan 2.2.1 step 8): a replay of run r from day 0 on seed: its starting levels, its day-0 orders and every
+  // logged change and order on its day. step() applies what is due, then steps a day; false once the replay has ended.
+  function replayOf(r, seed) {
+    const s = ZSim.createSim(world, Object.assign({}, r.params0), seed >>> 0, { history: false }), L = r.log || [];
+    s.seedOutbreak(r.pz, r.seedCount || 5, seedOpts(r.pz, r.region));
+    let i = 0;
+    return { s, step: () => { while (i < L.length && L[i].day <= s.day) applyCh(s, L[i++]); return !simDone(s) && s.step(1); } };
   }
   function runOdds() {
     if (!sim || !run || ex.lock) return;
-    const token = ++oddsTok;
-    const total = oddsTotal();
+    const token = ++oddsTok, total = oddsTotal(), P = pg(), R0 = Object.assign({}, run, { log: run.log.slice() });
     oddsRes = null;
-    const params = Object.assign({}, sim.params);
-    const pz = run.pz, base = run.seed >>> 0, sc = run.seedCount || 5, so = seedOpts(run.pz, run.region);
     const res = [];
     const btn = $('odds-run'), txt = $('odds-text');
     setDisabled(btn, true);
@@ -6463,28 +6684,22 @@
     setHTML($('odds-bar'), '');
     oddsPh();
     setOddsFigure(null);
-    setText(txt, pg() ? T('odds.running', { k: 1, n: total }) : `Running future 1 of ${total}…`);
-    // Each future is a headless run (as ZSim.runHeadless makes it), stepped in short slices so the
-    // page keeps playing and answering input while the futures run.
+    setText(txt, P ? T('odds.running', { k: 1, n: total }) : `Running future 1 of ${total}…`);
+    // Each future replays the run (replayOf) on its own seed (the run's + k + 1), stepped in short slices so the page
+    // keeps playing and answering input while the futures run.
     let cur = null;
-    const begin = () => {
-      try {
-        cur = ZSim.createSim(world, Object.assign({}, params), (base + res.length + 1) >>> 0, { history: false });
-        cur.seedOutbreak(pz, sc, so);
-      } catch (e) { cur = null; }
-    };
     const slice = () => {
       if (token !== oddsTok) return;
       const t0 = performance.now(), budget = sliceBudget();
       while (performance.now() - t0 < budget) {
-        if (!cur) begin();
-        if (cur && !simDone(cur) && cur.step(1)) continue;
-        const o = cur && cur.outcome;
-        // (package 11: a pathogen replay also keeps its share ever infected)
-        res.push(o ? Object.assign({ outcome: o.type, humansLeftFrac: o.summary.humansLeftFrac }, o.summary.pathogen ? { everInfectedFrac: o.summary.pathogen.everInfected / world.W0 } : null) : null);
+        if (!cur) { try { cur = replayOf(R0, R0.seed + res.length + 1); } catch (e) { cur = null; } }
+        if (cur && cur.step()) continue;
+        const o = cur && cur.s.outcome;
+        // (package 11: a pathogen replay also keeps its share ever infected; package 14: its end card category)
+        res.push(o ? Object.assign({ outcome: o.type, humansLeftFrac: o.summary.humansLeftFrac, c: endCat(o, P) }, o.summary.pathogen ? { everInfectedFrac: o.summary.pathogen.everInfected / world.W0 } : null) : null);
         cur = null;
         if (res.length >= total) { finishOdds(res, total); return; }
-        setText(txt, pg() ? T('odds.running', { k: res.length + 1, n: total }) : `Running future ${res.length + 1} of ${total}…`);
+        setText(txt, P ? T('odds.running', { k: res.length + 1, n: total }) : `Running future ${res.length + 1} of ${total}…`);
       }
       yieldTask(slice);
     };
@@ -6498,28 +6713,21 @@
     }
   }
   function finishOdds(res, total) {
-    const type = (r) => (!r ? null : typeof r.outcome === 'string' ? r.outcome : r.outcome && r.outcome.type);
-    const n = { fell: 0, survived: 0, contained: 0 };
-    const left = [];
-    const P = pg();
+    const n = [0, 0, 0, 0], left = [], P = pg();
     for (const r of res) {
-      const t = type(r);
-      if (t && n[t] != null) n[t]++;
-      if (P) { if (r && isFinite(r.everInfectedFrac)) left.push(r.everInfectedFrac); } else if (r && isFinite(r.humansLeftFrac)) left.push(r.humansLeftFrac);
+      if (r) n[r.c]++;
+      const f = r && (P ? r.everInfectedFrac : r.humansLeftFrac);
+      if (Number.isFinite(f)) left.push(f);
     }
-    oddsRes = res.map((r) => (r ? Object.assign({ outcome: type(r), humansLeftFrac: r.humansLeftFrac }, r.everInfectedFrac != null ? { everInfectedFrac: r.everInfectedFrac } : null) : null));
-    left.sort((a, b) => a - b);
-    const med = left.length ? (left.length % 2 ? left[(left.length - 1) / 2] : (left[left.length / 2 - 1] + left[left.length / 2]) / 2) : 0;
-    const pct = (k) => Math.round(100 * k / total);
-    const seg = (cls, label, k) => (k > 0 ? `<span class="seg ${cls}" style="width:${(100 * k / total).toFixed(2)}%"><span class="seg-label">${label} ${pct(k)}%</span></span>` : '');
-    setHTML($('odds-bar'), P ? seg('seg-night', T('odds.seg.spreading'), n.survived) + seg('seg-contained', T('odds.seg.over'), n.contained)
-      : seg('seg-fell', 'Fell', n.fell) + seg('seg-night', 'Long night', n.survived) + seg('seg-contained', 'Contained', n.contained));
+    oddsRes = res.map((r) => (r ? Object.assign({ outcome: r.outcome, humansLeftFrac: r.humansLeftFrac }, r.everInfectedFrac != null ? { everInfectedFrac: r.everInfectedFrac } : null) : null));
+    // (package 14, DM-2: counts in the end card's categories; a disease run stopped by the world-falls rule only when one was)
+    const med = pfMed(left), cats = [0, 1, 2, 3].filter((i) => !P || i || n[i]);
+    setHTML($('odds-bar'), cats.map((i) => (n[i] ? `<span class="seg seg-${ODDS_CLS[i]}" style="width:${(100 * n[i] / total).toFixed(2)}%"><span class="seg-label">${esc(W('odds.s' + i))} ${n[i]}</span></span>` : '')).join(''));
     fitSegLabels();
     oddsPh();
     const txt = $('odds-text');
     txt.removeAttribute('aria-busy');
-    setText(txt, P ? T('odds.text', { total, c: pct(n.contained), b: pct(n.survived), m: fmtPct(med) })
-      : `In ${total} futures: fell ${pct(n.fell)}%, long night ${pct(n.survived)}%, contained ${pct(n.contained)}%. Median humans left ${Math.round(med * 100)}%.`);
+    setText(txt, W('odds.text', { total, list: cats.map((i) => `${n[i]} ${W('odds.v' + i)}`).join(', '), m: P ? fmtPct(med) : Math.round(med * 100) + '%' }));
     setOddsFigure({ n, total });
     setDisabled($('odds-run'), false);
   }
@@ -6898,12 +7106,14 @@
     applyMode(isPgParams(sim.params) ? 'pathogen' : 'zombie');
     run = { pz: cfg.pz, pzIdx: world.indexOf(cfg.pz), region: startRegion(world.indexOf(cfg.pz), cfg.region),
       params0: Object.assign({}, sim.params, cfg.adopt ? cfg.params : null), seed: sim.seed, seedCount: cfg.seedCount || 5, demo: !!cfg.demo,
-      orders0: (cfg.orders0 || []).slice(), setDay: 0 };
+      orders0: (cfg.orders0 || []).slice(), setDay: 0, log: (cfg.orders0 || []).map((o) => Object.assign({ day: 0 }, o)) };
     selRegion = -1;
     feed.open.clear();
     headline.seen.clear();
     respText = '';
-    setHidden($('resp-result'), true); setText($('resp-result'), '');
+    pf = null;
+    fogLostC = null;   // (package 14, FW-1's frozen days)
+    renderRespResult();
     fogModeSync();
     // (pathogen mode: the share map's key follows the run's disease, R-T round 3)
     if (pg()) fillLegendStages();
@@ -6921,7 +7131,8 @@
     ['ec-kicker', 'ec-title', 'ec-sub', 'ec-chain-title'].forEach((id) => setText($(id), ''));
     ['ec-stats', 'ec-chain', 'ec-reveal-list'].forEach((id) => setHTML($(id), ''));
     setHidden($('ec-reveal'), true);
-    setAttr($('ec-reveal-map'), 'aria-pressed', false);
+    ['ec-rv-line', 'ec-rv-late'].forEach((id) => setText($(id), ''));
+    rvMap(false);
     vcache.sim = null;
     evCursor = sim.events.length;
     fxDay = sim.day;
@@ -7332,6 +7543,13 @@
     setAttr(btn, 'aria-pressed', on && !fog.trueMap);
     if (box.checked !== on) box.checked = on;
     setHidden($('fog-stamp'), !fogActive());
+    // (package 14, FW-9 and RS-2: the true map says so in the masthead and on the map, and a phone's end card folds to a
+    // strip under it; FW-3: the fog note goes when fog does)
+    const tm = !!(fog.trueMap && sim && sim.outcome && fog.sim === sim && fog.obs && !ex.lock);
+    setHidden($('true-stamp'), !tm);
+    setHidden($('true-banner'), !tm);
+    $('endcard').classList.toggle('is-strip', tm && isPhone());
+    if (!fogActive()) setHidden($('fog-note'), true);
     bodyClass('fog-on', fogActive());
   }
   // Package 11: the framing stamp's element (id), made once in parent before `before` (pathogen mode only).
@@ -7354,7 +7572,7 @@
       // simulations; disease mode's counts the countries, #standfirst-n)
       modeTexts = [[document.querySelector('.standfirst'), null, 'mast.standfirst'], [$('btn-metric'), null, 'map.metric'],
         [$('cp-bitten').previousElementSibling, null, 'cp.exposed'], [$('cp-hidden-row').querySelector('dt'), null, 'cp.fifth'],
-        [$('cp-route-title'), null, 'cp.route'], [$('cp-why-title'), null, 'cp.why'], [$('board-title'), null, 'board.title']];
+        [$('cp-route-title'), null, 'cp.route'], [$('cp-why-title'), null, 'cp.why'], [$('board-title'), null, 'board.title'], [$('fog-note-t'), null, 'fog.note']];
       for (const m of modeTexts) m[1] = m[0].textContent;
     }
     for (const [el, z, key] of modeTexts) {
@@ -7440,7 +7658,7 @@
     fx.staticList = null;
     fx.staticKey = '';
     fxRingsRebuild();
-    map.ovSig = ['', '', '', ''];
+    map.ovSig = [];   // (package 14, SPEC B.1 item 34: every overlay drawn again, so the true map's outlines go with it)
     rebuildFeed();
     headlineForView();
     tl.storyKey = '';
@@ -7470,19 +7688,37 @@
     if (fogActive()) fog.everOn = true;
     if (!changed) { fogSyncControls(); return; }
     fogRefresh();
-    announce(on ? FOG_ON_TEXT : FOG_OFF_TEXT);
+    announce(on ? FOG_ON_TEXT : FOG_OFF_TEXT, true);
   }
   // The button and F: after "Show the true map", one press returns to the official view (fog stays on).
-  function toggleFog() { setFog(fog.trueMap ? true : !fog.on); }
+  // (package 14, FW-3: fog switched on by the button or F shows the note under the map)
+  function toggleFog() { setFog(fog.trueMap ? true : !fog.on); if (fogActive()) setHidden($('fog-note'), false); }
   function initFog() {
     fog.on = store.get('zed.fog') === '1';
     $('btn-fog').addEventListener('click', toggleFog);
     $('setup-fog').addEventListener('change', (e) => setFog(e.target.checked));
-    $('ec-reveal-map').addEventListener('click', () => {
+    // (package 14: FW-9's two states, said at once (FW-10); RS-2: on phones and tablets the map comes into view, and its
+    // banner turns the official figures back on)
+    const tmap = (on) => {
       if (!fog.obs || !sim || !sim.outcome) return;
-      fog.trueMap = !fog.trueMap;
+      fog.trueMap = on;
       fogRefresh();
+      announce(on ? 'Showing the true map.' : 'Back to official figures.', true);
+      if (on && !isDesktop()) { try { map.wrap.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ } }
+    };
+    $('ec-reveal-map').addEventListener('click', () => tmap(!fog.trueMap));
+    $('true-off').addEventListener('click', () => { tmap(false); focusEl($('ec-reveal-map')); });
+    // (FW-3: the stamp reopens the note; the note links to the guide's section and can be dismissed, focus going back to
+    // Fog of war, or to the stamp while Fog of war is disabled, as in an exercise)
+    $('fog-stamp').addEventListener('click', () => setHidden($('fog-note'), false));
+    $('fog-note-x').addEventListener('click', () => { const f = $('btn-fog'); setHidden($('fog-note'), true); focusEl(f.disabled ? $('fog-stamp') : f); });
+    $('fog-note-g').addEventListener('click', () => {
+      openGuide($('fog-note-g'));
+      const s = $('g-official'), h = s && (s.querySelector('h3, h4') || s);
+      if (h) { if (!h.hasAttribute('tabindex')) h.tabIndex = -1; h.scrollIntoView(); focusEl(h); }
     });
+    // (FW-7: a country named in the reveal opens its panel, as a route step does)
+    $('ec-reveal-list').addEventListener('click', (e) => { const b = e.target.closest('button[data-key]'); if (b) selectCountry(b.getAttribute('data-key'), { trigger: b, fromCard: true }); });
     fogSyncControls();
   }
 
@@ -8419,6 +8655,21 @@
       get ghostEnds() { return ghosts.map((g) => g.endDay); },
       // The last finished "Was it luck?" batch: each future's outcome and humans left, in seed order (or null).
       get oddsResults() { return oddsRes ? oddsRes.map((r) => (r ? Object.assign({}, r) : null)) : null; },
+      // Package 14 (plan 2.2.1): the paired-futures switch (window.ZedBatches; false, set before the page's scripts, turns
+      // batches off: the smoke's set-up); the latest change's batch; a test hook adding compute time (ms) to each pair in
+      // turn; the run's log replayed once (on run.seed unless given); a code's PRESET_ORDER index by the page's own decoder.
+      get batches() { return window.ZedBatches !== false; },
+      set batches(v) { window.ZedBatches = !!v; },
+      get batch() { const b = pf; return b && JSON.parse(JSON.stringify(b, (k, v) => (k === 'owner' || k === 'gh' || k === 'y' ? undefined : k === 'snap' ? !!v : v))); },
+      set batchSlow(v) { pfSlow = [].concat(v || []); },
+      replayLog(seed) {
+        if (!run) return null;
+        const x = replayOf(run, seed == null ? run.seed : seed);
+        while (x.step());
+        const o = x.s.outcome;
+        return o ? { type: o.type, day: o.day, humansLeftFrac: o.summary.humansLeftFrac, ever: o.summary.pathogen ? o.summary.pathogen.everInfected : null } : null;
+      },
+      codeIndex(c) { const d = decodeCode(c); return !d ? null : isPgParams(d.params) ? PGE.PRESET_ORDER.indexOf(PGE.presetOf(d.params)) : -1; },
       setSpeed(n) { setSpeed(n, false); },
       play() { play(); },
       pause() { pause(); },
@@ -8489,6 +8740,9 @@
       // fog shows (type, key, day, text) as the page words them.
       get obs() { return fog.obs; },
       get fog() { return { on: fog.on, active: fogActive(), failed: fog.failed, everOn: fog.everOn, trueMap: fog.trueMap, avail: !!zOfficial() }; },
+      // (package 14, FW-1: a country's contact-lost day on the view day, filling the cache; the cache's last scanned day)
+      lostDay(k) { return fogLost(world.indexOf(k), viewDay()); },
+      get lostCache() { return fogLostC ? fogLostC.t : -1; },
       setFog(on) { setFog(on); return fogActive(); },
       fogEvents(upto) { const u = upto == null ? viewDay() : upto; return fogActive() ? fogEvents().filter((e) => e.day <= u).map((e) => ({ type: e.type, key: e.key, day: e.day, text: evText(e), region: e.data && e.data.region >= 0 ? +e.data.region : -1, fogDay: e.fogDay == null ? null : e.fogDay })) : null; },
       tokens() { return Object.assign({}, tok); },
@@ -8497,7 +8751,7 @@
       get setupMode() { return setup.mode; },
       // Package 14: the run's start (its levels and day-0 orders; ev, the event cursor; pg0, pgNote's day 0 kept for this sim),
       // Ready, and the form's start levers with their source.
-      get run() { return run ? { pz: run.pz, region: run.region, seed: run.seed, demo: run.demo, params0: Object.assign({}, run.params0), orders0: (run.orders0 || []).map((o) => Object.assign({}, o)), ev: evCursor, pg0: !!(pgRec.get(sim) && pgRec.get(sim).has[0]) } : null; },
+      get run() { return run ? { pz: run.pz, region: run.region, seed: run.seed, demo: run.demo, params0: Object.assign({}, run.params0), orders0: (run.orders0 || []).map((o) => Object.assign({}, o)), log: (run.log || []).map((o) => Object.assign({}, o)), ev: evCursor, pg0: !!(pgRec.get(sim) && pgRec.get(sim).has[0]) } : null; },
       get ready() { return ready(); },
       get setupLevels() { return { levels: Object.assign({}, fLv()), src: setup.src[setup.mode], ordersSet: setup.ordersSet }; },
       get pathogen() { return !!PGE; },

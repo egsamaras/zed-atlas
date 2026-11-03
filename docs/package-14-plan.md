@@ -2209,6 +2209,32 @@ any edit, over the true-map toggle. The user took the orchestrator's recommendat
 - **RI-G2R0-5** (when all five pairs are within a point, the template's middle sentence is false) goes to stage 5's
   list; plan 2.2.1's template is unchanged in stage 2.
 
+**G2's record (3 November 2026).** G2 passed on 2 November in round 2 of its bounded rounds, after two fix rounds
+(round 2's first attempt was paused by the user and resumed): `npm test` with the expected failures only (440 tests,
+435 pass; spec-check items 4, 8, 11 and 16), the whole smoke 443 of 443 (U12-4 22 of 22), the drawer fit at the four
+sizes (lowest slack 9.5 px, at 375×760), A13 at 2,817 ms against 3,000, and the fragment at 1,587,982 bytes (+19,443
+since `1025b05`, 13 under stage 2's budget; +47,922 since `b299815`, under the 49 KB alert). R-I, R-A and R-H passed
+with no must-fix item. This record is committed with G2 and exposure entry 61.
+- **Wording-only changes.** None beyond the checks the rulings above name: the gate matched every smoke hunk since
+  `1025b05` to R's list, to plan 4.3 and to this section.
+- **The paused attempt's lost failure.** Round 2's first attempt, stopped by the user's pause at about 1,770 s, had
+  logged one smoke failure among its first 253 results, before 540 s; its wrapper kept counts only, so the check's id
+  was lost. The equality checks U14-4, U14-9 and U14-10 are excluded by the smoke's fixed order (they run after
+  3,300 s). U12-4 is excluded by the attempt's own progress readings: at 1,110 s it had 259 results and 263 output
+  lines, and after any U12-4 failure the axe matrix's record line would already have printed (264 lines), apart from a
+  window of tens of microseconds; that path would also need the first axe pass to throw seconds after it started and
+  the run then to slow by about a third, which the load log does not show. The failure was one of the earlier checks
+  (the base pages, U7 to U11, U12-2, U12-3, U12-9 or U12-10) and printed on one line with no warning. On the user's
+  decision (3 November) G2 rests on its complete runs on this tree (443 of 443 twice, and 442 of 442 once with the
+  seed-dependent last-stand row absent), and the failure is recorded as unidentified. From stage 3, every gate's smoke
+  wrapper writes each failing id and its time to disk at once.
+- **Round 1's second start.** Its one failure, U12-1, came in the same second as the connection drop that ended that
+  start, 8 s before a logged sleep; its detail line was not kept. U12-1 passed 5 of 5 in the third start on the same
+  tree, run under caffeinate. It is recorded as a sleep interruption.
+- **Carried.** The reviewers' open should-fix items join the orchestrator's list for stage 5's re-check (U); RA-G2R0-5
+  goes to stage 4 with U14-26; RH-G2U-3 applies to every later wrapper (error-like lines by type and count only);
+  RH-G2L-1 (the judge reads a line with an escaped newline as one line) goes to the printer's known limits.
+
 ---
 
 ## 6. Acceptance and stop rules

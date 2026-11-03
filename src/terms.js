@@ -46,9 +46,9 @@ const ZOMBIE = {
   'tl.off.1': 'Zombies (reported)',
   'tl.valuetext': 'Day {day}: {a} humans, {b} zombies',
   'tl.valuetext.fog': 'Day {day}: {a} humans reported, {b} zombies reported',
-  'ghost.label': 'Without {what}: {pct} left',
-  'ghost.kept': '{kept}: {pct} left',
-  'ghost.sentence': '{what}: {pct} of humans left by day {day}, against {was} {kept} ({diff}).',
+  'ghost.label': 'This future without {what}: {pct} left',
+  'ghost.kept': 'This future {kept}: {pct} left',
+  'ghost.sentence': '{what}, in this one future: {pct} of humans left by day {day}, against {was} {kept} ({diff}).{out} One future can differ by luck alone.',
   'resp.note': 'Changes apply immediately. The old future stays as a dashed ghost line on the timeline.',
   'resp.policy.0': 'Lax: no government closes anything on news alone. Borders are sealed only under martial law, and airports shut when a government collapses.',
   'resp.cordon.1': 'Hot zones: only where martial law has been declared.',
@@ -104,9 +104,9 @@ const ZOMBIE = {
   'rv.coverup.one': 'The cover-up in {country} hid {b} victims for {n} day',
   'rv.coverup.other': 'The cover-up in {country} hid {b} victims for {n} days',
   'odds.run': 'Run {n} futures',
-  'odds.blurb': 'Replay this outbreak {n} times from day 0, with the same settings and different luck.',
+  'odds.blurb': 'Replay from day 0 {nw} times with different luck, making your changes and orders on the same days.',
   'odds.unit': 'futures',
-  'odds.unitOf': 'of futures {verb}',
+  'odds.unitOf': 'of {total} futures {verb}',
   'odds.running': 'Running future {k} of {n}…',
   'live.start': '{kind}: {preset} strain, patient zero in {where}. ',
   'setup.pz': 'Patient zero',
@@ -130,7 +130,33 @@ const ZOMBIE = {
   'run.labelShort': '{sim}',
   'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
   'setup.monthHint': 'Sets the season the outbreak starts in.',
-  'guide.five': 'There are five simulations: this fictional zombie virus and four illustrative diseases ({list}). Choose one in New outbreak.'
+  'guide.five': 'There are five simulations: this fictional zombie virus and four illustrative diseases ({list}). Choose one in New outbreak.',
+  // Package 14 (plan 2.2.1, plan 2.2.5): the ghost's note when five pairs disagree, the paired futures' running state and
+  // templates, "Was it luck?" in the end card's categories (DM-2: v and s, worst to best), RS-13's note, ZM-7's definitions
+  'ghost.note': ' (one future; see the result for five)',
+  'pf.wait': '{what}: checking against luck ({k} of 5 futures)…',
+  'pf.clear': '{what}: in 5 of 5 futures from day {from}, {dir} by day {day}: {range} (median {med}).{out}',
+  'pf.up': 'more humans were left',
+  'pf.down': 'fewer humans were left',
+  'pf.unclear': '{what}: not clear from 5 futures. Run with and without it on the same luck from day {from}, it changed humans left by day {day} by {range} ({counts}).{out} Its effect was not the same in every future: it may be small, or depend on luck.',
+  'pf.later': ' The world still fell{all}, {n} {when}.',
+  'odds.phone': ' {n} futures on this device, to keep it fast.',
+  'odds.text': 'In {total} futures: {list}. Median humans left {m}.',
+  'odds.def': 'Fell: fewer than {x} of humans are left, or half the countries on the map have fallen. Long night: neither by day 730. Contained: the last infection is gone and almost everyone survived; if not, the dead are gone.',
+  'odds.v0': 'fell',
+  'odds.v1': 'reached the long night',
+  'odds.v2': 'ended with the dead gone',
+  'odds.v3': 'were contained',
+  'odds.s0': 'Fell',
+  'odds.s1': 'Long night',
+  'odds.s2': 'The dead are gone',
+  'odds.s3': 'Contained',
+  // Package 14 (plan 2.2.3): the reveal's summary (FW-2), the true series' labels and their caption at the end of a fog run
+  // (FW-4). (FW-3's note under the map: zombie mode's is the markup's, disease mode's PATHOGEN's fog.note.)
+  'rv.sum': 'Reports showed {a} cases; in truth {b}.',
+  'tl.true0': 'Humans (true)',
+  'tl.true3': 'Dead (true)',
+  'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak'
 };
 
 const PATHOGEN_SHARED = {
@@ -169,9 +195,9 @@ const PATHOGEN_SHARED = {
   'tl.off.1': 'Active cases (reported estimate)',
   'tl.valuetext': 'Day {day}: {a} infected so far, {b} infected now',
   'tl.valuetext.fog': 'Day {day}: {a} cases reported, {b} active cases (reported estimate)',
-  'ghost.label': 'Without {what}: {pct} infected',
-  'ghost.kept': '{kept}: {pct} infected',
-  'ghost.sentence': '{what}: {pct} of people infected by day {day}, against {was} {kept} ({diff}).',
+  'ghost.label': 'This replay without {what}: {pct} infected',
+  'ghost.kept': 'This replay {kept}: {pct} infected',
+  'ghost.sentence': '{what}, in this one replay: {pct} of people ever infected by day {day}, against {was} {kept} ({diff}; deaths and peaks not compared).{out} One replay can differ by luck alone.',
   'resp.note': 'Changes apply immediately. The course without the change stays as a dashed line on the timeline.',
   'resp.policy.0': 'Lax: no government closes anything on news alone. Borders are sealed only under a stay-at-home order.',
   'resp.cordon.1': 'Hot zones: only where a stay-at-home order is in force.',
@@ -229,14 +255,15 @@ const PATHOGEN_SHARED = {
   // there (official.js's V = pop0 − S − R), so a country with one imported case read "1 cases reported, 0 infections in
   // truth"; each figure is named for what it counts, with no count beside a plural noun. The late announcement is worded
   // as the delay it was, never as a cover-up that "hid" infections.
-  'rv.gap': '{country}: reported cases, imported ones included: {a}; infections acquired there, in truth: {b} ({ratio})',
-  'rv.firstOnly': '{country}: only its first case reported; infections acquired there, in truth: {b}',
+  // (package 14, FW-12 and DM-14: the zombie rows' compact form; the definition is stated once, rv.def)
+  'rv.gap': '{country}: {a} reported, {b} in truth ({ratio})',
+  'rv.firstOnly': '{country}: only its first case reported, {b} in truth',
   'rv.coverup.one': '{country} announced its outbreak {n} day after detecting it; infections acquired there by then: {b}',
   'rv.coverup.other': '{country} announced its outbreak {n} days after detecting it; infections acquired there by then: {b}',
   'odds.run': 'Run {n} replays',
-  'odds.blurb': 'Replay this scenario {n} times from day 0, with the same settings and different luck.',
+  'odds.blurb': 'Replay from day 0 {nw} times with different luck, making your changes and orders on the same days.',
   'odds.unit': 'replays',
-  'odds.unitOf': 'of replays {verb}',
+  'odds.unitOf': 'of {total} replays {verb}',
   'odds.running': 'Running replay {k} of {n}…',
   'live.start': '{kind}: {preset}, first infections in {where}. ',
   'setup.pz': 'First infections in',
@@ -263,7 +290,31 @@ const PATHOGEN_SHARED = {
   'run.labelShort': '{sim} · illustrative',
   'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
   'setup.monthHint': 'Sets the calendar only; diseases in this tool have no seasons.',
-  'guide.five': 'Disease mode holds four of the tool\'s five simulations ({list}); the fifth is the fictional virus of the demo.'
+  'guide.five': 'Disease mode holds four of the tool\'s five simulations ({list}); the fifth is the fictional virus of the demo.',
+  // Package 14 (plan 2.2.1, plan 2.2.5): the ghost's note when five pairs disagree, the paired futures' running state and
+  // templates, "Was it luck?" in the end card's categories (DM-2: v and s, worst to best), RS-13's note, ZM-7's definitions
+  'ghost.note': ' (one replay; see the result for five)',
+  'pf.wait': '{what}: checking against luck ({k} of 5 replays)…',
+  'pf.clear': '{what}: in 5 of 5 replays from day {from}, {dir} by day {day}: {range} (median {med}; deaths and peaks not compared).{out}',
+  'pf.up': 'the share ever infected was higher',
+  'pf.down': 'the share ever infected was lower',
+  'pf.unclear': '{what}: not clear from 5 replays. Run with and without it on the same luck from day {from}, it changed the share ever infected by day {day} by {range} ({counts}; deaths and peaks not compared).{out} Its effect was not the same in every replay: it may be small, or depend on luck.',
+  'pf.later': ' The run still stopped{all}, {n} {when}.',
+  'odds.phone': ' {n} replays on this device, to keep it fast.',
+  'odds.text': 'In {total} replays: {list}. Median share ever infected {m}.',
+  'odds.def': 'Contained: the last infection ended with at most {x} of the world ever infected. Epidemic over: it ended after more. Still spreading: runs stop at day 730.',
+  'odds.v0': 'were stopped early by the model',
+  'odds.v1': 'were still spreading at day 730',
+  'odds.v2': 'ended with the epidemic over',
+  'odds.v3': 'were contained',
+  'odds.s0': 'Run stopped',
+  'odds.s1': 'Still spreading',
+  'odds.s2': 'Epidemic over',
+  'odds.s3': 'Contained',
+  'rv.sum': 'Reports showed {a} cases; in truth {b} infections.',
+  'tl.true0': 'Not infected (true)',
+  'tl.true3': 'Died (true)',
+  'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak'
 };
 
 // Strings only pathogen mode shows (no zombie surface carries them).
@@ -454,12 +505,13 @@ const PATHOGEN_ONLY = {
   'ec.reached': '{n} of {total}',
   'ec.hardest': '{country}: {x} deaths per 100,000',
   'ec.none': 'None',
-  // (R-T step 9, round 3: the median in the end card's share format, "<0.1%" rather than "0%" for a small outbreak)
-  'odds.text': 'In {total} replays: over by the end {c}%, still spreading {b}%. Median share ever infected {m}.',
-  'odds.seg.over': 'Over',
-  'odds.seg.spreading': 'Still spreading',
-  'odds.verb.over': 'were over by the end',
-  'odds.verb.spreading': 'were still spreading',
+  // Package 14: DM-6's two-year line under a card still spreading at day 730, and DM-7's rate that rounds to 0
+  'ec.limit': 'Runs stop after two years (day 730); the disease was still spreading then.',
+  'ec.hardestLow': '{country}: <1 death per 100,000',
+  // Package 14 (FW-12, DM-14): the reveal's definition of its gaps, stated once above them; FW-3's note under the map when
+  // fog is switched on (zombie mode's is the markup's, with cover-ups and frozen figures)
+  'rv.def': 'Reported cases include imported ones; true infections are those acquired there.',
+  'fog.note': 'You now see only what governments report: weekly, late and under-counted. An outbreak stays out of the figures until its government announces it, and figures freeze when contact is lost. The truth comes out at the end.',
   'map.aria.one': 'Day {day}: {n} country infected',
   'map.aria.other': 'Day {day}: {n} countries infected',
   'map.ariaFog.one': 'Day {day} (official figures): {n} country reporting cases',

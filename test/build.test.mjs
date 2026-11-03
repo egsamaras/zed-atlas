@@ -355,6 +355,25 @@ test('real build: fragment, preview and contract', async (t) => {
     }
   });
 
+  // Package 14 (plan 2.2.1, plan 2.2.5, plan 4.2): stage 2's new ids, each exactly once in the markup: the result's "Check
+  // against luck" and a pressed check's Cancel, and the odds' line that defines the outcomes (ZM-7).
+  await t.test('Package 14: stage 2\'s new ids each exactly once in the markup', () => {
+    const markup = markupOnly(html);
+    for (const id of ['resp-check', 'resp-cancel', 'odds-def']) assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
+  });
+
+  // Package 14 (plan 2.2.2, plan 2.2.3, plan 2.6.4, plan 4.2): stage 2's second part, each id exactly once in the markup: the true
+  // map's stamp and its banner on the map with its button (FW-9, RS-2), the fog note with its text, guide link and
+  // dismissal (FW-3), the end card's reveal summary and its line, the lateness line and the "In truth" heading (FW-2,
+  // FW-8); the masthead's "Official figures" stamp is now a button.
+  await t.test('Package 14: stage 2\'s second part\'s new ids each exactly once in the markup; the fog stamp is a button', () => {
+    const markup = markupOnly(html);
+    for (const id of ['true-stamp', 'true-banner', 'true-off', 'fog-note', 'fog-note-t', 'fog-note-g', 'fog-note-x', 'ec-rv-sum', 'ec-rv-line', 'ec-rv-late', 'ec-truth']) {
+      assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
+    }
+    assert.match(markup, /<button id="fog-stamp" type="button" class="fog-stamp"[^>]*>Official figures<\/button>/);
+  });
+
   // U11-B (package 11, SPEC §5.3 and §5.11): the setup's "Outbreak" choice, exactly this markup (hidden: the page shows it
   // when pathogen mode is offered), right before the strains (#preset-group) and after the "Start in" row; zombie
   // outbreak chosen. Every other pathogen surface is made by the page at run time, so the markup gains nothing else.

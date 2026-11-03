@@ -46,9 +46,10 @@ const ZOMBIE_FIXTURE = Object.freeze({
   "tl.off.1": "Zombies (reported)",
   "tl.valuetext": "Day {day}: {a} humans, {b} zombies",
   "tl.valuetext.fog": "Day {day}: {a} humans reported, {b} zombies reported",
-  "ghost.label": "Without {what}: {pct} left",
-  "ghost.kept": "{kept}: {pct} left",
-  "ghost.sentence": "{what}: {pct} of humans left by day {day}, against {was} {kept} ({diff}).",
+  // (package 14, plan 2.2.1 and plan 4.3: the ghost of one future and the one future's sentence on the common day)
+  "ghost.label": "This future without {what}: {pct} left",
+  "ghost.kept": "This future {kept}: {pct} left",
+  "ghost.sentence": "{what}, in this one future: {pct} of humans left by day {day}, against {was} {kept} ({diff}).{out} One future can differ by luck alone.",
   "resp.note": "Changes apply immediately. The old future stays as a dashed ghost line on the timeline.",
   "resp.policy.0": "Lax: no government closes anything on news alone. Borders are sealed only under martial law, and airports shut when a government collapses.",
   "resp.cordon.1": "Hot zones: only where martial law has been declared.",
@@ -104,9 +105,10 @@ const ZOMBIE_FIXTURE = Object.freeze({
   "rv.coverup.one": "The cover-up in {country} hid {b} victims for {n} day",
   "rv.coverup.other": "The cover-up in {country} hid {b} victims for {n} days",
   "odds.run": "Run {n} futures",
-  "odds.blurb": "Replay this outbreak {n} times from day 0, with the same settings and different luck.",
+  // (package 14, DM-2: what is replayed, and the counts in the end card's categories)
+  "odds.blurb": "Replay from day 0 {nw} times with different luck, making your changes and orders on the same days.",
   "odds.unit": "futures",
-  "odds.unitOf": "of futures {verb}",
+  "odds.unitOf": "of {total} futures {verb}",
   "odds.running": "Running future {k} of {n}…",
   "live.start": "{kind}: {preset} strain, patient zero in {where}. ",
   "setup.pz": "Patient zero",
@@ -131,6 +133,30 @@ const ZOMBIE_FIXTURE = Object.freeze({
   "resp.note0": "Day 0: changes here are starting settings. Replay and the scenario code keep them.",
   "setup.monthHint": "Sets the season the outbreak starts in.",
   "guide.five": "There are five simulations: this fictional zombie virus and four illustrative diseases ({list}). Choose one in New outbreak.",
+  // package 14, stage 2 (plan 2.2.1, plan 2.2.5): the paired futures, "Was it luck?" (DM-2, RS-13, ZM-7)
+  "ghost.note": " (one future; see the result for five)",
+  "pf.wait": "{what}: checking against luck ({k} of 5 futures)…",
+  "pf.clear": "{what}: in 5 of 5 futures from day {from}, {dir} by day {day}: {range} (median {med}).{out}",
+  "pf.up": "more humans were left",
+  "pf.down": "fewer humans were left",
+  "pf.unclear": "{what}: not clear from 5 futures. Run with and without it on the same luck from day {from}, it changed humans left by day {day} by {range} ({counts}).{out} Its effect was not the same in every future: it may be small, or depend on luck.",
+  "pf.later": " The world still fell{all}, {n} {when}.",
+  "odds.phone": " {n} futures on this device, to keep it fast.",
+  "odds.text": "In {total} futures: {list}. Median humans left {m}.",
+  "odds.def": "Fell: fewer than {x} of humans are left, or half the countries on the map have fallen. Long night: neither by day 730. Contained: the last infection is gone and almost everyone survived; if not, the dead are gone.",
+  "odds.v0": "fell",
+  "odds.v1": "reached the long night",
+  "odds.v2": "ended with the dead gone",
+  "odds.v3": "were contained",
+  "odds.s0": "Fell",
+  "odds.s1": "Long night",
+  "odds.s2": "The dead are gone",
+  "odds.s3": "Contained",
+  // package 14, stage 2 (plan 2.2.3): the reveal's summary (FW-2), the true series (FW-4)
+  "rv.sum": "Reports showed {a} cases; in truth {b}.",
+  "tl.true0": "Humans (true)",
+  "tl.true3": "Dead (true)",
+  "tl.trueCap": "The truth, revealed: reported lines against the true outbreak",
 });
 
 async function load() {
@@ -240,8 +266,10 @@ test('P11-T: CSS generated text: the odds\' empty bar names ZTerms\' pathogen se
     if (c && /[A-Za-z]/.test(c[1])) for (const sel of m[1].split(',')) gen.push([sel.trim().replace(/\s+/g, ' '), c[1]]);
   }
   const of = (sel) => gen.filter(([s]) => s === sel).map(([, v]) => v);
-  assert.deepEqual(of('#odds-bar:empty::before'), ['Fell · Long night · Contained'], 'zombie mode\'s empty bar is package 10\'s');
-  assert.deepEqual(of('body.is-pathogen #odds-bar:empty::before'), [[Z.t('pathogen', 'odds.seg.spreading'), Z.t('pathogen', 'odds.seg.over')].join(' · ')]);
+  // (package 14, DM-2: the end card's categories, worst to best; a disease run stopped early is not named before it happens)
+  assert.deepEqual(of('#odds-bar:empty::before'), [[0, 1, 2, 3].map((i) => Z.t('zombie', 'odds.s' + i)).join(' · ')], 'zombie mode\'s empty bar');
+  assert.deepEqual(of('#odds-bar:empty::before'), ['Fell · Long night · The dead are gone · Contained']);
+  assert.deepEqual(of('body.is-pathogen #odds-bar:empty::before'), [[1, 2, 3].map((i) => Z.t('pathogen', 'odds.s' + i)).join(' · ')]);
   const zombieWords = Z.BAN.concat(['fell', 'long night', 'futures']);
   const says = (v) => zombieWords.filter((w) => new RegExp('\\b' + w.replace(/ /g, '\\s+'), 'i').test(v));
   const bad = [];
@@ -379,9 +407,11 @@ test('P11-T (R-T step 9, round 3, M5): the close-contact note, the travel policy
 // there. Each figure says what it counts, and a country reporting more than was acquired there is not "over-reported".
 test('P11-T (R-T step 9, round 3): the end card\'s gaps name imported cases and infections acquired there, with no count beside a plural noun', async () => {
   const Z = await load(), S = Z.STRINGS.pathogen, P = Z.PATHOGEN;
+  // (package 14, FW-12 and DM-14: the disease rows in the zombie rows' compact form, the definition stated once in rv.def;
+  // plan 5.4, stage 2's rulings)
   assert.equal(Z.t('pathogen', 'rv.gap', { country: 'Hong Kong', a: '1', b: '0', ratio: P['rv.overImported'] }),
-    'Hong Kong: reported cases, imported ones included: 1; infections acquired there, in truth: 0 (more reported than acquired there)');
-  assert.equal(Z.t('pathogen', 'rv.firstOnly', { country: 'Peru', b: '1' }), 'Peru: only its first case reported; infections acquired there, in truth: 1');
+    'Hong Kong: 1 reported, 0 in truth (more reported than acquired there)');
+  assert.equal(Z.t('pathogen', 'rv.firstOnly', { country: 'Peru', b: '1' }), 'Peru: only its first case reported, 1 in truth');
   const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
   assert.ok(app.includes("g.cases > g.victims ? (pg() ? T('rv.overImported') : 'over-reported')"), 'the ratio\'s words in disease mode');
   // no count placeholder beside a plural noun in these strings (SHOULD: "1 cases", "1 deaths")
@@ -394,9 +424,11 @@ test('P11-T (R-T step 9, round 3): the end card\'s gaps name imported cases and 
 // infected millions.
 test('P11-T (R-T step 9, round 3): the replays\' median share is formatted as the end card\'s share ("<0.1%"), not rounded to a whole percent', async () => {
   const Z = await load();
-  assert.equal(Z.t('pathogen', 'odds.text', { total: 10, c: 40, b: 60, m: '<0.1%' }), 'In 10 replays: over by the end 40%, still spreading 60%. Median share ever infected <0.1%.');
+  // (package 14, DM-2: counts in the end card's categories)
+  assert.equal(Z.t('pathogen', 'odds.text', { total: 10, list: '4 were still spreading at day 730, 6 ended with the epidemic over, 0 were contained', m: '<0.1%' }),
+    'In 10 replays: 4 were still spreading at day 730, 6 ended with the epidemic over, 0 were contained. Median share ever infected <0.1%.');
   const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
-  assert.match(app, /T\('odds\.text', \{ total, c: pct\(n\.contained\), b: pct\(n\.survived\), m: fmtPct\(med\) \}\)/);
+  assert.ok(app.includes("m: P ? fmtPct(med) : Math.round(med * 100) + '%' }));"));
   assert.doesNotMatch(app, /m: Math\.round\(med \* 100\) \}\)/);
 });
 
@@ -1089,6 +1121,7 @@ test('P11-T (R-T round 5, SHOULDs): the table\'s share column keeps two signific
   const pg = () => mode === 'pathogen', sim = null, T = (k, p) => Z.t('pathogen', k, p), names = { '056': 'Belgium', 826: 'the United Kingdom' };
   const world = { indexOf: (k) => (names[k] ? +k : -1) }, nameIn = (i) => names[String(i).padStart(3, '0')], nameStart = (i) => { const n = nameIn(i); return n.charAt(0).toUpperCase() + n.slice(1); };
   const exSeedEv = () => false, zfHost = () => null, fogActive = () => fog, xt = (k) => k, flightFrom = () => '', endTitle = () => '', fogDetectedText = (e) => e.text;
+  const ex = { lock: false };   // (package 14: not inside an exercise; the test below covers one)
   const evText = eval('(' + src + ')');
   const back = (key, text) => ({ type: 'reinfected', key, day: 365, pri: 30, text, data: {} });
   assert.equal(evText(back('056', 'Infection returns to Belgium')), 'Belgium: infection returns; its official figures may show it only later');
@@ -1096,7 +1129,9 @@ test('P11-T (R-T round 5, SHOULDs): the table\'s share column keeps two signific
   fog = false;
   assert.equal(evText(back('056', 'Infection returns to Belgium')), 'Infection returns to Belgium', 'the truth view: the engine\'s words');
   mode = 'zombie';
-  for (const f of [false, true]) { fog = f; assert.equal(evText(back('056', 'Infection returns to Belgium')), 'Infection returns to Belgium', 'zombie mode'); }
+  // (package 14, FW-5: in fog, zombie mode words a return of infection as disease mode does; plan 5.4, stage 2's rulings)
+  fog = false; assert.equal(evText(back('056', 'Infection returns to Belgium')), 'Infection returns to Belgium', 'zombie mode');
+  fog = true; assert.equal(evText(back('056', 'Infection returns to Belgium')), T('ev.reinfectedFog', { country: nameStart(56) }), 'zombie mode in fog, as disease mode');
   const gs = constSrc(app, 'groupText'), pgs = constSrc(app, 'PG_GROUP');
   const GROUP_TEXT = { reinfected: (n) => `Infection returns to ${n} countries` }, PG_GROUP = eval('(' + pgs + ')'), groupText = eval(gs);
   mode = 'pathogen'; fog = true;
@@ -1104,7 +1139,8 @@ test('P11-T (R-T round 5, SHOULDs): the table\'s share column keeps two signific
   fog = false;
   assert.equal(groupText('reinfected')(2), 'Infection returns to 2 countries');
   mode = 'zombie'; fog = true;
-  assert.equal(groupText('reinfected')(2), 'Infection returns to 2 countries');
+  // (package 14, FW-5: zombie-mode fog words it as disease mode does; plan 5.4, stage 2's rulings)
+  assert.equal(groupText('reinfected')(2), 'Infection returns to 2 countries; their official figures may show it only later');
   // (c) the end card's peaks on the run's last day
   assert.equal(Z.t('pathogen', 'ec.atDayRising', { n: '1.2M', day: 730 }), '1.2M on day 730: the highest so far, still rising at the end');
   assert.equal(Z.t('pathogen', 'ec.atDayBedsRising', { n: '237K', day: 730 }), '237K on day 730: the highest so far, still rising at the end (no limit on beds)');
@@ -1156,6 +1192,77 @@ test('P11-T (final review): the end card of a stopped run, whole orders helps, t
   assert.ok(app.includes('nobody starts immune, so with responses off a mild influenza-like disease infects far more people than serology found in 2009 (with the default responses, about as many).'));
   assert.ok(!app.includes('nobody starts immune, so a mild influenza-like disease infects far more people than serology found in 2009.'));
   assert.ok(app.includes('`<p>Disease mode runs an illustrative infectious disease through the tool\'s model world:'));
+});
+
+
+// Package 14, stage 2 (plan 2.2.1, plan 2.2.5, plan 4.2): the new keys in both modes (same keys and placeholders, no banned
+// word: the tests above), the disease values in their own words (replays, the share ever infected, deaths and peaks not
+// compared), "Was it luck?"'s categories worst to best in each mode, and DM-6's and DM-7's pathogen-only lines, each
+// used by the page.
+test('Package 14 (stage 2): a change\'s result, the paired futures\' running state and templates, "Was it luck?" in the end card\'s categories (DM-2), RS-13\'s note, ZM-7\'s definitions, DM-6\'s two-year line and DM-7\'s low rate', async () => {
+  const Z = await load(), S = Z.STRINGS.pathogen, P = Z.PATHOGEN, app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  const KEYS = ['ghost.note', 'pf.wait', 'pf.clear', 'pf.up', 'pf.down', 'pf.unclear', 'pf.later', 'odds.phone', 'odds.text', 'odds.def', 'odds.v0', 'odds.v1', 'odds.v2', 'odds.v3', 'odds.s0', 'odds.s1', 'odds.s2', 'odds.s3'];
+  for (const k of KEYS) assert.ok(typeof S[k] === 'string' && typeof Z.STRINGS.zombie[k] === 'string', k);
+  assert.equal(S['ghost.label'], 'This replay without {what}: {pct} infected');
+  assert.equal(S['ghost.note'], ' (one replay; see the result for five)');
+  assert.equal(S['pf.wait'], '{what}: checking against luck ({k} of 5 replays)…');
+  for (const k of ['ghost.sentence', 'pf.clear', 'pf.unclear']) assert.ok(S[k].includes('deaths and peaks not compared') && !/humans|futures/.test(S[k]), k);
+  assert.ok(S['pf.unclear'].includes('the share ever infected') && S['ghost.sentence'].includes('in this one replay'));
+  assert.deepEqual([0, 1, 2, 3].map((i) => S['odds.s' + i]), ['Run stopped', 'Still spreading', 'Epidemic over', 'Contained']);
+  assert.deepEqual([0, 1, 2, 3].map((i) => Z.STRINGS.zombie['odds.s' + i]), ['Fell', 'Long night', 'The dead are gone', 'Contained']);
+  assert.equal(Z.t('pathogen', 'odds.unitOf', { total: 10, verb: S['odds.v3'] }) + ', like this one', 'of 10 replays were contained, like this one');
+  assert.equal(Z.t('pathogen', 'odds.blurb', { nw: 'ten' }), 'Replay from day 0 ten times with different luck, making your changes and orders on the same days.');
+  assert.equal(Z.t('pathogen', 'odds.phone', { n: 8 }), ' 8 replays on this device, to keep it fast.');
+  assert.equal(Z.t('zombie', 'odds.phone', { n: 8 }), ' 8 futures on this device, to keep it fast.');
+  assert.ok(S['odds.def'].startsWith('Contained: ') && Z.STRINGS.zombie['odds.def'].startsWith('Fell: '));
+  assert.equal(P['ec.limit'], 'Runs stop after two years (day 730); the disease was still spreading then.');
+  assert.equal(Z.t('pathogen', 'ec.hardestLow', { country: 'China' }), 'China: <1 death per 100,000');
+  for (const k of KEYS.filter((x) => !/^odds\.[vs]\d$/.test(x)).concat(['ec.limit', 'ec.hardestLow'])) assert.ok(app.includes(`'${k}'`), k + ' is used by the page');
+  assert.ok(app.includes("W('odds.' + (") || app.includes("W('odds.s' + i)"), 'the categories by index');
+});
+
+// Package 14, stage 2 (plan 2.2.2, plan 2.2.3, plan 2.6.4, plan 4.2): the reveal's summary (FW-2) and the true series' labels and
+// caption (FW-4) in both modes, the disease values in their own words; pathogen-only, the gaps' definition stated once
+// (FW-12, DM-14) and the fog note (FW-3), whose zombie text is the markup's (applyMode's static texts), with cover-ups and
+// frozen figures, while disease mode's is in neutral words; each used by the page. No banned word: the tests above.
+test('Package 14 (stage 2): the fog note, the reveal\'s summary, the true series\' labels and caption in both modes; the gaps\' definition', async () => {
+  const Z = await load(), S = Z.STRINGS.pathogen, ZS = Z.STRINGS.zombie, P = Z.PATHOGEN, app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  for (const k of ['rv.sum', 'tl.true0', 'tl.true3', 'tl.trueCap']) assert.ok(typeof S[k] === 'string' && typeof ZS[k] === 'string', k);
+  assert.deepEqual(['tl.true0', 'tl.true3'].map((k) => S[k]), ['Not infected (true)', 'Died (true)']);
+  assert.deepEqual(['tl.true0', 'tl.true3'].map((k) => ZS[k]), ['Humans (true)', 'Dead (true)']);
+  assert.equal(S['tl.trueCap'], ZS['tl.trueCap']);
+  assert.equal(Z.t('pathogen', 'rv.sum', { a: '189M', b: '1.32B' }), 'Reports showed 189M cases; in truth 1.32B infections.');
+  assert.equal(Z.t('zombie', 'rv.sum', { a: '546M', b: '1.69B' }), 'Reports showed 546M cases; in truth 1.69B.');
+  const html = await readFile(path.join(ROOT, 'src', 'index.html'), 'utf8'), zn = /<span id="fog-note-t">([^<]*)<\/span>/.exec(html);
+  assert.ok(zn && zn[1].includes('Cover-ups stay hidden until admitted') && zn[1].includes('figures freeze when contact is lost'), 'zombie mode\'s note, the markup\'s');
+  assert.ok(!('fog.note' in S) && !('fog.note' in ZS) && !/cover-up|hid|kept quiet|den(y|ies|ied|ial)/i.test(P['fog.note']), 'the disease note: pathogen-only, in neutral words');
+  assert.ok(app.includes("[$('fog-note-t'), null, 'fog.note']"), 'applyMode switches the note with the other static texts');
+  assert.equal(P['rv.def'], 'Reported cases include imported ones; true infections are those acquired there.');
+  assert.ok(!('rv.def' in S) && !('rv.def' in ZS));
+  assert.equal(S['rv.gap'], ZS['rv.gap'], 'the disease gap row in the zombie form');
+  for (const k of ['fog.note', 'rv.sum', 'tl.trueCap', 'rv.def']) assert.ok(app.includes(`'${k}'`), k + ' is used by the page');
+  assert.ok(app.includes("W('tl.true' + k)"), 'the true series by index');
+});
+
+// Package 14 (plan 2.2.2, FW-5; plan 5.4, stage 2's second rulings): inside an exercise (ex.lock) zombie-mode fog keeps the
+// engine's words for a return of infection, as the exercise's own news does (U10's parity), until stage 3 moves both;
+// outside an exercise, and in disease mode, it is worded as FW-5 says. The page's evText and groupText on stand-ins.
+test('Package 14 (stage 2): inside an exercise, zombie-mode fog keeps the engine\'s words for a return of infection until stage 3', async () => {
+  const Z = await load(), app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  let mode = 'zombie';
+  const ex = { lock: true }, pg = () => mode === 'pathogen', fogActive = () => true, sim = null, T = (k, p) => Z.t('pathogen', k, p), names = { '056': 'Belgium' };
+  const world = { indexOf: (k) => (names[k] ? +k : -1) }, nameIn = (i) => names[String(i).padStart(3, '0')], nameStart = (i) => { const n = nameIn(i); return n.charAt(0).toUpperCase() + n.slice(1); };
+  const exSeedEv = () => false, zfHost = () => null, xt = (k) => k, flightFrom = () => '', endTitle = () => '', fogDetectedText = (e) => e.text;
+  const src = fnSrc(app, 'evText'), gs = constSrc(app, 'groupText'), pgs = constSrc(app, 'PG_GROUP');
+  assert.ok(src && gs && pgs, 'evText, groupText, PG_GROUP');
+  const evText = eval('(' + src + ')'), GROUP_TEXT = { reinfected: (n) => `Infection returns to ${n} countries` }, PG_GROUP = eval('(' + pgs + ')'), groupText = eval(gs);
+  const back = { type: 'reinfected', key: '056', day: 365, pri: 30, text: 'Infection returns to Belgium', data: {} };
+  const fw5 = ['Belgium: infection returns; its official figures may show it only later', 'Infection returns to 2 countries; their official figures may show it only later'];
+  assert.deepEqual([evText(back), groupText('reinfected')(2)], ['Infection returns to Belgium', 'Infection returns to 2 countries'], 'zombie mode in an exercise: the engine\'s words');
+  ex.lock = false;
+  assert.deepEqual([evText(back), groupText('reinfected')(2)], fw5, 'zombie mode outside an exercise: FW-5');
+  mode = 'pathogen'; ex.lock = true;
+  assert.deepEqual([evText(back), groupText('reinfected')(2)], fw5, 'disease mode in an exercise: as before');
 });
 
 // Package 14 (plan 2.1, plan 2.6.5, plan 4.2): the new keys in both modes with the same placeholders (the tests above), and their
