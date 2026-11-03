@@ -2235,6 +2235,34 @@ with no must-fix item. This record is committed with G2 and exposure entry 61.
   goes to stage 4 with U14-26; RH-G2U-3 applies to every later wrapper (error-like lines by type and count only);
   RH-G2L-1 (the judge reads a line with an escaped newline as one line) goes to the printer's known limits.
 
+**Stage 3's stop and the user's answers (3 November 2026).** Builder E's second session (e3b) stopped under §6.2 on
+two items, and builder X raised a third; the user chose as follows. This paragraph binds the rest of stage 3, G3 and
+the later gates, and its figures replace the ones they name wherever this plan gives them.
+- **ER-1's cover stays as §2.3 says.** It shows on every load that decodes a saved exercise record, before or after
+  the reveal: no demo is started or drawn and no run is built until Discard. E's own exception (the demo playing
+  behind the cover once an exercise is revealed) is removed. The smoke checks that open a later page in the same
+  browser context, which neither §4.3 nor this section listed, are registered here as step-only changed checks: the
+  smoke's shared `openPage` and `p10Open` accept a shown cover as the page's ready state, and a check whose later
+  steps need the page's run first presses Resume (if it checks the exercise) or Discard twice (if it checks the page
+  outside the exercise). The members found so far are U10-2, U10-3, U10-7, U10-9 and U10-11's planner pages; a further
+  member that the U11, U12 or U14 subsets or the whole smoke find joins this list under the same rule. Each change is
+  named with its id and file:line in the builder's report and checked at the gate: no assertion is removed or loosened
+  and no expected value changes. A member that needs more than such a step is a §6.2 stop.
+- **Size: both bounds rise by 20,000 bytes.** The fragment's bound becomes 1,640,000 bytes and the offline file's
+  2,220,000, in place of 1,620,000 and 2,200,000 wherever this plan names them (D19, §1.3, §5.3, §6.1 item 8 and
+  §6.2); the 3 MiB limit is unchanged. At the stop, stage 3 had grown by 24,499 bytes since G2 (budget 20,480) and the
+  running total since `b299815` was 72,421 bytes, past the 69 KB alert. B12-5 stays a changed check under its name: E
+  re-pins `FRAGMENT_BOUND`, `OFFLINE_BOUND`, the test's name and its comment in `test/build.test.mjs` (lines 32–36 and
+  594–596 at `b2471ee`). Stage 3's budget becomes 28 KB (28,672 bytes; running total 51–72 KB), so §5.3's alert is
+  77 KB at G3, and 88 KB at G4 with stage 4's 9–11 KB. Nothing is dropped for size. A39 records the new bounds. The
+  comment at `build.mjs` line 43 still names the old offline bound; `build.mjs` has no owner in §5.1, so the comment
+  goes on the final review's list.
+- **The report's "1 true victim".** ER-17's singular also applies to the written report's own reveal line when exactly
+  one victim is true. E, who owns `src/exercise.js` after X's hand-over, makes the change; P11-X6's allowed
+  differences gain that one line for that case only, and every other line of the report stays as P11-X6 pins it. X
+  kept `desk.reopenBlocked`'s value (U10-3 pins it) and added `desk.reopenAnswer` for the answer case, which needed no
+  ruling.
+
 ---
 
 ## 6. Acceptance and stop rules
