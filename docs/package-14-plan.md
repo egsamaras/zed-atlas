@@ -2281,6 +2281,19 @@ as follows.
   to the tool is a §6.2 stop. Then I writes the fixture's entries for stage 3's groups with the tool's changes in
   place, and the p12 identity group passes before G3 runs.
 
+**The user's direction on size (4 November 2026).** Size is not a reason to stop, trim or drop anything; the aim is
+the best result, as the user said of the spec's room on 15 October. This replaces §5.3's budgets, running totals,
+alert and drop order, the stage budgets and alerts in the paragraphs above, and the size stops in D19 and §6.2. It
+applies from gate G3's round 3 on, and to every later stage.
+- **Gates report size as a fact.** Each gate still measures both files by `stat` and reports their sizes and growth as
+  plain numbers. A figure above any number in this plan is not a gate failure, a must-fix item or a §6.2 stop, and no
+  item is dropped for size.
+- **B12-5's pins.** `FRAGMENT_BOUND` and `OFFLINE_BOUND` stay at 1,640,000 and 2,220,000 until a build passes one. The
+  builder then raises that pin by 20,000 bytes, with the test's name and comment, and names the change in its report;
+  no ruling is needed. A39 records the final figures, and §1.3, §6.1 item 8 and SPEC follow them.
+- **What stays.** §6.1 item 8's other three conditions hold: the offline file under 3 MiB, the fragment under 2 MiB,
+  and two byte-identical builds. If a build would reach either ceiling, the orchestrator tells the user.
+
 ---
 
 ## 6. Acceptance and stop rules
