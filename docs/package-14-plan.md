@@ -2386,6 +2386,17 @@ The user took both recommendations.
   beside it. A line in the guide's protected text mentions hatching and cannot be read, so keeping the hatch means
   that line cannot go false. A39 records this.
 
+**Stage 4's third flag and the user's answers (5 November 2026).** Builder P's second session stopped under plan 6.2,
+with its work so far kept in the tree. RS-12's one name reaches the help link, and two pre-package checks that neither
+plan 4.3 nor this section lists pin the old long name in the help text. The filter withholds both lines. The user took
+both recommendations.
+- **The two withheld lines.** One in-memory script replaces the old long name with "How it works" at
+  `test/build.test.mjs:232` (U-1's list of words) and `tools/smoke.mjs:619` (the list in the "?" help check). It
+  changes nothing else on those lines, prints only "done" or the failure, and nobody reads them. Both are registered
+  changed checks, each takes exactly the new value, and their names stay.
+- **U-5's other title.** `tools/smoke.mjs:1043` takes "How it works" in its title. This is a second named exception to
+  plan 4.3's "names kept", after U-5's narrow check. The check's logic does not change.
+
 ---
 
 ## 6. Acceptance and stop rules
