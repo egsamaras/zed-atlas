@@ -2341,6 +2341,23 @@ B12-5's pins were not passed, so neither moved.
   RH-G3R5-3 and RH-G3R5-4 go to stage 4's briefs. 10 items are closed. A39 owes the tool's line, the final sizes, the
   carry-over wording, E's note on what the sticky bar holds (RI-G3R2-11) and the comment at `build.mjs:43`.
 
+**The user's decision on stage 4 and the final review (5 November 2026).** Stage 4 has no majors, so the user was
+asked whether to keep it, and whether the final review should stay at the end. The user took the recommendation. This
+paragraph binds the rest of the package.
+- **Stage 4 stays.** Plan 5.2 item 5 stands: builder P, then gate G4 with R-I, R-H and R-A.
+- **The final review moves.** The independent final review and the two skeptics of plan 8 leave plan 5.2 item 8 and
+  run beside stage 5, after its re-check and before G5, so that their fixes land before the documents and the
+  re-point. Their fixes go to the stage's owner as stage 5's do, and G5 runs after them. The order is now: stage 4 and
+  G4; stage 5's re-check and the final review; G5; stage 6 and G6; acceptance by I; then only with the user's
+  approval, plan 5.2 item 9. A fix found at acceptance still re-opens the page files, and the re-point and the docs
+  tests are then re-run. The final review keeps the items already sent to it.
+- **Two touch items join stage 4.** RA-G3R3-3 (the exercise's controls at 768×1024 touch) and RA-G3R5-2 (the sheet's ×
+  at 32 px) fall under RS-7's close buttons and U14-26's "every control", with RA-G2R0-5. They move from stage 5's
+  list to stage 4, and U14-26 names their nodes.
+- **Stage 4's briefs.** Size follows the user's direction of 4 November from the start. RH-G3R4-5, RH-G3R5-3,
+  RH-G3R5-4 and RH-G3R2-5 go into the briefs. Agent I removes the two stale allow entries at stage 4's allow-list step
+  and reports the count RH-G2R2-4 asks for. `tools/en-identity.mjs` takes no further change.
+
 ---
 
 ## 6. Acceptance and stop rules
