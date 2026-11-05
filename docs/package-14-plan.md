@@ -2358,6 +2358,24 @@ paragraph binds the rest of the package.
   RH-G3R5-4 and RH-G3R2-5 go into the briefs. Agent I removes the two stale allow entries at stage 4's allow-list step
   and reports the count RH-G2R2-4 asks for. `tools/en-identity.mjs` takes no further change.
 
+**Stage 4's flags and the user's answers (5 November 2026).** Under "Flags before building", agent I stopped before
+any code: eight groups of pre-package checks would change, and neither plan 4.3 nor this section lists them. The user
+took all three recommendations. These are changed checks; nothing is loosened, and each takes exactly the new value.
+- **DM-15's labels.** The keys `tl.log.0`, `tl.log.1` and `tl.log.hospital` stay and their values drop "(log)".
+  `test/terms.test.mjs` re-pins the zombie fixture's two values and the hospital value.
+- **RS-12's one name.** U-1's regex in `test/build.test.mjs` re-pins to the one name. U-5's narrow check in
+  `tools/smoke.mjs` keeps its place, reads the button's text, asserts "How it works" and takes that name in its title.
+  This is the one name change under plan 4.3's "names kept".
+- **DM-8's bins.** U11-3's `band`, its class reads, its region dots and its legend string, and the P11-T test of the
+  share-ever-infected map in `test/terms.test.mjs`, re-pin to DM-8's bins and None class. The zombie ramp's assertions
+  stay as they are.
+- **DM-4's words.** The rule against "infectious" and "severe" on the Derived line stays, and so do its two assertions
+  and the test's name. The list uses plain words in their place ("Infected, can't pass it on yet", "Can pass it on
+  before symptoms", with the share of all spread), and "latent" goes. Plan 2.6.5's sample labels give way to this. The
+  hospital sentence and the placeholders stay; only the test's pins of the sentence and its rendered text change.
+- **DM-4's form.** `#pg-derived` stays one rendered text of `setup.derived`, with line breaks in the value and CSS
+  showing them. U11-2 does not change.
+
 ---
 
 ## 6. Acceptance and stop rules
