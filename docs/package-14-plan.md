@@ -2294,6 +2294,22 @@ applies from gate G3's round 3 on, and to every later stage.
 - **What stays.** §6.1 item 8's other three conditions hold: the offline file under 3 MiB, the fragment under 2 MiB,
   and two byte-identical builds. If a build would reach either ceiling, the orchestrator tells the user.
 
+**G3's last round and the user's answer (5 November 2026).** Round 4, the bounded last round, left two must-fix items,
+which is a §6.2 stop. The gate itself passed: the whole smoke 452 of 452 in one uninterrupted run, and the
+`ProtocolError` that ended round 3's first smoke did not return. R-A passed. The user chose one more small round.
+- **Round 5, two fixes only.** RI-G3R4-1: round 4's deferred draw lets `exPlMarks` cancel the armed words in
+  `#ex-status`, so "Discard this plan?" goes unsaid after a press on × that ends an edit bringing a new problem.
+  RH-G3R4-1: U14-16 reads layout with no guard (exposure found: none); E adds `p14Guard` at the two places R-H named,
+  and no assertion or expected value changes.
+- **Its limits.** The gate runs in full. R-I and R-A check only those two fixes and regressions in the lines they
+  change, and R-H audits the round. A must-fix in this round is a listed fix that is missing or does not work, a
+  regression in those lines, or a broken rule; every other finding goes to stage 5's list. A must-fix left after round
+  5 is a §6.2 stop.
+- **The carry-over wording (RH-G3R4-2).** The page words an inject not issued as one that will carry over
+  (`desk.playDue.*`, `fac.carry.*`), where D14 and §2.4.3 give other words. E tried the plan's words in fix round 1,
+  the filter withheld those lines, and E reverted without stopping. The meaning is unchanged and the current lines
+  pass every screen, so they stay. The user was told on 5 November, and A39 records it.
+
 ---
 
 ## 6. Acceptance and stop rules
