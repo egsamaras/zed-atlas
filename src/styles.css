@@ -2600,7 +2600,7 @@ body.is-pathogen #tn-fallen { display: none; }
 .ex-desk-head h2:focus-visible, #ex-fac-title:focus-visible, #ex-sheet-title:focus-visible { outline-offset: 3px; }
 .ex-v, .ex-desk-week { font-size: 20px; font-weight: 800; font-stretch: 87.5%; }
 .ex-desk-week { font-variant-numeric: tabular-nums; }
-.ex-desk-cell, .ex-desk-saved { font-size: 12.5px; color: var(--ink-2); }
+.ex-desk-cell, .ex-desk-saved, .ex-desk-obj { font-size: 12.5px; color: var(--ink-2); }
 /* (package 12, E25, WCAG 1.4.10: the role tabs wrap at every width, so none sits off the strip on a phone or at 400% zoom;
    package 10 scrolled them sideways under 700 px) */
 .ex-tabs { display: flex; flex-wrap: wrap; gap: 0; margin-block: 10px 4px; border-block-end: 1px solid var(--line-2); }
@@ -2675,17 +2675,13 @@ body.ex-sheet-open { overflow: hidden; }
 /* the summary keeps its native disclosure marker (as .rg-news's), its line the tap target's height */
 .ex-details summary { cursor: pointer; font-weight: 700; line-height: var(--tap); }
 
-/* The resume banner (as the demo banner) and the halt cover (opaque; the page behind it is inert). */
-#ex-resume {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-start: 12px; padding-block: 6px; padding-inline: 16px 8px;
-  color: var(--surface); background: var(--ink);
-  inline-size: min(100% - var(--gutter) * 2, var(--page) - var(--gutter) * 2); margin-inline: auto;
-}
+/* The reload cover (package 14, ER-1: full-page and opaque, its content in the page's frame) and the halt cover (opaque);
+   the page behind either is inert. */
+#ex-resume { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; overflow-y: auto; background: var(--bg); }
+#ex-resume > div { display: flex; flex-wrap: wrap; gap: 12px; inline-size: min(100% - var(--gutter) * 2, var(--page) - var(--gutter) * 2); }
 :is(#ex-resume, #ex-halt, #ex-sheet)[hidden] { display: none; }
-#ex-resume p { flex: 1 1 260px; margin: 0; font-size: 14px; font-weight: 600; }
-#ex-resume .ex-resume-msg { flex-basis: 100%; font-weight: 400; }
-/* the buttons are filled with the banner's text colour (--surface): their focus and armed rings go outside them, on the banner */
-#ex-resume :focus-visible, #ex-resume .ex-armed { outline-color: var(--surface); outline-offset: 2px; }
+#ex-resume p { flex-basis: 100%; margin: 0; font-family: var(--font-news); font-size: 26px; font-weight: 700; }
+#ex-resume .ex-resume-msg { font-size: 16px; font-weight: 400; }
 #ex-halt { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 24px var(--gutter); overflow-y: auto; background: var(--bg); }
 .ex-halt-in { max-inline-size: 640px; }
 .ex-halt-text { font-family: var(--font-news); font-size: 22px; line-height: 1.35; }
@@ -2732,8 +2728,59 @@ body.ex-sheet-open { overflow: hidden; }
 .ex-aar .ex-line-rep { stroke: var(--ink); }
 .ex-aar .ex-line-own { stroke: var(--ink-2); stroke-dasharray: 6 4; }
 .ex-aar .ex-line-act { stroke: var(--zombie-text); }
-.ex-aar-loo > li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+/* Package 14, stage 3 (plan 2.2.4, 2.4.1, 2.4.2, 2.6.6): the chart's title (ER-7); a leave-one-out button under its
+   decision (ER-12); how an exercise works (EP-7); a field's problem (EP-4) and the warnings' block (EP-6); options stacked,
+   in the drawer's card style (EP-16, RS-14); the close button armed (EP-2); the debrief bar after the reveal (ER-11) */
+.ex-chart-t, .ex-how summary { font-weight: 700; }
+#ex-pl [aria-invalid="true"] { outline: 2px solid var(--zombie-text); }
+#ex-pl [aria-invalid="true"]:focus-visible { outline-color: var(--focus); }
+.ex-err { margin-block: 2px 6px; font-size: 12.5px; color: var(--zombie-text); }
+.ex-warn { padding-inline-start: 10px; border-inline-start: 3px solid var(--zombie-text); }
+#ex-pl .ex-chk { display: flex; }
+.ex-chk { padding-inline: 8px; border: 1px solid var(--line-2); border-radius: 6px; accent-color: var(--ink); }
+.ex-how summary { min-block-size: 24px; }
+@media (pointer: coarse) { .ex-chk, .ex-how summary { min-block-size: 44px; } }
+#ex-sheet-close.ex-armed { inline-size: auto; font-size: 13px; }
+.ex-done .ex-live { display: none !important; }
 .ex-aar-ctl { padding-block-end: 8px; border-block-end: 1px solid var(--line-2); }
+/* Package 14, stage 3 (plan 2.4.3 to 2.4.5): the desk's objectives and Briefing button (ER-14); the turn strip and the
+   sticky turn bar (ER-3, ER-4); on narrow screens the facilitator panel straight after the desk, with the jump, and tabs
+   on at most two rows (RS-10); the reveal's large pair and the projector view (ER-8); the legend folded and the home
+   outlined and labelled (ER-10) */
+.ex-desk-obj { margin-block: 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ex-desk-head > button { margin-inline-end: 6px; }
+.ex-strip { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; counter-reset: s; font-size: 12.5px; color: var(--ink-2); }
+.ex-strip li::before { counter-increment: s; content: counter(s) " "; font-weight: 800; }
+.ex-strip [aria-current] { color: var(--ink); font-weight: 800; text-decoration: underline; }
+.ex-rv-big > li { font-family: var(--font-news); font-size: 24px; font-weight: 700; }
+.country.ex-home { stroke: var(--ink); stroke-width: 2.5px; }
+.ex-you { font: 800 13px var(--font-ui); fill: var(--ink); stroke: var(--bg); stroke-width: 3px; paint-order: stroke; text-anchor: middle; pointer-events: none; }
+body.is-exercise .legend-toggle { display: inline-flex; align-self: flex-start; }
+body.is-exercise #legend:not(.is-open) .legend-row { display: none; }
+/* (a window of 660 px or more: the desk's box ends inside it, 240 px being what stands above the desk, and all but the turn bar
+   scrolls in it, so the bar stays at the box's foot and nothing goes under it; a shorter window scrolls the box whole) */
+@media (min-width: 1100px) { #ex-jump { display: none; } }
+@media (min-width: 1100px) and (min-height: 660px) {
+  #ex-desk { display: flex; flex-direction: column; max-block-size: calc(100vh - 240px); }
+  #ex-desk-main { flex: 1 1 auto; min-block-size: 0; margin-inline: -6px; padding-inline: 6px; overflow-y: auto; scrollbar-width: thin; scroll-padding-block: 8px; }
+}
+@media (min-width: 1100px) and (min-height: 921px) { #ex-desk { max-block-size: calc(100vh - 280px); } }
+@media (max-width: 1099px) {
+  body.is-exercise :is(#rail, #extras) { display: contents; }
+  body.is-exercise :is(#rail, #extras) > * { order: 3; }
+  body.is-exercise #ex-desk { order: 1; }
+  body.is-exercise #ex-fac { order: 2; }
+}
+@media (max-width: 699px) {
+  .ex-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+}
+body.is-exercise.ex-proj { --rail: 560px; }
+body.is-exercise.ex-proj :is(#ex-desk, #ex-fac, .ex-sheet-body) :not(svg, svg *), body.ex-proj #ex-fac > #ex-fac-title { font-size: max(18px, 1em); }
+/* the report's chart across the sheet, its 13-unit text 18 px or more where the sheet is 831 px or wider */
+body.is-exercise.ex-proj .ex-aar svg { max-inline-size: none; }
+body.is-exercise.ex-proj .ex-aar g { font-size: 13px; }
+body.is-exercise.ex-proj :is(#ex-desk, #ex-fac, .ex-sheet-body) :is(.ex-v, .ex-desk-week, .ex-rv-big > li) { font-size: 32px; }
+body.is-exercise.ex-proj :is(#dispatches, #board) { display: none; }
 
 /* Print: only the open sheet (the report, the briefing or the run sheet), without its controls. The page never prints. */
 @media print {

@@ -29,11 +29,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FONT_URL =
   'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400&display=swap';
 const LS = String.fromCharCode(0x2028);
-// B12-5's bounds. Package 14 re-pins the fragment's bound to D19 (a)'s 1,620,000 bytes (package 12 pinned
-// min(S11 + 40,000, 1,560,000) = 1,553,119, S11 being package 11's fragment, 1,513,119). The offline file's package
-// bound is unchanged.
-const FRAGMENT_BOUND = 1620000;
-const OFFLINE_BOUND = 2200000;
+// B12-5's bounds. Package 14 re-pins them to 1,640,000 bytes for the fragment and 2,220,000 for the offline file, D19 (a)'s
+// bounds raised by 20,000 at stage 3 (plan 5.4; package 12 pinned min(S11 + 40,000, 1,560,000) = 1,553,119, S11 being
+// package 11's fragment, 1,513,119, and 2,200,000).
+const FRAGMENT_BOUND = 1640000;
+const OFFLINE_BOUND = 2220000;
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 /** Inline (src-less) script bodies, in document order. */
@@ -374,6 +374,19 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.match(markup, /<button id="fog-stamp" type="button" class="fog-stamp"[^>]*>Official figures<\/button>/);
   });
 
+  // Package 14 (plan 2.2.4, plan 2.4.2, plan 2.6.6, plan 4.2): stage 3's new ids, each made once by src/app.js (the exercise's
+  // nodes are drawn at run time) and never in the markup: the planner's New outbreak link, its problems beside Rehearse and
+  // in step 7, step 7's summary and Save plan (EP-2, EP-4, EP-8, EP-9), the Open sheet's file picker (EP-9) and the debrief
+  // bar with its two buttons (ER-11); the desk's Briefing button (ER-14) and jump (RS-10), the turn strip, the staged summary
+  // and the weeks warning (ER-3, ER-4), the issued line and the notes (ER-9), and the projector switch (ER-8).
+  await t.test('Package 14: stage 3\'s new ids each made once by src/app.js, never in the markup', async () => {
+    const markup = markupOnly(html), app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+    const ids = ['ex-pl-setup', 'ex-pl-rmsg', 'ex-pl-rev', 'ex-pl-errs', 'ex-file', 'ex-db', 'ex-strip', 'ex-sum', 'ex-weeks-warn', 'ex-notes', 'ex-issued', 'ex-proj', 'ex-f-now', 'ex-desk-main'], made = ['ex-pl-save', 'ex-db-aar', 'ex-db-map', 'ex-brief-btn', 'ex-jump', 'ex-bar-issue'];
+    for (const id of ids) assert.equal(app.split(`id="${id}"`).length - 1, 1, `#${id} made once`);
+    for (const id of made) assert.equal(app.split(new RegExp(`\\b(?:ex)?[BP]\\('${id}'`)).length - 1, 1, `#${id} made once`);
+    for (const id of ids.concat(made)) assert.ok(!markup.includes(`id="${id}"`), `#${id} not in the markup`);
+  });
+
   // U11-B (package 11, SPEC §5.3 and §5.11): the setup's "Outbreak" choice, exactly this markup (hidden: the page shows it
   // when pathogen mode is offered), right before the strains (#preset-group) and after the "Start in" row; zombie
   // outbreak chosen. Every other pathogen surface is made by the page at run time, so the markup gains nothing else.
@@ -580,9 +593,9 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.ok(offlineBanList(off.replace(/(<script>)(\(function\(\)\{var d=document)/, '$1fetch("x");$2')).includes('script: fetch('), 'a banned call in ZBOOT');
   });
 
-  await t.test('B12-5: sizes: the fragment within the bound recorded at G0, the offline file within 2,200,000 bytes and its 3 MiB limit', () => {
-    assert.ok(bytes <= FRAGMENT_BOUND, `${bytes} bytes, bound ${FRAGMENT_BOUND} (package 14, D19 (a))`);
-    assert.equal(FRAGMENT_BOUND, 1620000);
+  await t.test('B12-5: sizes: the fragment within 1,640,000 bytes, the offline file within 2,220,000 bytes and its 3 MiB limit', () => {
+    assert.ok(bytes <= FRAGMENT_BOUND, `${bytes} bytes, bound ${FRAGMENT_BOUND} (package 14, plan 5.4)`);
+    assert.deepEqual([FRAGMENT_BOUND, OFFLINE_BOUND], [1640000, 2220000]);
     const ob = Buffer.byteLength(off, 'utf8');
     assert.equal(res.offline.bytes, ob);
     assert.ok(ob <= OFFLINE_BOUND, `${ob} bytes, package bound ${OFFLINE_BOUND}`);

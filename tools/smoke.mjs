@@ -212,7 +212,7 @@ async function openPage(browser, label, { view = VIEW.desktop, dark = false, red
     { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' },
   ]);
   await page.goto(url + hash, { waitUntil: 'load', timeout: 60000 });
-  if (!block) await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+  if (!block) await page.waitForFunction(pageUp, { timeout: 30000 });
   page._label = label;
   page._log = log;
   return page;
@@ -242,6 +242,13 @@ const isVisible = (sel) => (page) => page.evaluate((s) => {
   return !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
 }, sel);
 
+// (package 14, ER-1: a page opened over a saved exercise is ready when its reload cover shows; Discard takes two presses)
+const pageUp = () => window.ZedDebug && (window.ZedDebug.sim || !document.getElementById('ex-resume').hidden);
+async function p14Discard(page) {
+  if (!await page.evaluate(() => !document.getElementById('ex-resume').hidden)) return;
+  for (let k = 0; k < 2; k++) await page.click('#ex-resume-discard');
+  await page.waitForFunction(() => window.ZedDebug.sim, { timeout: 30000 });
+}
 async function waitFor(page, fn, arg, timeout = 5000) {
   try { await page.waitForFunction(fn, { timeout, polling: 50 }, arg); return true; } catch (e) { return false; }
 }
@@ -4396,9 +4403,12 @@ async function p10CommitNone(page) {
   await page.click('#ex-commit');
   if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
 }
+// (package 14, D14: with scheduled injects due and not issued, Play takes a second press)
+const p10Again = async (page) => { if (await page.evaluate(() => window.ZedDebug.exercise.state.phase === 'ready' && document.getElementById('ex-play').classList.contains('ex-armed'))) await page.click('#ex-play'); };
 async function p10Play(page, weeks) {
   if (weeks) await page.select('#ex-weeks', String(weeks));
   await page.click('#ex-play');
+  await p10Again(page);
   return waitFor(page, () => /^(decide|reveal)$/.test(window.ZedDebug.exercise.state.phase), null, 30000);
 }
 const p10Blur = (page) => page.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -4411,7 +4421,7 @@ async function p10Open(ctx, label, init) {
   await page.evaluateOnNewDocument(init);
   await page.setViewport(VIEW.desktop);
   await page.goto(opt.url, { waitUntil: 'load', timeout: 60000 });
-  await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+  await page.waitForFunction(pageUp, { timeout: 30000 });
   page._label = label;
   page._log = log;
   return page;
@@ -4748,13 +4758,15 @@ async function p10PersistChecks(ctx) {
   const p = await openPage(ctx, 'p10-persist', { view: VIEW.desktop });
   const shaDesk = () => p.evaluate(async () => ({ sha: await window.__simSha(window.ZedDebug.sim), desk: document.getElementById('ex-desk').innerText,
     ph: window.ZedDebug.exercise.state.phase, day: window.ZedDebug.sim.day }));
+  // (package 14, ER-1: a page with a saved exercise opens on the reload cover, with no run until Resume or Discard)
+  const up = () => p.waitForFunction(() => window.ZedDebug && (window.ZedDebug.sim || !document.getElementById('ex-resume').hidden), { timeout: 30000 });
   const reloadResume = async (what) => {
     await p.reload({ waitUntil: 'load' });
-    await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+    await up();
     await installFogHelpers(p);
     await p.evaluate(() => window.ZedDebug.pause());
     const ban = await p.evaluate(() => (document.getElementById('ex-resume').hidden ? null : document.getElementById('ex-resume').querySelector('p').textContent));
-    if (ban !== 'An exercise is saved on this device: Smoke exercise, week 1.') bad.push(`${what}: the banner reads ${JSON.stringify(ban)}`);
+    if (ban !== 'Exercise paused (week 1): Smoke exercise.') bad.push(`${what}: the banner reads ${JSON.stringify(ban)}`);
     await p.click('#ex-resume-go');
     await waitFor(p, () => window.ZedDebug.exercise.state.lock);
   };
@@ -4774,6 +4786,7 @@ async function p10PersistChecks(ctx) {
     const b1 = await shaDesk();
     if (b1.ph !== 'ready' || b1.sha !== b0.sha || b1.desk !== b0.desk) bad.push(`after the commit: ${b1.ph}, history ${b1.sha === b0.sha}, desk ${b1.desk === b0.desk}`);
     await p.click('#ex-play');
+    await p10Again(p);
     await sleep(400);
     const mid = await p.evaluate(() => [window.ZedDebug.exercise.state.phase, window.ZedDebug.sim.day]);
     await reloadResume('during play');
@@ -4797,7 +4810,7 @@ async function p10PersistChecks(ctx) {
       await p.setViewport({ width: wd, height: wd < 700 ? 844 : 1000, deviceScaleFactor: 1 });
       const y = await p.evaluate((auto) => { if (auto) history.scrollRestoration = 'auto'; window.scrollTo(0, Math.min(1200, document.documentElement.scrollHeight - window.innerHeight)); return Math.round(window.scrollY); }, wd < 700);
       await p.reload({ waitUntil: 'load' });
-      await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+      await up();
       for (const ms of [300, 1500]) {
         await sleep(ms);
         const o = await p.evaluate(() => { const b = document.getElementById('ex-resume'), r = b.getBoundingClientRect();
@@ -4826,7 +4839,8 @@ async function p10PersistChecks(ctx) {
         const l1 = lum(cs.outlineColor), l2 = lum(bg);
         return { id: a.id, style: cs.outlineStyle, off: parseFloat(cs.outlineOffset), cr: Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 10) / 10, label: a.textContent };
       });
-      for (const [from, id] of [['btn-help', 'ex-resume-go'], ['ex-resume-go', 'ex-resume-discard']]) {
+      // (package 14, ER-1: the page behind the cover is inert, so Tab starts from Discard and wraps inside the cover)
+      for (const [from, id] of [['ex-resume-discard', 'ex-resume-go'], ['ex-resume-go', 'ex-resume-discard']]) {
         await p.focus('#' + from);
         await p.keyboard.press('Tab');
         await sleep(150);
@@ -4846,7 +4860,7 @@ async function p10PersistChecks(ctx) {
     const frame = [];
     for (const wd of [1920, 1440, 1024, 390]) {
       await p.setViewport({ width: wd, height: 900, deviceScaleFactor: 1 });
-      const fr = await p.evaluate(() => [document.getElementById('ex-resume'), document.getElementById('tiles')].map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }));
+      const fr = await p.evaluate(() => [document.querySelector('#ex-resume > div'), document.getElementById('tiles')].map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }));
       if (fr[0].join() !== fr[1].join()) frame.push(`${wd}: ${fr[0].join('–')} against ${fr[1].join('–')}`);
     }
     if (frame.length) bad.push(`the resume banner outside the page frame: ${frame.join('; ')}`);
@@ -4873,7 +4887,7 @@ async function p10PersistChecks(ctx) {
     for (const [what, val, want] of [['undecodable', 'ZED-EXERCISE 1\nnot a record', 'auto'], ['saved', text, 'manual'], ['Left elsewhere', null, 'auto']]) {
       await p.evaluate((v) => { history.scrollRestoration = 'manual'; if (v == null) localStorage.removeItem('zed.exercise'); else localStorage.setItem('zed.exercise', v); }, val);
       await p.reload({ waitUntil: 'load' });
-      await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+      await up();
       const r = await p.evaluate(() => [history.scrollRestoration, !document.getElementById('ex-resume').hidden]);
       if (r[0] !== want || r[1] !== (want === 'manual')) sr.push(`${what}: ${r[0]}, offer ${r[1]}`);
     }
@@ -4911,7 +4925,7 @@ async function p10PersistChecks(ctx) {
     const st1 = await stage('Before a reload');
     await sleep(100);
     await p.reload({ waitUntil: 'load' });
-    await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+    await up();
     await p.evaluate(() => window.ZedDebug.pause());
     await p.click('#ex-resume-go');
     await waitFor(p, () => window.ZedDebug.exercise.state.lock);
@@ -5641,7 +5655,8 @@ async function p10LeakChecks(ctx) {
     const t1 = await p.evaluate(() => [window.ZedDebug.exercise.state.sheet, document.getElementById('ex-truth').textContent]);
     await p.click('#ex-truth');
     const t2 = await p.evaluate(() => [window.ZedDebug.exercise.state.sheet, document.getElementById('ex-sheet-stamp').textContent, document.getElementById('fog-stamp').textContent]);
-    if (t1[0] || t1[1] !== 'Show the truth on this screen' || t2.join('|') !== 'truth|Facilitator view: shows the true state|Facilitator view') bad.push(`Truth now: ${t1.join(', ')} then ${t2.join(', ')}`);
+    // (package 14, ER-2: the armed label says to blank the projector first)
+    if (t1[0] || t1[1] !== 'Blank the projector, then press again to show the truth' || t2.join('|') !== 'truth|Facilitator view: shows the true state|Facilitator view') bad.push(`Truth now: ${t1.join(', ')} then ${t2.join(', ')}`);
     await p.keyboard.press('Escape');
     note = scans.join('; ');
   } finally {
@@ -5744,12 +5759,13 @@ async function p10ReportChecks(ctx) {
     await waitFor(p, () => { const a = window.ZedDebug.exercise.aar(); return a.loo.length === 1 && !a.busy; }, null, 30000);
     await sleep(100);
     const lf = await p.evaluate(() => { const a = document.activeElement; return { tag: a ? a.tagName : '', sec: !!(a && a.closest('.ex-aar-decisions')), text: a ? a.textContent : '' }; });
-    if (lf.tag !== 'P' || !lf.sec || !/^In this run, without this order/.test(lf.text)) bad.push(`the focus after leave-one-out: ${JSON.stringify(lf).slice(0, 160)}`);
+    // (package 14, plan 4.3: the one-replay sentence reworded, ER-12)
+    if (lf.tag !== 'P' || !lf.sec || !/^In one replay without this order/.test(lf.text)) bad.push(`the focus after leave-one-out: ${JSON.stringify(lf).slice(0, 160)}`);
     await p.click('#ex-aar-next');
     await waitFor(p, () => { const a = window.ZedDebug.exercise.aar(); return a.next && !a.busy; }, null, 60000);
     const live1 = await p.evaluate(() => window.ZedDebug.exercise.aar());
     const r1 = await p10ReplayAar(p, text, { loo: seq, next: true });
-    if (r1.text !== live1.text || !/In this run, without this order, the United Arab Emirates would have had [\d.,KMB]+ victims by day \d+ instead of [\d.,KMB]+\. Decisions interact; this is one run, not a forecast\./.test(live1.text) ||
+    if (r1.text !== live1.text || !/In one replay without this order, the United Arab Emirates had [\d.,KMB]+ victims by day \d+, against [\d.,KMB]+ in this run\. One replay differs by luck as well as by the order, so this alone does not show what the order did\./.test(live1.text) ||
       !live1.text.includes('The simulation\'s own story, not a forecast.')) bad.push(`leave-one-out and the continuation: same as the replay's ${r1.text === live1.text}`);
     // comparison: a second cell's record verified, an altered summary not verifiable, refusals, hostile text
     const forged = await p.evaluate((t) => {
@@ -5858,7 +5874,7 @@ async function p10SaveChecks(ctx, browser) {
       await q.goto(pathToFileURL(wrap).href, { waitUntil: 'load', timeout: 60000 });
       const fh = await q.$('#f');
       const fr = await fh.contentFrame();
-      await fr.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+      await fr.waitForFunction(pageUp, { timeout: 30000 });
       await fr.evaluate(() => window.ZedDebug.pause());
       const st = await fr.evaluate((o) => {
         const Z = window.ZSim, P = Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS[o.preset].params), params = {};
@@ -6154,6 +6170,7 @@ async function p10LayoutChecks(ctx) {
     const view = wd < 700 ? { width: wd, height: ht, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { width: wd, height: ht, deviceScaleFactor: 1 };
     const s = await openPage(ctx, `p10-sheet-focus-${wd}`, { view, reduced: true });
     try {
+      await p14Discard(s);
       await s.evaluate(() => window.ZedDebug.pause());
       await s.evaluate(() => document.getElementById('ex-plan').click());
       await waitFor(s, () => window.ZedDebug.exercise.state.sheet === 'plan');
@@ -6308,6 +6325,7 @@ async function p10LayoutChecks(ctx) {
     } });
   });
   try {
+    await p14Discard(h);
     await h.evaluate(() => window.ZedDebug.pause());
     const held = () => h.evaluate(() => [...document.body.children].filter((el) => el.inert || el.hasAttribute('aria-hidden')).map((el) => el.id || el.tagName).join(','));
     const held0 = await held();
@@ -8218,7 +8236,7 @@ async function p12Open(ctx, label, url, { js = true, boot = true, view = VIEW.de
   page._label = label;
   page._log = log;
   await page.goto(url, { waitUntil: 'load', timeout: 60000 });
-  if (js && boot) await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+  if (js && boot) await page.waitForFunction(pageUp, { timeout: 30000 });
   return page;
 }
 const p12Csp = (page) => page.evaluate(() => (window.__p12csp || []).slice()).then((v) => v.concat(page._log.console.filter((t) => /Content Security Policy/i.test(t))));
@@ -8792,7 +8810,7 @@ async function p12Records(ctx) {
       for (const [p, key] of [[pv, 'zed.exercise'], [off, 'zed-offline-12.exercise']]) {
         await front(p);
         await p.reload({ waitUntil: 'load' });
-        await p.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+        await p.waitForFunction(pageUp, { timeout: 30000 });
         await p.evaluate(() => window.ZedDebug.pause());
         const offer = await p.evaluate((k) => ({ shown: !document.getElementById('ex-resume').hidden, has: !!localStorage.getItem(k) }), key);
         if (offer.shown) { await p.click('#ex-resume-go'); await waitFor(p, () => window.ZedDebug.exercise.state.lock, null, 30000); }
@@ -9257,7 +9275,7 @@ async function p12AxeStates(page, ctx, cdp, P, scan, offline) {
   });
   await at('resume', async () => {
     await page.reload({ waitUntil: 'load', timeout: 60000 });
-    await page.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 30000 });
+    await page.waitForFunction(pageUp, { timeout: 30000 });
     await p12Do(page, () => window.ZedDebug.pause());
     await p12Want(page, () => !document.getElementById('ex-resume').hidden, null, 'no resume banner');
   });
@@ -9556,6 +9574,7 @@ async function p12Keyboard(ctx) {
   const hp = await p12Open(ctx, 'p12-keys-halt', url, { view: VIEW.desktop, init: [[p12HaltInit]] });
   let hb = '';
   try {
+    await p14Discard(hp);
     await hp.evaluate(() => window.ZedDebug.pause());
     await p12ExStart(hp, false, 'Keyboard check');
     await hp.evaluate(() => { window.__failAfter = window.ZedDebug.sim.day + 3; const X = window.ZedDebug.exercise; X.stage({ role: 'health', kind: 'none', reason: 'Watching the figures' }); X.commit(); });
@@ -9575,6 +9594,7 @@ async function p12Keyboard(ctx) {
     const res = [];
     let err = '';
     try {
+      await p14Discard(p);
       await p.evaluate(() => { window.ZedDebug.pause(); window.scrollTo(0, 0); document.activeElement && document.activeElement.blur(); });
       const a = await p12TabPass(p, null, 260);
       res.push(`page ${a.n} stops${a.bad.length ? ': ' + a.bad.slice(0, 4).join(', ') : ''}`);
@@ -10231,6 +10251,7 @@ async function p12MapDay(ctx) {
     const tag = P ? 'covid' : 'zombie';
     const page = await p12Open(ctx, `p12-mapday-${tag}`, url, { view: VIEW.desktop });
     try {
+      await p14Discard(page);   // (plan 5.4, stage 3's stop: the zombie page's exercise is saved)
       await page.evaluate(() => window.ZedDebug.pause());
       if (P) await p11Load(page, await p11Code(page, 'covid', '156', 1));
       await page.evaluate(() => { window.ZedDebug.setSpeed(3); window.ZedDebug.play(); });
@@ -11099,6 +11120,7 @@ async function p12FinalReview(ctx) {
     for (const [out, file] of [['fragment', f.preview], ['offline', f.offline]]) {
       const p = await p12Open(ctx, `p12-final-standfirst-${out}`, pathToFileURL(file).href, { view: { width: 1100, height: 900, deviceScaleFactor: 1 } });
       try {
+        await p14Discard(p);   // (plan 5.4, stage 3's stop: the exercise pages above saved theirs, in each output)
         await p.evaluate(() => window.ZedDebug.pause());
         await p11Load(p, 'Z2-GBR-6-I02130A2045102');
         await p.evaluate(() => window.ZedDebug.runTo(40));
@@ -11134,6 +11156,7 @@ async function p12FinalReview(ctx) {
     const bad = [], notes = [];
     const p = await p12Open(ctx, 'p12-final-phonetable', url, { view: VIEW.phone });
     try {
+      await p14Discard(p);
       await p.evaluate(() => window.ZedDebug.pause());
       await p11Load(p, await p11Code(p, 'covid', '156', 1));
       await p.evaluate(() => window.ZedDebug.runTo(120));
@@ -11169,6 +11192,7 @@ async function p12FinalReview(ctx) {
         const tag = `${view.width}x${view.height}${spacing ? ' spacing' : ''}`;
         const p = await p12Open(ctx, `p12-final-verify-${view.width}-${view.height}-${spacing}`, pathToFileURL(f.offline).href, { view, init: spacing ? [[p12Spacing]] : [] });
         try {
+          await p14Discard(p);
           await p.evaluate(() => window.ZedDebug.pause());
           await p12Press(p, '#btn-help');
           await p12Want(p, () => !document.getElementById('help').hidden && !document.getElementById('help-offline').hidden, null, 'the offline help did not open');
@@ -12019,6 +12043,8 @@ async function p14Exercise(ctx) {
       const src = await page.evaluate(() => (document.querySelector('input[name="ex-pl-src"]:checked') || {}).value);
       await page.evaluate(() => { window.__clip = null; });
       await p10Set(page, '#ex-pl-weeks', '1');
+      // (stage 3, EP-10: the home starts blank, so one is chosen before Copy)
+      await page.select('#ex-pl-home', '784');
       await page.evaluate(() => document.getElementById('ex-pl-copy').click());
       await waitFor(page, () => !!window.__clip, null, 30000);
       return { src, clip: (await page.evaluate(() => window.__clip || '')).replace(/\s+/g, '') };   // (the record's lines wrap inside the code)
@@ -12219,6 +12245,7 @@ async function p14During(ctx) {
   const page = await openPage(ctx, 'p14-during-375', { view: P14_SIZES[3][1] });
   let r = null, p = null;
   try {
+    await p14Discard(page);   // (plan 5.4, stage 3's stop: the tablet page's exercise is saved)
     await p14Seed(page);   // (plan 5.4: the quick start's run is played below)
     await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.select('076'); });
     await waitFor(page, () => !document.getElementById('country').hidden);
@@ -12254,6 +12281,7 @@ async function p14During(ctx) {
   const pz = await openPage(ctx, 'p14-during-375-zm3', { view: P14_SIZES[3][1] });
   let z = null;
   try {
+    await p14Discard(pz);
     await p14Seed(pz);   // (plan 5.4: the quick start's run is stepped to day 30 below)
     await pz.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.select('076'); });
     await waitFor(pz, () => !document.getElementById('country').hidden);
@@ -13201,6 +13229,1114 @@ async function p14Gaps(ctx) {
   } finally { await page.close(); }
 }
 
+// ---------------------------------------------------------------- package 14, stage 3: U14-13 and U14-16
+// Package 14 (plan 2.2.4, plan 2.4.1, plan 2.4.2, plan 2.6.6, plan 4.1): the exercise report (U14-13) and the planner
+// (U14-16), at 1,440 × 900, on the zombie strains only (P10_UAE's Lurker, the demo's outbreak). Texts are compared with
+// ZExercise.t, never printed; every layout read follows k4Guard (plan 1.5 rule 14).
+const p14HeadBottom = 'document.querySelector(".ex-sheet-head").getBoundingClientRect().bottom';
+// U14-13: the debrief bar and the fog lock ending with the reveal (ER-11); the chart's title, axis values, week labels and
+// legend, or its sentence when every figure is under the floor, and 1 case never drawn at full height (ER-7); each
+// leave-one-out button at the end of its decision, its answer there in the reworded sentence and in view (ER-12); the
+// continuation's content in view; the comparison's field and button, a plan refused as one, and its side-by-side table in
+// view (ER-13).
+async function p14Report(ctx) {
+  const page = await openPage(ctx, 'p14-report', { view: P14_SIZES[0][1] });
+  const bad = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p10Clip(page, false);
+    await p10Start(page, P10_UAE, { weeks: 2, injects: [{ week: 1, kind: 'leak', key: '586' }] });
+    await page.click('#ex-issue-all');
+    await page.evaluate(() => { const X = window.ZedDebug.exercise; X.stage({ role: 'border', kind: 'air', value: 'closed', reason: 'r' }); X.stage({ role: 'health', kind: 'public' }); });
+    await page.click('#ex-commit');
+    await page.click('#ex-commit');
+    const lock0 = await page.evaluate(() => document.getElementById('btn-fog').disabled);
+    await p10Play(page);
+    await p10CommitNone(page);
+    await p10Play(page);
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'reveal', null, 30000)) throw new Error('no reveal');
+    await page.keyboard.press('Escape');
+    const db = await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id), X = window.ZExercise;
+      return { done: $('ex-fac').classList.contains('ex-done'), bar: !$('ex-db').hidden && $('ex-db-aar').textContent === X.t('sheet.report') && $('ex-db-map').textContent === X.t('rv.trueMap'),
+        live: ['ex-weeks', 'ex-issue-all', 'ex-new-inject', 'ex-req', 'ex-note-text', 'ex-truth', 'ex-runsheet', 'ex-end'].every((id) => !!$(id).closest('.ex-live')),
+        kept: !['ex-copy', 'ex-leave', 'ex-db-aar'].some((id) => $(id).closest('.ex-live')), form: !!$('ex-form'), fog: $('btn-fog').disabled };
+    });
+    if (!lock0 || !db.done || !db.bar || !db.live || !db.kept || db.form || db.fog) bad.push(`the debrief bar ${JSON.stringify(db)}, fog locked before the reveal ${lock0}`);
+    await page.click('#btn-fog');
+    const m1 = await page.evaluate(() => [document.getElementById('ex-db-map').textContent === window.ZExercise.t('rv.hideMap'), document.getElementById('btn-fog').getAttribute('aria-pressed')]);
+    await page.click('#ex-db-map');
+    const m2 = await page.evaluate(() => [document.getElementById('ex-db-map').textContent === window.ZExercise.t('rv.trueMap'), document.getElementById('btn-fog').getAttribute('aria-pressed')]);
+    if (!m1[0] || m1[1] !== 'false' || !m2[0] || m2[1] !== 'true') bad.push(`Fog of war and the debrief bar's map after the reveal ${JSON.stringify([m1, m2])}`);
+    await page.click('#ex-db-aar');
+    if (!await waitFor(page, () => { const a = window.ZedDebug.exercise.aar(); return !!a && a.base && !a.busy && window.ZedDebug.exercise.state.sheet === 'report'; }, null, 30000)) throw new Error('the report did not open');
+    const ch = await page.evaluate(() => {
+      const X = window.ZExercise, s = document.querySelector('#ex-sheet-body .ex-aar-weeks'), svg = s.querySelector('svg'), t = s.querySelector('.ex-chart-t');
+      const tx = svg ? [...svg.querySelectorAll('text')].map((e) => e.textContent) : [], nums = tx.map((x) => +x.replace(/[,.]/g, '')).filter((x) => Number.isFinite(x));
+      const weeks = [...s.querySelectorAll('tbody th')].map((x) => x.textContent);
+      const one = X.aarChart([{ id: 'act', label: 'x', values: [0, 1] }], 600, 240, [[0, '1'], [7, '2']]), n = one.paths[0].d.match(/-?[\d.]+/g).map(Number);
+      return { svg: !!svg, title: !!t && !!svg && t.textContent.length > 0 && t.textContent === svg.getAttribute('aria-label'), top: nums.length ? Math.max(...nums) : 0,
+        weeks: !!svg && weeks.slice(0, -1).every((w) => tx.includes(w)), legend: !!svg && [X.t('aar.series.rep'), X.t('aar.series.act')].every((l) => tx.includes(l)),
+        low: !svg && [...s.querySelectorAll('p')].some((p) => p.textContent === X.t('aar.chartLow', { n: 10 })), one: one.top >= 10 && one.box[3] - n[n.length - 1] <= (one.box[3] - one.box[1]) / 10 + 0.5 };
+    });
+    if (!ch.one || !(ch.svg ? ch.title && ch.top >= 10 && ch.weeks && ch.legend : ch.low)) bad.push(`the chart ${JSON.stringify(ch)}`);
+    const lo = await page.evaluate(() => {
+      const X = window.ZExercise, bs = [...document.querySelectorAll('#ex-sheet-body [data-loo]')];
+      const grp = (e) => { let p = e; while (p && !p.hasAttribute('data-seq')) p = p.previousElementSibling; return p ? p.getAttribute('data-seq') : null; };
+      const dsc = (b) => { const d = document.getElementById(b.getAttribute('aria-describedby') || ''); return !!d && d.getAttribute('data-seq') === b.getAttribute('data-loo'); };
+      return { n: bs.length, at: bs.every((b) => !!b.closest('.ex-aar-decisions') && b.textContent === X.t('aar.dec.looRun') && grp(b) === b.getAttribute('data-loo') && dsc(b)), seq: bs.length ? bs[0].getAttribute('data-loo') : '' };
+    });
+    if (!lo.n || !lo.at) bad.push(`the leave-one-out buttons ${JSON.stringify(lo)}`);
+    else {
+      await page.click(`[data-loo="${lo.seq}"]`);
+      await waitFor(page, () => { const a = window.ZedDebug.exercise.aar(); return a.loo.length === 1 && !a.busy; }, null, 30000);
+      await sleep(200);
+      await p14Guard(page);
+      const lf = await page.evaluate((seq, hb) => {
+        const a = document.activeElement, r = a.getBoundingClientRect(), tail = window.ZExercise.t('aar.dec.loo', { country: 'c', v: 1, day: 1, w: 1 }).split('. ').pop();
+        let p = a;
+        while (p && !p.hasAttribute('data-seq')) p = p.previousElementSibling;
+        return { p: a.tagName === 'P' && !!a.closest('.ex-aar-decisions'), text: /^In one replay without this order, /.test(a.textContent) && a.textContent.endsWith(tail),
+          there: !!p && p.getAttribute('data-seq') === seq, view: r.top >= eval(hb) - 1 && r.bottom <= innerHeight, gone: !document.querySelector(`[data-loo="${seq}"]`) };
+      }, lo.seq, p14HeadBottom);
+      if (!lf.p || !lf.text || !lf.there || !lf.view || !lf.gone) bad.push(`leave-one-out's answer ${JSON.stringify(lf)}`);
+    }
+    await page.click('#ex-aar-next');
+    await waitFor(page, () => { const a = window.ZedDebug.exercise.aar(); return a.next && !a.busy; }, null, 60000);
+    await sleep(200);
+    await p14Guard(page);
+    const nx = await page.evaluate((hb) => { const s = document.querySelector('#ex-sheet-body .ex-aar-next'), p = s && s.querySelector('p'), r = p && p.getBoundingClientRect();
+      return { focus: !!s && s.contains(document.activeElement), view: !!r && r.top >= eval(hb) - 1 && r.bottom <= innerHeight }; }, p14HeadBottom);
+    if (!nx.focus || !nx.view) bad.push(`the continuation ${JSON.stringify(nx)}`);
+    const planText = await page.evaluate(() => { const Z = window.ZExercise, A = Z.adapter(window.ZSim, window.ZOfficial); return Z.encode(Z.newRecord(window.ZedDebug.exercise.recordObj.plan, A, window.ZedDebug.world), A.cadence); });
+    const recText = await page.evaluate(() => window.ZedDebug.exercise.record());
+    await page.click('#ex-aar-cmp');
+    const cf = await page.evaluate(() => { const X = window.ZExercise, l = document.querySelector('#ex-sheet-body label[for="ex-paste"]'); return [!!l && l.textContent === X.t('aar.cmp.paste'), document.getElementById('ex-cmp-add').textContent === X.t('aar.cmp.add')]; });
+    const add = async (t) => { await page.evaluate((x) => { document.getElementById('ex-paste').value = x; }, t); await page.click('#ex-cmp-add'); return page.evaluate(() => (document.getElementById('ex-paste-msg').hidden ? '' : document.getElementById('ex-paste-msg').textContent)); };
+    const msgs = [await add(planText), await add(recText)];
+    const want = await p10T(page, 'aar.cmp.plan');
+    await page.click('#ex-cmp-go');
+    await waitFor(page, () => { const a = window.ZedDebug.exercise.aar(); return a && a.cmp && !a.busy && window.ZedDebug.exercise.state.sheet === 'report'; }, null, 60000);
+    await sleep(200);
+    await p14Guard(page);
+    const tb = await page.evaluate((hb) => {
+      const X = window.ZExercise, s = document.querySelector('#ex-sheet-body .ex-aar-compare'), t = s && s.querySelector('table'), r = t && t.getBoundingClientRect();
+      const h = t ? [...t.querySelectorAll('thead th')].map((x) => x.textContent) : [], rows = t ? [...t.querySelectorAll('tbody th')].map((x) => x.textContent) : [];
+      return { heads: h.length === 3 && h[1].startsWith(X.t('aar.cmp.this') + ': ') && h[2].startsWith(X.t('aar.cmp.cell', { i: 2, title: '' })) && h[1].slice(h[1].indexOf(': ') + 2) === h[2].slice(h[2].indexOf(': ') + 2),
+        rows: rows.join('|') === X.t('aar.cmp.rows'), cells: t ? t.querySelectorAll('tbody td').length : 0, lines: s ? s.querySelectorAll('p').length : -1,
+        focus: !!s && s.contains(document.activeElement), view: !!r && r.top >= eval(hb) - 1 && r.top < innerHeight };
+    }, p14HeadBottom);
+    if (!cf[0] || !cf[1] || msgs[0] !== want || msgs[1] !== '' || !tb.heads || !tb.rows || tb.cells !== 12 || tb.lines !== 0 || !tb.focus || !tb.view) bad.push(`the comparison ${JSON.stringify({ cf, msgs: msgs.map((m, k) => (k ? m : m === want)), tb })}`);
+    check('[p14-report] U14-13: after the reveal a debrief bar (the report, the true map, Copy, Leave) replaces the Decide form and the live facilitator controls, and Fog of war, locked until then, shows the true map; the report\'s chart has a title, y-axis values from 0 to at least 10, week labels and a legend, or its sentence when every figure is under 10, and 1 case is never drawn at full height; each leave-one-out button ("Replay without this order") sits at the end of its decision, whose answer then shows there in the reworded one-replay sentence, in view; the continuation\'s content comes into view; the comparison\'s field and "Add record", a plan refused as one, and its side-by-side table, in view',
+      bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 4).join('; ') || errNote(page));
+  } finally { await page.close(); }
+}
+// U14-16: the planner. Its explainer, a blank home and the code box only for a code (EP-7, EP-10, EP-16); Esc in a text field
+// does nothing, and Esc or the close button on a changed plan asks first ("Discard this plan?"), then discards it; a plan
+// checked by Copy closes at once and its draft returns, also from a visit to New outbreak from step 1 (EP-2); World
+// posture's Setting filled at once under its own label, the truth flag only where it applies, the Text box's hint and the
+// room's line (EP-3, EP-7); each field problem marked under its field and named beside Rehearse and in step 7 as a link,
+// and a stale one cleared (EP-4, EP-11); an inject keeps its week, flagged, and Copy stays blocked (EP-12); the warnings'
+// block in step 4 and step 7 (EP-6); week labels with days, step 7's summary, "Copied", Save plan through U10-9's download
+// harness, paste refusals and Open with a file (EP-5, EP-8, EP-9, EP-15).
+async function p14Planner(ctx) {
+  const page = await openPage(ctx, 'p14-planner', { view: P14_SIZES[0][1] });
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-smoke-plan-'));
+  const bad = [], bad2 = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p10Clip(page, false);
+    await p14Seed(page);   // (G3's fix round 4: a few random seeds give no exercise window, so no rehearsal, Copy or Start)
+    await p14Guard(page);
+    const T = (k, p) => p10T(page, k, p);
+    const open = async (b = '#ex-plan') => { await p14Open(page); await page.click(b); await sleep(200); };
+    const st = () => page.evaluate(() => ({ sheet: window.ZedDebug.exercise.state.sheet, title: (document.getElementById('ex-pl-title') || {}).value, close: document.getElementById('ex-sheet-close').textContent, at: document.activeElement.id }));
+    const kind = (k, v) => page.evaluate((i, x) => { const s = document.querySelectorAll('.ex-pl-inj [data-f="kind"]')[i]; s.value = x; s.dispatchEvent(new Event('change', { bubbles: true })); }, k, v);
+    const rowSet = (k, f, v) => page.evaluate((i, n, x) => { const s = document.querySelectorAll('.ex-pl-inj')[i].querySelector(`[data-f="${n}"]`); s.value = x; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }, k, f, v);
+    await open();
+    const a = await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id), X = window.ZExercise, h = document.querySelector('#ex-sheet-body > .ex-how');
+      return { how: !!h && h.querySelector('summary').textContent === X.t('how.title') && h.textContent.includes(X.t('how.gloss')), home: $('ex-pl-home').value === '' && $('ex-pl-home').options[0].textContent === X.t('planner.choose'),
+        code: $('ex-pl-code').hidden, rule: $('ex-pl-day').disabled && !$('ex-pl-lead').disabled, box: $('ex-pl-rt').getAttribute('aria-label') === X.t('planner.copyPlan'), fold: h.querySelector('summary').getBoundingClientRect().height >= 24 };
+    });
+    if (!a.how || !a.home || !a.code || !a.rule || !a.box || !a.fold) bad.push(`the planner opened ${JSON.stringify(a)}`);
+    // EP-2: Esc in a text field, then Esc twice on the changed plan; the draft is gone
+    await p10Set(page, '#ex-pl-title', 'Draft one');
+    await page.focus('#ex-pl-title');
+    await page.keyboard.press('Escape');
+    const e1 = await st();
+    await page.focus('#ex-sheet-title');
+    await page.keyboard.press('Escape');
+    const e2 = await st();
+    await page.keyboard.press('Escape');
+    const e3 = await st();
+    await open();
+    const e4 = await st();
+    if (e1.sheet !== 'plan' || e1.close !== '×' || e1.at !== 'ex-pl-title' || e2.sheet !== 'plan' || e2.close !== await T('planner.discard') || e3.sheet || e4.title !== '')
+      bad.push(`Esc on a changed plan ${JSON.stringify([e1.sheet, e1.close === '×', e1.at, e2.sheet, e2.close === await T('planner.discard'), e3.sheet, e4.title])}`);
+    // the close button: armed, disarmed by leaving it; a plan checked by Copy closes at once, and its draft returns, also
+    // from New outbreak visited from step 1
+    await p10Set(page, '#ex-pl-title', 'Draft two');
+    await page.click('#ex-sheet-close');
+    const c1 = await st(), an = [await p14AxName(page, '#ex-sheet-close')];
+    await page.focus('#ex-pl-title');
+    const c2 = await st();
+    an.push(await p14AxName(page, '#ex-sheet-close'));
+    await page.select('#ex-pl-home', '784');
+    await page.click('#ex-pl-copy');
+    await waitFor(page, () => !!window.__clip, null, 30000);
+    await sleep(150);
+    const copied = await page.evaluate(() => document.getElementById('ex-pl-copy').textContent);
+    const plan = await page.evaluate(() => window.__clip);
+    await page.click('#ex-sheet-close');
+    const c3 = await st();
+    await open();
+    const c4 = await st();
+    await page.click('#ex-pl-setup');
+    await sleep(300);
+    const c5 = await page.evaluate(() => [!document.getElementById('setup').hidden, window.ZedDebug.exercise.state.sheet]);
+    await page.keyboard.press('Escape');
+    await sleep(300);
+    const c6 = await st();
+    if (c1.close !== await T('planner.discard') || an[0] !== c1.close || an[1] !== await T('sheet.close') || c1.sheet !== 'plan' || c2.close !== '×' || copied !== await T('status.copied') || c3.sheet || c4.title !== 'Draft two' || !c5[0] || c5[1] || c6.sheet !== 'plan' || c6.title !== 'Draft two')
+      bad.push(`the close button and the draft ${JSON.stringify([an[0] === c1.close, an[1] === 'Close', c1.sheet, c2.close, copied === await T('status.copied'), c3.sheet, c4.title, c5, c6.sheet, c6.title])}`);
+    // EP-3, EP-7: World posture's setting, the truth flag, the Text box's hint, what the room will see
+    await page.click('#ex-pl-add');
+    await kind(0, 'posture');
+    const wp = await page.evaluate(() => {
+      const X = window.ZExercise, r = document.querySelector('.ex-pl-inj'), s = r.querySelector('[data-f="step"]');
+      return { n: s.options.length, value: s.value !== '', label: s.closest('label').querySelector('span').textContent === X.t('planner.injSetting'), truth: !r.querySelector('[data-f="truth"]'),
+        hint: r.textContent.includes(X.t('planner.textHelp')), sees: r.textContent.includes(X.t('planner.sees', { line: '…' })) };
+    });
+    if (wp.n < 2 || !wp.value || !wp.label || !wp.truth || !wp.hint || !wp.sees) bad.push(`World posture ${JSON.stringify(wp)}`);
+    // (G3's fix round 2) EP-7's line follows the row at once: the text as it is typed, Silent, the country
+    const seesNow = () => page.evaluate(() => document.querySelector('.ex-pl-inj .ex-sees').textContent);
+    await kind(0, 'news');
+    await page.evaluate(() => { const s = document.querySelector('.ex-pl-inj [data-f="text"]'); s.value = 'Words for the room'; s.dispatchEvent(new Event('input', { bubbles: true })); });
+    const se1 = await seesNow();
+    await page.click('.ex-pl-inj input[data-f="ann"][value="0"]');
+    const se2 = await seesNow();
+    await page.click('.ex-pl-inj input[data-f="ann"][value="1"]');
+    await rowSet(0, 'text', '');
+    await kind(0, 'leak');
+    await rowSet(0, 'key', '784');
+    const se3 = await seesNow();
+    if (se1 !== await T('planner.sees', { line: 'Words for the room' }) || se2 !== await T('planner.silentHelp') || !se3.includes('United Arab Emirates')) bad.push(`what the room will see ${JSON.stringify([se1.includes('Words for the room'), se2 === await T('planner.silentHelp'), se3.includes('United Arab Emirates')])}`);
+    // EP-4, EP-11: the home blank, weeks 60, lead 3, a News inject without text, Imported cases of 5000, a leak with no country
+    await page.select('#ex-pl-home', '');
+    await kind(0, 'news');
+    await page.click('#ex-pl-add');
+    await kind(1, 'import');
+    await rowSet(1, 'key', '784');
+    await rowSet(1, 'n', '5000');
+    await page.click('#ex-pl-add');
+    await kind(2, 'leak');
+    await p10Set(page, '#ex-pl-weeks', '60');
+    await p10Set(page, '#ex-pl-lead', '3');
+    await page.click('#ex-pl-rehearse');
+    await sleep(400);
+    const inj = async (i, k, w) => T('plan.inj', { i, kind: await T(k), week: 1, what: await T(w) });
+    const want = [await T('refuse.home'), await T('refuse.lead'), await T('refuse.weeks'), await inj(1, 'injk.news', 'plan.what.text'), await inj(2, 'injk.import', 'plan.what.n'), await inj(3, 'injk.leak', 'plan.what.key')];
+    const pr = await page.evaluate(() => {
+      const err = (el) => { const id = el && el.getAttribute('aria-describedby'), p = id && document.getElementById(id); return el && el.getAttribute('aria-invalid') === 'true' && p ? p.textContent : ''; }, rows = document.querySelectorAll('.ex-pl-inj');
+      return { at: [err(document.getElementById('ex-pl-home')), err(document.getElementById('ex-pl-lead')), err(document.getElementById('ex-pl-weeks')), err(rows[0].querySelector('[data-f="text"]')),
+        err(rows[1].querySelector('[data-f="n"]')), err(rows[2].querySelector('[data-f="key"]'))], key: rows[2].querySelector('[data-f="key"]').options[0].textContent, imp: rows[1].querySelector('[data-f="key"]').value,
+        beside: document.getElementById('ex-pl-rmsg').hidden ? '' : document.getElementById('ex-pl-rmsg').textContent, list: [...document.querySelectorAll('#ex-pl-errs button')].map((b) => b.textContent) };
+    });
+    // (G3's fix round 1: by keyboard, the field then shows the focus ring, not the problem's red outline)
+    await page.focus('#ex-pl-errs button');
+    await page.keyboard.press('Enter');
+    const go = await page.evaluate(() => { const a = document.activeElement, e = document.querySelector('#ex-pl .ex-err'); return a.id + (a.matches(':focus-visible') && !!e && getComputedStyle(a).outlineColor !== getComputedStyle(e).color ? '' : ' without the focus ring'); });
+    await page.select('#ex-pl-home', '784');
+    const fixed = await page.evaluate(() => [!document.getElementById('ex-pl-home').hasAttribute('aria-invalid'), document.querySelectorAll('#ex-pl-errs button').length]);
+    // (G3's fix round 1) a field fixed in place (the News text): no field keeps a problem's message in its description, and
+    // each marked field's description is its own message
+    await rowSet(0, 'text', 'Hospitals report unusual admissions');
+    fixed.push(...await page.evaluate(() => {
+      const b = document.getElementById('ex-pl'), ids = (e) => (e.getAttribute('aria-describedby') || '').split(' ').filter((x) => x.startsWith('ex-err')).sort().join();
+      const own = (e) => { const s = []; for (let n = (e.closest('.ex-field') || e).nextElementSibling; n && n.matches('p.ex-err'); n = n.nextElementSibling) s.push(n.id); return s.sort().join(); };
+      return [document.querySelectorAll('#ex-pl-errs button').length, b.querySelectorAll('[aria-describedby*="ex-err"]:not([aria-invalid])').length, [...b.querySelectorAll('[aria-invalid]')].every((e) => !!ids(e) && ids(e) === own(e))];
+    }));
+    if (pr.at.join('|') !== want.join('|') || pr.beside !== want[0] || pr.list.join('|') !== want.join('|') || pr.key !== await T('planner.choose') || go !== 'ex-pl-home' || !fixed[0] || fixed[1] !== 5 || fixed[2] !== 4 || fixed[3] || !fixed[4])
+      bad.push(`the field problems ${JSON.stringify({ at: pr.at.map((x, k) => x === want[k]), beside: pr.beside === want[0], list: pr.list.length, key: pr.key === await T('planner.choose'), go, fixed })}`);
+    // EP-12: weeks 8 and an inject in week 6, then weeks 3: the week kept and flagged, Copy blocked
+    const clear = () => page.evaluate(() => { for (let b, k = 0; k < 9 && (b = document.querySelector('.ex-pl-inj [data-ex="inj-remove"]')); k++) b.click(); });
+    await clear();
+    await p10Set(page, '#ex-pl-lead', '14');
+    await p10Set(page, '#ex-pl-weeks', '8');
+    await page.click('#ex-pl-add');
+    await kind(0, 'leak');
+    await rowSet(0, 'key', '586');
+    await rowSet(0, 'week', '6');
+    await p10Set(page, '#ex-pl-weeks', '3');
+    const said = await waitFor(page, (t) => document.getElementById('ex-status').textContent.endsWith(t), await T('plan.outside', { week: 6, weeks: 3 }), 3000);
+    await page.evaluate(() => { window.__clip = null; });
+    await page.click('#ex-pl-copy');
+    await sleep(400);
+    const ow = await page.evaluate(() => { const s = document.querySelector('.ex-pl-inj [data-f="week"]'), id = s.getAttribute('aria-describedby'); return { week: s.value, flag: id ? document.getElementById(id).textContent : '', clip: window.__clip }; });
+    if (ow.week !== '6' || !ow.flag.endsWith(await T('plan.outside', { week: 6, weeks: 3 })) || ow.clip || !said) bad.push(`an inject past Weeks to play ${JSON.stringify({ week: ow.week, flag: !!ow.flag, clip: !!ow.clip, said })}`);
+    // EP-6: the warnings' block (denial off), in step 4 and step 7
+    await p10Set(page, '#ex-pl-weeks', '8');
+    await page.evaluate(() => window.ZedDebug.exercise.hooks({ denial: false }));
+    await page.click('#ex-pl-rehearse');
+    await waitFor(page, () => !!document.querySelector('#ex-pl-facts .ex-warn'), null, 20000);
+    const wb = await page.evaluate(() => { const X = window.ZExercise; return ['#ex-pl-facts', '#ex-pl-rev'].map((s) => (document.querySelector(`${s} .ex-warn strong`) || {}).textContent === X.t('warn.heading')); });
+    // (G3's fix round 3) real changes, where `input` comes first: Weeks typed, an audience, a lever: what the rehearsal drew (its
+    // facts, warnings, rows' lines and week days) goes at the change, here and in step 7
+    const stale = () => page.evaluate(() => ({ f: /runs from day/.test(document.getElementById('ex-pl-facts').textContent), w: document.querySelectorAll('#ex-pl .ex-warn').length, n: document.querySelectorAll('.ex-pl-inj > .ex-note').length,
+      o: [...document.querySelectorAll('.ex-pl-inj [data-f="week"] option')].some((o) => o.textContent !== o.value) }));
+    const gone = (s) => !s.f && !s.w && !s.n && !s.o;
+    const again = async () => { await page.click('#ex-pl-rehearse'); await waitFor(page, () => !!document.querySelector('#ex-pl-facts .ex-warn'), null, 20000); };
+    await page.click('#ex-pl-add');
+    await kind(0, 'posture');
+    await again();
+    const sA = await stale();
+    await page.click('#ex-pl-weeks', { clickCount: 3 });
+    await page.keyboard.type('7');
+    await page.keyboard.press('Tab');
+    const sB = await stale();
+    await again();
+    await page.select('.ex-pl-inj [data-f="aud"]', 'health');
+    const sC = await stale();
+    await again();
+    const lv = await page.evaluate(() => [...document.querySelector('.ex-pl-inj [data-f="lever"]').options].map((o) => o.value));
+    await page.select('.ex-pl-inj [data-f="lever"]', lv[1]);
+    const sD = await stale();
+    if (!sA.f || sA.w !== 2 || !sA.n || !sA.o || !gone(sB) || !gone(sC) || !gone(sD)) bad.push(`a rehearsal dropped by a real change ${JSON.stringify([sA, sB, sC, sD])}`);
+    // (G3's fix round 3) EP-3: a lever chosen in a row takes the plan's scenario's level, not the run on screen's
+    await page.select('.ex-pl-inj [data-f="lever"]', lv[0]);
+    const cl = await page.evaluate((k) => { const Z = window.ZSim, m = Z.PARAM_META.find((x) => x.key === k), v = m.steps.find((x) => x !== window.ZedDebug.sim.params[k]); return { v, code: Z.encode({ patientZero: '356', seed: 3, params: Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS.lurker.params, { [k]: v }) }) }; }, lv[0]);
+    await page.click('input[name="ex-pl-src"][value="code"]');
+    await p10Set(page, '#ex-pl-code', cl.code);
+    await page.select('.ex-pl-inj [data-f="lever"]', lv[1]);
+    await page.select('.ex-pl-inj [data-f="lever"]', lv[0]);
+    const cs = await page.evaluate(() => document.querySelector('.ex-pl-inj [data-f="step"]').value);
+    if (cs !== String(cl.v)) bad.push('a lever chosen in a row took the run on screen\'s level');
+    await page.click('input[name="ex-pl-src"][value="setup"]');
+    // (G3's fix round 3) EP-12: Weeks blank: only its own problem, no week flagged against a stand-in
+    await p10Set(page, '#ex-pl-weeks', '12');
+    await rowSet(1, 'week', '10');
+    await p10Set(page, '#ex-pl-weeks', '');
+    await page.click('#ex-pl-rehearse');
+    await waitFor(page, () => document.querySelectorAll('#ex-pl-errs button').length > 0, null, 5000);
+    const wn = await page.evaluate(() => [...document.querySelectorAll('#ex-pl-errs button')].map((b) => b.textContent));
+    if (wn.join('|') !== await T('refuse.weeks')) bad.push(`Weeks blank: ${wn.length} problems`);
+    await p10Set(page, '#ex-pl-weeks', '12');
+    // (G3's fix round 3) a change during a search ends it, its seeds gone with the rehearsal
+    const fnd = await page.evaluate((t) => { document.getElementById('ex-pl-find').click(); const w = document.getElementById('ex-pl-weeks'), on = !document.getElementById('ex-pl-find').textContent.startsWith(t); w.value = '11'; w.dispatchEvent(new Event('input', { bubbles: true })); return [on, document.getElementById('ex-pl-find').textContent === t]; }, await T('planner.find'));
+    await sleep(300);
+    if (!fnd[0] || !fnd[1]) bad.push(`a change during a search ${JSON.stringify(fnd)}`);
+    // (G3's fix round 3) a rehearsal refused: its words go with it at the change too
+    await page.click('input[name="ex-pl-rule"][value="chosen"]');
+    await p10Set(page, '#ex-pl-day', await page.evaluate(() => String(window.ZSim.DEFAULT_PARAMS.maxDays - 1)));
+    await page.click('#ex-pl-rehearse');
+    const ref = await waitFor(page, () => !document.getElementById('ex-pl-msg').hidden, null, 20000);
+    await page.click('#ex-pl-weeks', { clickCount: 3 });
+    await page.keyboard.type('5');
+    await page.keyboard.press('Tab');
+    if (!ref || !await page.evaluate(() => document.getElementById('ex-pl-msg').hidden)) bad.push(`a refusal after a change, refused ${ref}`);
+    await page.click('input[name="ex-pl-rule"][value="auto"]');
+    await p10Set(page, '#ex-pl-weeks', '8');
+    await page.evaluate(() => window.ZedDebug.exercise.hooks(null));
+    if (!wb[0] || !wb[1]) bad.push(`the warnings' block ${JSON.stringify(wb)}`);
+    // (G3's fix round 2) once problems show: a kind's new fields, filled, carry no false problem, and a week that reorders the
+    // list takes its mark and number with the faulty row
+    const marks = () => page.evaluate(() => ({ rows: [...document.querySelectorAll('.ex-pl-inj')].map((r) => r.querySelectorAll('[aria-invalid="true"]').length), n: document.querySelectorAll('#ex-pl .ex-err').length, beside: document.getElementById('ex-pl-rmsg').hidden ? '' : document.getElementById('ex-pl-rmsg').textContent, msg: (document.querySelector('.ex-pl-inj .ex-err') || {}).textContent || '', list: [...document.querySelectorAll('#ex-pl-errs button')].map((b) => b.textContent).join('|'), add: document.getElementById('ex-pl-add').hasAttribute('aria-invalid') }));
+    await clear();
+    await page.click('#ex-pl-add');
+    await page.click('#ex-pl-rehearse');
+    await sleep(150);
+    await waitFor(page, () => document.querySelectorAll('#ex-pl-errs button').length === 1, null, 5000);
+    const m0 = await marks();
+    await kind(0, 'posture');
+    const m1 = await marks();
+    await kind(0, 'import');
+    const m2 = await marks();
+    await kind(0, 'news');
+    await page.click('#ex-pl-add');
+    await rowSet(1, 'text', 'A valid row');
+    await rowSet(1, 'week', '2');
+    await rowSet(0, 'week', '3');
+    const m3 = await marks();
+    const w3 = await T('plan.inj', { i: 2, kind: await T('injk.news'), week: 3, what: await T('plan.what.text') });
+    if (m0.n !== 1 || m1.n || m1.beside || m2.n || m2.beside || m3.rows.join() !== '0,1' || m3.msg !== w3 || m3.beside !== w3) bad.push(`after a problem: a kind's new fields and a reordered list ${JSON.stringify([m0.n, m1.n, !!m1.beside, m2.n, !!m2.beside, m3.rows, m3.msg === w3, m3.beside === w3])}`);
+    // (G3's fix round 3) the full redraws too. Add over a faulty later row: each row keeps its own mark and number; Remove of the
+    // faulty row and of the last row: nothing stays; the home chosen with an Imported cases row: its problem clears, and the
+    // room's line and step 7 name the home
+    const free = (m) => !m.n && !m.beside && !m.list && !m.add;
+    const rm = (k) => page.evaluate((i) => document.querySelectorAll('.ex-pl-inj [data-ex="inj-remove"]')[i].click(), k);
+    const reh = async (n) => { await page.click('#ex-pl-rehearse'); await sleep(150); await waitFor(page, (c) => document.querySelectorAll('#ex-pl-errs button').length === c, n, 5000); };
+    await clear();
+    await page.click('#ex-pl-add');
+    await rowSet(0, 'week', '3');
+    await reh(1);
+    await page.click('#ex-pl-add');
+    const a1 = await marks();
+    const nw1 = await T('plan.inj', { i: 1, kind: await T('injk.news'), week: 1, what: await T('plan.what.text') }), nw2 = await T('plan.inj', { i: 2, kind: await T('injk.news'), week: 3, what: await T('plan.what.text') });
+    await rowSet(0, 'text', 'A valid row');
+    await rm(1);
+    const a2 = await marks();
+    await rm(0);
+    const a3 = await marks();
+    await page.click('#ex-pl-add');
+    await reh(1);
+    await rm(0);
+    const a4 = await marks();
+    await page.select('#ex-pl-home', '');
+    await page.click('#ex-pl-add');
+    await kind(0, 'import');
+    await reh(2);
+    await page.select('#ex-pl-home', '784');
+    const a5 = await marks(), hm = await page.evaluate(() => { const r = document.querySelector('.ex-pl-inj'), N = 'United Arab Emirates'; return [r.querySelector('[data-f="key"]').value, r.querySelector('.ex-sees').textContent.includes(N), [...document.querySelectorAll('#ex-pl-rev li')].some((l) => l.textContent.includes(N))]; });
+    // (G3's fix round 3) EP-10: Find with the home the outbreak's origin says so, at the home, through its redraw
+    await page.select('#ex-pl-home', await page.evaluate(() => document.getElementById('pz-select').value));
+    await page.click('#ex-pl-find');
+    const a6 = await marks(), ho = await page.evaluate(() => document.getElementById('ex-pl-home').getAttribute('aria-invalid'));
+    if (a6.beside !== await T('planner.homeOrigin') || ho !== 'true') bad.push(`Find with the home the origin ${JSON.stringify([!!a6.beside, ho])}`);
+    await page.select('#ex-pl-home', '784');
+    if (a1.rows.join() !== '1,1' || a1.list !== `${nw1}|${nw2}` || !free(a2) || !free(a3) || !free(a4) || !free(a5) || hm.join() !== '784,true,true') bad.push(`the full redraws ${JSON.stringify([a1.rows, a1.list === `${nw1}|${nw2}`, free(a2), free(a3), free(a4), free(a5), hm])}`);
+    await clear();
+    await page.click('#ex-pl-add');
+    await kind(0, 'leak');
+    await rowSet(0, 'key', '586');
+    await rowSet(0, 'week', '6');
+    check('[p14-planner] U14-16: the planner\'s explainer, a blank home and the code box only for a code; Esc in a text field does nothing, and Esc or the close button on a changed plan asks first ("Discard this plan?") before it discards it; a copied plan closes at once and returns, also after New outbreak visited from step 1; World posture\'s setting filled at once under "New setting", no truth flag there, the Text box\'s hint and the room\'s line; each field problem under its field, beside Rehearse and in step 7 as a link to the field and its focus ring, a blank country refused, a stale one cleared with its description; the armed close button named by its words; an inject keeps its week, flagged and said, and Copy stays blocked; the warnings\' block in step 4 and step 7',
+      bad.length === 0, bad.slice(0, 4).join('; '));
+    // EP-5, EP-8, EP-9: week labels after a rehearsal, step 7, "Copied" back to "Copy plan", Save plan, Open with a file; EP-15
+    await page.click('#ex-pl-rehearse');
+    await sleep(300);
+    await waitFor(page, () => /The exercise runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+    const wk = await page.evaluate(() => {
+      const X = window.ZExercise, start = +document.getElementById('ex-pl-facts').textContent.match(/runs from day (\d+)/)[1], o = document.querySelector('.ex-pl-inj [data-f="week"] option');
+      const li = [...document.querySelectorAll('#ex-pl-rev li')].map((x) => x.textContent);
+      return { opt: o.textContent === X.t('planner.weekDays', { week: 1, from: start, to: start + 6 }), sum: document.getElementById('ex-pl-sum').textContent.endsWith(String(start)),
+        rev: li.includes(document.getElementById('ex-pl-scen').textContent) && li.includes(X.t('planner.injCount', { n: 1 })) };
+    });
+    await page.evaluate(() => { window.__clip = null; });
+    await page.click('#ex-pl-copy');
+    await waitFor(page, () => !!window.__clip, null, 30000);
+    await sleep(150);
+    const lab = [await page.evaluate(() => document.getElementById('ex-pl-copy').textContent === window.ZExercise.t('status.copied'))];
+    await sleep(2300);
+    lab.push(await page.evaluate(() => document.getElementById('ex-pl-copy').textContent === window.ZExercise.t('planner.copyPlan')));
+    const now = await page.evaluate(() => window.__clip), ph = await page.evaluate((t) => window.ZExercise.planHash(window.ZExercise.decode(t).record), now);
+    const cdp = await page.target().createCDPSession();
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir, browserContextId: ctx.id });
+    await page.click('#ex-pl-save');
+    const file = `zed-atlas-plan-${ph}.txt`;
+    let got = [];
+    for (let k = 0; k < 50 && !got.includes(file); k++) { got = await readdir(dir); await sleep(200); }
+    const svSaid = await page.evaluate((t) => document.getElementById('ex-status').textContent === t, await T('out.saveHint'));
+    const saved = await readFile(path.join(dir, file), 'utf8').catch(() => '');
+    const same = await page.evaluate((t, h) => { const d = window.ZExercise.decode(t); return !!d.record && d.record.session.phase === 'plan' && window.ZExercise.planHash(d.record) === h; }, saved, ph);
+    await cdp.detach();
+    // (G3's fix round 2) Find stopped by closing the sheet reads "Find a scenario" again; a draft keeps its rehearsal and found
+    // seeds while the outbreak stays, and loses them, the week days and the day in step 7 once the outbreak has changed
+    const fd0 = await page.evaluate((t) => { document.getElementById('ex-pl-find').click(); const on = document.getElementById('ex-pl-find').textContent === t; document.getElementById('ex-sheet-close').click(); return on && !window.ZedDebug.exercise.state.sheet; }, await T('planner.findStop'));
+    await open();
+    const fd1 = await page.evaluate((t) => [document.getElementById('ex-pl-find').textContent === t, document.getElementById('ex-pl-findst').textContent], await T('planner.find'));
+    await page.click('#ex-pl-find');
+    await waitFor(page, (t) => document.getElementById('ex-pl-find').textContent === t, await T('planner.find'), 30000);
+    const dr = () => page.evaluate(() => ({ facts: /runs from day/.test(document.getElementById('ex-pl-facts').textContent), found: document.querySelectorAll('#ex-pl-found li').length, wk: (document.querySelector('.ex-pl-inj [data-f="week"] option') || {}).textContent, day: /\d$/.test(document.getElementById('ex-pl-sum').textContent) }));
+    const visit = async (pz) => {
+      await page.click('#ex-pl-setup');
+      await sleep(300);
+      if (pz) await page.select('#pz-select', pz);
+      await page.keyboard.press('Escape');
+      await sleep(300);
+      return dr();
+    };
+    await page.click('#ex-pl-rehearse');
+    await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+    const dk = await visit(null), dg = await visit('356');
+    if (!fd0 || !fd1[0] || fd1[1] || !dk.facts || !dk.found || dk.wk === '1' || !dk.day || dg.facts || dg.found || dg.wk !== '1' || dg.day) bad2.push(`a draft and its scenario ${JSON.stringify([fd0, fd1, dk, dg])}`);
+    await page.keyboard.press('Escape');
+    const refuse = async (text) => { await open('#ex-open'); await page.evaluate((x) => { document.getElementById('ex-paste').value = x; }, text); await page.click('#ex-paste-open'); const m = await page.evaluate(() => document.getElementById('ex-paste-msg').textContent); await page.keyboard.press('Escape'); return m; };
+    const code = await page.evaluate(() => document.getElementById('code-input').value);
+    const rf = [await refuse(code), await refuse(now.replace(/CHECK ([0-9a-f])/, (m, c) => 'CHECK ' + (c === '0' ? '1' : '0')))];
+    const wantRf = [await T('refuse.code'), await T('refuse.checkPlan')];
+    await open('#ex-open');
+    const fh = await page.$('#ex-file');
+    await fh.uploadFile(path.join(dir, file));
+    await waitFor(page, () => !!document.querySelector('#ex-sheet-body .ex-masked'), null, 10000);
+    const of = await page.evaluate(() => { const m = document.querySelector('#ex-sheet-body .ex-masked'); return { masked: !!m && m.textContent === window.ZExercise.t('record.pastedPlan', { title: 'Draft two', n: 1 }), stamp: !!m && !!m.previousElementSibling && m.previousElementSibling.matches('p.ex-stamp') }; });
+    // (G3's fix round 2) Start during a visit from step 1: the planner back, the focus in it, not on Play behind it
+    await page.keyboard.press('Escape');
+    await open();
+    await page.click('#ex-pl-setup');
+    await sleep(300);
+    await page.click('#btn-start');
+    await sleep(300);
+    const bk = await st();
+    if (bk.sheet !== 'plan' || bk.at !== 'ex-sheet-title') bad2.push(`Start during a visit from step 1 ${JSON.stringify([bk.sheet, bk.at])}`);
+    // (G3's fix round 4, RI-G3R3-1) a press that ends an edit lands: `change` comes between its mouse-down and its mouse-up, and
+    // the rehearsal's block going, a mark going or a redrawn row would take the target from under it. Real mouse presses, no
+    // injects, at 1440×900 with Weeks at y 200, then Rehearse, Copy and Start at 1920×1080
+    await p14Guard(page);
+    const bx = (s) => page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.top >= 0 && r.bottom <= innerHeight }; }, s);
+    const run = () => page.evaluate(() => (/runs from day [^.]*/.exec(document.getElementById('ex-pl-facts').textContent) || [''])[0]);
+    const newRun = (w) => waitFor(page, (x) => { const m = /runs from day [^.]*/.exec(document.getElementById('ex-pl-facts').textContent); return !!m && m[0] !== x; }, w, 8000);
+    const fresh = async () => { await page.evaluate(() => document.getElementById('ex-pl-rehearse').click()); await sleep(150); await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000); };
+    const wAt = (y) => page.evaluate((v) => { document.getElementById('ex-sheet').scrollTop += document.getElementById('ex-pl-weeks').getBoundingClientRect().top - v; }, y);
+    const typeW = async (v) => { const w = await bx('#ex-pl-weeks'); await page.mouse.click(w.x, w.y, { clickCount: 3 }); if (v) await page.keyboard.type(v); else await page.keyboard.press('Backspace'); };
+    const press = async (s, off = 0) => {
+      const b = await bx(s);
+      await page.evaluate((q) => { window.__hit = 0; document.querySelector(q).addEventListener('click', () => { window.__hit = 1; }, { capture: true, once: true }); }, s);
+      await page.mouse.move(b.x, b.y);
+      await page.mouse.down();
+      await sleep(60);
+      if (off) await page.mouse.move(b.x + off, b.y);
+      await page.mouse.up();
+      await sleep(60);
+      return page.evaluate(() => window.__hit === 1);
+    };
+    await clear();
+    await p10Set(page, '#ex-pl-weeks', '3');
+    await fresh();
+    await wAt(200);
+    const pw = await run(), py0 = await bx('#ex-pl-rehearse');
+    await typeW('4');
+    const ph1 = await press('#ex-pl-rehearse'), pr1 = await newRun(pw), py1 = await bx('#ex-pl-rehearse');
+    if (!py0.in || !ph1 || !pr1 || Math.abs(py1.y - py0.y) > 1) bad2.push(`the block going under a press ${JSON.stringify([py0.in, ph1, pr1, Math.round(py1.y - py0.y)])}`);
+    await typeW('');
+    await page.keyboard.press('Tab');
+    const pm = await page.evaluate(() => document.querySelectorAll('#ex-pl .ex-err').length);
+    await wAt(200);
+    await typeW('5');
+    const ph2 = await press('#ex-pl-rehearse'), pr2 = await newRun('');
+    if (pm !== 1 || !ph2 || !pr2) bad2.push(`a mark going under a press ${JSON.stringify([pm, ph2, pr2])}`);
+    await page.click('#ex-pl-add');
+    await rowSet(0, 'text', 'A row');
+    await wAt(200);
+    await typeW('6');
+    const prm = await bx('.ex-pl-inj [data-ex="inj-remove"]'), ph3 = await press('.ex-pl-inj [data-ex="inj-remove"]');
+    await sleep(100);
+    const pr3 = await page.evaluate(() => document.querySelectorAll('.ex-pl-inj').length);
+    if (!prm.in || !ph3 || pr3) bad2.push(`a row's list redrawn under a press ${JSON.stringify([prm.in, ph3, pr3])}`);
+    // the drawing waits only as long as the press: released off the target, or a press that never gets its mouse-up
+    await fresh();
+    await wAt(200);
+    await typeW('7');
+    const ph4 = await press('#ex-pl-rehearse', 400);
+    await sleep(100);
+    const pr4 = await stale();
+    if (ph4 || !gone(pr4)) bad2.push(`a press released off its target ${JSON.stringify([ph4, pr4])}`);
+    for (const n of ['dragend', 'contextmenu', 'keydown']) {
+      await fresh();
+      await wAt(200);
+      await typeW(n === 'dragend' ? '4' : n === 'keydown' ? '6' : '5');
+      const b = await bx('#ex-pl-rehearse');
+      await page.mouse.move(b.x, b.y);
+      await page.mouse.down();
+      await sleep(60);
+      if (n === 'keydown') await page.keyboard.press('Shift'); else await page.evaluate((e) => document.dispatchEvent(new Event(e)), n);
+      await sleep(60);
+      const s = await stale();
+      await page.mouse.up();
+      await sleep(300);
+      if (!gone(s)) bad2.push(`a press ended by ${n} ${JSON.stringify(s)}`);
+    }
+    // ... and a list's own press draws at once: it opens a menu, and its mouse-up may never come (a press made in the page: a
+    // real press on a list shows no difference in headless Chrome)
+    await page.click('#ex-pl-add');
+    await rowSet(0, 'text', 'A row');
+    await fresh();
+    await wAt(200);
+    await typeW('7');
+    await page.evaluate(() => { document.querySelector('.ex-pl-inj [data-f="week"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); document.getElementById('ex-pl-weeks').blur(); });
+    const pr8 = await stale();
+    await page.evaluate(() => document.dispatchEvent(new MouseEvent('mouseup')));
+    await sleep(100);
+    if (!gone(pr8)) bad2.push(`a press on a list ${JSON.stringify(pr8)}`);
+    await clear();
+    // ... and a press with a redraw of its own keeps what that says: Find with the home the origin
+    await page.select('#ex-pl-home', await page.evaluate(() => document.getElementById('pz-select').value));
+    await wAt(200);
+    await typeW('5');
+    const ph9 = await press('#ex-pl-find');
+    await sleep(100);
+    const pr9 = await page.evaluate(() => document.getElementById('ex-pl-rmsg').textContent);
+    if (!ph9 || pr9 !== await T('planner.homeOrigin')) bad2.push(`Find after an edit ${JSON.stringify([ph9, !!pr9])}`);
+    await page.select('#ex-pl-home', '784');
+    // (G3's fix round 5, RI-G3R4-1) a press on × that ends an edit bringing a new problem keeps its armed words: the draw that
+    // waited for the press must not take them from #ex-status. Weeks blank after a Rehearse, and Weeks cut to 1 under a week-3 inject
+    const armedW = await T('planner.discard');
+    for (const [v, row] of [['', 0], ['1', 1]]) {
+      if (row) { await page.click('#ex-pl-add'); await rowSet(0, 'text', 'A row'); await rowSet(0, 'week', '3'); }
+      await fresh();
+      await wAt(200);
+      await typeW(v);
+      const pa = await press('#ex-sheet-close');
+      await sleep(250);
+      const pb = await page.evaluate(() => ({ say: document.getElementById('ex-status').textContent, lab: document.getElementById('ex-sheet-close').textContent, err: document.querySelectorAll('#ex-pl .ex-err').length, sheet: window.ZedDebug.exercise.state.sheet }));
+      if (!pa || pb.say !== armedW || pb.lab !== armedW || !pb.err || pb.sheet !== 'plan') bad2.push(`a press on × under a new problem (Weeks ${JSON.stringify(v)}) ${JSON.stringify([pa, pb.say === armedW, pb.lab === armedW, pb.err, pb.sheet])}`);
+      await typeW('5');
+    }
+    await clear();
+    await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
+    await sleep(200);
+    await fresh();
+    await wAt(350);
+    const pw5 = await run();
+    await typeW('6');
+    const ph5 = await press('#ex-pl-rehearse'), pr5 = await newRun(pw5);
+    if (!ph5 || !pr5) bad2.push(`Rehearse at 1920×1080 ${JSON.stringify([ph5, pr5])}`);
+    const foot = () => page.evaluate(() => { const s = document.getElementById('ex-sheet'); s.scrollTop = s.scrollHeight - s.clientHeight - 56; });
+    await page.evaluate(() => { window.__clip = null; });
+    await fresh();
+    await foot();
+    const pv6 = [await bx('#ex-pl-weeks'), await bx('#ex-pl-copy')].every((x) => x.in);
+    await typeW('5');
+    const ph6 = await press('#ex-pl-copy'), pr6 = await waitFor(page, () => !!window.__clip, null, 8000);
+    if (!pv6 || !ph6 || !pr6) bad2.push(`Copy at 1920×1080 ${JSON.stringify([pv6, ph6, pr6])}`);
+    await fresh();
+    await foot();
+    const pv7 = [await bx('#ex-pl-weeks'), await bx('#ex-pl-start')].every((x) => x.in);
+    await typeW('4');
+    const ph7 = await press('#ex-pl-start'), pr7 = await waitFor(page, () => window.ZedDebug.exercise.state.lock, null, 8000);
+    if (!pv7 || !ph7 || !pr7) bad2.push(`Start at 1920×1080 ${JSON.stringify([pv7, ph7, pr7])}`);
+    if (!svSaid) bad2.push('Save plan said nothing');
+    if (!wk.opt || !wk.sum || !wk.rev || !lab[0] || !lab[1] || !got.includes(file) || !same || rf[0] !== wantRf[0] || rf[1] !== wantRf[1] || !of.masked || !of.stamp)
+      bad2.push(`after a rehearsal ${JSON.stringify(wk)}; "Copied." then "Copy plan" ${lab}; Save plan ${got.includes(file)}, the same plan ${same}; refusals ${rf.map((m, k) => m === wantRf[k])}; Open a file ${JSON.stringify(of)}`);
+    check('[p14-planner] U14-16: a press that ends an edit lands, and one on × keeps its armed words; after a rehearsal each Week option shows its days, step 7 lists the scenario and the injects\' count apart from the start day; "Copied." returns to "Copy plan"; Save plan writes the copied text to zed-atlas-plan-<planHash>.txt; a pasted scenario code and a plan changed after it was copied are refused in their own words; Open takes a saved file, its facilitator stamp a banner above the result',
+      bad2.length === 0 && page._log.errors.length === 0, bad2.slice(0, 4).join('; ') || errNote(page));
+  } finally {
+    await page.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+// ---------------------------------------------------------------- package 14, stage 3's second part: U14-15, U14-17 to U14-19
+// Package 14 (plan 2.3, plan 2.4.3 to plan 2.4.5, plan 4.1): the reload cover (U14-15), a turn's steps and the facilitator
+// panel (U14-17), the desk's content (U14-18) and the projector view (U14-19), with plan 4.1's axe and 2.4.11 runs for these
+// states. Zombie strains only, apart from the axe run's COVID-19-like exercise (PRESET_ORDER index 0, read after its start).
+// Texts are compared with ZExercise.t, never printed; every layout read follows k4Guard (plan 1.5 rule 14).
+const P14_HOME = { preset: 'lurker', pz: '356', seed: 3, home: '586', day: 98 };   // P10_UAE's run; this home's borders closed by its own rules
+const p14AxName = async (page, sel) => { const h = await page.$(sel), s = await page.accessibility.snapshot({ root: h, interestingOnly: false }); await h.dispose(); return s ? s.name : null; };
+const p14Fresh = async (page, hash = '') => {   // a real load (a hash alone would navigate inside the page), with the store kept
+  await page.goto('about:blank');
+  await page.goto(opt.url + hash, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForFunction(pageUp, { timeout: 30000 });
+};
+// U14-15: a mid-session reload with a scenario code in the URL, and one after the reveal, open on the cover: no run (no demo,
+// the map undrawn), no origin or strain on screen or in #live, the page behind inert; Resume adopts the exercise's run and
+// clears the hash, and U10-7's leak scan passes on the reloaded page; Discard takes two presses, and only then does the URL's
+// code load.
+async function p14Reload(ctx) {
+  const page = await openPage(ctx, 'p14-reload', { view: P14_SIZES[0][1] }), bad = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    const names = await page.evaluate(() => ['patient zero', 'began in', 'India', 'Brazil', window.ZSim.PRESETS.lurker.label, window.ZSim.PRESETS.sprinter.label].join('|'));
+    const code = await scenarioCode(page, '076', 'sprinter', 7), code2 = await scenarioCode(page, '356', 'lurker', 3);
+    const look = () => page.evaluate((rx) => {
+      const c = document.getElementById('ex-resume'), R = new RegExp(rx, 'i'), r = c.getBoundingClientRect(), bg = getComputedStyle(c).backgroundColor;
+      return { cover: !c.hidden, text: c.querySelector('p') ? c.querySelector('p').textContent : '', sim: !!window.ZedDebug.sim, demo: document.body.classList.contains('is-demo'),
+        playing: document.body.classList.contains('is-playing'), map: [...document.querySelectorAll('#map path.country')].filter((p) => !/^country (st-0|uninhabited)$/.test(p.getAttribute('class'))).length,
+        said: [document.getElementById('live').textContent, c.textContent, document.title].some((t) => R.test(t)), inert: !!document.getElementById('tiles').closest('[inert]'),
+        whole: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight && !/rgba\(.*, 0(\.\d+)?\)$/.test(bg) && bg !== 'transparent', hash: decodeURIComponent(location.hash),
+        saved: !!localStorage.getItem('zed.exercise') };
+    }, names);
+    await p10Start(page, P10_UAE, { title: 'Reload drill', weeks: 2 });
+    await p10CommitNone(page);
+    await p10Play(page);
+    const s0 = await p10State(page);
+    // a mid-session reload, the URL carrying a scenario code
+    await p14Fresh(page, '#' + code);
+    await installFogHelpers(page);
+    await p14Guard(page);
+    const a = await look(), want = await p10T(page, 'resume.text', { title: 'Reload drill', week: s0.week });
+    if (!a.cover || a.text !== want || a.sim || a.demo || a.playing || a.map || a.said || !a.inert || !a.whole || a.hash !== '#' + code || !a.saved) bad.push(`the cover mid-session ${JSON.stringify(Object.assign(a, { text: a.text === want }))}`);
+    await page.click('#ex-resume-go');
+    await waitFor(page, () => window.ZedDebug.exercise.state.lock, null, 30000);
+    const r1 = await page.evaluate(() => ({ cover: !document.getElementById('ex-resume').hidden, hash: location.hash, inert: !!document.getElementById('tiles').closest('[inert]'),
+      pz: (window.ZedDebug.sim.events.find((e) => e.type === 'outbreak') || {}).key, day: window.ZedDebug.sim.day, st: window.ZedDebug.exercise.state }));
+    if (r1.cover || r1.hash || r1.inert || r1.pz !== '356' || r1.day !== s0.simDay || r1.st.phase !== 'decide' || r1.st.week !== s0.week) bad.push(`Resume ${JSON.stringify(Object.assign(r1, { st: [r1.st.phase, r1.st.week] }))}`);
+    const lk = await leakScan(page, r1.day), nm = await p10Names(page, await page.evaluate(() => window.ZSim.PRESETS.lurker.label));
+    if (lk.leaks.length || lk.guide || nm.length) bad.push(`U10-7's leak scan after Resume: ${lk.leaks.length} leaks, ${nm.length} names`);
+    // after the reveal: the cover again, no demo; Discard's first press only arms it
+    if (!await p10ToEnd(page)) throw new Error('no reveal');
+    await page.keyboard.press('Escape');
+    await p14Fresh(page, '#' + code);
+    await p14Guard(page);
+    const b = await look();
+    if (!b.cover || b.sim || b.demo || b.map || b.said || !b.inert || b.hash !== '#' + code || !b.saved) bad.push(`the cover after the reveal ${JSON.stringify(b)}`);
+    // (G3's fix round 1) Resume of a revealed record: the debrief bar, no live control or Decide form, Fog of war free
+    await page.click('#ex-resume-go');
+    await waitFor(page, () => window.ZedDebug.exercise.state.lock, null, 30000);
+    await page.keyboard.press('Escape');
+    const rr = await page.evaluate(() => { const $ = (id) => document.getElementById(id); return { db: !$('ex-db').hidden, done: $('ex-fac').classList.contains('ex-done'), live: [...document.querySelectorAll('#ex-fac .ex-live')].some((e) => e.getClientRects().length), form: !!$('ex-form'), fog: $('btn-fog').disabled }; });
+    if (!rr.db || !rr.done || rr.live || rr.form || rr.fog) bad.push(`Resume after the reveal ${JSON.stringify(rr)}`);
+    // (G3's fix round 1) the hash changed under the cover (a bookmark or a pasted link of the same page): no run, nothing said
+    await p14Fresh(page, '#' + code);
+    await p14Guard(page);
+    await page.evaluate((h) => new Promise((res) => { addEventListener('hashchange', () => setTimeout(res, 400), { once: true }); location.hash = h; }), '#' + code2);
+    const h2 = await look();
+    if (!h2.cover || h2.sim || h2.demo || h2.map || h2.said || !h2.inert || h2.hash !== '#' + code2 || !h2.saved) bad.push(`a hash changed under the cover ${JSON.stringify(h2)}`);
+    await page.click('#ex-resume-discard');
+    const d1 = await page.evaluate(() => ({ label: document.getElementById('ex-resume-discard').textContent, cover: !document.getElementById('ex-resume').hidden, sim: !!window.ZedDebug.sim, saved: !!localStorage.getItem('zed.exercise') }));
+    if (d1.label !== await p10T(page, 'resume.discardConfirm') || !d1.cover || d1.sim || !d1.saved) bad.push(`Discard's first press ${JSON.stringify(d1)}`);
+    await page.click('#ex-resume-discard');
+    await waitFor(page, () => !!window.ZedDebug.sim, null, 30000);
+    await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(10); });
+    const d2 = await page.evaluate(() => ({ cover: !document.getElementById('ex-resume').hidden, saved: !!localStorage.getItem('zed.exercise'), code: document.getElementById('code-input').value,
+      pz: (window.ZedDebug.sim.events.find((e) => e.type === 'outbreak') || {}).key, map: [...document.querySelectorAll('#map path.country')].filter((p) => !/^country (st-0|uninhabited)$/.test(p.getAttribute('class'))).length,
+      demo: document.body.classList.contains('is-demo') }));
+    if (d2.cover || d2.saved || d2.code !== code2 || d2.pz !== '356' || !d2.map || d2.demo) bad.push(`Discard's second press ${JSON.stringify(Object.assign(d2, { code: d2.code === code2 }))}`);
+  } finally {
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+    await page.close();
+  }
+  check('[p14-reload] U14-15: a mid-session reload with a scenario code in the URL, and one after the reveal, open on the full-page cover ("Exercise paused (week N)"): no run, no demo, the map undrawn, no origin or strain on screen or in #live, the page behind inert; Resume adopts the exercise\'s run and clears the hash, and U10-7\'s leak scan passes there; Discard\'s first press only arms it, and its second drops the record and only then loads the URL\'s code, also one changed under the cover, where it built nothing; Resume of a revealed record gives the debrief bar',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+}
+// U14-17: a turn's steps (ER-3, D14), the tabs' counts and the staged summary (ER-4), the facilitator's visible feedback (ER-9),
+// End now's armed label (ER-15), a second exercise's clock (ER-16), and on phone and tablet the facilitator panel straight
+// after the desk with the jump to it and the tabs on at most two rows (RS-10).
+async function p14Turn(ctx) {
+  const page = await openPage(ctx, 'p14-turn', { view: P14_SIZES[0][1] }), bad = [];
+  const T = (k, p) => p10T(page, k, p);
+  const strip = () => page.evaluate(() => { const s = document.getElementById('ex-strip'); return { shown: !s.hidden, n: s.children.length, cur: [...s.children].findIndex((li) => li.getAttribute('aria-current') === 'step'), first: s.children.length ? s.children[0].textContent : '' }; });
+  const clock = () => page.evaluate(() => { const m = /(\d+):(\d\d):(\d\d)/.exec(document.getElementById('ex-clock').textContent); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : -1; });
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p10Clip(page, false);
+    await p10Start(page, P10_UAE, { weeks: 3, injects: [P10_NEWS, { week: 2, kind: 'leak', key: '586' }] });
+    const s0 = await strip();
+    if (!s0.shown || s0.n !== 4 || s0.cur !== 0 || s0.first !== await T('strip.inj', { n: 1 })) bad.push(`the strip with an inject due ${JSON.stringify(s0)}`);
+    await page.evaluate(() => { const X = window.ZedDebug.exercise; X.stage({ role: 'health', kind: 'none', reason: 'r' }); X.stage({ role: 'border', kind: 'air', value: 'closed', reason: 'r' }); X.stage({ role: 'border', kind: 'border', value: 'closed', reason: 'r' }); });
+    const tc = await page.evaluate(() => { const n = (r) => document.querySelector(`#ex-tab-${r} .ex-n`).textContent, s = document.getElementById('ex-sum');
+      return { n: ['health', 'border', 'foreign'].map(n), sum: s.hidden ? null : s.textContent, names: ['health', 'border'].map((r) => document.getElementById('ex-tab-' + r).firstChild.textContent) }; });
+    if (tc.n.join('|') !== ' / 1| / 2|' || tc.sum !== await T('desk.sum', { list: `${tc.names[0]} 1, ${tc.names[1]} 2` })) bad.push(`the tabs' counts and the summary ${JSON.stringify(tc)}`);
+    await page.click('#ex-end');
+    const e1 = await page.evaluate(() => document.getElementById('ex-end').textContent);
+    await page.keyboard.press('Escape');
+    const e1b = await page.evaluate(() => [document.getElementById('ex-end').textContent, window.ZedDebug.exercise.state.phase]);
+    if (e1 !== await T('fac.endStaged', { n: 3 }) || e1b[0] !== await T('fac.endNow') || e1b[1] !== 'decide') bad.push(`End now with 3 staged: "${e1 === await T('fac.endStaged', { n: 3 })}", then ${e1b[1]}`);
+    await page.click('#ex-commit');
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
+    const s1 = await strip();
+    await page.select('#ex-weeks', '2');
+    const w2 = await page.evaluate(() => { const e = document.getElementById('ex-weeks-warn'); return e.hidden ? null : e.textContent; });
+    const w2s = await waitFor(page, (t) => document.getElementById('ex-status').textContent === t && document.getElementById('ex-weeks').getAttribute('aria-describedby') === 'ex-weeks-warn', await T('fac.carry', { n: 1 }), 3000);
+    await page.select('#ex-weeks', '1');
+    const w1 = await page.evaluate(() => document.getElementById('ex-weeks-warn').hidden);
+    if (s1.cur !== 0 || w2 !== await T('fac.carry', { n: 1 }) || !w2s || !w1) bad.push(`ready with an inject due: the strip's step ${s1.cur}, the weeks warning ${w2 === await T('fac.carry', { n: 1 })}, said and describing the list ${w2s}, then hidden ${w1}`);
+    // D14: Play's first press, on the desk or the transport, says the inject will carry over and plays nothing
+    const day0 = await page.evaluate(() => window.ZedDebug.sim.day), due = await T('desk.playDue', { n: 1 });
+    await page.click('#ex-play');
+    const p1 = await page.evaluate(() => ({ label: document.getElementById('ex-play').textContent, ph: window.ZedDebug.exercise.state.phase, day: window.ZedDebug.sim.day }));
+    await page.keyboard.press('Escape');
+    await page.click('#btn-play');
+    await sleep(250);
+    const p2 = await page.evaluate(() => ({ label: document.getElementById('ex-play').textContent, tr: document.getElementById('transport-status').textContent, ph: window.ZedDebug.exercise.state.phase, day: window.ZedDebug.sim.day }));
+    await page.keyboard.press('Escape');
+    if (p1.label !== due || p1.ph !== 'ready' || p1.day !== day0 || p2.label !== due || p2.tr !== due || p2.ph !== 'ready' || p2.day !== day0) bad.push(`Play with an inject due: ${JSON.stringify([p1.label === due, p1.ph, p1.day - day0, p2.label === due, p2.tr === due, p2.ph, p2.day - day0])}`);
+    // the issue's visible line; then the strip's Play, and one press plays
+    await page.click('#ex-issue-next');
+    const is = await page.evaluate(() => { const e = document.getElementById('ex-issued'); return e.hidden ? null : e.textContent; });
+    const s2 = await strip();
+    if (!is || !is.startsWith(await T('fac.issuedTo', { role: await T('audience.all'), text: '' })) || !is.includes(P10_NEWS.text) || s2.cur !== 3) bad.push(`the issue's line ${!!is}, the strip's step ${s2.cur}`);
+    await page.click('#ex-play');
+    const one = await waitFor(page, () => window.ZedDebug.exercise.state.phase !== 'ready', null, 3000);
+    if (!one || !await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide', null, 30000)) bad.push('Play with nothing due did not play at one press');
+    // "Copied." on Copy the record; a note listed with its week
+    await page.click('#ex-copy');
+    const cp = await waitFor(page, (t) => document.getElementById('ex-copy').textContent === t, await T('status.copied'), 3000);
+    await page.type('#ex-note-text', 'Check the airports');
+    await page.click('#ex-note-save');
+    const ns = await waitFor(page, () => { const l = document.querySelector('#ex-notes li:last-child'); return !!l && document.getElementById('ex-status').textContent === l.textContent; }, null, 3000);
+    const nt = await page.evaluate(() => [[...document.querySelectorAll('#ex-notes li')].map((li) => li.textContent), window.ZedDebug.exercise.recordObj.session.notes.map((n) => n.day)]);
+    if (!cp || !ns || nt[0].length !== 1 || nt[0][0] !== `${await T('log.week', { week: 2, day: nt[1][0] })}: Check the airports`) bad.push(`"Copied." ${cp}; the notes ${nt[0].length}, said ${ns}`);
+    // nothing staged: package 10's armed label; after Leave a second exercise's clock starts at 0:00
+    await page.click('#ex-end');
+    const e2 = await page.evaluate(() => document.getElementById('ex-end').textContent);
+    await page.click('#ex-end');
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'reveal', null, 30000)) throw new Error('End now did not end');
+    await page.keyboard.press('Escape');
+    await sleep(2300);
+    const c1 = await clock();
+    await page.click('#ex-leave');
+    await page.click('#ex-leave');
+    await waitFor(page, () => !window.ZedDebug.exercise.state.lock, null, 30000);
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p10Start(page, P10_UAE, null, false);
+    const c2 = [await page.evaluate(() => window.ZedDebug.exercise.recordObj.meta.clock), await clock()];
+    if (e2 !== await T('fac.endConfirm') || c1 < 3 || c2[0] > 1 || c2[1] < 0 || c2[1] > 1) bad.push(`End now with nothing staged ${e2 === await T('fac.endConfirm')}; the clocks ${c1} s, then ${c2.join(' and ')} s`);
+    // (G3's fix round 1) a plan started over a running exercise: its clock at 0:00 too; with an inject due, Play's second press
+    // plays and clears the armed words from #ex-status
+    await sleep(2300);
+    await p10Start(page, P10_UAE, { injects: [P10_NEWS] });
+    const c3 = [await page.evaluate(() => window.ZedDebug.exercise.recordObj.meta.clock), await clock()];
+    await p10CommitNone(page);
+    await page.click('#ex-play');
+    await page.click('#ex-play');
+    await sleep(150);
+    const p3 = await page.evaluate((t) => [document.getElementById('ex-status').textContent === t, window.ZedDebug.exercise.state.phase], due);
+    if (c3[0] > 1 || c3[1] < 0 || c3[1] > 1 || p3[0] || p3[1] === 'ready') bad.push(`a plan started over a running exercise: the clocks ${c3.join(' and ')} s; Play's second press ${JSON.stringify(p3)}`);
+    await p14Guard(page);
+    if (await page.evaluate(() => document.getElementById('ex-jump').getClientRects().length)) bad.push('the jump link shows at 1,440 px');
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  // (G3's fix round 2) the turn bar in view with the page at its top, in the decide and ready phases at both desktop sizes: the
+  // strip, Commit or Reopen and Play, with the strip's step 1 beside them while an inject is due; its press says so there and
+  // keeps the focus in the bar
+  for (const [tag, vp] of [...P14_SIZES.slice(0, 2), ['1920×1080', { width: 1920, height: 1080, deviceScaleFactor: 1 }]]) {
+    const q = await openPage(ctx, `p14-bar-${vp.width}`, { view: vp });
+    try {
+      await p14Discard(q);
+      await q.evaluate(() => window.ZedDebug.pause());
+      await p10Start(q, P10_UAE, { weeks: 3, injects: [P10_NEWS, { week: 2, kind: 'leak', key: '586' }] });
+      const seen = async (when, ids) => {
+        await p14Guard(q);
+        await q.evaluate(() => window.scrollTo(0, 0));
+        const r = await q.evaluate((list) => list.filter((id) => {
+          const e = document.getElementById(id), b = e.getClientRects().length ? e.getBoundingClientRect() : null, h = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          return !b || b.top < 0 || b.bottom > innerHeight - 4 || !h || !e.contains(h);
+        }), ids);
+        if (r.length) bad.push(`${tag}, ${when}: out of view ${r.join(', ')}`);
+      };
+      const issue = async (when, next) => {
+        await q.focus('#ex-bar-issue');
+        await q.keyboard.press('Enter');
+        const r = await q.evaluate(() => ({ at: document.activeElement.id, gone: document.getElementById('ex-bar-issue').hidden, said: document.getElementById('ex-desk-note').textContent, line: document.getElementById('ex-issued').hidden ? '' : document.getElementById('ex-issued').textContent, first: document.getElementById('ex-strip').children[0].textContent, armed: document.querySelectorAll('.ex-armed').length, play: document.getElementById('ex-play').textContent }));
+        if (r.at !== next || !r.gone || !r.line || r.said !== r.line || r.armed || r.play !== await p10T(q, 'desk.play', { n: 1 }) || r.first !== await p10T(q, 'strip.inj', { n: 0 })) bad.push(`${tag}, ${when}: the bar's Issue ${JSON.stringify(r)}`);
+      };
+      const commit = async () => {
+        await q.evaluate(() => window.ZedDebug.exercise.stage({ role: 'health', kind: 'none', reason: 'r' }));
+        await q.focus('#ex-commit');
+        await q.keyboard.press('Enter');
+        if (!await waitFor(q, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
+      };
+      await seen('week 1, an inject due', ['ex-strip', 'ex-bar-issue', 'ex-commit', 'ex-play']);
+      await issue('week 1', 'ex-commit');
+      await commit();
+      await seen('week 1, ready', ['ex-strip', 'ex-reopen', 'ex-play']);
+      await q.keyboard.press('Enter');
+      if (!await waitFor(q, () => window.ZedDebug.exercise.state.phase === 'decide', null, 30000)) throw new Error('week 2 did not begin');
+      await sleep(200);
+      await seen('week 2, an inject due', ['ex-strip', 'ex-bar-issue', 'ex-commit', 'ex-play']);
+      await commit();
+      await seen('week 2, ready with an inject due', ['ex-strip', 'ex-bar-issue', 'ex-reopen', 'ex-play']);
+      // Reopen rebuilds the desk where it stood; the skip link's target, the title, from the box scrolled to its foot
+      await q.evaluate(() => { document.getElementById('ex-desk-main').scrollTop = 300; document.getElementById('ex-reopen').click(); });
+      if (!await waitFor(q, () => window.ZedDebug.exercise.state.phase === 'decide')) throw new Error('Reopen did not take');
+      await p14Guard(q);
+      const ky = await q.evaluate(() => document.getElementById('ex-desk-main').scrollTop);
+      await q.focus('#ex-commit');
+      await q.keyboard.press('Enter');
+      if (!await waitFor(q, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
+      if (ky !== 300) bad.push(`${tag}: Reopen left the desk at ${ky}`);
+      // (G3's fix round 3) Play armed from the transport, which has no blur: the issue disarms it
+      await q.focus('#btn-play');
+      await q.keyboard.press('Enter');
+      if (!await q.evaluate(() => document.getElementById('ex-play').classList.contains('ex-armed'))) bad.push(`${tag}: the transport's Play did not arm the desk's`);
+      await issue('week 2', 'ex-play');
+      await p14Guard(q);
+      await q.evaluate(() => { document.getElementById('ex-desk-main').scrollTop = 1e6; document.getElementById('ex-skip').click(); });
+      await sleep(300);
+      await p14Guard(q);
+      const sk = await q.evaluate(() => [document.activeElement.id, document.getElementById('ex-desk-main').scrollTop]);
+      if (sk[0] !== 'ex-desk-title' || sk[1]) bad.push(`${tag}: the skip link ${JSON.stringify(sk)}`);
+      if (!noErrors(q)) bad.push(`${tag}: errors` + errNote(q));
+    } finally { await q.close(); }
+  }
+  for (const [tag, vp] of [['390', VIEW.phone], ['768', P14_SIZES[2][1]]]) {
+    const q = await openPage(ctx, `p14-turn-${tag}`, { view: vp });
+    try {
+      await p14Discard(q);
+      await q.evaluate(() => window.ZedDebug.pause());
+      await p10Start(q, P10_UAE, { injects: [P10_NEWS] });
+      await p14Guard(q);
+      const r = await q.evaluate(() => {
+        const box = (id) => document.getElementById(id).getBoundingClientRect(), j = box('ex-jump'), d = box('ex-desk'), f = box('ex-fac');
+        const others = ['endcard', 'response', 'country', 'dispatches', 'board', 'odds'].map((id) => document.getElementById(id)).filter((e) => e && e.getClientRects().length).map((e) => e.getBoundingClientRect());
+        const tabs = new Set([...document.querySelectorAll('#ex-desk [role=tab]')].map((t) => Math.round(t.getBoundingClientRect().top)));
+        return { jump: j.width > 0 && j.height >= 24, next: f.top >= d.bottom - 1 && others.every((o) => o.top >= f.bottom - 1 || o.bottom <= d.top + 1), rows: tabs.size };
+      });
+      await q.click('#ex-jump');
+      await sleep(400);
+      const fj = await q.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { id: a.id, seen: r.top >= 0 && r.bottom <= innerHeight }; });
+      if (!r.jump || !r.next || r.rows > 2 || fj.id !== 'ex-fac-title' || !fj.seen) bad.push(`${tag} px: ${JSON.stringify(Object.assign(r, fj))}`);
+      // (G3's fix round 1) Tab on from the desk's last control reaches the panel before any control of the rail or the extras
+      const nd = await q.evaluate(() => { const f = [...document.querySelectorAll('#ex-desk :is(button, select, input, textarea, [href], [tabindex])')].filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length); if (f.length) f[f.length - 1].focus(); return f.length; });
+      await q.keyboard.press('Tab');
+      const nx = await q.evaluate(() => { const a = document.activeElement; return a.closest('#ex-fac') ? 'panel' : a.closest('#rail, #extras') ? 'rail or extras' : a.id || a.tagName; });
+      if (!nd || nx !== 'panel') bad.push(`${tag} px: Tab from the desk's last control reaches ${nx}`);
+      // (G3's fix round 3) touch: option rows of 44 px at either width; the bar's Issue leaves the focus on Play, clear of the dock
+      const ck = await q.evaluate(() => [...document.querySelectorAll('#ex-desk .ex-chk')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().height));
+      if (!ck.length || Math.min(...ck) < 43.5) bad.push(`${tag} px: option rows ${JSON.stringify(ck.slice(0, 3))}`);
+      await p10CommitNone(q);
+      await q.evaluate(() => { const p = document.getElementById('ex-play').getBoundingClientRect(), d = document.getElementById('transport').getBoundingClientRect(); if (document.body.classList.contains('transport-docked')) window.scrollBy(0, p.bottom + 2 - d.top); document.getElementById('ex-bar-issue').focus({ preventScroll: true }); });
+      await q.keyboard.press('Enter');
+      await sleep(300);
+      await p14Guard(q);
+      const pb = await q.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(), d = document.getElementById('transport').getBoundingClientRect(); return { id: a.id, clear: !document.body.classList.contains('transport-docked') || r.bottom + 4 <= d.top, dock: document.body.classList.contains('transport-docked') }; });
+      if (pb.id !== 'ex-play' || !pb.clear || pb.dock !== (tag === '390')) bad.push(`${tag} px: the bar's Issue ${JSON.stringify(pb)}`);
+      if (!noErrors(q)) bad.push(`${tag} px: errors` + errNote(q));
+    } finally { await q.close(); }
+  }
+  check('[p14-turn] U14-17: the turn bar in view at 1,440 × 900 and 1,280 × 720 with the page at its top, decide and ready, the Issue control beside Commit and Play while an inject is due; the turn strip (1 Injects (n due), 2 Decide, 3 Commit, 4 Play) marks the step; with an inject due Play\'s first press, on the desk or the transport, says it will carry over and plays nothing, and one press plays once it is issued; the weeks warning; the tabs\' counts and the staged summary; "Issued to …", "Copied." and the notes with their week; End now\'s armed label names the staged decisions; a second exercise\'s clock starts at 0:00, also one started over a running exercise; the weeks warning said, describing its list; Play\'s second press clears its armed words; a saved note said; at 390 and 768 px the facilitator panel follows the desk, also in the Tab order, the jump link reaches it and the tabs take at most two rows',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+}
+// U14-18: the Border desk's own airports and borders from the public flags and the Decide form's "Currently:" line (ER-6);
+// a chip counted as a reason in the staged list and the Log (ER-5); the objectives on the desk and the Briefing button after
+// Begin week 1 and after Resume (ER-14); the debrief prompt on the closure's effective day (ER-6).
+async function p14Desk(ctx) {
+  const page = await openPage(ctx, 'p14-desk', { view: P14_SIZES[0][1] }), bad = [];
+  const T = (k, p) => p10T(page, k, p);
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p10Start(page, P14_HOME, { weeks: 2, objectives: 'Keep the airports open' }, false);
+    await page.keyboard.press('Escape');
+    const b0 = await page.evaluate(() => document.getElementById('ex-brief-btn').hidden);
+    await page.click('#ex-again');
+    await page.click('#ex-begin');
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide')) throw new Error('week 1 did not begin');
+    const b1 = await page.evaluate(() => ({ btn: !document.getElementById('ex-brief-btn').hidden, obj: document.querySelector('#ex-desk .ex-desk-obj').textContent }));
+    await page.click('#ex-brief-btn');
+    const b2 = await page.evaluate(() => ({ sheet: window.ZedDebug.exercise.state.sheet, begin: !!document.querySelector('#ex-sheet #ex-begin:not([hidden])') }));
+    await page.keyboard.press('Escape');
+    if (!b0 || !b1.btn || b1.obj !== `${await T('card.objectives')}: Keep the airports open` || b2.sheet !== 'brief' || b2.begin) bad.push(`the Briefing button and the objectives ${JSON.stringify([b0, b1.btn, b2])}`);
+    // the briefing puts its text in the same elements in English and in U10-13's pseudo locale (plan 5.4, G3's allow-list stop)
+    const bfp = async (l) => { await page.evaluate((x) => window.ZedDebug.exercise.locale(x), l); await page.click('#ex-brief-btn');
+      const r = await page.evaluate(() => { const b = document.getElementById('ex-sheet-body'), ps = new Set(), tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let k = 0;
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) { if (!n.textContent.trim()) continue; let s = ''; for (let e = n.parentElement; e !== b; e = e.parentElement) { let i = 1; for (let x = e.previousElementSibling; x; x = x.previousElementSibling) i += x.tagName === e.tagName; s = e.tagName + i + '>' + s; } ps.add(s); k += /\u27e6/.test(n.textContent); }
+        return [[...ps].sort(), k, b.querySelectorAll('.ex-roles li').length]; });
+      await page.keyboard.press('Escape'); return r; };
+    const bp = await bfp('pseudo'), be = await bfp('en'), bd = bp[0].filter((x) => !be[0].includes(x)).concat(be[0].filter((x) => !bp[0].includes(x)).map((x) => '-' + x));
+    if (bd.length || !bp[1] || be[1] || be[2] < 3) bad.push(`the briefing's elements with text in the pseudo locale: ${bd.slice(0, 3).join(', ')} (${bp[1]} bracketed, ${be[1]} in English, ${be[2]} teams)`);
+    // the Border desk's own rows, against the home's public flags read forwards (the first day of each current run)
+    await page.click('#ex-tab-border');
+    const yo = await page.evaluate(() => {
+      const D = window.ZedDebug, i = D.world.indexOf('586'), day = D.sim.day;
+      const since = (b) => { let s = -1; for (let d = 0; d <= day; d++) s = D.obs.view(d).flags[i] & b ? (s < 0 ? d : s) : -1; return s; };
+      return { rows: [...document.querySelectorAll('#ex-brief .ex-bf-yours dl > div')].map((r) => [r.querySelector('dt').textContent, r.querySelector('.ex-v').textContent, (r.querySelector('.ex-bf-note') || {}).textContent || '']), air: since(1), border: since(2) };
+    });
+    const row = async (lab, s, closed) => [await T(lab), await T(s >= 0 ? closed : 'bf.open'), s >= 0 ? await T('bf.since', { day: s }) : ''];
+    const wantRows = [await row('bf.yourAir', yo.air, 'bf.closedAir'), await row('bf.yourBorder', yo.border, 'bf.closedBorder')];
+    const now = async (kind) => { await page.select('#ex-f-kind', kind); return page.evaluate((w) => [...document.querySelectorAll('#ex-pane .ex-note')].map((p) => p.textContent).filter((t) => t.startsWith(w)), await T('desk.now')); };
+    const cur = [await now('border'), await now('air')], wantNow = `${await T('desk.now')} ${await T('val.closed')} ${await T('desk.standing')} · ${await T('bf.since', { day: yo.border })}`;
+    await page.click('#ex-tab-health');
+    const hy = await page.evaluate(() => document.querySelectorAll('#ex-brief .ex-bf-yours').length);
+    if (yo.air >= 0 || yo.border < 0 || JSON.stringify(yo.rows) !== JSON.stringify(wantRows) || hy || cur[0].length !== 1 || cur[0][0] !== wantNow || cur[1].length) bad.push(`the home's own rows ${JSON.stringify(yo.rows) === JSON.stringify(wantRows)} (air ${yo.air}, borders ${yo.border}), on the health desk ${hy}, "Currently:" ${JSON.stringify([cur[0].length, cur[0][0] === wantNow, cur[1].length])}`);
+    // a chip is a reason (ER-5): the staged list and the Log say "Reason: …" with the confidence; neither gives "No reason recorded"
+    await page.evaluate(() => { const X = window.ZedDebug.exercise; X.stage({ role: 'border', kind: 'border', value: 'closed', chips: ['precaution'], conf: 'medium' }); X.stage({ role: 'health', kind: 'none' }); });
+    const want = await page.evaluate(() => { const X = window.ZExercise, ch = X.t(X.REASON_CHIPS.find((c) => c.id === 'precaution').labelKey), cf = X.t(X.CONFIDENCE.find((c) => c.id === 'medium').labelKey);
+      return [[X.t('aar.dec.reason', { text: ch }), false], [X.t('log.noReason'), true], X.t('log.conf', { conf: cf })]; });
+    const rs = (sel) => page.evaluate((s) => [...document.querySelectorAll(s + ' .ex-reason')].map((e) => [e.textContent, e.classList.contains('is-none')]).concat([...document.querySelectorAll(s + ' .ex-conf')].map((e) => e.textContent)), sel);
+    await page.click('#ex-tab-border');
+    const st = [await rs('#ex-staged')];
+    await page.click('#ex-tab-health');
+    st.push(await rs('#ex-staged'));
+    await page.click('#ex-commit');
+    const c1 = await page.evaluate(() => document.getElementById('ex-commit').textContent);
+    await page.click('#ex-commit');
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
+    await page.click('#ex-tab-log');
+    const lg = await rs('#ex-log');
+    if (JSON.stringify(st) !== JSON.stringify([[want[0], want[2]], [want[1]]]) || c1 !== 'Commit without a reason for 1 decision' || JSON.stringify(lg) !== JSON.stringify([want[0], want[1], want[2]]))
+      bad.push(`a chip as the reason: staged ${JSON.stringify(st) === JSON.stringify([[want[0], want[2]], [want[1]]])}, the commit's count ${c1 === 'Commit without a reason for 1 decision'}, the Log ${JSON.stringify(lg) === JSON.stringify([want[0], want[1], want[2]])}`);
+    // after a reload, Resume: the Briefing button again
+    await p14Fresh(page);
+    await page.click('#ex-resume-go');
+    await waitFor(page, () => window.ZedDebug.exercise.state.lock, null, 30000);
+    if (!await page.evaluate(() => !document.getElementById('ex-brief-btn').hidden)) bad.push('no Briefing button after Resume');
+    // the closure prompt: the room's order met the home's own closure, so the prompt gives that closure's day
+    if (!await p10Play(page) || !await p10ToEnd(page)) throw new Error('no reveal');
+    const pr = await page.evaluate(() => {
+      const X = window.ZExercise, w = window.ZedDebug.world, A = X.adapter(window.ZSim, window.ZOfficial), d = X.decode(window.ZedDebug.exercise.record(), { adapter: A, world: w });
+      const rep = X.aar({ adapter: A, record: d.record, exercise: X.replay(A, w, d.record) }), p = rep.prompts.find((x) => x.key === 'prompt.closureEarlier'), dec = rep.decisions.find((x) => x.kind === 'border');
+      return { p: p ? p.params : null, truth: rep.reveal.home.truth.borderDay, order: dec ? dec.day : -1, tail: p ? X.t('prompt.closureEarlier', Object.assign({}, p.params, { what: '\u0001' })).split('\u0001')[1] : '' };
+    });
+    if (!await p10Aar(page)) throw new Error('the report did not open');
+    const txt = await page.evaluate(() => window.ZedDebug.exercise.aar().text);
+    if (!pr.p || pr.p.what !== 'border' || pr.p.day !== pr.truth || !(pr.truth >= 0 && pr.truth <= pr.order) || pr.p.week !== 1 || !pr.tail || !txt.includes(pr.tail)) bad.push(`the closure prompt ${JSON.stringify(Object.assign(pr, { tail: !!pr.tail && txt.includes(pr.tail) }))}`);
+  } finally {
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+    await page.close();
+  }
+  // (G3's fix round 2) "Currently:" follows the turn: the home's own closure in a later week shows with no tab or kind changed
+  const page2 = await openPage(ctx, 'p14-desk-now', { view: P14_SIZES[0][1] });
+  try {
+    await p14Discard(page2);
+    await page2.evaluate(() => window.ZedDebug.pause());
+    await p10Start(page2, Object.assign({}, P14_HOME, { day: 42 }));
+    await page2.click('#ex-tab-border');
+    await page2.select('#ex-f-kind', 'border');
+    const wNow = await p10T(page2, 'desk.now'), lines = () => page2.evaluate((w) => [...document.querySelectorAll('#ex-pane .ex-note')].filter((p) => !p.hidden && p.textContent.startsWith(w)).length, wNow);
+    const n0 = await lines();
+    for (let k = 0; k < 2; k++) { await p10CommitNone(page2); await p10Play(page2); await sleep(200); }
+    const n1 = await lines(), sn = await page2.evaluate(() => window.ZedDebug.exercise.state.phase);
+    if (n0 || n1 !== 1 || sn !== 'decide') bad.push(`"Currently:" over the turns ${JSON.stringify([n0, n1, sn])}`);
+    if (!noErrors(page2)) bad.push('errors' + errNote(page2));
+  } finally { await page2.close(); }
+  check('[p14-desk] U14-18: the Border desk shows the home\'s airports and borders, open or closed since the day the public flags show, and the Decide form says, at each turn, "Currently: closed by your government\'s standing rules · since day N" only for a closure in force; a chip-only reason reads "Reason: …" with its confidence in the staged list and the Log, and only a decision with neither text nor chips says "No reason recorded"; the objectives on the desk; the Briefing button after Begin week 1 (without Begin) and after Resume, the briefing\'s text in the same elements in U10-13\'s pseudo locale; the debrief prompt gives the closure\'s effective day',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+}
+// U14-19: the projector view at 1,280 × 720: the switch's text and figure sizes, a wider desk and the secondary panels hidden;
+// the reveal's actions and its large reported-against-true pair in the first view (ER-8); the legend folded and clear of the
+// home, outlined and labelled, and a Country cell's continent in view until the reveal (ER-10).
+async function p14Proj(ctx) {
+  const page = await openPage(ctx, 'p14-proj', { view: P14_SIZES[1][1] }), bad = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p10Start(page, P10_UAE, { weeks: 1 });
+    await sleep(900);
+    await p14Guard(page);
+    const you = await p10T(page, 'map.you', { country: '' });
+    const m = await page.evaluate((y0) => {
+      const h = document.querySelectorAll('#map path.country.ex-home'), y = document.querySelector('#map .ex-you'), L = document.getElementById('legend');
+      const hr = h.length ? h[0].getBoundingClientRect() : null, yr = y ? y.getBoundingClientRect() : null, lr = L.getBoundingClientRect();
+      const over = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const reg = document.querySelector('#region-chips button[aria-pressed="true"]');
+      return { n: h.length, key: h.length ? h[0].getAttribute('data-key') : '', label: !!y && !y.hasAttribute('hidden') && y.textContent.startsWith(y0) && y.textContent.includes('United Arab Emirates'),
+        folded: !L.classList.contains('is-open'), clear: !over(lr, hr) && !over(lr, yr), seen: !!hr && hr.width > 0, region: reg ? reg.getAttribute('data-region') : '', desk: document.getElementById('ex-desk').getBoundingClientRect().width };
+    }, you);
+    await page.click('#ex-proj');
+    await sleep(400);
+    await p14Guard(page);
+    const pjRead = () => page.evaluate(() => {
+      const fs = (e) => parseFloat(getComputedStyle(e).fontSize), vis = (e) => !e.closest('[hidden]') && e.getClientRects().length > 0;
+      const texts = [...document.querySelectorAll('#ex-desk *, #ex-fac *')].filter((e) => !e.closest('svg') && vis(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+      const figs = [...document.querySelectorAll('#ex-desk .ex-v')].filter(vis);
+      return { on: document.body.classList.contains('ex-proj') && document.getElementById('ex-proj').checked, n: texts.length, small: texts.filter((e) => fs(e) < 17.5).length, figs: figs.length,
+        figSmall: figs.filter((e) => fs(e) < 31.5).length, desk: document.getElementById('ex-desk').getBoundingClientRect().width,
+        gone: ['dispatches', 'board'].every((id) => { const e = document.getElementById(id); return !e || !e.getClientRects().length; }) };
+    });
+    const pj = await pjRead();
+    // (G3's fix round 1) at 1,024 × 768, the layout below 1,100 px, the panel's heading at 18 px or more too
+    await page.setViewport({ width: 1024, height: 768, deviceScaleFactor: 1 });
+    await sleep(400);
+    await p14Guard(page);
+    const pj2 = await pjRead();
+    await page.setViewport(P14_SIZES[1][1]);
+    await sleep(400);
+    if (m.n !== 1 || m.key !== '784' || !m.label || !m.folded || !m.clear || !m.seen || !m.region || m.region === 'world') bad.push(`the map ${JSON.stringify(m)}`);
+    if (!pj.on || pj.n < 20 || pj.small || !pj.figs || pj.figSmall || pj.desk < m.desk + 100 || !pj.gone) bad.push(`the projector switch ${JSON.stringify(Object.assign(pj, { before: m.desk }))}`);
+    if (pj2.n < 20 || pj2.small || pj2.figSmall) bad.push(`the projector switch at 1,024 × 768 ${JSON.stringify(pj2)}`);
+    await p10CommitNone(page);
+    await p10Play(page);
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'reveal', null, 30000)) throw new Error('no reveal');
+    await sleep(300);
+    await p14Guard(page);
+    const rv = await page.evaluate((hb) => {
+      const top = eval(hb), fs = (e) => parseFloat(getComputedStyle(e).fontSize), big = [...document.querySelectorAll('#ex-sheet-body .ex-rv-big > li')];
+      const inView = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return b.height > 0 && b.top >= top - 1 && b.bottom <= innerHeight; };
+      const texts = [...document.querySelectorAll('#ex-sheet-body *')].filter((e) => !e.closest('[hidden]') && e.getClientRects().length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+      const reg = document.querySelector('#region-chips button[aria-pressed="true"]');
+      return { acts: inView('ex-rv-map') && inView('ex-rv-aar'), big: big.length, bigSeen: big.every((li) => li.getBoundingClientRect().bottom <= innerHeight), bigPx: Math.min(...big.map(fs)),
+        small: texts.filter((e) => fs(e) < 17.5).length, scroll: document.getElementById('ex-sheet').scrollTop, region: reg ? reg.getAttribute('data-region') : '' };
+    }, p14HeadBottom);
+    if (!rv.acts || rv.big !== 2 || !rv.bigSeen || rv.bigPx < 31.5 || rv.small || rv.scroll || rv.region !== 'world') bad.push(`the reveal ${JSON.stringify(rv)}`);
+    // (G3's fix round 1) the report's week-by-week chart in the projector view: its text 18 px or more on screen
+    await page.click('#ex-rv-aar');
+    if (!await waitFor(page, () => { const a = window.ZedDebug.exercise.aar(); return !!a && a.base && !a.busy && window.ZedDebug.exercise.state.sheet === 'report'; }, null, 30000)) throw new Error('the report did not open');
+    await sleep(300);
+    await p14Guard(page);
+    const cht = await page.evaluate(() => { const s = document.querySelector('#ex-sheet-body .ex-aar-weeks svg'), px = s ? [...s.querySelectorAll('text')].map((t) => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a) : []; return { svg: !!s, n: px.length, min: px.length ? Math.round(Math.min(...px) * 10) / 10 : 0 }; });
+    if (!cht.svg || cht.n < 3 || cht.min < 17.5) bad.push(`the report's chart in the projector view ${JSON.stringify(cht)}`);
+    // (G3's fix round 1) a home inside two continents' boxes: the one whose centre it is nearest, for its size
+    await p10Start(page, Object.assign({}, P10_UAE, { home: '682' }), { weeks: 1 }, false);
+    await sleep(600);
+    const rg = await page.evaluate(() => { const r = document.querySelector('#region-chips button[aria-pressed="true"]'); return r ? r.getAttribute('data-region') : ''; });
+    if (rg !== 'asia') bad.push(`a home inside two continents' boxes: ${rg}`);
+    // (G3's fix round 3) an International cell started over that Country cell: the whole world
+    await p10Start(page, Object.assign({}, P10_UAE, { home: null }), { weeks: 1 }, false);
+    await sleep(800);
+    const rw = await page.evaluate(() => { const r = document.querySelector('#region-chips button[aria-pressed="true"]'); return r ? r.getAttribute('data-region') : ''; });
+    if (rw !== 'world') bad.push(`an International cell over a Country cell: ${rw}`);
+    // (G3's fix round 2) after Leave the planner's text is its own size, the switch being out of reach
+    await page.keyboard.press('Escape');
+    await page.click('#ex-leave');
+    await page.click('#ex-leave');
+    await waitFor(page, () => !window.ZedDebug.exercise.state.lock, null, 30000);
+    await p14Open(page);
+    await page.click('#ex-plan');
+    await sleep(200);
+    await p14Guard(page);
+    const px = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#ex-sheet-body .ex-use')).fontSize));
+    if (px >= 17.5) bad.push(`the planner after Leave at ${px} px`);
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-proj] U14-19: at 1,280 × 720 the home is outlined and labelled "You: …", the folded legend clear of it and its continent in view; the "Large text (projector)" switch sets the desk\'s and the panel\'s text at 18 px or more and the figures at 32 px or more, widens the desk and hides Dispatches and the Leaderboard; the reveal opens on the whole world with its two actions and its large reported-against-true pair (32 px or more) in the first view; at 1,024 × 768 the desk\'s and the panel\'s text at 18 px or more too, and the report\'s chart text; a home inside two continents\' boxes on the nearer one',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+}
+// plan 4.1's axe runs for stage 3's states: the projector switch on (the desk at 1,280 × 720) and the reload cover, in a
+// zombie and a COVID-19-like exercise, light and dark (rule ids, impacts and selectors only).
+async function p14ExAxe(ctx) {
+  const c = p12Cell('p14-ex'), errs = [];
+  for (const P of [false, true]) {
+    const tag = P ? 'disease' : 'zombie', page = await openPage(ctx, `p14-exaxe-${tag}`, { view: P14_SIZES[1][1] });
+    const scan = async (name) => {
+      for (const th of ['light', 'dark']) {
+        const k = `${tag} ${name} ${th}`;
+        await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: th }]);
+        await sleep(120);
+        try { c.add(k, await p12Axe(page)); } catch (e) { c.fail(k, e); }
+      }
+      await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+    };
+    try {
+      await p14Discard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p12ExStart(page, P, 'Accessibility scan');
+      await p14Rule12(page);
+      await page.click('#ex-proj');
+      await sleep(300);
+      await scan('the projector switch');
+      // (G3's fix round 1) the ready phase at 1,280 × 720, the projector off
+      await page.click('#ex-proj');
+      await p10CommitNone(page);
+      await sleep(300);
+      await scan('the ready phase');
+      await page.reload({ waitUntil: 'load', timeout: 60000 });
+      await page.waitForFunction(pageUp, { timeout: 30000 });
+      if (!await page.evaluate(() => !document.getElementById('ex-resume').hidden)) throw new Error('no reload cover');
+      await scan('the reload cover');
+    } catch (e) { c.fail(tag, e); if (/rule 12 stop/.test(e.message)) throw e; }
+    finally {
+      const pe = page._log.errors.filter((x) => !P12_NETFAIL.test(x));
+      if (pe.length) errs.push(`${tag}: ${pe.length} page error(s)`);
+      await page.close();
+    }
+  }
+  check('[p14-exaxe] plan 4.1: axe 4.13.0 as U12-4 runs it on the projector switch (on, the desk at 1,280 × 720), on the ready phase (off) and on the reload cover, in a zombie and a COVID-19-like exercise, light and dark: no violation',
+    c.bad.length === 0 && c.notRun.size === 0 && c.errors.length === 0 && c.states === 12 && errs.length === 0, c.note() + (errs.length ? '; ' + errs.join('; ') : ''));
+}
+// plan 4.1's 2.4.11 runs for stage 3: tabbing through the desk to Commit, through the turn bar to Play once committed, and
+// after the reveal through the facilitator panel's debrief bar, at 1,280 × 720, in the short windows 1,280 × 500 and, with the
+// projector switch on, 1,280 × 560, and at 390 × 844 with touch: every focus stop at least partly visible.
+async function p14ExWalk(ctx) {
+  const bad = [];
+  for (const [tag, vp, proj] of [['1,280 × 720', P14_SIZES[1][1]], ['1,280 × 500', { width: 1280, height: 500, deviceScaleFactor: 1 }], ['1,280 × 560, the projector on', { width: 1280, height: 560, deviceScaleFactor: 1 }, true], ['390', VIEW.phone]]) {
+    const page = await openPage(ctx, `p14-exwalk-${vp.width}-${vp.height}`, { view: vp });
+    try {
+      await p14Discard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p10Start(page, P10_UAE, { weeks: 1 });
+      await page.evaluate(() => window.ZedDebug.exercise.stage({ role: 'health', kind: 'none', reason: 'r' }));
+      if (proj) await page.evaluate(() => document.getElementById('ex-proj').click());
+      await p14Guard(page);
+      // (G3's fix round 2) short windows too: at least 200 px of the desk's box above the turn bar, the pane never squeezed
+      if (vp.width > 1100) {
+        const fl = await page.evaluate(() => { const d = document.getElementById('ex-desk'), p = document.getElementById('ex-pane'); return [d.clientHeight - d.querySelector('.ex-desk-foot').offsetHeight, p.clientHeight]; });
+        if (fl[0] < 200 || fl[1] < 200) bad.push(`${tag}: the desk's room above the turn bar ${fl[0]} px, the pane ${fl[1]} px`);
+      }
+      await p14Walk(page, '#ex-desk-title', 'ex-commit', ['ex-tab-health', 'ex-f-kind', 'ex-f-stage'], `the desk ${tag}`, bad);
+      await page.click('#ex-commit');
+      if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
+      await p14Walk(page, '#ex-desk-title', 'ex-play', ['ex-reopen'], `the turn bar ${tag}`, bad);
+      await page.evaluate(() => document.activeElement && document.activeElement.blur());
+      if (!await p10Play(page) || !await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'reveal', null, 30000)) throw new Error('no reveal');
+      await page.keyboard.press('Escape');
+      await sleep(300);
+      await p14Guard(page);
+      await p14Walk(page, '#ex-fac-title', 'ex-leave', ['ex-proj', 'ex-db-aar', 'ex-db-map', 'ex-copy'], `the debrief bar ${tag}`, bad);
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-exwalk] plan 4.1: 2.4.11 while tabbing, every focus stop at least partly visible: the desk to Commit, the turn bar to Play once committed, and after the reveal the facilitator panel\'s debrief bar to Leave, at 1,280 × 720, 1,280 × 500, 1,280 × 560 with the projector on, and 390 × 844 with touch, the desk keeping 200 px above the turn bar',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+}
 async function p14Main(browser) {
   let stop = false;
   const each = async (name, fn) => {
@@ -13232,6 +14368,15 @@ async function p14Main(browser) {
   await each('[p14-fog] U14-11 fog during play', p14Fog);
   await each('[p14-reveal] U14-12 the reveal', p14Reveal);
   await each('[p14-gaps] U14-24 the gap list', p14Gaps);
+  // (stage 3)
+  await each('[p14-report] U14-13 the exercise report', p14Report);
+  await each('[p14-planner] U14-16 the planner', p14Planner);
+  await each('[p14-reload] U14-15 the reload cover', p14Reload);
+  await each('[p14-turn] U14-17 a turn\'s steps', p14Turn);
+  await each('[p14-desk] U14-18 the desk\'s content', p14Desk);
+  await each('[p14-proj] U14-19 the projector view', p14Proj);
+  await each('[p14-exaxe] plan 4.1 axe on the projector switch and the reload cover', p14ExAxe);
+  await each('[p14-exwalk] plan 4.1 2.4.11 through the desk and the debrief bar', p14ExWalk);
   await each('[p14-axe] plan 4.1 axe on stage 1\'s new states', p14Axe);
   await each('[p14-a11y] plan 4.1 2.4.11 while tabbing and forced colours', p14Focus);
 }

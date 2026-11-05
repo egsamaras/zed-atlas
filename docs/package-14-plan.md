@@ -2310,6 +2310,37 @@ which is a §6.2 stop. The gate itself passed: the whole smoke 452 of 452 in one
   the filter withheld those lines, and E reverted without stopping. The meaning is unchanged and the current lines
   pass every screen, so they stay. The user was told on 5 November, and A39 records it.
 
+**G3's record (5 November 2026).** G3 passed on 5 November in round 5 of its bounded rounds, after five fix rounds;
+the user paused rounds 3 and 5, and round 5 is the answer above. On the final tree: `npm test` with the expected
+failures only (446 tests, 440 pass; D13-3 and S-1 at top level), spec-check items 4, 8, 11 and 16 only, each guarded,
+the whole smoke 452 of 452 in 3,733 s, one uninterrupted run, two byte-identical builds, the lowest lever slack 9.5 px
+at 375×760 touch, and A13's worst warmed-up median 2,794 ms. U14-13, U14-15 to U14-19, the exercise checks, P10-2 and
+the changed P11-X6 pass. R-I, R-A and R-H passed round 5 with no must-fix item, and no round found an exposure. Plain
+numbers: fragment 1,616,468 bytes, offline 2,194,031 bytes; stage 3 added 28,486 and the package so far 76,408.
+B12-5's pins were not passed, so neither moved.
+- **Wording-only changes.** None beyond the checks the paragraphs above name: the gate matched all 34 smoke hunks
+  since `b2471ee`, and the test-file hunks, to the reported lists, to plan 4.3 and to this section. No pre-package
+  assertion is loosened.
+- **The identity guard.** `tools/en-identity.mjs` changed in the two step-only places the answer of 3 November allows
+  (2 hunks, sha256 `6737cfc4`). The fixture keeps its 82 old entries and adds 76, each anchored, with an `only`. R-H's
+  proof by counts found 0 newly allowed K4 or `#g-real` rows. Two stale entries remain (`p14-D14`, `p14-ER-14`;
+  RH-G3R5-1), and agent I removes them at the next allowed step.
+- **Round 3's lost connection.** Round 3's first smoke ended at 3,232 s when U14-1 threw a ProtocolError. The cause is
+  unknown and the power log shows no sleep. It did not come back: rounds 3, 4 and 5 each ended on a complete run, the
+  last two 452 of 452.
+- **Paused attempts.** The pauses stopped round 3's second smoke at 316 passes and round 5's first smoke at 315, each
+  with no failure logged. Neither counts toward the pass; round 5 reran the gate whole. The stopped folder was
+  screened by R-H's script at G3's close, and entry 62 records its reads.
+- **Round 5's two fixes.** `exPlMarks` no longer speaks over the armed words (RI-G3R4-1), and U14-16 gains real
+  presses on × that fail without the fix. `p14Guard` now stands before every layout read in U14-16 (RH-G3R4-1). R-I,
+  R-A and R-H confirmed both, and no assertion changed for the guard.
+- **Carried.** 17 open items join the orchestrator's list for stage 5's re-check (U), and among them are RA-G3R4-1
+  (after Enter, Copy moves off-screen for keyboard users, a regression against `b2471ee`), RI-G3R4-2 (a real press on
+  a row's list still loses it), RI-G3R4-3 (U10-11's dead scroll step), RI-G3R5-1 (a problem held back by an armed × is
+  not said later; it stays on the form and no press is lost) and RA-G3R5-2 (× is 32 px on tablets). RH-G3R4-5,
+  RH-G3R5-3 and RH-G3R5-4 go to stage 4's briefs. 10 items are closed. A39 owes the tool's line, the final sizes, the
+  carry-over wording, E's note on what the sticky bar holds (RI-G3R2-11) and the comment at `build.mjs:43`.
+
 ---
 
 ## 6. Acceptance and stop rules

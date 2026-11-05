@@ -1305,7 +1305,8 @@ test("P10-8. the after-action report is byte-identical live and from the replaye
   const lw = fl.decisions.find((d) => d.seq === dseq).loo;
   assert.equal(lw.v, looL.endFacts.world.victims);
   assert.equal(lw.w, S.endFacts.world.victims);
-  assert.ok(ft.includes(`In this run, without this order, the world would have had ${lw.v} victims by day ${lw.day} instead of ${lw.w}. Decisions interact; this is one run, not a forecast.`));
+  // (package 14, ER-12: one replay's figures, worded as such)
+  assert.ok(ft.includes(`In one replay without this order, the world had ${lw.v} victims by day ${lw.day}, against ${lw.w} in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.`));
   assert.ok(ft.includes("The simulation's own story, not a forecast."));
   assert.ok(fl.compare.cells[1].notLike, "differing live injects are flagged");
   // standing policy: a Country cell's airport order against the baseline's airDay
@@ -2465,7 +2466,7 @@ test("P11-X4b (R-T step 9, round 4). the pathogen report names a country's infec
   assert.equal(T("aar.col.victims"), "Infections acquired there (true)");
   assert.equal(T("aar.col.act"), "True active", "the active column beside it is the desk's (imports included)");
   assert.equal(T("aar.dec.loo", { country: "Singapore", v: "40", day: 70, w: "12" }),
-    "In this run, without this order, Singapore would have had 40 infections acquired there by day 70 instead of 12. Decisions interact; this is one run, not a forecast.");
+    "In one replay without this order, Singapore had 40 infections acquired there by day 70, against 12 in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.", "package 14, ER-12");
   assert.equal(T("aar.base.victims", { country: "Spain", day: 98, a: "3", b: "1" }), "Infections acquired in Spain by day 98: 3 in the baseline, 1 in this exercise.");
   assert.equal(T("aar.next.home", { Country: "Spain", n: "7" }), "Spain had 7 infections acquired there.");
   // the world's (no imports at the world's scale) keep "people infected"
@@ -2482,7 +2483,7 @@ test("P11-X4b (R-T step 9, round 4). the pathogen report names a country's infec
   // zombie mode's words are package 10's
   assert.equal(X.t("aar.col.victims"), "True victims");
   assert.equal(X.t("aar.base.victims", { country: "Spain", day: 98, a: "3", b: "1" }), "Victims in Spain by day 98: 3 in the baseline, 1 in this exercise.");
-  assert.equal(X.t("aar.dec.loo", { country: "Spain", v: "40", day: 70, w: "12" }), "In this run, without this order, Spain would have had 40 victims by day 70 instead of 12. Decisions interact; this is one run, not a forecast.");
+  assert.equal(X.t("aar.dec.loo", { country: "Spain", v: "40", day: 70, w: "12" }), "In one replay without this order, Spain had 40 victims by day 70, against 12 in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.", "package 14, ER-12: reworded in both modes");
 });
 
 // ------------------------------------------------------------------ P11-X4c (R-T round 2)
@@ -2661,7 +2662,13 @@ test("P11-X6. zombie mode is package 10's: P10-1 … P10-10 run unchanged in thi
   assert.deepEqual(X.DECISIONS.filter((d) => !d.mode), X10.DECISIONS);
   assert.deepEqual(X.DECISIONS.filter((d) => d.mode).map((d) => [d.kind, d.mode, d.effect, d.cell, d.roles.join()]), [["lock", "pathogen", "engine", "country", "health"], ["world.orders", "pathogen", "engine", "international", "emergencies"]]);
   for (const k of ["ROLES", "INJECTS", "REASON_CHIPS", "CONFIDENCE", "NEWS_LIBRARY", "LIMITS", "PHASES", "USE", "HEADER"]) assert.deepEqual(X[k], X10[k], k);
-  for (const [k, v] of Object.entries(X10.STRINGS.en)) { assert.equal(X.STRINGS.en[k], v, k); assert.equal(X.t(k), X10.t(k), k); assert.equal(X.t(k, { n: 2, title: "T" }, "pseudo"), X10.t(k, { n: 2, title: "T" }, "pseudo"), k); }
+  // (package 14, stage 3, plan 4.3: every package-10 key keeps its value except those stage 3 rewords, each with its
+  // finding; each listed key has changed)
+  const CHANGED = { "aar.dec.loo": "ER-12", "aar.dec.looWorld": "ER-12", "card.unknown": "ER-14", "fac.truthConfirm": "ER-2", "fac.runsheetConfirm": "ER-2", "resume.text": "ER-1" };
+  for (const [k, v] of Object.entries(X10.STRINGS.en)) {
+    if (CHANGED[k]) { assert.notEqual(X.STRINGS.en[k], v, k + " (" + CHANGED[k] + ")"); continue; }
+    assert.equal(X.STRINGS.en[k], v, k); assert.equal(X.t(k), X10.t(k), k); assert.equal(X.t(k, { n: 2, title: "T" }, "pseudo"), X10.t(k, { n: 2, title: "T" }, "pseudo"), k);
+  }
   // sessions driven by each build with the same scripts write byte-identical records, and the same report (text and
   // page): the Country cell of the planner's case with every kind of act, and an International cell with world levers,
   // a cover-up and the on-demand sections
@@ -2690,6 +2697,8 @@ test("P11-X6. zombie mode is package 10's: P10-1 … P10-10 run unchanged in thi
     return 1;
   };
   const intlIn = { scenario: { pz: "566", seed: 2, params: paramsOf("revenant") }, cell: { kind: "international" }, start: { rule: "chosen", day: 30 }, weeks: 4 };
+  // (package 14, stage 3) the re-pinned report of each script: FNV-1a 32 of its text, its page and its pseudo-locale text
+  const PIN = [["7dd5fe35", "38e59f9e", "441c679e"], ["24564744", "11ea9c44", "1e5ad7d1"]];
   for (const [input, script] of [[lurkerIn, lurkerScript], [intlIn, intlScript]]) {
     const runs = [[X, A], [X10, A10]].map(([Xm, Am]) => {
       const plan = planWith(Xm, Am, { ...input, scenario: Am.scenario(world, input.scenario) });
@@ -2707,9 +2716,18 @@ test("P11-X6. zombie mode is package 10's: P10-1 … P10-10 run unchanged in thi
     const [now, p10] = runs;
     assert.equal(now.text, p10.text, "the record's text is byte-identical");
     assert.equal(now.sum, p10.sum);
-    assert.equal(now.aarText, p10.aarText, "the report's text");
-    assert.equal(now.aarHTML, p10.aarHTML, "the report's page");
-    assert.equal(now.aarPseudo, p10.aarPseudo, "the report's text in the pseudo locale");
+    // (package 14, stage 3, plan 4.3: the report is re-pinned, and it differs from package 10's only in the sections that
+    // EP-15, ER-5, ER-6, ER-12 and ER-13 change (the decisions, the prompts, the comparison) and, in the page, ER-7's chart
+    // (the week-by-week section); every other section, the header and the footer are package 10's byte for byte)
+    const txtId = (loc) => { const H = {}; for (const id of ["decisions", "prompts", "compare"]) H[X.t("aar.s." + id, null, loc)] = id; return (b) => H[b.split("\n")[0]] || ""; };
+    const MAY = ["decisions", "prompts", "compare"];
+    for (const [a, b, re, idOf, may] of [[now.aarText, p10.aarText, /\n\n/, txtId("en"), MAY], [now.aarPseudo, p10.aarPseudo, /\n\n/, txtId("pseudo"), MAY],
+      [now.aarHTML, p10.aarHTML, /<section class="ex-aar-|<footer>/, (x) => x.slice(0, x.indexOf('"')), ["weeks"].concat(MAY)]]) {
+      const sa = a.split(re), sb = b.split(re), ids = sa.map((x, j) => (j ? idOf(x) : ""));
+      assert.deepEqual(ids, sb.map((x, j) => (j ? idOf(x) : "")), "the same sections");
+      sa.forEach((x, j) => { if (!may.includes(ids[j])) assert.equal(x, sb[j], "section " + (ids[j] || j) + " is package 10's"); });
+    }
+    assert.deepEqual([now.aarText, now.aarHTML, now.aarPseudo].map((s) => X.fnv1a32(s)), PIN[input === lurkerIn ? 0 : 1], "the re-pinned report");
     assert.deepEqual(now.next, p10.next, "report.next");
     assert.deepEqual(Object.keys(now.next), ["day", "outcome", "home", "world"]);
     assert.deepEqual(now.nowNext, p10.nowNext, "adapter.now at the outcome");
@@ -2765,7 +2783,8 @@ test("P11-X4f (R-T round 5). pathogen mode's news, helps and partners say a grou
   assert.equal(T("dec.world.travelPolicy.help"), `In this simulation every government follows it. A grounding cuts a country's flights by ${range} (more for a more effective government), not all of them. Lowering it cancels closures that are ordered but not yet in force.`);
   assert.equal(T("bf.flagsAir"), "most flights grounded");
   const Pt = X._internal.PATHOGEN_TEXT, Zt = X._internal.ZOMBIE_TEXT;
-  assert.ok(Object.isFrozen(Pt.events) && !("events" in Zt), "only pathogen mode words these dispatches its own way");
+  // (package 14, FW-5: a return of infection is worded alike in both modes; only pathogen mode words a grounding its own way)
+  assert.ok(Object.isFrozen(Pt.events) && Object.isFrozen(Zt.events) && Object.keys(Zt.events).join() === "reinfected" && Zt.events.reinfected === Pt.events.reinfected, "the modes' own words for dispatches");
   // the news of a COVID-like run from China (seed 2): every grounding in pathogen words; the raw text is the engine's
   const r = plainP(pgScen("covid", "156", 2)).to(120), air = r.sim.events.filter((e) => e.type === "airClosed");
   assert.ok(air.length >= 1, "groundings by day 120: " + air.length);
@@ -2786,7 +2805,7 @@ test("P11-X4f (R-T round 5). pathogen mode's news, helps and partners say a grou
   const back = { type: "reinfected", key: "056", day: 365, pri: 30, text: "Infection returns to Belgium", data: {} };
   const view = { reports: () => ({ pub: [40], asOf: [38] }), active: null, last: 365, nameStart: fmtP.nameStart, rules: PX.fog.rules };
   assert.deepEqual(X.visibleEvents([back], { ...view, texts: Pt }, 365).map((x) => [x.text, x.raw]), [[`${fmtP.nameStart("056")}: infection returns; its official figures may show it only later`, back.text]]);
-  assert.deepEqual(X.visibleEvents([back], { ...view, texts: Zt }, 365).map((x) => x.text), [back.text], "zombie mode");
+  assert.deepEqual(X.visibleEvents([back], { ...view, texts: Zt }, 365).map((x) => [x.text, x.raw]), [[`${fmtP.nameStart("056")}: infection returns; its official figures may show it only later`, back.text]], "zombie mode (package 14, FW-5)");
   // the reveal's hospital figure: "at the peak" before the last day played; on it, the highest so far and still rising
   assert.equal(T("rv.hospitalRising", { n: 26300, count: "26.3K", day: 126 }), "Needing hospital care worldwide on day 126, the last day played (no limit on beds): 26.3K people, the highest so far and still rising");
   assert.equal(T("rv.hospitalRising", { n: 1, count: "1", day: 126 }), "Needing hospital care worldwide on day 126, the last day played (no limit on beds): 1 person, the highest so far and still rising");
@@ -2939,4 +2958,197 @@ test("P12-X1. the saved report's page carries default-src 'none'; style-src 'uns
   const app = readFileSync(resolve(root, "src/app.js"), "utf8");
   assert.equal(app.split("ZX.aarHTML(exAarReport(), f, { standalone: true, csp: true })").length - 1, 1, "the report sheet's Save asks for the policy");
   assert.equal(app.split("{ standalone: true }").length - 1, 0, "and no other standalone page is written by the page");
+});
+
+// ================================================================== package 14, stage 3 (builder X)
+// plan 2.4.2 and 2.6.6 (EP-4, EP-6, EP-12, EP-15): a refusal says what was pasted; newPlan names the plan's field a refusal
+// concerns, with the planner's message for it; the rehearsal's warnings and refusals carry their fix; an International
+// cell's note is neutral. Zombie mode only.
+test("Package 14 (stage 3): refusals say what was pasted and name the plan's field with its message (EP-4, EP-12, EP-15); rehearsal warnings carry their fix (EP-6)", () => {
+  const dec = (s) => X.decode(s, CTX).error, pick = (e) => [e.code, e.key], ck = (s) => /\nCHECK ([0-9a-f]{8})\n/.exec(s)[1];
+  assert.deepEqual(dec("Z2-BRA-YLWNIL-I02130A2045102"), { code: "header", key: "refuse.code", detail: "scenario code" }, "a scenario code");
+  assert.deepEqual(pick(dec("hello")), ["header", "refuse.header"]);
+  const prec = X.newRecord(lurkerPlan(), A, world), pAlt = clone(prec);
+  pAlt.plan.title += "!";
+  assert.deepEqual(pick(dec(forge(pAlt, { check: ck(X.encode(prec)) }))), ["check", "refuse.checkPlan"], "a plan changed after it was copied");
+  const S0 = lurkerSession(), rAlt = clone(S0.rec);
+  rAlt.plan.title += "!";
+  assert.deepEqual(pick(dec(forge(rAlt, { check: ck(X.encode(S0.rec)) }))), ["check", "refuse.check"], "a record changed in transit");
+  assert.equal(X.t("refuse.checkPlan"), "This plan was changed after it was copied. Copy it again from the planner.");
+  assert.equal(X.t("refuse.code"), "That is a scenario code: use it in step 1 of Plan an exercise.");
+  for (const k of ["refuse.code", "refuse.checkPlan", "refuse.plan", "refuse.planSize", "refuse.planCtrl"]) for (const m of ["zombie", "pathogen"]) assert.ok(!/record/i.test(X.t(k, null, "en", m)), k);
+  // newPlan: the field (inject i from 0 and its part; or the plan's field) and its message, never "record"
+  const base = { title: "t", scenario: scen("lurker", "356", 3), cell: { kind: "country", home: UAE }, start: { rule: "chosen", day: 98 }, weeks: 3 };
+  const err = (o) => { const r = X.newPlan({ ...base, ...o }, CTX); assert.ok(r.error, JSON.stringify(o)); return r.error; };
+  const cases = [[{ week: 2, kind: "news" }, "text", "Inject 2 (News, week 2): write the news text"],
+    [{ week: 1, kind: "import", key: "242", n: 5000 }, "n", "Inject 2 (Imported cases, week 1): give a number of people from 1 to 1,000"],
+    [{ week: 1, kind: "import", key: "242", n: 0 }, "n", "Inject 2 (Imported cases, week 1): give a number of people from 1 to 1,000"],
+    [{ week: 1, kind: "import", key: "242", n: "" }, "n", "Inject 2 (Imported cases, week 1): give a number of people from 1 to 1,000"],
+    [{ week: 2, kind: "leak", key: "" }, "key", "Inject 2 (Leaked report, week 2): choose a country"],
+    [{ week: 8, kind: "leak", key: "586" }, "week", "Inject 2 (Leaked report, week 8): Outside the exercise (week 8 of 3)"],
+    [{ week: 1, kind: "order", key: "682", value: "air:shut" }, "value", "Inject 2 (Another government's order, week 1): choose a setting"]];
+  for (const [inj, part, msg] of cases) {
+    const e = err({ injects: [{ week: 1, kind: "leak", key: "586" }, inj] });
+    assert.deepEqual([e.code, e.key, e.field, X.say(e.msg, fmt)], ["schema", "refuse.plan", { f: "inject", i: 1, part }, msg], msg);
+  }
+  assert.equal(X.t("plan.outside", { week: 8, weeks: 3 }), "Outside the exercise (week 8 of 3)");
+  const f1 = err({ weeks: 60 }), f2 = err({ start: { rule: "auto", lead: 3, day: 98 } }), f3 = err({ title: "a\tb" });
+  assert.deepEqual([f1.field, X.say(f1.msg, fmt)], [{ f: "weeks" }, "Choose between 1 and 52 weeks."]);
+  assert.deepEqual([f2.field, X.say(f2.msg, fmt)], [{ f: "lead" }, "Choose a lead between 7 and 28 days."]);
+  assert.deepEqual([f3.code, f3.key, f3.field, f3.msg.key], ["controls", "refuse.planCtrl", { f: "title" }, "refuse.planCtrl"]);
+  const many = [];
+  for (let j = 0; j < 300; j++) many.push({ week: 1, kind: "news", text: "n" + j });
+  const f4 = err({ cell: { kind: "international" }, weeks: 2, injects: many });
+  assert.deepEqual([f4.code, f4.key, f4.field, f4.msg.key], ["limits", "refuse.planSize", undefined, "refuse.planSize"]);
+  for (const e of [f1, f2, f3, f4]) assert.ok(!/record/i.test(X.say(e.msg, fmt)), e.msg.key);
+  // the rehearsal: each scenario warning and refusal with its fix; the weeks the fix gives fit; International's note
+  const sp = scen("sprinter", "076", 1), us = scen("shambler", "156", 1), R = (o) => X.rehearse(A, world, { injects: [], ...o });
+  const fe = R({ scenario: sp, cell: { kind: "international" }, start: { rule: "chosen", day: 80 }, weeks: 8 }), we = fe.warnings.find((w) => w.key === "warn.endsEarly");
+  assert.deepEqual(we.fix, { key: "warn.fixWeeks", params: { n: 3 } });
+  assert.deepEqual([X.say(we.fix, fmt), X.t("warn.fixFind")], ["Fix: shorten Weeks to play to 3 or fewer.", "Fix: use Find a scenario."]);
+  assert.ok(!R({ scenario: sp, cell: { kind: "international" }, start: { rule: "chosen", day: 80 }, weeks: 3 }).warnings.some((w) => w.key === "warn.endsEarly"), "the fix's weeks fit");
+  const fw = R({ scenario: us, cell: { kind: "country", home: "732" }, start: { rule: "auto" }, weeks: 6 });
+  assert.deepEqual(fw.warnings.find((w) => w.key === "warn.homeNotReached").fix, { key: "warn.fixFind", params: {} });
+  const fr = R({ scenario: sp, cell: { kind: "international" }, start: { rule: "chosen", day: 150 }, weeks: 4 });
+  assert.deepEqual(fr.refused.find((r) => r.key === "refuse.endsBeforeStart").fix, { key: "warn.fixFind", params: {} });
+  const fi = R({ scenario: us, cell: { kind: "international" }, start: { rule: "chosen", day: 30 }, weeks: 6 }).unsupported.map((u) => u.reasonKey);
+  assert.ok(fi.includes("rh.cell") && !fi.includes("unsupported.cell"), fi.join());
+  assert.equal(X.t("rh.cell"), "Going public belongs to a Country cell's government.");
+  assert.equal(X.t("warn.heading"), "Check before you run");
+});
+
+// plan 2.4.4 and 2.2.4 (ER-6, ER-13, ER-17): the border desk's own airports and borders, officially open or closed and since
+// when, from the public flags; the closure prompt's effective day; Reopen after an answer; a plan in the comparison.
+test("Package 14 (stage 3): the border desk shows the home's airports and borders from the public flags and the closure prompt uses the effective day (ER-6); Reopen after an answer (ER-17); a plan in the comparison (ER-13)", () => {
+  const S = X.begin(A, world, lurkerPlan({ weeks: 3 }), {}).session, i = idx(UAE);
+  S.begin();
+  for (const d of S.due()) S.issue(d.id);
+  assert.ok(S.stage({ role: "border", kind: "air", value: "closed" }).ok);
+  assert.ok(S.stage({ role: "foreign", kind: "req.close", key: "682", value: "border" }).ok);
+  assert.ok(S.commit().ok);
+  const yours = () => {
+    const pub = A.pub(S.sim, S.obs, null, { cell: S.rec.plan.cell, fmt }), sec = X.brief(pub, { role: "border", fmt }).sections.find((s) => s.id === "yours");
+    assert.ok(!X.brief(pub, { role: "health", fmt }).sections.some((s) => s.id === "yours"), "the border desk's alone");
+    assert.equal(sec.heading, "Your airports and borders");
+    // independently: the first day of the home's current run of each public flag, read forwards
+    const since = (b) => { let s = -1; for (let d = 0; d <= pub.day; d++) s = S.obs.view(d).flags[i] & b ? (s < 0 ? d : s) : -1; return s; };
+    const want = (label, b, closed) => [label, since(b) >= 0 ? closed : "Open", since(b) >= 0 ? "Since day " + since(b) : undefined];
+    assert.deepEqual(sec.rows.map((r) => [r.label, r.value, r.note]), [want("Your airports", 1, "Flights grounded"), want("Your borders", 2, "Sealed")]);
+    return since(1);
+  };
+  yours();
+  // a facilitator's answer after the commit blocks Reopen, and says so; an inject after it, as before (P10-5)
+  const q = [...S.requests().values()].find((r) => r.act.kind === "req.close");
+  assert.ok(!S.answer(q.act.seq, "decline").error);
+  assert.deepEqual(S.canReopen(), { ok: false, reasonKey: "desk.reopenAnswer" });
+  assert.equal(X.t("desk.reopenAnswer"), "An answer followed the commit: decisions stand");
+  const { until } = S.play(1);
+  S.stepTo(until);
+  S.arrive();
+  assert.ok(yours() > 98, "grounded by the room's order, since the day it took effect");
+  // the closure prompt: the order met a closure already in force (its day), unless an order had reopened it
+  const rp = (truth, decs) => ({ header: { cell: { home: UAE }, versions: { mode: "zombie" } }, decisions: decs, injects: [], requests: [], weeks: [],
+    reveal: { home: { key: UAE, truth }, coverups: [], world: { cases: [1, 2] }, silent: { count: 0 } } });
+  const shut = { kind: "air", value: "closed", day: 49, k: 3, out: { applied: true } }, opened = { kind: "air", value: "open", day: 42, k: 2, out: { applied: true } };
+  assert.deepEqual(X.prompts(rp({ airDay: 35, borderDay: -1 }, [shut]))[0], { key: "prompt.closureEarlier", params: { what: "air", day: 35, week: 3 } });
+  assert.deepEqual(X.prompts(rp({ airDay: 50, borderDay: -1 }, [shut]))[0], { key: "prompt.closureBefore", params: { what: "air", day: 50 } });
+  assert.deepEqual(X.prompts(rp({ airDay: 35, borderDay: -1 }, [opened, shut]))[0], { key: "prompt.closureBefore", params: { what: "air", day: 50 } }, "reopened by an order before");
+  assert.equal(X.t("prompt.closureEarlier", { what: "airports", day: 35, week: 3 }), "Your airports were already closed, since day 35, when the room ordered them closed in week 3. What did the order add?");
+  // the report carries the home's closure days from adapter.truth's row (nothing new is computed)
+  const L = lurkerSession(), rep = X.aar({ adapter: A, record: L.rec, exercise: L.result() }), tr = A.truth(L.result().sim, L.result().obs, UAE, rep.header.end);
+  assert.deepEqual([rep.reveal.home.truth.airDay, rep.reveal.home.truth.borderDay], [tr.airDay, tr.borderDay]);
+  // a plan pasted into the comparison is refused as a plan
+  assert.equal(X.compare([L.rec, X.newRecord(L.rec.plan, A, world)]).cells[1].reasonKey, "aar.cmp.plan");
+  assert.equal(X.t("aar.cmp.plan"), "That is a plan; paste a finished record");
+  // ER-17's words for the page: a request in a few words, Truth now's labelled fields
+  assert.equal(X.t("req.ask.air", { role: "Foreign affairs", country: "Brazil" }), "Foreign affairs asks Brazil to ground flights");
+  assert.equal(X.STRINGS.en["req.ask.share"], undefined, "a shared-figures request never reaches the panel's list");
+  assert.deepEqual([X.t("tn.firstNot"), X.t("tn.firstNot", null, "en", "pathogen")], ["First infection: not yet", "Infection first reached it: not yet"]);
+});
+
+// plan 2.2.4 and 2.4.4 (ER-5, ER-7, ER-14): a reason chip is a reason; the week-by-week chart's floor, its points by day,
+// title, axis values, week labels and legend, and the sentence that replaces it; the briefing's card 2 in both modes.
+test("Package 14 (stage 3): the report counts a reason chip as a reason (ER-5) and draws the week-by-week chart with a floor, its title, axis values, week labels by day and a legend (ER-7); briefing card 2 (ER-14)", () => {
+  const S = drive(lurkerPlan(), (S, k) => {
+    for (const d of S.due()) S.issue(d.id);
+    if (k === 1) {
+      assert.ok(S.stage({ role: "health", kind: "public", reason: "We know", chips: ["own"], conf: "high" }).ok);
+      assert.ok(S.stage({ role: "border", kind: "air", value: "closed", chips: ["precaution"], conf: "medium" }).ok);
+      assert.ok(S.stage({ role: "foreign", kind: "req.share", key: "586" }).ok);
+    }
+    return 1;
+  });
+  const rep = X.aar({ adapter: A, record: S.rec, exercise: S.result() }), lines = X.aarText(rep, fmt).split("\n");
+  const after = (head) => { const j = lines.findIndex((l) => l.startsWith(head)); assert.ok(j >= 0, head); return lines.slice(j + 1, j + 4); };
+  assert.deepEqual(after("Week 1, Border and aviation authority: Home airports").slice(0, 2), ["Reason: Precaution", "Confidence: Medium"], "chips only");
+  assert.deepEqual(after("Week 1, Health ministry: Go public now"), ["Reason: We know", "Reasons: Ministry's own count", "Confidence: High"], "text and chips");
+  assert.equal(after("Week 1, Foreign affairs: Ask a country to share its figures")[0], "No reason recorded.", "neither");
+  assert.deepEqual(rep.prompts.filter((p) => p.key === "prompt.noReason").map((p) => p.params.n), [2], "the request and week 2's No change, never the chips");
+  // the chart: a floor of 10, points by day (a two-week gap twice a week's), ticks 0, half and top, week labels, no
+  // point for a missing value, low when every value is under the floor
+  const ser = (a, b) => [{ id: "rep", label: "Reported", values: a }, { id: "act", label: "True", values: b }], xs = [[98, "1"], [105, "2"], [119, "End"]];
+  const pts = (d) => [...d.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+  const c1 = X.aarChart(ser([0, 0, 0], [0, 1, 2]), 600, 240, xs), [, T0, , B] = c1.box, p1 = pts(c1.paths[1].d);
+  assert.deepEqual([c1.max, c1.top, c1.low, c1.ticks.map((k) => k.v), c1.marks.map((m) => m.label)], [2, 10, true, [0, 5, 10], ["1", "2", "End"]]);
+  assert.ok(Math.abs(B - p1[2][1] - (B - T0) * 0.2) < 0.2, "2 against the floor of 10 is drawn at a fifth of the height");
+  assert.ok(Math.abs(p1[2][0] - p1[1][0] - 2 * (p1[1][0] - p1[0][0])) < 0.2, "the points stand by day");
+  const c2 = X.aarChart(ser([3, 20, 37], [5, 30, null]), 600, 240, xs);
+  assert.deepEqual([c2.top, c2.low, c2.ticks.map((k) => k.v), pts(c2.paths[1].d).length], [40, false, [0, 20, 40], 2]);
+  // the report's page: a visible title, the axis values, the week labels and the legend; a sentence when every value is low
+  const page = (vals) => { const r = clone(rep); r.weeks.forEach((w, j) => Object.assign(w.row.home, vals(j))); Object.assign(r.endRow.row.home, vals(r.weeks.length)); return X.aarHTML(r, fmt); };
+  const big = page((j) => ({ rep: 10 * j, own: 12 * j, act: 30 + j })), small = page(() => ({ rep: 1, own: 0, act: 2 })), label = X.t("aar.chart", { Country: fmt.nameStart(UAE) });
+  assert.ok(big.includes(`<p class="ex-chart-t">${label}</p><svg role="img" aria-label="${label}"`), "the chart's visible title");
+  for (const s of ["0", "20", "40", "1", "2", "End", "Reported", "Ministry&#39;s count", "True"]) assert.ok(big.includes(`>${s}</text>`), "the chart shows " + s);
+  assert.ok(!small.includes("<svg") && small.includes(`<p>${X.t("aar.chartLow", { n: 10 })}</p>`), "every value under the floor: a sentence");
+  assert.equal(X.aarText(rep, fmt).includes("<"), false, "the text form has no chart");
+  // the briefing's card 2
+  assert.equal(X.t("card.unknown"), "The facilitator has not told you where the outbreak began or what strain it is; you will learn what the news and official figures show.");
+  assert.equal(X.t("card.unknown", null, "en", "pathogen"), "The facilitator has not told you where the outbreak began or what disease it is; you will learn what the news and official figures show.");
+});
+
+// plan 2.2.4 (ER-12, ER-13), stage 3's page keys: in the report's page each decision's first line carries its seq (the
+// page's leave-one-out button goes at the end of that decision), and the comparison is a side-by-side table, a column per
+// cell named from its order, kind and home, its rows in each mode's words; the text keeps its lines.
+test("Package 14 (stage 3, the page): the report's page marks each decision's first line with its seq (ER-12) and shows the comparison as a side-by-side table (ER-13), the text unchanged", () => {
+  const S = drive(lurkerPlan(), (S, k) => {
+    for (const d of S.due()) S.issue(d.id);
+    if (k === 1) { assert.ok(S.stage({ role: "border", kind: "air", value: "closed", reason: "r" }).ok); assert.ok(S.stage({ role: "health", kind: "public", reason: "r" }).ok); }
+    return 1;
+  });
+  const rep = X.aar({ adapter: A, record: S.rec, exercise: S.result(), compare: X.compare([S.rec, S.rec], { verified: [true, false] }) }), html = X.aarHTML(rep, fmt), text = X.aarText(rep, fmt);
+  const dec = html.slice(html.indexOf('<section class="ex-aar-decisions">'), html.indexOf("</section>", html.indexOf('<section class="ex-aar-decisions">')));
+  assert.deepEqual([...dec.matchAll(/<p data-seq="(\d+)">([^<]*)<\/p>/g)].map((m) => [+m[1], m[2].split(":")[0]]), rep.decisions.map((d) => [d.seq, "Week " + d.k + ", " + (d.role === "border" ? "Border and aviation authority" : "Health ministry")]));
+  assert.ok(!text.includes("data-seq") && text.includes("\nWeek 1, Border and aviation authority: Home airports"), "the text form as it was");
+  const cmp = html.slice(html.indexOf('<section class="ex-aar-compare">'));
+  const cells = (row) => [...row.matchAll(/<t[hd][^>]*>([^<]*)<\/t[hd]>/g)].map((m) => m[1]);
+  const rows = [...cmp.slice(0, cmp.indexOf("</table>")).matchAll(/<tr>(.*?)<\/tr>/g)].map((m) => cells(m[1])), cn = X.t("cell.country.named", { country: fmt.name(UAE) });
+  assert.deepEqual(rows[0], [X.t("planner.cellKind"), X.t("aar.cmp.this") + ": " + cn, X.t("aar.cmp.cell", { i: 2, title: cn })], "a column per cell, named from its order, kind and home");
+  assert.deepEqual(rows.slice(1).map((r) => r[0]), X.t("aar.cmp.rows").split("|"), "the rows");
+  assert.deepEqual(rows.slice(1).map((r) => r[1] === r[2]), [false, true, true, true, true, true], "the same record twice: only the check differs");
+  assert.deepEqual(rows[1].slice(1), [X.t("aar.cmp.verified"), X.t("aar.cmp.notVerifiable")]);
+  // (G3's fix round 1) a record not checkable here that names another browser: the table says so, as the lines do
+  const r2 = clone(S.rec);
+  r2.meta = Object.assign({}, r2.meta, { browser: "gecko" });
+  const ob = X.aarHTML(X.aar({ adapter: A, record: S.rec, exercise: S.result(), compare: X.compare([S.rec, r2], { verified: [true, false], browser: "blink" }) }), fmt);
+  const obRow = [...ob.slice(ob.indexOf('<section class="ex-aar-compare">')).matchAll(/<tr>(.*?)<\/tr>/g)][1][1];
+  assert.equal(cells(obRow)[2], X.t("aar.cmp.notVerifiable") + " · " + X.t("aar.cmp.otherBrowser", { family: "gecko" }), "the other browser named in the table");
+  assert.ok(!/<p>/.test(cmp.slice(0, cmp.indexOf("</section>"))) && text.includes("\n" + X.t("aar.cmp.this") + ": "), "the page's table in place of the lines, which the text keeps");
+  const pg = X.t("aar.cmp.rows", null, "en", "pathogen").split("|");
+  assert.deepEqual([pg.length, pg.filter((r, j) => r !== X.t("aar.cmp.rows").split("|")[j]).length, /victim/i.test(pg.join())], [6, 1, false], "disease mode's rows: infections, never victims");
+});
+
+// plan 5.4 (stage 3's stop and the user's answers): the written report's reveal says "1 true victim" when exactly one
+// victim is true (ER-17); package 10's report of the same record differs from it in that one line only
+test("Package 14 (stage 3): the written report's reveal says \"1 true victim\" when exactly one victim is true (ER-17), its one difference from package 10's", () => {
+  const X10 = package10Build(), S = drive(lurkerPlan(), () => 1), rep = X.aar({ adapter: A, record: S.rec, exercise: S.result() });
+  const sec = (Xm, r) => Xm.aarText(r, fmt).split("\n\n").find((b) => b.startsWith(X.t("aar.s.reveal") + "\n")).split("\n");
+  for (const asOf of [rep.reveal.home.official.asOf, -1]) {
+    const lines = {};
+    for (const v of [1, 3]) { const r = clone(rep); r.reveal.home.truth.victims = v; r.reveal.home.official.asOf = asOf; lines[v] = [sec(X, r), sec(X10, r)]; }
+    const [now, p10] = lines[1], diff = now.map((l, j) => j).filter((j) => now[j] !== p10[j]);
+    assert.equal(now.length, p10.length);
+    assert.deepEqual(diff.map((j) => [/ 1 true victim$/.test(now[j]), now[j] + "s" === p10[j]]), [[true, true]], "one line, its singular");
+    assert.deepEqual(lines[3][0], lines[3][1], "3 true victims: package 10's section");
+    assert.equal(X.t(asOf >= 0 ? "rv.homeCases1" : "rv.homeCasesNone1", { rep: "1", day: 1 }, "en", "pathogen"), X.t(asOf >= 0 ? "rv.homeCases" : "rv.homeCasesNone", { rep: "1", day: 1, tru: "1" }, "en", "pathogen"), "disease mode reads as before");
+  }
 });

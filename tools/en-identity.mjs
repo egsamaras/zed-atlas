@@ -438,7 +438,9 @@ export async function openSession(browser, { pageFile, framed, width, halt }) {
   const s = {
     page, target, log, framed, width, ctx, dir,
     ev: (fn, ...a) => target.evaluate(fn, ...a),
-    ready: () => target.waitForFunction(() => window.ZedDebug && window.ZedDebug.sim, { timeout: 60000 }),
+    // (package 14, ER-1; plan 5.4, G3's allow-list stop: a page reloaded over a saved exercise is ready when its cover shows,
+    // with no run built until Resume or Discard; ex/resume is its session's last state, so nothing presses Resume)
+    ready: () => target.waitForFunction(() => window.ZedDebug && (window.ZedDebug.sim || !document.getElementById('ex-resume').hidden), { timeout: 60000 }),
     click: (sel) => target.evaluate((q) => { const el = document.querySelector(q); if (!el) throw new Error('no element ' + q); el.click(); }, sel),
     wait: async (fn, arg, timeout = 8000) => { try { await target.waitForFunction(fn, { timeout, polling: 50 }, arg); return true; } catch (e) { return false; } },
     // a key on the focused element (or `sel`), dispatched in the page's own document, so it reaches a framed page too
@@ -507,6 +509,8 @@ export async function runStates(s, sess, visit, only, mode = {}) {
       await s.wait(() => window.ZedDebug.exercise.state.phase === 'decide');
       await s.ev(() => { window.__failAfter = window.ZedDebug.sim.day + 3; const X = window.ZedDebug.exercise; X.stage({ role: 'health', kind: 'none', reason: 'Watching the figures' }); X.commit(); });
       await s.click('#ex-play');
+      // (package 14, D14; plan 5.4, G3's allow-list stop: with the week-1 inject due, the first press arms Play; a second plays)
+      if (await s.ev(() => window.ZedDebug.exercise.state.phase === 'ready' && document.getElementById('ex-play').classList.contains('ex-armed'))) await s.click('#ex-play');
       if (!await s.wait(() => window.ZedDebug.exercise.state.halted, null, 30000)) throw new Error('no halt');
       await sleep(600);
     });

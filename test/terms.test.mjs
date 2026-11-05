@@ -1244,10 +1244,10 @@ test('Package 14 (stage 2): the fog note, the reveal\'s summary, the true series
   assert.ok(app.includes("W('tl.true' + k)"), 'the true series by index');
 });
 
-// Package 14 (plan 2.2.2, FW-5; plan 5.4, stage 2's second rulings): inside an exercise (ex.lock) zombie-mode fog keeps the
-// engine's words for a return of infection, as the exercise's own news does (U10's parity), until stage 3 moves both;
-// outside an exercise, and in disease mode, it is worded as FW-5 says. The page's evText and groupText on stand-ins.
-test('Package 14 (stage 2): inside an exercise, zombie-mode fog keeps the engine\'s words for a return of infection until stage 3', async () => {
+// Package 14 (plan 2.2.2, FW-5; plan 5.4, stage 2's second rulings): from stage 3 the exercise's own news words a return of
+// infection as FW-5 says, so the page's zombie-mode fog does too inside an exercise (ex.lock), as outside one and in
+// disease mode, with no exception left (U10's parity holds by design). The page's evText and groupText on stand-ins.
+test('Package 14 (stage 3): zombie-mode fog words a return of infection as FW-5 says, inside an exercise too', async () => {
   const Z = await load(), app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
   let mode = 'zombie';
   const ex = { lock: true }, pg = () => mode === 'pathogen', fogActive = () => true, sim = null, T = (k, p) => Z.t('pathogen', k, p), names = { '056': 'Belgium' };
@@ -1258,7 +1258,7 @@ test('Package 14 (stage 2): inside an exercise, zombie-mode fog keeps the engine
   const evText = eval('(' + src + ')'), GROUP_TEXT = { reinfected: (n) => `Infection returns to ${n} countries` }, PG_GROUP = eval('(' + pgs + ')'), groupText = eval(gs);
   const back = { type: 'reinfected', key: '056', day: 365, pri: 30, text: 'Infection returns to Belgium', data: {} };
   const fw5 = ['Belgium: infection returns; its official figures may show it only later', 'Infection returns to 2 countries; their official figures may show it only later'];
-  assert.deepEqual([evText(back), groupText('reinfected')(2)], ['Infection returns to Belgium', 'Infection returns to 2 countries'], 'zombie mode in an exercise: the engine\'s words');
+  assert.deepEqual([evText(back), groupText('reinfected')(2)], fw5, 'zombie mode in an exercise: FW-5');
   ex.lock = false;
   assert.deepEqual([evText(back), groupText('reinfected')(2)], fw5, 'zombie mode outside an exercise: FW-5');
   mode = 'pathogen'; ex.lock = true;

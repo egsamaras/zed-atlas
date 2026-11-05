@@ -149,6 +149,33 @@ const EN = {
   "planner.summary": "{title}: {cell}, {weeks} weeks from day {day}",
   "planner.injCount.one": "1 scheduled inject",
   "planner.injCount.other": "{n} scheduled injects",
+  // (package 14: EP-5's week days; EP-4's field messages, newPlan's error.msg; EP-12's flag)
+  "planner.weekDays": "Week {week} · days {from}–{to}",
+  "plan.inj": "Inject {i} ({kind}, week {week}): {what}",
+  "plan.what.text": "write the news text",
+  "plan.what.key": "choose a country",
+  "plan.what.n": "give a number of people from 1 to 1,000",
+  "plan.what.value": "choose a setting",
+  "plan.what.long": "shorten its text",
+  "plan.what.bad": "incomplete, or not for this cell",
+  "plan.outside": "Outside the exercise (week {week} of {weeks})",
+  // (package 14, stage 3, the page: how an exercise works, its words, and what the room will see (EP-7); a changed plan's
+  // close (EP-2); World posture's second list (EP-3); the home and the injects' countries to choose (EP-10, EP-11); step 7's
+  // start (EP-8); Save plan and a saved file (EP-9); New outbreak from step 1 (EP-2))
+  "how.title": "How an exercise works",
+  "how.text": "Plan here. The room reads a briefing, then plays a week at a time: teams read the news and official figures, decide and commit, and the run plays on. Then the truth is revealed, and the report keeps the record.",
+  "how.gloss": "Cell: who plays, a country's government or an international body. Inject: news or an event for the room. Lead: days from the start until the outbreak reaches the home. Announced or Silent: whether the room sees the inject's own line. Truth flag: whether news is true, shown only in the report. Audience: who sees it.",
+  "planner.sees": "The room will see: {line}",
+  "planner.silentHelp": "Silent hides this inject's own line; any public news it causes still appears.",
+  "planner.textHelp": "Optional: the room's own line for this event.",
+  "planner.discard": "Discard this plan?",
+  "planner.injSetting": "New setting",
+  "planner.choose": "Choose a country",
+  "planner.homeOrigin": "The outbreak begins in the home; Find a scenario looks for one arriving from elsewhere.",
+  "planner.sumRehearse": "Start day: rehearse to compute it",
+  "planner.savePlan": "Save plan",
+  "planner.change": "Change it in New outbreak",
+  "record.file": "Or open a saved file",
   "audience.all": "Everyone",
   "truth.true": "True",
   "truth.false": "False",
@@ -168,6 +195,11 @@ const EN = {
   "warn.responsesOff": "Responses are off in this scenario: the ministry's own count is not available.",
   "warn.denialOff": "Denial is off in this scenario: going public and a cover-up admission are not available.",
   "warn.ownFiguresOff": "Governments' own figures are off in this scenario: the ministry's own count is not available.",
+  // (package 14, EP-6: the warnings' block, each warning's fix; an International cell's note, neutral)
+  "warn.heading": "Check before you run",
+  "warn.fixFind": "Fix: use Find a scenario.",
+  "warn.fixWeeks": "Fix: shorten Weeks to play to {n} or fewer.",
+  "rh.cell": "Going public belongs to a Country cell's government.",
   "refuse.endsBeforeStart": "The run ends on day {day}, before the exercise would start. Choose another start or scenario.",
   "refuse.noReport": "No government reports a case in this scenario, so the automatic start cannot be used.",
   "refuse.startRange": "Choose a start day between {min} and {max}.",
@@ -197,7 +229,7 @@ const EN = {
   "card.intl": "You are an international health body with world reach.",
   "card.strain": "The strain: {strain}. {blurb}",
   "card.origin": "The outbreak began in {country}.",
-  "card.unknown": "Where the outbreak began, and what it is, are not yet known.",
+  "card.unknown": "The facilitator has not told you where the outbreak began or what strain it is; you will learn what the news and official figures show.",
   "card.turnText": "Each week: read the official figures and the news, discuss, decide with a reason, then commit. Decisions act from the next day.",
   "card.objectives": "Objectives",
   "card.noObjectives": "No objectives were set.",
@@ -233,9 +265,18 @@ const EN = {
   "desk.committed": "Committed",
   "desk.play.one": "Play 1 week",
   "desk.play.other": "Play {n} weeks",
+  // (package 14, stage 3, the page: D14's second press, ER-3's turn strip, ER-4's summary, ER-6's form line)
+  "desk.playDue.one": "1 inject not issued: it will carry over. Press again to play",
+  "desk.playDue.other": "{n} injects not issued: they will carry over. Press again to play",
+  "strip.inj": "Injects ({n} due)",
+  "strip.commit": "Commit",
+  "strip.play": "Play",
+  "desk.sum": "Staged for the commit: {list}",
+  "desk.now": "Currently:",
   "desk.skip": "Go to the desk",
   "desk.reopen": "Reopen week {week}",
   "desk.reopenBlocked": "An inject followed the commit: decisions stand",
+  "desk.reopenAnswer": "An answer followed the commit: decisions stand",
   "desk.lost": "Your government has lost control: orders cannot be carried out.",
   "desk.self": "Choose another country than your own.",
   "desk.badValue": "Choose a setting.",
@@ -361,6 +402,10 @@ const EN = {
   "answer.noreply": "{Country} does not reply",
   "answer.lapsed": "No reply from {country}",
   "req.waiting": "{role} asks {country}: {what}",
+  // (package 14, ER-17: a request in a few words; Truth now's fields labelled; one true victim)
+  "req.ask.air": "{role} asks {country} to ground flights",
+  "req.ask.border": "{role} asks {country} to seal its borders",
+  "req.ask.assist": "{role} asks {country} for assistance",
   "bf.home": "{Country}: official figures",
   "bf.status": "Official status",
   "bf.cases": "Reported cases",
@@ -389,6 +434,14 @@ const EN = {
   "partner.sea": "Sea neighbour",
   "bf.flagsAir": "flights grounded",
   "bf.flagsBorder": "borders sealed",
+  // (package 14, ER-6: the border desk's own airports and borders, from the public flags)
+  "bf.yours": "Your airports and borders",
+  "bf.yourAir": "Your airports",
+  "bf.yourBorder": "Your borders",
+  "bf.open": "Open",
+  "bf.closedAir": "Flights grounded",
+  "bf.closedBorder": "Sealed",
+  "bf.since": "Since day {day}",
   "fac.heading": "Facilitator",
   "fac.turn": "Week {week} · boundary day {day} · {phase}",
   "fac.weeksTurn": "Weeks in this turn",
@@ -417,11 +470,19 @@ const EN = {
   "fac.openRecord": "Open a record",
   "fac.saved": "This exercise is saved on this device.",
   "fac.truth": "Truth now",
-  "fac.truthConfirm": "Show the truth on this screen",
+  "fac.truthConfirm": "Blank the projector, then press again to show the truth",
   "fac.runsheet": "Run sheet",
-  "fac.runsheetConfirm": "Show the run sheet on this screen",
+  "fac.runsheetConfirm": "Blank the projector, then press again to show the run sheet",
   "fac.endNow": "End now",
   "fac.endConfirm": "Press again to end the exercise",
+  // (package 14, stage 3, the page: ER-15, ER-3's weeks warning, ER-9, ER-8 and RS-10)
+  "fac.endStaged.one": "Press again to end: 1 staged decision will not be committed",
+  "fac.endStaged.other": "Press again to end: {n} staged decisions will not be committed",
+  "fac.carry.one": "1 scheduled inject will carry over to a later week",
+  "fac.carry.other": "{n} scheduled injects will carry over to a later week",
+  "fac.issuedTo": "Issued to {role}: {text}",
+  "fac.projector": "Large text (projector)",
+  "fac.jump": "Go to the facilitator panel",
   "fac.endBlocked": "Pause at the end of this week first",
   "fac.leave": "Leave the exercise",
   "fac.leaveConfirm": "Copy the report and the record first: leaving clears this exercise from the device. Press again to leave.",
@@ -459,6 +520,8 @@ const EN = {
   "tn.first": "First infection: day {day}",
   "tn.detect": "Detected: day {day}",
   "tn.never": "Not yet",
+  "tn.firstNot": "First infection: not yet",
+  "tn.detectNot": "Detected: not yet",
   "tn.plannedDay": "Denying; planned announcement on day {day}",
   "tn.notDenying": "Not denying",
   "tn.none": "None",
@@ -478,6 +541,7 @@ const EN = {
   "headline.none": "No new official reports",
   "live.start": "Exercise: {title}. Week 1 begins on day {day}.",
   "tile.week": "Exercise · week {week}",
+  "map.you": "You: {country}",
   "status.week": "Week {week} begins.",
   "status.reported.one": "1 country reported this week.",
   "status.reported.other": "{n} countries reported this week.",
@@ -511,6 +575,8 @@ const EN = {
   "rv.home": "{Country}: reported against true",
   "rv.homeCases": "Cases: {rep} reported (as of day {day}), {tru} true victims",
   "rv.homeCasesNone": "Cases: no report yet, {tru} true victims",
+  "rv.homeCases1": "Cases: {rep} reported (as of day {day}), 1 true victim",
+  "rv.homeCasesNone1": "Cases: no report yet, 1 true victim",
   "rv.homeActive": "Active cases: {rep} reported, {tru} true",
   "rv.homeStatus": "Status: {rep} officially, {tru} in truth",
   "rv.gaps": "The largest gaps",
@@ -530,7 +596,7 @@ const EN = {
   "rv.trueMap": "Show the true map",
   "rv.hideMap": "Hide the true map",
   "rv.openAar": "Open the after-action report",
-  "resume.text": "An exercise is saved on this device: {title}, week {week}.",
+  "resume.text": "Exercise paused (week {week}): {title}.",
   "resume.resume": "Resume",
   "resume.discard": "Discard",
   "resume.discardConfirm": "Press again to discard",
@@ -561,6 +627,12 @@ const EN = {
   "refuse.otherMode": "This record was made in the tool's other outbreak mode, so it cannot be opened in this exercise.",
   "refuse.world": "This record was made with other world data.",
   "refuse.effect": "This record has a decision whose effect does not match its kind.",
+  // (package 14, EP-15: a refusal says what was pasted, and never "record" of a plan)
+  "refuse.code": "That is a scenario code: use it in step 1 of Plan an exercise.",
+  "refuse.checkPlan": "This plan was changed after it was copied. Copy it again from the planner.",
+  "refuse.plan": "This plan has a missing or malformed field.",
+  "refuse.planSize": "This plan is too large to run: shorten its texts or remove injects.",
+  "refuse.planCtrl": "Remove tabs and other control characters from this plan's texts.",
   "aar.title": "After-action report: {title}",
   "aar.s.header": "The exercise",
   "aar.s.reveal": "The reveal",
@@ -598,6 +670,8 @@ const EN = {
   "aar.asOfNote": "As of day: the day a reported figure describes. A later report can re-estimate the same day at its own rate of counting, so one as-of day can carry two different figures.",
   "aar.chart": "{Country}: reported, ministry and true active cases by week. The table above gives the same figures.",
   "aar.chartWorld": "The world: reported cases and true victims by week. The table above gives the same figures.",
+  // (package 14, ER-7: in place of a chart whose every value is under the floor)
+  "aar.chartLow": "Every figure stayed under {n}: see the table above.",
   "aar.series.rep": "Reported",
   "aar.series.own": "Ministry's count",
   "aar.series.act": "True",
@@ -621,8 +695,10 @@ const EN = {
   "aar.dec.standingAir": "Standing policy closed your airports on day {day}.",
   "aar.dec.standingBorder": "Standing policy closed your borders on day {day}.",
   "aar.dec.standingNever": "Standing policy never did this in this run.",
-  "aar.dec.loo": "In this run, without this order, {country} would have had {v} victims by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
-  "aar.dec.looWorld": "In this run, without this order, the world would have had {v} victims by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
+  // (package 14, ER-12: one replay's figures, worded as such; the button that asks for one)
+  "aar.dec.loo": "In one replay without this order, {country} had {v} victims by day {day}, against {w} in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.",
+  "aar.dec.looWorld": "In one replay without this order, the world had {v} victims by day {day}, against {w} in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.",
+  "aar.dec.looRun": "Replay without this order",
   "aar.dec.none": "No decisions were committed.",
   "aar.base.intro": "With the same injects and none of your decisions, in the same run:",
   "aar.base.first": "First true infection in {country}: {a} in the baseline, {b} in this exercise.",
@@ -669,6 +745,12 @@ const EN = {
   "aar.cmp.public": "Went public: {day}",
   "aar.cmp.decisions": "Decisions: {list}",
   "aar.cmp.otherBrowser": "Saved in another browser ({family}), the likely cause.",
+  // (package 14, ER-13)
+  "aar.cmp.paste": "Paste another cell's record (up to 6)",
+  "aar.cmp.add": "Add record",
+  "aar.cmp.plan": "That is a plan; paste a finished record",
+  // (package 14, stage 3, the page: the comparison table's rows, ER-13)
+  "aar.cmp.rows": "Checked|Victims at the end|Decisions|Airports closed|Borders closed|Went public",
   "aar.next.label": "The simulation's own story, not a forecast.",
   "aar.next.button": "What happened next",
   "aar.next.text": "With your last orders kept, the run ended on day {day} ({outcome}).",
@@ -693,6 +775,8 @@ const EN = {
   "prompt.closure": "Your {what} closed on day {day}; the infection had arrived on day {a}, and your figures first showed it on day {r}. What did the closure cost, and what did it buy?",
   "prompt.closureUnseen": "Your {what} closed on day {day}; the infection had arrived on day {a}, and your figures never showed it. What did the closure cost, and what did it buy?",
   "prompt.closureBefore": "Your {what} closed on day {day}, before the infection reached your country. What did the closure cost, and what did it buy?",
+  // (package 14, ER-6: the order met a closure already in force)
+  "prompt.closureEarlier": "Your {what} were already closed, since day {day}, when the room ordered them closed in week {week}. What did the order add?",
   "prompt.silence": "Your government stayed silent for {n} days. What did that cost, and who knew?",
   "prompt.silenceBetween.one": "Your government's standing rules admitted the outbreak 1 day after your ministry confirmed it, between turns. What would the room have done?",
   "prompt.silenceBetween.other": "Your government's standing rules admitted the outbreak {n} days after your ministry confirmed it, between turns. What would the room have done?",
@@ -725,6 +809,7 @@ const PG_EN = {
   "planner.scenario": "{strain}, beginning in {country}, seed {seed}",
   "planner.discloseStrain": "Tell the room the disease",
   "card.strain": "The disease: {strain}. {blurb}",
+  "card.unknown": "The facilitator has not told you where the outbreak began or what disease it is; you will learn what the news and official figures show.",
   "unsupported.military": "Public-health capacity stays with the facilitator.",
   "dec.hm.help": "Recorded only: this simulation has no national lever for it. World surveillance, cordons and stay-at-home policy belong to an International cell or the facilitator.",
   // R-T round 5: a grounding cuts 70–99% of a country's flights (src/sim.js keeps 1 − (0.7 + 0.29 × government
@@ -732,6 +817,7 @@ const PG_EN = {
   "dec.air.help": "From the next day. Grounding flights is public and acts at both ends; it cuts the country's flights by 70–99% (more for a more effective government), not all of them. Standing policy does not reopen a closure your government's own rules already put in force.",
   "dec.world.travelPolicy.help": "In this simulation every government follows it. A grounding cuts a country's flights by 70–99% (more for a more effective government), not all of them. Lowering it cancels closures that are ordered but not yet in force.",
   "bf.flagsAir": "most flights grounded",
+  "bf.closedAir": "Most flights grounded",
   "dec.border.help": "From the next day. A sealed border cuts inbound crossings only, by land, fixed link and sea. Standing policy does not reopen a closure your government's own rules already put in force.",
   "dec.world.surveillance.help": "Raises or lowers how quickly health authorities everywhere notice severe cases and confirm imported ones, and so the reported figures.",
   "dec.world.cordons.help": "Seal infected districts once an outbreak is confirmed: fewer infected people leave and people mix less, but contact tracers reach fewer of the infected.",
@@ -755,6 +841,7 @@ const PG_EN = {
   "tn.victims": "Infections acquired there: {n}",
   "tn.first": "Infection first reached it: day {day}",
   "tn.dead": "Deaths: {n}",
+  "tn.firstNot": "Infection first reached it: not yet",
   "rv.cases": "Cases: {rep} reported, {tru} people infected in truth",
   "rv.dead": "Deaths: {rep} reported, {tru} true",
   // R-T step 9, round 3: a country's reported cases include imported ones, while its people infected in truth are those
@@ -763,6 +850,8 @@ const PG_EN = {
   // the reveal lists is the observer's and the report's (unchanged), so the heading claims no gap.
   "rv.homeCases": "Cases reported as of day {day}, imported ones included: {rep}; infections acquired there, in truth: {tru}",
   "rv.homeCasesNone": "Cases: no report yet; infections acquired there, in truth: {tru}",
+  "rv.homeCases1": "Cases reported as of day {day}, imported ones included: {rep}; infections acquired there, in truth: 1",
+  "rv.homeCasesNone1": "Cases: no report yet; infections acquired there, in truth: 1",
   // R-T round 4: the home's reported active cases are the estimate the desk names them ("bf.active"), never "Active cases:
   // 8 reported, 23 true" beside 5 cases reported (SARS-like, Singapore cell, day 126)
   "rv.homeActive": "Active cases (reported estimate): {rep}; in truth: {tru}",
@@ -804,8 +893,9 @@ const PG_EN = {
   // (final review: the figure is the world's people ever infected, Σ(pop0 − S − R), so "by that day", never "that day",
   // which reads as the people infected now)
   "aar.dec.seenWorld": "Seen: reported cases worldwide: {rep}. People infected in truth by that day: {victims}.",
-  "aar.dec.loo": "In this run, without this order, {country} would have had {v} infections acquired there by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
-  "aar.dec.looWorld": "In this run, without this order, the world would have had {v} people infected by day {day} instead of {w}. Decisions interact; this is one run, not a forecast.",
+  "aar.dec.loo": "In one replay without this order, {country} had {v} infections acquired there by day {day}, against {w} in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.",
+  "aar.dec.looWorld": "In one replay without this order, the world had {v} people infected by day {day}, against {w} in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.",
+  "aar.cmp.rows": "Checked|Infections by the end|Decisions|Airports closed|Borders closed|Went public",
   // (R-T round 2: the first day is when infection first reached the country, an imported case included, so "First true
   // infection in Spain: day 35" read as a contradiction above "Infections acquired in Spain by day 55: 0")
   "aar.base.first": "Infection first reached {country} (an imported case or not): {a} in the baseline, {b} in this exercise.",
@@ -1091,8 +1181,9 @@ const SCHEMA = {
 deepFreeze(SCHEMA);
 
 // A schema violation, carried as an exception inside the walkers and turned into {error} by decode.
-function Refusal(code, detail) { this.code = code; this.detail = detail || ''; }
-function refuse(code, detail) { throw new Refusal(code, detail); }
+// (package 14, EP-15: key, when given, words the refusal for what was pasted; the code is unchanged)
+function Refusal(code, detail, key) { this.code = code; this.detail = detail || ''; this.key = key; }
+function refuse(code, detail, key) { throw new Refusal(code, detail, key); }
 // The commonest refusal, refuse('schema', detail): a schema violation.
 function bad(detail) { refuse('schema', detail); }
 // The results the session and the adapter return: {ok, reasonKey}, an act not applied ({applied: false, why}) and a
@@ -1213,23 +1304,26 @@ function decisionOk(x, cell, mode, committed) {
   if (x.conf !== undefined) oneOf(x.conf, CONF_IDS, 'confidence');
   return d;
 }
-// An inject's parameters (a plan inject, or a live inject act) against the catalogue and the cell.
-function injectParamsOk(x, cell, mode) {
-  const d = INJ_BY[x.kind];
+// An inject's parameters (a plan inject, or a live inject act) against the catalogue and the cell. (package 14, EP-4: w,
+// planOk's field record, gets the part each check concerns)
+function injectParamsOk(x, cell, mode, w) {
+  const d = INJ_BY[x.kind], P = (p) => { if (w) w.part = p; };
   if (!d) bad('unknown inject ' + x.kind);
   if (d.cell && d.cell !== cell.kind) bad('inject not for this cell');
   const allowed = new Set(d.needs.concat(d.may));
   for (const f of ['key', 'value', 'n', 'src', 'text']) {
+    P(f);
     if (x[f] === undefined) { if (d.needs.indexOf(f) >= 0) bad('inject needs ' + f); continue; }
     if (!allowed.has(f)) bad('inject takes no ' + f);
   }
-  if (x.key !== undefined) keyOk(x.key, 'inject');
-  if (x.src !== undefined) keyOk(x.src, 'source');
-  if (x.text !== undefined) strOk(x.text, LIMITS.text, true);
-  if (x.n !== undefined) intIn(x.n, 1, LIMITS.importMax, 'count');
+  P('key'); if (x.key !== undefined) keyOk(x.key, 'inject');
+  P('src'); if (x.src !== undefined) keyOk(x.src, 'source');
+  P('text'); if (x.text !== undefined) strOk(x.text, LIMITS.text, true);
+  P('n'); if (x.n !== undefined) intIn(x.n, 1, LIMITS.importMax, 'count');
+  P('value');
   if (x.kind === 'order') {
     if (typeof x.value !== 'string' || !/^(air|border):(auto|closed|open)$/.test(x.value)) bad('order value');
-    if (cell.home && x.key === cell.home) bad('order on the home');
+    if (cell.home && x.key === cell.home) { P('key'); bad('order on the home'); }
   }
   if (x.kind === 'posture') {
     const m = typeof x.value === 'string' ? /^([A-Za-z]+):(-?[0-9]+(?:\.[0-9]+)?)$/.exec(x.value) : null;
@@ -1239,37 +1333,51 @@ function injectParamsOk(x, cell, mode) {
 }
 function audienceOk(a, cell) { if (a !== 'all') oneOf(a, ROLES[cell.kind], 'audience'); return a; }
 
-// The plan's semantic rules (after the schema walk).
+// The plan's semantic rules (after the schema walk). (package 14, EP-4: a refusal carries the field it concerns, e.field:
+// {f, i, part}, i counting teams or injects from 0; newPlan words it for the planner)
 function planOk(plan, mode) {
+  let w = {f: 'title'};
+  try {
   strOk(plan.title, LIMITS.title, false);
   if (!plan.title.length) bad('title');
+  w = {f: 'objectives'};
   strOk(plan.objectives, LIMITS.long, true);
   const s = plan.scenario;
+  w = {f: 'scenario'};
   keyOk(s.pz, 'patient zero');
   intIn(s.region, 0, 35, 'region');
   intIn(s.seed, 0, 4294967295, 'seed');
   intIn(s.seedCount, 1, LIMITS.seedCountMax, 'seed count');
   strOk(s.code, 64, false);
   const c = plan.cell;
+  w = {f: 'home'};
   oneOf(c.kind, ['country', 'international'], 'cell');
   if (c.kind === 'country') keyOk(c.home, 'home'); else if (c.home !== undefined) bad('an international cell has no home');
   const roles = ROLES[c.kind];
+  w = {f: 'team'};
   if (c.teams.length !== roles.length) bad('teams');
-  c.teams.forEach((tm, j) => { if (tm.role !== roles[j]) bad('team role'); strOk(tm.name, LIMITS.name, false); });
+  c.teams.forEach((tm, j) => { w = {f: 'team', i: j}; if (tm.role !== roles[j]) bad('team role'); strOk(tm.name, LIMITS.name, false); });
+  w = {f: 'start'};
   oneOf(plan.start.rule, ['auto', 'chosen'], 'start rule');
   intIn(plan.start.day, 0, 5000, 'start day');
+  w = {f: 'lead'};
   if (plan.start.rule === 'auto' && c.kind === 'country') intIn(plan.start.lead, LIMITS.leadMin, LIMITS.leadMax, 'lead');
   else if (plan.start.lead !== undefined) bad('lead');
+  w = {f: 'weeks'};
   intIn(plan.weeks, 1, LIMITS.weeks, 'weeks');
   const ids = new Set();
-  for (const x of plan.injects) {
+  plan.injects.forEach((x, j) => {
+    w = {f: 'inject', i: j};
     if (!ID_RE.test(x.id) || ids.has(x.id)) bad('inject id');
     ids.add(x.id);
+    w.part = 'week';
     intIn(x.week, 1, plan.weeks, 'inject week');
-    injectParamsOk(x, c, mode);
+    injectParamsOk(x, c, mode, w);
+    w.part = null;
     audienceOk(x.audience, c);
     if (x.truth !== undefined) oneOf(x.truth, TRUTH_FLAGS, 'truth flag');
-  }
+  });
+  } catch (e) { if (e instanceof Refusal) e.field = w; throw e; }
 }
 const BRANCHES = ['admitted', 'announced', 'neutral'], SRCS = ['own', 'field', 'report'], FORMS = ['weeks', 'neighbours', 'none', 'recent'];
 function outOk(o) {
@@ -1433,7 +1541,7 @@ function wrapLines(s, w) {
 const EDGE = /^[ \t\r]+|[ \t\r]+$/g;
 function stripLine(l) { return l.replace(EDGE, ''); }
 function toError(e) {
-  if (e instanceof Refusal) return {code: e.code, key: REFUSAL_KEY[e.code], detail: e.detail};
+  if (e instanceof Refusal) return {code: e.code, key: e.key || REFUSAL_KEY[e.code], detail: e.detail};
   return {code: 'schema', key: REFUSAL_KEY.schema, detail: String(e && e.message || e)};
 }
 // A pathogen record's text follows the statement with disease mode's sentence (use.disease: the statement says the virus
@@ -1508,7 +1616,7 @@ function decode(text, ctx) {
     const lines = text.replace(/^\uFEFF/, '').split('\n');
     let h = -1, c = -1, sum = '';
     for (let j = 0; j < lines.length; j++) if (stripLine(lines[j]) === HEADER) { h = j; break; }
-    if (h < 0) refuse('header');
+    if (h < 0) { if (/^\s*[ZP][1-3]-\S+\s*$/.test(text)) refuse('header', 'scenario code', 'refuse.code'); refuse('header'); }
     for (let j = lines.length - 1; j > h; j--) {
       const m = /^CHECK ([0-9a-f]{8})$/.exec(stripLine(lines[j]));
       if (m) { c = j; sum = m[1]; break; }
@@ -1523,7 +1631,7 @@ function decode(text, ctx) {
     engineHead(obj.engine, ctx);
     const mode = modeOf(obj);
     if (canon(obj, 'record', mode) !== json) refuse('canonical');
-    if (fnv1a32(canon(withoutMeta(obj), 'record', mode)) !== sum) refuse('check');
+    if (fnv1a32(canon(withoutMeta(obj), 'record', mode)) !== sum) { if (obj.session.phase === 'plan') refuse('check', 'plan', 'refuse.checkPlan'); refuse('check'); }
     const rec = copyOf(obj, 'record', mode);
     recordOk(rec, ctx && ctx.adapter ? ctx.adapter.cadence : 7);
     engineOk(rec, ctx);
@@ -1579,8 +1687,20 @@ function newPlan(input, ctx) {
     if (!roomOk(probe, ROOM.act)) refuse('limits', 'size');
     return {plan};
   } catch (e) {
-    return {error: toError(e)};
+    return {error: planError(e, input, ctx && ctx.adapter ? ctx.adapter.mode : 'zombie')};
   }
+}
+// (package 14, EP-4 and EP-15) newPlan's error in the planner's words, never "record": key (no placeholder), and, when
+// planOk named the field (field: {f, i, part}), msg ({key, params}, for say()) naming it; msg is key's otherwise.
+const PLAN_MSG = {text: 'plan.what.text', key: 'plan.what.key', src: 'plan.what.key', n: 'plan.what.n', value: 'plan.what.value', week: 'plan.outside',
+  title: 'refuse.title', objectives: 'refuse.text', team: 'refuse.text', home: 'refuse.home', weeks: 'refuse.weeks', lead: 'refuse.lead', start: 'refuse.startRange', scenario: 'refuse.scenario'};
+function planError(e, input, mode) {
+  const er = toError(e), w = e && e.field, x = w && w.f === 'inject' && ((input.injects || [])[w.i] || {}), k = x && INJ_BY[x.kind], T = (q, p) => t(q, p, null, mode);
+  er.key = er.code === 'controls' ? 'refuse.planCtrl' : er.code === 'limits' && !w ? 'refuse.planSize' : 'refuse.plan';
+  er.field = w;
+  er.msg = !w || er.code === 'controls' ? W(er.key) : x ? W('plan.inj', {i: w.i + 1, kind: k ? T(k.labelKey) : x.kind, week: x.week,
+    what: T(er.code === 'limits' ? 'plan.what.long' : PLAN_MSG[w.part] || 'plan.what.bad', {week: x.week, weeks: input.weeks || 8})}) : W(PLAN_MSG[w.f] || er.key, {n: w.f === 'team' ? LIMITS.name : LIMITS.long, min: 0, max: 5000});
+  return er;
 }
 // newRecord(plan, adapter, world[, meta]): a record with an empty session (phase "plan"): "Copy plan" writes it.
 function newRecord(plan, adapter, world, meta) {
@@ -1620,7 +1740,9 @@ const ZOMBIE_TEXT = Object.freeze({
   flight: (name) => `${name} confirms its first cases as zombies walk off a plane`,
   flightFrom: (name, from) => `${name} confirms its first cases as zombies walk off a flight from ${from}`,
   abroad: 'abroad',
-  confirms: (name) => `${name} confirms its first cases`
+  confirms: (name) => `${name} confirms its first cases`,
+  // (package 14, FW-5: a return of infection is news on its true day, its figures later, as the page's fog words it)
+  events: Object.freeze({reinfected: (name) => `${name}: infection returns; its official figures may show it only later`})
 });
 // Pathogen mode (package 11, plan section 6.6): the same deny-lists (ZOMBIE_FOG; `lifted` is listed nowhere, so it is visible), and
 // the page's pathogen texts: the official milestone "Reported active cases pass {label}" (plan section 6.3). Nobody flies ill (§3.8),
@@ -1636,7 +1758,7 @@ const PATHOGEN_TEXT = Object.freeze({
   confirms: (name) => `${name} confirms its first cases`,
   events: Object.freeze({
     airClosed: (name) => `${name} grounds most flights`,
-    reinfected: (name) => `${name}: infection returns; its official figures may show it only later`
+    reinfected: ZOMBIE_TEXT.events.reinfected
   })
 });
 // Where a zombie flight came from, as the page's flightFrom words it: the departure airport's city (or name) with its IATA
@@ -2074,6 +2196,11 @@ function adapter(ZSim, ZOfficial, opts) {
         hi = mustIdx(world, cell.home);
         res.home = row(v, hi);
         res.partners = A.partners(world, cell.home).map((p) => { const r = row(v, world.keyToIndex.get(p.key)); r.kind = p.kind; return r; });
+        // (package 14, ER-6: since when the home's airports (flag 1) and borders (flag 2) are officially closed, -1 if open:
+        // the public flags of each earlier day, never the truth)
+        const since = (b) => { if (!(res.home.flags & b)) return -1; let k = d; while (k > 0 && obs.view(k - 1).flags[hi] & b) k--; return k; };
+        res.home.airSince = since(1);
+        res.home.borderSince = since(2);
         if (!sim._knPub) res.own = {off: true};
         else if (d !== obs.lastDay) res.own = null;
         else if (!(sim._knPub[hi] >= 0)) res.own = {none: true};
@@ -2551,7 +2678,8 @@ function session(A, world, rec, run, prior) {
   S.canReopen = () => {
     if (ses.phase !== 'ready') return notOk('desk.notNow');
     const acts = cur().acts, first = acts.findIndex((a) => a.t === 'decision');
-    if (first < 0 || acts.slice(first).some((a) => a.t !== 'decision')) return notOk('desk.reopenBlocked');
+    const after = first < 0 ? null : acts.slice(first).find((a) => a.t !== 'decision');
+    if (first < 0 || after) return notOk(after && after.t !== 'inject' ? 'desk.reopenAnswer' : 'desk.reopenBlocked');
     return okay();
   };
   // Reopen: the committed decisions go to `withdrawn` and back to staged;
@@ -2675,6 +2803,8 @@ function resume(A, world, rec, opts) {
 
 // --- rehearsal and "Find a scenario" (plan section 3.11)
 function W(key, params) { return {key, params: params || {}}; }
+// (package 14, EP-6: a warning or refusal with its fix, {key, params, fix: {key, params}})
+const fixed = (w, fix) => Object.assign(w, {fix});
 // rehearse(adapter, world, plan[, {hooks}]) → facts.
 function rehearse(A, world, plan, opts) {
   opts = opts || {};
@@ -2684,7 +2814,7 @@ function rehearse(A, world, plan, opts) {
     refused: [], warnings: [], injects: [], unsupported: []};
   const hooks = opts.hooks || {};
   for (const h of ['responses', 'denial', 'ownFigures']) if (hooks[h] === false) facts.warnings.push(W(h === 'responses' ? 'warn.responsesOff' : h === 'denial' ? 'warn.denialOff' : 'warn.ownFiguresOff'));
-  for (const k of ['public', 'coverup', 'own']) { const s = A.supports(k, {cell, hooks}); if (!s.ok) facts.unsupported.push({kind: k, reasonKey: s.reasonKey}); }
+  for (const k of ['public', 'coverup', 'own']) { const s = A.supports(k, {cell, hooks}); if (!s.ok) facts.unsupported.push({kind: k, reasonKey: s.reasonKey === 'unsupported.cell' ? 'rh.cell' : s.reasonKey}); }
   if (!(Number.isInteger(weeks) && weeks >= 1 && weeks <= LIMITS.weeks)) { facts.refused.push(W('refuse.weeks')); return facts; }
   if (home == null && cell.kind === 'country') { facts.refused.push(W('refuse.home')); return facts; }
   const run = A.start(world, plan.scenario, {hooks});
@@ -2695,7 +2825,7 @@ function rehearse(A, world, plan, opts) {
   facts.firstReport = f.firstReport;
   let start;
   if (st.rule === 'chosen') start = st.day;
-  else if (f.firstReport < 0) { facts.refused.push(W('refuse.noReport')); }
+  else if (f.firstReport < 0) { facts.refused.push(fixed(W('refuse.noReport'), W('warn.fixFind'))); }
   else if (cell.kind !== 'country') start = f.firstReport;
   else {
     const L = st.lead == null ? LIMITS.leadDefault : st.lead;
@@ -2714,9 +2844,10 @@ function rehearse(A, world, plan, opts) {
   facts.outcome = f.outcome;
   facts.lastDay = f.day;
   if (start === undefined) return facts;
-  if (f.outcome && f.outcome.day <= start) { facts.refused.push(W('refuse.endsBeforeStart', {day: f.outcome.day})); return facts; }
-  if ((f.outcome && f.outcome.day < facts.end) || facts.end > maxD) facts.warnings.push(W('warn.endsEarly', {day: f.outcome ? f.outcome.day : maxD}));
-  if (home && (f.home.first < 0 || f.home.first > facts.end)) facts.warnings.push(W('warn.homeNotReached', {key: home}));
+  if (f.outcome && f.outcome.day <= start) { facts.refused.push(fixed(W('refuse.endsBeforeStart', {day: f.outcome.day}), W('warn.fixFind'))); return facts; }
+  const last = f.outcome ? f.outcome.day : maxD;
+  if ((f.outcome && f.outcome.day < facts.end) || facts.end > maxD) facts.warnings.push(fixed(W('warn.endsEarly', {day: last}), W('warn.fixWeeks', {n: Math.max(1, Math.floor((last - start) / CAD))})));
+  if (home && (f.home.first < 0 || f.home.first > facts.end)) facts.warnings.push(fixed(W('warn.homeNotReached', {key: home}), W('warn.fixFind')));
   // the scheduled injects, each on its week's boundary in the plain run with the earlier ones applied
   const inj = (plan.injects || []).map((x, j) => ({x, j})).sort((a, b) => (a.x.week - b.x.week) || (a.j - b.j));
   if (inj.length) {
@@ -2838,6 +2969,9 @@ function brief(pub, ctx) {
     sections.push({id: 'own', heading: T('bf.own'), notPublic: true, note: T('desk.notPublic'), rows: [row]});
   }
   if (role === 'border' && pub.home) {
+    // (package 14, ER-6: the home's airports and borders, officially open or closed and since when: adapter.pub's flags)
+    const h = pub.home, mine = (b, since, label, closed) => { const r = {label: T(label), value: T(h.flags & b ? closed : 'bf.open')}; if (h.flags & b && since >= 0) r.note = T('bf.since', {day: since}); return r; };
+    sections.push({id: 'yours', heading: T('bf.yours'), rows: [mine(1, h.airSince, 'bf.yourAir', 'bf.closedAir'), mine(2, h.borderSince, 'bf.yourBorder', 'bf.closedBorder')]});
     const kindKey = {air: 'partner.air', land: 'partner.land', sea: 'partner.sea'};
     const rows = pub.partners.map((p) => {
       const fl = [];
@@ -2907,7 +3041,7 @@ function aar(input) {
     silent: {count: rv.silent.count, victims: R(rv.silent.victims)}, frozen: {count: rv.frozen.count}, home: null};
   if (home) {
     const o = A.official(ex.sim, ex.obs, home, E), x = tr(ex, home, E);
-    report.reveal.home = {key: home, official: o, truth: {status: x.status, act: x.act, victims: x.victims, dead: x.dead}};
+    report.reveal.home = {key: home, official: o, truth: {status: x.status, act: x.act, victims: x.victims, dead: x.dead, airDay: x.airDay, borderDay: x.borderDay}};
   }
   // pathogen mode (package 11): the world's hospital peak to the end day, a truth the reveal shows
   const hp = A.hospital ? A.hospital(ex.sim) : null;
@@ -3015,7 +3149,10 @@ function prompts(report) {
       if (k >= 2) break;
       if ((d.kind === 'air' || d.kind === 'border') && d.value === 'closed' && d.out && d.out.applied) {
         k++;
-        if (first >= 0 && first <= d.day) out.push(rep >= 0 ? {key: 'prompt.closure', params: {what: d.kind, day: d.day + 1, a: first, r: rep}}
+        // (package 14, ER-6: an order that met a closure already in force says so, with the closure's day)
+        const was = (report.reveal.home.truth || {})[d.kind + 'Day'];
+        if (was >= 0 && was <= d.day && !decs.some((e) => e.kind === d.kind && e.value === 'open' && e.out && e.out.applied && e.day < d.day)) out.push({key: 'prompt.closureEarlier', params: {what: d.kind, day: was, week: d.k}});
+        else if (first >= 0 && first <= d.day) out.push(rep >= 0 ? {key: 'prompt.closure', params: {what: d.kind, day: d.day + 1, a: first, r: rep}}
           : {key: 'prompt.closureUnseen', params: {what: d.kind, day: d.day + 1, a: first}});
         else out.push({key: 'prompt.closureBefore', params: {what: d.kind, day: d.day + 1}});
       }
@@ -3056,7 +3193,7 @@ function compare(records, opts) {
     const e = r.engine;
     if (e.mode !== e0.mode || e.sim !== e0.sim || e.official !== e0.official || e.exercise !== e0.exercise) { c.ok = false; c.reasonKey = 'refuse.engine'; }
     else if (planHash(r) !== ph) { c.ok = false; c.reasonKey = 'aar.cmp.otherPlan'; }
-    else if (!r.session.summary) { c.ok = false; c.reasonKey = 'aar.cmp.notEnded'; }
+    else if (!r.session.summary) { c.ok = false; c.reasonKey = r.session.phase === 'plan' ? 'aar.cmp.plan' : 'aar.cmp.notEnded'; }
     if (!c.ok) return c;
     c.notLike = liveOf(r) !== refLive;
     for (const tn of r.session.turns) for (const a of tn.acts) if (a.t === 'decision') {
@@ -3077,20 +3214,40 @@ function verify(A, world, rec) { const r = replay(A, world, rec); return {ok: !r
 // HTML escaping (the character class keeps "<" from meeting "/": build.mjs's escapeScript rewrites "</" when inlining).
 const ESC = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESC[c]); }
-// aarChart(series, w, h) → {w, h, max, paths: [{id, label, d}]}: plain SVG path strings (no d3), one per series of
-// values by week (null: no point).
-function aarChart(series, w, h) {
-  w = w || 600; h = h || 200;
+// aarChart(series, w, h[, x]) → {w, h, max, top, low, box, ticks: [{v, y}], marks: [{x, label}], paths: [{id, label, d}]}:
+// plain SVG path strings (no d3), one per series of values by week (null: no point), in box [left, top, right, bottom].
+// (package 14, ER-7: the y-axis runs from 0 to a round top of at least CHART_FLOOR, so 1 or 2 is not drawn full height;
+// x: [day, label] for each value, so the points stand by day and a missing week shows; low: every value under the floor)
+const CHART_FLOOR = 10;
+function aarChart(series, w, h, x) {
+  w = w || 600; h = h || 240;
   let max = 0, len = 0;
   for (const s of series) { len = Math.max(len, s.values.length); for (const v of s.values) if (v != null && v > max) max = v; }
-  const X = (k) => (len <= 1 ? w / 2 : (k * w) / (len - 1)), Y = (v) => (max > 0 ? h - (v * h) / max : h);
-  const r1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
+  const m = Math.max(max, CHART_FLOOR), p = Math.pow(10, String(Math.floor(m)).length - 1), top = [1, 2, 4, 5, 6, 8, 10].find((q) => q * p >= m) * p;
+  const L = 56, R = w - 8, T0 = 24, B = h - 22, day = (k) => (x && x[k] ? x[k][0] : k), d0 = day(0), d1 = day(len - 1);
+  const X = (k) => (len <= 1 || d1 === d0 ? (L + R) / 2 : L + ((day(k) - d0) * (R - L)) / (d1 - d0)), Y = (v) => B - (v * (B - T0)) / top;
+  const r1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+  const marks = [];
+  (x || []).forEach((q, k) => { const px = X(k), at = marks.length ? +marks[marks.length - 1].x : -99; if (px - at >= 24) marks.push({x: r1(px), label: q[1]}); else if (k === len - 1) marks[marks.length - 1] = {x: r1(px), label: q[1]}; });
   const paths = series.map((s) => {
     let d = '', pen = false;
     s.values.forEach((v, k) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + r1(X(k)) + ' ' + r1(Y(v)); pen = true; });
     return {id: s.id, label: s.label, d};
   });
-  return {w, h, max, paths};
+  return {w, h, max, top, low: max < CHART_FLOOR, box: [L, T0, R, B], ticks: [0, top / 2, top].map((v) => ({v, y: r1(Y(v))})), marks, paths};
+}
+// (package 14, ER-7) The week-by-week chart: its title shown, the y-axis's values, the week labels under the points and
+// each line's legend; a sentence instead when every value is under the floor.
+function chartHTML(c, f, M) {
+  const ch = aarChart(c.series, 600, 240, c.x), [L, , R, B] = ch.box, ps = ch.paths.filter((p) => p.d), line = (p) => `<path class="ex-line-${esc(p.id)}" d="`;
+  const tx = (x, y, s, a = 'start') => `<text x="${x}" y="${y}" text-anchor="${a}">${esc(s)}</text>`;
+  if (ch.low) return `<p>${esc(t('aar.chartLow', {n: CHART_FLOOR}, f.locale, M))}</p>`;
+  let g = '', lx = L;
+  for (const k of ch.ticks) g += tx(L - 6, +k.y + 4, f.count(k.v), 'end');
+  for (const k of ch.marks) g += tx(k.x, B + 16, k.label, 'middle');
+  for (const p of ps) { g += line(p) + `M${lx} 10h20"/>` + tx(lx + 26, 14, p.label); lx += 44 + p.label.length * 7; }
+  return `<p class="ex-chart-t">${esc(c.label)}</p><svg role="img" aria-label="${esc(c.label)}" viewBox="0 0 ${ch.w} ${ch.h}"><path d="${ch.ticks.map((k) => `M${L} ${k.y}H${R}`).join('')}" stroke="currentColor" stroke-opacity=".3"/>` +
+    ps.map((p) => line(p) + `${esc(p.d)}"><` + `title>${esc(p.label)}</title></path>`).join('') + `<g fill="currentColor" font-size="12">${g}</g></svg>`;
 }
 // The report's sections as lists of plain-text blocks: [{id, heading, lines, table?, chart?}] (shared by text and HTML).
 // The words are those of the report's engine mode (header.versions.mode); a pathogen report carries the stamp and the
@@ -3132,8 +3289,9 @@ function aarBlocks(report, fmt) {
   // (R-T round 5, SHOULD: a figure still rising on the last day played is the highest so far, never "at the peak")
   if (hp) rl.push(hp.n > 0 && hp.day >= 0 ? (hp.day === h.end ? T('rv.hospitalRising', {n: hp.n, count: c(hp.n), day: hp.day}) : T('rv.hospital', {n: hp.n, count: c(hp.n), day: hp.day})) : T('rv.hospitalNone', {day: h.end}));
   if (rv.home) {
-    const o = rv.home.official, x = rv.home.truth;
-    rl.push(T('rv.home', {Country: N(rv.home.key)}), o.asOf >= 0 ? T('rv.homeCases', {rep: c(o.cases), day: o.asOf, tru: c(x.victims)}) : T('rv.homeCasesNone', {tru: c(x.victims)}),
+    // (package 14, ER-17: "1 true victim")
+    const o = rv.home.official, x = rv.home.truth, one = c(x.victims) === c(1) ? '1' : '';
+    rl.push(T('rv.home', {Country: N(rv.home.key)}), o.asOf >= 0 ? T('rv.homeCases' + one, {rep: c(o.cases), day: o.asOf, tru: c(x.victims)}) : T('rv.homeCasesNone' + one, {tru: c(x.victims)}),
       T('rv.dead', {rep: c(o.deaths), tru: c(x.dead)}), T('rv.homeActive', {rep: c(o.active), tru: c(x.act)}),
       T('rv.homeStatus', {rep: f.ostatus(o.status), tru: f.status(x.status)}));
   }
@@ -3171,15 +3329,19 @@ function aarBlocks(report, fmt) {
   // (pathogen mode, a Country cell, R-T round 4 SHOULD: a later report re-estimates an earlier day, so one as-of day can
   // carry two reported figures; a line says so with the table)
   blocks.push({id: 'weeks', heading: T('aar.s.weeks'), lines: pg && home ? [T('aar.asOfNote')] : [], table: {head, body},
-    chart: {series, label: home ? T('aar.chart', {Country: N(home)}) : T('aar.chartWorld')}});
+    chart: {series, label: home ? T('aar.chart', {Country: N(home)}) : T('aar.chartWorld'), x: report.weeks.map((w) => [w.day, String(w.k)]).concat([[report.endRow.day, T('aar.endRow')]])}});
   // 4. decisions examined
-  const dl = [];
+  // (package 14, ER-12: sq, each decision's first line by its seq, for the page's leave-one-out buttons)
+  const dl = [], sq = [];
   if (!report.decisions.length) dl.push(T('aar.dec.none'));
   for (const d of report.decisions) {
+    sq[dl.length] = d.seq;
     dl.push(T('aar.dec.head', {week: d.k, role: roleName(d.role), label: decTarget(d)}));
     if (d.text) dl.push(d.text);
-    dl.push(d.reason ? T('aar.dec.reason', {text: d.reason}) : T('aar.dec.noReason'));
-    if (d.chips && d.chips.length) dl.push(T('aar.dec.chips', {list: d.chips.map((x) => T(REASON_CHIPS.find((r) => r.id === x).labelKey)).join(', ')}));
+    // (package 14, ER-5: a reason chip is a reason; "No reason recorded" only with neither text nor chips)
+    const chips = (d.chips || []).map((x) => T(REASON_CHIPS.find((r) => r.id === x).labelKey)).join(', ');
+    dl.push(d.reason || chips ? T('aar.dec.reason', {text: d.reason || chips}) : T('aar.dec.noReason'));
+    if (d.reason && chips) dl.push(T('aar.dec.chips', {list: chips}));
     if (d.conf) dl.push(T('log.conf', {conf: T(CONFIDENCE.find((r) => r.id === d.conf).labelKey)}));
     // a request names another country, so its line names the home whose figures it gives (the final review)
     if (d.seen && home && d.effect === 'request') dl.push(d.seen.asOf >= 0 ? T('aar.dec.seenIn', {country: n(home), rep: c(d.seen.rep), asOf: d.seen.asOf, act: c(d.seen.act)})
@@ -3193,7 +3355,7 @@ function aarBlocks(report, fmt) {
     if (d.standing != null) dl.push(d.standing >= 0 ? T(d.kind === 'air' ? 'aar.dec.standingAir' : 'aar.dec.standingBorder', {day: d.standing}) : T('aar.dec.standingNever'));
     if (d.loo) dl.push(home ? T('aar.dec.loo', {country: n(home), v: c(d.loo.v), day: d.loo.day, w: c(d.loo.w)}) : T('aar.dec.looWorld', {v: c(d.loo.v), day: d.loo.day, w: c(d.loo.w)}));
   }
-  blocks.push({id: 'decisions', heading: T('aar.s.decisions'), lines: dl});
+  blocks.push({id: 'decisions', heading: T('aar.s.decisions'), lines: dl, seqs: sq});
   // 5. the baseline
   const b = report.baseline, bl = [];
   if (!b) bl.push(T('aar.base.none'));
@@ -3239,19 +3401,24 @@ function aarBlocks(report, fmt) {
   blocks.push({id: 'requests', heading: T('aar.s.requests'), lines: ql});
   // 8. comparison (on demand)
   if (report.compare) {
-    const cl = [];
+    // (package 14, ER-13: for the page also a side-by-side table, grid, a column per cell named from its order, kind and home)
+    const cl = [], cn = home ? T('cell.country.named', {country: n(home)}) : T('cell.international'), grid = {head: [T('planner.cellKind')], body: T('aar.cmp.rows').split('|').slice(0, home ? 6 : 3).map((r) => [r])};
     for (const x of report.compare.cells) {
+      const e = x.ok && x.summary.end, eh = e && e.home, ds = x.decisions.map((d) => T('aar.col.week') + ' ' + d.k + ': ' + decTarget(d)).join('; ') || dash,
+        vt = x.verified == null ? dash : T(x.verified ? 'aar.cmp.verified' : 'aar.cmp.notVerifiable') + (x.verified === false && x.otherBrowser ? ' · ' + T('aar.cmp.otherBrowser', {family: x.browser}) : '');
+      grid.head.push(x.index ? T('aar.cmp.cell', {i: x.index + 1, title: cn}) : T('aar.cmp.this') + ': ' + cn);
+      [x.ok ? vt + (x.notLike ? ' · ' + T('aar.cmp.notLike') : '') : T(x.reasonKey),
+        e ? c(eh ? eh.victims : e.world.victims) : dash, ds].concat(eh ? [dayOr(eh.airDay), dayOr(eh.borderDay), dayOr(eh.publicDay)] : [dash, dash, dash]).forEach((v, j) => grid.body[j] && grid.body[j].push(v));
       cl.push(x.index === 0 ? T('aar.cmp.this') + ': ' + x.title : T('aar.cmp.cell', {i: x.index + 1, title: x.title}));
       if (!x.ok) { cl.push(T(x.reasonKey)); continue; }
       if (x.notLike) cl.push(T('aar.cmp.notLike'));
-      if (x.verified != null) cl.push(T(x.verified ? 'aar.cmp.verified' : 'aar.cmp.notVerifiable') + (x.verified === false && x.otherBrowser ? ' · ' + T('aar.cmp.otherBrowser', {family: x.browser}) : ''));
-      const e = x.summary.end;
+      if (x.verified != null) cl.push(vt);
       // (pathogen mode, final review: a Country cell's figure is its home's infections acquired there, named as such)
-      cl.push(pg && e.home ? T('aar.cmp.endHome', {Country: N(home), n: c(e.home.victims)}) : T('aar.cmp.endVictims', {n: c(e.home ? e.home.victims : e.world.victims)}));
-      if (e.home) { cl.push(T('aar.cmp.closures', {air: dayOr(e.home.airDay), border: dayOr(e.home.borderDay)})); cl.push(T('aar.cmp.public', {day: dayOr(e.home.publicDay)})); }
-      cl.push(T('aar.cmp.decisions', {list: x.decisions.map((d) => T('aar.col.week') + ' ' + d.k + ': ' + decTarget(d)).join('; ') || dash}));
+      cl.push(pg && eh ? T('aar.cmp.endHome', {Country: N(home), n: c(eh.victims)}) : T('aar.cmp.endVictims', {n: c(eh ? eh.victims : e.world.victims)}));
+      if (eh) { cl.push(T('aar.cmp.closures', {air: dayOr(eh.airDay), border: dayOr(eh.borderDay)})); cl.push(T('aar.cmp.public', {day: dayOr(eh.publicDay)})); }
+      cl.push(T('aar.cmp.decisions', {list: ds}));
     }
-    blocks.push({id: 'compare', heading: T('aar.s.compare'), lines: cl});
+    blocks.push({id: 'compare', heading: T('aar.s.compare'), lines: cl, grid});
   }
   // 9. debrief prompts
   const pl = report.prompts.map((p) => {
@@ -3324,14 +3491,15 @@ function aarHTML(report, fmt, opts) {
   for (const b of blocks) {
     html += b.id === 'footer' ? '<footer>' : '<section class="ex-aar-' + esc(b.id) + '">';
     if (b.heading) html += '<h3>' + esc(b.heading) + '</h3>';
-    if (b.table) {
-      html += '<table><thead><tr>' + b.table.head.map((x) => '<th scope="col">' + esc(x) + '</th>').join('') + '</tr></thead><tbody>' +
-        b.table.body.map((r) => '<tr>' + r.map((x, j) => (j === 0 ? '<th scope="row">' + esc(x) + '</th>' : '<td>' + esc(x) + '</td>')).join('') + '</tr>').join('') + '</tbody></table>';
-      const ch = aarChart(b.chart.series, 600, 200);
-      html += '<svg role="img" aria-label="' + esc(b.chart.label) + '" viewBox="0 0 ' + ch.w + ' ' + ch.h + '">' +
-        ch.paths.filter((p) => p.d).map((p) => '<path class="ex-line-' + esc(p.id) + '" d="' + esc(p.d) + '"><' + 'title>' + esc(p.label) + '</title></path>').join('') + '</svg>';
+    // (package 14, ER-13: the comparison's table, b.grid, in place of its lines, which the text keeps)
+    const tb = b.table || b.grid;
+    if (tb) {
+      html += '<table><thead><tr>' + tb.head.map((x) => '<th scope="col">' + esc(x) + '</th>').join('') + '</tr></thead><tbody>' +
+        tb.body.map((r) => '<tr>' + r.map((x, j) => (j === 0 ? '<th scope="row">' + esc(x) + '</th>' : '<td>' + esc(x) + '</td>')).join('') + '</tr>').join('') + '</tbody></table>';
     }
-    for (const l of b.lines) html += '<p' + (l === USE || (pg && l === note) ? ' class="ex-use"' : pg && l === STAMP ? ' class="ex-stamp"' : '') + '>' + esc(l) + '</p>';
+    if (b.chart) html += chartHTML(b.chart, f, M);
+    // (package 14, ER-12: a decision's first line carries its seq, for the page's leave-one-out button)
+    if (!b.grid) b.lines.forEach((l, i) => { html += '<p' + (b.seqs && b.seqs[i] != null ? ' data-seq="' + b.seqs[i] + '"' : l === USE || (pg && l === note) ? ' class="ex-use"' : pg && l === STAMP ? ' class="ex-stamp"' : '') + '>' + esc(l) + '</p>'; });
     html += b.id === 'footer' ? '</footer>' : '</section>';
   }
   html += '</article>';
