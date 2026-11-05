@@ -2376,6 +2376,16 @@ took all three recommendations. These are changed checks; nothing is loosened, a
 - **DM-4's form.** `#pg-derived` stays one rendered text of `setup.derived`, with line breaks in the value and CSS
   showing them. U11-2 does not change.
 
+**Stage 4's second flag and the user's answers (5 November 2026).** Builder P stopped under plan 6.2 before any code.
+The user took both recommendations.
+- **The at-risk note.** DM-8's bins end the palest shade at 0.1%, so the note "every country stays in the palest
+  shade" would be false for at-risk shares from 0.1% to 20%. `legend.metric.atRisk` becomes "Only {pct} of people can
+  catch this disease, so no country reaches the strongest shade." Its two pins in `test/terms.test.mjs` re-pin to it
+  and join DM-8's changed checks. The note's condition stays, with its pin, so nothing is loosened.
+- **Collapsed's hatch.** Plan 2.6.2 stands with one addition: Collapsed gets its own fill and keeps its coarse hatch
+  beside it. A line in the guide's protected text mentions hatching and cannot be read, so keeping the hatch means
+  that line cannot go false. A39 records this.
+
 ---
 
 ## 6. Acceptance and stop rules
