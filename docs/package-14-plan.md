@@ -2397,6 +2397,16 @@ both recommendations.
 - **U-5's other title.** `tools/smoke.mjs:1043` takes "How it works" in its title. This is a second named exception to
   plan 4.3's "names kept", after U-5's narrow check. The check's logic does not change.
 
+**G4's stop at spec-check item 16 and the user's answer (6 November 2026).** G4 stopped at the spec-check step, before
+the build, the whole smoke and the reviews. Item 16 failed beyond its one expected entry, which plan 5.2 and plan 6.2
+make a stop. The two extra entries come from U14-22's colour-vision check in `tools/smoke.mjs`, which quotes a CSS
+custom property and a prefix string. Item 16's pattern reads any quoted string that starts with two dashes as a tool
+flag; neither of these is a flag. The user took the recommendation.
+- **The reshape.** P changes only stage 4's own lines, `p14Token` and U14-22's call and reads of it: the names are
+  written without the two dashes and the helper adds them. No assertion, threshold, guard, SPEC line or spec-check
+  line changes, and nothing is registered. P shows the check still reads real colours and can still fail. Item 16
+  returns to its one expected entry, and the gate runs again in full from its first step.
+
 ---
 
 ## 6. Acceptance and stop rules
