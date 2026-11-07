@@ -2462,6 +2462,25 @@ the rest of the package.
 - **The nine withheld lines (RH-G4R0-4).** They stay as they are. A39 records that no reviewer has read them and that
   U14-23's mutation runs cover their behaviour. A fault found there still goes to the user first.
 
+**The audit's result and the user's answer (7 November 2026).** R-H's audit found more than C2's breach, so the
+package stopped again. The user chose to record it all and go on. The next exposure entry holds everything below, and
+the final review, the two skeptics and the fresh checker run next.
+- **C2's account, corrected.** c33 printed the slider's position, value text and readout at each step, so each
+  held-out preset's value was printed five times. c32 ended with a held-out preset checked, and read no index. c16 may
+  have made the same walk, in up to 144 presses. By C2's account it printed no parameter, and it left no output. It is
+  not to be re-run, so that stays unsettled. No other script of the 567 could have walked.
+- **One line of the exercise.** U5 printed up to 400 characters of the text of `src/exercise.js` line 42 and 15
+  characters of a copied record to its own tool output, and U4 kept 40 characters of it in three log files, deleted
+  unread. The filter withholds that line by its name scan. It holds no name of the printer's list, and R-H ruled it no
+  preset surface.
+- **R-H's own read.** A read of `src/sim.js` printed fragments of three sliders' step lists, and one grep used a
+  folder glob.
+- **What it touched.** No file in the repository changed, and no verdict used such a number. C2's result for the three
+  sliders of the inner fold counts for nothing until the fresh checker sets them at preset 0 by named id (RH-S5-3).
+- **Later briefs.** For a saved plan or record, agents print and keep lengths and the first line only (RH-S5-4). The
+  judge's ordinary-word false positives go in the briefs by count (RH-S5-5). The withheld lines of RH-S5-6 were never
+  seen and need no fix, so each is a record only.
+
 ---
 
 ## 6. Acceptance and stop rules
