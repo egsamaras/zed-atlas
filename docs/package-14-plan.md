@@ -2481,6 +2481,30 @@ the final review, the two skeptics and the fresh checker run next.
   judge's ordinary-word false positives go in the briefs by count (RH-S5-5). The withheld lines of RH-S5-6 were never
   seen and need no fix, so each is a record only.
 
+**The re-check's result and the user's answers (7 November 2026).** Stage 5's first part finished: six reviewers, six
+checkers, the fresh checker, R-F and the two skeptics. No guarantee broke: the engine, the codes, the records and the
+fog rules are as they were at b299815. Eleven of the 18 majors are fixed. ZM-4, FW-1, FW-2, EP-4, EP-6, ER-6 and ER-8
+are in part, and U6-1 is a new major: on touch a swipe moves a lever. Item 3 fails one path (a country picked with
+World response open in the rail), and item 1 fails one load (reduced motion on a phone). The full triage is 175 ids,
+each with one decision, in the work folder.
+- **The user's answers.** Fix all 141 ids in the list; a polish fix that turns risky may move to the record with its
+  reason. Record 17 with their reasons in A39: ZM-11, ZM-13, ZM-14, C1-4, C1-6, U3-4, U3-7, U5-7, C5-3, C5-7, C6-1,
+  U6-9, SK1-15, RA-G4R0-10, RS-1, DM-11 and RA-G4R0-5. Six carried ids go to stage 6.
+- **The odds panel under fog (U3-4).** It stays as it is and is recorded. A fix would add a fog rule. The panel
+  replays from day 0, as it did at b299815, so it holds no truth of the run on screen.
+- **`build.mjs` line 43 (RF-5, SK2-2).** The comment stays, since `build.mjs` is frozen (plan 1.2 item 6), and A39
+  records the real figure.
+- **The fix round.** One builder at a time, each with its stage's files: D, then R, then E on the planner, E on the
+  running exercise (with X's `src/exercise.js` part, under plan 3.3), then P, then I's allow-list step, including
+  RI-G4R0-9's text and entry 69's narrowing (RH-G4R3-2). The tooltip takes the one name in this round.
+- **Checks in the fix round.** "Fixes come with checks" stands; one check may cover several ids of one fault. Package
+  14's own checks (U14 and P14 ids) may take new steps and values for these fixes, and each new step must be able to
+  fail. A pre-package check outside plan 4.3 that a fix would need to change is a plan 6.2 stop for a major or a final
+  review MUST. For a minor or polish item the builder leaves the fix out and lists it, and the item goes to the record
+  with its reason.
+- **G5.** As G4, with six re-run reviewers and six checkers driving every fixed id and items 1 and 3 at the four
+  sizes, under the stricter key rule. A major not fixed after this round is a plan 6.2 stop.
+
 ---
 
 ## 6. Acceptance and stop rules
