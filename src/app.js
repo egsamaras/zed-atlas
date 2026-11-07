@@ -128,6 +128,12 @@
     const d = 1 - Math.floor(Math.log10(q));
     return (left ? (100 - q).toFixed(d) : q.toFixed(d)).replace(/\.?0+$/, '') + '%';
   }
+  // Package 14 (DM-12, FW-14): the board's share below 0.1%, as people per million, in place of long decimals ('' from 0.1%).
+  function fmtPerM(f) {
+    if (!(f > 0) || f >= 0.001) return '';
+    const n = f * 1e6;
+    return `${n < 1 ? '<1' : Math.min(999, Math.round(n))} per million`;
+  }
   // (pathogen mode, R-T round 5 SHOULD: the table's share column keeps the board's two significant figures below 1%, where
   // "<0.1%" on almost every reached country compared nothing; from 1% up one decimal, as before)
   const pgTablePct = (f) => (f > 0 && f < 0.01 ? fmtPctFog(f, false) : fmtPct(f, 1));
@@ -403,7 +409,7 @@
   let metricHumans = false;
   let tableOn = false;
   let region = 'world';
-  let ghosts = [];         // [{label, fromDay, humans, endDay}]
+  let ghosts = [];         // [{text, note, P, fromDay, humans, endDay}]; text(pct), the label around the figure at the line's end
   let evCursor = 0;        // sim.events already handled
   let fxDay = 0;           // last sim day whose flights were harvested
   let endShownFor = null;  // the sim whose end card was shown
@@ -900,7 +906,7 @@
     features: null, fitFC: null, meshGeom: null, gratGeom: null,
     paths: [], cls: [], dstr: [], cxy: [],
     ocean: null, clipRect: null, grat: null, gCountries: null, mesh: null,
-    ovCollapsed: null, ovFallen: null, ovBorder: null, ovBorderHalo: null, ovDeny: null, ovDenyHalo: null, ovSig: ['', '', '', ''],
+    ovCollapsed: null, ovFallen: null, ovBorder: null, ovBorderHalo: null, ovDeny: null, ovDenyHalo: null, ovOrders: null, ovSig: ['', '', '', '', ''],
     gAirports: null, apts: [], aptSig: '', aptK: 1, worldScale: 1,
     gPz: null, tween: null,
     // Small countries (realism package 3): one dot each, in g.points; dotOf[i] for a point country.
@@ -948,6 +954,7 @@
     hatch(defs, 'pat-collapsed', 6, 45, 'hl-collapsed', 1.5);
     hatch(defs, 'pat-fallen', 3, 45, 'hl-fallen', 1.1);
     hatch(defs, 'pat-bitten', 4, 135, 'hl-bitten', 1.2);
+    hatch(defs, 'pat-orders', 6, 135, 'hl-orders', 1.3);
 
     // A flat rectangular chart: the ocean fills the whole plate and the graticule is clipped to it.
     const clip = sv('clipPath', { id: 'map-clip' }, defs);
@@ -971,6 +978,8 @@
     const go = sv('g', { class: 'overlays', 'pointer-events': 'none' }, svg);
     map.ovCollapsed = sv('path', { class: 'overlay-collapsed' }, go);
     map.ovFallen = sv('path', { class: 'overlay-fallen' }, go);
+    // (package 14, DM-3: a stay-at-home order in force, disease mode only: hatching under the sealed-border dashes)
+    map.ovOrders = sv('path', { class: 'overlay-orders' }, go);
     map.ovBorderHalo = sv('path', { class: 'overlay-border-halo' }, go);
     map.ovBorder = sv('path', { class: 'overlay-border' }, go);
     // Denying (realism package 3): the dash-dot outline again, on a paper halo above the fills and the sealed-border
@@ -1154,7 +1163,7 @@
       a.el.setAttribute('r', r2((a.closed ? 3.5 : 2) * map.aptK));
       if (a.slash) { setHidden(a.slash, a.off); placeSlash(a); }
     }
-    map.ovSig = ['', '', '', ''];
+    map.ovSig = ['', '', '', '', ''];
     if (sim) updateOverlays();
     positionPz();
     positionCallout();
@@ -1331,7 +1340,7 @@
         // (pathogen mode, R-T round 2: the region's share ill, recovered or dead, the strongest shade the most, as its
         // country's share ever infected; nobody is "in the open", and its people outside the chains of spread never are)
         const g = rPgFrac(D.r, rv, d);
-        c += ' hum-' + (g >= 0.8 ? 5 : g >= 0.6 ? 4 : g >= 0.4 ? 3 : g >= 0.2 ? 2 : 1);
+        c += ' ' + pgBand(g);
       } else if (metricHumans && rv) {
         const f = rOpenFrac(D.r, rv, d);
         c += ' hum-' + (f >= 0.8 ? 5 : f >= 0.6 ? 4 : f >= 0.4 ? 3 : f >= 0.2 ? 2 : 1);
@@ -1379,18 +1388,23 @@
     return f > 1 - 1e-7 ? 1 : clamp01(f);
   }
   // hum-5 = 80%+ still human … hum-1 = under 20%; hum-0 = uninhabited (see styles.css header).
-  // (pathogen mode, R-T round 2: the strongest shade is the most infected, hum-5 = 80%+ ever infected … hum-1 = under 20%;
-  // the zombie ramp's order read dark as least infected, beside a legend that named it the other way round)
+  // (pathogen mode, R-T round 2: the strongest shade is the most infected, as the legend names it. Package 14, DM-8: disease
+  // shares stay small for most of a run, so a None class and finer low bins: hum-5 = 20%+ ever infected, 5–20%, 1–5%,
+  // 0.1–1%, hum-1 = under 0.1%; the share unsnapped, as the Table's, so a country with a few cases is never None)
+  const pgBand = (g) => (g > 0 ? 'hum-' + (g >= 0.2 ? 5 : g >= 0.05 ? 4 : g >= 0.01 ? 3 : g >= 0.001 ? 2 : 1) : 'hum-none');
   function humClass(i, v) {
     if (!world.inhabited[i] || !pop0[i]) return 'hum-0';
+    if (pg()) return pgBand(pgEverShare(i, v));
     const f = leftFrac(i, v);
-    if (pg()) { const g = 1 - f; return g >= 0.8 ? 'hum-5' : g >= 0.6 ? 'hum-4' : g >= 0.4 ? 'hum-3' : g >= 0.2 ? 'hum-2' : 'hum-1'; }
     return f >= 0.8 ? 'hum-5' : f >= 0.6 ? 'hum-4' : f >= 0.4 ? 'hum-3' : f >= 0.2 ? 'hum-2' : 'hum-1';
   }
 
   // Batched class updates: compute everything, then write only what changed.
   // Denying (realism package 3): the government knows but has not told anyone (FLAG.DENYING, set only while DETECTED).
   const isDenying = (i, v) => !!DENY && v.status[i] === ST.DETECTED && !!(v.flags[i] & DENY);
+  // Package 14 (DM-3): a stay-at-home order in force on the view day, disease mode only. `v` is viewData()'s, the view the
+  // Table reads, so in fog this is the official LOCKDOWN status alone (an announced order), never the truth.
+  const underOrders = (i, v) => pg() && !!world.inhabited[i] && v.status[i] === ST.LOCKDOWN;
   // The classes a country's shape (or dot) carries on the view day.
   function countryClass(i, v) {
     const st = v.status[i];
@@ -1398,6 +1412,7 @@
     if (st === ST.HIDDEN) c += ' is-hidden';
     else if (isDenying(i, v)) c += ' is-denying';
     else if (st === ST.COLLAPSED) c += v.official ? ' is-collapsed fog-nodata' : ' is-collapsed';
+    if (underOrders(i, v)) c += ' is-orders';
     if (i === selIdx) c += ' selected';
     if (i === hoverIdx || i === boardHoverIdx) c += ' is-hover';
     // (package 14, ER-10: a Country cell's home is outlined during its exercise)
@@ -1425,6 +1440,7 @@
       else if (isDenying(i, v)) gc += ' is-denying';
       if (world.inhabited[i] && (f & FLAG.BORDER_CLOSED) && sealDeg[i]) gc += ' is-sealed';
       if (world.inhabited[i] && (f & FLAG.AIR_CLOSED) && airDeg[i]) gc += ' is-grounded';
+      if (underOrders(i, v)) gc += ' is-orders';
       if (i === selIdx) gc += ' selected';
       if (i === hoverIdx || i === boardHoverIdx) gc += ' is-hover';
       if (dc !== D.dcls) { D.dcls = dc; D.dot.setAttribute('class', dc); }
@@ -1450,18 +1466,20 @@
 
   function updateOverlays() {
     const v = viewData();
-    let a = '', b = '', c = '', dn = '';
+    let a = '', b = '', c = '', dn = '', o = '';
     for (let i = 0; i < N; i++) {
       if (!map.paths[i] || !world.inhabited[i]) continue;
       const st = v.status[i];
       if (st === ST.COLLAPSED) a += i + ',';
       else if (st === ST.FALLEN) b += i + ',';
+      if (underOrders(i, v)) o += i + ',';
       if (isDenying(i, v)) dn += i + ',';
       // islands with no sea route have nothing to seal
       else if ((v.flags[i] & FLAG.BORDER_CLOSED) && sealDeg[i]) c += i + ',';
     }
     ovSet(0, a, map.ovCollapsed);
     ovSet(1, b, map.ovFallen);
+    ovSet(4, o, map.ovOrders);
     if (ovSet(2, c, map.ovBorder)) map.ovBorderHalo.setAttribute('d', map.ovBorder.getAttribute('d') || '');
     if (ovSet(3, dn, map.ovDeny)) map.ovDenyHalo.setAttribute('d', map.ovDeny.getAttribute('d') || '');
   }
@@ -1583,15 +1601,18 @@
   /* ================
    * 6. Legend
    * ================ */
-  const legend = { el: null, toggle: null, rows: [], open: false, nodata: null };
+  const legend = { el: null, toggle: null, rows: [], thr: null, open: false, nodata: null };
 
   function initLegend() {
     const L = legend.el = $('legend');
     // The "No data" key of fog of war is in the page's markup; it moves into the first row while fog is on.
     legend.nodata = $('legend-nodata');
     L.textContent = '';
-    legend.toggle = hel('button', { type: 'button', class: 'legend-toggle', 'aria-expanded': 'false', 'aria-controls': 'legend-row-1 legend-row-2' }, 'Key', L);
+    legend.toggle = hel('button', { type: 'button', class: 'legend-toggle', 'aria-expanded': 'false', 'aria-controls': 'legend-thr legend-row-2' }, 'Key', L);
+    // (package 14, ZM-6: at every width the status ramp shows and Key folds the rest: DM-13's thresholds and the marks)
     legend.rows = [hel('div', { class: 'legend-row', id: 'legend-row-1' }, null, L), hel('div', { class: 'legend-row', id: 'legend-row-2' }, null, L)];
+    legend.thr = hel('div', { id: 'legend-thr' }, null);
+    L.insertBefore(legend.thr, legend.rows[1]);
     legend.toggle.addEventListener('click', () => {
       legend.open = !legend.open;
       legend.toggle.setAttribute('aria-expanded', String(legend.open));
@@ -1602,11 +1623,17 @@
   }
   // Fog of war: the stages are reported cases per person; "No reports" is the untouched swatch, and "No data" (an
   // announced country whose government is lost: the no-data fill under the collapse hatch) replaces "Collapsed".
-  // The humans colouring's five shades, the strongest first; in pathogen mode the share ever infected (R-T round 2: the
-  // strongest shade is 80%+ infected, as humClass gives it).
-  const humRows = () => [['hum-5', '80%+'], ['hum-4', '60–80%'], ['hum-3', '40–60%'], ['hum-2', '20–40%'], ['hum-1', 'Under 20%']];
+  // The humans colouring's five shades, the strongest first; in pathogen mode the share ever infected, with None last
+  // (package 14, DM-8: the strongest shade is 20%+ infected, as humClass gives it).
+  const humRows = () => (pg() ? [['hum-5', '20%+'], ['hum-4', '5–20%'], ['hum-3', '1–5%'], ['hum-2', '0.1–1%'], ['hum-1', 'Under 0.1%'], ['hum-none', 'None']] : [['hum-5', '80%+'], ['hum-4', '60–80%'], ['hum-3', '40–60%'], ['hum-2', '20–40%'], ['hum-1', 'Under 20%']]);
+  // Package 14 (DM-13): one line per stage under Key, for keyboard and touch too, where the items' titles reach a mouse only.
+  // Apart from the items, whose text stays the stage's word (the Table's). Empty in the share or humans colouring.
+  function fillLegendThr(rows) {
+    legend.thr.textContent = '';
+    for (const [, l, t] of rows || []) { const x = t.replace('Reported cases: ', ''); hel('p', null, `${l}: ${x.charAt(0).toLowerCase()}${x.slice(1)}`, legend.thr); }
+  }
   function fillLegendStagesFog(row) {
-    hel('span', { class: 'legend-head' }, metricHumans ? (pg() ? T('legend.metric.fogHead') : 'Reported humans left') : 'Reported cases per person', row);
+    hel('span', { class: 'legend-head' }, metricHumans ? (pg() ? T('legend.metric.fogHead') : 'Reported humans left') : 'Stage, from reported cases', row);
     // (in the humans colouring a country with no report shows all its people: the 80%+ shade)
     if (!metricHumans) legendItem(row, 'No reports', 'No government report yet: the country may still be infected', (s) => sv('rect', Object.assign({ class: 'st-0' }, SW_RECT), s));
     if (metricHumans) {
@@ -1615,11 +1642,13 @@
       // (R-T round 4, SHOULD: the at-risk line in fog too, as the truth view's key has it)
       pgRiskNote(row);
     } else {
-      [['st-1', 'Trace', 'Reported cases: under 1 in a million people'],
+      const rows = [['st-1', 'Trace', 'Reported cases: under 1 in a million people'],
         ['st-2', 'Spreading', 'Reported cases: 1 in a million to 1 in 10,000'],
         ['st-3', 'Epidemic', 'Reported cases: 1 in 10,000 to 1 in 100'],
-        ['st-4', pg() ? T('legend.st4') : 'Overrun', 'Reported cases: over 1 in 100']].forEach(([c, l, t]) =>
+        ['st-4', pg() ? T('legend.st4') : 'Overrun', 'Reported cases: over 1 in 100']];
+      rows.forEach(([c, l, t]) =>
         legendItem(row, l, t, (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
+      fillLegendThr(rows);
     }
     // (pathogen mode: no government is ever lost or falls, so neither key shows)
     const nd = pg() ? null : legend.nodata;
@@ -1653,17 +1682,23 @@
   // are always keyed; the swatch fill underneath follows the active metric.
   const SW_PATH = 'M0.5 0.5h15v9h-15z';
   // (pathogen mode, R-T round 3, SHOULD: for a disease that only part of the population can catch, under a fifth of it, the
-  // share map's line that every country stays in the palest shade; R-T round 4: in fog too. Never under an exercise's
+  // share map's line that no country reaches the strongest shade; R-T round 4: in fog too. Never under an exercise's
   // strain lock, where the room is not told the disease)
   function pgRiskNote(row) {
     const risk = pg() && sim ? +sim.params.atRisk : 1;
     if (risk < 0.2 && !exHideStrain()) hel('span', { class: 'legend-note' }, T('legend.metric.atRisk', { pct: fmtPct(risk, Math.abs(risk * 100 - Math.round(risk * 100)) < 1e-9 ? 0 : 1) }), row);
   }
+  // (package 14, DM-3: the marks' own key stays beside the ramp in disease mode, so a hatched country is never unexplained)
   function fillLegendStages() {
+    fillLegendRamp();
+    if (pg()) legendItem(legend.rows[0], T('legend.orders'), T(fogActive() ? 'legend.orders.titleFog' : 'legend.orders.title'), (s) => { sv('rect', Object.assign({ class: 'st-0' }, SW_RECT), s); sv('path', { class: 'overlay-orders', d: SW_PATH }, s); sv('circle', { class: 'sw-orders-ring', cx: 8, cy: 5, r: 2.5 }, s); }, true);
+  }
+  function fillLegendRamp() {
     const row = legend.rows[0];
     // The "No data" key waits, hidden and untitled (as the page's markup has it), outside the rows unless fog is on.
     if (legend.nodata) { setHidden(legend.nodata, true); legend.nodata.removeAttribute('title'); legend.el.appendChild(legend.nodata); }
     row.textContent = '';
+    fillLegendThr(null);
     if (fogActive()) { fillLegendStagesFog(row); return; }
     const hatchItems = (collapsedFill, fallenFill) => {
       legendItem(row, 'Collapsed', 'Coarse dark hatching: the government is lost and defences are failing', (s) => {
@@ -1678,7 +1713,7 @@
     // (pathogen mode: no Collapsed or Fallen keys, which never occur)
     if (metricHumans) {
       // (pathogen mode, R-T round 3, SHOULDs: a head as fog's key has, and for a disease that only part of the population can
-      // catch, under a fifth of it, the line that every country stays in the palest shade)
+      // catch, under a fifth of it, the line that no country reaches the strongest shade)
       if (pg()) hel('span', { class: 'legend-head' }, T('legend.metric.head'), row);
       humRows().forEach(([c, l]) =>
         legendItem(row, l, pg() ? T('legend.metric.title') : 'Share of the starting population still human', (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
@@ -1686,12 +1721,14 @@
       pgRiskNote(row);
       return;
     }
-    [['st-1', 'Trace', pg() ? T('legend.st1.title') : 'Under 1 in a million people infected'],
+    const rows = [['st-1', 'Trace', pg() ? T('legend.st1.title') : 'Under 1 in a million people infected'],
       ['st-2', 'Spreading', '1 in a million to 1 in 10,000'],
       ['st-3', 'Epidemic', '1 in 10,000 to 1 in 100'],
-      ['st-4', pg() ? T('legend.st4') : 'Overrun', 'Over 1 in 100']].forEach(([c, l, t]) =>
+      ['st-4', pg() ? T('legend.st4') : 'Overrun', 'Over 1 in 100']];
+    rows.forEach(([c, l, t]) =>
       legendItem(row, l, t, (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
-    if (!pg()) hatchItems('st-4', 'st-5');
+    fillLegendThr(rows);
+    if (!pg()) hatchItems('st-c', 'st-5');
     legendItem(row, 'Cleared', pg() ? T('legend.cleared.title') : 'Infection gone after it arrived', (s) => sv('rect', Object.assign({ class: 'cleared' }, SW_RECT), s));
   }
   function fillLegendMarks() {
@@ -2629,12 +2666,21 @@
     setText($('ts-fallen'), `${fmtDeltaPg(d > 0 ? H.dead[d] - H.dead[d - 1] : 0)} today`);
     setAttr($('tile-fallen'), 'title', T('tile.title', { deaths: fmtCount(H.dead[d]), hit: H.reached[d], total: world.inhabitedCount, hosp: fmtCount(pgSeries().hospital[d]) }));
   }
+  // Package 14 (DM-3): the count of countries under a stay-at-home order, at the end of the third tile's sub-line while any is
+  // in force; the view's own status, so in fog the announced orders only.
+  function tileOrders() {
+    if (!pg()) return;
+    const v = viewData();
+    let n = 0;
+    for (let i = 0; i < N; i++) if (underOrders(i, v)) n++;
+    if (n) { const el = $('ts-fallen'); el.textContent += ' · ' + T(n === 1 ? 'tile.orders.one' : 'tile.orders.other', { n }); }
+  }
   function renderTiles() {
-    if (fogActive() && renderTilesFog()) return;
+    if (fogActive() && renderTilesFog()) { tileOrders(); return; }
     const d = viewDay(), H = sim.history, W0 = world.W0;
     setText($('tv-day'), String(d));
     setText($('ts-day'), exTileSub() || `Began in ${nameIn(run.pzIdx)} · ${strainName(run.params0)}`);
-    if (pg()) { renderTilesPg(d); return; }
+    if (pg()) { renderTilesPg(d); tileOrders(); return; }
 
     const hum = H.humans[d];
     setText($('tv-humans'), fmtTile(hum));
@@ -2680,11 +2726,17 @@
     ints: [], intHover: false,
     storyKey: '', axisKey: '', hScale: null, hOff: 0, pxScale: 1, logTicks: [],
     endItems: [], ghostItems: [],   // right-end labels, laid out together by placeEndLabels()
+    ye: 0, ys: 0, noteEl: null,     // (package 14, ZM-5) the log band's foot, the stack band's top, the axis note
+    ghostCaps: [], capBelow: '',    // (package 14, RS-9) what #tl-ghost-cap holds: the ghosts' captions, the reveal's
   };
   const tx = (d) => tl.m.l + (tl.w - tl.m.l - tl.m.r) * d / tl.xMax;
-  const ty = (f) => tl.m.t + (tl.h - tl.m.t - tl.m.b) * (1 - f);
-  // Secondary (right) axis: log10 of a head count, 1 at the bottom and the world's population at the top.
-  const tyLog = (v) => ty(Math.min(1, log10p(v) / tl.logMax));
+  // Package 14 (ZM-5): two bands in one chart, so the log lines are never drawn over the humans area: the stacked shares
+  // below on the left axis, the log lines above on the right axis.
+  const ty = (f) => tl.ys + (tl.h - tl.ys - tl.m.b) * (1 - f);
+  // Secondary (right) axis: log10 of a head count, 1 at the foot of the log band and the world's population at its top.
+  const tyLog = (v) => tl.m.t + (tl.ye - tl.m.t) * (1 - Math.min(1, log10p(v) / tl.logMax));
+  // A log-axis label's place: near its value, inside the log band.
+  const logSpan = (y) => ({ y, lo: Math.max(y - 40, tl.m.t), hi: Math.min(y + 40, tl.ye) });
 
   // One polyline per series on a log axis (values below 1 sit on the baseline).
   function logPath(arr, len, X, Y, maxPts) {
@@ -2721,7 +2773,7 @@
       e.textContent = t;
       return e;
     });
-    tl.logLabels = [['log-label log-label--zombies', 'Zombies (log)'], ['log-label log-label--bitten', 'Bitten (log)']].map(([c, t]) => {
+    tl.logLabels = [['log-label log-label--zombies', 'Zombies'], ['log-label log-label--bitten', 'Bitten']].map(([c, t]) => {
       const e = sv('text', { class: c, dy: '0.35em' }, svg);
       e.textContent = t;
       return e;
@@ -2916,18 +2968,21 @@
   function layoutTimeline(force) {
     const box = tl.svg.parentNode;
     const w = Math.round(box.clientWidth || 0);
-    const h = Math.round(tl.svg.getBoundingClientRect().height) || (isPhone() ? 120 : 200);
+    const h = Math.round(tl.svg.getBoundingClientRect().height) || (isPhone() ? 156 : 224);
     if (w < 60) return;
     if (!force && w === tl.w && h === tl.h) return;
     tl.w = w; tl.h = h;
     tl.m.t = isPhone() ? 20 : 22;
     tl.m.r = w < 480 ? 62 : 70;
+    // (package 14, ZM-5: the log band takes two fifths of the plot, over a gap that holds the axis note)
+    tl.ye = tl.m.t + Math.round((h - tl.m.t - tl.m.b - 14) * 0.4);
+    tl.ys = tl.ye + 14;
     tl.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     tl.svg.setAttribute('width', w);
     tl.svg.setAttribute('height', h);
     tl.pxScale = (tl.svg.getBoundingClientRect().width || w) / w;
     tl.axisKey = ''; tl.storyKey = ''; tl.storySig = '';
-    tl.labels.concat(tl.logLabels, [tl.hidLabel], tl.offLabels, tl.pgLabels || []).forEach((el) => { el._len = 0; });
+    tl.labels.concat(tl.logLabels, [tl.hidLabel, tl.cap], tl.offLabels, tl.pgLabels || []).forEach((el) => { el._len = 0; });
     tl.hScale = null;
     // A finished run's fitted domain leaves room for the labels at this width.
     if (sim && sim.outcome && !tl.tween) tl.xMax = domainWant();
@@ -2970,11 +3025,15 @@
     for (const [lg, lab] of LOG_TICKS) {
       if (lg > tl.logMax + 0.01) continue;
       const y = tyLog(Math.pow(10, lg));
+      sv('line', { x1: x0, x2: x1, y1: f1(y), y2: f1(y) }, g);
       sv('line', { class: 'log-tickmark', x1: x1, x2: x1 + 3, y1: f1(y), y2: f1(y) }, g);
       const el = sv('text', { class: 'log-tick', x: x1 + 5, y: f1(y), dy: '0.32em' }, g);
       el.textContent = lab;
       tl.logTicks.push({ el, x: x1 + 5, y, len: 0 });
     }
+    // (package 14, DM-15: one note for the right axis, in the gap between the bands, in place of every label's "(log)")
+    tl.noteEl = sv('text', { class: 'tl-axis-note', x: x1, y: f1(tl.ye + 7), dy: '0.32em', 'text-anchor': 'end' }, g);
+    tl.noteEl.textContent = W('tl.axis');
   }
 
   // history.humans includes the hiders, so the humans band does too; r is its hidden part.
@@ -2997,7 +3056,14 @@
   // order diamond, and always inside the plot. A label with no free spot is hidden, never overlapped.
   const LABEL_GAP = 3;
   function textLen(el, fallback) {
-    if (!el._len) { try { el._len = el.getComputedTextLength(); } catch (e) { el._len = 0; } }
+    if (!el._len) {
+      // (package 14, DM-15: a hidden label measures 0 and would be placed by its estimate, so it is shown for the measure, within
+      // this task: nothing paints)
+      const off = el.hasAttribute('hidden');
+      if (off) el.removeAttribute('hidden');
+      try { el._len = el.getComputedTextLength(); } catch (e) { el._len = 0; }
+      if (off) el.setAttribute('hidden', '');
+    }
     return el._len || fallback;
   }
   // The free centre y nearest to want in [lo, hi], given open intervals of forbidden centres.
@@ -3026,10 +3092,14 @@
     const xh = tx(viewDay());
     boxes.push({ x0: xh - 10, x1: xh + 10, y0: tl.m.t - 4, y1: tl.m.t + 15 });
     for (const e of tl.ints) { const x = tx(e.day); boxes.push({ x0: x - 6, x1: x + 6, y0: yb - 6, y1: yb + 6 }); }
+    if (tl.noteEl) boxes.push({ x0: tl.w - tl.m.r - textLen(tl.noteEl, 150) - 2, x1: tl.w - tl.m.r + 1, y0: tl.ye + 1, y1: tl.ys - 1 });
+    // (package 14, RI-G4R2-1: the reveal's caption, where it stays in the chart)
+    if (!tl.cap.hasAttribute('hidden')) boxes.push({ x0: tl.m.l + 4, x1: tl.m.l + 8 + textLen(tl.cap, 290), y0: tl.ys + 3, y1: tl.ys + 17 });
 
     const items = (tl.endItems || []).concat(tl.ghostItems || []);
     items.sort((a, b) => a.prio - b.prio);
-    const xMin = tl.m.l + 2, xMax = tl.w - 1, xAxis = tl.w - tl.m.r, pgOn = pg();
+    // (package 14, DM-15: every label stays inside the plot)
+    const xMin = tl.m.l + 2, xMax = tl.w - tl.m.r, xAxis = tl.w - tl.m.r, pgOn = pg();
     for (const it of items) {
       const len = textLen(it.el, it.est || 40), hh = it.hh;
       let best = null;
@@ -3063,7 +3133,9 @@
   }
   // Candidate columns for a label that names the data's end at xd: just right of it, past the scrub
   // handle, or (last resort) just left of it, over the chart.
-  const endCands = (xd, len) => [{ x: xd + 5 }, { x: xd + 13, pen: 6 }, { x: xd - 6 - len, pen: 40 }];
+  // (package 14, DM-15: a right-hand column that would leave the plot is no candidate, in either mode, so no label is pulled
+  // back across the day's rule)
+  const endCands = (xd, len) => { const c = [{ x: xd + 5 }, { x: xd + 13, pen: 6 }].filter((q) => q.x + len <= tl.w - tl.m.r); c.push({ x: xd - 6 - len, pen: c.length ? 40 : 0 }); return c; };
 
   // Fog of war: the official lines and their labels (items for placeEndLabels); true when they were drawn.
   function drawOfficial(items) {
@@ -3079,12 +3151,11 @@
     tl.offOn = true;
     const yh = ty(clamp01(W.humans[last] / W0));
     if (pg()) setHidden(tl.offLabels[0], true);
-    else items.push({ el: tl.offLabels[0], prio: -3, y: yh, lo: yh - 40, hi: yh + 40, hh: 4.5, wy: 2, est: 90, cands: endCands(xd, textLen(tl.offLabels[0], 90)) });
+    else items.push({ el: tl.offLabels[0], prio: -3, y: yh, lo: Math.max(yh - 40, tl.ys), hi: Math.min(yh + 40, tl.h - tl.m.b), hh: 4.5, wy: 2, est: 90, cands: endCands(xd, textLen(tl.offLabels[0], 90)) });
     [[W.active[last], 1], [W.cases[last], 2]].forEach(([v, k]) => {
       const el = tl.offLabels[k];
       if (!(v >= 1)) { setHidden(el, true); return; }
-      const y = tyLog(v);
-      items.push({ el, prio: k - 3, y, lo: y - 40, hi: y + 40, hh: 6.5, wy: 2, est: 96, cands: endCands(xd, textLen(el, 96)) });
+      items.push(Object.assign(logSpan(tyLog(v)), { el, prio: k - 3, hh: 6.5, wy: 2, est: 96, cands: endCands(xd, textLen(el, 96)) }));
     });
     const none = !(W.cases[last] > 0);
     setHidden(tl.fogEmpty, !none);
@@ -3173,8 +3244,12 @@
     // (package 14, FW-4: at the end in fog the true series are labelled as the truth, under a caption)
     const rvl = fogActive() && !!sim.outcome && !!fogWorld();
     [0, 3].forEach((k) => { const el = tl.labels[k], t = rvl ? W('tl.true' + k) : pg() ? T('tl.band.' + k) : k ? 'Dead' : 'Humans'; if (el.textContent !== t) { el.textContent = t; el._len = 0; } });
-    setHidden(tl.cap, !rvl);
-    if (rvl) { setText(tl.cap, W('tl.trueCap')); setAttr(tl.cap, 'x', tl.m.l + 6); setAttr(tl.cap, 'y', tl.m.t + 10); }
+    // (package 14, RS-9, RI-G4R2-1: on a narrow chart it would run past the plot and over the end labels, so it goes below, with the
+    // ghosts' captions)
+    const below = rvl && tl.w < 600 ? W('tl.trueCap') : '';
+    if (below !== tl.capBelow) { tl.capBelow = below; ghostCap(tl.ghostCaps); }
+    setHidden(tl.cap, !rvl || !!below);
+    if (rvl) { setText(tl.cap, W('tl.trueCap')); setAttr(tl.cap, 'x', tl.m.l + 6); setAttr(tl.cap, 'y', tl.ys + 10); }
     wkTimeline();
     const last = sim.day, H = sim.history;
     // Fog of war: no truth areas until the end; then they fade in under the official lines (SPEC §5.9).
@@ -3212,13 +3287,12 @@
       const hs = pgSeries().hospital, hd = fogOn ? '' : logPath(hs, last + 1, tx, tyLog, maxPts);
       tl.pHosp.setAttribute('d', hd); tl.pHospHalo.setAttribute('d', hd);
       if (hs[last] < 1 || fogOn) setHidden(tl.hospLabel, true);
-      else { const y = tyLog(hs[last]); items.push({ el: tl.hospLabel, prio: 2, y, lo: y - 40, hi: y + 40, hh: 6.5, wy: 2, est: 80, cands: endCands(xd, textLen(tl.hospLabel, 80)) }); }
+      else items.push(Object.assign(logSpan(tyLog(hs[last])), { el: tl.hospLabel, prio: 2, hh: 6.5, wy: 2, est: 80, cands: endCands(xd, textLen(tl.hospLabel, 80)) }));
     }
     [[H.zombies[last], 0], [H.bitten[last], 1]].forEach(([v, k]) => {
       const el = tl.logLabels[k];
       if (v < 1 || fogOn) { setHidden(el, true); return; }
-      const y = tyLog(v);
-      items.push({ el, prio: k, y, lo: y - 40, hi: y + 40, hh: 6.5, wy: 2, est: 62, cands: endCands(xd, textLen(el, 62)) });
+      items.push(Object.assign(logSpan(tyLog(v)), { el, prio: k, hh: 6.5, wy: 2, est: 62, cands: endCands(xd, textLen(el, 62)) }));
     });
     bands.forEach(([lo, hi], k) => {
       const el = k < 4 ? tl.labels[k] : tl.recLabel, yLo = ty(lo), yHi = ty(hi), thick = yLo - yHi;
@@ -3236,12 +3310,19 @@
     tl.endItems = items;
   }
 
+  // (package 14, RS-9: on a narrow chart the captions go below it, in #tl-ghost-cap, one line for each ghost)
+  function ghostCap(lines) {
+    tl.ghostCaps = lines;
+    const cap = $('tl-ghost-cap'), all = (tl.capBelow ? [tl.capBelow] : []).concat(lines);
+    setText(cap, all.join('\n'));
+    setHidden(cap, !all.length);
+  }
   function drawGhosts() {
-    const g = tl.gGhost;
+    const g = tl.gGhost, caps = [], narrow = tl.w < 600;
     g.textContent = '';
     tl.ghostItems = [];
     // Fog of war: a projection to day 730 would show the truth, so ghost lines wait for the end.
-    if (!sim || !ghosts.length || (fogActive() && !sim.outcome)) return;
+    if (!sim || !ghosts.length || (fogActive() && !sim.outcome)) { ghostCap(caps); return; }
     const W0 = world.W0;
     ghosts.forEach((gh, k) => {
       const end = Math.min(gh.endDay, Math.floor(tl.xMax));
@@ -3255,16 +3336,20 @@
       // Over the chart's bands the label sits on a paper chip (the halo alone reads poorly on colour).
       const bg = sv('rect', { class: 'ghost-label-bg', rx: 2, width: 0, height: 0 }, g);
       const el = sv('text', { class: 'ghost-label', dy: '0.35em' }, g);
-      el.textContent = gh.label;
+      // (package 14, ZM-5: the figure is the line's own at its visible end, which the axis may stop short of the ghost's last day)
+      const label = gh.text(fmtPct((gh.P ? W0 - gh.humans[end] : gh.humans[end]) / W0, 0)) + gh.note;
+      el.textContent = label;
       el._bg = bg;
-      const est = gh.label.length * 5.6, len = textLen(el, est);
+      if (narrow) { setHidden(el, true); setHidden(bg, true); caps.push(label); return; }
+      const est = label.length * 5.6, len = textLen(el, est);
       const xe = tx(end), ye = ty(gh.humans[end] / W0);
       const cands = [];
-      if (xe + 6 + len <= tl.w - 2) cands.push({ x: xe + 6, y: ye });
+      if (xe + 6 + len <= tl.w - tl.m.r) cands.push({ x: xe + 6, y: ye });
       cands.push({ x: xe - 8 - len, y: ye + 10, pen: 8 }, { x: xe - 8 - len, y: ye - 10, pen: 12 });
       // Newer ghosts first (the older one is about to be dropped).
-      tl.ghostItems.push({ el, prio: 20 + (ghosts.length - k) / 10, y: ye, lo: ye - 60, hi: ye + 60, hh: 7, est, cands });
+      tl.ghostItems.push({ el, prio: 20 + (ghosts.length - k) / 10, y: ye, lo: Math.max(ye - 60, tl.ys + 7), hi: ye + 60, hh: 7, est, cands });
     });
+    ghostCap(caps);
   }
 
   // Story markers sit at their true day. Where two would be closer than 18 px, the higher-priority
@@ -3374,7 +3459,7 @@
     // Room for the widest band or log-line label between the last day and the right-hand axis.
     const plotW = Math.max(1, tl.w - tl.m.l - tl.m.r);
     let lab = 0;
-    for (const el of tl.labels.concat(tl.logLabels)) lab = Math.max(lab, el._len || 62);
+    for (const el of tl.labels.concat(tl.logLabels, tl.pgLabels || [])) lab = Math.max(lab, el._len || 62);
     const frac = Math.min(0.45, (lab + 24) / plotW);   // + the gap and the scrub handle beside the last day
     const need = Math.max(end + 5, end / (1 - frac));
     // Round to 10 days on a short chart and to the 30-day grid on a long one.
@@ -3626,10 +3711,19 @@
     el.classList.toggle('flip-y', y - 16 - h < sr.top - wr.top + 4);
   }
 
-  const live = { last: -1e9, pending: null, timer: 0 };
+  const live = { last: -1e9, pending: null, timer: 0, dayDue: false };
   // Halted, an exercise says nothing more here: #live stays outside the inert page, and the truth must not reach it.
   // (package 14, FW-10: `now`, a change the user made, is said at once, replacing anything waiting)
-  function announce(text, now) { if (ex.halted) return; live.pending = text; if (now) live.last = -1e9; flushLive(); }
+  // (RA-G4R2-1: a change is said even in the words #live already holds, which no mutation would carry: emptied now, filled a frame on)
+  function announce(text, now) {
+    if (ex.halted) return;
+    live.pending = text;
+    if (now) {
+      live.last = -1e9;
+      if (text && $('live').textContent === text) { setText($('live'), ''); requestAnimationFrame(flushLive); return; }
+    }
+    flushLive();
+  }
   // A new run drops anything queued from the old one and says what just started; with nothing to say (an exercise resumed
   // or reopened) the old run's last line is cleared, so it never speaks for the new one.
   function resetLive(text) {
@@ -3729,19 +3823,22 @@
     // Region names hold commas and "and" ("Rio de Janeiro and Espírito Santo, Brazil"): their list is set off by semicolons.
     const regional = isRegionEv(it.evs[0]);
     for (let k = 0; k < shown; k++) {
-      if (k > 0) p.appendChild(document.createTextNode(regional ? '; ' : k === n - 1 ? ' and ' : ', '));
-      const i = world.indexOf(it.evs[k].key);
+      // (package 14, ZM-14: an item and the comma or semicolon after it share a no-wrap span, so neither starts a line)
+      const i = world.indexOf(it.evs[k].key), sep = k + 1 < shown ? (regional ? ';' : k + 2 === n ? ' and ' : ',') : '';
+      const after = (host) => { if (sep === ' and ') p.appendChild(document.createTextNode(sep)); else if (sep) { host.appendChild(document.createTextNode(sep)); p.appendChild(document.createTextNode(' ')); } };
       // Region dispatches name "{Region}, {Country}" (the address form, bare country name), and pick the region's row.
       if (isRegionEv(it.evs[k])) {
-        const rg = +it.evs[k].data.region;
-        hel('button', { type: 'button', class: 'link', 'data-key': it.evs[k].key, 'data-r': rg, title: evText(it.evs[k]) }, rAddress(rg), p);
+        const rg = +it.evs[k].data.region, box = hel('span', { class: 'nw' }, null, p);
+        hel('button', { type: 'button', class: 'link', 'data-key': it.evs[k].key, 'data-r': rg, title: evText(it.evs[k]) }, rAddress(rg), box);
+        after(box);
         continue;
       }
-      // "…: the Republic of the Congo, the Gambia, Bhutan and 1 more" (the link is the bare name). The article
-      // and its name share a no-wrap span, so "the" is never left at the end of a line before a long name.
-      const art = articleOf(i);
-      const host = art ? hel('span', { class: 'nw' }, art, p) : p;
+      // "…: the Republic of the Congo, the Gambia, Bhutan and 1 more" (the link is the bare name). The article and its
+      // name share a span that keeps the article on the name's first line, so "the" never stands alone on a line.
+      const art = articleOf(i), host = hel('span', { class: 'nw' }, null, p);
+      if (art) hel('span', { class: 'art' }, art, host);
       hel('button', { type: 'button', class: 'link', 'data-key': it.evs[k].key, title: evText(it.evs[k]) }, nameOf(i), host);
+      after(host);
     }
     if (shown < n) {
       p.appendChild(document.createTextNode(' '));
@@ -3815,7 +3912,7 @@
   /* ================
    * 14. Leaderboard
    * ================ */
-  const board = { tab: 'hit', list: null, foot: null, items: new Map() };
+  const board = { tab: 'hit', list: null, foot: null, items: new Map(), sort: null };
   const BOARD_MIN_POP = 1e6;
 
   function initBoard() {
@@ -3871,7 +3968,7 @@
   function renderBoard() {
     if (!sim) return;
     const v = viewData(), rows = [];
-    let untouched = 0, reached = 0;
+    let untouched = 0, reached = 0, struck = 0;
     // Fog of war: hardest hit by reported cases per head (every country that has reported); holding out among the
     // countries still reporting, by reported humans share; a row whose figures stopped says "(no data)".
     const fogOn = !!v.official;
@@ -3879,6 +3976,8 @@
       if (!world.inhabited[i]) continue;
       if (v.status[i] === ST.CLEAN) { untouched++; continue; }
       reached++;
+      // (package 14, ZM-15: the footer's count of countries with anyone lost, of every size, as the footer's other counts)
+      if (pg() ? pgEver(i, v) >= 0.5 : leftFrac(i, v) < 1) struck++;
       // Both tabs rank countries of 1M+ people only, the end card's rule (SPEC §5.6): tiny dense states would
       // otherwise fill the board. The counts in the footer take in every country.
       if (pop0[i] < BOARD_MIN_POP) continue;
@@ -3897,14 +3996,23 @@
       rows.push({ i, left, lost: 1 - left, z: v.Z[i] });
     }
     const hit = board.tab === 'hit';
-    if (hit) rows.sort((a, b) => (b.lost - a.lost) || (b.z - a.z) || (a.i - b.i));
-    else rows.sort((a, b) => (b.left - a.left) || (a.z - b.z) || (a.i - b.i));
-    const top = rows.slice(0, 8);
+    // (package 14, ZM-15: Hardest hit leaves out the countries with nothing lost; the footer counts them)
+    const list = hit ? rows.filter((r) => r.lost > 0) : rows;
+    if (hit) list.sort((a, b) => (b.lost - a.lost) || (b.z - a.z) || (a.i - b.i));
+    else list.sort((a, b) => (b.left - a.left) || (a.z - b.z) || (a.i - b.i));
+    // (package 14, ZM-15: while playing the rows keep their order for a simulated week, then change it with a fade, never by
+    // sliding over one another; a pause, a paused jump, a tab or a new run sorts at once)
+    const sortKey = board.tab + (fogOn ? '+fog' : ''), held = playing && board.sort && board.sort.key === sortKey && sim.day - board.sort.day < 7 ? board.sort.order.map((i) => list.find((r) => r.i === i)) : null;
+    const stay = !!held && held.every(Boolean) && held.length === Math.min(8, list.length);
+    const top = stay ? held : list.slice(0, 8);
+    if (!stay) board.sort = { key: sortKey, day: sim.day, order: top.map((r) => r.i) };
+    const scale = Math.max(0, ...top.map((r) => (hit ? r.lost : r.left)));
+    let long = fogOn && (hit || pg());
 
     const animate = !reduced() && !scrubbing() && board.list.offsetParent !== null && !!board.list.animate;
-    const before = new Map();
-    if (animate) for (const [k, li] of board.items) before.set(k, li.getBoundingClientRect().top);
     const keep = new Set(top.map((r) => r.i));
+    // (package 14, plan 2.6.3: a row that leaves or moves takes the keyboard's focus with it, so it is noted here and put back below)
+    const focusAt = document.activeElement, focusRow = focusAt && board.list.contains(focusAt) ? { i: world.indexOf(focusAt.getAttribute('data-key')), rank: Array.prototype.indexOf.call(board.list.children, focusAt.closest('li')) } : null;
     for (const [k, li] of board.items) if (!keep.has(k)) { li.remove(); board.items.delete(k); }
     top.forEach((r, rank) => {
       let li = board.items.get(r.i);
@@ -3913,35 +4021,39 @@
       // (R-T step 9, round 4: in disease mode the Hardest hit tab keeps two significant figures below 1%, as in fog, where
       // "<1% infected" on every row ranked nothing)
       const txt = fogOn || (hit && pg()) ? fmtPctFog(val, !hit) : fmtPct(val, 0);
+      // (package 14, DM-12 and FW-14: below 0.1% per million, on one line)
+      const pm = hit ? fmtPerM(val) : '', show = pm || txt, of = pm ? '' : 'of ';
+      if (pm) long = true;
       setText(li._rank, String(rank + 1));
       if (fogOn && pg()) {
         // (R-T: the reported figures say who was not reported as a case, never who is uninfected)
-        setText(li._val, hit ? `${txt} cases` : T('board.hold.fog', { txt }));
-        setAttr(li._btn, 'aria-label', hit ? `${rank + 1}. ${nameOf(r.i)}: ${txt} of people reported as cases` : T('board.aria.holdFog', { rank: rank + 1, name: nameOf(r.i), txt }));
+        setText(li._val, hit ? `${show} reported cases` : T('board.hold.fog', { txt }));
+        setAttr(li._btn, 'aria-label', hit ? `${rank + 1}. ${nameOf(r.i)}: ${show} ${of}people reported as cases` : T('board.aria.holdFog', { rank: rank + 1, name: nameOf(r.i), txt }));
       } else if (fogOn) {
         setHTML(li._name, esc(nameOf(r.i)) + (r.nd ? ' <span class="nd">(no data)</span>' : ''));
-        setText(li._val, `${txt} ${hit ? 'cases' : 'left'}`);
-        setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ` + (hit ? `${txt} of people reported as cases` : `${txt} of humans left, as reported`) + (r.nd ? ' (no data)' : ''));
+        setText(li._val, `${show} ${hit ? 'reported cases' : 'left'}`);
+        setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ` + (hit ? `${show} ${of}people reported as cases` : `${txt} of humans left, as reported`) + (r.nd ? ' (no data)' : ''));
       } else if (pg()) {
-        setText(li._val, T(hit ? 'board.hit' : 'board.hold', { txt }));
-        setAttr(li._btn, 'aria-label', T(hit ? 'board.aria.hit' : 'board.aria.hold', { rank: rank + 1, name: nameOf(r.i), txt }));
+        setText(li._val, T(hit ? 'board.hit' : 'board.hold', { txt: show }));
+        setAttr(li._btn, 'aria-label', T(hit ? (pm ? 'board.aria.hitPm' : 'board.aria.hit') : 'board.aria.hold', { rank: rank + 1, name: nameOf(r.i), txt: show }));
       } else {
-        setText(li._val, `${txt} ${hit ? 'lost' : 'left'}`);
-        setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ${txt} of humans ${hit ? 'lost' : 'left'}`);
+        setText(li._val, `${show} ${hit ? 'lost' : 'left'}`);
+        setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ${show} ${of}humans ${hit ? 'lost' : 'left'}`);
       }
-      setAttr(li._fill, 'width', f1(64 * val));
-      if (board.list.children[rank] !== li) board.list.insertBefore(li, board.list.children[rank] || null);
+      // (package 14, DM-12: the mini-bar is relative to the top row, with a floor, so a small share still shows)
+      setAttr(li._fill, 'width', f1(val > 0 ? Math.max(6, 64 * val / scale) : 0));
+      if (board.list.children[rank] !== li) {
+        board.list.insertBefore(li, board.list.children[rank] || null);
+        if (animate) li.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+      }
     });
-    if (animate) {
-      for (const [k, li] of board.items) {
-        const b = before.get(k);
-        if (b == null) continue;
-        const dy = b - li.getBoundingClientRect().top;
-        if (Math.abs(dy) > 0.5) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' });
-      }
+    board.list.classList.toggle('has-long', long);
+    if (focusRow && !board.list.contains(document.activeElement)) {
+      const li = board.items.get(focusRow.i) || board.list.children[Math.min(focusRow.rank, top.length - 1)];
+      focusEl(li ? li._btn : $(hit ? 'board-tab-hit' : 'board-tab-hold'));
     }
     setText(board.foot, (fogOn ? `${reached} ${reached === 1 ? 'country has' : 'countries have'} reported cases` : hit
-      ? (reached ? `${reached} ${reached === 1 ? 'country' : 'countries'} reached` : 'No countries reached yet')
+      ? (struck ? `${struck} ${struck === 1 ? 'country' : 'countries'} hit so far` : 'No countries hit yet')
       : `${untouched} ${untouched === 1 ? 'country' : 'countries'} untouched`) + ' · ranking countries of 1M+ people');
   }
 
@@ -5200,6 +5312,18 @@
     const box = $('response-sliders'), D = pg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS;
     box.textContent = '';
     respMeta().forEach((m) => box.appendChild(sliderRow(m, D[m.key], null, onResponseChange)));
+    if ($('p-orders')) respOrders();
+  }
+  // Package 14 (DM-5): on the run's panel Stay-at-home shows its four levels as tick labels with their thresholds, and what
+  // each means in a fold under the help of the level chosen. The drawer's own ticks and meanings: suLayout.
+  function respOrders() {
+    const tk = hel('div', { class: 'resp-ticks', 'aria-hidden': 'true' });
+    PGM.orders.labels.forEach((x, k) => { const s = hel('span', null, null, tk); hel('b', null, x, s); if (k) hel('span', null, T('orders.tick', { inv: Math.round(1 / (PGK.ORDER_LEVELS[k] * KC.LOCK_Z)).toLocaleString('en-US') }), s); });
+    $('p-orders').after(tk);
+    const why = hel('details', { id: 'resp-means', class: 'su-fold' }, null, $('p-orders').parentNode);
+    hel('summary', null, T('orders.means'), why);
+    const ul = hel('ul', { class: 'help su-means' }, null, why);
+    PGM.orders.steps.forEach((v) => hel('li', null, pgSliderHelp(PGM.orders, v), ul));
   }
   function syncResponseSliders() {
     if (!sim) return;
@@ -5281,10 +5405,8 @@
   // projected too (the live run will follow it exactly unless something else changes), so the
   // ghost and the World response panel can say what the change did. The projection waits 250 ms
   // (a newer change replaces it) and then runs in slices.
-  const endLeft = (s) => s.history.humans[s.day] / world.W0;
   // Package 11: a pathogen run's ghost follows the people never infected (the top of the susceptible band), and its words
   // the share ever infected.
-  const endInf = (s) => s.pathogenSeries().everInfected[s.day] / world.W0;
   let ghostTok = 0;
   // The World response panel's result sentence (the projection of the latest change); in fog it waits for the end.
   let respText = '';
@@ -5329,6 +5451,8 @@
     'odds.v0': 'fell', 'odds.v1': 'reached the long night', 'odds.v2': 'ended with the dead gone', 'odds.v3': 'were contained',
     'odds.s0': 'Fell', 'odds.s1': 'Long night', 'odds.s2': 'The dead are gone', 'odds.s3': 'Contained',
     // (plan 2.2.3: FW-2's summary and FW-4's true series, at the end of a fog run)
+    'map.metric': 'Show humans left', 'map.metric.on': 'Show stages', 'tl.axis': 'Right scale: people, ×1,000 per step',
+    'map.metric.said': 'Showing the humans left.', 'map.metric.saidOff': 'Showing the stages.', 'map.metric.saidFog': 'Showing the reported humans left.',
     'rv.sum': 'Reports showed {a} cases; in truth {b}.', 'tl.true0': 'Humans (true)', 'tl.true3': 'Dead (true)', 'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak',
   };
   const W = (k, p) => (pg() ? T(k, p) : ZW[k].replace(/\{(\w+)\}/g, (m, x) => p[x]));
@@ -5408,7 +5532,7 @@
         b.state = 'done';
         b.snap = null;
         respText = pfSay(b, r);
-        if (!r.clear && b.gh) { b.gh.label += W('ghost.note'); drawGhosts(); placeEndLabels(); }
+        if (!r.clear && b.gh) { b.gh.note = W('ghost.note'); drawGhosts(); placeEndLabels(); }
         return pfSaid();
       }
       if (k && (b.ms > b.cap || (k === 1 && b.ms * 5 > b.cap))) return pfStop(b, 'cap');
@@ -5446,8 +5570,7 @@
     setTimeout(() => {
       if (!alive()) return;
       runSliced(now ? [g, now] : [g], alive, () => {
-        const pct = fmtPct((P ? endInf : endLeft)(g), 0);
-        const gh = { label: kept ? W('ghost.kept', { kept, pct }) : W('ghost.label', { what, pct }), fromDay, endDay: g.day,
+        const gh = { text: (pct) => (kept ? W('ghost.kept', { kept, pct }) : W('ghost.label', { what, pct })), note: '', P, fromDay, endDay: g.day,
           humans: P ? Float64Array.from(g.pathogenSeries().everInfected, (x) => world.W0 - x) : Float64Array.from(g.history.humans.subarray(0, g.day + 1)) };
         ghosts.push(gh);
         while (ghosts.length > 2) ghosts.shift();
@@ -5617,7 +5740,7 @@
       `<fieldset id="pg-preset-group"><legend>${esc(T('setup.preset'))}</legend><div id="pg-preset-options"></div></fieldset>` +
       '<p id="pg-caveat" class="pg-caveat" hidden></p><p id="pg-totals" class="help"></p><p id="pg-sources" class="help"></p><div id="pg-sliders"></div>' +
       `<details id="pg-advanced"><summary>${esc(T('setup.advanced'))}</summary><div id="pg-sliders-adv"></div></details>` +
-      '<p id="pg-derived" class="help"></p><p id="pg-check" class="pg-check" hidden></p><div id="pg-orders"></div><p id="pg-orders-note" class="help"></p>';
+      `<p id="pg-derived" class="help"></p><p id="pg-cfr" class="help" hidden>${esc(T('setup.cfrNote'))}</p><p id="pg-check" class="pg-check" role="alert" hidden></p><div id="pg-orders"></div><p id="pg-orders-note" class="help"></p>`;
     const po = $('pg-preset-options');
     PGE.PRESET_ORDER.forEach((id, k) => {
       const P = PGE.PRESETS[id], lab = hel('label', { class: 'preset' }, null, po);
@@ -5690,14 +5813,30 @@
     if (c.ok) {
       const D = PGE.derive(d);
       setText($('pg-derived'), T('setup.derived', { L: days(D.L), P: days(D.P), theta: pgShare(d.presym), D: days(D.D), hs: pgShare(D.hs), Dh: days(D.Dh), cfr: pgShare(D.cfr), psi: D.psi }));
-    }
+      setHidden($('pg-cfr'), !(D.cfr > +d.ifr));   // (package 14, DM-4: the second death rate says why it differs, when it does)
+    } else setHidden($('pg-cfr'), true);
     setHidden($('pg-derived'), !c.ok);
-    setText($('pg-check'), c.ok ? '' : T('check.off', { why: T('check.' + c.code, { label: PGM[c.key] ? pgLabel(PGM[c.key]) : c.key }) }));
-    setHidden($('pg-check'), c.ok);
+    pgFault(c);
     pgOrdersNote(P);
     const off = setup.mode === 'pathogen' && !c.ok;
     setDisabled($('btn-start'), off);
     if (off) $('btn-start').title = $('pg-check').textContent; else $('btn-start').removeAttribute('title');
+  }
+  // Package 14 (DM-9): an impossible disease says why next to the slider at fault, which is marked invalid: the message is
+  // moved there before it is shown, an alert, once. Start's line above the pinned Start repeats it (suSync), and the message
+  // is brought out from under that line.
+  function pgFault(c) {
+    const el = $('pg-check'), was = el.hidden, s = !c.ok && $('sp-' + c.key), row = s && s.closest('.slider-row');
+    // (the slider says why too, whenever it is reached again, not only once by the alert; its own help stays)
+    const says = (i, on) => { const v = (i.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && x !== 'pg-check').concat(on ? 'pg-check' : []); if (v.length) setAttr(i, 'aria-describedby', v.join(' ')); else i.removeAttribute('aria-describedby'); };
+    DIS_META.forEach((m) => { const i = $('sp-' + m.key); if (i && i !== s) { i.removeAttribute('aria-invalid'); says(i, false); } });
+    if (s) { setAttr(s, 'aria-invalid', 'true'); says(s, true); }
+    if (row && el.previousElementSibling !== row) row.after(el);
+    if (s && $('pg-advanced').contains(s)) $('pg-advanced').open = true;
+    setText(el, c.ok ? '' : T('check.off', { why: T('check.' + c.code, { label: PGM[c.key] ? pgLabel(PGM[c.key]) : c.key }) }));
+    setHidden(el, c.ok);
+    // (two frames on: this task's suSync may still grow the pinned foot over the message, and padSticky's observer then pads the drawer)
+    if (was && !c.ok && !$('setup').hidden) requestAnimationFrame(() => requestAnimationFrame(() => { if (!el.hidden && el.getClientRects().length) el.scrollIntoView({ block: 'nearest' }); }));
   }
   // Package 11 (R-T step 9, round 3): a disease's totals are the model's, not those of the outbreak a preset is modelled
   // on: the sentence for its preset (or a custom disease) and, with note, the preset's own caveat after it (the end card).
@@ -6212,7 +6351,7 @@
     setHidden($('su-paused'), !pa);
     if (pa) $('setup').setAttribute('aria-describedby', 'su-paused'); else $('setup').removeAttribute('aria-describedby');
     const n0 = own && sim.day === 0 ? orders0Net().length : 0;
-    setText($('su-foot'), `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${n0} day-0 order${n0 > 1 ? 's' : ''}).` : `Replaces your run (day ${sim.day}).`}`);
+    setText($('su-foot'), P && $('btn-start').disabled ? $('pg-check').textContent : `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${n0} day-0 order${n0 > 1 ? 's' : ''}).` : `Replaces your run (day ${sim.day}).`}`);
     const cus = P ? !PGE.PRESETS[PGE.presetOf(setup.dis)] : !ZSim.PRESETS[ZSim.strainOf(setup.strain)];
     setHidden($('su-custom'), !cus);
     if (cus) setText($('su-back'), `Back to ${(P ? PGE.PRESETS[setup.lastPg] : ZSim.PRESETS[setup.lastStrain]).label}`);
@@ -6789,12 +6928,15 @@
     kick();
   }
   function pause() {
+    const was = playing;
     if (playing) { playing = false; bodyClass('is-playing', false); }
     updateTransport();
     if (sim) { wkTimeline(); if (selIdx >= 0 && !$('country').hidden) wkCountry(selIdx); }   // (package 12, E14: a paused run's last day)
     // (package 12, E5, G3 review: the map's name names the day on screen wherever the run stops, an exercise turn's end too,
     // not the last tenth day the tick refreshed it on)
     if (sim && !ex.halted) updateMapAria();
+    // (package 14, ZM-15: the board sorts as the run stops, by any route)
+    if (was && sim) boardT(true);
   }
   function togglePlay() { if (ex.lock) { exToggle(); return; } flushSettle(); if (playing) pause(); else play(); }
   function stepOnce() {
@@ -6838,6 +6980,22 @@
     if (ex.lock) exTransport();
   }
 
+  // (package 14, RS-8: the slider's own words. A press leaves focus on a button whose name does not change, or on Play, which
+  // says no day)
+  function sayDay() { live.dayDue = false; announce($('scrubber').getAttribute('aria-valuetext'), true); }
+  // a: the element focused before the buttons changed. quiet: a new run, which says what it started.
+  function syncDayBtns(a, quiet) {
+    const on = scrubbing();
+    // (focus on a button about to go, a key having reached the live day: to Play, as Live does (RA-G4R2-2), and the day said once
+    // all that the key does is drawn, a Step's new day too, unless the button's own press says it (RA-G4R2-1))
+    if (!on && ['btn-day-back', 'btn-day-fwd', 'btn-live'].some((id) => a === $(id))) {
+      focusEl($('btn-play'));
+      if (!quiet) { live.dayDue = true; queueMicrotask(() => { if (live.dayDue) sayDay(); }); }
+    }
+    setHidden($('btn-day-back'), !on);
+    setHidden($('btn-day-fwd'), !on);
+    setAttr($('btn-day-back'), 'aria-disabled', viewDay() <= 0);
+  }
   function initTransport() {
     const play_ = $('btn-play'), step = $('btn-step');
     play_.innerHTML = ICON.play;
@@ -6860,7 +7018,14 @@
         focusEl(radios[j]);
       });
     });
-    $('btn-live').addEventListener('click', () => { setViewDay(sim ? sim.day : 0); focusEl($('btn-play')); });
+    $('btn-live').addEventListener('click', () => { setViewDay(sim ? sim.day : 0); focusEl($('btn-play')); sayDay(); });
+    // (package 14, RS-8: touch has no arrow keys. Reaching the live day leaves the past, and focus goes to Play, as with Live)
+    [['btn-day-back', -1], ['btn-day-fwd', 1]].forEach(([id, k]) => $(id).addEventListener('click', () => {
+      if ($(id).getAttribute('aria-disabled') === 'true' || !sim) return;
+      setViewDay(viewDay() + k);
+      if (!scrubbing()) focusEl($('btn-play'));
+      sayDay();
+    }));
     initTransportDock();
   }
 
@@ -7057,6 +7222,7 @@
     if (next === scrubDay) return;
     const was = scrubDay != null;
     if (next != null && playing) pause();
+    const had = document.activeElement;   // (package 14, RA-G4R2-2: read before Live goes)
     scrubDay = next;
     const now = scrubDay != null;
     if (now !== was) {
@@ -7064,6 +7230,7 @@
       setHidden($('btn-live'), !now);
       fxClearMotion();
     }
+    syncDayBtns(had);
     rebuildFeed();
     headlineForView();
     renderView();
@@ -7119,6 +7286,7 @@
     respText = '';
     pf = null;
     fogLostC = null;   // (package 14, FW-1's frozen days)
+    board.sort = null;   // (package 14, ZM-15's order held for a week)
     renderRespResult();
     fogModeSync();
     // (pathogen mode: the share map's key follows the run's disease, R-T round 3)
@@ -7130,6 +7298,7 @@
     scrubDay = null;
     bodyClass('is-scrubbing', false);
     setHidden($('btn-live'), true);
+    syncDayBtns(document.activeElement, true);
     bodyClass('is-ended', false);
     endShownFor = null;
     closeEndcard(false);
@@ -7264,7 +7433,7 @@
    * ================ */
   const SHORTCUTS = [
     [['Space'], 'Play or pause'], [['.'], 'Step one day'], [['←', '→'], 'View day −1 / +1 (Shift: ±10)'],
-    [['1', '2', '3'], 'Speed'], [['R'], 'Replay (same seed)'], [['N'], 'New seed'], [['/'], 'Find a country'],
+    [['1', '2', '3'], 'Speed: 2, 5 or 15 days a second'], [['R'], 'Replay (same seed)'], [['N'], 'New seed'], [['/'], 'Find a country'],
     [['S'], 'Open setup'], [['T'], 'Cycle theme: system, light, dark'], [['F'], 'Fog of war on or off'], [['G'], 'How it works'], [['Esc'], 'Close sheet, drawer or popover'],
     [['?'], 'Shortcuts and data sources'],
   ];
@@ -7321,11 +7490,32 @@
     syncKeyHints();
     $('help').setAttribute('tabindex', '-1');
     $('btn-help').addEventListener('click', () => toggleHelp());
+    // (package 14, RS-5: as the drawer's: a press outside lands on the cover, which only closes the help, on its click: closed
+    // on the press itself, the tap's click would reach what is underneath)
+    $('help').after(hel('div', { id: 'help-cover' }));   // (empty: nothing to hide from assistive technology)
+    $('help-cover').addEventListener('click', () => closeHelp(true));
+    $('help-close').addEventListener('click', () => closeHelp(true));
     document.addEventListener('pointerdown', (e) => {
       if ($('help').hidden) return;
-      if (e.target.closest && e.target.closest('#help, #btn-help')) return;
+      if (e.target.closest && e.target.closest('#help, #btn-help, #help-cover')) return;
       closeHelp(false);
     });
+    const touch = matchMedia('(pointer: coarse)');
+    helpTouch(touch.matches);
+    touch.addEventListener('change', (e) => helpTouch(e.matches));
+  }
+  // Package 14 (RS-11): on touch the page's order is the guide's link and the data sources, then the shortcuts in a fold, so
+  // the order on screen stays the order in the page.
+  function helpTouch(on) {
+    const h = $('help'), keys = [$('help-title'), h.querySelector('.help-switch'), $('help-list'), h.querySelector('.help-note')];
+    let f = $('help-keys');
+    if (on === !!f) return;
+    h.setAttribute('aria-labelledby', on ? 'about-title help-title' : 'help-title about-title');
+    if (on) {
+      f = hel('details', { id: 'help-keys' }, null, h);
+      hel('summary', null, null, f).append(keys[0]);
+      f.append(...keys.slice(1));
+    } else { $('help-close').after(...keys); f.remove(); }
   }
   function openHelp() {
     const h = $('help');
@@ -7438,14 +7628,22 @@
   /* ================
    * 25. Map tools, search, banner, resize
    * ================ */
+  // (package 14, DM-8: the button's label says what a press will do, in place of aria-pressed, as the true-map toggle's two
+  // labels do (plan 5.4, G2's rulings); a class styles its on state)
+  function syncMetric() {
+    const b = $('btn-metric');
+    setText(b, W(metricHumans ? 'map.metric.on' : 'map.metric'));
+    b.classList.toggle('on', metricHumans);
+  }
   function initMapTools() {
     document.querySelectorAll('#region-chips button').forEach((b) => b.addEventListener('click', () => setRegion(b.dataset.region, true)));
     $('btn-metric').addEventListener('click', () => {
       metricHumans = !metricHumans;
       bodyClass('metric-humans', metricHumans);
-      setAttr($('btn-metric'), 'aria-pressed', metricHumans);
+      syncMetric();
       fillLegendStages();
       updateMapClasses();
+      announce(W(metricHumans ? (fogActive() ? 'map.metric.saidFog' : 'map.metric.said') : 'map.metric.saidOff'), true);
     });
     $('btn-table').addEventListener('click', () => setTable(!tableOn));
     $('btn-theme').addEventListener('click', cycleTheme);
@@ -7588,6 +7786,7 @@
       const t = on ? T(key, { n: $('standfirst-n').textContent }) : z;
       if (el.textContent !== t) el.textContent = t;
     }
+    syncMetric();
     bodyClass('is-pathogen', on);
     oddsPh();   // (package 12, E16: the empty bar's words in the mode's terms)
     setHidden(pgStampEl('pg-stamp', $('fog-stamp').parentNode, $('fog-stamp').nextSibling, 'pg-stamp'), !on);
@@ -7627,8 +7826,9 @@
       tl.pgPaths = tl.pgLabels = null;
     }
     tl.labels.forEach((el, k) => { el.textContent = on ? T('tl.band.' + k) : ['Humans', 'Bitten', 'Zombies', 'Dead'][k]; el._len = 0; });
-    tl.logLabels.forEach((el, k) => { el.textContent = on ? T('tl.log.' + k) : ['Zombies (log)', 'Bitten (log)'][k]; el._len = 0; });
+    tl.logLabels.forEach((el, k) => { el.textContent = on ? T('tl.log.' + k) : ['Zombies', 'Bitten'][k]; el._len = 0; });
     tl.offLabels[1].textContent = on ? T('tl.off.1') : 'Zombies (reported)';
+    tl.offLabels[1]._len = 0;
     tl.axisKey = '';
   }
   // The mode on screen changed (a new run, the toggle, "Show the true map", or a failure): everything that depends on it
@@ -8663,6 +8863,8 @@
       get world() { return world; },
       get timelineMax() { return tl.xMax; },
       get ghostEnds() { return ghosts.map((g) => g.endDay); },
+      // (package 14, ZM-5: each ghost's visible end, its own last day, and the figure at each)
+      get ghostEdge() { return ghosts.map((g) => { const end = Math.min(g.endDay, Math.floor(tl.xMax)), at = (t) => (g.P ? world.W0 - g.humans[t] : g.humans[t]) / world.W0; return { end, last: g.endDay, at: at(end), atLast: at(g.endDay) }; }); },
       // The last finished "Was it luck?" batch: each future's outcome and humans left, in seed order (or null).
       get oddsResults() { return oddsRes ? oddsRes.map((r) => (r ? Object.assign({}, r) : null)) : null; },
       // Package 14 (plan 2.2.1): the paired-futures switch (window.ZedBatches; false, set before the page's scripts, turns
@@ -8753,6 +8955,10 @@
       // (package 14, FW-1: a country's contact-lost day on the view day, filling the cache; the cache's last scanned day)
       lostDay(k) { return fogLost(world.indexOf(k), viewDay()); },
       get lostCache() { return fogLostC ? fogLostC.t : -1; },
+      // (package 14, stage 4: the countries the map marks under a stay-at-home order, shapes and dots, by key; the day the
+      // board last sorted, with its order)
+      get ordersMarked() { const m = (map.ovSig[4] || '').split(',').filter(Boolean).map((s) => keyOf(+s)); for (const D of map.dots) if (D.gcls && /\bis-orders\b/.test(D.gcls)) m.push(keyOf(D.i)); return m.sort(); },
+      get boardSort() { return board.sort ? { day: board.sort.day, keys: board.sort.order.map(keyOf) } : null; },
       setFog(on) { setFog(on); return fogActive(); },
       fogEvents(upto) { const u = upto == null ? viewDay() : upto; return fogActive() ? fogEvents().filter((e) => e.day <= u).map((e) => ({ type: e.type, key: e.key, day: e.day, text: evText(e), region: e.data && e.data.region >= 0 ? +e.data.region : -1, fogDay: e.fogDay == null ? null : e.fogDay })) : null; },
       tokens() { return Object.assign({}, tok); },

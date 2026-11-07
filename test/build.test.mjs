@@ -122,9 +122,9 @@ test('real build: fragment, preview and contract', async (t) => {
       assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
     }
     assert.match(markup, /<div id="guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>/);
-    // (package 12, E7 (WCAG 2.5.3): no aria-label; the name is the visible text at each width, "How it works" or, under
-    // 480 px, "Guide": the expected value changed with the fix, the test's name did not)
-    assert.match(markup, /<button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works \(G\)"><span class="guide-long">How it works<\/span><span class="guide-short">Guide<\/span><\/button>/);
+    // (package 12, E7 (WCAG 2.5.3): no aria-label; the name is the visible text; package 14, RS-12: one name at every width,
+    // "How it works": the expected value changed with each fix, the test's name did not)
+    assert.match(markup, /<button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works \(G\)">How it works<\/button>/);
     // The masthead's first tool is "How it works".
     const tools = markup.slice(markup.indexOf('class="mast-tools"'));
     assert.ok(tools.indexOf('id="btn-guide"') < tools.indexOf('id="btn-setup"'));
@@ -229,7 +229,7 @@ test('real build: fragment, preview and contract', async (t) => {
 
   await t.test('U-1: the help credits the held-out references and their licence', () => {
     const help = markupOnly(html).match(/<div id="help"[\s\S]*?<div id="guide"/)[0].replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
-    for (const w of ['SARS 2003', "WHO's table of probable cases", 'Our World in Data', 'CC BY-NC-SA 3.0 IGO', 'How the simulation works',
+    for (const w of ['SARS 2003', "WHO's table of probable cases", 'Our World in Data', 'CC BY-NC-SA 3.0 IGO', 'How it works',
       // Package 4 (SPEC §4.3): the regional data's credits.
       'Regional populations derived from GHS-POP R2023A (European Commission, Joint Research Centre; Schiavina et al. 2023), CC BY 4.0',
       'Natural Earth admin-1 v5.1.1 (public domain)']) {
@@ -372,6 +372,28 @@ test('real build: fragment, preview and contract', async (t) => {
       assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
     }
     assert.match(markup, /<button id="fog-stamp" type="button" class="fog-stamp"[^>]*>Official figures<\/button>/);
+  });
+
+  // Package 14 (plan 2.6.1, plan 2.6.2, plan 4.2): stage 4's new ids, each exactly once in the markup: the speed radios' unit
+  // (ZM-16), a day back and on while viewing the past (RS-8), the ghost captions below a narrow chart (RS-9); the map's
+  // metric button is a plain button with two labels, as the true-map toggle (plan 5.4, G2's rulings).
+  await t.test('Package 14: stage 4\'s new ids each exactly once in the markup; the speeds by pace; the metric button has no aria-pressed', () => {
+    const markup = markupOnly(html);
+    for (const id of ['speed-unit', 'btn-day-back', 'btn-day-fwd', 'tl-ghost-cap', 'help-close']) assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
+    assert.match(markup, /<button id="btn-metric">Show humans left<\/button>/);
+    for (const [s, n] of [['1', 2], ['2', 5], ['3', 15]]) assert.match(markup, new RegExp(`data-speed="${s}" aria-checked="(true|false)" aria-label="${n} days a second">${n}</button>`));
+    assert.match(markup, /<span id="speed-unit" aria-hidden="true">days a second<\/span>/);
+    assert.match(markup, /<button id="btn-day-back" type="button" aria-label="−1 day, back" hidden>−1 day<\/button>\s*<button id="btn-day-fwd" type="button" aria-label="\+1 day, forward" hidden>\+1 day<\/button>/);
+    // (RS-11: the help's close button comes first, RS-12: one name for the guide, in its button and the help's link)
+    assert.match(markup, /<div id="help" class="popover"[^>]*hidden><button id="help-close" type="button" aria-label="Close help">×<\/button><h2 id="help-title">Shortcuts<\/h2>/);
+    assert.match(markup, /<button id="help-guide" type="button" class="link" aria-controls="guide">How it works<\/button>/);
+    assert.ok(!/guide-(?:short|long)/.test(markup), 'no second name');
+  });
+
+  await t.test('Package 14: stage 4\'s new ids each made once by src/app.js, never in the markup', async () => {
+    const markup = markupOnly(html), app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+    for (const id of ['pg-cfr']) { assert.equal(app.split(`id="${id}"`).length - 1, 1, `#${id} made once`); assert.ok(!markup.includes(`id="${id}"`), `#${id} not in the markup`); }
+    for (const id of ['resp-means', 'help-cover', 'help-keys']) { assert.equal(app.split(`id: '${id}'`).length - 1, 1, `#${id} made once`); assert.ok(!markup.includes(`id="${id}"`), `#${id} not in the markup`); }
   });
 
   // Package 14 (plan 2.2.4, plan 2.4.2, plan 2.6.6, plan 4.2): stage 3's new ids, each made once by src/app.js (the exercise's

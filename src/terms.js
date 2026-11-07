@@ -28,6 +28,10 @@ const ZOMBIE = {
   'tile.third': 'Countries fallen',
   'tile.third.fog': 'Countries fallen (known)',
   'map.metric': 'Show humans left',
+  'map.metric.on': 'Show stages',
+  'map.metric.said': 'Showing the humans left.',
+  'map.metric.saidOff': 'Showing the stages.',
+  'map.metric.saidFog': 'Showing the reported humans left.',
   'legend.st4': 'Overrun',
   'legend.st1.title': 'Under 1 in a million people infected',
   'legend.metric.title': 'Share of the starting population still human',
@@ -41,8 +45,9 @@ const ZOMBIE = {
   'tl.band.1': 'Bitten',
   'tl.band.2': 'Zombies',
   'tl.band.3': 'Dead',
-  'tl.log.0': 'Zombies (log)',
-  'tl.log.1': 'Bitten (log)',
+  'tl.log.0': 'Zombies',
+  'tl.log.1': 'Bitten',
+  'tl.axis': 'Right scale: people, ×1,000 per step',
   'tl.off.1': 'Zombies (reported)',
   'tl.valuetext': 'Day {day}: {a} humans, {b} zombies',
   'tl.valuetext.fog': 'Day {day}: {a} humans reported, {b} zombies reported',
@@ -174,6 +179,10 @@ const PATHOGEN_SHARED = {
   // (final review: shorter than "Show share ever infected", which widened the view tools at 1440 px and wider until the
   // "Find country" label overlapped the Oceania chip; the legend still names the share)
   'map.metric': 'Show ever infected',
+  'map.metric.on': 'Show stages',
+  'map.metric.said': 'Showing the share ever infected.',
+  'map.metric.saidOff': 'Showing the stages.',
+  'map.metric.saidFog': 'Showing reported cases, as a share of people.',
   'legend.st4': 'Widespread',
   'legend.st1.title': 'Under 1 in a million people infected now',
   'legend.metric.title': 'Share of the population ever infected',
@@ -190,8 +199,9 @@ const PATHOGEN_SHARED = {
   'tl.band.1': 'Incubating',
   'tl.band.2': 'Ill',
   'tl.band.3': 'Died',
-  'tl.log.0': 'Ill (log)',
-  'tl.log.1': 'Incubating (log)',
+  'tl.log.0': 'Ill',
+  'tl.log.1': 'Incubating',
+  'tl.axis': 'Right scale: people, ×1,000 per step',
   'tl.off.1': 'Active cases (reported estimate)',
   'tl.valuetext': 'Day {day}: {a} infected so far, {b} infected now',
   'tl.valuetext.fog': 'Day {day}: {a} cases reported, {b} active cases (reported estimate)',
@@ -332,7 +342,9 @@ const PATHOGEN_ONLY = {
   // admitted case, survivors too (no source reports a stay), so the line gives it as the model's rule (R-T's MF1).
   // R-T step 9, round 3 (SHOULD): admitted patients are not infectious in the model (plan §3.3), so it has no spread inside
   // hospitals; the line says so.
-  'setup.derived': 'Derived: latent {L}, then {P} before symptoms (carrying {theta} of all spread); ill in the community {D}; {hs} of those with symptoms are admitted to hospital, and the model keeps every admitted case there for {Dh} on average, survivors too (the time from symptom onset to death, less the days ill in the community); admitted patients pass nothing on in this model (no spread inside hospitals); case fatality {cfr} (Pandemic Severity Index category {psi}).',
+  'setup.derived': 'Derived:\nInfected, can\'t pass it on yet: {L}\nCan pass it on before symptoms: {P} (carrying {theta} of all spread)\nIll in the community: {D}\nHospital: {hs} of those with symptoms are admitted to hospital, and the model keeps every admitted case there for {Dh} on average, survivors too (the time from symptom onset to death, less the days ill in the community); admitted patients pass nothing on in this model (no spread inside hospitals)\nDeaths per person with symptoms (case fatality): {cfr} (Pandemic Severity Index category {psi})',
+  // (package 14, DM-4: outside #pg-derived, shown only when the two figures differ)
+  'setup.cfrNote': 'Case fatality is higher than deaths per infection, because that figure also counts people who never show symptoms.',
   'setup.orders.psi': 'Pre-selected: {level}, for a case fatality ratio of {cfr} (Pandemic Severity Index category {psi}, CDC 2007, superseded in 2017). The index rates severity only, not how or when a disease spreads; this tool\'s mapping from it to orders is a design choice. You can change it.',
   // R-T step 9, round 3 (M5): governments still close flights and borders by the travel policy's rules, the same for every
   // disease (the engine decides closures; no wording changes them), so the close-contact note says so.
@@ -367,6 +379,9 @@ const PATHOGEN_ONLY = {
   'orders.help.2': 'On the count: a government orders people to stay at home once its own count of active cases passes 1 in {inv} people.',
   'orders.help.3': 'Early: a government orders people to stay at home once its own count of active cases passes 1 in {inv} people.',
   'orders.lift': 'An order lifts after {days} days in a row below a quarter of that line.',
+  // (package 14, DM-5: the panel's tick labels with their thresholds, and the fold over the four meanings)
+  'orders.tick': '1 in {inv}',
+  'orders.means': 'What each level means',
   // The headline with no news once a government has announced (before that, headline.none claims no detection): the
   // exercise desk's own words (ZExercise's headline.none).
   'headline.quiet': 'No new official reports',
@@ -374,6 +389,14 @@ const PATHOGEN_ONLY = {
   'board.hold.fog': '{txt} not reported as cases',
   'tile.third.sub': '{hit} of {total} countries reached',
   'tile.third.subFog': '{hit} of {total} countries have reported cases',
+  // (package 14, DM-3: the marks on the map, their key and the count in a tile's sub-line; in fog an announced order only)
+  'legend.orders': 'Stay-at-home order in force',
+  'legend.orders.title': 'Hatched: a stay-at-home order is in force in this country',
+  'legend.orders.titleFog': 'Hatched: the government has announced a stay-at-home order',
+  'tile.orders.one': '1 country under orders',
+  'tile.orders.other': '{n} countries under orders',
+  // (package 14, DM-12: a small share per million, as the board's row says it)
+  'board.aria.hitPm': '{rank}. {name}: {txt} people infected',
   // R-T step 9, round 3 (M3): the model's hospital figure counts everyone admitted, kept for the whole stay, with no limit
   // on beds: "needing hospital care", and "(no limit on beds)" wherever a figure or a peak is shown. The fog title states
   // this tool's choice, not a claim about governments (SHOULD).
@@ -389,9 +412,9 @@ const PATHOGEN_ONLY = {
   // crosses unseen (src/sim.js, frozen and shared with zombie mode); in disease mode it is worded as the other arrivals
   'ev.landArrival': 'Infection crosses into {country} over land from {from}',
   // R-T round 3, SHOULDs: the share map's legend head in the truth view (fog's has one), and, for a disease only part of
-  // the population can catch, why every country stays in the palest shade
+  // the population can catch, why no country reaches the strongest shade (package 14, DM-8's bins)
   'legend.metric.head': 'Share ever infected',
-  'legend.metric.atRisk': 'Only {pct} of people can catch this disease, so every country stays in the palest shade.',
+  'legend.metric.atRisk': 'Only {pct} of people can catch this disease, so no country reaches the strongest shade.',
   // R-T round 4: the table's share column in the truth view (its head's title)
   'tbl.people.title': 'Infections acquired here, as a share of the people; imported cases are not counted, while Infected now counts them.',
   // R-T round 4, SHOULD: in fog a region's first day is the true one, shown once a report covers the region: dated back,
@@ -420,7 +443,7 @@ const PATHOGEN_ONLY = {
   'ec.atDayBedsRising': '{n} on day {day}: the highest so far, still rising at the end (no limit on beds)',
   'legend.regions.title': 'Dots in the largest countries, shown when you zoom in or select the country: a plain dot is untouched, a red ring infected.',
   'tl.band.recovered': 'Recovered',
-  'tl.log.hospital': 'Needing hospital care (log)',
+  'tl.log.hospital': 'Needing hospital care',
   'tip.ill': 'Ill now',
   'tip.region.ill': 'Ill now',
   'cp.hospital': 'Needing hospital care',

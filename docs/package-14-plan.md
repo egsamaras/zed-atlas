@@ -2407,6 +2407,38 @@ flag; neither of these is a flag. The user took the recommendation.
   line changes, and nothing is registered. P shows the check still reads real colours and can still fail. Item 16
   returns to its one expected entry, and the gate runs again in full from its first step.
 
+**G4's record (7 November 2026).** G4 passed on 7 November in round 3 of its bounded rounds, after item 16's reshape
+and three fix rounds. On the final tree: `npm test` with the expected failures only (450 tests, 444 pass; D13-3 and
+S-1 at top level), spec-check items 4, 8, 11 and 16 only, each guarded, the whole smoke 462 of 462 in 3,953 s, one
+uninterrupted run, two byte-identical builds, the lowest lever slack 9.5 px at 375×760 touch, and A13's worst
+warmed-up median 2,842 ms. The gate passed in each of its four rounds. R-I, R-A and R-H raised 13 must-fix items in
+rounds 0 to 2, all fixed with checks that fail without them, and passed round 3 with none. No round found an exposure.
+The fragment is 1,633,698 bytes and the offline file 2,211,261 bytes.
+- **Changed checks.** The gate matched every changed line since `ccfcd60` to the reported list and to the answers
+  above, and no pre-package assertion is loosened. U14-12, a stage 2 check of this package, changed in fix round 3: on
+  a chart under 600 px the reveal's caption now stands below the chart (RI-G4R2-1), so its read follows, with a fifth
+  size and a 15th run.
+- **The identity guard.** `tools/en-identity.mjs` has no diff since `ccfcd60`. The fixture loses the two stale entries
+  (`p14-D14`, `p14-ER-14`) and gains 53, each anchored, with an `only`, which makes 209. R-H's proof by counts found 0
+  newly allowed K4 or `#g-real` rows. One new entry, `p14-ZM-6`, removes a stored hashed legend text, 108 or 116
+  differences a run on top of the 944 a run under earlier entries. R-H ruled it no K4 text, so it raised no plan 6.2
+  question.
+- **Two lost whole runs.** Round 3's first smoke ended at 3,888 s on a lost connection, 5 s before the power log shows
+  clamshell sleep on battery. It counts for nothing, and the rerun passed whole. p4a's one whole smoke ended at
+  7,663 s during such a sleep on 5 November. In both the timing is the only link to the sleep. No check failed before
+  either end.
+- **The speeds on phones.** Under 400 px the radios show 2, 5 and 15 with no unit while paused or in Ready, until Play
+  puts days/s on the status line. Their names stay full. That is the agreed cost of keeping the row at 61 px
+  (RI-G4R2-2), and stage 5's phone reviewer decides (RI-G4R3-2, RA-G4R3-1).
+- **Carried.** Ten open items join stage 5's re-check, among them four small test gaps (RI-G4R3-3), Trace against
+  untouched land (RA-G4R0-5) and the empty band in disease mode (RI-G4R0-4); with stage 3's 14, stage 5 holds 24. Two
+  need the user before stage 5 acts: the button's tooltip, which keeps the long name (RI-G4R0-6), and the nine stage 4
+  lines the filter withholds on one ordinary token, which no reviewer has read and where any fix is a plan 6.2 stop
+  (RH-G4R0-4). Two go to agent I's next step, five to the briefs, and 30 are closed. RA-G3R3-3, RA-G3R5-2 and
+  RH-G3R5-1 are done. A39 also owes the three exemptions in `P14_EVERY`, Collapsed's hatch, the changed checks and the
+  new hooks `ZedDebug.ghostEdge`, `ordersMarked` and `boardSort`. Stage 6 owes the new `--st-c` and the two old names
+  in SPEC.
+
 ---
 
 ## 6. Acceptance and stop rules

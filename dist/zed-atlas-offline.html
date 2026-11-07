@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uko/OzjmW7iCec+Q3bIK4GVGxbfNtXiEmAnFASLbjg8=' 'sha256-8glLv2FBs1lyLE/kVOtsSw8OQswQzHr5IfwVj864ZTk=' 'sha256-Jc0CrkhsxQY+AhWk5M+xXeg3AMh6xIusTVfcaq8+u4k=' 'sha256-C+fCkURy5+w6FJwI7xgmQYL3zhaRakK3ljI3Ll1LSzg=' 'sha256-rIxcnnro3LIgFJWVN+KuAynrVWnRciOIME+Ch8Mn8K8=' 'sha256-W8gVVzX5cnoN0Up/1K4GGIXD3QGvsThOqPdes4dO8rQ=' 'sha256-IJFzlxhcuXK2skcEteD9VeP+ELpmGwdSbMOgicBfrv4=' 'sha256-YgtT/kUlmXzuu+oSH/E3/zIu26dHUYskDL31H/PpI+I=' 'sha256-GCjXuLp5aHfEnbZ2MmZ6vsZZ9DShcqeEejGcwNcMIoA=' 'sha256-sVcxVsAYL1AQpigxECg3BbIIoWkrrF/69IXBjyvwHs0='; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uko/OzjmW7iCec+Q3bIK4GVGxbfNtXiEmAnFASLbjg8=' 'sha256-8glLv2FBs1lyLE/kVOtsSw8OQswQzHr5IfwVj864ZTk=' 'sha256-Jc0CrkhsxQY+AhWk5M+xXeg3AMh6xIusTVfcaq8+u4k=' 'sha256-C+fCkURy5+w6FJwI7xgmQYL3zhaRakK3ljI3Ll1LSzg=' 'sha256-rIxcnnro3LIgFJWVN+KuAynrVWnRciOIME+Ch8Mn8K8=' 'sha256-W8gVVzX5cnoN0Up/1K4GGIXD3QGvsThOqPdes4dO8rQ=' 'sha256-IJFzlxhcuXK2skcEteD9VeP+ELpmGwdSbMOgicBfrv4=' 'sha256-CKsfxrD8ltIuY57q7djj0xlbR2f82Kshck/6WtVc2ko=' 'sha256-GCjXuLp5aHfEnbZ2MmZ6vsZZ9DShcqeEejGcwNcMIoA=' 'sha256-TmUFC8j7cnSF9chCDEgUYCY53soD181LIFcZ0AbRDc4='; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Zed Atlas</title>
 <script>(function(){var d=document,h=d.documentElement;h.className=h.className?h.className+" zboot":"zboot";window.ZBOOT={"out":"offline","ver":"12","prefix":"zed-offline-12."};var n=["d3","topojson","ZDATA","ZREALISM","ZSim","ZOfficial","ZTerms","ZExercise"],t="This file is incomplete or damaged, or its scripts were blocked. Download it again and compare its SHA-256 with the one published with it; if it matches, ask IT to allow this file's scripts (see the instructions distributed with this file).";function end(){var k,m=!(window.ZEND||window.ZedDebug);for(k=0;k<n.length;k++)if(typeof window[n[k]]==="undefined")m=true;if(!m)return;var l=d.getElementById("z-legacy");if(l&&window.getComputedStyle&&window.getComputedStyle(l,null).display!=="none")return;h.className+=" zdamaged";var z=d.getElementById("z-damaged"),b=d.body||h;if(!z){z=d.createElement("div");z.id="z-damaged";z.className="z-notice";z.setAttribute("role","alert");b.insertBefore(z,b.firstChild);}if(z.textContent!==t)z.textContent=t;}if(window.addEventListener)window.addEventListener("load",end,false);})();</script>
@@ -27,11 +27,12 @@ color-scheme: light;
 --zombie: #dd4115;
 --removed: #8c8579;
 --cleared: #008064;
---st-1: #ff8b6d;
+--st-1: #ffa98f;
 --st-2: #f35e3a;
 --st-3: #d63907;
 --st-4: #b22800;
 --st-5: #8c1e00;
+--st-c: #7f5546;
 --hum-1: #79b0e8;
 --hum-2: #4790d8;
 --hum-3: #0f74c5;
@@ -88,11 +89,12 @@ color-scheme: dark;
 --zombie: #ee5d2b;
 --removed: #777165;
 --cleared: #339a83;
---st-1: #8e3415;
+--st-1: #7a2b10;
 --st-2: #bc3e0d;
 --st-3: #e4531f;
 --st-4: #fb784f;
 --st-5: #ffa88b;
+--st-c: #a87a68;
 --hum-1: #1c5284;
 --hum-2: #286cab;
 --hum-3: #3587d3;
@@ -124,11 +126,12 @@ color-scheme: dark;
 --zombie: #ee5d2b;
 --removed: #777165;
 --cleared: #339a83;
---st-1: #8e3415;
+--st-1: #7a2b10;
 --st-2: #bc3e0d;
 --st-3: #e4531f;
 --st-4: #fb784f;
 --st-5: #ffa88b;
+--st-c: #a87a68;
 --hum-1: #1c5284;
 --hum-2: #286cab;
 --hum-3: #3587d3;
@@ -363,7 +366,6 @@ border-bottom: 1px solid var(--ink);
 #btn-setup[aria-expanded="true"], #btn-help[aria-expanded="true"], #btn-guide[aria-expanded="true"] {
 background: var(--ink); color: var(--surface); border-color: var(--ink);
 }
-#btn-guide .guide-short { display: none; }
 #btn-theme:empty::before {
 content: ""; width: 14px; height: 14px; border-radius: 50%;
 border: 1.5px solid currentColor;
@@ -503,6 +505,8 @@ transition: fill 0.3s linear;
 .country.st-3, .swatch .st-3 { fill: var(--st-3); }
 .country.st-4, .swatch .st-4 { fill: var(--st-4); }
 .country.st-5, .swatch .st-5 { fill: var(--st-5); }
+.swatch .st-c { fill: var(--st-c); }
+body:not(.metric-humans) .country.is-collapsed:not(.fog-nodata) { fill: var(--st-c); }
 .country.cleared, .swatch .cleared {
 fill: color-mix(in srgb, var(--cleared) 35%, var(--land));
 stroke: var(--cleared);
@@ -515,6 +519,7 @@ stroke: var(--cleared);
 .country.hum-3, .swatch .hum-3 { fill: var(--hum-3); }
 .country.hum-4, .swatch .hum-4 { fill: var(--hum-4); }
 .country.hum-5, .swatch .hum-5 { fill: var(--hum-5); }
+.country.hum-none, .swatch .hum-none { fill: var(--land); }
 .country.is-hidden, .swatch .is-hidden { stroke: var(--ink-2); stroke-dasharray: 1 2; }
 .swatch .is-hidden { fill: var(--land); }
 .country.is-denying, .swatch .is-denying { stroke: var(--zombie-text); stroke-dasharray: 4 2 1 2; }
@@ -525,10 +530,14 @@ stroke: var(--cleared);
 .hl-collapsed { stroke: var(--ink); stroke-opacity: 0.35; }
 .hl-fallen { stroke: var(--surface); stroke-opacity: 0.45; }
 .hl-bitten { stroke: var(--surface); stroke-opacity: 0.7; }
+.hl-orders { stroke: var(--ink); stroke-opacity: 0.6; }
 #pat-uninhabited rect { fill: var(--land); stroke: none; }
 #pat-collapsed rect, #pat-fallen rect, #pat-bitten rect { fill: none; stroke: none; }
 .overlay-collapsed { fill: url(#pat-collapsed); stroke: none; pointer-events: none; }
 .overlay-fallen { fill: url(#pat-fallen); stroke: none; pointer-events: none; }
+.overlay-orders { fill: url(#pat-orders); stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.swatch .overlay-orders { stroke-width: 0.75; }
+.swatch .sw-orders-ring { fill: none; stroke: var(--ink); stroke-width: 1.25; }
 .overlay-border {
 fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3;
 vector-effect: non-scaling-stroke; pointer-events: none;
@@ -558,6 +567,7 @@ transition: fill 0.3s linear;
 .pt-ring, .pt-seal, .pt-sel, .pt-slash { display: none; fill: none; vector-effect: non-scaling-stroke; }
 .pt.is-hidden .pt-ring { display: inline; stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 1 2; }
 .pt.is-denying .pt-ring { display: inline; stroke: var(--zombie-text); stroke-width: 1; stroke-dasharray: 4 2 1 2; }
+.pt.is-orders .pt-ring { display: inline; stroke: var(--ink); stroke-width: 1.25; }
 .pt.is-sealed .pt-seal { display: inline; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 2; }
 .pt.selected .pt-sel { display: inline; stroke: var(--ink); stroke-width: 2; }
 .pt.is-hover:not(.selected) .pt-sel { display: inline; stroke: var(--ink); stroke-width: 1.25; }
@@ -583,6 +593,7 @@ body.metric-humans #map circle.region.hum-2 { fill: var(--hum-2); }
 body.metric-humans #map circle.region.hum-3 { fill: var(--hum-3); }
 body.metric-humans #map circle.region.hum-4 { fill: var(--hum-4); }
 body.metric-humans #map circle.region.hum-5 { fill: var(--hum-5); }
+body.metric-humans #map circle.region.hum-none { fill: var(--land); stroke: var(--rg-0-edge); stroke-width: 0.75; }
 #map circle.rg-halo.is-sel { filter: drop-shadow(0 0 1px var(--surface)); }
 .airport { fill: var(--muted); stroke: var(--surface); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
 .airport.closed { fill: none; stroke: var(--ink); stroke-width: 1; }
@@ -630,7 +641,21 @@ svg.swatch--wide { width: 32px; }
 .swatch .held-x { fill: none; stroke: var(--fx-held); stroke-width: 1.6; stroke-linecap: square; }
 .swatch .arc-sea { fill: none; stroke: var(--fx-sea); stroke-width: 1.3; stroke-dasharray: 2.6 1.8; }
 .swatch .arc-sea-head { fill: none; stroke: var(--fx-sea); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.legend-toggle { display: none; }
+.legend-toggle {
+display: inline-flex; align-self: flex-start; align-items: center;
+min-height: 24px; padding: 0 8px;
+font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.legend-toggle::after {
+content: ""; width: 5px; height: 5px; margin: -3px 0 0 4px;
+border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+transform: rotate(45deg);
+}
+.legend-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); margin-top: 3px; }
+#legend:not(.is-open) :is(#legend-thr, #legend-row-2) { display: none; }
+#legend-thr { width: 0; min-width: 100%; }
+#legend-thr:empty { display: none; }
+#legend-thr p { margin: 0; white-space: normal; }
 @container map (max-width: 819px) {
 #legend {
 position: static; max-width: none;
@@ -802,6 +827,10 @@ box-shadow: 3px 0 0 -1px currentColor;
 #speed button { min-width: 40px; padding: 0 8px; }
 #speed button + button { margin-left: -1px; }
 #speed button[aria-checked="true"] { position: relative; z-index: 1; }
+#speed-unit { flex: none; width: min-content; font-size: 10.5px; line-height: 1.05; color: var(--ink-2); }
+#btn-day-back, #btn-day-fwd { flex: none; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+@media (pointer: coarse) { #btn-day-back, #btn-day-fwd, .legend-toggle { min-width: 44px; min-height: 44px; } }
+#btn-metric.on, #btn-metric.on:hover:not(:disabled) { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 #btn-live { color: var(--zombie-text); border-color: var(--zombie); }
 #btn-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 #btn-live .live-short { display: none; }
@@ -813,7 +842,7 @@ font-size: 12px; font-stretch: 87.5%;
 overflow-wrap: break-word;
 }
 #timeline { position: relative; }
-#timeline-svg { display: block; width: 100%; height: 200px; overflow: visible; }
+#timeline-svg { display: block; width: 100%; height: 224px; overflow: visible; }
 #scrubber {
 position: absolute; top: 22px; bottom: 0; left: 0; right: 0; z-index: 2;
 cursor: ew-resize;
@@ -863,7 +892,7 @@ pointer-events: none;
 }
 .line-zombies-log, .line-bitten-log, .line-log-halo { fill: none; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
 .line-zombies-log { stroke: var(--zombie); stroke-width: 2; }
-.line-bitten-log { stroke: var(--human); stroke-width: 1.25; stroke-dasharray: 4 2.5; }
+.line-bitten-log { stroke: var(--ink); stroke-width: 1.25; stroke-dasharray: 4 2.5; }
 .line-log-halo { stroke: var(--surface); stroke-width: 4.5; stroke-opacity: 0.9; }
 .line-log-halo--thin { stroke-width: 3.5; stroke-opacity: 0.8; }
 .axis text.log-tick { fill: var(--zombie-text); font-weight: 700; }
@@ -874,7 +903,9 @@ paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin:
 pointer-events: none;
 }
 .log-label--zombies { fill: var(--zombie-text); }
-.log-label--bitten { fill: var(--human-text); }
+.log-label--bitten { fill: var(--ink); }
+.axis text.tl-axis-note { font-style: italic; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+#tl-ghost-cap { margin: 4px 0 0; font-family: var(--font-news); font-size: 13px; font-style: italic; line-height: 1.25; color: var(--ink-2); white-space: pre-line; }
 .band-label--hidden { fill: var(--human-text); }
 #story-bar { position: absolute; left: 0; right: 0; top: 0; height: 22px; z-index: 3; pointer-events: none; }
 .story-marker {
@@ -1002,6 +1033,11 @@ content: "\00d7"; content: "\00d7" / ""; width: auto; height: auto; margin-top: 
 font-size: 15px; line-height: 1; font-weight: 600; letter-spacing: 0; color: var(--fx-held);
 }
 .dispatch-text .nw { display: inline-block; max-inline-size: 100%; white-space: normal; }
+.dispatch-text .nw { white-space: nowrap; }
+.dispatch-text .nw > .art { vertical-align: top; }
+.dispatch-text .nw > button.link { white-space: normal; }
+.dispatch-text .nw > .art + button.link { max-inline-size: calc(100cqi - 2.6em); }
+p.dispatch-text { padding-inline-end: 4px; container-type: inline-size; }
 .zf-note { color: var(--zombie-text); font-weight: 600; white-space: nowrap; }
 [role="tablist"] { display: flex; border-bottom: 1px solid var(--ink); margin-bottom: 2px; }
 button[role="tab"] {
@@ -1028,6 +1064,14 @@ svg.minibar { display: block; width: 56px; height: 8px; }
 .mb-fill { fill: var(--zombie); }
 #board:has(#board-tab-hold[aria-selected="true"]) .mb-fill { fill: var(--human); }
 #board-foot { margin-top: 8px; font-size: 12px; }
+.board-row .name { white-space: normal; }
+#board-list.has-long .board-row { grid-template-columns: 1.6em minmax(0, 1fr) 40px 13.2em; }
+#board-list.has-long svg.minibar { width: 40px; }
+@media (max-width: 1359px) {
+#board-list.has-long .board-row { grid-template-columns: 1.6em minmax(0, 1fr) 40px; row-gap: 1px; }
+#board-list.has-long .board-row .rank { grid-row: span 2; }
+#board-list.has-long .board-row .val { grid-column: 2 / -1; text-align: left; }
+}
 #odds { display: flex; flex-direction: column; }
 .odds-stage {
 flex: 1 1 auto;
@@ -1688,7 +1732,7 @@ font-family: var(--font-news); font-size: 14.5px; line-height: 1.35; text-wrap: 
 .rv-total .rv-k { display: inline-block; min-width: 7.4em; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
 .rv-total .rv-o { font-weight: 700; color: var(--fog-stamp); }
 .rv-total .rv-t { font-weight: 700; }
-.fog-stamp { min-height: 0; background: none; }
+.fog-stamp { margin-block: -1px; background: none; }
 .true-stamp { --fog-stamp: var(--ink); }
 .true-stamp:not([hidden]) { border-style: solid; }
 @media (max-width: 1251px) { body:not(.is-pathogen) .brand:has(> #true-stamp:not([hidden])) > .standfirst { display: none; } }
@@ -1730,7 +1774,7 @@ font-family: var(--font-news); font-size: 14.5px; line-height: 1.35; text-wrap: 
 .tile-value { font-size: 30px; }
 .tile-sub { min-height: 2.6em; line-height: 1.3; white-space: normal; }
 #callout { display: none; }
-#timeline-svg { height: 170px; }
+#timeline-svg { height: 196px; }
 #ec-stats { max-width: 560px; }
 #country {
 display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; align-content: start;
@@ -1792,18 +1836,7 @@ position: static; max-width: none;
 padding: 6px 0 0; gap: 6px;
 background: none; border: 0;
 }
-.legend-toggle {
-display: inline-flex; align-self: flex-start;
-min-height: 44px; padding: 0 12px;
-font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
-}
-.legend-toggle::after {
-content: ""; width: 6px; height: 6px; margin: -3px 0 0 4px;
-border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
-transform: rotate(45deg);
-}
-.legend-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); margin-top: 3px; }
-#legend:not(.is-open):not(:has(.legend-toggle[aria-expanded="true"])) .legend-row { display: none; }
+.legend-toggle { min-height: 44px; padding: 0 12px; font-size: 11px; }
 .overlay-border { stroke-width: 1; stroke-dasharray: 3 2; }
 .overlay-border-halo { stroke-width: 2.2; stroke-dasharray: 3 2; }
 .overlay-deny { stroke-width: 1.1; }
@@ -1841,11 +1874,13 @@ box-shadow: 0 -1px 0 var(--ink), 0 -10px 18px -12px var(--shadow);
 #speed button { min-width: 44px; padding: 0 6px; }
 #transport-status { font-size: 11.5px; }
 body.is-scrubbing #transport-status { display: none; }
+body.is-scrubbing :is(#speed, #speed-unit) { display: none; }
+#btn-day-back, #btn-day-fwd { padding: 0 6px; }
 #btn-live { gap: 0; padding: 0 10px; }
 #btn-live::before { margin-right: 6px; }
 #btn-live .live-long { display: none; }
 #btn-live .live-short { display: inline; }
-#timeline-svg { height: 120px; }
+#timeline-svg { height: 156px; }
 #scrubber { top: 20px; }
 #story-bar { height: 20px; }
 .story-marker { height: 20px; }
@@ -1889,7 +1924,7 @@ background: var(--surface);
 #cp-start { flex-basis: 100%; margin-left: 0; }
 .cp-lead #cp-start { flex-basis: 100%; }
 #country button.rg-row { min-height: 44px; }
-.rg-more { display: inline-flex; align-items: center; min-height: 44px; }
+button.link.rg-more { display: inline-flex; align-items: center; min-height: 44px; }
 .cp-lead #cp-strain { display: inline-flex; align-items: center; min-height: 44px; }
 .drawer { width: 100%; padding-inline: 16px; border-left: 0; box-shadow: none; }
 .drawer > .panel-head { margin: 0 -16px; padding: 6px 16px 10px; }
@@ -1917,15 +1952,13 @@ border: 1px solid var(--line-2);
 .wordmark { font-size: 18px; letter-spacing: 0.04em; }
 .wordmark::before { width: 15px; height: 15px; }
 .mast-tools { padding-left: 6px; gap: 3px; }
-#btn-setup { padding: 0 8px; }
+#btn-setup, #btn-guide { padding: 0 6px; }
 .day-stamp { padding: 3px 6px 2px; letter-spacing: 0.08em; }
 }
-@media (max-width: 479px) {
+@media (max-width: 489px) {
 #masthead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "tools" "headline"; }
 .brand { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .mast-tools { justify-content: flex-start; padding-left: 0; }
-#btn-guide .guide-long { display: none; }
-#btn-guide .guide-short { display: inline; }
 }
 @media (max-width: 340px) {
 #masthead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "tools" "headline"; }
@@ -1934,6 +1967,7 @@ border: 1px solid var(--line-2);
 #btn-play { width: 48px; }
 #speed button { min-width: 40px; padding: 0 4px; }
 }
+@media (max-width: 399px) { #speed-unit { display: none; } }
 @media (prefers-reduced-motion: reduce) {
 *, *::before, *::after {
 animation: none !important;
@@ -2045,7 +2079,7 @@ transition: visibility 0s 0.3s;
 @starting-style { .drawer-cover { visibility: hidden; } }
 @media (max-width: 699px) { .drawer-cover { width: 100%; } }
 @media (forced-colors: active) {
-[aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"]), .preset:has(> input:checked), .mode-opt:has(> input:checked) {
+[aria-pressed="true"], #btn-metric.on, [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"]), .preset:has(> input:checked), .mode-opt:has(> input:checked) {
 outline: 2px solid Highlight; outline-offset: 1px;
 }
 #map, #legend, #timeline-svg, #cp-chart, #fallen-strip, #odds-bar, .bar-track, .bullet-track, svg.minibar, svg.tt-spark { forced-color-adjust: none; }
@@ -2070,7 +2104,7 @@ input[type="range"]::-moz-range-thumb { background: Highlight; }
 #pg-orders { margin-top: 4px; }
 .su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
 .su-two > .row > select { flex-basis: 0; }
-#su-more, .rl-short, #resp-bar, #cp-pause, #su-cover { display: none; }
+#su-more, .rl-short, #resp-bar, #cp-pause, #su-cover, #help-cover, #help-close { display: none; }
 #su-more::after, #su-dsc::after { content: "▸" / ""; }
 #su-dsc[aria-expanded="true"]::after { content: "▾" / ""; }
 #su-dsc { display: inline-flex; align-items: flex-end; gap: 4px; min-height: var(--tap); margin-top: -12px; }
@@ -2136,15 +2170,67 @@ body.is-pathogen #tn-fallen { display: none; }
 #response.is-folded > #resp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; font-size: 13px; font-weight: 600; }
 @media (max-width: 1099px) { #response.is-folded, #response.is-folded ~ #dispatches { grid-column: 1 / -1; } }
 @media (max-width: 699px) { #cp-pause { display: inline-flex; justify-content: center; width: var(--tap); padding: 0; flex: none; } }
-#setup:not([hidden]) + #su-cover { display: block; position: fixed; inset: 0; z-index: 49; }
+#setup:not([hidden]) + #su-cover, #help:not([hidden]) + #help-cover { display: block; position: fixed; inset: 0; }
+#su-cover { z-index: 49; }
+#help-cover { z-index: 59; }
 @media (pointer: coarse) {
-#su-ex button, #su-use button, #rc-set, #rc-ex, #rb-adj, #rl-all { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+#su-ex button, #su-use button, #rc-set, #rc-ex, #rb-adj, #rl-all, #help-guide { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
 #rc-set, #rb-adj, #rl-all { min-width: 44px; }
 #rl-all { margin-block: -13px; }
 #setup input[type="range"] { height: var(--tap); }
 #setup summary { min-height: var(--tap); align-content: center; }
 #pg-orders .slider-row > input[type="range"] { grid-row: 1 / 3; height: var(--tap); }
 .su-ticks { pointer-events: none; }
+}
+@media not (pointer: coarse) { #demo-choose, #su-ex button, #rc-set, #rc-ex, #rb-adj, #rl-all, #help-guide { display: inline-flex; align-items: center; min-height: 24px; margin-block: -4px; } }
+#pg-derived { white-space: pre-line; }
+#su-about-body > #pg-cfr { margin-top: 4px; }
+.pg-check:not([hidden]) { margin-block: 4px; }
+#pg-sliders input[aria-invalid="true"], #pg-sliders-adv input[aria-invalid="true"] { outline: 2px dashed var(--warn-text); outline-offset: 1px; }
+#pg-sliders input[aria-invalid="true"]:focus-visible, #pg-sliders-adv input[aria-invalid="true"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#btn-start:disabled { opacity: 1; color: var(--surface); background: color-mix(in srgb, var(--ink) 42%, var(--surface)); border-color: transparent; }
+.resp-ticks { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 4px; font-size: 10.5px; line-height: 1.25; color: var(--ink-2); pointer-events: none; }
+.resp-ticks > span { min-width: 0; text-align: center; }
+.resp-ticks > span:first-child { text-align: start; }
+.resp-ticks > span:last-child { text-align: end; }
+.resp-ticks b { display: block; font-weight: 700; }
+.slider-row > .su-fold { grid-column: 1 / -1; }
+#resp-means .su-means { font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+@media (max-width: 999px) { .brand { flex-wrap: wrap; row-gap: 6px; } }
+#fog-note-x { flex: none; }
+#true-off, #fog-note-g, button.rv-c { display: inline-flex; align-items: center; min-height: 24px; }
+@media (pointer: coarse) {
+:root { --tap: 44px; }
+#speed button { min-width: 44px; padding: 0 6px; }
+.slider-row > input[type="range"] { height: 44px; margin: 0; }
+input[type="range"]::-webkit-slider-thumb { width: 16px; height: 30px; margin-top: -13px; }
+input[type="range"]::-moz-range-thumb { width: 16px; height: 30px; }
+#fog-note-x { min-width: 44px; }
+#true-off, #fog-note-g, button.rv-c { min-width: 44px; min-height: 44px; }
+.resp-btn { min-width: 44px; }
+#demo-choose { display: inline-flex; align-items: center; min-height: 44px; margin-block: -13px; }
+button.dispatch-text { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; }
+.board-row { min-height: 44px; }
+#cp-origin button.link { display: inline-flex; align-items: center; min-height: 44px; }
+.chain-link { min-height: 44px; }
+#cp-route > .chain-step[aria-current] { min-height: 46px; }
+#country button.rg-row { min-height: 44px; }
+button.link.rg-more { display: inline-flex; align-items: center; min-height: 44px; }
+.cp-lead #cp-strain { display: inline-flex; align-items: center; min-height: 44px; }
+#country-table thead th { padding-block: 0; }
+#country-table thead th button { min-height: 44px; }
+#country-table td, #country-table tbody th { padding-block: 12px; }
+#cp-regions-news > summary { line-height: 44px; }
+#guide-toc button { min-height: 44px; }
+#final-pill { min-height: 44px; }
+}
+#help-keys { margin-top: 14px; padding-top: 2px; border-top: 1px solid var(--line-2); }
+#help-keys > summary { display: flex; align-items: center; gap: 6px; min-height: var(--tap); cursor: pointer; }
+#help-keys > summary::before { content: "▸" / ""; }
+#help-keys[open] > summary::before { content: "▾" / ""; }
+#help-keys > summary > h2 { margin: 0; }
+@media (pointer: coarse) {
+#help-close { display: inline-flex; position: sticky; top: 0; z-index: 1; float: inline-end; width: var(--tap); margin: -8px -12px 0 6px; padding: 0; font-size: 20px; font-weight: 400; line-height: 1; background: var(--surface); border-color: transparent; }
 }
 #setup-ex { margin-block-start: 18px; padding-block-start: 12px; border-block-start: 1px solid var(--line-2); }
 .ex-entry-h, .ex-desk-head h2, #ex-fac-title, .ex-sec > h3, #ex-fac h3, .ex-card h3 {
@@ -2302,7 +2388,12 @@ body.is-exercise { padding-block-end: calc(64px + env(safe-area-inset-bottom)); 
 #ex-pl .ex-chk { display: flex; }
 .ex-chk { padding-inline: 8px; border: 1px solid var(--line-2); border-radius: 6px; accent-color: var(--ink); }
 .ex-how summary { min-block-size: 24px; }
-@media (pointer: coarse) { .ex-chk, .ex-how summary { min-block-size: 44px; } }
+#ex-pl-setup { display: inline-flex; align-items: center; min-block-size: 24px; }
+#ex-file { min-block-size: 24px; }
+@media (pointer: coarse) {
+.ex-chk, .ex-how summary, #ex-file, :is(#ex-desk, #ex-fac, #ex-sheet) :is(button, select), #ex-resume button { min-block-size: 44px; }
+#ex-pl-setup { min-inline-size: 44px; }
+}
 #ex-sheet-close.ex-armed { inline-size: auto; font-size: 13px; }
 .ex-done .ex-live { display: none !important; }
 .ex-aar-ctl { padding-block-end: 8px; border-block-end: 1px solid var(--line-2); }
@@ -2356,7 +2447,7 @@ body.ex-sheet-open { overflow: visible; }
   <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><button id="fog-stamp" type="button" class="fog-stamp" aria-controls="fog-note" hidden>Official figures</button><span id="true-stamp" class="fog-stamp true-stamp" hidden>True figures</span><span class="standfirst">Five simulations, one of them a fictional zombie virus.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
-    <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)"><span class="guide-long">How it works</span><span class="guide-short">Guide</span></button>
+    <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)">How it works</button>
     <button id="btn-setup" aria-expanded="false" aria-controls="setup">New outbreak</button>
     <button id="btn-theme" aria-label="Colour theme: system"></button>
     <button id="btn-help" aria-expanded="false" aria-controls="help" aria-label="Shortcuts and data sources" title="Shortcuts and data sources (?)">?</button>
@@ -2390,15 +2481,18 @@ body.ex-sheet-open { overflow: visible; }
       <label class="search"><span>Find country</span><input id="country-search" list="country-options" autocomplete="off"></label>
       <datalist id="country-options"></datalist>
       <p id="search-status" class="field-status" role="status"></p>
-      <div class="view-tools"><button id="btn-metric" aria-pressed="false">Show humans left</button><button id="btn-fog" type="button" aria-pressed="false" title="Show only official figures (F)" hidden>Fog of war</button><button id="btn-table" aria-pressed="false">Table</button></div>
+      <div class="view-tools"><button id="btn-metric">Show humans left</button><button id="btn-fog" type="button" aria-pressed="false" title="Show only official figures (F)" hidden>Fog of war</button><button id="btn-table" aria-pressed="false">Table</button></div>
     </div>
     <div id="table-wrap" tabindex="0" role="region" aria-labelledby="table-caption" hidden><table id="country-table"><caption id="table-caption" class="sr-only">Countries</caption><thead></thead><tbody></tbody></table></div>
     <div id="transport-slot"><section id="transport" aria-label="Playback">
       <button id="btn-play" aria-label="Play"></button>
       <button id="btn-step" aria-label="Advance one day"></button>
       <div id="speed" role="radiogroup" aria-label="Speed">
-        <button role="radio" data-speed="1" aria-checked="false">1×</button><button role="radio" data-speed="2" aria-checked="true">2×</button><button role="radio" data-speed="3" aria-checked="false">3×</button>
+        <button role="radio" data-speed="1" aria-checked="false" aria-label="2 days a second">2</button><button role="radio" data-speed="2" aria-checked="true" aria-label="5 days a second">5</button><button role="radio" data-speed="3" aria-checked="false" aria-label="15 days a second">15</button>
       </div>
+      <span id="speed-unit" aria-hidden="true">days a second</span>
+      <button id="btn-day-back" type="button" aria-label="−1 day, back" hidden>−1 day</button>
+      <button id="btn-day-fwd" type="button" aria-label="+1 day, forward" hidden>+1 day</button>
       <button id="btn-live" aria-label="Back to live" hidden><span class="live-long">Back to live</span><span class="live-short" aria-hidden="true">Live</span></button>
       <span id="transport-status" class="muted"></span>
     </section></div>
@@ -2409,6 +2503,7 @@ body.ex-sheet-open { overflow: visible; }
       <div id="story-tip" aria-hidden="true" hidden></div>
       <div id="scrubber" role="slider" tabindex="0" aria-label="View day" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext=""></div>
     </section>
+    <p id="tl-ghost-cap" aria-hidden="true" hidden></p>
   </section>
   <aside id="rail" aria-label="Details">
     <section id="ex-desk" hidden></section>
@@ -2486,11 +2581,11 @@ body.ex-sheet-open { overflow: visible; }
   <div id="setup-ex" hidden></div>
   <div class="drawer-cover" aria-hidden="true"></div>
 </div>
-<div id="help" class="popover" role="dialog" aria-labelledby="help-title about-title" hidden><h2 id="help-title">Shortcuts</h2>
+<div id="help" class="popover" role="dialog" aria-labelledby="help-title about-title" hidden><button id="help-close" type="button" aria-label="Close help">×</button><h2 id="help-title">Shortcuts</h2>
   <label class="help-switch" for="opt-keys"><input type="checkbox" id="opt-keys" role="switch" checked><span>Single-key shortcuts</span></label>
   <dl id="help-list"></dl>
   <p class="help-note">Keys as on a US keyboard layout.</p>
-  <p class="help-guide-row"><button id="help-guide" type="button" class="link" aria-controls="guide">How the simulation works</button></p>
+  <p class="help-guide-row"><button id="help-guide" type="button" class="link" aria-controls="guide">How it works</button></p>
   <section class="help-about" aria-labelledby="about-title">
     <h2 id="about-title">About the data</h2>
     <dl class="about-list">
@@ -8262,6 +8357,10 @@ const ZOMBIE = {
 'tile.third': 'Countries fallen',
 'tile.third.fog': 'Countries fallen (known)',
 'map.metric': 'Show humans left',
+'map.metric.on': 'Show stages',
+'map.metric.said': 'Showing the humans left.',
+'map.metric.saidOff': 'Showing the stages.',
+'map.metric.saidFog': 'Showing the reported humans left.',
 'legend.st4': 'Overrun',
 'legend.st1.title': 'Under 1 in a million people infected',
 'legend.metric.title': 'Share of the starting population still human',
@@ -8275,8 +8374,9 @@ const ZOMBIE = {
 'tl.band.1': 'Bitten',
 'tl.band.2': 'Zombies',
 'tl.band.3': 'Dead',
-'tl.log.0': 'Zombies (log)',
-'tl.log.1': 'Bitten (log)',
+'tl.log.0': 'Zombies',
+'tl.log.1': 'Bitten',
+'tl.axis': 'Right scale: people, ×1,000 per step',
 'tl.off.1': 'Zombies (reported)',
 'tl.valuetext': 'Day {day}: {a} humans, {b} zombies',
 'tl.valuetext.fog': 'Day {day}: {a} humans reported, {b} zombies reported',
@@ -8397,6 +8497,10 @@ const PATHOGEN_SHARED = {
 'tile.third': 'Deaths',
 'tile.third.fog': 'Deaths (reported)',
 'map.metric': 'Show ever infected',
+'map.metric.on': 'Show stages',
+'map.metric.said': 'Showing the share ever infected.',
+'map.metric.saidOff': 'Showing the stages.',
+'map.metric.saidFog': 'Showing reported cases, as a share of people.',
 'legend.st4': 'Widespread',
 'legend.st1.title': 'Under 1 in a million people infected now',
 'legend.metric.title': 'Share of the population ever infected',
@@ -8410,8 +8514,9 @@ const PATHOGEN_SHARED = {
 'tl.band.1': 'Incubating',
 'tl.band.2': 'Ill',
 'tl.band.3': 'Died',
-'tl.log.0': 'Ill (log)',
-'tl.log.1': 'Incubating (log)',
+'tl.log.0': 'Ill',
+'tl.log.1': 'Incubating',
+'tl.axis': 'Right scale: people, ×1,000 per step',
 'tl.off.1': 'Active cases (reported estimate)',
 'tl.valuetext': 'Day {day}: {a} infected so far, {b} infected now',
 'tl.valuetext.fog': 'Day {day}: {a} cases reported, {b} active cases (reported estimate)',
@@ -8528,7 +8633,8 @@ const PATHOGEN_ONLY = {
 'mode.help': 'The presets\' disease settings come from published estimates; changed settings make a custom disease. Every run is an illustrative scenario for training and exercises.',
 'setup.advanced': 'More disease settings',
 'setup.sources': 'Sources: {list}.',
-'setup.derived': 'Derived: latent {L}, then {P} before symptoms (carrying {theta} of all spread); ill in the community {D}; {hs} of those with symptoms are admitted to hospital, and the model keeps every admitted case there for {Dh} on average, survivors too (the time from symptom onset to death, less the days ill in the community); admitted patients pass nothing on in this model (no spread inside hospitals); case fatality {cfr} (Pandemic Severity Index category {psi}).',
+'setup.derived': 'Derived:\nInfected, can\'t pass it on yet: {L}\nCan pass it on before symptoms: {P} (carrying {theta} of all spread)\nIll in the community: {D}\nHospital: {hs} of those with symptoms are admitted to hospital, and the model keeps every admitted case there for {Dh} on average, survivors too (the time from symptom onset to death, less the days ill in the community); admitted patients pass nothing on in this model (no spread inside hospitals)\nDeaths per person with symptoms (case fatality): {cfr} (Pandemic Severity Index category {psi})',
+'setup.cfrNote': 'Case fatality is higher than deaths per infection, because that figure also counts people who never show symptoms.',
 'setup.orders.psi': 'Pre-selected: {level}, for a case fatality ratio of {cfr} (Pandemic Severity Index category {psi}, CDC 2007, superseded in 2017). The index rates severity only, not how or when a disease spreads; this tool\'s mapping from it to orders is a design choice. You can change it.',
 'setup.orders.contact': 'Pre-selected: Never. This disease spreads by close, mostly sexual, contact; stay-at-home orders are not a measure for it. You can change it. Governments here still close flights and borders by the World response\'s travel policy, by the same rules for every disease; travel closures are not a recommended measure for a disease spread by close contact.',
 'travel.contact': 'Governments in this simulation still close flights and borders by the same rules for every disease; travel closures are not a recommended measure for a disease spread by close contact.',
@@ -8551,10 +8657,18 @@ const PATHOGEN_ONLY = {
 'orders.help.2': 'On the count: a government orders people to stay at home once its own count of active cases passes 1 in {inv} people.',
 'orders.help.3': 'Early: a government orders people to stay at home once its own count of active cases passes 1 in {inv} people.',
 'orders.lift': 'An order lifts after {days} days in a row below a quarter of that line.',
+'orders.tick': '1 in {inv}',
+'orders.means': 'What each level means',
 'headline.quiet': 'No new official reports',
 'board.hold.fog': '{txt} not reported as cases',
 'tile.third.sub': '{hit} of {total} countries reached',
 'tile.third.subFog': '{hit} of {total} countries have reported cases',
+'legend.orders': 'Stay-at-home order in force',
+'legend.orders.title': 'Hatched: a stay-at-home order is in force in this country',
+'legend.orders.titleFog': 'Hatched: the government has announced a stay-at-home order',
+'tile.orders.one': '1 country under orders',
+'tile.orders.other': '{n} countries under orders',
+'board.aria.hitPm': '{rank}. {name}: {txt} people infected',
 'tile.title': '{deaths} deaths so far. {hit} of {total} countries reached. {hosp} people need hospital care (no limit on beds).',
 'tile.titleFog': 'Deaths as governments report them. This tool\'s official figures carry no hospital numbers.',
 'active.fogTitle': 'Each report re-estimates the people infected now at the government\'s current rate of counting, while reported cases add up each report\'s new cases at the rate of its day; as counting improves, the estimate can exceed the reported cases.',
@@ -8562,7 +8676,7 @@ const PATHOGEN_ONLY = {
 'tip.imported': 'Infected now counts imported cases; infections acquired here do not.',
 'ev.landArrival': 'Infection crosses into {country} over land from {from}',
 'legend.metric.head': 'Share ever infected',
-'legend.metric.atRisk': 'Only {pct} of people can catch this disease, so every country stays in the palest shade.',
+'legend.metric.atRisk': 'Only {pct} of people can catch this disease, so no country reaches the strongest shade.',
 'tbl.people.title': 'Infections acquired here, as a share of the people; imported cases are not counted, while Infected now counts them.',
 'rg.reachedFog': 'First case (dated back)',
 'rg.reachedFogTip': 'first case dated back to day {day}',
@@ -8580,7 +8694,7 @@ const PATHOGEN_ONLY = {
 'ec.atDayBedsRising': '{n} on day {day}: the highest so far, still rising at the end (no limit on beds)',
 'legend.regions.title': 'Dots in the largest countries, shown when you zoom in or select the country: a plain dot is untouched, a red ring infected.',
 'tl.band.recovered': 'Recovered',
-'tl.log.hospital': 'Needing hospital care (log)',
+'tl.log.hospital': 'Needing hospital care',
 'tip.ill': 'Ill now',
 'tip.region.ill': 'Ill now',
 'cp.hospital': 'Needing hospital care',
@@ -11857,6 +11971,11 @@ if (q < 1e-5) return left ? '>99.99999%' : '<0.00001%';
 const d = 1 - Math.floor(Math.log10(q));
 return (left ? (100 - q).toFixed(d) : q.toFixed(d)).replace(/\.?0+$/, '') + '%';
 }
+function fmtPerM(f) {
+if (!(f > 0) || f >= 0.001) return '';
+const n = f * 1e6;
+return `${n < 1 ? '<1' : Math.min(999, Math.round(n))} per million`;
+}
 const pgTablePct = (f) => (f > 0 && f < 0.01 ? fmtPctFog(f, false) : fmtPct(f, 1));
 const fmtDelta = (x) => (x < 0 ? MINUS : '+') + fmtCount(Math.abs(x));
 const fmtDeltaPg = (x) => (Math.abs(x) < 0.5 ? '0' : fmtDelta(x));
@@ -12443,7 +12562,7 @@ wrap: null, svg: null, w: 0, h: 0, proj: null, path: null,
 features: null, fitFC: null, meshGeom: null, gratGeom: null,
 paths: [], cls: [], dstr: [], cxy: [],
 ocean: null, clipRect: null, grat: null, gCountries: null, mesh: null,
-ovCollapsed: null, ovFallen: null, ovBorder: null, ovBorderHalo: null, ovDeny: null, ovDenyHalo: null, ovSig: ['', '', '', ''],
+ovCollapsed: null, ovFallen: null, ovBorder: null, ovBorderHalo: null, ovDeny: null, ovDenyHalo: null, ovOrders: null, ovSig: ['', '', '', '', ''],
 gAirports: null, apts: [], aptSig: '', aptK: 1, worldScale: 1,
 gPz: null, tween: null,
 gPoints: null, dots: [], dotOf: [], ptK: 1,
@@ -12479,6 +12598,7 @@ hatch(defs, 'pat-uninhabited', 6, 45, 'hl-uninhabited', 1.4, true);
 hatch(defs, 'pat-collapsed', 6, 45, 'hl-collapsed', 1.5);
 hatch(defs, 'pat-fallen', 3, 45, 'hl-fallen', 1.1);
 hatch(defs, 'pat-bitten', 4, 135, 'hl-bitten', 1.2);
+hatch(defs, 'pat-orders', 6, 135, 'hl-orders', 1.3);
 const clip = sv('clipPath', { id: 'map-clip' }, defs);
 map.clipRect = sv('rect', { x: 0, y: 0, width: 1, height: 1 }, clip);
 const gs = sv('g', { class: 'sphere-layer' }, svg);
@@ -12498,6 +12618,7 @@ map.mesh = sv('path', { class: 'mesh', 'pointer-events': 'none' }, svg);
 const go = sv('g', { class: 'overlays', 'pointer-events': 'none' }, svg);
 map.ovCollapsed = sv('path', { class: 'overlay-collapsed' }, go);
 map.ovFallen = sv('path', { class: 'overlay-fallen' }, go);
+map.ovOrders = sv('path', { class: 'overlay-orders' }, go);
 map.ovBorderHalo = sv('path', { class: 'overlay-border-halo' }, go);
 map.ovBorder = sv('path', { class: 'overlay-border' }, go);
 map.ovDenyHalo = sv('path', { class: 'overlay-deny-halo' }, go);
@@ -12652,7 +12773,7 @@ a.el.setAttribute('cy', r2(a.y));
 a.el.setAttribute('r', r2((a.closed ? 3.5 : 2) * map.aptK));
 if (a.slash) { setHidden(a.slash, a.off); placeSlash(a); }
 }
-map.ovSig = ['', '', '', ''];
+map.ovSig = ['', '', '', '', ''];
 if (sim) updateOverlays();
 positionPz();
 positionCallout();
@@ -12799,7 +12920,7 @@ if (!last.has(D.i)) last.set(D.i, rv ? lastFree(D.i, rv) : -1);
 let c = 'region rg-' + (rv ? rPhase(D.r, d) : 0);
 if (metricHumans && rv && pg()) {
 const g = rPgFrac(D.r, rv, d);
-c += ' hum-' + (g >= 0.8 ? 5 : g >= 0.6 ? 4 : g >= 0.4 ? 3 : g >= 0.2 ? 2 : 1);
+c += ' ' + pgBand(g);
 } else if (metricHumans && rv) {
 const f = rOpenFrac(D.r, rv, d);
 c += ' hum-' + (f >= 0.8 ? 5 : f >= 0.6 ? 4 : f >= 0.4 ? 3 : f >= 0.2 ? 2 : 1);
@@ -12838,19 +12959,22 @@ if (v.status[i] === ST.CLEAN) return 1;
 const f = (pg() ? pop0[i] - pgEver(i, v) : humansOf(i, v)) / pop0[i];
 return f > 1 - 1e-7 ? 1 : clamp01(f);
 }
+const pgBand = (g) => (g > 0 ? 'hum-' + (g >= 0.2 ? 5 : g >= 0.05 ? 4 : g >= 0.01 ? 3 : g >= 0.001 ? 2 : 1) : 'hum-none');
 function humClass(i, v) {
 if (!world.inhabited[i] || !pop0[i]) return 'hum-0';
+if (pg()) return pgBand(pgEverShare(i, v));
 const f = leftFrac(i, v);
-if (pg()) { const g = 1 - f; return g >= 0.8 ? 'hum-5' : g >= 0.6 ? 'hum-4' : g >= 0.4 ? 'hum-3' : g >= 0.2 ? 'hum-2' : 'hum-1'; }
 return f >= 0.8 ? 'hum-5' : f >= 0.6 ? 'hum-4' : f >= 0.4 ? 'hum-3' : f >= 0.2 ? 'hum-2' : 'hum-1';
 }
 const isDenying = (i, v) => !!DENY && v.status[i] === ST.DETECTED && !!(v.flags[i] & DENY);
+const underOrders = (i, v) => pg() && !!world.inhabited[i] && v.status[i] === ST.LOCKDOWN;
 function countryClass(i, v) {
 const st = v.status[i];
 let c = 'country ' + (metricHumans ? humClass(i, v) : stageClass(i, v));
 if (st === ST.HIDDEN) c += ' is-hidden';
 else if (isDenying(i, v)) c += ' is-denying';
 else if (st === ST.COLLAPSED) c += v.official ? ' is-collapsed fog-nodata' : ' is-collapsed';
+if (underOrders(i, v)) c += ' is-orders';
 if (i === selIdx) c += ' selected';
 if (i === hoverIdx || i === boardHoverIdx) c += ' is-hover';
 if (i === ex.hi) c += ' ex-home';
@@ -12875,6 +12999,7 @@ if (v.status[i] === ST.HIDDEN) gc += ' is-hidden';
 else if (isDenying(i, v)) gc += ' is-denying';
 if (world.inhabited[i] && (f & FLAG.BORDER_CLOSED) && sealDeg[i]) gc += ' is-sealed';
 if (world.inhabited[i] && (f & FLAG.AIR_CLOSED) && airDeg[i]) gc += ' is-grounded';
+if (underOrders(i, v)) gc += ' is-orders';
 if (i === selIdx) gc += ' selected';
 if (i === hoverIdx || i === boardHoverIdx) gc += ' is-hover';
 if (dc !== D.dcls) { D.dcls = dc; D.dot.setAttribute('class', dc); }
@@ -12896,17 +13021,19 @@ if (D && D.g.nextSibling) map.gPoints.appendChild(D.g);
 }
 function updateOverlays() {
 const v = viewData();
-let a = '', b = '', c = '', dn = '';
+let a = '', b = '', c = '', dn = '', o = '';
 for (let i = 0; i < N; i++) {
 if (!map.paths[i] || !world.inhabited[i]) continue;
 const st = v.status[i];
 if (st === ST.COLLAPSED) a += i + ',';
 else if (st === ST.FALLEN) b += i + ',';
+if (underOrders(i, v)) o += i + ',';
 if (isDenying(i, v)) dn += i + ',';
 else if ((v.flags[i] & FLAG.BORDER_CLOSED) && sealDeg[i]) c += i + ',';
 }
 ovSet(0, a, map.ovCollapsed);
 ovSet(1, b, map.ovFallen);
+ovSet(4, o, map.ovOrders);
 if (ovSet(2, c, map.ovBorder)) map.ovBorderHalo.setAttribute('d', map.ovBorder.getAttribute('d') || '');
 if (ovSet(3, dn, map.ovDeny)) map.ovDenyHalo.setAttribute('d', map.ovDeny.getAttribute('d') || '');
 }
@@ -13008,13 +13135,15 @@ const H = sim.history;
 const inf = H.infected[d];
 setAttr(map.svg, 'aria-label', (pg() ? T('map.aria', { day: d, n: inf }) : `Day ${d}: ${inf} ${inf === 1 ? 'country' : 'countries'} infected, ${H.fallen[d]} fallen`) + MAP_TABLE);
 }
-const legend = { el: null, toggle: null, rows: [], open: false, nodata: null };
+const legend = { el: null, toggle: null, rows: [], thr: null, open: false, nodata: null };
 function initLegend() {
 const L = legend.el = $('legend');
 legend.nodata = $('legend-nodata');
 L.textContent = '';
-legend.toggle = hel('button', { type: 'button', class: 'legend-toggle', 'aria-expanded': 'false', 'aria-controls': 'legend-row-1 legend-row-2' }, 'Key', L);
+legend.toggle = hel('button', { type: 'button', class: 'legend-toggle', 'aria-expanded': 'false', 'aria-controls': 'legend-thr legend-row-2' }, 'Key', L);
 legend.rows = [hel('div', { class: 'legend-row', id: 'legend-row-1' }, null, L), hel('div', { class: 'legend-row', id: 'legend-row-2' }, null, L)];
+legend.thr = hel('div', { id: 'legend-thr' }, null);
+L.insertBefore(legend.thr, legend.rows[1]);
 legend.toggle.addEventListener('click', () => {
 legend.open = !legend.open;
 legend.toggle.setAttribute('aria-expanded', String(legend.open));
@@ -13023,20 +13152,26 @@ L.classList.toggle('is-open', legend.open);
 fillLegendStages();
 fillLegendMarks();
 }
-const humRows = () => [['hum-5', '80%+'], ['hum-4', '60–80%'], ['hum-3', '40–60%'], ['hum-2', '20–40%'], ['hum-1', 'Under 20%']];
+const humRows = () => (pg() ? [['hum-5', '20%+'], ['hum-4', '5–20%'], ['hum-3', '1–5%'], ['hum-2', '0.1–1%'], ['hum-1', 'Under 0.1%'], ['hum-none', 'None']] : [['hum-5', '80%+'], ['hum-4', '60–80%'], ['hum-3', '40–60%'], ['hum-2', '20–40%'], ['hum-1', 'Under 20%']]);
+function fillLegendThr(rows) {
+legend.thr.textContent = '';
+for (const [, l, t] of rows || []) { const x = t.replace('Reported cases: ', ''); hel('p', null, `${l}: ${x.charAt(0).toLowerCase()}${x.slice(1)}`, legend.thr); }
+}
 function fillLegendStagesFog(row) {
-hel('span', { class: 'legend-head' }, metricHumans ? (pg() ? T('legend.metric.fogHead') : 'Reported humans left') : 'Reported cases per person', row);
+hel('span', { class: 'legend-head' }, metricHumans ? (pg() ? T('legend.metric.fogHead') : 'Reported humans left') : 'Stage, from reported cases', row);
 if (!metricHumans) legendItem(row, 'No reports', 'No government report yet: the country may still be infected', (s) => sv('rect', Object.assign({ class: 'st-0' }, SW_RECT), s));
 if (metricHumans) {
 humRows().forEach(([c, l]) =>
 legendItem(row, l, pg() ? T('legend.metric.fogTitle') : 'Share of the starting population still human, as reported', (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
 pgRiskNote(row);
 } else {
-[['st-1', 'Trace', 'Reported cases: under 1 in a million people'],
+const rows = [['st-1', 'Trace', 'Reported cases: under 1 in a million people'],
 ['st-2', 'Spreading', 'Reported cases: 1 in a million to 1 in 10,000'],
 ['st-3', 'Epidemic', 'Reported cases: 1 in 10,000 to 1 in 100'],
-['st-4', pg() ? T('legend.st4') : 'Overrun', 'Reported cases: over 1 in 100']].forEach(([c, l, t]) =>
+['st-4', pg() ? T('legend.st4') : 'Overrun', 'Reported cases: over 1 in 100']];
+rows.forEach(([c, l, t]) =>
 legendItem(row, l, t, (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
+fillLegendThr(rows);
 }
 const nd = pg() ? null : legend.nodata;
 if (pg()) { if (!metricHumans) legendItem(row, 'Cleared', T('legend.cleared.title'), (s) => sv('rect', Object.assign({ class: 'cleared' }, SW_RECT), s)); return; }
@@ -13071,9 +13206,14 @@ const risk = pg() && sim ? +sim.params.atRisk : 1;
 if (risk < 0.2 && !exHideStrain()) hel('span', { class: 'legend-note' }, T('legend.metric.atRisk', { pct: fmtPct(risk, Math.abs(risk * 100 - Math.round(risk * 100)) < 1e-9 ? 0 : 1) }), row);
 }
 function fillLegendStages() {
+fillLegendRamp();
+if (pg()) legendItem(legend.rows[0], T('legend.orders'), T(fogActive() ? 'legend.orders.titleFog' : 'legend.orders.title'), (s) => { sv('rect', Object.assign({ class: 'st-0' }, SW_RECT), s); sv('path', { class: 'overlay-orders', d: SW_PATH }, s); sv('circle', { class: 'sw-orders-ring', cx: 8, cy: 5, r: 2.5 }, s); }, true);
+}
+function fillLegendRamp() {
 const row = legend.rows[0];
 if (legend.nodata) { setHidden(legend.nodata, true); legend.nodata.removeAttribute('title'); legend.el.appendChild(legend.nodata); }
 row.textContent = '';
+fillLegendThr(null);
 if (fogActive()) { fillLegendStagesFog(row); return; }
 const hatchItems = (collapsedFill, fallenFill) => {
 legendItem(row, 'Collapsed', 'Coarse dark hatching: the government is lost and defences are failing', (s) => {
@@ -13093,12 +13233,14 @@ if (!pg()) hatchItems('hum-3', 'hum-1');
 pgRiskNote(row);
 return;
 }
-[['st-1', 'Trace', pg() ? T('legend.st1.title') : 'Under 1 in a million people infected'],
+const rows = [['st-1', 'Trace', pg() ? T('legend.st1.title') : 'Under 1 in a million people infected'],
 ['st-2', 'Spreading', '1 in a million to 1 in 10,000'],
 ['st-3', 'Epidemic', '1 in 10,000 to 1 in 100'],
-['st-4', pg() ? T('legend.st4') : 'Overrun', 'Over 1 in 100']].forEach(([c, l, t]) =>
+['st-4', pg() ? T('legend.st4') : 'Overrun', 'Over 1 in 100']];
+rows.forEach(([c, l, t]) =>
 legendItem(row, l, t, (s) => sv('rect', Object.assign({ class: c }, SW_RECT), s)));
-if (!pg()) hatchItems('st-4', 'st-5');
+fillLegendThr(rows);
+if (!pg()) hatchItems('st-c', 'st-5');
 legendItem(row, 'Cleared', pg() ? T('legend.cleared.title') : 'Infection gone after it arrived', (s) => sv('rect', Object.assign({ class: 'cleared' }, SW_RECT), s));
 }
 function fillLegendMarks() {
@@ -13895,12 +14037,19 @@ setText($('tv-fallen'), fmtTile(H.dead[d]));
 setText($('ts-fallen'), `${fmtDeltaPg(d > 0 ? H.dead[d] - H.dead[d - 1] : 0)} today`);
 setAttr($('tile-fallen'), 'title', T('tile.title', { deaths: fmtCount(H.dead[d]), hit: H.reached[d], total: world.inhabitedCount, hosp: fmtCount(pgSeries().hospital[d]) }));
 }
+function tileOrders() {
+if (!pg()) return;
+const v = viewData();
+let n = 0;
+for (let i = 0; i < N; i++) if (underOrders(i, v)) n++;
+if (n) { const el = $('ts-fallen'); el.textContent += ' · ' + T(n === 1 ? 'tile.orders.one' : 'tile.orders.other', { n }); }
+}
 function renderTiles() {
-if (fogActive() && renderTilesFog()) return;
+if (fogActive() && renderTilesFog()) { tileOrders(); return; }
 const d = viewDay(), H = sim.history, W0 = world.W0;
 setText($('tv-day'), String(d));
 setText($('ts-day'), exTileSub() || `Began in ${nameIn(run.pzIdx)} · ${strainName(run.params0)}`);
-if (pg()) { renderTilesPg(d); return; }
+if (pg()) { renderTilesPg(d); tileOrders(); return; }
 const hum = H.humans[d];
 setText($('tv-humans'), fmtTile(hum));
 const dh = d > 0 ? hum - H.humans[d - 1] : 0;
@@ -13935,10 +14084,13 @@ bar: null, tip: null, markers: [], focusIdx: 0, storySig: '', tipDay: null, tipK
 ints: [], intHover: false,
 storyKey: '', axisKey: '', hScale: null, hOff: 0, pxScale: 1, logTicks: [],
 endItems: [], ghostItems: [],
+ye: 0, ys: 0, noteEl: null,
+ghostCaps: [], capBelow: '',
 };
 const tx = (d) => tl.m.l + (tl.w - tl.m.l - tl.m.r) * d / tl.xMax;
-const ty = (f) => tl.m.t + (tl.h - tl.m.t - tl.m.b) * (1 - f);
-const tyLog = (v) => ty(Math.min(1, log10p(v) / tl.logMax));
+const ty = (f) => tl.ys + (tl.h - tl.ys - tl.m.b) * (1 - f);
+const tyLog = (v) => tl.m.t + (tl.ye - tl.m.t) * (1 - Math.min(1, log10p(v) / tl.logMax));
+const logSpan = (y) => ({ y, lo: Math.max(y - 40, tl.m.t), hi: Math.min(y + 40, tl.ye) });
 function logPath(arr, len, X, Y, maxPts) {
 const idx = sampleIdx(len, Math.max(8, maxPts));
 let d = '';
@@ -13969,7 +14121,7 @@ const e = sv('text', { class: 'band-label', dy: '0.35em' }, svg);
 e.textContent = t;
 return e;
 });
-tl.logLabels = [['log-label log-label--zombies', 'Zombies (log)'], ['log-label log-label--bitten', 'Bitten (log)']].map(([c, t]) => {
+tl.logLabels = [['log-label log-label--zombies', 'Zombies'], ['log-label log-label--bitten', 'Bitten']].map(([c, t]) => {
 const e = sv('text', { class: c, dy: '0.35em' }, svg);
 e.textContent = t;
 return e;
@@ -14144,18 +14296,20 @@ if (tl.tipKind === 'int' && !tl.intHover && !tl.tipIn) hideStoryTip();
 function layoutTimeline(force) {
 const box = tl.svg.parentNode;
 const w = Math.round(box.clientWidth || 0);
-const h = Math.round(tl.svg.getBoundingClientRect().height) || (isPhone() ? 120 : 200);
+const h = Math.round(tl.svg.getBoundingClientRect().height) || (isPhone() ? 156 : 224);
 if (w < 60) return;
 if (!force && w === tl.w && h === tl.h) return;
 tl.w = w; tl.h = h;
 tl.m.t = isPhone() ? 20 : 22;
 tl.m.r = w < 480 ? 62 : 70;
+tl.ye = tl.m.t + Math.round((h - tl.m.t - tl.m.b - 14) * 0.4);
+tl.ys = tl.ye + 14;
 tl.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 tl.svg.setAttribute('width', w);
 tl.svg.setAttribute('height', h);
 tl.pxScale = (tl.svg.getBoundingClientRect().width || w) / w;
 tl.axisKey = ''; tl.storyKey = ''; tl.storySig = '';
-tl.labels.concat(tl.logLabels, [tl.hidLabel], tl.offLabels, tl.pgLabels || []).forEach((el) => { el._len = 0; });
+tl.labels.concat(tl.logLabels, [tl.hidLabel, tl.cap], tl.offLabels, tl.pgLabels || []).forEach((el) => { el._len = 0; });
 tl.hScale = null;
 if (sim && sim.outcome && !tl.tween) tl.xMax = domainWant();
 drawTimelineAll();
@@ -14193,11 +14347,14 @@ tl.logTicks = [];
 for (const [lg, lab] of LOG_TICKS) {
 if (lg > tl.logMax + 0.01) continue;
 const y = tyLog(Math.pow(10, lg));
+sv('line', { x1: x0, x2: x1, y1: f1(y), y2: f1(y) }, g);
 sv('line', { class: 'log-tickmark', x1: x1, x2: x1 + 3, y1: f1(y), y2: f1(y) }, g);
 const el = sv('text', { class: 'log-tick', x: x1 + 5, y: f1(y), dy: '0.32em' }, g);
 el.textContent = lab;
 tl.logTicks.push({ el, x: x1 + 5, y, len: 0 });
 }
+tl.noteEl = sv('text', { class: 'tl-axis-note', x: x1, y: f1(tl.ye + 7), dy: '0.32em', 'text-anchor': 'end' }, g);
+tl.noteEl.textContent = W('tl.axis');
 }
 function worldArrays(upto) {
 const H = sim.history, len = upto + 1, Q = pg() ? pgSeries().recovered : null;
@@ -14211,7 +14368,12 @@ return A;
 }
 const LABEL_GAP = 3;
 function textLen(el, fallback) {
-if (!el._len) { try { el._len = el.getComputedTextLength(); } catch (e) { el._len = 0; } }
+if (!el._len) {
+const off = el.hasAttribute('hidden');
+if (off) el.removeAttribute('hidden');
+try { el._len = el.getComputedTextLength(); } catch (e) { el._len = 0; }
+if (off) el.setAttribute('hidden', '');
+}
 return el._len || fallback;
 }
 function nearestFree(want, lo, hi, forb) {
@@ -14238,9 +14400,11 @@ boxes.push({ x0: t.x - 6, x1: t.x + len + 1, y0: t.y - 4.5, y1: t.y + 4.5 });
 const xh = tx(viewDay());
 boxes.push({ x0: xh - 10, x1: xh + 10, y0: tl.m.t - 4, y1: tl.m.t + 15 });
 for (const e of tl.ints) { const x = tx(e.day); boxes.push({ x0: x - 6, x1: x + 6, y0: yb - 6, y1: yb + 6 }); }
+if (tl.noteEl) boxes.push({ x0: tl.w - tl.m.r - textLen(tl.noteEl, 150) - 2, x1: tl.w - tl.m.r + 1, y0: tl.ye + 1, y1: tl.ys - 1 });
+if (!tl.cap.hasAttribute('hidden')) boxes.push({ x0: tl.m.l + 4, x1: tl.m.l + 8 + textLen(tl.cap, 290), y0: tl.ys + 3, y1: tl.ys + 17 });
 const items = (tl.endItems || []).concat(tl.ghostItems || []);
 items.sort((a, b) => a.prio - b.prio);
-const xMin = tl.m.l + 2, xMax = tl.w - 1, xAxis = tl.w - tl.m.r, pgOn = pg();
+const xMin = tl.m.l + 2, xMax = tl.w - tl.m.r, xAxis = tl.w - tl.m.r, pgOn = pg();
 for (const it of items) {
 const len = textLen(it.el, it.est || 40), hh = it.hh;
 let best = null;
@@ -14269,7 +14433,7 @@ setAttr(bg, 'width', f1(len + 6)); setAttr(bg, 'height', f1(2 * hh + 2));
 boxes.push({ x0: best.x, x1: best.x + len, y0: best.y - hh, y1: best.y + hh });
 }
 }
-const endCands = (xd, len) => [{ x: xd + 5 }, { x: xd + 13, pen: 6 }, { x: xd - 6 - len, pen: 40 }];
+const endCands = (xd, len) => { const c = [{ x: xd + 5 }, { x: xd + 13, pen: 6 }].filter((q) => q.x + len <= tl.w - tl.m.r); c.push({ x: xd - 6 - len, pen: c.length ? 40 : 0 }); return c; };
 function drawOfficial(items) {
 const W = fogWorld();
 if (!W) return false;
@@ -14282,12 +14446,11 @@ tl.pOffC.setAttribute('d', cp); tl.pOffCHalo.setAttribute('d', cp);
 tl.offOn = true;
 const yh = ty(clamp01(W.humans[last] / W0));
 if (pg()) setHidden(tl.offLabels[0], true);
-else items.push({ el: tl.offLabels[0], prio: -3, y: yh, lo: yh - 40, hi: yh + 40, hh: 4.5, wy: 2, est: 90, cands: endCands(xd, textLen(tl.offLabels[0], 90)) });
+else items.push({ el: tl.offLabels[0], prio: -3, y: yh, lo: Math.max(yh - 40, tl.ys), hi: Math.min(yh + 40, tl.h - tl.m.b), hh: 4.5, wy: 2, est: 90, cands: endCands(xd, textLen(tl.offLabels[0], 90)) });
 [[W.active[last], 1], [W.cases[last], 2]].forEach(([v, k]) => {
 const el = tl.offLabels[k];
 if (!(v >= 1)) { setHidden(el, true); return; }
-const y = tyLog(v);
-items.push({ el, prio: k - 3, y, lo: y - 40, hi: y + 40, hh: 6.5, wy: 2, est: 96, cands: endCands(xd, textLen(el, 96)) });
+items.push(Object.assign(logSpan(tyLog(v)), { el, prio: k - 3, hh: 6.5, wy: 2, est: 96, cands: endCands(xd, textLen(el, 96)) }));
 });
 const none = !(W.cases[last] > 0);
 setHidden(tl.fogEmpty, !none);
@@ -14367,8 +14530,10 @@ wkTable(box, wkCp, `${wkRun(sim)}|${i}|${fogOn ? 'fog' : 'truth'}|${labels.join(
 function drawAreas() {
 const rvl = fogActive() && !!sim.outcome && !!fogWorld();
 [0, 3].forEach((k) => { const el = tl.labels[k], t = rvl ? W('tl.true' + k) : pg() ? T('tl.band.' + k) : k ? 'Dead' : 'Humans'; if (el.textContent !== t) { el.textContent = t; el._len = 0; } });
-setHidden(tl.cap, !rvl);
-if (rvl) { setText(tl.cap, W('tl.trueCap')); setAttr(tl.cap, 'x', tl.m.l + 6); setAttr(tl.cap, 'y', tl.m.t + 10); }
+const below = rvl && tl.w < 600 ? W('tl.trueCap') : '';
+if (below !== tl.capBelow) { tl.capBelow = below; ghostCap(tl.ghostCaps); }
+setHidden(tl.cap, !rvl || !!below);
+if (rvl) { setText(tl.cap, W('tl.trueCap')); setAttr(tl.cap, 'x', tl.m.l + 6); setAttr(tl.cap, 'y', tl.ys + 10); }
 wkTimeline();
 const last = sim.day, H = sim.history;
 const offItems = [], fogOn = fogActive() && drawOfficial(offItems);
@@ -14401,13 +14566,12 @@ bands.push([s + e + z, s + e + z + q]);
 const hs = pgSeries().hospital, hd = fogOn ? '' : logPath(hs, last + 1, tx, tyLog, maxPts);
 tl.pHosp.setAttribute('d', hd); tl.pHospHalo.setAttribute('d', hd);
 if (hs[last] < 1 || fogOn) setHidden(tl.hospLabel, true);
-else { const y = tyLog(hs[last]); items.push({ el: tl.hospLabel, prio: 2, y, lo: y - 40, hi: y + 40, hh: 6.5, wy: 2, est: 80, cands: endCands(xd, textLen(tl.hospLabel, 80)) }); }
+else items.push(Object.assign(logSpan(tyLog(hs[last])), { el: tl.hospLabel, prio: 2, hh: 6.5, wy: 2, est: 80, cands: endCands(xd, textLen(tl.hospLabel, 80)) }));
 }
 [[H.zombies[last], 0], [H.bitten[last], 1]].forEach(([v, k]) => {
 const el = tl.logLabels[k];
 if (v < 1 || fogOn) { setHidden(el, true); return; }
-const y = tyLog(v);
-items.push({ el, prio: k, y, lo: y - 40, hi: y + 40, hh: 6.5, wy: 2, est: 62, cands: endCands(xd, textLen(el, 62)) });
+items.push(Object.assign(logSpan(tyLog(v)), { el, prio: k, hh: 6.5, wy: 2, est: 62, cands: endCands(xd, textLen(el, 62)) }));
 });
 bands.forEach(([lo, hi], k) => {
 const el = k < 4 ? tl.labels[k] : tl.recLabel, yLo = ty(lo), yHi = ty(hi), thick = yLo - yHi;
@@ -14421,11 +14585,17 @@ items.push({ el: tl.hidLabel, prio: 5, y: mid, lo: Math.min(yTop + 2, mid) - 14,
 } else setHidden(tl.hidLabel, true);
 tl.endItems = items;
 }
+function ghostCap(lines) {
+tl.ghostCaps = lines;
+const cap = $('tl-ghost-cap'), all = (tl.capBelow ? [tl.capBelow] : []).concat(lines);
+setText(cap, all.join('\n'));
+setHidden(cap, !all.length);
+}
 function drawGhosts() {
-const g = tl.gGhost;
+const g = tl.gGhost, caps = [], narrow = tl.w < 600;
 g.textContent = '';
 tl.ghostItems = [];
-if (!sim || !ghosts.length || (fogActive() && !sim.outcome)) return;
+if (!sim || !ghosts.length || (fogActive() && !sim.outcome)) { ghostCap(caps); return; }
 const W0 = world.W0;
 ghosts.forEach((gh, k) => {
 const end = Math.min(gh.endDay, Math.floor(tl.xMax));
@@ -14436,15 +14606,18 @@ for (const j of idx) { const t = gh.fromDay + j; d += 'L' + f1(tx(t)) + ',' + f1
 sv('path', { class: 'ghost-line', d, fill: 'none' }, g);
 const bg = sv('rect', { class: 'ghost-label-bg', rx: 2, width: 0, height: 0 }, g);
 const el = sv('text', { class: 'ghost-label', dy: '0.35em' }, g);
-el.textContent = gh.label;
+const label = gh.text(fmtPct((gh.P ? W0 - gh.humans[end] : gh.humans[end]) / W0, 0)) + gh.note;
+el.textContent = label;
 el._bg = bg;
-const est = gh.label.length * 5.6, len = textLen(el, est);
+if (narrow) { setHidden(el, true); setHidden(bg, true); caps.push(label); return; }
+const est = label.length * 5.6, len = textLen(el, est);
 const xe = tx(end), ye = ty(gh.humans[end] / W0);
 const cands = [];
-if (xe + 6 + len <= tl.w - 2) cands.push({ x: xe + 6, y: ye });
+if (xe + 6 + len <= tl.w - tl.m.r) cands.push({ x: xe + 6, y: ye });
 cands.push({ x: xe - 8 - len, y: ye + 10, pen: 8 }, { x: xe - 8 - len, y: ye - 10, pen: 12 });
-tl.ghostItems.push({ el, prio: 20 + (ghosts.length - k) / 10, y: ye, lo: ye - 60, hi: ye + 60, hh: 7, est, cands });
+tl.ghostItems.push({ el, prio: 20 + (ghosts.length - k) / 10, y: ye, lo: Math.max(ye - 60, tl.ys + 7), hi: ye + 60, hh: 7, est, cands });
 });
+ghostCap(caps);
 }
 const STORY_GAP = 18;
 function pickStories() {
@@ -14543,7 +14716,7 @@ let end = sim.outcome.day;
 for (const g of ghosts) end = Math.max(end, g.endDay);
 const plotW = Math.max(1, tl.w - tl.m.l - tl.m.r);
 let lab = 0;
-for (const el of tl.labels.concat(tl.logLabels)) lab = Math.max(lab, el._len || 62);
+for (const el of tl.labels.concat(tl.logLabels, tl.pgLabels || [])) lab = Math.max(lab, el._len || 62);
 const frac = Math.min(0.45, (lab + 24) / plotW);
 const need = Math.max(end + 5, end / (1 - frac));
 const step = need <= 180 ? 10 : 30;
@@ -14748,8 +14921,16 @@ const w = el.offsetWidth, h = el.offsetHeight;
 el.classList.toggle('flip-x', x + 12 + w > sr.right - wr.left - 4 && x - 12 - w >= sr.left - wr.left + 4);
 el.classList.toggle('flip-y', y - 16 - h < sr.top - wr.top + 4);
 }
-const live = { last: -1e9, pending: null, timer: 0 };
-function announce(text, now) { if (ex.halted) return; live.pending = text; if (now) live.last = -1e9; flushLive(); }
+const live = { last: -1e9, pending: null, timer: 0, dayDue: false };
+function announce(text, now) {
+if (ex.halted) return;
+live.pending = text;
+if (now) {
+live.last = -1e9;
+if (text && $('live').textContent === text) { setText($('live'), ''); requestAnimationFrame(flushLive); return; }
+}
+flushLive();
+}
 function resetLive(text) {
 if (live.timer) { clearTimeout(live.timer); live.timer = 0; }
 live.pending = null;
@@ -14834,16 +15015,18 @@ const n = it.evs.length, open = feed.open.has(it.gk), shown = open ? n : Math.mi
 p.textContent = (it.type === 'regionReached' && it.evs[0].fogDay != null ? `First cases reported in ${n} more regions` : groupText(it.type)(n)) + ': ';
 const regional = isRegionEv(it.evs[0]);
 for (let k = 0; k < shown; k++) {
-if (k > 0) p.appendChild(document.createTextNode(regional ? '; ' : k === n - 1 ? ' and ' : ', '));
-const i = world.indexOf(it.evs[k].key);
+const i = world.indexOf(it.evs[k].key), sep = k + 1 < shown ? (regional ? ';' : k + 2 === n ? ' and ' : ',') : '';
+const after = (host) => { if (sep === ' and ') p.appendChild(document.createTextNode(sep)); else if (sep) { host.appendChild(document.createTextNode(sep)); p.appendChild(document.createTextNode(' ')); } };
 if (isRegionEv(it.evs[k])) {
-const rg = +it.evs[k].data.region;
-hel('button', { type: 'button', class: 'link', 'data-key': it.evs[k].key, 'data-r': rg, title: evText(it.evs[k]) }, rAddress(rg), p);
+const rg = +it.evs[k].data.region, box = hel('span', { class: 'nw' }, null, p);
+hel('button', { type: 'button', class: 'link', 'data-key': it.evs[k].key, 'data-r': rg, title: evText(it.evs[k]) }, rAddress(rg), box);
+after(box);
 continue;
 }
-const art = articleOf(i);
-const host = art ? hel('span', { class: 'nw' }, art, p) : p;
+const art = articleOf(i), host = hel('span', { class: 'nw' }, null, p);
+if (art) hel('span', { class: 'art' }, art, host);
 hel('button', { type: 'button', class: 'link', 'data-key': it.evs[k].key, title: evText(it.evs[k]) }, nameOf(i), host);
+after(host);
 }
 if (shown < n) {
 p.appendChild(document.createTextNode(' '));
@@ -14909,7 +15092,7 @@ if (!b && restore.key) b = feed.el.querySelector(`button[data-key="${restore.key
 focusEl(b || (li && li.querySelector('button')));
 }
 }
-const board = { tab: 'hit', list: null, foot: null, items: new Map() };
+const board = { tab: 'hit', list: null, foot: null, items: new Map(), sort: null };
 const BOARD_MIN_POP = 1e6;
 function initBoard() {
 board.list = $('board-list');
@@ -14964,12 +15147,13 @@ return li;
 function renderBoard() {
 if (!sim) return;
 const v = viewData(), rows = [];
-let untouched = 0, reached = 0;
+let untouched = 0, reached = 0, struck = 0;
 const fogOn = !!v.official;
 for (let i = 0; i < N; i++) {
 if (!world.inhabited[i]) continue;
 if (v.status[i] === ST.CLEAN) { untouched++; continue; }
 reached++;
+if (pg() ? pgEver(i, v) >= 0.5 : leftFrac(i, v) < 1) struck++;
 if (pop0[i] < BOARD_MIN_POP) continue;
 const left = leftFrac(i, v);
 if (fogOn) {
@@ -14982,47 +15166,54 @@ if (pg()) { const ev = pgEver(i, v); if (board.tab === 'hit' && !(ev >= 0.5)) co
 rows.push({ i, left, lost: 1 - left, z: v.Z[i] });
 }
 const hit = board.tab === 'hit';
-if (hit) rows.sort((a, b) => (b.lost - a.lost) || (b.z - a.z) || (a.i - b.i));
-else rows.sort((a, b) => (b.left - a.left) || (a.z - b.z) || (a.i - b.i));
-const top = rows.slice(0, 8);
+const list = hit ? rows.filter((r) => r.lost > 0) : rows;
+if (hit) list.sort((a, b) => (b.lost - a.lost) || (b.z - a.z) || (a.i - b.i));
+else list.sort((a, b) => (b.left - a.left) || (a.z - b.z) || (a.i - b.i));
+const sortKey = board.tab + (fogOn ? '+fog' : ''), held = playing && board.sort && board.sort.key === sortKey && sim.day - board.sort.day < 7 ? board.sort.order.map((i) => list.find((r) => r.i === i)) : null;
+const stay = !!held && held.every(Boolean) && held.length === Math.min(8, list.length);
+const top = stay ? held : list.slice(0, 8);
+if (!stay) board.sort = { key: sortKey, day: sim.day, order: top.map((r) => r.i) };
+const scale = Math.max(0, ...top.map((r) => (hit ? r.lost : r.left)));
+let long = fogOn && (hit || pg());
 const animate = !reduced() && !scrubbing() && board.list.offsetParent !== null && !!board.list.animate;
-const before = new Map();
-if (animate) for (const [k, li] of board.items) before.set(k, li.getBoundingClientRect().top);
 const keep = new Set(top.map((r) => r.i));
+const focusAt = document.activeElement, focusRow = focusAt && board.list.contains(focusAt) ? { i: world.indexOf(focusAt.getAttribute('data-key')), rank: Array.prototype.indexOf.call(board.list.children, focusAt.closest('li')) } : null;
 for (const [k, li] of board.items) if (!keep.has(k)) { li.remove(); board.items.delete(k); }
 top.forEach((r, rank) => {
 let li = board.items.get(r.i);
 if (!li) { li = makeBoardRow(r.i); board.items.set(r.i, li); }
 const val = hit ? r.lost : r.left;
 const txt = fogOn || (hit && pg()) ? fmtPctFog(val, !hit) : fmtPct(val, 0);
+const pm = hit ? fmtPerM(val) : '', show = pm || txt, of = pm ? '' : 'of ';
+if (pm) long = true;
 setText(li._rank, String(rank + 1));
 if (fogOn && pg()) {
-setText(li._val, hit ? `${txt} cases` : T('board.hold.fog', { txt }));
-setAttr(li._btn, 'aria-label', hit ? `${rank + 1}. ${nameOf(r.i)}: ${txt} of people reported as cases` : T('board.aria.holdFog', { rank: rank + 1, name: nameOf(r.i), txt }));
+setText(li._val, hit ? `${show} reported cases` : T('board.hold.fog', { txt }));
+setAttr(li._btn, 'aria-label', hit ? `${rank + 1}. ${nameOf(r.i)}: ${show} ${of}people reported as cases` : T('board.aria.holdFog', { rank: rank + 1, name: nameOf(r.i), txt }));
 } else if (fogOn) {
 setHTML(li._name, esc(nameOf(r.i)) + (r.nd ? ' <span class="nd">(no data)<\/span>' : ''));
-setText(li._val, `${txt} ${hit ? 'cases' : 'left'}`);
-setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ` + (hit ? `${txt} of people reported as cases` : `${txt} of humans left, as reported`) + (r.nd ? ' (no data)' : ''));
+setText(li._val, `${show} ${hit ? 'reported cases' : 'left'}`);
+setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ` + (hit ? `${show} ${of}people reported as cases` : `${txt} of humans left, as reported`) + (r.nd ? ' (no data)' : ''));
 } else if (pg()) {
-setText(li._val, T(hit ? 'board.hit' : 'board.hold', { txt }));
-setAttr(li._btn, 'aria-label', T(hit ? 'board.aria.hit' : 'board.aria.hold', { rank: rank + 1, name: nameOf(r.i), txt }));
+setText(li._val, T(hit ? 'board.hit' : 'board.hold', { txt: show }));
+setAttr(li._btn, 'aria-label', T(hit ? (pm ? 'board.aria.hitPm' : 'board.aria.hit') : 'board.aria.hold', { rank: rank + 1, name: nameOf(r.i), txt: show }));
 } else {
-setText(li._val, `${txt} ${hit ? 'lost' : 'left'}`);
-setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ${txt} of humans ${hit ? 'lost' : 'left'}`);
+setText(li._val, `${show} ${hit ? 'lost' : 'left'}`);
+setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ${show} ${of}humans ${hit ? 'lost' : 'left'}`);
 }
-setAttr(li._fill, 'width', f1(64 * val));
-if (board.list.children[rank] !== li) board.list.insertBefore(li, board.list.children[rank] || null);
+setAttr(li._fill, 'width', f1(val > 0 ? Math.max(6, 64 * val / scale) : 0));
+if (board.list.children[rank] !== li) {
+board.list.insertBefore(li, board.list.children[rank] || null);
+if (animate) li.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+}
 });
-if (animate) {
-for (const [k, li] of board.items) {
-const b = before.get(k);
-if (b == null) continue;
-const dy = b - li.getBoundingClientRect().top;
-if (Math.abs(dy) > 0.5) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' });
-}
+board.list.classList.toggle('has-long', long);
+if (focusRow && !board.list.contains(document.activeElement)) {
+const li = board.items.get(focusRow.i) || board.list.children[Math.min(focusRow.rank, top.length - 1)];
+focusEl(li ? li._btn : $(hit ? 'board-tab-hit' : 'board-tab-hold'));
 }
 setText(board.foot, (fogOn ? `${reached} ${reached === 1 ? 'country has' : 'countries have'} reported cases` : hit
-? (reached ? `${reached} ${reached === 1 ? 'country' : 'countries'} reached` : 'No countries reached yet')
+? (struck ? `${struck} ${struck === 1 ? 'country' : 'countries'} hit so far` : 'No countries hit yet')
 : `${untouched} ${untouched === 1 ? 'country' : 'countries'} untouched`) + ' · ranking countries of 1M+ people');
 }
 const table = { sort: 'humans', dir: 1, built: false, rows: new Map(), hold: 0 };
@@ -16089,6 +16280,16 @@ function initResponse() {
 const box = $('response-sliders'), D = pg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS;
 box.textContent = '';
 respMeta().forEach((m) => box.appendChild(sliderRow(m, D[m.key], null, onResponseChange)));
+if ($('p-orders')) respOrders();
+}
+function respOrders() {
+const tk = hel('div', { class: 'resp-ticks', 'aria-hidden': 'true' });
+PGM.orders.labels.forEach((x, k) => { const s = hel('span', null, null, tk); hel('b', null, x, s); if (k) hel('span', null, T('orders.tick', { inv: Math.round(1 / (PGK.ORDER_LEVELS[k] * KC.LOCK_Z)).toLocaleString('en-US') }), s); });
+$('p-orders').after(tk);
+const why = hel('details', { id: 'resp-means', class: 'su-fold' }, null, $('p-orders').parentNode);
+hel('summary', null, T('orders.means'), why);
+const ul = hel('ul', { class: 'help su-means' }, null, why);
+PGM.orders.steps.forEach((v) => hel('li', null, pgSliderHelp(PGM.orders, v), ul));
 }
 function syncResponseSliders() {
 if (!sim) return;
@@ -16152,8 +16353,6 @@ const h = s.hist;
 s.hist = null;
 try { return s.clone(); } finally { s.hist = h; }
 }
-const endLeft = (s) => s.history.humans[s.day] / world.W0;
-const endInf = (s) => s.pathogenSeries().everInfected[s.day] / world.W0;
 let ghostTok = 0;
 let respText = '';
 function renderRespResult() {
@@ -16182,6 +16381,8 @@ const ZW = {
 'odds.def': 'Fell: fewer than {x} of humans are left, or half the countries on the map have fallen. Long night: neither by day 730. Contained: the last infection is gone and almost everyone survived; if not, the dead are gone.',
 'odds.v0': 'fell', 'odds.v1': 'reached the long night', 'odds.v2': 'ended with the dead gone', 'odds.v3': 'were contained',
 'odds.s0': 'Fell', 'odds.s1': 'Long night', 'odds.s2': 'The dead are gone', 'odds.s3': 'Contained',
+'map.metric': 'Show humans left', 'map.metric.on': 'Show stages', 'tl.axis': 'Right scale: people, ×1,000 per step',
+'map.metric.said': 'Showing the humans left.', 'map.metric.saidOff': 'Showing the stages.', 'map.metric.saidFog': 'Showing the reported humans left.',
 'rv.sum': 'Reports showed {a} cases; in truth {b}.', 'tl.true0': 'Humans (true)', 'tl.true3': 'Dead (true)', 'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak',
 };
 const W = (k, p) => (pg() ? T(k, p) : ZW[k].replace(/\{(\w+)\}/g, (m, x) => p[x]));
@@ -16248,7 +16449,7 @@ const r = b.r = pfCmp(b.pairs, b.P);
 b.state = 'done';
 b.snap = null;
 respText = pfSay(b, r);
-if (!r.clear && b.gh) { b.gh.label += W('ghost.note'); drawGhosts(); placeEndLabels(); }
+if (!r.clear && b.gh) { b.gh.note = W('ghost.note'); drawGhosts(); placeEndLabels(); }
 return pfSaid();
 }
 if (k && (b.ms > b.cap || (k === 1 && b.ms * 5 > b.cap))) return pfStop(b, 'cap');
@@ -16281,8 +16482,7 @@ const alive = () => tok === ghostTok && sim === owner;
 setTimeout(() => {
 if (!alive()) return;
 runSliced(now ? [g, now] : [g], alive, () => {
-const pct = fmtPct((P ? endInf : endLeft)(g), 0);
-const gh = { label: kept ? W('ghost.kept', { kept, pct }) : W('ghost.label', { what, pct }), fromDay, endDay: g.day,
+const gh = { text: (pct) => (kept ? W('ghost.kept', { kept, pct }) : W('ghost.label', { what, pct })), note: '', P, fromDay, endDay: g.day,
 humans: P ? Float64Array.from(g.pathogenSeries().everInfected, (x) => world.W0 - x) : Float64Array.from(g.history.humans.subarray(0, g.day + 1)) };
 ghosts.push(gh);
 while (ghosts.length > 2) ghosts.shift();
@@ -16415,7 +16615,7 @@ box.innerHTML = `<p class="pg-stamp-line">${esc(T('stamp'))}<\/p><p class="help"
 `<fieldset id="pg-preset-group"><legend>${esc(T('setup.preset'))}<\/legend><div id="pg-preset-options"><\/div><\/fieldset>` +
 '<p id="pg-caveat" class="pg-caveat" hidden><\/p><p id="pg-totals" class="help"><\/p><p id="pg-sources" class="help"><\/p><div id="pg-sliders"><\/div>' +
 `<details id="pg-advanced"><summary>${esc(T('setup.advanced'))}<\/summary><div id="pg-sliders-adv"><\/div><\/details>` +
-'<p id="pg-derived" class="help"><\/p><p id="pg-check" class="pg-check" hidden><\/p><div id="pg-orders"><\/div><p id="pg-orders-note" class="help"><\/p>';
+`<p id="pg-derived" class="help"><\/p><p id="pg-cfr" class="help" hidden>${esc(T('setup.cfrNote'))}<\/p><p id="pg-check" class="pg-check" role="alert" hidden><\/p><div id="pg-orders"><\/div><p id="pg-orders-note" class="help"><\/p>`;
 const po = $('pg-preset-options');
 PGE.PRESET_ORDER.forEach((id, k) => {
 const P = PGE.PRESETS[id], lab = hel('label', { class: 'preset' }, null, po);
@@ -16483,14 +16683,25 @@ const days = (x) => `${+x.toFixed(1)} ${+x.toFixed(1) === 1 ? 'day' : 'days'}`;
 if (c.ok) {
 const D = PGE.derive(d);
 setText($('pg-derived'), T('setup.derived', { L: days(D.L), P: days(D.P), theta: pgShare(d.presym), D: days(D.D), hs: pgShare(D.hs), Dh: days(D.Dh), cfr: pgShare(D.cfr), psi: D.psi }));
-}
+setHidden($('pg-cfr'), !(D.cfr > +d.ifr));
+} else setHidden($('pg-cfr'), true);
 setHidden($('pg-derived'), !c.ok);
-setText($('pg-check'), c.ok ? '' : T('check.off', { why: T('check.' + c.code, { label: PGM[c.key] ? pgLabel(PGM[c.key]) : c.key }) }));
-setHidden($('pg-check'), c.ok);
+pgFault(c);
 pgOrdersNote(P);
 const off = setup.mode === 'pathogen' && !c.ok;
 setDisabled($('btn-start'), off);
 if (off) $('btn-start').title = $('pg-check').textContent; else $('btn-start').removeAttribute('title');
+}
+function pgFault(c) {
+const el = $('pg-check'), was = el.hidden, s = !c.ok && $('sp-' + c.key), row = s && s.closest('.slider-row');
+const says = (i, on) => { const v = (i.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && x !== 'pg-check').concat(on ? 'pg-check' : []); if (v.length) setAttr(i, 'aria-describedby', v.join(' ')); else i.removeAttribute('aria-describedby'); };
+DIS_META.forEach((m) => { const i = $('sp-' + m.key); if (i && i !== s) { i.removeAttribute('aria-invalid'); says(i, false); } });
+if (s) { setAttr(s, 'aria-invalid', 'true'); says(s, true); }
+if (row && el.previousElementSibling !== row) row.after(el);
+if (s && $('pg-advanced').contains(s)) $('pg-advanced').open = true;
+setText(el, c.ok ? '' : T('check.off', { why: T('check.' + c.code, { label: PGM[c.key] ? pgLabel(PGM[c.key]) : c.key }) }));
+setHidden(el, c.ok);
+if (was && !c.ok && !$('setup').hidden) requestAnimationFrame(() => requestAnimationFrame(() => { if (!el.hidden && el.getClientRects().length) el.scrollIntoView({ block: 'nearest' }); }));
 }
 function pgTotals(p, note) {
 const P = PGE.PRESETS[PGE.presetOf(p)] || null;
@@ -16933,7 +17144,7 @@ const pa = own && !sim.outcome;
 setHidden($('su-paused'), !pa);
 if (pa) $('setup').setAttribute('aria-describedby', 'su-paused'); else $('setup').removeAttribute('aria-describedby');
 const n0 = own && sim.day === 0 ? orders0Net().length : 0;
-setText($('su-foot'), `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${n0} day-0 order${n0 > 1 ? 's' : ''}).` : `Replaces your run (day ${sim.day}).`}`);
+setText($('su-foot'), P && $('btn-start').disabled ? $('pg-check').textContent : `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${n0} day-0 order${n0 > 1 ? 's' : ''}).` : `Replaces your run (day ${sim.day}).`}`);
 const cus = P ? !PGE.PRESETS[PGE.presetOf(setup.dis)] : !ZSim.PRESETS[ZSim.strainOf(setup.strain)];
 setHidden($('su-custom'), !cus);
 if (cus) setText($('su-back'), `Back to ${(P ? PGE.PRESETS[setup.lastPg] : ZSim.PRESETS[setup.lastStrain]).label}`);
@@ -17407,10 +17618,12 @@ updateTransport();
 kick();
 }
 function pause() {
+const was = playing;
 if (playing) { playing = false; bodyClass('is-playing', false); }
 updateTransport();
 if (sim) { wkTimeline(); if (selIdx >= 0 && !$('country').hidden) wkCountry(selIdx); }
 if (sim && !ex.halted) updateMapAria();
+if (was && sim) boardT(true);
 }
 function togglePlay() { if (ex.lock) { exToggle(); return; } flushSettle(); if (playing) pause(); else play(); }
 function stepOnce() {
@@ -17452,6 +17665,17 @@ setText($('transport-status'), status);
 syncReady();
 if (ex.lock) exTransport();
 }
+function sayDay() { live.dayDue = false; announce($('scrubber').getAttribute('aria-valuetext'), true); }
+function syncDayBtns(a, quiet) {
+const on = scrubbing();
+if (!on && ['btn-day-back', 'btn-day-fwd', 'btn-live'].some((id) => a === $(id))) {
+focusEl($('btn-play'));
+if (!quiet) { live.dayDue = true; queueMicrotask(() => { if (live.dayDue) sayDay(); }); }
+}
+setHidden($('btn-day-back'), !on);
+setHidden($('btn-day-fwd'), !on);
+setAttr($('btn-day-back'), 'aria-disabled', viewDay() <= 0);
+}
 function initTransport() {
 const play_ = $('btn-play'), step = $('btn-step');
 play_.innerHTML = ICON.play;
@@ -17473,7 +17697,13 @@ setSpeed(+radios[j].getAttribute('data-speed'), true);
 focusEl(radios[j]);
 });
 });
-$('btn-live').addEventListener('click', () => { setViewDay(sim ? sim.day : 0); focusEl($('btn-play')); });
+$('btn-live').addEventListener('click', () => { setViewDay(sim ? sim.day : 0); focusEl($('btn-play')); sayDay(); });
+[['btn-day-back', -1], ['btn-day-fwd', 1]].forEach(([id, k]) => $(id).addEventListener('click', () => {
+if ($(id).getAttribute('aria-disabled') === 'true' || !sim) return;
+setViewDay(viewDay() + k);
+if (!scrubbing()) focusEl($('btn-play'));
+sayDay();
+}));
 initTransportDock();
 }
 function initTransportDock() {
@@ -17628,6 +17858,7 @@ const next = d === sim.day ? null : d;
 if (next === scrubDay) return;
 const was = scrubDay != null;
 if (next != null && playing) pause();
+const had = document.activeElement;
 scrubDay = next;
 const now = scrubDay != null;
 if (now !== was) {
@@ -17635,6 +17866,7 @@ bodyClass('is-scrubbing', now);
 setHidden($('btn-live'), !now);
 fxClearMotion();
 }
+syncDayBtns(had);
 rebuildFeed();
 headlineForView();
 renderView();
@@ -17682,6 +17914,7 @@ headline.seen.clear();
 respText = '';
 pf = null;
 fogLostC = null;
+board.sort = null;
 renderRespResult();
 fogModeSync();
 if (pg()) fillLegendStages();
@@ -17692,6 +17925,7 @@ syncRunLabel();
 scrubDay = null;
 bodyClass('is-scrubbing', false);
 setHidden($('btn-live'), true);
+syncDayBtns(document.activeElement, true);
 bodyClass('is-ended', false);
 endShownFor = null;
 closeEndcard(false);
@@ -17806,7 +18040,7 @@ return startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPg
 }
 const SHORTCUTS = [
 [['Space'], 'Play or pause'], [['.'], 'Step one day'], [['←', '→'], 'View day −1 / +1 (Shift: ±10)'],
-[['1', '2', '3'], 'Speed'], [['R'], 'Replay (same seed)'], [['N'], 'New seed'], [['/'], 'Find a country'],
+[['1', '2', '3'], 'Speed: 2, 5 or 15 days a second'], [['R'], 'Replay (same seed)'], [['N'], 'New seed'], [['/'], 'Find a country'],
 [['S'], 'Open setup'], [['T'], 'Cycle theme: system, light, dark'], [['F'], 'Fog of war on or off'], [['G'], 'How it works'], [['Esc'], 'Close sheet, drawer or popover'],
 [['?'], 'Shortcuts and data sources'],
 ];
@@ -17852,11 +18086,28 @@ sw.addEventListener('change', () => { keysOn = sw.checked; store.set('zed.shortc
 syncKeyHints();
 $('help').setAttribute('tabindex', '-1');
 $('btn-help').addEventListener('click', () => toggleHelp());
+$('help').after(hel('div', { id: 'help-cover' }));
+$('help-cover').addEventListener('click', () => closeHelp(true));
+$('help-close').addEventListener('click', () => closeHelp(true));
 document.addEventListener('pointerdown', (e) => {
 if ($('help').hidden) return;
-if (e.target.closest && e.target.closest('#help, #btn-help')) return;
+if (e.target.closest && e.target.closest('#help, #btn-help, #help-cover')) return;
 closeHelp(false);
 });
+const touch = matchMedia('(pointer: coarse)');
+helpTouch(touch.matches);
+touch.addEventListener('change', (e) => helpTouch(e.matches));
+}
+function helpTouch(on) {
+const h = $('help'), keys = [$('help-title'), h.querySelector('.help-switch'), $('help-list'), h.querySelector('.help-note')];
+let f = $('help-keys');
+if (on === !!f) return;
+h.setAttribute('aria-labelledby', on ? 'about-title help-title' : 'help-title about-title');
+if (on) {
+f = hel('details', { id: 'help-keys' }, null, h);
+hel('summary', null, null, f).append(keys[0]);
+f.append(...keys.slice(1));
+} else { $('help-close').after(...keys); f.remove(); }
 }
 function openHelp() {
 const h = $('help');
@@ -17944,14 +18195,20 @@ case '?': toggleHelp(); break;
 default: break;
 }
 }
+function syncMetric() {
+const b = $('btn-metric');
+setText(b, W(metricHumans ? 'map.metric.on' : 'map.metric'));
+b.classList.toggle('on', metricHumans);
+}
 function initMapTools() {
 document.querySelectorAll('#region-chips button').forEach((b) => b.addEventListener('click', () => setRegion(b.dataset.region, true)));
 $('btn-metric').addEventListener('click', () => {
 metricHumans = !metricHumans;
 bodyClass('metric-humans', metricHumans);
-setAttr($('btn-metric'), 'aria-pressed', metricHumans);
+syncMetric();
 fillLegendStages();
 updateMapClasses();
+announce(W(metricHumans ? (fogActive() ? 'map.metric.saidFog' : 'map.metric.said') : 'map.metric.saidOff'), true);
 });
 $('btn-table').addEventListener('click', () => setTable(!tableOn));
 $('btn-theme').addEventListener('click', cycleTheme);
@@ -18063,6 +18320,7 @@ for (const [el, z, key] of modeTexts) {
 const t = on ? T(key, { n: $('standfirst-n').textContent }) : z;
 if (el.textContent !== t) el.textContent = t;
 }
+syncMetric();
 bodyClass('is-pathogen', on);
 oddsPh();
 setHidden(pgStampEl('pg-stamp', $('fog-stamp').parentNode, $('fog-stamp').nextSibling, 'pg-stamp'), !on);
@@ -18099,8 +18357,9 @@ tl.pRec = tl.pHosp = tl.pHospHalo = tl.recLabel = tl.hospLabel = cpc.pRec = null
 tl.pgPaths = tl.pgLabels = null;
 }
 tl.labels.forEach((el, k) => { el.textContent = on ? T('tl.band.' + k) : ['Humans', 'Bitten', 'Zombies', 'Dead'][k]; el._len = 0; });
-tl.logLabels.forEach((el, k) => { el.textContent = on ? T('tl.log.' + k) : ['Zombies (log)', 'Bitten (log)'][k]; el._len = 0; });
+tl.logLabels.forEach((el, k) => { el.textContent = on ? T('tl.log.' + k) : ['Zombies', 'Bitten'][k]; el._len = 0; });
 tl.offLabels[1].textContent = on ? T('tl.off.1') : 'Zombies (reported)';
+tl.offLabels[1]._len = 0;
 tl.axisKey = '';
 }
 let fogShown = false;
@@ -18994,6 +19253,7 @@ get viewDay() { return viewDay(); },
 get world() { return world; },
 get timelineMax() { return tl.xMax; },
 get ghostEnds() { return ghosts.map((g) => g.endDay); },
+get ghostEdge() { return ghosts.map((g) => { const end = Math.min(g.endDay, Math.floor(tl.xMax)), at = (t) => (g.P ? world.W0 - g.humans[t] : g.humans[t]) / world.W0; return { end, last: g.endDay, at: at(end), atLast: at(g.endDay) }; }); },
 get oddsResults() { return oddsRes ? oddsRes.map((r) => (r ? Object.assign({}, r) : null)) : null; },
 get batches() { return window.ZedBatches !== false; },
 set batches(v) { window.ZedBatches = !!v; },
@@ -19066,6 +19326,8 @@ get obs() { return fog.obs; },
 get fog() { return { on: fog.on, active: fogActive(), failed: fog.failed, everOn: fog.everOn, trueMap: fog.trueMap, avail: !!zOfficial() }; },
 lostDay(k) { return fogLost(world.indexOf(k), viewDay()); },
 get lostCache() { return fogLostC ? fogLostC.t : -1; },
+get ordersMarked() { const m = (map.ovSig[4] || '').split(',').filter(Boolean).map((s) => keyOf(+s)); for (const D of map.dots) if (D.gcls && /\bis-orders\b/.test(D.gcls)) m.push(keyOf(D.i)); return m.sort(); },
+get boardSort() { return board.sort ? { day: board.sort.day, keys: board.sort.order.map(keyOf) } : null; },
 setFog(on) { setFog(on); return fogActive(); },
 fogEvents(upto) { const u = upto == null ? viewDay() : upto; return fogActive() ? fogEvents().filter((e) => e.day <= u).map((e) => ({ type: e.type, key: e.key, day: e.day, text: evText(e), region: e.data && e.data.region >= 0 ? +e.data.region : -1, fogDay: e.fogDay == null ? null : e.fogDay })) : null; },
 tokens() { return Object.assign({}, tok); },

@@ -28,6 +28,10 @@ const ZOMBIE_FIXTURE = Object.freeze({
   "tile.third": "Countries fallen",
   "tile.third.fog": "Countries fallen (known)",
   "map.metric": "Show humans left",
+  "map.metric.on": "Show stages",
+  "map.metric.said": "Showing the humans left.",
+  "map.metric.saidOff": "Showing the stages.",
+  "map.metric.saidFog": "Showing the reported humans left.",
   "legend.st4": "Overrun",
   "legend.st1.title": "Under 1 in a million people infected",
   "legend.metric.title": "Share of the starting population still human",
@@ -41,8 +45,9 @@ const ZOMBIE_FIXTURE = Object.freeze({
   "tl.band.1": "Bitten",
   "tl.band.2": "Zombies",
   "tl.band.3": "Dead",
-  "tl.log.0": "Zombies (log)",
-  "tl.log.1": "Bitten (log)",
+  "tl.log.0": "Zombies",
+  "tl.log.1": "Bitten",
+  "tl.axis": "Right scale: people, ×1,000 per step",
   "tl.off.1": "Zombies (reported)",
   "tl.valuetext": "Day {day}: {a} humans, {b} zombies",
   "tl.valuetext.fog": "Day {day}: {a} humans reported, {b} zombies reported",
@@ -295,11 +300,11 @@ test('P11-T (R-T, step 9): the derived line gives the stage before symptoms its 
   const Z = await load(), v = Z.PATHOGEN['setup.derived'];
   assert.doesNotMatch(v, /\binfectious\b/i);
   assert.doesNotMatch(v, /\bsevere\b/i);
-  assert.ok(v.includes('latent {L}, then {P} before symptoms (carrying {theta} of all spread)'), v);
+  assert.ok(v.includes('Infected, can\'t pass it on yet: {L}\nCan pass it on before symptoms: {P} (carrying {theta} of all spread)'), v);
   assert.ok(v.includes('{hs} of those with symptoms are admitted to hospital, and the model keeps every admitted case there for {Dh} on average, survivors too (the time from symptom onset to death, less the days ill in the community)'), v);
   assert.deepEqual([...Z.placeholders(v)].sort(), ['D', 'Dh', 'L', 'P', 'cfr', 'hs', 'psi', 'theta']);
   assert.equal(Z.t('pathogen', 'setup.derived', { L: '2 days', P: '2 days', theta: '10%', D: '5 days', Dh: '8 days', hs: '4%', cfr: '0.5%', psi: 2 }),
-    'Derived: latent 2 days, then 2 days before symptoms (carrying 10% of all spread); ill in the community 5 days; 4% of those with symptoms are admitted to hospital, and the model keeps every admitted case there for 8 days on average, survivors too (the time from symptom onset to death, less the days ill in the community); admitted patients pass nothing on in this model (no spread inside hospitals); case fatality 0.5% (Pandemic Severity Index category 2).');
+    'Derived:\nInfected, can\'t pass it on yet: 2 days\nCan pass it on before symptoms: 2 days (carrying 10% of all spread)\nIll in the community: 5 days\nHospital: 4% of those with symptoms are admitted to hospital, and the model keeps every admitted case there for 8 days on average, survivors too (the time from symptom onset to death, less the days ill in the community); admitted patients pass nothing on in this model (no spread inside hospitals)\nDeaths per person with symptoms (case fatality): 0.5% (Pandemic Severity Index category 2)');
 });
 
 // R-T's second walk-through (MF1), the same words in the guide's "What the model makes of them" table: its rows for hs and
@@ -359,7 +364,7 @@ test('P11-T (R-T step 9, round 3, M3): the hospital labels say "needing hospital
   assert.equal(P['ec.hospital'], 'Peak needing hospital care');
   assert.equal(Z.t('pathogen', 'ec.atDayBeds', { n: '6.98K', day: 120 }), '6.98K on day 120 (no limit on beds)');
   assert.equal(P['cp.hospital'], 'Needing hospital care');
-  assert.equal(P['tl.log.hospital'], 'Needing hospital care (log)');
+  assert.equal(P['tl.log.hospital'], 'Needing hospital care');
   assert.equal(Z.t('pathogen', 'tile.title', { deaths: '12', hit: 3, total: 200, hosp: '40' }),
     '12 deaths so far. 3 of 200 countries reached. 40 people need hospital care (no limit on beds).');
   for (const k of ['ec.hospital', 'cp.hospital', 'tl.log.hospital', 'tile.title']) assert.doesNotMatch(P[k], /\bin hospital\b/i, k);
@@ -631,15 +636,18 @@ test('P11-T (R-T round 2): a reached country with nobody infected on the view da
 // most infected, on the countries and on the region dots, and the legend names it so; zombie mode is unchanged.
 test('P11-T (R-T round 2): the share-ever-infected map\'s strongest shade is the most infected (countries, region dots and legend); zombie mode\'s ramp unchanged', async () => {
   const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
-  const hc = /\n  (function humClass\(i, v\) \{[\s\S]*?\n  \})\n/.exec(app), rows = /\n  const humRows = \(\) => ([^\n]*);\n/.exec(app);
-  assert.ok(hc && rows, 'humClass and humRows');
+  const hc = /\n  (function humClass\(i, v\) \{[\s\S]*?\n  \})\n/.exec(app), rows = /\n  const humRows = \(\) => ([^\n]*);\n/.exec(app), bd = /\n  const pgBand = ([^\n]*);\n/.exec(app);
+  assert.ok(hc && rows && bd, 'humClass, humRows and pgBand');
   let mode = 'pathogen';
   const pg = () => mode === 'pathogen', world = { inhabited: [1, 1, 1, 1, 1] }, pop0 = [1, 1, 1, 1, 1], F = [0.05, 0.3, 0.5, 0.7, 0.95];
-  const leftFrac = (i) => F[i], humClass = eval('(' + hc[1] + ')'), humRows = eval('() => ' + rows[1]);
-  // pathogen mode: leftFrac is the share never infected; 95%, 70%, 50%, 30% and 5% ever infected
-  assert.deepEqual(F.map((f, i) => humClass(i, null)), ['hum-5', 'hum-4', 'hum-3', 'hum-2', 'hum-1']);
+  // (package 14, DM-8: disease mode's bins, plan 2.6.2, and its None class; the share is pgEverShare's, unsnapped)
+  const G = [0.25, 0.2, 0.1, 0.05, 0.02, 0.01, 0.002, 0.001, 0.0002, 3e-8, 0];
+  const leftFrac = (i) => F[i], pgEverShare = (i) => G[i], pgBand = eval(bd[1]), humClass = eval('(' + hc[1] + ')'), humRows = eval('() => ' + rows[1]);
+  // pathogen mode: 25% and 20% ever infected, 10% and 5%, 2% and 1%, 0.2% and 0.1%, 0.02% and a few cases, and nobody
+  world.inhabited = G.map(() => 1); pop0.push(...G.map(() => 1));
+  assert.deepEqual(G.map((g, i) => humClass(i, null)), ['hum-5', 'hum-5', 'hum-4', 'hum-4', 'hum-3', 'hum-3', 'hum-2', 'hum-2', 'hum-1', 'hum-1', 'hum-none']);
   const legend = Object.fromEntries(humRows().map(([c, l]) => [c, l]));
-  assert.deepEqual(F.map((f, i) => legend[humClass(i, null)]), ['80%+', '60–80%', '40–60%', '20–40%', 'Under 20%'], 'the legend names each shade\'s share ever infected');
+  assert.deepEqual(G.map((g, i) => legend[humClass(i, null)]), ['20%+', '20%+', '5–20%', '5–20%', '1–5%', '1–5%', '0.1–1%', '0.1–1%', 'Under 0.1%', 'Under 0.1%', 'None'], 'the legend names each shade\'s share ever infected');
   // zombie mode: the share still human, unchanged
   mode = 'zombie';
   assert.deepEqual(F.map((f, i) => humClass(i, null)), ['hum-1', 'hum-2', 'hum-3', 'hum-4', 'hum-5']);
@@ -647,7 +655,7 @@ test('P11-T (R-T round 2): the share-ever-infected map\'s strongest shade is the
   // region dots: in disease mode by the share ill, recovered or dead (R constant), the strongest the most; zombie mode's
   // open share as before
   assert.ok(app.includes(`      if (metricHumans && rv && pg()) {`) && app.includes(`        const g = rPgFrac(D.r, rv, d);
-        c += ' hum-' + (g >= 0.8 ? 5 : g >= 0.6 ? 4 : g >= 0.4 ? 3 : g >= 0.2 ? 2 : 1);
+        c += ' ' + pgBand(g);
       } else if (metricHumans && rv) {
         const f = rOpenFrac(D.r, rv, d);
         c += ' hum-' + (f >= 0.8 ? 5 : f >= 0.6 ? 4 : f >= 0.4 ? 3 : f >= 0.2 ? 2 : 1);
@@ -810,7 +818,7 @@ test('P11-T (R-T round 3, SHOULDs): nobody is said to declare an outbreak over, 
   for (const [k, v] of [['why.rt.none', P['why.rt.none']], ['why.rt.noneOn', P['why.rt.noneOn']], ['legend.cleared.title', S['legend.cleared.title']]]) assert.doesNotMatch(v, /\bdeclare/i, k);
   assert.equal(S['legend.cleared.title'], 'Outbreak over after it arrived');
   assert.equal(P['legend.metric.head'], 'Share ever infected');
-  assert.equal(Z.t('pathogen', 'legend.metric.atRisk', { pct: '1.3%' }), 'Only 1.3% of people can catch this disease, so every country stays in the palest shade.');
+  assert.equal(Z.t('pathogen', 'legend.metric.atRisk', { pct: '1.3%' }), 'Only 1.3% of people can catch this disease, so no country reaches the strongest shade.');
   const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
   assert.ok(app.includes("      if (pg()) hel('span', { class: 'legend-head' }, T('legend.metric.head'), row);\n      humRows().forEach"), 'the head before the shades, pathogen mode only');
   // (R-T round 4: the line is pgRiskNote's, in the truth view's key and in fog's; P11-T (R-T round 4, SHOULDs) below)
@@ -976,7 +984,7 @@ test('P11-T (R-T round 4, SHOULDs): the at-risk line in fog\'s key too (never un
   const pg = () => mode === 'pathogen', exHideStrain = () => lock, hel = (tag, a, text) => { notes.push(text); };
   const sim = { params: { atRisk: 0.013 }, rFirstDay: [146, 20, -1], rOverDay: [-1, -1, -1], rFallDay: [-1, -1, -1] };
   const pgRiskNote = eval('(' + nr + ')');
-  pgRiskNote({}); assert.deepEqual(notes.splice(0), ['Only 1.3% of people can catch this disease, so every country stays in the palest shade.']);
+  pgRiskNote({}); assert.deepEqual(notes.splice(0), ['Only 1.3% of people can catch this disease, so no country reaches the strongest shade.']);
   lock = true; pgRiskNote({}); assert.deepEqual(notes.splice(0), [], 'under the strain lock');
   lock = false; sim.params.atRisk = 1; pgRiskNote({}); assert.deepEqual(notes.splice(0), [], 'a disease everyone can catch');
   mode = 'zombie'; sim.params.atRisk = 0.013; pgRiskNote({}); assert.deepEqual(notes.splice(0), [], 'zombie mode');
@@ -1269,6 +1277,45 @@ test('Package 14 (stage 3): zombie-mode fog words a return of infection as FW-5 
 // disease values: the run label keeps "illustrative" in both lengths (the stamp alone says "forecast"), the month's hint
 // says diseases have no seasons (DM-10), the guide's line names the five with the four labels in a {list}; zombie mode's
 // masthead line has no count, so the disease line with {n} is in the pathogen-only table and still reads as before.
+// Package 14, stage 4 (plan 2.6.1 to plan 2.6.3, plan 4.2): the new keys in both modes or in disease mode alone, and the board's
+// share per million below 0.1% (DM-12, FW-14), evaluated from the page's source.
+test('Package 14: the timeline\'s one axis note and no "(log)", the metric button\'s second label, the order marks\' key and count, the board\'s per-million share', async () => {
+  const Z = await load(), P = Z.STRINGS.pathogen, N = Z.STRINGS.zombie, app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  for (const k of ['tl.axis', 'map.metric.on', 'map.metric.said', 'map.metric.saidOff', 'map.metric.saidFog']) { assert.equal(typeof N[k], 'string', k); assert.equal(typeof P[k], 'string', k); }
+  assert.equal(N['map.metric.said'], 'Showing the humans left.');
+  assert.equal(P['map.metric.said'], 'Showing the share ever infected.');
+  assert.equal(N['map.metric.saidFog'], 'Showing the reported humans left.');
+  assert.equal(P['map.metric.saidFog'], 'Showing reported cases, as a share of people.');
+  for (const m of [N, P]) assert.equal(m['map.metric.saidOff'], 'Showing the stages.');
+  assert.equal(P['tl.axis'], 'Right scale: people, ×1,000 per step');
+  for (const m of [N, P]) assert.equal(m['map.metric.on'], 'Show stages');
+  for (const k of ['tl.log.0', 'tl.log.1']) for (const m of [N, P]) assert.doesNotMatch(m[k], /\(log\)/, k);
+  assert.doesNotMatch(Z.PATHOGEN['tl.log.hospital'], /\(log\)/);
+  assert.ok(!app.includes('(log)\'') && !/'[^']*\(log\)[^']*'/.test(app.replace(/^\s*\/\/.*$/gm, '')), 'no "(log)" in the page\'s strings');
+  assert.equal(Z.t('pathogen', 'legend.orders'), 'Stay-at-home order in force');
+  assert.equal(Z.t('pathogen', 'tile.orders.other', { n: 40 }), '40 countries under orders');
+  assert.equal(Z.t('pathogen', 'tile.orders.one'), '1 country under orders');
+  assert.equal(Z.t('pathogen', 'board.aria.hitPm', { rank: 2, name: 'A', txt: '12 per million' }), '2. A: 12 per million people infected');
+  const fp = /\n  (function fmtPerM\(f\) \{[\s\S]*?\n  \})\n/.exec(app);
+  assert.ok(fp, 'fmtPerM');
+  const fmtPerM = eval('(' + fp[1] + ')');
+  assert.deepEqual([0, 3e-8, 1e-6, 1.26e-5, 9.991e-4, 0.001, 0.2].map(fmtPerM), ['', '<1 per million', '1 per million', '13 per million', '999 per million', '', '']);
+});
+
+test('Package 14: the Derived line as a list of plain labels, the case-fatality note outside it, the panel\'s tick thresholds and its fold over the four meanings (plan 2.6.5)', async () => {
+  const Z = await load(), P = Z.PATHOGEN, app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  const lines = P['setup.derived'].split('\n');
+  assert.deepEqual(lines.map((l) => l.split(': ')[0]), ['Derived:', 'Infected, can\'t pass it on yet', 'Can pass it on before symptoms', 'Ill in the community', 'Hospital', 'Deaths per person with symptoms (case fatality)']);
+  assert.doesNotMatch(P['setup.derived'], /\blatent\b/i);
+  assert.equal(P['setup.cfrNote'], 'Case fatality is higher than deaths per infection, because that figure also counts people who never show symptoms.');
+  assert.ok(!P['setup.derived'].includes(P['setup.cfrNote']), 'the note is its own key');
+  assert.equal(Z.t('pathogen', 'orders.tick', { inv: '10,000' }), '1 in 10,000');
+  assert.equal(Z.t('pathogen', 'orders.means'), 'What each level means');
+  assert.deepEqual([...Z.placeholders(P['orders.tick'])], ['inv']);
+  for (const k of ['setup.cfrNote', 'orders.tick', 'orders.means']) assert.ok(!(k in Z.STRINGS.zombie), k + ' is pathogen-only');
+  assert.ok(app.includes("hel('summary', null, T('orders.means'), why);"), 'the fold\'s summary');
+});
+
 test('Package 14: the run label, the Ready note, the month hint and the guide line in both modes; the masthead\'s count is pathogen-only', async () => {
   const Z = await load();
   for (const k of ['run.label', 'run.labelShort', 'resp.note0', 'setup.monthHint', 'guide.five']) {

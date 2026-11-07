@@ -18,7 +18,8 @@
      hum-1  < 20%                                              (palest blue)
      hum-0  no data / uninhabited  (hatched, same as .uninhabited)
    In light the strongest blue is the darkest; in dark it is the brightest.
-   Pathogen mode shows the share ever infected in the same shades, the strongest the most (hum-5 = 80%+ infected).
+   Pathogen mode shows the share ever infected in the same shades, the strongest the most, on its own bins (package 14, DM-8:
+   hum-5 = 20%+ infected, 5–20%, 1–5%, 0.1–1%, hum-1 under 0.1%), and hum-none, nobody infected, as the land.
    ================ */
 
 /* ---------- 1. Tokens ---------- */
@@ -36,11 +37,15 @@
   --zombie: #dd4115;
   --removed: #8c8579;
   --cleared: #008064;
-  --st-1: #ff8b6d;
+  --st-1: #ffa98f;
   --st-2: #f35e3a;
   --st-3: #d63907;
   --st-4: #b22800;
   --st-5: #8c1e00;
+  /* (package 14, ZM-6: Collapsed's own fill, a dull rust apart from the ramp under every colour-vision type, ΔE76 ≥ 21 against
+     --st-3 to --st-5 in either theme; hatched as before. --st-1 lightened so Trace and Spreading stand further apart in L*:
+     18 here, 15 in the dark themes) */
+  --st-c: #7f5546;
   --hum-1: #79b0e8;
   --hum-2: #4790d8;
   --hum-3: #0f74c5;
@@ -121,11 +126,12 @@
     --zombie: #ee5d2b;
     --removed: #777165;
     --cleared: #339a83;
-    --st-1: #8e3415;
+    --st-1: #7a2b10;
     --st-2: #bc3e0d;
     --st-3: #e4531f;
     --st-4: #fb784f;
     --st-5: #ffa88b;
+    --st-c: #a87a68;
     --hum-1: #1c5284;
     --hum-2: #286cab;
     --hum-3: #3587d3;
@@ -158,11 +164,12 @@
   --zombie: #ee5d2b;
   --removed: #777165;
   --cleared: #339a83;
-  --st-1: #8e3415;
+  --st-1: #7a2b10;
   --st-2: #bc3e0d;
   --st-3: #e4531f;
   --st-4: #fb784f;
   --st-5: #ffa88b;
+  --st-c: #a87a68;
   --hum-1: #1c5284;
   --hum-2: #286cab;
   --hum-3: #3587d3;
@@ -436,8 +443,6 @@ body.boot-failed #masthead { grid-template-columns: minmax(0, 1fr); grid-templat
 #btn-setup[aria-expanded="true"], #btn-help[aria-expanded="true"], #btn-guide[aria-expanded="true"] {
   background: var(--ink); color: var(--surface); border-color: var(--ink);
 }
-/* "How it works" (realism package 3); under 480 px it reads "Guide" (its accessible name stays "How it works"). */
-#btn-guide .guide-short { display: none; }
 /* Fallback glyph if app.js leaves the theme button empty: a half-disc. */
 #btn-theme:empty::before {
   content: ""; width: 14px; height: 14px; border-radius: 50%;
@@ -602,6 +607,9 @@ path.country {
 .country.st-3, .swatch .st-3 { fill: var(--st-3); }
 .country.st-4, .swatch .st-4 { fill: var(--st-4); }
 .country.st-5, .swatch .st-5 { fill: var(--st-5); }
+.swatch .st-c { fill: var(--st-c); }
+/* (package 14, ZM-6: Collapsed has its own fill in the stage view, under its coarse hatch; fog's No data keeps its own) */
+body:not(.metric-humans) .country.is-collapsed:not(.fog-nodata) { fill: var(--st-c); }
 .country.cleared, .swatch .cleared {
   fill: color-mix(in srgb, var(--cleared) 35%, var(--land));
   stroke: var(--cleared);
@@ -614,6 +622,8 @@ path.country {
 .country.hum-3, .swatch .hum-3 { fill: var(--hum-3); }
 .country.hum-4, .swatch .hum-4 { fill: var(--hum-4); }
 .country.hum-5, .swatch .hum-5 { fill: var(--hum-5); }
+/* (package 14, DM-8: disease mode's None: nobody infected here; hum-0 stays uninhabited) */
+.country.hum-none, .swatch .hum-none { fill: var(--land); }
 
 /* Modifiers (form, not only colour). Order matters: selected wins. */
 .country.is-hidden, .swatch .is-hidden { stroke: var(--ink-2); stroke-dasharray: 1 2; }
@@ -630,12 +640,17 @@ path.country {
 .hl-collapsed { stroke: var(--ink); stroke-opacity: 0.35; }
 .hl-fallen { stroke: var(--surface); stroke-opacity: 0.45; }
 .hl-bitten { stroke: var(--surface); stroke-opacity: 0.7; }
+.hl-orders { stroke: var(--ink); stroke-opacity: 0.6; }
 /* An optional background <rect> inside a pattern: land for uninhabited, clear for overlays. */
 #pat-uninhabited rect { fill: var(--land); stroke: none; }
 #pat-collapsed rect, #pat-fallen rect, #pat-bitten rect { fill: none; stroke: none; }
 
 .overlay-collapsed { fill: url(#pat-collapsed); stroke: none; pointer-events: none; }
 .overlay-fallen { fill: url(#pat-fallen); stroke: none; pointer-events: none; }
+/* (package 14, DM-3: a stay-at-home order in force: a hatched outline; a small country's dot takes a ring) */
+.overlay-orders { fill: url(#pat-orders); stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.swatch .overlay-orders { stroke-width: 0.75; }
+.swatch .sw-orders-ring { fill: none; stroke: var(--ink); stroke-width: 1.25; }
 .overlay-border {
   fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3;
   vector-effect: non-scaling-stroke; pointer-events: none;
@@ -670,6 +685,7 @@ path.country {
 .pt-ring, .pt-seal, .pt-sel, .pt-slash { display: none; fill: none; vector-effect: non-scaling-stroke; }
 .pt.is-hidden .pt-ring { display: inline; stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 1 2; }
 .pt.is-denying .pt-ring { display: inline; stroke: var(--zombie-text); stroke-width: 1; stroke-dasharray: 4 2 1 2; }
+.pt.is-orders .pt-ring { display: inline; stroke: var(--ink); stroke-width: 1.25; }
 .pt.is-sealed .pt-seal { display: inline; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 2; }
 .pt.selected .pt-sel { display: inline; stroke: var(--ink); stroke-width: 2; }
 .pt.is-hover:not(.selected) .pt-sel { display: inline; stroke: var(--ink); stroke-width: 1.25; }
@@ -701,6 +717,7 @@ body.metric-humans #map circle.region.hum-2 { fill: var(--hum-2); }
 body.metric-humans #map circle.region.hum-3 { fill: var(--hum-3); }
 body.metric-humans #map circle.region.hum-4 { fill: var(--hum-4); }
 body.metric-humans #map circle.region.hum-5 { fill: var(--hum-5); }
+body.metric-humans #map circle.region.hum-none { fill: var(--land); stroke: var(--rg-0-edge); stroke-width: 0.75; }
 #map circle.rg-halo.is-sel { filter: drop-shadow(0 0 1px var(--surface)); }
 
 /* Airports: muted dots; grounded = hollow ring + 45° slash. */
@@ -756,7 +773,22 @@ svg.swatch--wide { width: 32px; }
 .swatch .held-x { fill: none; stroke: var(--fx-held); stroke-width: 1.6; stroke-linecap: square; }
 .swatch .arc-sea { fill: none; stroke: var(--fx-sea); stroke-width: 1.3; stroke-dasharray: 2.6 1.8; }
 .swatch .arc-sea-head { fill: none; stroke: var(--fx-sea); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.legend-toggle { display: none; }
+/* (package 14, ZM-6: Key shows at every width: the status ramp stays, and it folds the thresholds and the marks) */
+.legend-toggle {
+  display: inline-flex; align-self: flex-start; align-items: center;
+  min-height: 24px; padding: 0 8px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.legend-toggle::after {
+  content: ""; width: 5px; height: 5px; margin: -3px 0 0 4px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.legend-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); margin-top: 3px; }
+#legend:not(.is-open) :is(#legend-thr, #legend-row-2) { display: none; }
+#legend-thr { width: 0; min-width: 100%; }
+#legend-thr:empty { display: none; }
+#legend-thr p { margin: 0; white-space: normal; }
 /* A narrow map plate (tablet, small desktop) puts the key under the map. */
 @container map (max-width: 819px) {
   #legend {
@@ -961,6 +993,12 @@ body.is-playing #btn-play:empty::before {
 #speed button { min-width: 40px; padding: 0 8px; }
 #speed button + button { margin-left: -1px; }
 #speed button[aria-checked="true"] { position: relative; z-index: 1; }
+/* (package 14, ZM-16: the speeds by pace, the radios naming the figures; RS-8: a day back and on while viewing the past) */
+#speed-unit { flex: none; width: min-content; font-size: 10.5px; line-height: 1.05; color: var(--ink-2); }
+#btn-day-back, #btn-day-fwd { flex: none; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+@media (pointer: coarse) { #btn-day-back, #btn-day-fwd, .legend-toggle { min-width: 44px; min-height: 44px; } }
+/* (package 14, DM-8: the map's metric button, a plain button with two labels; its on state, as a pressed button's) */
+#btn-metric.on, #btn-metric.on:hover:not(:disabled) { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 #btn-live { color: var(--zombie-text); border-color: var(--zombie); }
 #btn-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 #btn-live .live-short { display: none; }
@@ -975,7 +1013,7 @@ body.is-playing #btn-play:empty::before {
 
 /* ---------- 12. Timeline + shared chart marks ---------- */
 #timeline { position: relative; }
-#timeline-svg { display: block; width: 100%; height: 200px; overflow: visible; }
+#timeline-svg { display: block; width: 100%; height: 224px; overflow: visible; }
 /* The scrubber is the slider's hit surface. It leaves the top 22px (story
    markers) uncovered; app.js may set left/width inline to make it a handle. */
 #scrubber {
@@ -1034,7 +1072,9 @@ body.is-playing #btn-play:empty::before {
 /* Log-scale overlay: active zombies (solid) and bitten (dashed) on the right axis. */
 .line-zombies-log, .line-bitten-log, .line-log-halo { fill: none; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
 .line-zombies-log { stroke: var(--zombie); stroke-width: 2; }
-.line-bitten-log { stroke: var(--human); stroke-width: 1.25; stroke-dasharray: 4 2.5; }
+/* (package 14, ZM-5: Bitten, and Incubating in disease mode, in ink: apart from the humans fill and from the zombies line under
+   every colour-vision type, where amber was not) */
+.line-bitten-log { stroke: var(--ink); stroke-width: 1.25; stroke-dasharray: 4 2.5; }
 .line-log-halo { stroke: var(--surface); stroke-width: 4.5; stroke-opacity: 0.9; }
 .line-log-halo--thin { stroke-width: 3.5; stroke-opacity: 0.8; }
 .axis text.log-tick { fill: var(--zombie-text); font-weight: 700; }
@@ -1045,7 +1085,11 @@ body.is-playing #btn-play:empty::before {
   pointer-events: none;
 }
 .log-label--zombies { fill: var(--zombie-text); }
-.log-label--bitten { fill: var(--human-text); }
+.log-label--bitten { fill: var(--ink); }
+/* (package 14, DM-15: the right axis's one note, in the gap between the bands) */
+.axis text.tl-axis-note { font-style: italic; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+/* (package 14, RS-9: on a narrow chart the ghost captions, below it) */
+#tl-ghost-cap { margin: 4px 0 0; font-family: var(--font-news); font-size: 13px; font-style: italic; line-height: 1.25; color: var(--ink-2); white-space: pre-line; }
 .band-label--hidden { fill: var(--human-text); }
 
 /* Story markers: real buttons over the chart's top edge (one tab stop; arrows move). */
@@ -1194,6 +1238,15 @@ p.dispatch-text { margin: 0; }
    WCAG 1.4.10 and 1.4.12: kept whole as one box, which moves to the next line as a unit and wraps inside only when it is
    wider than a line, so a long name never scrolls the feed sideways.) */
 .dispatch-text .nw { display: inline-block; max-inline-size: 100%; white-space: normal; }
+/* (package 14, ZM-14: the box also holds the item's comma or semicolon, with no break between the link and it, on the name's
+   last line. The article stays on the name's first line, the link narrowing beside it only if it must: its limit is the line's
+   width, the paragraph being the container, less 2.6em, which holds "the " under the text-spacing overrides. So only the name's
+   own words may break; the end padding takes the mark beside a full line) */
+.dispatch-text .nw { white-space: nowrap; }
+.dispatch-text .nw > .art { vertical-align: top; }
+.dispatch-text .nw > button.link { white-space: normal; }
+.dispatch-text .nw > .art + button.link { max-inline-size: calc(100cqi - 2.6em); }
+p.dispatch-text { padding-inline-end: 4px; container-type: inline-size; }
 /* Country panel and tooltip: how the first infected flight landed. */
 .zf-note { color: var(--zombie-text); font-weight: 600; white-space: nowrap; }
 
@@ -1226,6 +1279,17 @@ svg.minibar { display: block; width: 56px; height: 8px; }
 .mb-fill { fill: var(--zombie); }
 #board:has(#board-tab-hold[aria-selected="true"]) .mb-fill { fill: var(--human); }
 #board-foot { margin-top: 8px; font-size: 12px; }
+/* (package 14, DM-12 and FW-14: "12 per million reported cases" keeps to one line: a wider figure column, or under 1,360 px,
+   where that column would leave the names too little room, its own line under the name, as pathogen mode's phone rows have
+   it; it still wraps under the text-spacing overrides. A long name wraps at its spaces, clear of the bar) */
+.board-row .name { white-space: normal; }
+#board-list.has-long .board-row { grid-template-columns: 1.6em minmax(0, 1fr) 40px 13.2em; }
+#board-list.has-long svg.minibar { width: 40px; }
+@media (max-width: 1359px) {
+  #board-list.has-long .board-row { grid-template-columns: 1.6em minmax(0, 1fr) 40px; row-gap: 1px; }
+  #board-list.has-long .board-row .rank { grid-row: span 2; }
+  #board-list.has-long .board-row .val { grid-column: 2 / -1; text-align: left; }
+}
 
 /* Odds. The panel is one "stage": what the futures are, the result bar (a dashed placeholder
    until they have run), the result line and the button. Beside the leaderboard the stage fills
@@ -1965,7 +2029,7 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
    in for it on the true map, whose banner sits on the map (FW-9, RS-2); the reveal's summary and toggle open the end card
    (FW-2), the gaps are two columns (DM-14), named countries open their panels (FW-7); a frozen table cell is dimmed and
    marked (FW-1); a phone's end card folds to a strip while the true map shows (RS-2). */
-.fog-stamp { min-height: 0; background: none; }
+.fog-stamp { margin-block: -1px; background: none; }   /* (E23: its 32 px leaves the brand row's height as it was) */
 .true-stamp { --fog-stamp: var(--ink); }
 .true-stamp:not([hidden]) { border-style: solid; }
 @media (max-width: 1251px) { body:not(.is-pathogen) .brand:has(> #true-stamp:not([hidden])) > .standfirst { display: none; } }
@@ -2013,7 +2077,7 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   /* Subtitles wrap rather than hide the daily delta and the peak. */
   .tile-sub { min-height: 2.6em; line-height: 1.3; white-space: normal; }
   #callout { display: none; }
-  #timeline-svg { height: 170px; }
+  #timeline-svg { height: 196px; }
   #ec-stats { max-width: 560px; }
 
   /* The country panel runs two columns when it spans the full width. */
@@ -2085,18 +2149,7 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
     padding: 6px 0 0; gap: 6px;
     background: none; border: 0;
   }
-  .legend-toggle {
-    display: inline-flex; align-self: flex-start;
-    min-height: 44px; padding: 0 12px;
-    font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
-  }
-  .legend-toggle::after {
-    content: ""; width: 6px; height: 6px; margin: -3px 0 0 4px;
-    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
-    transform: rotate(45deg);
-  }
-  .legend-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); margin-top: 3px; }
-  #legend:not(.is-open):not(:has(.legend-toggle[aria-expanded="true"])) .legend-row { display: none; }
+  .legend-toggle { min-height: 44px; padding: 0 12px; font-size: 11px; }
   /* Small plate: thinner border dashes so sealed countries don't turn into ink smudges. */
   .overlay-border { stroke-width: 1; stroke-dasharray: 3 2; }
   .overlay-border-halo { stroke-width: 2.2; stroke-dasharray: 3 2; }
@@ -2149,13 +2202,16 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   #transport-status { font-size: 11.5px; }
   /* While viewing the past, "Live" says it all: the status gives way, the button gets short. */
   body.is-scrubbing #transport-status { display: none; }
+  /* (package 14, RS-8: and the speeds, so the day buttons fit beside Live) */
+  body.is-scrubbing :is(#speed, #speed-unit) { display: none; }
+  #btn-day-back, #btn-day-fwd { padding: 0 6px; }
   /* (package 12, E16: "Live" is the button's own short label, DOM text, no longer CSS-generated) */
   #btn-live { gap: 0; padding: 0 10px; }
   #btn-live::before { margin-right: 6px; }
   #btn-live .live-long { display: none; }
   #btn-live .live-short { display: inline; }
 
-  #timeline-svg { height: 120px; }
+  #timeline-svg { height: 156px; }
   #scrubber { top: 20px; }
   #story-bar { height: 20px; }
   .story-marker { height: 20px; }
@@ -2203,7 +2259,7 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   #cp-start { flex-basis: 100%; margin-left: 0; }
   .cp-lead #cp-start { flex-basis: 100%; }
   #country button.rg-row { min-height: 44px; }
-  .rg-more { display: inline-flex; align-items: center; min-height: 44px; }
+  button.link.rg-more { display: inline-flex; align-items: center; min-height: 44px; }
   .cp-lead #cp-strain { display: inline-flex; align-items: center; min-height: 44px; }
 
   /* Setup: full-screen sheet. */
@@ -2238,17 +2294,15 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   .wordmark { font-size: 18px; letter-spacing: 0.04em; }
   .wordmark::before { width: 15px; height: 15px; }
   .mast-tools { padding-left: 6px; gap: 3px; }
-  #btn-setup { padding: 0 8px; }
+  #btn-setup, #btn-guide { padding: 0 6px; }
   .day-stamp { padding: 3px 6px 2px; letter-spacing: 0.08em; }
 }
-/* Under 480 px the page tools take their own row under the brand (four of them no longer fit beside it), the brand
-   runs on one line, and "How it works" reads "Guide". */
-@media (max-width: 479px) {
+/* Under 490 px the page tools take their own row under the brand (four of them no longer fit beside it, and beside them a
+   stamp would run under the tools: package 14, RS-6), and the brand runs on one line. */
+@media (max-width: 489px) {
   #masthead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "tools" "headline"; }
   .brand { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   .mast-tools { justify-content: flex-start; padding-left: 0; }
-  #btn-guide .guide-long { display: none; }
-  #btn-guide .guide-short { display: inline; }
 }
 /* 340 px and below: the page tools take their own row under the brand, and the transport
    tightens so Play, Step, the speeds and Live still fit side by side. */
@@ -2259,6 +2313,9 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   #btn-play { width: 48px; }
   #speed button { min-width: 40px; padding: 0 4px; }
 }
+/* (package 14, ZM-16, RI-G4R2-2: under 400 px the unit would take the status line's room, and the row would grow. The status line
+   says days/s while playing, and the radios keep their full names) */
+@media (max-width: 399px) { #speed-unit { display: none; } }
 
 /* ---------- 22. Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -2431,7 +2488,7 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
    every focus ring is a Highlight outline, including the two drawn as a box-shadow; the sliders keep a visible track and
    thumb. */
 @media (forced-colors: active) {
-  [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"]), .preset:has(> input:checked), .mode-opt:has(> input:checked) {
+  [aria-pressed="true"], #btn-metric.on, [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"]), .preset:has(> input:checked), .mode-opt:has(> input:checked) {
     outline: 2px solid Highlight; outline-offset: 1px;
   }
   #map, #legend, #timeline-svg, #cp-chart, #fallen-strip, #odds-bar, .bar-track, .bullet-track, svg.minibar, svg.tt-spark { forced-color-adjust: none; }
@@ -2462,7 +2519,7 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 #pg-orders { margin-top: 4px; }
 .su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
 .su-two > .row > select { flex-basis: 0; }
-#su-more, .rl-short, #resp-bar, #cp-pause, #su-cover { display: none; }
+#su-more, .rl-short, #resp-bar, #cp-pause, #su-cover, #help-cover, #help-close { display: none; }
 #su-more::after, #su-dsc::after { content: "▸" / ""; }
 #su-dsc[aria-expanded="true"]::after { content: "▾" / ""; }
 /* (a phone: the checked card's description is a disclosure in the chooser's heading row, its 44 px reaching into the gap above) */
@@ -2540,18 +2597,83 @@ body.is-pathogen #tn-fallen { display: none; }
 #response.is-folded > #resp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; font-size: 13px; font-weight: 600; }
 @media (max-width: 1099px) { #response.is-folded, #response.is-folded ~ #dispatches { grid-column: 1 / -1; } }
 @media (max-width: 699px) { #cp-pause { display: inline-flex; justify-content: center; width: var(--tap); padding: 0; flex: none; } }
-#setup:not([hidden]) + #su-cover { display: block; position: fixed; inset: 0; z-index: 49; }
+#setup:not([hidden]) + #su-cover, #help:not([hidden]) + #help-cover { display: block; position: fixed; inset: 0; }
+#su-cover { z-index: 49; }
+#help-cover { z-index: 59; }
 /* (R-A: on touch, 44 px for the links and buttons stage 1 added (All five's reaching above and below its line), the folds'
    summaries and every slider in the drawer, and Stay-at-home's slider fills its row under its tick labels, which let a tap
    through) */
 @media (pointer: coarse) {
-  #su-ex button, #su-use button, #rc-set, #rc-ex, #rb-adj, #rl-all { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+  #su-ex button, #su-use button, #rc-set, #rc-ex, #rb-adj, #rl-all, #help-guide { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
   #rc-set, #rb-adj, #rl-all { min-width: 44px; }
   #rl-all { margin-block: -13px; }
   #setup input[type="range"] { height: var(--tap); }
   #setup summary { min-height: var(--tap); align-content: center; }
   #pg-orders .slider-row > input[type="range"] { grid-row: 1 / 3; height: var(--tap); }
   .su-ticks { pointer-events: none; }
+}
+/* (plan 5.4: by mouse these links are 24 px, reaching above and below their line, so the line keeps its height) */
+@media not (pointer: coarse) { #demo-choose, #su-ex button, #rc-set, #rc-ex, #rb-adj, #rl-all, #help-guide { display: inline-flex; align-items: center; min-height: 24px; margin-block: -4px; } }
+/* Package 14, plan 2.6.5: the Derived list, one fact to a line in one text (DM-4); on the run's panel, Stay-at-home's four
+   levels with their thresholds, first and last at the slider's ends, and the fold over their meanings (DM-5); an impossible
+   value's message beside its slider, and a disabled Start that nothing shows through (DM-9) */
+#pg-derived { white-space: pre-line; }
+#su-about-body > #pg-cfr { margin-top: 4px; }
+.pg-check:not([hidden]) { margin-block: 4px; }
+#pg-sliders input[aria-invalid="true"], #pg-sliders-adv input[aria-invalid="true"] { outline: 2px dashed var(--warn-text); outline-offset: 1px; }
+#pg-sliders input[aria-invalid="true"]:focus-visible, #pg-sliders-adv input[aria-invalid="true"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#btn-start:disabled { opacity: 1; color: var(--surface); background: color-mix(in srgb, var(--ink) 42%, var(--surface)); border-color: transparent; }
+.resp-ticks { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 4px; font-size: 10.5px; line-height: 1.25; color: var(--ink-2); pointer-events: none; }
+.resp-ticks > span { min-width: 0; text-align: center; }
+.resp-ticks > span:first-child { text-align: start; }
+.resp-ticks > span:last-child { text-align: end; }
+.resp-ticks b { display: block; font-weight: 700; }
+.slider-row > .su-fold { grid-column: 1 / -1; }
+/* (package 14, RI-G4R2-3: the panel's four meanings read as the panel's help does) */
+#resp-means .su-means { font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+/* Package 14, plan 2.6.7. RS-6: the stamps take their own row where the brand's row runs out, so the page tools never cover
+   them (a disease's stamp already did). RS-7: the phone's 44 px under pointer: coarse at every width: the transport, the
+   header buttons, region chips, Fog of war, sliders and close buttons take it from --tap; the words below are text
+   buttons, and a slider's track fills its row. */
+@media (max-width: 999px) { .brand { flex-wrap: wrap; row-gap: 6px; } }
+#fog-note-x { flex: none; }
+#true-off, #fog-note-g, button.rv-c { display: inline-flex; align-items: center; min-height: 24px; }
+@media (pointer: coarse) {
+  :root { --tap: 44px; }
+  #speed button { min-width: 44px; padding: 0 6px; }
+  .slider-row > input[type="range"] { height: 44px; margin: 0; }
+  input[type="range"]::-webkit-slider-thumb { width: 16px; height: 30px; margin-top: -13px; }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 30px; }
+  #fog-note-x { min-width: 44px; }
+  #true-off, #fog-note-g, button.rv-c { min-width: 44px; min-height: 44px; }
+  .resp-btn { min-width: 44px; }
+  /* (and the phone's own 44 px rules, at every width: the rows and links of the board, the dispatches, the panel and the
+     Table's heads) */
+  #demo-choose { display: inline-flex; align-items: center; min-height: 44px; margin-block: -13px; }
+  button.dispatch-text { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; }
+  .board-row { min-height: 44px; }
+  #cp-origin button.link { display: inline-flex; align-items: center; min-height: 44px; }
+  .chain-link { min-height: 44px; }
+  #cp-route > .chain-step[aria-current] { min-height: 46px; }
+  #country button.rg-row { min-height: 44px; }
+  button.link.rg-more { display: inline-flex; align-items: center; min-height: 44px; }
+  .cp-lead #cp-strain { display: inline-flex; align-items: center; min-height: 44px; }
+  #country-table thead th { padding-block: 0; }
+  #country-table thead th button { min-height: 44px; }
+  #country-table td, #country-table tbody th { padding-block: 12px; }
+  #cp-regions-news > summary { line-height: 44px; }
+  #guide-toc button { min-height: 44px; }
+  #final-pill { min-height: 44px; }
+}
+/* Package 14, plan 2.6.8 (RS-11): on touch the help starts with the guide and the data sources, the shortcuts fold last, and a
+   close button stays at the popover's top while it scrolls */
+#help-keys { margin-top: 14px; padding-top: 2px; border-top: 1px solid var(--line-2); }
+#help-keys > summary { display: flex; align-items: center; gap: 6px; min-height: var(--tap); cursor: pointer; }
+#help-keys > summary::before { content: "▸" / ""; }
+#help-keys[open] > summary::before { content: "▾" / ""; }
+#help-keys > summary > h2 { margin: 0; }
+@media (pointer: coarse) {
+  #help-close { display: inline-flex; position: sticky; top: 0; z-index: 1; float: inline-end; width: var(--tap); margin: -8px -12px 0 6px; padding: 0; font-size: 20px; font-weight: 400; line-height: 1; background: var(--surface); border-color: transparent; }
 }
 
 /* ---------- 23. Exercise mode (package 10, SPEC §5.10) ----------
@@ -2739,7 +2861,14 @@ body.ex-sheet-open { overflow: hidden; }
 #ex-pl .ex-chk { display: flex; }
 .ex-chk { padding-inline: 8px; border: 1px solid var(--line-2); border-radius: 6px; accent-color: var(--ink); }
 .ex-how summary { min-block-size: 24px; }
-@media (pointer: coarse) { .ex-chk, .ex-how summary { min-block-size: 44px; } }
+/* Package 14, plan 5.4 (RA-G3R3-3): the phone's 44 px for the exercise's controls, under pointer: coarse at every width, the
+   planner's Change and the file field with them; 24 px by mouse */
+#ex-pl-setup { display: inline-flex; align-items: center; min-block-size: 24px; }
+#ex-file { min-block-size: 24px; }
+@media (pointer: coarse) {
+  .ex-chk, .ex-how summary, #ex-file, :is(#ex-desk, #ex-fac, #ex-sheet) :is(button, select), #ex-resume button { min-block-size: 44px; }
+  #ex-pl-setup { min-inline-size: 44px; }
+}
 #ex-sheet-close.ex-armed { inline-size: auto; font-size: 13px; }
 .ex-done .ex-live { display: none !important; }
 .ex-aar-ctl { padding-block-end: 8px; border-block-end: 1px solid var(--line-2); }

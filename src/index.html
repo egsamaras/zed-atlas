@@ -6,7 +6,7 @@
   <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><button id="fog-stamp" type="button" class="fog-stamp" aria-controls="fog-note" hidden>Official figures</button><span id="true-stamp" class="fog-stamp true-stamp" hidden>True figures</span><span class="standfirst">Five simulations, one of them a fictional zombie virus.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
-    <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)"><span class="guide-long">How it works</span><span class="guide-short">Guide</span></button>
+    <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)">How it works</button>
     <button id="btn-setup" aria-expanded="false" aria-controls="setup">New outbreak</button>
     <button id="btn-theme" aria-label="Colour theme: system"></button>
     <button id="btn-help" aria-expanded="false" aria-controls="help" aria-label="Shortcuts and data sources" title="Shortcuts and data sources (?)">?</button>
@@ -40,15 +40,18 @@
       <label class="search"><span>Find country</span><input id="country-search" list="country-options" autocomplete="off"></label>
       <datalist id="country-options"></datalist>
       <p id="search-status" class="field-status" role="status"></p>
-      <div class="view-tools"><button id="btn-metric" aria-pressed="false">Show humans left</button><button id="btn-fog" type="button" aria-pressed="false" title="Show only official figures (F)" hidden>Fog of war</button><button id="btn-table" aria-pressed="false">Table</button></div>
+      <div class="view-tools"><button id="btn-metric">Show humans left</button><button id="btn-fog" type="button" aria-pressed="false" title="Show only official figures (F)" hidden>Fog of war</button><button id="btn-table" aria-pressed="false">Table</button></div>
     </div>
     <div id="table-wrap" tabindex="0" role="region" aria-labelledby="table-caption" hidden><table id="country-table"><caption id="table-caption" class="sr-only">Countries</caption><thead></thead><tbody></tbody></table></div>
     <div id="transport-slot"><section id="transport" aria-label="Playback">
       <button id="btn-play" aria-label="Play"></button>
       <button id="btn-step" aria-label="Advance one day"></button>
       <div id="speed" role="radiogroup" aria-label="Speed">
-        <button role="radio" data-speed="1" aria-checked="false">1×</button><button role="radio" data-speed="2" aria-checked="true">2×</button><button role="radio" data-speed="3" aria-checked="false">3×</button>
+        <button role="radio" data-speed="1" aria-checked="false" aria-label="2 days a second">2</button><button role="radio" data-speed="2" aria-checked="true" aria-label="5 days a second">5</button><button role="radio" data-speed="3" aria-checked="false" aria-label="15 days a second">15</button>
       </div>
+      <span id="speed-unit" aria-hidden="true">days a second</span>
+      <button id="btn-day-back" type="button" aria-label="−1 day, back" hidden>−1 day</button>
+      <button id="btn-day-fwd" type="button" aria-label="+1 day, forward" hidden>+1 day</button>
       <button id="btn-live" aria-label="Back to live" hidden><span class="live-long">Back to live</span><span class="live-short" aria-hidden="true">Live</span></button>
       <span id="transport-status" class="muted"></span>
     </section></div>
@@ -59,6 +62,7 @@
       <div id="story-tip" aria-hidden="true" hidden></div>
       <div id="scrubber" role="slider" tabindex="0" aria-label="View day" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext=""></div>
     </section>
+    <p id="tl-ghost-cap" aria-hidden="true" hidden></p>
   </section>
   <aside id="rail" aria-label="Details">
     <section id="ex-desk" hidden></section>
@@ -136,11 +140,11 @@
   <div id="setup-ex" hidden></div>
   <div class="drawer-cover" aria-hidden="true"></div>
 </div>
-<div id="help" class="popover" role="dialog" aria-labelledby="help-title about-title" hidden><h2 id="help-title">Shortcuts</h2>
+<div id="help" class="popover" role="dialog" aria-labelledby="help-title about-title" hidden><button id="help-close" type="button" aria-label="Close help">×</button><h2 id="help-title">Shortcuts</h2>
   <label class="help-switch" for="opt-keys"><input type="checkbox" id="opt-keys" role="switch" checked><span>Single-key shortcuts</span></label>
   <dl id="help-list"></dl>
   <p class="help-note">Keys as on a US keyboard layout.</p>
-  <p class="help-guide-row"><button id="help-guide" type="button" class="link" aria-controls="guide">How the simulation works</button></p>
+  <p class="help-guide-row"><button id="help-guide" type="button" class="link" aria-controls="guide">How it works</button></p>
   <section class="help-about" aria-labelledby="about-title">
     <h2 id="about-title">About the data</h2>
     <dl class="about-list">

@@ -616,7 +616,7 @@ async function interactionChecks(page) {
         'U.S. Bureau of Transportation Statistics', 'Border Crossing/Entry Data 2024', 'NOAA ETOPO1', 'Border openness classes',
         // Realism package 3: small countries, sea routes and the held-out references.
         'World Development Indicators', 'Worldwide Governance Indicators', 'CIA World Factbook', 'UNHCR', 'IOM', 'U.S. Coast Guard',
-        'SARS 2003', 'mpox 2022', 'CC BY-NC-SA 3.0 IGO', 'Our World in Data', 'How the simulation works'].filter((w) => !t.includes(w));
+        'SARS 2003', 'mpox 2022', 'CC BY-NC-SA 3.0 IGO', 'Our World in Data', 'How it works'].filter((w) => !t.includes(w));
     });
     await page.keyboard.press('Escape');
     const closed = await page.evaluate(() => document.getElementById('help').hidden);
@@ -1040,7 +1040,7 @@ async function guideChecks(page, label) {
   const fh = await page.evaluate(() => ({ open: window.ZedDebug.guideOpen, help: !document.getElementById('help').hidden }));
   await page.keyboard.press('Escape');
   const fh2 = await page.evaluate(() => ({ open: window.ZedDebug.guideOpen, focus: document.activeElement && document.activeElement.id }));
-  check(`[${label}] U-5: the help's "How the simulation works" opens the guide; Esc returns focus to the help button`,
+  check(`[${label}] U-5: the help's "How it works" opens the guide; Esc returns focus to the help button`,
     fh.open && !fh.help && !fh2.open && fh2.focus === 'btn-help', `${JSON.stringify(fh)} -> ${JSON.stringify(fh2)}`);
   await page.focus('#btn-table');
   await page.keyboard.press('g');
@@ -1059,11 +1059,11 @@ async function guideNarrowChecks(page, label, { stale = false, darkBg = null } =
     const g = document.getElementById('guide');
     return { open: !g.hidden, sw: document.documentElement.scrollWidth, iw: innerWidth, gsw: g.scrollWidth, gcw: g.clientWidth,
       bg: getComputedStyle(g).backgroundColor, stale: !!document.querySelector('#g-real .g-stale'),
-      staleText: (document.querySelector('#g-real .g-stale') || {}).textContent || '', label: document.querySelector('#btn-guide .guide-short').getClientRects().length > 0 };
+      staleText: (document.querySelector('#g-real .g-stale') || {}).textContent || '', label: document.getElementById('btn-guide').textContent };
   });
   check(`[${label}] U-5: the guide opens with no horizontal scroll (tables scroll inside themselves)`, r.open && r.sw <= r.iw && r.gsw <= r.gcw,
     `page ${r.sw}/${r.iw}, sheet ${r.gsw}/${r.gcw}`);
-  if (r.iw < 480) check(`[${label}] the masthead button reads "Guide" under 480 px`, r.label);
+  if (r.iw < 480) check(`[${label}] the masthead button reads "How it works" under 480 px`, r.label === 'How it works', r.label);
   if (darkBg) check(`[${label}] U-5: the guide follows the dark theme`, r.bg === darkBg, r.bg);
   if (stale) check(`[${label}] U-5: with stale scores the guide says so first`, r.stale && r.staleText === 'These scores were measured on an earlier build of the engine or its data.', r.staleText);
   await shot(page, `guide-${label}`);
@@ -6833,17 +6833,18 @@ async function p11RunChecks(ctx) {
     D.view(s.day); await tick();
     D.select('156'); await tick();
     document.getElementById('btn-metric').click(); await tick();
-    const band = (g) => 'hum-' + (g >= 0.8 ? 5 : g >= 0.6 ? 4 : g >= 0.4 ? 3 : g >= 0.2 ? 2 : 1);
+    // (plan 5.4, DM-8's bins and None class)
+    const band = (g) => (g > 0 ? 'hum-' + (g >= 0.2 ? 5 : g >= 0.05 ? 4 : g >= 0.01 ? 3 : g >= 0.001 ? 2 : 1) : 'hum-none');
     for (let i = 0; i < W.countries.length; i++) {
       const el = document.querySelector(`#map path.country[data-key="${W.countries[i].key}"]`);
       if (!W.inhabited[i] || !el) continue;
-      const g = s.state.status[i] === ST.CLEAN ? 0 : (W.pop0[i] - s.state.S[i] - s.state.R[i]) / W.pop0[i], c = (el.getAttribute('class').match(/hum-\d/) || [''])[0];
-      if (c !== band(g < 1e-7 ? 0 : g)) o.cls.push(`${W.countries[i].name} ${c} at ${(100 * g).toFixed(2)}%`);
+      const ev = s.state.status[i] === ST.CLEAN ? 0 : W.pop0[i] - s.state.S[i] - s.state.R[i], c = (el.getAttribute('class').match(/hum-(\d|none)/) || [''])[0];
+      if (c !== band(ev < 0.5 ? 0 : ev / W.pop0[i])) o.cls.push(`${W.countries[i].name} ${c} at ${(100 * ev / W.pop0[i]).toFixed(2)}%`);
     }
     const rv = s.regionView(s.day);
     for (const x of D.regionDots().filter((x) => x.key === '156')) {
       const p = W.rPop0[x.r], fd = s.rFirstDay[x.r], g = fd >= 0 && fd <= s.day ? Math.max(0, 1 - (rv.O[x.r] + s.rstate.R[x.r]) / p) : 0;
-      o.dots.push((x.cls.match(/hum-\d/) || [''])[0] === band(g < 1e-7 ? 0 : g));
+      o.dots.push((x.cls.match(/hum-(\d|none)/) || [''])[0] === band(g < 1e-7 ? 0 : g));
     }
     o.legend = [...document.querySelectorAll('#legend .legend-item')].slice(0, 5).map((e) => (e.querySelector('rect') || { getAttribute: () => '' }).getAttribute('class') + ' ' + e.textContent.trim());
     // (R-T round 3, SHOULD: the share map's key has a head in the truth view, as fog's has; no at-risk line here)
@@ -7013,7 +7014,7 @@ async function p11RunChecks(ctx) {
   // (R-T round 2)
   const chinaOk = [1, 14, 60].every((d) => r2.china[d] && !/^0 · /.test(r2.china[d].panel) && r2.china[d].tile === r2.china[d].liveTile && r2.china[d].tile !== '0');
   const board1Ok = phantom.tile1 !== '0' && phantom.board1.length > 0 && phantom.board1.every((x) => x !== '0% infected');
-  const legendHum = JSON.stringify(r2.legend) === JSON.stringify(['hum-5 80%+', 'hum-4 60–80%', 'hum-3 40–60%', 'hum-2 20–40%', 'hum-1 Under 20%']);
+  const legendHum = JSON.stringify(r2.legend) === JSON.stringify(['hum-5 20%+', 'hum-4 5–20%', 'hum-3 1–5%', 'hum-2 0.1–1%', 'hum-1 Under 0.1%']);
   const r2Ok = r2.mism.length === 0 && r2.zero.length === 0 && chinaOk && board1Ok && r2.why.length > 0 && r2.whyBad.length === 0 && r2.cls.length === 0 && r2.dots.length > 0 && r2.dots.every(Boolean) && legendHum;
   // (R-T round 3)
   const ratesOk = r2.rates.n > 0 && r2.rates.bad.length === 0 && r2.rates.live > 0 && r2.rates.liveBad.length === 0;
@@ -11270,6 +11271,7 @@ const P14_SIZES = [['1440×900', { width: 1440, height: 900, deviceScaleFactor: 
   ['768×1024 touch', { width: 768, height: 1024, deviceScaleFactor: 1, isMobile: true, hasTouch: true }],
   ['375×760 touch', { width: 375, height: 760, deviceScaleFactor: 1, isMobile: true, hasTouch: true }]];
 const P14_SHORT = { width: 375, height: 667, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
+const P14_320 = ['320×568 touch', { width: 320, height: 568, deviceScaleFactor: 1, isMobile: true, hasTouch: true }];
 async function p14Rule12(page) {
   const k = await page.evaluate(() => {
     const P = window.ZSim.PATHOGEN, c = document.querySelector('#pg-preset-options input:checked'), p = window.ZedDebug.sim.params;
@@ -12450,6 +12452,57 @@ async function p14Axe(ctx) {
   check('[p14-axe] plan 4.1: axe 4.13.0 as U12-4 runs it on Ready, the folded bar (from 700 px) or the country sheet (390 px) in your own run, and New outbreak over your paused run after a mid-run change (the run\'s-levels link and the Custom card shown), zombie and disease, light and dark, 1,440, 1,280, 768 (touch) and 390 px: no WCAG or serious best-practice violation',
     c.bad.length === 0 && c.notRun.size === 0 && c.errors.length === 0 && c.states === 48 && errs.length === 0, c.note() + (errs.length ? '; ' + errs.join('; ') : ''));
 }
+// (plan 4.1, G4) axe on stage 4's new states: the help with its fold open (its order and close button on touch), an impossible
+// value in New outbreak (the message beside its slider, Start disabled), and the run's panel with the four meanings open.
+// COVID-19-like only.
+async function p14AxeS4(ctx) {
+  const c = p12Cell('p14'), errs = [];
+  for (const view of [VIEW.desktop, P14_SIZES[2][1], P14_SIZES[3][1]]) {
+    const page = await openPage(ctx, `p14-axe4-${view.width}`, { view });
+    const scan = async (name) => {
+      for (const th of ['light', 'dark']) {
+        const k = `${name} ${th} ${view.width}`;
+        await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: th }]);
+        await sleep(120);
+        await p14Guard(page);
+        try { c.add(k, await p12Axe(page)); } catch (e) { c.fail(k, e); }
+      }
+      await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+    };
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await page.evaluate(() => document.getElementById('btn-help').click());
+      await sleep(300);
+      await page.evaluate(() => { const f = document.getElementById('help-keys'); if (f) f.open = true; });
+      await scan('the help');
+      await page.keyboard.press('Escape');
+      await sleep(150);
+      await p14Open(page);
+      await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+      await p14Pick(page, 0);
+      await p14Rule12(page);
+      await page.evaluate(() => { document.getElementById('su-about').open = true; });
+      await p14Set(page, 'sp-generation', 0);
+      await sleep(150);
+      if (await page.evaluate(() => document.getElementById('pg-check').hidden)) errs.push(`${view.width}: no impossible value`);
+      await scan('an impossible value');
+      await p14Pick(page, 0);
+      await p14Rule12(page);
+      await p14Start(page);
+      await p14Rule12(page);
+      await page.evaluate(() => { document.getElementById('resp-means').open = true; });
+      await sleep(150);
+      await scan('the panel\'s meanings');
+    } catch (e) { c.fail(`${view.width}`, e); if (/rule 12 stop/.test(e.message)) throw e; }
+    finally {
+      const pe = page._log.errors.filter((x) => !P12_NETFAIL.test(x));
+      if (pe.length) errs.push(`${view.width}: ${pe.length} page error(s)`);
+      await page.close();
+    }
+  }
+  check('[p14-axe] plan 4.1: axe 4.13.0 as U12-4 runs it on the open help with its fold open, an impossible value in New outbreak and the run\'s panel with the four meanings open, light and dark, 1,440, 768 (touch) and 375 (touch) px: no WCAG or serious best-practice violation',
+    c.bad.length === 0 && c.notRun.size === 0 && c.errors.length === 0 && c.states === 18 && errs.length === 0, c.note() + (errs.length ? '; ' + errs.join('; ') : ''));
+}
 // (G1-RI-20, RA-G1R1-7) plan 4.1's accessibility runs for stage 1's states. 2.4.11 while tabbing: New outbreak from its first
 // control to Start (zombie and disease at 390 × 844 with touch, zombie at 320 × 256), your own run from Play through the
 // folded World response bar to the country's orders at 1,280 × 720, and the country sheet round to its pause button at
@@ -13127,12 +13180,36 @@ async function p14Fog(ctx) {
       bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page));
   } finally { await page.close(); }
 }
-// U14-12: the reveal, after three fog runs at four sizes.
+// The reveal's caption at the end of a fog run (RS-9, RI-G4R2-1): on a chart of 600 px or more in the chart, inside the plot and clear
+// of every label, tick and the axis note; on a narrower chart out of it, and first below it, inside the page. → what is wrong.
+async function p14CapRead(page, tag) {
+  await p14Guard(page);
+  const x = await page.evaluate(() => {
+    const $ = (id) => document.getElementById(id), svg = $('timeline-svg'), sr = svg.getBoundingClientRect(), R = (e) => e.getBoundingClientRect(), shown = (e) => !e.closest('[hidden]') && e.getClientRects().length > 0;
+    const over = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+    const cap = svg.querySelector('.tl-cap'), low = $('tl-ghost-cap'), cr = R(cap), lr = R(low), want = window.ZTerms.t('zombie', 'tl.trueCap');
+    const near = [...svg.querySelectorAll('.band-label, .log-label, .ghost-label, .log-tick, .tl-axis-note')].filter(shown);
+    return { w: sr.width, inChart: shown(cap), text: cap.textContent === want, hits: shown(cap) ? near.filter((l) => over(cr, R(l))).map((l) => l.textContent) : [], past: shown(cap) && cr.right > R(svg.querySelector('.log-tickmark')).left + 0.5,
+      below: low.hidden ? [] : low.textContent.split('\n'), want, under: lr.top >= sr.bottom - 0.5, inside: lr.right <= document.documentElement.clientWidth };
+  });
+  const out = [];
+  if (x.w >= 600) {
+    if (!x.inChart || !x.text) out.push('not in the chart');
+    if (x.below.includes(x.want)) out.push('below the chart as well');
+    if (x.hits.length) out.push('over ' + x.hits.join(', '));
+    if (x.past) out.push('past the plot');
+  } else {
+    if (x.inChart) out.push('in a narrow chart');
+    if (x.below[0] !== x.want || !x.under || !x.inside) out.push(`not below the chart (${x.below.length} lines, under ${x.under}, inside ${x.inside})`);
+  }
+  return out.map((s) => `${tag}: the caption ${s}`);
+}
+// U14-12: the reveal, after three fog runs at four sizes, and the caption at a fifth.
 async function p14Reveal(ctx) {
   const bad = [];
   let n = 0;
   for (const [run, start] of [['Shambler', (p) => p14Code(p, P14_SHAMBLER)], ['demo', null], ['disease', (p) => p14Disease(p, 3)]]) {
-    for (const [sz, view] of P14_SIZES) {
+    for (const [sz, view] of [...P14_SIZES, P14_320]) {
       const page = await openPage(ctx, `p14-reveal-${run}-${view.width}`, { view, fog: true });
       try {
         await page.evaluate(() => window.ZedDebug.pause());
@@ -13150,16 +13227,25 @@ async function p14Reveal(ctx) {
             pressed: $('ec-reveal-map').getAttribute('aria-pressed'), truth: !$('ec-truth').hidden && $('ec-truth').textContent === 'In truth',
             stamp: $('fog-stamp').hidden ? (!$('true-stamp').hidden ? $('true-stamp').textContent : '') : 'Official figures', banner: !$('true-banner').hidden, strip: $('endcard').classList.contains('is-strip'),
             labs: [...svg.querySelectorAll('text.band-label:not(.band-label--official):not(.band-label--hidden)')].map((x) => x.textContent), t0: t('tl.true0'), t3: t('tl.true3'),
-            cap: !cap.hasAttribute('hidden') && cap.textContent === t('tl.trueCap'), map: (Math.min(m.bottom, innerHeight, phone ? ec.top : Infinity) - Math.max(m.top, 0)) / m.height, phone };
+            cap: (!cap.hasAttribute('hidden') && cap.textContent === t('tl.trueCap')) || (!$('tl-ghost-cap').hidden && $('tl-ghost-cap').textContent.split('\n').includes(t('tl.trueCap'))), map: (Math.min(m.bottom, innerHeight, phone ? ec.top : Infinity) - Math.max(m.top, 0)) / m.height, phone };
         });
         const a = await st(), L = view.width >= 1280 ? await timelineLabels(page) : { bad: [] };
+        bad.push(...await p14CapRead(page, `${run} ${sz}`));
+        // (320 px: the caption's read alone, this check's other reads being for the review's four sizes)
+        if (view.width === 320) {
+          if (!a.cap) bad.push(`${run} ${sz}: no caption`);
+          if (page._log.errors.length) bad.push(`${run} ${sz}: errors` + errNote(page));
+          n++;
+          continue;
+        }
         await page.evaluate(() => document.getElementById('ec-reveal-map').click());
         await p14Settle(page);
         const b = await st();
         await page.evaluate((x) => document.getElementById(x).click(), view.width < 1280 ? 'true-off' : 'ec-reveal-map');
         await sleep(300);
         const c = await st();
-        // (the end labels apart: no overlap that involves a true series' label or the caption)
+        bad.push(...await p14CapRead(page, `${run} ${sz}, back`));
+        // (the end labels apart: no overlap that involves a true series' label; p14CapRead reads the caption against every label)
         const touch = view.width < 1280, mine = L.bad.filter((x) => x.includes('(true)'));
         const want = { summary: a.line && a.sum && a.btn, label: a.label === 'Show the true map' && a.pressed === null, truth: a.truth, stamp: a.stamp === 'Official figures' && !a.banner,
           series: a.labs.includes(a.t0) && a.labs.includes(a.t3) && a.cap && mine.length === 0, pressed: b.label === 'Back to official figures' && b.pressed === null, trueStamp: b.stamp === 'True figures' && b.banner,
@@ -13171,8 +13257,8 @@ async function p14Reveal(ctx) {
       } catch (e) { bad.push(`${run} ${sz}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
     }
   }
-  check('[p14-reveal] U14-12: after a fog run (the Shambler to day 730, the demo, a COVID-19-like run) at 1440×900, 1280×720, 768×1024 and 375×760 with touch: the reveal\'s summary and "Show the true map" in the first view, "In truth" over the card\'s totals; the toggle (a plain button, no aria-pressed) reads "Back to official figures" with the masthead\'s "True figures" and the map\'s banner, the map comes into view on phone and tablet (a phone\'s card a strip), and the banner or the toggle turns the official figures back; the true series and the caption in each mode\'s words, the end labels apart',
-    bad.length === 0 && n === 12, bad.slice(0, 2).join('; ') || `${n} runs`);
+  check('[p14-reveal] U14-12: after a fog run (the Shambler to day 730, the demo, a COVID-19-like run) at 1440×900, 1280×720, 768×1024 and 375×760 with touch: the reveal\'s summary and "Show the true map" in the first view, "In truth" over the card\'s totals; the toggle (a plain button, no aria-pressed) reads "Back to official figures" with the masthead\'s "True figures" and the map\'s banner, the map comes into view on phone and tablet (a phone\'s card a strip), and the banner or the toggle turns the official figures back; the true series and the caption in each mode\'s words, the end labels apart; the caption clear of every label in a chart of 600 px or more, and below a narrower one, also at 320 × 568 with touch',
+    bad.length === 0 && n === 15, bad.slice(0, 2).join('; ') || `${n} runs`);
 }
 // U14-24: the gap list.
 async function p14Gaps(ctx) {
@@ -14337,6 +14423,1229 @@ async function p14ExWalk(ctx) {
   check('[p14-exwalk] plan 4.1: 2.4.11 while tabbing, every focus stop at least partly visible: the desk to Commit, the turn bar to Play once committed, and after the reveal the facilitator panel\'s debrief bar to Leave, at 1,280 × 720, 1,280 × 500, 1,280 × 560 with the projector on, and 390 × 844 with touch, the desk keeping 200 px above the turn bar',
     bad.length === 0, bad.slice(0, 4).join('; '));
 }
+// ---------------------------------------------------------------- package 14, stage 4: U14-21 to U14-23, U14-4's stage 4
+// Package 14 (plan 2.6.1 to plan 2.6.3, plan 4.1): the timeline (U14-21: its two bands, labels that never overlap, one axis
+// note, the ghost's figure at the visible edge and its caption below a narrow chart, a day back and on by touch, the speeds by
+// pace, Bitten and Incubating in a colour apart), the map (U14-22: the stage colours and the colour-vision check, the
+// fold, the thresholds, the stay-at-home marks with their leak scans, the disease bins) and the board and dispatches (U14-23).
+// Every code is decoded by the page first (p14Code); every layout, computed-style or colour read follows p14Guard.
+const P14_TRAIN1 = 'P1-CHN-TRAIN1-B7962755A451012';
+// The colour-vision check (the method styles.css states at --nodata and --fx-sea): ΔE76 in CIELAB, on the colours as they are and
+// under the protanopia, deuteranopia and tritanopia of Machado, Oliveira and Fernandes (2009), severity 1.
+const P14_CVD = { normal: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], prot: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+  deut: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]], trit: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]] };
+// (anything but six-digit hex or rgb() is refused: a colour read as NaN would pass every comparison)
+const p14Rgb = (c) => {
+  const s = c.trim(), m = /^#([0-9a-f]{6})$/i.exec(s), r = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(s);
+  if (m) return [0, 2, 4].map((k) => parseInt(m[1].slice(k, k + 2), 16));
+  if (r) return r.slice(1, 4).map(Number);
+  throw new Error(`a colour that is not six-digit hex or rgb(): "${s}"`);
+};
+const p14Lin = (c) => p14Rgb(c).map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+function p14Lab(c, t) {
+  const l = p14Lin(c), [r, g, b] = P14_CVD[t].map((q) => Math.max(0, Math.min(1, q[0] * l[0] + q[1] * l[1] + q[2] * l[2])));
+  const f = (x) => (x > 216 / 24389 ? Math.cbrt(x) : (24389 / 27 * x + 16) / 116);
+  const fx = f((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047), fy = f(0.2126729 * r + 0.7151522 * g + 0.072175 * b), fz = f((0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883);
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+const p14DE = (a, b, t) => { const A = p14Lab(a, t), B = p14Lab(b, t); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+const p14Least = (a, b) => Math.min(...Object.keys(P14_CVD).map((t) => p14DE(a, b, t)));
+const p14Ratio = (a, b) => { const y = (c) => { const l = p14Lin(c); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; }, x = y(a), z = y(b); return (Math.max(x, z) + 0.05) / (Math.min(x, z) + 0.05); };
+// fn(theme index) in the three theme blocks: light, the dark block of the system preference, the dark block of data-theme.
+async function p14Themes(page, fn) {
+  for (const [k, dark, attr] of [[0, false, false], [1, true, false], [2, false, true]]) {
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }]);
+    await page.evaluate((a) => { if (a) document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme'); }, attr);
+    await sleep(600);   // (the map's fills ease over 0.3 s)
+    await p14Guard(page);
+    await fn(k);
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+}
+const p14Token = (page, names) => page.evaluate((n) => { const s = getComputedStyle(document.documentElement); return Object.fromEntries(n.map((k) => [k, s.getPropertyValue('--' + k).trim()])); }, names);
+// What must hold of the timeline at any moment: timelineLabels' own rules, and the two bands, every label inside the plot and clear
+// of the axis note, each log label in the log band, no "(log)". → a list of what is wrong.
+async function p14TlRead(page, tag) {
+  await p14Guard(page);
+  const L = await timelineLabels(page);
+  const x = await page.evaluate(() => {
+    const svg = document.getElementById('timeline-svg'), R = (e) => e.getBoundingClientRect(), shown = (e) => !e.closest('[hidden]') && e.getClientRects().length > 0;
+    const over = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+    const labs = [...svg.querySelectorAll('.band-label, .log-label, .ghost-label')].filter(shown), note = svg.querySelector('.tl-axis-note'), nr = R(note);
+    const marks = [...svg.querySelectorAll('.log-tickmark')], axis = R(marks[0]).left, foot = Math.max(...marks.map((m) => R(m).top));
+    const tops = [...svg.querySelectorAll('.area-humans, .area-bitten, .area-zombies, .area-dead, .area-recovered, .line-off-humans')].filter((e) => e.getAttribute('d')).map((e) => e.getBBox().y);
+    const ends = [...svg.querySelectorAll('.line-zombies-log, .line-bitten-log, .line-hosp-log, .line-off-zombies, .line-off-cases')].filter((e) => e.getAttribute('d')).map((e) => { const b = e.getBBox(); return b.y + b.height; });
+    return { past: labs.filter((l) => R(l).right > axis + 0.5).map((l) => l.textContent), low: labs.filter((l) => l.classList.contains('log-label') && (R(l).top + R(l).bottom) / 2 > foot + 1).map((l) => l.textContent),
+      onNote: labs.filter((l) => over(R(l), nr)).map((l) => l.textContent), note: note.textContent, log: [...svg.querySelectorAll('text')].filter((t) => /\(log\)/.test(t.textContent)).map((t) => t.textContent),
+      bands: !ends.length || !tops.length || Math.max(...ends) <= Math.min(...tops), lines: ends.length, want: window.ZTerms.t('zombie', 'tl.axis') };
+  });
+  const out = [...L.bad];
+  if (!L.n) out.push('no labels');
+  if (x.past.length) out.push('past the plot: ' + x.past.join(', '));
+  if (x.low.length) out.push('under the log band: ' + x.low.join(', '));
+  if (x.onNote.length) out.push('on the axis note: ' + x.onNote.join(', '));
+  if (x.note !== x.want || x.log.length) out.push(`the note "${x.note}", (log) on ${x.log.join(', ')}`);
+  if (!x.bands) out.push('a log line drawn into the stack band');
+  return out.map((s) => `${tag}: ${s}`);
+}
+const p14Pct = (f) => { const p = f * 100; return p <= 0 ? '0%' : p >= 100 ? '100%' : (p > 99 ? '>99' : p < 1 ? '<1' : String(Math.round(p))) + '%'; };
+async function p14Timeline(ctx) {
+  const bad = [], seen = [];
+  // disease mode at day 730 (preset 0, seed 1 reaches it), at three sizes, with its three log lines and five bands
+  for (const [tag, view] of [P14_SIZES[0], P14_SIZES[2], P14_SIZES[3]]) {
+    const page = await openPage(ctx, 'p14-tl-' + tag, { view });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, await p11Code(page, 'covid', '156', 1));
+      const day = await page.evaluate(() => { const D = window.ZedDebug; D.runTo(730); return D.sim.day; });
+      await settledTimeline(page);
+      if (day !== 730) bad.push(`${tag}: the run stopped on day ${day}`);
+      bad.push(...await p14TlRead(page, tag + ' day 730'));
+      const hosp = await page.evaluate(() => { const e = document.querySelector('#timeline-svg text.log-label--hosp'); return !!e && !e.hasAttribute('hidden'); });
+      seen.push(`${tag}: hospital label ${hosp ? 'shown' : 'dropped'}`);
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  // the ghost: its figure at the visible edge, beside its line, and below the chart on a phone (the review's Shambler, ZM-5)
+  for (const [tag, view] of [P14_SIZES[0], P14_SIZES[3]]) {
+    const page = await openPage(ctx, 'p14-gh-' + tag, { view });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, P14_SHAMBLER);
+      await page.evaluate(() => window.ZedDebug.runTo(60));
+      await p14Lever(page, 'military', 2);
+      if (!await waitFor(page, () => document.querySelectorAll('#timeline-svg .ghost-line').length >= 1, null, 15000)) bad.push(`${tag}: no ghost`);
+      await page.evaluate(() => window.ZedDebug.runTo(100));
+      await settledTimeline(page);
+      await sleep(300);
+      bad.push(...await p14TlRead(page, tag + ' ghost'));
+      const g = await page.evaluate(() => {
+        const D = window.ZedDebug, l = document.querySelector('#timeline-svg .ghost-label'), c = document.getElementById('tl-ghost-cap'), svg = document.getElementById('timeline-svg').getBoundingClientRect();
+        return { edge: D.ghostEdge[0], text: l.textContent, inSvg: !l.closest('[hidden]') && !l.hasAttribute('hidden'), cap: c.hidden ? '' : c.textContent, capTop: c.getBoundingClientRect().top, svgBottom: svg.bottom };
+      });
+      const m = /: ([<>]?\d+%) left/.exec(g.text);
+      if (!(g.edge.end < g.edge.last) || !m || m[1] !== p14Pct(g.edge.at) || m[1] === p14Pct(g.edge.atLast)) bad.push(`${tag}: the ghost's figure ${JSON.stringify(g)}`);
+      if (view.width < 600 ? g.inSvg || g.cap !== g.text || g.capTop < g.svgBottom - 0.5 : !g.inSvg || g.cap) bad.push(`${tag}: the ghost's caption ${JSON.stringify(g)}`);
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  // fog of war: the official lines in the same two bands
+  const fg = await openPage(ctx, 'p14-tl-fog', { view: P14_SIZES[1][1], fog: true });
+  try {
+    await fg.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(70); });
+    await sleep(300);
+    bad.push(...await p14TlRead(fg, 'fog'));
+  } finally { await fg.close(); }
+  // a paused run: real Step presses across a label's first day on a phone, with fog off and on, and fog switched on at 768 px, each
+  // read at once, so no later draw has put a label right (a hidden label used to be placed by its estimate; and with fog on, the
+  // disease's labels come after the demo's, so a label measured then must not keep the zombie text's length)
+  for (const fog of [false, true]) {
+    const walk = await openPage(ctx, 'p14-tl-step', { view: P14_SIZES[3][1], fog });
+    try {
+      await walk.evaluate(() => window.ZedDebug.pause());
+      await p14Code(walk, await p11Code(walk, 'covid', '156', 1));
+      for (const from of [108, 708]) {
+        await walk.evaluate((d) => window.ZedDebug.runTo(d), from);
+        await settledTimeline(walk);
+        await p14Guard(walk);
+        for (let k = 0; k < 12; k++) {
+          await walk.tap('#btn-step');
+          const day = await walk.evaluate(() => window.ZedDebug.sim.day);
+          bad.push(...await p14TlRead(walk, `375 touch${fog ? ', fog' : ''}, Step to day ${day}`));
+        }
+      }
+      if (!noErrors(walk)) bad.push('Step: errors' + errNote(walk));
+    } finally { await walk.close(); }
+  }
+  const fon = await openPage(ctx, 'p14-tl-fogon', { view: P14_SIZES[2][1], fog: false });
+  try {
+    await fon.evaluate(() => window.ZedDebug.pause());
+    await p14Code(fon, await p11Code(fon, 'covid', '156', 1));
+    await fon.evaluate(() => window.ZedDebug.runTo(300));
+    await settledTimeline(fon);
+    await p14Guard(fon);
+    await fon.tap('#btn-fog');
+    bad.push(...await p14TlRead(fon, '768 touch, fog on while paused'));
+    if (!noErrors(fon)) bad.push('fog on: errors' + errNote(fon));
+  } finally { await fon.close(); }
+  // the end of a fog run in both modes, either side of a 600 px chart: the labels, and the reveal's caption among them (RI-G4R2-1)
+  for (const width of [640, 600, 480, 375, 320]) {
+    for (const mode of ['demo', 'disease']) {
+      const page = await openPage(ctx, `p14-cap-${mode}-${width}`, { view: { width, height: width < 360 ? 568 : 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, fog: true });
+      try {
+        await page.evaluate(() => window.ZedDebug.pause());
+        if (mode === 'disease') await p14Code(page, await p11Code(page, 'covid', '156', 1));
+        await page.evaluate(() => window.ZedDebug.runToEnd());
+        if (!await waitFor(page, () => !document.getElementById('endcard').hidden && !document.getElementById('ec-rv-sum').hidden, null, 20000)) throw new Error('no reveal');
+        await settledTimeline(page);
+        await sleep(300);
+        bad.push(...await p14CapRead(page, `${mode} ${width} px`), ...await p14TlRead(page, `${mode} ${width} px, the reveal`));
+        if (!noErrors(page)) bad.push(`${mode} ${width} px: errors` + errNote(page));
+      } catch (e) { bad.push(`${mode} ${width} px: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+    }
+  }
+  // (a ghost that outlasts the run leaves the data's end under the caption, where the official label must give way; below a chart of
+  // 600 px both captions go under it, the reveal's first)
+  for (const width of [640, 768, 480]) {
+    const page = await openPage(ctx, `p14-cap-gh-${width}`, { view: { width, height: 900, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, fog: true });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, P14_SHAMBLER);
+      await page.evaluate(() => window.ZedDebug.runTo(60));
+      await p14Lever(page, 'military', 2);
+      await sleep(1500);
+      await page.evaluate(() => window.ZedDebug.runToEnd());
+      if (!await waitFor(page, () => !document.getElementById('endcard').hidden && !document.getElementById('ec-rv-sum').hidden && document.querySelectorAll('#timeline-svg .ghost-line').length >= 1, null, 20000)) throw new Error('no reveal with a ghost');
+      await settledTimeline(page);
+      await sleep(300);
+      bad.push(...await p14CapRead(page, `a ghost, ${width} px`), ...await p14TlRead(page, `a ghost, ${width} px, the reveal`));
+      if (!noErrors(page)) bad.push(`a ghost, ${width} px: errors` + errNote(page));
+    } catch (e) { bad.push(`a ghost, ${width} px: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+  }
+  // every day by touch: into the past with a tap on the scrubber, down to day 0 with −1 day, up to the live day with +1 day
+  for (const [tag, view] of [P14_SIZES[3], P14_320]) {
+    const page = await openPage(ctx, 'p14-days-' + tag, { view });
+    try {
+      await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(35); });
+      await sleep(300);
+      await p14Guard(page);
+      const st = () => page.evaluate(() => {
+        const $ = (id) => document.getElementById(id), v = (id) => !$(id).hidden && $(id).getClientRects().length > 0, ids = ['btn-play', 'btn-step', 'btn-day-back', 'btn-day-fwd', 'btn-live'];
+        return { day: window.ZedDebug.viewDay, live: window.ZedDebug.sim.day, back: v('btn-day-back'), fwd: v('btn-day-fwd'), dis: $('btn-day-back').getAttribute('aria-disabled'), lv: v('btn-live'), focus: document.activeElement && document.activeElement.id,
+          names: [$('btn-day-back'), $('btn-day-fwd')].every((b) => b.getAttribute('aria-label').startsWith(b.textContent + ', ')), right: Math.max(...ids.filter(v).map((id) => $(id).getBoundingClientRect().right)), rows: new Set(ids.filter(v).map((id) => Math.round($(id).getBoundingClientRect().top))).size, vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth,
+          h: Math.min(...['btn-day-back', 'btn-day-fwd'].filter(v).map((id) => Math.round($(id).getBoundingClientRect().height))) };
+      });
+      const a = await st();
+      await page.evaluate(() => document.getElementById('scrubber').scrollIntoView({ block: 'center' }));
+      await sleep(250);
+      await p14Guard(page);
+      const box = await page.evaluate(() => { const r = document.getElementById('scrubber').getBoundingClientRect(), s = document.getElementById('timeline-svg').getBoundingClientRect(); return { x: s.left + 36 + (s.width - 36 - (s.width < 480 ? 62 : 70)) * 10 / window.ZedDebug.timelineMax, y: r.top + r.height / 2 }; });
+      await page.touchscreen.tap(box.x, box.y);
+      await sleep(250);
+      const b = await st();
+      if (a.back || a.fwd || !b.back || !b.fwd || !b.lv || !b.names || !(b.day > 0 && b.day < b.live)) bad.push(`${tag}: the buttons ${JSON.stringify([a, b])}`);
+      if (b.right > b.vw || b.rows !== 1 || b.sw > b.vw || b.h < 44) bad.push(`${tag}: the transport while viewing the past ${JSON.stringify(b)}`);
+      const days = [b.day], unsaid = [];
+      await p14Guard(page);
+      // (each press changes the day and says it, in the slider's words, the press that reaches the live day too: RA-G4R0-3, RA-G4R1-1)
+      const press = async (sel) => { await page.tap(sel); const [d, live, said, want] = await page.evaluate(() => [window.ZedDebug.viewDay, window.ZedDebug.sim.day, document.getElementById('live').textContent, document.getElementById('scrubber').getAttribute('aria-valuetext')]); if (d > live || said !== want || !said.startsWith(`Day ${d}:`)) unsaid.push(d); return d; };
+      for (let k = 0; k < 40 && days[days.length - 1] > 0; k++) days.push(await press('#btn-day-back'));
+      const z = await st();
+      await page.tap('#btn-day-back');
+      const z2 = await st();
+      const up = [z2.day];
+      for (let k = 0; k < 40 && up[up.length - 1] < b.live && await page.evaluate(() => !document.getElementById('btn-day-fwd').hidden); k++) up.push(await press('#btn-day-fwd'));
+      const e = await st();
+      const walk = (x, step) => x.every((d, k) => !k || d === x[k - 1] + step);
+      if (!walk(days, -1) || z.day !== 0 || z.dis !== 'true' || z2.day !== 0 || !walk(up, 1) || up.length !== b.live + 1) bad.push(`${tag}: the walk ${days.join(',')} then ${up.join(',')}`);
+      if (e.back || e.fwd || e.lv || e.day !== e.live || e.focus !== 'btn-play') bad.push(`${tag}: at the live day ${JSON.stringify(e)}`);
+      if (unsaid.length) bad.push(`${tag}: days not said: ${unsaid.join(',')}`);
+      // (Live, from the past: focus on Play and the live day said, again by a real tap)
+      await page.evaluate(() => { const D = window.ZedDebug; D.view(D.sim.day - 3); });
+      await sleep(150);
+      await p14Guard(page);
+      await page.tap('#btn-day-back');   // (so that #live holds another day's words before the tap)
+      await page.tap('#btn-live');
+      const li = await st(), liSaid = await page.evaluate(() => [document.getElementById('live').textContent, document.getElementById('scrubber').getAttribute('aria-valuetext')]);
+      if (li.day !== li.live || li.focus !== 'btn-play' || li.lv || liSaid[0] !== liSaid[1] || !liSaid[0].startsWith(`Day ${li.live}:`)) bad.push(`${tag}: Live ${JSON.stringify([li.day, li.live, li.focus, li.lv, liSaid[0] === liSaid[1]])}`);
+      await p14Guard(page);
+      // (what #live says from here on, every mutation of it, so that the same words said again and a day said twice both show)
+      const listen = () => page.evaluate(() => { const l = document.getElementById('live'); if (window.__saidObs) window.__saidObs.disconnect(); window.__said = []; window.__saidObs = new MutationObserver(() => window.__said.push(l.textContent)); window.__saidObs.observe(l, { childList: true, characterData: true, subtree: true }); });
+      // (a key that leaves the past with focus on a day button or Live, the arrow or Step: focus on Play, the live day said once: RI-G4R2-4, RA-G4R2-1, RA-G4R2-2)
+      for (const [id, key] of [['btn-day-fwd', 'ArrowRight'], ['btn-day-back', 'ArrowRight'], ['btn-live', 'ArrowRight'], ['btn-live', '.'], ['btn-day-fwd', '.']]) {
+        await page.evaluate((i) => { const D = window.ZedDebug; D.view(D.sim.day - 1); document.getElementById(i).focus(); }, id);
+        await sleep(80);
+        await listen();
+        await page.keyboard.press(key);
+        await sleep(150);
+        const k = await page.evaluate(() => { const D = window.ZedDebug, $ = (x) => document.getElementById(x); return { day: D.viewDay, live: D.sim.day, focus: document.activeElement.id, said: window.__said.filter(Boolean), want: $('scrubber').getAttribute('aria-valuetext'), gone: $('btn-live').hidden && $('btn-day-fwd').hidden && $('btn-day-back').hidden }; });
+        if (k.day !== k.live || k.focus !== 'btn-play' || !k.gone || k.said.length !== 1 || k.said[0] !== k.want || !k.want.startsWith(`Day ${k.live}:`)) bad.push(`${tag}: ${key} from ${id} ${JSON.stringify([k.day, k.live, k.focus, k.gone, k.said.length, k.said[0] === k.want])}`);
+      }
+      // (Live pressed again with no day press between: the same words, said again: RA-G4R2-1)
+      for (let k = 0; k < 2; k++) {
+        await page.evaluate(() => { const D = window.ZedDebug; D.view(D.sim.day - 3); });
+        await sleep(120);
+        await listen();
+        await page.tap('#btn-live');
+        await sleep(200);
+        const [m, now, want] = await page.evaluate(() => [window.__said.filter(Boolean), document.getElementById('live').textContent, document.getElementById('scrubber').getAttribute('aria-valuetext')]);
+        if (m.length !== 1 || m[0] !== want || now !== want) bad.push(`${tag}: Live, press ${k + 1}: said ${m.length} times`);
+      }
+      await page.evaluate(() => window.__saidObs.disconnect());
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  // the status line from 341 px, in a real Ready, paused and playing: at most two lines, in a row of 61 px (RI-G4R2-2)
+  for (const width of [341, 360, 375, 399, 400, 414]) {
+    const page = await openPage(ctx, `p14-status-${width}`, { view: { width, height: 760, deviceScaleFactor: 1, isMobile: true, hasTouch: true } });
+    try {
+      const rd = async (word) => {
+        await p14Guard(page);
+        const s = await page.evaluate(() => { const e = document.getElementById('transport-status'); return { t: e.textContent.split(' ')[0], lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), row: Math.round(document.getElementById('transport').getBoundingClientRect().height), sw: document.documentElement.scrollWidth <= innerWidth }; });
+        if (s.t !== word || s.lines > 2 || s.row !== 61 || !s.sw) bad.push(`${width} px, ${word}: the status line ${JSON.stringify(s)}`);
+      };
+      await page.evaluate(() => window.ZedDebug.pause());
+      await rd('Paused');
+      await page.evaluate(() => document.getElementById('btn-play').click());
+      await sleep(150);
+      await rd('Playing');
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Start(page);
+      await sleep(250);
+      await rd('Ready');
+      if (!noErrors(page)) bad.push(`${width} px: errors` + errNote(page));
+    } catch (e) { bad.push(`${width} px: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+  }
+  // the speeds by pace: the labels, the keys, the status line's measured rate; Bitten and Incubating apart from the humans fill
+  const page = await openPage(ctx, 'p14-speed', { view: P14_SIZES[0][1] });
+  try {
+    await page.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(40); });
+    const lab = await page.evaluate(() => [...document.querySelectorAll('#speed [role="radio"]')].map((b) => [b.textContent, b.getAttribute('aria-label')].join('|')).concat(document.getElementById('speed').getAttribute('role'), document.getElementById('speed-unit').textContent));
+    if (lab.join() !== '2|2 days a second,5|5 days a second,15|15 days a second,radiogroup,days a second') bad.push('the speed labels ' + lab.join());
+    await page.evaluate(() => document.getElementById('btn-play').click());
+    for (const [key, n] of [['1', 2], ['2', 5], ['3', 15]]) {
+      await page.evaluate(() => document.activeElement && document.activeElement.blur());
+      await page.keyboard.press(key);
+      await sleep(120);
+      const s = await page.evaluate(() => ({ t: document.getElementById('transport-status').textContent, on: (document.querySelector('#speed [aria-checked="true"]') || {}).textContent }));
+      if (s.t !== `Playing · ${n} days/s` || s.on !== String(n)) bad.push(`key ${key}: ${JSON.stringify(s)}`);
+    }
+    await page.evaluate(() => window.ZedDebug.pause());
+    for (const [k, mode] of [[0, 'zombie'], [1, 'pathogen']]) {
+      if (k) await p14Code(page, await p11Code(page, 'covid', '156', 2));
+      await page.evaluate(() => window.ZedDebug.runTo(40));
+      await p14Themes(page, async (t) => {
+        const c = await page.evaluate(() => { const q = (s) => getComputedStyle(document.querySelector('#timeline-svg ' + s)); return { line: q('.line-bitten-log').stroke, label: q('.log-label--bitten').fill, fill: q('.area-humans').fill, z: q('.line-zombies-log').stroke, paper: getComputedStyle(document.body).backgroundColor }; });
+        const need = { 'the humans fill': [c.line, c.fill], 'the zombies line': [c.line, c.z] };
+        for (const [w, [x, y]] of Object.entries(need)) if (p14Least(x, y) < 22) bad.push(`${mode}, theme ${t}: Bitten's line against ${w}: ΔE ${p14Least(x, y).toFixed(1)}`);
+        if (p14Ratio(c.line, c.paper) < 3 || p14Ratio(c.label, c.paper) < 4.5) bad.push(`${mode}, theme ${t}: Bitten on the paper ${JSON.stringify(c)}`);
+      });
+    }
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-timeline] U14-21: the log lines in a band of their own over the stack band, every label inside the plot, clear of the one axis note and of the others, at phone width and in disease mode at day 730 (no "(log)"), and on a paused run, read at once after each Step across a label\'s first day and after fog is switched on; the ghost\'s figure at the visible edge, its caption below a phone\'s chart; at the end of a fog run in both modes, from 640 to 320 px, every label clear of the others and of the reveal\'s caption, which goes below a chart under 600 px; −1 day and +1 day reach every day by touch, at 375 and 320 px, each press saying the new day; a key that leaves the past with focus on a day button or Live moves focus to Play and says the live day once, and Live pressed again says it again; the status line at most two lines in a row of 61 px from 341 to 414 px, in a real Ready, paused and playing; the speeds by pace, keys 1, 2 and 3 kept; Bitten and Incubating apart from the humans fill and the zombies line under every colour-vision type, in three themes',
+    bad.length === 0, bad.slice(0, 4).join('; ') || seen.join('; '));
+}
+// The stay-at-home marks on the view day against what the page and the official view say. → what is wrong; n, the count.
+const p14Marks = async (page, tag) => { await p14Guard(page); return page.evaluate((tg) => {
+  const D = window.ZedDebug, w = D.world, m = D.ordersMarked, O = window.ZOfficial.OSTATUS, bad = [], d = D.viewDay;
+  const cls = [...document.querySelectorAll('#map path.country.is-orders')].map((e) => e.getAttribute('data-key')).concat([...document.querySelectorAll('#map circle.country.point.is-orders')].map((e) => e.getAttribute('data-key'))).sort();
+  if (cls.join() !== m.join()) bad.push(`${tg} day ${d}: classes ${cls.length}, marked ${m.length}`);
+  if (D.fog.active) {
+    const v = D.obs.view(d), o = w.countries.filter((c, i) => w.inhabited[i] && v.status[i] === O.LOCKDOWN).map((c) => c.key).sort();
+    if (o.join() !== m.join()) bad.push(`${tg} day ${d}: official ${o.length}, marked ${m.length}`);
+  }
+  const t = document.getElementById('ts-fallen').textContent, n = (/ · (\d+) countries? under orders$/.exec(t) || [, 0])[1];
+  if (+n !== m.length) bad.push(`${tg} day ${d}: the tile says ${n}, marked ${m.length}`);
+  if ((document.querySelector('#map .overlay-orders').getAttribute('d') || '').length === 0 && m.some((k) => document.querySelector(`#map path.country[data-key="${k}"]`))) bad.push(`${tg} day ${d}: no overlay`);
+  // (what paints, not only what is set: RI-G4R2-5)
+  const seen = (e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.visibility === 'visible' && +s.opacity > 0; }, ov = document.querySelector('#map .overlay-orders'), rings = [...document.querySelectorAll('#map .pt.is-orders .pt-ring')];
+  if (m.some((k) => document.querySelector(`#map path.country[data-key="${k}"]`)) && !(seen(ov) && getComputedStyle(ov).fill.includes('#pat-orders'))) bad.push(`${tg} day ${d}: the overlay does not paint`);
+  if (rings.some((r) => !seen(r) || getComputedStyle(r).stroke === 'none')) bad.push(`${tg} day ${d}: a marked dot's ring does not paint`);
+  return { bad, n: m.length, rings: rings.length };
+}, tag); };
+// Where a basis figure stands, read as U6-9's scan reads the page: in #tl-table's official cells, and anywhere else.
+const p14BasisWhere = (page, key, fig) => page.evaluate(async (k, f) => {
+  window.ZedDebug.select(k);
+  await new Promise((r) => setTimeout(r, 350));
+  const tb = document.getElementById('tl-table'), inT = [], outT = [], tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const re = new RegExp(`(^|[^0-9.,])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^0-9.,%KMBT])`), day = (a) => a.join(' \n ').replace(/\b(Day|day|D)\s?\d+/g, ' ');
+  for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+    const el = t.parentElement;
+    if (!el || el.closest('script, style, [hidden]') || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+    (tb.contains(el) ? inT : outT).push(t.textContent);
+  }
+  for (const el of document.querySelectorAll('[title], [aria-label], [aria-valuetext]')) {
+    if (el.closest('#guide') || tb.contains(el)) continue;
+    for (const a of ['title', 'aria-label', 'aria-valuetext']) if (el.hasAttribute(a)) outT.push(el.getAttribute(a));
+  }
+  return { table: re.test(day(inT)) && /official figures/.test((tb.querySelector('caption') || tb).textContent), other: re.test(day(outT)) };
+}, key, fig);
+async function p14Map(ctx) {
+  const bad = [], seen = [];
+  // the stage colours in three themes: Trace and Spreading well apart in lightness, every step and Collapsed's own fill past the check
+  let page = await openPage(ctx, 'p14-colours', { view: P14_SIZES[0][1] });
+  try {
+    await page.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(90); for (let d = 90; d >= 20; d -= 2) { D.view(d); if (document.querySelector('#map path.country.is-collapsed')) break; } });
+    await sleep(300);
+    const toks = [];
+    await p14Themes(page, async (k) => {
+      const t = await p14Token(page, ['st-1', 'st-2', 'st-3', 'st-4', 'st-5', 'st-c', 'land']), ramp = [1, 2, 3, 4, 5].map((n) => t['st-' + n]);
+      toks.push(JSON.stringify(t));
+      for (let n = 1; n < 5; n++) if (p14Least(ramp[n - 1], ramp[n]) < 10) bad.push(`theme ${k}: Stage ${n} and ${n + 1}: ΔE ${p14Least(ramp[n - 1], ramp[n]).toFixed(1)}`);
+      if (Math.abs(p14Lab(ramp[0], 'normal')[0] - p14Lab(ramp[1], 'normal')[0]) < 14) bad.push(`theme ${k}: Trace and Spreading in lightness`);
+      for (const o of ramp.slice(2)) if (p14Least(t['st-c'], o) < 15) bad.push(`theme ${k}: Collapsed and ${o}: ΔE ${p14Least(t['st-c'], o).toFixed(1)}`);
+      if (p14Least(ramp[0], t['land']) < 15) bad.push(`theme ${k}: Trace and the land`);
+      const c = await page.evaluate(() => { const p = document.querySelector('#map path.country.is-collapsed'), f = (e) => getComputedStyle(e).fill, it = [...document.querySelectorAll('#legend .legend-item')].find((e) => e.textContent.trim() === 'Collapsed'), o = document.querySelector('#map path.country.st-4:not(.is-collapsed)');
+        return { n: !!p, fill: p ? f(p) : '', sw: it ? f(it.querySelector('rect')) : '', o: o ? f(o) : '', hatch: (document.querySelector('#map .overlay-collapsed').getAttribute('d') || '').length, st: getComputedStyle(document.documentElement).getPropertyValue('--' + 'st-c').trim() }; });
+      if (!c.n || !c.hatch || p14Least(c.fill, c.st) > 0.5 || p14Least(c.sw, c.st) > 0.5 || (c.o && p14Least(c.fill, c.o) < 15)) bad.push(`theme ${k}: Collapsed's fill ${JSON.stringify(c)}`);
+    });
+    if (toks[1] !== toks[2]) bad.push('the two dark blocks differ');
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  // Key at every width: the ramp shown, the marks and the thresholds folded; opened by keyboard; DM-13's lines and the fog head
+  for (const [tag, view] of P14_SIZES) {
+    page = await openPage(ctx, 'p14-fold-' + tag, { view });
+    try {
+      await page.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(30); });
+      await sleep(250);
+      await p14Guard(page);
+      const st = () => page.evaluate(() => {
+        const L = document.getElementById('legend'), b = L.querySelector('.legend-toggle'), v = (e) => !!e && !e.closest('[hidden]') && e.getClientRects().length > 0;
+        return { tog: v(b), exp: b.getAttribute('aria-expanded'), ramp: v(L.querySelector('#legend-row-1')), marks: v(L.querySelector('#legend-row-2')), thr: v(L.querySelector('#legend-thr')), h: b.getBoundingClientRect().height,
+          lines: [...L.querySelectorAll('#legend-thr p')].map((p) => p.textContent), words: [...L.querySelectorAll('#legend-row-1 .legend-item')].slice(0, 4).map((e) => e.textContent), head: [...L.querySelectorAll('.legend-head')].map((e) => e.textContent).join() };
+      });
+      const a = await st();
+      await page.focus('#legend .legend-toggle');
+      await page.keyboard.press('Enter');
+      const b = await st();
+      await page.keyboard.press('Enter');
+      const c = await st();
+      if (!a.tog || !a.ramp || a.marks || a.thr || a.exp !== 'false' || !b.marks || !b.thr || b.exp !== 'true' || c.marks || c.thr) bad.push(`${tag}: the fold ${JSON.stringify([a, b, c].map((x) => [x.tog, x.ramp, x.marks, x.thr, x.exp]))}`);
+      if (view.hasTouch && a.h < 44) bad.push(`${tag}: Key ${a.h} px tall`);
+      if (b.lines.join('|') !== 'Trace: under 1 in a million people infected|Spreading: 1 in a million to 1 in 10,000|Epidemic: 1 in 10,000 to 1 in 100|Overrun: over 1 in 100' || a.words.join() !== 'Trace,Spreading,Epidemic,Overrun') bad.push(`${tag}: the thresholds ${b.lines.join(' | ')}; ${a.words.join()}`);
+      await page.evaluate(() => window.ZedDebug.setFog(true));
+      await sleep(300);
+      const f = await st();
+      if (f.head !== 'Stage, from reported cases' || f.lines.join('|') !== 'Trace: under 1 in a million people|Spreading: 1 in a million to 1 in 10,000|Epidemic: 1 in 10,000 to 1 in 100|Overrun: over 1 in 100') bad.push(`${tag}: fog's key ${f.head}; ${f.lines.join(' | ')}`);
+      // (under fog the announcement names what the legend's head shows)
+      const metF = await page.evaluate(() => { const b = document.getElementById('btn-metric'); b.click(); const r = [document.getElementById('live').textContent, document.querySelector('#legend-row-1 .legend-head').textContent]; b.click(); return r; });
+      if (metF.join('|') !== 'Showing the reported humans left.|Reported humans left') bad.push(`${tag}: the metric's words under fog ${metF.join('|')}`);
+      await page.evaluate(() => window.ZedDebug.setFog(false));
+      await sleep(200);
+      const met = await page.evaluate(() => { const b = document.getElementById('btn-metric'), L = document.getElementById('live'), r = [b.textContent, b.className, b.getAttribute('aria-pressed')]; b.click(); const on = [b.textContent, b.className, b.getAttribute('aria-pressed'), document.querySelectorAll('#legend-thr p').length, L.textContent]; b.click(); return [r, on, b.textContent, L.textContent]; });
+      if (JSON.stringify(met) !== JSON.stringify([['Show humans left', '', null], ['Show stages', 'on', null, 0, 'Showing the humans left.'], 'Show humans left', 'Showing the stages.'])) bad.push(`${tag}: the metric button ${JSON.stringify(met)}`);
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  // the review's run at day 300: the Table's countries under orders are the ones marked; its bins at day 200 (DM-8)
+  page = await openPage(ctx, 'p14-marks', { view: P14_SIZES[0][1] });
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Code(page, P14_TRAIN1);
+    await page.evaluate(() => window.ZedDebug.runTo(200));
+    await sleep(250);
+    await p14Guard(page);
+    const bins = await page.evaluate(async () => {
+      const D = window.ZedDebug, s = D.sim, W = D.world, ST = window.ZSim.STATUS, $ = (id) => document.getElementById(id), out = { bad: [], n: {} };
+      $('btn-metric').click();
+      await new Promise((r) => setTimeout(r, 200));
+      const band = (g) => (g > 0 ? 'hum-' + (g >= 0.2 ? 5 : g >= 0.05 ? 4 : g >= 0.01 ? 3 : g >= 0.001 ? 2 : 1) : 'hum-none');
+      for (let i = 0; i < W.n; i++) {
+        const el = document.querySelector(`#map path.country[data-key="${W.countries[i].key}"]`);
+        if (!W.inhabited[i] || !el) continue;
+        const ev = s.state.status[i] === ST.CLEAN ? 0 : W.pop0[i] - s.state.S[i] - s.state.R[i], c = (el.getAttribute('class').match(/hum-(\d|none)/) || [''])[0];
+        out.n[c] = (out.n[c] || 0) + 1;
+        if (c !== band(ev < 0.5 ? 0 : ev / W.pop0[i])) out.bad.push(`${W.countries[i].name} ${c}`);
+      }
+      out.key = [...document.querySelectorAll('#legend-row-1 .legend-item')].slice(0, 6).map((e) => e.querySelector('rect').getAttribute('class') + ' ' + e.textContent);
+      out.fill = [getComputedStyle(document.querySelector('#map path.country.hum-none')).fill, getComputedStyle(document.documentElement).getPropertyValue('--land').trim()];
+      out.label = $('btn-metric').textContent;
+      out.said = $('live').textContent;
+      out.orders = [...document.querySelectorAll('#legend-row-1 .legend-item')].some((e) => e.textContent === window.ZTerms.t('pathogen', 'legend.orders') && !!e.querySelector('.overlay-orders'));
+      $('btn-metric').click();
+      out.saidOff = $('live').textContent;
+      return out;
+    });
+    if (!bins.orders) bad.push('the orders item left the key with the metric on');
+    if (bins.bad.length || !bins.n['hum-none'] || Object.keys(bins.n).length < 4 || bins.key.join('|') !== 'hum-5 20%+|hum-4 5–20%|hum-3 1–5%|hum-2 0.1–1%|hum-1 Under 0.1%|hum-none None' || bins.label !== 'Show stages' || bins.said !== 'Showing the share ever infected.' || bins.saidOff !== 'Showing the stages.' || p14Least(bins.fill[0], bins.fill[1]) > 0.5) bad.push('day 200\'s bins ' + JSON.stringify(bins));
+    seen.push('day 200: ' + JSON.stringify(bins.n));
+    await page.evaluate(() => window.ZedDebug.runTo(300));
+    await page.click('#btn-table');
+    await sleep(700);
+    await p14Guard(page);
+    const tb = await page.evaluate(() => {
+      const T = window.ZTerms.t('pathogen', 'cp.chip.lockdown'), rows = [...document.querySelectorAll('#country-table tbody tr[data-key]')].filter((tr) => tr.querySelector('td.measures').textContent.split(', ').includes(T)).map((tr) => tr.getAttribute('data-key')).sort();
+      const key = [...document.querySelectorAll('#legend-row-1 .legend-item')].find((e) => e.textContent === window.ZTerms.t('pathogen', 'legend.orders'));
+      const paints = (e) => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility === 'visible';
+      return { rows, marked: window.ZedDebug.ordersMarked, key: !!key && paints(key.querySelector('.overlay-orders')) && getComputedStyle(key.querySelector('.overlay-orders')).fill.includes('#pat-orders') && paints(key.querySelector('circle.sw-orders-ring')), keyTitle: key ? key.getAttribute('title') === window.ZTerms.t('pathogen', 'legend.orders.title') : false };
+    });
+    await page.click('#btn-table');
+    const m0 = await p14Marks(page, 'truth');
+    if (tb.rows.length < 20 || tb.rows.join() !== tb.marked.join() || !tb.key || !tb.keyTitle) bad.push(`the Table lists ${tb.rows.length}, ${tb.marked.length} marked; key ${tb.key} ${tb.keyTitle}`);
+    if (!m0.rings) bad.push('no marked dot on day 300, so no ring was read');
+    bad.push(...m0.bad);
+    seen.push(`day 300: ${tb.rows.length} under orders`);
+    // fog: the marks are the official statuses; with one country's report held back, it loses its mark though the truth keeps it
+    await page.evaluate(() => window.ZedDebug.setFog(true));
+    await sleep(300);
+    for (const d of [200, 240, 270, 300]) { await page.evaluate((x) => window.ZedDebug.view(x), d); await sleep(120); bad.push(...(await p14Marks(page, 'fog')).bad); }
+    const held = await page.evaluate(async () => {
+      const D = window.ZedDebug, o = D.obs, f = o.view, O = window.ZOfficial.OSTATUS, w = D.world, k = D.ordersMarked[0], i = w.indexOf(k), wait = () => new Promise((r) => setTimeout(r, 150));
+      const on = D.ordersMarked.includes(k), a = D.ordersMarked.length;
+      o.view = (d) => { const v = f.call(o, d), s = Uint8Array.from(v.status); s[i] = O.OUTBREAK; return Object.assign({}, v, { status: s }); };
+      D.view(D.sim.day - 1); await wait(); D.view(D.sim.day); await wait();
+      const b = D.ordersMarked.length, off = !D.ordersMarked.includes(k), truth = D.sim.state.status[i] === window.ZSim.STATUS.LOCKDOWN, t = document.getElementById('ts-fallen').textContent;
+      o.view = f;
+      D.view(D.sim.day - 1); await wait(); D.view(D.sim.day); await wait();
+      return { on, a, b, off, truth, t, back: D.ordersMarked.length };
+    });
+    if (!held.on || !held.off || !held.truth || held.b !== held.a - 1 || held.back !== held.a || !held.t.endsWith(`${held.b} countries under orders`)) bad.push('the marks follow the truth, not the official view ' + JSON.stringify(held));
+    const key = await page.evaluate(() => { const e = [...document.querySelectorAll('#legend-row-1 .legend-item')].find((x) => x.textContent === window.ZTerms.t('pathogen', 'legend.orders')); return !!e && e.getAttribute('title') === window.ZTerms.t('pathogen', 'legend.orders.titleFog'); });
+    if (!key) bad.push('fog\'s key for the marks');
+    // the metric under fog: the reported figures' words, and the orders item stays in the key beside the shades
+    const metF = await page.evaluate(() => {
+      const b = document.getElementById('btn-metric'), t = (k) => window.ZTerms.t('pathogen', k);
+      b.click();
+      const e = [...document.querySelectorAll('#legend-row-1 .legend-item')].find((x) => x.textContent === t('legend.orders')), r = [document.getElementById('live').textContent, document.querySelector('#legend-row-1 .legend-head').textContent, !!e && !!e.querySelector('.overlay-orders') && e.getAttribute('title') === t('legend.orders.titleFog')];
+      b.click();
+      return r;
+    });
+    if (metF.join('|') !== 'Showing reported cases, as a share of people.|Reported cases, share of people|true') bad.push(`the metric under fog ${metF.join('|')}`);
+    // U6-9's scan on this run, with the marks in place
+    await page.evaluate(() => { const c = document.getElementById('country'); if (!c.hidden) document.getElementById('cp-close').click(); });
+    await installFogHelpers(page);
+    const L = await leakScan(page, 300);
+    if (L.leaks.length || L.guide || !(L.truth >= 3)) bad.push(`U6-9's scan: ${L.leaks.slice(0, 3).join(', ')}, ${L.truth} true-only figures`);
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  // U10-7's scan: a COVID-19-like exercise on day 200 with orders in force, under the strain lock
+  page = await openPage(ctx, 'p14-marks-ex', { view: P14_SIZES[0][1] });
+  try {
+    await installFogHelpers(page);
+    await page.evaluate(() => window.ZedDebug.pause());
+    const r0 = await page.evaluate(() => {
+      const P = window.ZSim.PATHOGEN, params = {}, id = P.PRESET_ORDER[0];
+      for (const m of P.PARAM_META) params[m.key] = Object.assign({}, P.DEFAULT_PARAMS, P.PRESETS[id].params, { orders: 3 })[m.key];
+      return window.ZedDebug.exercise.start({ title: 'Smoke marks', scenario: { pz: '156', seed: 2, params }, cell: { kind: 'international' }, start: { rule: 'chosen', day: 200 }, weeks: 3, injects: [] });
+    });
+    if (!r0 || !r0.ok) throw new Error('the exercise did not start');
+    await page.click('#ex-begin');
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide')) throw new Error('week 1 did not begin');
+    await p14Rule12(page);
+    await sleep(400);
+    await p14Guard(page);
+    const m = await p14Marks(page, 'exercise');
+    bad.push(...m.bad);
+    if (!m.n) bad.push('no marks in the exercise');
+    const label = await page.evaluate(() => { const P = window.ZSim.PATHOGEN; return P.PRESETS[P.PRESET_ORDER[0]].label; });
+    const day = await page.evaluate(() => window.ZedDebug.sim.day), L = await leakScan(page, day), nm = await p10Names(page, label);
+    // (a figure the order was made on may equal a public number by chance: such a hit goes only if the figure stands in #tl-table's
+    // official cells, the world's reported series, and nowhere else on the page with that country's panel open, attributes included)
+    const lk = [];
+    for (const x of L.leaks) {
+      const q = /^basis (\S+) "([^"]+)"/.exec(x), w = q ? await p14BasisWhere(page, q[1], q[2]) : null;
+      if (!w || !w.table || w.other) lk.push(x);
+    }
+    if (lk.length || nm.length || L.guide) bad.push(`U10-7's scan: ${lk.slice(0, 3).join(', ')}; ${nm.length} names`);
+    seen.push(`exercise day ${day}: ${m.n} marked`);
+    if (!noErrors(page)) bad.push('exercise errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-map] U14-22: the stage colours apart under the colour-vision check in three themes, Collapsed with its own fill and hatch; Key shows at every width, the status ramp shown, the thresholds and marks folded; the Table\'s countries under stay-at-home are the ones marked, the overlay, the rings and the key\'s swatch each painting, and under fog the marks are the official statuses alone, through U6-9\'s and U10-7\'s scans; disease bins at day 200, with None',
+    bad.length === 0, bad.slice(0, 4).join('; ') || seen.join('; '));
+}
+// A share per million or a percentage in rows that keep to one line, with bars never empty. → what is wrong; n, the rows per million.
+const p14Rows = (page, unit, tag) => page.evaluate((u, tg) => {
+  const bad = [], rx = new RegExp(`^(<1|\\d{1,3}) per million ${u}$`), rows = [...document.querySelectorAll('#board-list .board-row')];
+  const whom = { lost: 'humans lost', 'reported cases': 'people reported as cases', infected: 'people infected' }[u];
+  const pm = rows.filter((r) => rx.test(r.querySelector('.val').textContent));
+  // (a name keeps a column of its own, at least 120 px with the wide figure, within it and clear of the bar, broken only between words)
+  const clear = (r) => {
+    const n = r.querySelector('.name'), m = r.querySelector('.minibar').getBoundingClientRect(), t = document.createRange();
+    t.selectNodeContents(n);
+    const lines = new Set([...t.getClientRects()].map((q) => Math.round(q.top))).size;
+    return n.clientWidth >= 120 && n.scrollWidth <= n.clientWidth + 1 && !(m.width && t.getBoundingClientRect().right > m.left - 0.5) && lines <= n.textContent.trim().split(/\s+/).length;
+  };
+  for (const r of rows) {
+    const v = r.querySelector('.val'), g = document.createRange();
+    const name = r.getAttribute('aria-label');
+    if (rx.test(v.textContent) && !(name.startsWith(`${rows.indexOf(r) + 1}. `) && (name.endsWith(`: ${v.textContent.replace(u, whom)}`) || name.endsWith(`: ${v.textContent.replace(u, whom)} (no data)`)))) bad.push(`${tg}: the row's name "${name}" for "${v.textContent}"`);
+    if (!clear(r)) bad.push(`${tg}: "${r.querySelector('.name').textContent}" in a column of ${r.querySelector('.name').clientWidth} px is not clear of the bar, or is broken inside a word`);
+    g.selectNodeContents(v);
+    if (new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size !== 1) bad.push(`${tg}: "${v.textContent}" on more than one line`);
+    if (/\d\.\d*0*\d*% /.test(v.textContent) && /0\.0/.test(v.textContent)) bad.push(`${tg}: a long decimal "${v.textContent}"`);
+    if (!(+r.querySelector('.mb-fill').getAttribute('width') >= 6)) bad.push(`${tg}: an empty bar on "${v.textContent}"`);
+  }
+  if (rows.length && Math.abs(+rows[0].querySelector('.mb-fill').getAttribute('width') - 64) > 0.1) bad.push(`${tg}: the top bar is not the full scale`);
+  // (the longest name a row can hold, tried in the first row: this run's top eight may not have it)
+  if (rows.length) {
+    const W = window.ZedDebug.world, n = rows[0].querySelector('.name'), was = n.innerHTML;
+    n.textContent = W.countries.filter((c, i) => W.pop0[i] >= 1e6).map((c) => c.name).sort((a, b) => b.length - a.length)[0];
+    if (!clear(rows[0])) bad.push(`${tg}: the longest name, in a column of ${n.clientWidth} px, is not clear of the bar`);
+    n.innerHTML = was;
+  }
+  return { bad, n: pm.length, rows: rows.length };
+}, unit, tag);
+async function p14Board(ctx) {
+  const bad = [], seen = [];
+  // playing at 3×: rows sampled, never drawn over each other; the order changes, at most once a simulated week
+  let page = await openPage(ctx, 'p14-board-play', { view: P14_SIZES[0][1] });
+  try {
+    await page.evaluate(() => { document.querySelector('#speed [data-speed="3"]').click(); if (!document.body.classList.contains('is-playing')) document.getElementById('btn-play').click(); });
+    await p14Guard(page);
+    const seq = [], orders = new Set();
+    let over = 0, moved = 0, n = 0;
+    for (let k = 0; k < 70; k++) {
+      const s = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('#board-list .board-row')], li = [...document.querySelectorAll('#board-list > li')], r = rows.map((b) => b.getBoundingClientRect());
+        return { day: window.ZedDebug.sim.day, playing: document.body.classList.contains('is-playing'), keys: rows.map((b) => b.getAttribute('data-key')).join(), sort: window.ZedDebug.boardSort, over: r.some((b, i) => i && b.top < r[i - 1].bottom - 1),
+          moved: li.some((e) => e.getAnimations().some((a) => a.effect.getKeyframes().some((f) => 'transform' in f))) };
+      });
+      if (!s.playing) break;
+      n++;
+      if (s.over) over++;
+      if (s.moved) moved++;
+      orders.add(s.keys);
+      if (s.sort && s.keys.split(',').length === 8 && (!seq.length || seq[seq.length - 1] !== s.sort.day)) seq.push(s.sort.day);
+      await sleep(60);
+    }
+    await page.evaluate(() => window.ZedDebug.pause());
+    const gap = seq.slice(1).some((d, k) => d - seq[k] < 7);
+    if (n < 25 || over || moved || orders.size < 3 || gap) bad.push(`playing: ${n} samples, ${over} overlapping, ${moved} sliding, ${orders.size} orders, re-sorted on ${seq.join(',')}`);
+    seen.push(`${n} samples, ${orders.size} orders`);
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  // at the slowest speed a simulated week outlasts the board's half-second refresh, so the hold shows: a sort at most every 7 days
+  page = await openPage(ctx, 'p14-board-week', { view: P14_SIZES[0][1] });
+  try {
+    await page.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(45); document.querySelector('#speed [data-speed="1"]').click(); document.getElementById('btn-play').click(); });
+    const seq = [];
+    let hi = 0;
+    for (let k = 0; k < 90; k++) {
+      const s = await page.evaluate(() => ({ sort: window.ZedDebug.boardSort, n: document.querySelectorAll('#board-list .board-row').length, day: window.ZedDebug.sim.day }));
+      hi = s.day;
+      if (s.sort && s.n === 8 && seq[seq.length - 1] !== s.sort.day) seq.push(s.sort.day);
+      await sleep(100);
+    }
+    await page.evaluate(() => window.ZedDebug.pause());
+    if (seq.length < 2 || hi < 55 || seq.slice(1).some((d, k) => d - seq[k] < 7)) bad.push(`the week's hold: to day ${hi}, sorted on ${seq.join(',')}`);
+    seen.push(`sorted on ${seq.join(',')}`);
+    if (!noErrors(page)) bad.push('week errors' + errNote(page));
+  } finally { await page.close(); }
+  // a real press on Pause, or on New outbreak, which pauses your own run, in the middle of a hold with the rows out of rank: they
+  // take their rank at once and keep it, sorted on the day on screen
+  const ranked = () => page.evaluate(() => {
+    const D = window.ZedDebug, n = (t) => { const m = /^([<>])?([\d.]+)(%| per million)/.exec(t); return m ? +m[2] * (m[3] === '%' ? 1e-2 : 1e-6) + (m[1] ? (m[1] === '<' ? -1e-9 : 1e-9) : 0) : NaN; };
+    const v = [...document.querySelectorAll('#board-list .val')].map((e) => n(e.textContent));
+    return { day: D.sim.day, sorted: D.boardSort ? D.boardSort.day : -1, rows: v.length, inRank: v.every((x, k) => !k || x <= v[k - 1]), parsed: !v.some(Number.isNaN), playing: document.body.classList.contains('is-playing'), keys: D.boardSort ? D.boardSort.keys.join() : '', shown: [...document.querySelectorAll('#board-list .board-row')].map((b) => b.getAttribute('data-key')).join() };
+  });
+  for (const [what, sel] of [['Pause', '#btn-play'], ['New outbreak', '#btn-setup']]) {
+    page = await openPage(ctx, 'p14-board-pause', { view: P14_SIZES[0][1] });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, P14_REVIEW);
+      await page.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(40); document.querySelector('#speed [data-speed="1"]').click(); if (!document.body.classList.contains('is-playing')) document.getElementById('btn-play').click(); });
+      await p14Guard(page);
+      let s = await ranked();
+      for (let k = 0; k < 120 && (s.inRank || !s.parsed || !s.playing || s.rows !== 8 || s.sorted >= s.day); k++) { await sleep(50); s = await ranked(); }
+      if (s.inRank || !s.parsed || !s.playing) bad.push(`${what}: no hold with the rows out of rank by day ${s.day}`);
+      await p14Guard(page);
+      await page.click(sel);
+      const a = await ranked();
+      await sleep(1200);
+      const b = await ranked();
+      for (const [when, x] of [['at once', a], ['a moment later', b]]) if (x.playing || !x.inRank || !x.parsed || x.sorted !== x.day || x.keys !== x.shown) bad.push(`${what}, ${when}: ${JSON.stringify([x.playing, x.inRank, x.parsed, x.sorted, x.day, x.keys === x.shown])}`);
+      seen.push(`${what} on day ${a.day}, sorted before on day ${s.sorted}`);
+      if (!noErrors(page)) bad.push(`${what}: errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  // no 0% rows; the footer's count; per million on one line, in zombie mode, disease mode and fog, at three sizes and either side
+  // of the width where the figure's column stops leaving the names enough room
+  for (const [tag, view] of [P14_SIZES[1], P14_SIZES[2], P14_SIZES[3], ['1100×800', { width: 1100, height: 800, deviceScaleFactor: 1 }], ['1180×820 touch', { width: 1180, height: 820, deviceScaleFactor: 1, isMobile: true, hasTouch: true }], ['1360×800', { width: 1360, height: 800, deviceScaleFactor: 1 }]]) {
+    page = await openPage(ctx, 'p14-board-' + tag, { view });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, P14_SHAMBLER);
+      await p14Guard(page);
+      const q = await page.evaluate(() => {
+        const D = window.ZedDebug, W = D.world, ST = window.ZSim.STATUS, out = [];
+        for (const d of [8, 14, 22, 44, 60]) {
+          D.runTo(d); document.getElementById('board-tab-hit').click();
+          const v = D.sim.dayView(d);
+          let n = 0;
+          for (let i = 0; i < W.n; i++) { if (!W.inhabited[i] || v.status[i] === ST.CLEAN) continue; const l = (v.S[i] + v.E[i] + (v.R ? +v.R[i] || 0 : 0)) / W.pop0[i]; if (l <= 1 - 1e-7) n++; }
+          const zero = [...document.querySelectorAll('#board-list .val')].filter((e) => /^0% /.test(e.textContent)).length;
+          out.push({ d, n, zero, foot: document.getElementById('board-foot').textContent, rows: document.querySelectorAll('#board-list .board-row').length });
+        }
+        return out;
+      });
+      for (const x of q) {
+        const w = x.n ? `${x.n} ${x.n === 1 ? 'country' : 'countries'} hit so far` : 'No countries hit yet';
+        if (x.zero || !x.foot.startsWith(w + ' · ranking countries of 1M+ people') || (x.n === 0 && x.rows)) bad.push(`${tag}: day ${x.d}: ${JSON.stringify(x)}`);
+      }
+      const hit = q.filter((x) => x.n).length;
+      const a = await p14Rows(page, 'lost', tag + ' zombie');
+      bad.push(...a.bad);
+      await page.evaluate(() => window.ZedDebug.setFog(true));
+      await sleep(350);
+      await page.evaluate(() => { document.getElementById('board-tab-hit').click(); });
+      await p14Guard(page);
+      const b = await p14Rows(page, 'reported cases', tag + ' fog');
+      bad.push(...b.bad);
+      await page.evaluate(() => window.ZedDebug.setFog(false));
+      await p14Code(page, P14_TRAIN1);
+      await page.evaluate(() => { window.ZedDebug.runTo(110); document.getElementById('board-tab-hit').click(); });
+      await sleep(250);
+      await p14Guard(page);
+      const c = await p14Rows(page, 'infected', tag + ' disease');
+      bad.push(...c.bad);
+      await page.evaluate(() => window.ZedDebug.setFog(true));
+      await sleep(350);
+      await page.evaluate(() => { document.getElementById('board-tab-hit').click(); });
+      await p14Guard(page);
+      const f = await p14Rows(page, 'reported cases', tag + ' disease fog');
+      bad.push(...f.bad);
+      if (!f.n) bad.push(`${tag}: no rows per million in disease mode under fog`);
+      await page.evaluate(() => window.ZedDebug.setFog(false));   // (the choice is kept, and the next size's page would open under fog)
+      if (!hit || !a.n || !b.n || !c.n) bad.push(`${tag}: per million rows: zombie ${a.n}, fog ${b.n}, disease ${c.n}; days with countries hit ${hit}`);
+      seen.push(`${tag}: ${a.n}, ${b.n}, ${c.n}, ${f.n} rows per million`);
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  // the keyboard's focus stays in the list while the rows re-sort and drop out, with and without reduced motion, and goes to the
+  // tab if the list empties
+  for (const reduced of [false, true]) {
+    page = await openPage(ctx, `p14-board-focus-${reduced ? 'still' : 'moving'}`, { view: P14_SIZES[0][1], reduced });
+    try {
+      await page.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(35); document.querySelector('#speed [data-speed="3"]').click(); });
+      await p14Guard(page);
+      let lost = 0, gone = 0, shifted = 0;
+      for (const rank of [0, 3, 7]) {
+        const from = await page.evaluate((k) => { const r = document.querySelectorAll('#board-list .board-row'); r[k].focus(); document.getElementById('btn-play').click(); return [...r].map((b) => b.getAttribute('data-key')); }, rank);
+        for (let k = 0; k < 16; k++) {
+          await sleep(60);
+          const s = await page.evaluate(() => { const a = document.activeElement; return { key: a.closest('#board-list') ? a.getAttribute('data-key') : null, keys: [...document.querySelectorAll('#board-list .board-row')].map((b) => b.getAttribute('data-key')) }; });
+          if (!s.key) lost++;
+          if (from.some((x) => !s.keys.includes(x))) gone++;
+          if (s.keys.join() !== from.join()) shifted++;
+        }
+        await page.evaluate(() => window.ZedDebug.pause());
+      }
+      if (lost || !gone || !shifted) bad.push(`focus, reduced motion ${reduced}: ${lost} samples out of the list, over ${gone} with a row gone and ${shifted} with the order changed`);
+      seen.push(`focus: ${gone} samples with a row gone`);
+      if (!noErrors(page)) bad.push('focus errors' + errNote(page));
+      // (under fog, day 0 of a disease has no reported case, so Hardest hit has no row)
+      await p14Code(page, P14_TRAIN1);
+      await page.evaluate(() => { window.ZedDebug.setFog(true); window.ZedDebug.runTo(70); });
+      await sleep(200);
+      const e = await page.evaluate(async () => { const D = window.ZedDebug, t = document.getElementById('board-tab-hit'); t.click(); const r0 = document.querySelectorAll('#board-list .board-row').length; document.querySelector('#board-list .board-row').focus(); D.view(0); await new Promise((r) => setTimeout(r, 200)); const o = { r0, rows: document.querySelectorAll('#board-list .board-row').length, on: document.activeElement === t }; D.setFog(false); return o; });
+      if (!e.r0 || e.rows || !e.on) bad.push(`focus, the list emptied: ${JSON.stringify(e)}`);
+    } finally { await page.close(); }
+  }
+  // no dispatch line starts with a semicolon or a comma, and "the" is on its name's first line, in the rail's width and, each list
+  // forced to wrap, in a narrow one
+  page = await openPage(ctx, 'p14-feed', { view: P14_SIZES[0][1] });
+  try {
+    await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(100); });
+    await p14Guard(page);
+    const scan = (sel) => page.evaluate(async (css) => {
+      const D = window.ZedDebug, bad = [], st = document.createElement('style');
+      let semi = 0, comma = 0, lists = 0, moved = 0, arts = 0;
+      st.textContent = css;
+      document.head.appendChild(st);
+      for (let d = 100; d >= 25; d -= 3) {
+        D.view(d);
+        await new Promise((r) => setTimeout(r, 30));
+        if (document.getElementById('feed').scrollWidth > document.getElementById('feed').clientWidth + 1) bad.push(`day ${d}: the feed scrolls sideways`);
+        for (const p of document.querySelectorAll('#feed .is-group .dispatch-text')) {
+          lists++;
+          for (const n of p.childNodes) if (n.nodeType === 3 && /^\s*[;,]/.test(n.textContent)) bad.push(`day ${d}: "${n.textContent}" outside its item`);
+          for (const a of p.querySelectorAll('.nw > .art')) {
+            const g = document.createRange();
+            g.selectNodeContents(a.nextElementSibling);
+            const r = a.getBoundingClientRect(), q = g.getClientRects()[0];
+            if (!q) continue;
+            arts++;
+            if (Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) > 4 || r.right > q.left + 1) bad.push(`day ${d}: "${a.textContent}" apart from ${a.nextElementSibling.textContent}`);
+            // (a name that fits on a line beside its article keeps to one line)
+            if (new Set([...g.getClientRects()].map((c) => Math.round(c.top))).size > 1) {
+              const c = a.nextElementSibling.cloneNode(true);
+              c.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;max-inline-size:none';
+              a.parentElement.appendChild(c);
+              if (c.getBoundingClientRect().width + r.width + 8 <= p.getBoundingClientRect().width - 4) bad.push(`day ${d}: ${a.nextElementSibling.textContent} wrapped with room on its line`);
+              c.remove();
+            }
+          }
+          for (const box of p.querySelectorAll('.nw')) {
+            const t = box.lastChild, b = box.querySelector('button');
+            if (!t || t.nodeType !== 3 || !/^[;,]$/.test(t.textContent)) continue;
+            if (t.textContent === ';') semi++; else comma++;
+            const g = document.createRange();
+            g.selectNodeContents(t);
+            const r = g.getBoundingClientRect(), q = b.getBoundingClientRect();
+            if (Math.abs(r.bottom - q.bottom) > 4 || r.left < q.right - 1) { moved++; bad.push(`day ${d}: "${t.textContent}" starts a line after ${b.textContent}`); }
+          }
+        }
+      }
+      st.remove();
+      D.view(D.sim.day);
+      return { bad, semi, comma, lists, moved, arts };
+    }, sel);
+    for (const css of ['', '#feed { inline-size: 220px; }', '#feed { inline-size: 170px; }', '#feed, #feed * { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }']) {
+      const r = await scan(css);
+      bad.push(...r.bad.slice(0, 3));
+      if (!r.semi || !r.comma || !r.arts) bad.push(`no lists to read (${css}): ${JSON.stringify(r).slice(0, 120)}`);
+      seen.push(`feed ${r.lists} lists, ${r.semi} semicolons, ${r.comma} commas, ${r.arts} articles`);
+    }
+    if (!noErrors(page)) bad.push('feed errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-board] U14-23: no overlapping board rows while playing at 3× (sampled), the order changing at most once a simulated week, and in rank at once when Pause or New outbreak stops the run; no 0% rows in Hardest hit, its footer counting the countries hit; small shares per million on one line in zombie mode, disease mode and fog, with bars never empty and each name clear of its bar; the keyboard\'s focus kept in the list while rows re-sort and drop out, and moved to the tab if it empties; no dispatch line starting with ";" or ",", and "the" on its name\'s first line',
+    bad.length === 0, bad.slice(0, 4).join('; ') || seen.join('; '));
+}
+// U14-4, stage 4's caches: the stay-at-home marks and the board's held order, after Replay, New seed, Start and a day-0 rebuild.
+async function p14CachesS4(ctx) {
+  const page = await openPage(ctx, 'p14-caches-s4', { view: P14_SIZES[0][1] });
+  try {
+    const bad = [];
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Code(page, P14_TRAIN1);
+    const st = () => page.evaluate(() => { const D = window.ZedDebug; return { day: D.sim.day, marks: D.ordersMarked.length, cls: document.querySelectorAll('#map .country.is-orders').length, d: (document.querySelector('#map .overlay-orders').getAttribute('d') || '').length, tile: /under orders/.test(document.getElementById('ts-fallen').textContent), sort: D.boardSort, keys: [...document.querySelectorAll('#board-list button[data-key]')].map((b) => b.getAttribute('data-key')).join() }; });
+    const mid = async () => { await page.evaluate(() => window.ZedDebug.runTo(300)); await sleep(150); return st(); };
+    const clean = (a) => a.marks === 0 && a.cls === 0 && a.d === 0 && !a.tile && !!a.sort && a.sort.day <= a.day && a.sort.keys.join() === a.keys;
+    const past = () => page.evaluate(() => ['btn-day-back', 'btn-day-fwd', 'btn-live'].map((id) => document.getElementById(id).hidden));
+    for (const [name, act] of [['Replay', () => page.evaluate(() => document.getElementById('ec-replay').click())], ['Start', async () => { await p14Open(page); await p14Start(page); await p14Rule12(page); }], ['New seed', () => page.evaluate(() => document.getElementById('ec-new').click())]]) {   // (New seed last: its random seed may make no order by day 300; the runs read before each step have fixed seeds)
+      const m = await mid();
+      // (from a past day: the new run has no past, so the day buttons and Live go with it)
+      await page.evaluate(() => window.ZedDebug.view(150));
+      const p0 = await past();
+      await act();
+      await sleep(200);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Rule12(page);
+      const a = await st(), p1 = await past();
+      if (p0.some(Boolean) || !p1.every(Boolean)) bad.push(`${name} from a past day: hidden before ${p0.join()}, after ${p1.join()}`);
+      if (!(m.marks >= 1 && m.cls === m.marks && m.d > 0 && m.tile && m.sort && m.sort.day === 300) || !clean(a) || a.sort.day >= m.sort.day) bad.push(`${name} ${JSON.stringify([m.marks, m.sort && m.sort.day, a])}`);
+    }
+    // a day-0 rebuild, from Ready
+    await p14Open(page);
+    await p14Start(page);
+    await p14Set(page, 'p-military', 0, true, 1);
+    await sleep(300);
+    const r = await st();
+    if (!clean(r) || r.day !== 0 || r.sort.day !== 0) bad.push('rebuild ' + JSON.stringify(r));
+    check('[p14-day0] U14-4 (stage 4): the stay-at-home marks, their count and the board\'s held order go with the run, after Replay, New seed, Start and a day-0 rebuild',
+      bad.length === 0 && noErrors(page), bad.slice(0, 2).join('; ') || errNote(page));
+  } finally { await page.close(); }
+}
+// U14-25 (plan 2.6.5): the Derived list, one fact to a line, and the case-fatality note outside it (DM-4); Stay-at-home's four
+// levels as tick labels with their thresholds on the panel and in the drawer's row, their meanings on the panel and in "Why
+// this level?", no per-level help in the drawer (DM-5); an impossible value's message beside its slider, as an alert, the
+// slider marked, the reason above the pinned Start, and nothing showing through Start (DM-9). COVID-19-like only.
+const P14_LEVELS = () => {
+  const P = window.ZSim.PATHOGEN, L = P.PARAM_META.find((m) => m.key === 'orders').labels, K = P.CONSTANTS, t = (k, p) => window.ZTerms.t('pathogen', k, p);
+  return { L, inv: L.map((x, k) => (k ? Math.round(1 / (K.ORDER_LEVELS[k] * window.ZSim.CONSTANTS.LOCK_Z)).toLocaleString('en-US') : '')), means: L.map((x, k) => t('orders.help.' + k, { inv: k ? Math.round(1 / (K.ORDER_LEVELS[k] * window.ZSim.CONSTANTS.LOCK_Z)).toLocaleString('en-US') : '' }) + (k ? ' ' + t('orders.lift', { days: K.LIFT_DAYS }) : '')) };
+};
+async function p14Wording(ctx) {
+  const bad = [];
+  for (const [name, vp] of [P14_SIZES[0], P14_SIZES[3], ['320×568 touch', { width: 320, height: 568, deviceScaleFactor: 1, isMobile: true, hasTouch: true }]]) {
+    const page = await openPage(ctx, `p14-wording-${vp.width}`, { view: vp });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+      await p14Rule12(page);
+      await page.evaluate(() => { document.getElementById('su-about').open = true; document.getElementById('su-why').open = true; });
+      await sleep(150);
+      await p14Guard(page);
+      const a = await page.evaluate((Lv) => {
+        const $ = (id) => document.getElementById(id), d = $('pg-derived'), lines = d.textContent.split('\n'), n = $('pg-cfr'), T = (k) => window.ZTerms.t('pathogen', k);
+        const heads = ['Derived:', 'Infected, can\'t pass it on yet: ', 'Can pass it on before symptoms: ', 'Ill in the community: ', 'Hospital: ', 'Deaths per person with symptoms (case fatality): '];
+        const row = $('sp-orders').closest('.slider-row'), r = row.getBoundingClientRect(), tk = [...row.querySelectorAll('.su-ticks > span')];
+        return { list: lines.length === heads.length && heads.every((h, k) => lines[k].startsWith(h)), word: !/latent/i.test(d.textContent), rows: d.getBoundingClientRect().height >= heads.length * parseFloat(getComputedStyle(d).lineHeight) - 1,
+          note: !n.hidden && n.textContent === T('setup.cfrNote') && !d.contains(n) && d.compareDocumentPosition(n) === Node.DOCUMENT_POSITION_FOLLOWING,
+          ticks: tk.map((s) => s.textContent).join('|') === Lv.L.join('|') && tk.every((s) => { const b = s.getBoundingClientRect(); return b.left >= r.left - 0.5 && b.right <= r.right + 0.5 && b.top >= r.top - 0.5 && b.bottom <= r.bottom + 0.5; }),
+          means: [...document.querySelectorAll('#su-why .su-means li')].map((x) => x.textContent).join('|') === Lv.means.join('|'),
+          noHelp: !$('setup').querySelector('#sh-orders, [id^="rh-"]') };
+      }, await page.evaluate(P14_LEVELS));
+      for (const k of Object.keys(a)) if (!a[k]) bad.push(`${name} the drawer: ${k}`);
+      // with no one free of symptoms the two rates are one, and the note goes
+      await p14Set(page, 'sp-subclinical', 0);
+      if (!await page.evaluate(() => document.getElementById('pg-cfr').hidden)) bad.push(`${name}: the note stays with the two rates equal`);
+      await p14Pick(page, 0);
+      // DM-9: real key presses on Generation interval until the disease is impossible
+      const helps = () => page.evaluate(() => [...document.querySelectorAll('#setup input[type=range]')].map((i) => `${i.id}=${i.getAttribute('aria-describedby') || ''}`).join());
+      const h0 = await helps();
+      if (!/(^|,)sp-generation=sh-generation(,|$)/.test(h0)) bad.push(`${name}: Generation interval's own help is not its description`);
+      await page.focus('#sp-generation');
+      // (with the slider at the foot of the drawer's view, so the message would open under the pinned footer)
+      await page.evaluate(() => { const r = document.getElementById('sp-generation').closest('.slider-row').getBoundingClientRect(); document.getElementById('setup').scrollTop += r.bottom - document.getElementById('su-foot').getBoundingClientRect().top + 2; });
+      let k = 0;
+      while (k++ < 24 && await page.evaluate(() => document.getElementById('pg-check').hidden)) await page.keyboard.press('ArrowLeft');
+      await sleep(150);
+      await p14Guard(page);
+      const read = () => page.evaluate(() => {
+        const $ = (id) => document.getElementById(id), el = $('pg-check'), s = $('sp-generation'), sb = $('btn-start'), f = $('su-foot'), T = (k, p) => window.ZTerms.t('pathogen', k, p);
+        const r = el.getBoundingClientRect(), hit = (b) => r.top < b.bottom && r.bottom > b.top, c = getComputedStyle(sb);
+        const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { says: s.getAttribute('aria-describedby') === 'sh-generation pg-check' && $('setup').querySelectorAll('[aria-describedby~="pg-check"]').length === 1, text: el.textContent === T('check.off', { why: T('check.gen') }), beside: el.previousElementSibling === s.closest('.slider-row'), alert: el.getAttribute('role') === 'alert', invalid: s.getAttribute('aria-invalid') === 'true',
+          one: $('setup').querySelectorAll('[aria-invalid]').length === 1, off: sb.disabled, foot: f.textContent === el.textContent, footAbove: f.getBoundingClientRect().bottom <= sb.getBoundingClientRect().top + 8,
+          clear: !hit(sb.getBoundingClientRect()) && !hit(f.getBoundingClientRect()), seen: e === el, solid: c.opacity === '1' && !/, 0(\.\d+)?\)$/.test(c.backgroundColor) && !/transparent/.test(c.backgroundColor) };
+      });
+      const b = await read();
+      for (const q of Object.keys(b)) if (!b[q]) bad.push(`${name} the impossible value: ${q}`);
+      // (its own help stays beside the message, and no other slider changes)
+      if (await helps() !== h0.replace(/(sp-generation=)([^,]*)/, (x, p, v) => p + (v ? v + ' ' : '') + 'pg-check')) bad.push(`${name}: the sliders' descriptions with the fault`);
+      // the slider at fault, keys having moved it: the focus ring shows, and the dashed mark is back once focus leaves
+      const ring = await page.evaluate(() => { const s = document.getElementById('sp-generation'), c = getComputedStyle(s), R = (x) => [x.outlineStyle, x.outlineWidth, x.outlineColor, x.outlineOffset].join(' '), f = R(c); const on = s.matches(':focus-visible'); s.blur(); const off = R(getComputedStyle(s)); s.focus(); return { on, f, off }; });
+      if (!ring.on || !ring.f.startsWith('solid 2px') || !ring.f.endsWith(' 2px') || !ring.off.startsWith('dashed 2px') || !ring.off.endsWith(' 1px')) bad.push(`${name} the focus on the slider at fault: ${JSON.stringify(ring)}`);
+      // the message beside a slider in the Advanced fold: the fold opens to show it
+      await page.evaluate(() => { document.getElementById('pg-advanced').open = false; });
+      await p14Pick(page, 0);
+      await p14Set(page, 'sp-generation', await page.evaluate(() => window.ZSim.PATHOGEN.PARAM_META.find((m) => m.key === 'generation').steps.length - 1));
+      await p14Set(page, 'sp-onsetDeath', 0);
+      await sleep(100);
+      await p14Guard(page);
+      const c = await page.evaluate(() => { const $ = (id) => document.getElementById(id), T = (k) => window.ZTerms.t('pathogen', k), r = $('pg-check').getBoundingClientRect(), d = $('setup').querySelectorAll('[aria-describedby~="pg-check"]'); return { says: d.length === 1 && d[0].getAttribute('aria-invalid') === 'true', seen: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === $('pg-check'), fold: $('pg-advanced').open, beside: $('pg-check').previousElementSibling === $('sp-onsetDeath').closest('.slider-row'), text: $('pg-check').textContent.endsWith(T('check.death')), invalid: $('sp-onsetDeath').getAttribute('aria-invalid') === 'true', one: $('setup').querySelectorAll('[aria-invalid]').length === 1 }; });
+      for (const q of Object.keys(c)) if (!c[q]) bad.push(`${name} a slider in the fold: ${q}`);
+      await p14Pick(page, 0);
+      const e = await page.evaluate(() => { const $ = (id) => document.getElementById(id); return { gone: $('pg-check').hidden, marks: !$('setup').querySelector('[aria-invalid]'), on: !$('btn-start').disabled, foot: $('su-foot').textContent.startsWith('Opens ready at day 0.') }; });
+      for (const q of Object.keys(e)) if (!e[q]) bad.push(`${name} a possible disease again: ${q}`);
+      if (await helps() !== h0) bad.push(`${name}: the sliders' descriptions after the fault`);
+      if (page._log.errors.length) bad.push(`${name}: errors` + errNote(page));
+    } catch (e) { bad.push(`${name}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  // the run's panel at the four sizes
+  for (const [name, vp] of P14_SIZES) {
+    const page = await openPage(ctx, `p14-panel-${vp.width}`, { view: vp });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+      await p14Pick(page, 0);
+      await p14Start(page);
+      await p14Rule12(page);
+      await sleep(200);
+      await p14Guard(page);
+      const a = await page.evaluate((Lv) => {
+        const $ = (id) => document.getElementById(id), row = $('p-orders').closest('.slider-row'), R = row.getBoundingClientRect(), sl = $('p-orders').getBoundingClientRect(), tk = [...row.querySelectorAll('.resp-ticks > span')], f = $('resp-means');
+        const box = (n) => { const g = document.createRange(); g.selectNodeContents(n); return g.getBoundingClientRect(); }, text = tk.map(box);
+        const fh = () => f.getBoundingClientRect().height - f.querySelector('summary').getBoundingClientRect().height;
+        const closed = !!f && !f.open && fh() <= 1, tall = !!f && f.querySelector('summary').getBoundingClientRect().height >= 23.5;
+        if (f) f.open = true;
+        const lk = (e) => { const c = getComputedStyle(e); return [c.fontSize, c.lineHeight, c.color].join(); }, list = f && f.querySelector('.su-means');
+        return { look: !!list && lk(list) === lk($('h-orders')), names: tk.map((s) => s.querySelector('b').textContent).join('|') === Lv.L.join('|'), thresholds: tk.map((s) => (s.querySelector('span') || { textContent: '' }).textContent).join('|') === Lv.inv.map((x) => (x ? '1 in ' + x : '')).join('|'),
+          under: tk.every((s) => s.getBoundingClientRect().top >= sl.bottom - 1), ends: Math.abs(text[0].left - sl.left) <= 2 && Math.abs(text[3].right - sl.right) <= 2,
+          inRow: text.every((b) => b.left >= R.left - 0.5 && b.right <= R.right + 0.5), apart: text.every((b, k) => !k || b.left >= text[k - 1].right - 0.5), closed, tall,
+          means: !!f && [...f.querySelectorAll('li')].map((x) => x.textContent).join('|') === Lv.means.join('|') && fh() >= 4 * 12,
+          help: $('h-orders').textContent === Lv.means[window.ZSim.PATHOGEN.PARAM_META.find((m) => m.key === 'orders').steps.indexOf(window.ZedDebug.sim.params.orders)], sw: document.documentElement.scrollWidth <= innerWidth };
+      }, await page.evaluate(P14_LEVELS));
+      for (const k of Object.keys(a)) if (!a[k]) bad.push(`${name} the panel: ${k}`);
+      if (page._log.errors.length) bad.push(`${name}: errors` + errNote(page));
+    } catch (e) { bad.push(`${name}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  check('[p14-wording] U14-25: the Derived line as a labelled list in one text, shown a line to a fact, with "latent" gone and the note on case fatality outside it, only while the two rates differ; Stay-at-home\'s four levels as tick labels in the drawer\'s row and on the panel with their thresholds, in order under the slider, their meanings in "Why this level?" and in the panel\'s fold, set as the panel\'s help, no per-level help in the drawer; an impossible value\'s message next to its slider (an alert, the slider marked invalid, the Advanced fold opened for its own), the reason above the pinned Start, not covered, Start solid, the focus ring on the slider at fault, and all of it gone again with a possible disease (1,440 × 900, and 375 × 760 and 320 × 568 with touch; the panel at the four sizes)',
+    bad.length === 0, bad.slice(0, 6).join('; '));
+}
+// U14-26 (plan 2.6.7, 2.6.8, plan 5.4): the tablet's stamps whole beside the page tools; the touch sizes, at every width, of the
+// controls RS-7, RA-G2R0-5, RA-G3R3-3 and RA-G3R5-2 name, and 24 px by mouse; an outside tap on the help only closes it (RS-5);
+// the help on touch (RS-11); one name for the guide (RS-12). A check's nodes must each have been measured somewhere.
+const P14_TOUCH = [['768×1024 touch', P14_SIZES[2][1]], ['1180×820 touch', { width: 1180, height: 820, deviceScaleFactor: 1, isMobile: true, hasTouch: true }], ['375×760 touch', P14_SIZES[3][1]]];
+const P14_NAMED = ['#btn-guide', '#btn-setup', '#btn-theme', '#btn-help', '#help-guide', '#btn-play', '#btn-step', '#speed button', '#btn-live', '#btn-day-back', '#btn-day-fwd', '#region-chips button', '#btn-fog', '#btn-metric', '#btn-table',
+  '#response-sliders input[type=range]', '#cp-close', '#ec-close', '#setup-close', '#guide-close', '#demo-dismiss', '#help-close', '#fog-stamp', '#fog-note-g', '#fog-note-x', '#true-off', 'button.rv-c', '.rv-names summary', '#resp-check', '#resp-cancel', '#ec-reveal-map',
+  '#ex-resume-go', '#ex-resume-discard', '#ex-brief-btn', '#ex-bar-issue', '#ex-db-aar', '#ex-db-map', '#ex-pl-save', '#ex-pl-setup', '#ex-file', 'label:has(#ex-file)', '.ex-chk', '.ex-how summary', '#ex-sheet-close'];
+// (the jump shows under 1,100 px only)
+const P14_NAMED_NARROW = ['#ex-jump', '#cp-regions-more'];
+// (by mouse: the small controls plan 5.4 names and the links and buttons package 14 added, at least 24 px)
+const P14_NAMED_MOUSE = ['#help-guide', '#fog-stamp', '#fog-note-g', '#fog-note-x', '#ex-pl-setup', '#ex-sheet-close', '#demo-choose', '#su-ex button', '#rl-all', '#rc-set', '#rc-ex', '#rb-adj', '#btn-day-back', '#btn-day-fwd', '#speed button', '#resp-check', '#resp-cancel', '#ec-reveal-map', '#true-off', 'button.rv-c', '.rv-names summary'];
+const p14Boxes = (page, sels, min) => page.evaluate((S, m) => {
+  const out = [];
+  for (const s of S) {
+    let n = 0;
+    for (const e of document.querySelectorAll(s)) {
+      if (e.closest('[hidden]') || !e.getClientRects().length) continue;
+      const r = e.getBoundingClientRect();
+      n++;
+      if (r.width < m - 0.5 || r.height < m - 0.5) out.push(`${s} ${Math.round(r.width)}×${Math.round(r.height)}`);
+    }
+    if (n) out.push('=' + s);
+  }
+  return out;
+}, sels, min);
+const P14_STAMPS = () => {
+  const t = document.querySelector('.mast-tools').getBoundingClientRect(), out = [];
+  for (const e of document.querySelectorAll('.brand > .day-stamp, .brand > .fog-stamp, .brand > .demo-stamp, .brand > .pg-stamp')) {
+    if (e.closest('[hidden]') || !e.getClientRects().length) continue;
+    const r = e.getBoundingClientRect(), y = r.top + r.height / 2;
+    const seen = [r.left + 6, r.left + r.width / 2, r.right - 6].every((x) => { const h = document.elementFromPoint(x, y); return h === e || e.contains(h); });
+    const clear = r.right <= innerWidth && r.left >= 0 && (r.bottom <= t.top + 0.5 || r.top >= t.bottom - 0.5 || r.right <= t.left + 0.5) && e.scrollWidth <= e.clientWidth + 1;
+    out.push([e.id || e.className, seen && clear]);
+  }
+  return out;
+};
+// (U14-26's "every control", at 768×1,024 with touch. A radio or check box is measured by its label, its target, and a Table
+// row's link by its row, which a tap selects. Not counted: the skip link, off-screen until a key moves to it; the story bar's
+// marks, whose stories the dispatches also hold; a link inside a sentence, where 2.5.8 asks only for the spacing it has, but a
+// link alone in its paragraph, list item or description is counted, and so is a dispatch's whole-row button)
+const P14_EVERY = () => {
+  const out = [];
+  for (const q of document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary')) {
+    const e = (q.matches('input[type=radio], input[type=checkbox]') && q.closest('label')) || (q.matches('#country-table tbody th button.link') && q.closest('tr')) || q;
+    if (e.closest('[hidden]') || !e.getClientRects().length || (q.tagName !== 'SUMMARY' && q.closest('details:not([open])'))) continue;
+    const lone = e.matches(':is(p, li, dd) > button.link') && e.parentElement.textContent.trim() === e.textContent.trim();
+    if (!lone && e.matches('.skip-link, .story-marker, :is(.dispatch-text, p, li, dd) button.link:not(.dispatch-text)')) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 43.5 || r.height < 43.5) out.push(`${e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0]} in ${e.parentElement.id || e.parentElement.className || e.parentElement.tagName} ${Math.round(r.width)}×${Math.round(r.height)}`);
+  }
+  return out;
+};
+async function p14Touch(ctx) {
+  const bad = [], seen = new Set(), seen24 = new Set(), every = new Set();
+  const named = [...P14_NAMED, ...P14_NAMED_NARROW];
+  const take = async (page, tag, min = 44, set = seen) => { await p14Guard(page); for (const x of await p14Boxes(page, named, min)) { if (x[0] === '=') set.add(x.slice(1)); else bad.push(`${tag}: ${x}`); } if (tag.startsWith('768')) for (const x of await page.evaluate(P14_EVERY)) every.add(`${tag}: ${x}`); };
+  const stamps = async (page, tag) => { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(150); await p14Guard(page); const s = await page.evaluate(P14_STAMPS); if (!s.length || s.some((x) => !x[1])) bad.push(`${tag}: stamps ${JSON.stringify(s)}`); return s.map((x) => x[0]); };
+  const forced = (page, on) => page.evaluate((v) => { for (const id of ['resp-check', 'resp-cancel']) document.getElementById(id).hidden = !v; }, on);   // (what they are shown by is U14-9's; here only their size)
+  for (const [tag, vp] of P14_TOUCH) {
+    // the demo; fog on; a run viewed in the past; a country's panel; the guide; the drawer
+    const page = await openPage(ctx, `p14-touch-${vp.width}`, { view: vp });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Guard(page);
+      if (!await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) bad.push(`${tag}: not a coarse pointer`);
+      await take(page, `${tag} the demo`);
+      await page.evaluate(() => document.getElementById('btn-help').click());
+      await sleep(250);
+      await take(page, `${tag} the help`);
+      await page.keyboard.press('Escape');
+      await sleep(150);
+      const s0 = await stamps(page, `${tag} the demo`);
+      await page.evaluate(() => document.getElementById('btn-fog').click());
+      await sleep(250);
+      await take(page, `${tag} fog on`);
+      const s1 = await stamps(page, `${tag} the demo with fog`);
+      if (vp.width === 768 && (!s0.includes('demo-stamp') || !s1.includes('fog-stamp') || !s1.includes('demo-stamp'))) bad.push(`${tag}: the stamps measured ${JSON.stringify([s0, s1])}`);
+      await page.evaluate(() => document.getElementById('btn-fog').click());
+      await sleep(150);
+      await p14Open(page);
+      await take(page, `${tag} the drawer`);
+      await p14Start(page);
+      await page.evaluate(() => window.ZedDebug.runTo(12));
+      await page.keyboard.press('ArrowLeft');
+      await sleep(250);
+      await take(page, `${tag} a past day`);
+      await page.evaluate(() => document.getElementById('btn-live').click());
+      await forced(page, true);
+      await take(page, `${tag} the result's buttons`);
+      await forced(page, false);
+      await page.evaluate((k) => window.ZedDebug.select(k), '076');
+      await waitFor(page, () => !document.getElementById('country').hidden);
+      await sleep(250);
+      await take(page, `${tag} a country's panel`);
+      await page.evaluate(() => document.getElementById('cp-close').click());
+      await page.evaluate(() => document.getElementById('btn-table').click());
+      await sleep(300);
+      await take(page, `${tag} the Table`);
+      await page.evaluate(() => document.getElementById('btn-table').click());
+      await page.evaluate(() => document.getElementById('btn-guide').click());
+      await sleep(350);
+      await take(page, `${tag} the guide`);
+      await page.keyboard.press('Escape');
+      if (page._log.errors.length) bad.push(`${tag}: errors` + errNote(page));
+    } catch (e) { bad.push(`${tag}: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+    // the reveal after a fog run: the true map's banner, its countries, "Show which"
+    const rv = await openPage(ctx, `p14-touch-rv-${vp.width}`, { view: vp, fog: true });
+    try {
+      await rv.evaluate(() => window.ZedDebug.pause());
+      await p14Code(rv, P14_SHAMBLER);
+      await rv.evaluate(() => window.ZedDebug.runToEnd());
+      if (!await waitFor(rv, () => !document.getElementById('endcard').hidden && !document.getElementById('ec-rv-sum').hidden, null, 20000)) throw new Error('no reveal');
+      await sleep(400);
+      await rv.evaluate(() => { for (const d of document.querySelectorAll('.rv-names details')) d.open = true; });
+      await take(rv, `${tag} the reveal`);
+      await rv.evaluate(() => document.getElementById('ec-reveal-map').click());
+      await p14Settle(rv);
+      await take(rv, `${tag} the true map`);
+      if (rv._log.errors.length) bad.push(`${tag} the reveal: errors` + errNote(rv));
+    } catch (e) { bad.push(`${tag} the reveal: ${e.message.split('\n')[0]}`); } finally { await rv.close(); }
+    // the exercise: the desk, the brief's sheet, the debrief bar's two buttons, the reload's cover, the planner, Open
+    const ex = await openPage(ctx, `p14-touch-ex-${vp.width}`, { view: vp });
+    try {
+      await p14Discard(ex);
+      await ex.evaluate(() => window.ZedDebug.pause());
+      await p10Start(ex, P10_UAE, { injects: [P10_NEWS] });
+      await take(ex, `${tag} the desk`);
+      await stamps(ex, `${tag} the exercise`);
+      await ex.evaluate(() => { document.getElementById('ex-db').hidden = false; });   // (its state is U14-13's; here only its size)
+      await take(ex, `${tag} the debrief bar`);
+      await ex.evaluate(() => { document.getElementById('ex-db').hidden = true; window.ZedDebug.exercise.sheet('brief'); });
+      await sleep(250);
+      await take(ex, `${tag} the brief`);
+      await ex.evaluate(() => document.getElementById('ex-sheet-close').click());
+      await p14Fresh(ex);
+      await ex.waitForFunction(() => !document.getElementById('ex-resume').hidden, { timeout: 30000 });
+      await take(ex, `${tag} the reload's cover`);
+      await p14Discard(ex);
+      await ex.evaluate(() => window.ZedDebug.pause());
+      await p14Open(ex);
+      await ex.evaluate(() => document.getElementById('ex-plan').click());
+      await sleep(250);
+      await take(ex, `${tag} the planner`);
+      await ex.evaluate(() => document.getElementById('ex-sheet-close').click());
+      await sleep(200);
+      await p14Open(ex);
+      await ex.evaluate(() => document.getElementById('ex-open').click());
+      await sleep(250);
+      await take(ex, `${tag} Open a plan or record`);
+      if (ex._log.errors.length) bad.push(`${tag} the exercise: errors` + errNote(ex));
+    } catch (e) { bad.push(`${tag} the exercise: ${e.message.split('\n')[0]}`); } finally { await ex.close(); }
+  }
+  const miss = named.filter((s) => !seen.has(s));
+  if (miss.length) bad.push(`never measured: ${miss.join(', ')}`);
+  check('[p14-touch] U14-26: at 768 × 1,024 with touch every control is at least 44 px under pointer: coarse: the demo, fog, the help, the drawer, the guide, a past day, a country\'s panel, the Table, the reveal, the true map, the desk, its sheets, the reload\'s cover and the planner', every.size === 0, [...every].slice(0, 14).join('; '));
+  // a disease's stamp at 768 with touch
+  const dz = await openPage(ctx, 'p14-touch-disease', { view: P14_SIZES[2][1] });
+  try {
+    await dz.evaluate(() => window.ZedDebug.pause());
+    await p14Disease(dz, 3);
+    const s = await stamps(dz, '768×1024 touch a disease');
+    if (!s.includes('pg-stamp')) bad.push(`768×1024 touch a disease: stamps ${JSON.stringify(s)}`);
+  } catch (e) { bad.push(`a disease: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await dz.close(); }
+  // by mouse: at least 24 px
+  const ms = await openPage(ctx, 'p14-touch-mouse', { view: P14_SIZES[1][1], fog: true });
+  try {
+    await ms.evaluate(() => window.ZedDebug.pause());
+    const mine = async (page, t) => { await p14Guard(page); for (const x of await p14Boxes(page, P14_NAMED_MOUSE, 24)) { if (x[0] === '=') seen24.add(x.slice(1)); else bad.push(`1280×720 by mouse ${t}: ${x}`); } };
+    await ms.evaluate(() => { document.getElementById('fog-note').hidden = false; });
+    await mine(ms, 'fog');
+    await ms.evaluate(() => document.getElementById('btn-help').click());
+    await sleep(250);
+    await mine(ms, 'the help');
+    await ms.keyboard.press('Escape');
+    await sleep(150);
+    await p14Open(ms);
+    await mine(ms, 'the drawer');
+    await ms.evaluate(() => document.getElementById('ex-plan').click());
+    await sleep(250);
+    await mine(ms, 'the planner');
+    await ms.evaluate(() => document.getElementById('ex-sheet-close').click());
+    await sleep(200);
+    await p14Open(ms);
+    await p14Start(ms);
+    await sleep(200);
+    await mine(ms, 'Ready');
+    await ms.evaluate(() => window.ZedDebug.runTo(12));
+    await ms.keyboard.press('ArrowLeft');
+    await sleep(250);
+    await mine(ms, 'a past day');
+    await ms.evaluate(() => document.getElementById('btn-live').click());
+    await forced(ms, true);
+    await mine(ms, 'the result\'s buttons');
+    await forced(ms, false);
+    await ms.evaluate((k) => window.ZedDebug.select(k), '076');
+    await waitFor(ms, () => !document.getElementById('country').hidden);
+    await sleep(250);
+    await mine(ms, 'a country\'s panel');
+    const rv = await openPage(ctx, 'p14-touch-mouse-rv', { view: P14_SIZES[1][1], fog: true });
+    try {
+      await rv.evaluate(() => window.ZedDebug.pause());
+      await p14Code(rv, P14_SHAMBLER);
+      await rv.evaluate(() => window.ZedDebug.runToEnd());
+      if (!await waitFor(rv, () => !document.getElementById('endcard').hidden && !document.getElementById('ec-rv-sum').hidden, null, 20000)) throw new Error('no reveal');
+      await sleep(400);
+      await rv.evaluate(() => { for (const d of document.querySelectorAll('.rv-names details')) d.open = true; });
+      await mine(rv, 'the reveal');
+      await rv.evaluate(() => document.getElementById('ec-reveal-map').click());
+      await p14Settle(rv);
+      await mine(rv, 'the true map');
+    } finally { await rv.close(); }
+    if (P14_NAMED_MOUSE.some((s) => !seen24.has(s))) bad.push(`by mouse, never measured: ${P14_NAMED_MOUSE.filter((s) => !seen24.has(s)).join(', ')}`);
+  } catch (e) { bad.push(`by mouse: ${e.message.split('\n')[0]}`); } finally { await ms.close(); }
+  // (either side of the width where the tools share the brand's row, fog on, in the demo and in a disease's run: RI-G4R2-6)
+  for (const width of [480, 484, 489, 490, 500]) {
+    const sp = await openPage(ctx, `p14-stamp-${width}`, { view: { width, height: 760, deviceScaleFactor: 1, isMobile: true, hasTouch: true } });
+    try {
+      await sp.evaluate(() => { const D = window.ZedDebug; D.pause(); D.setFog(true); });
+      await sleep(200);
+      const a = await stamps(sp, `${width} px, the demo with fog`);
+      await p14Code(sp, P14_EARLY);
+      await sp.evaluate(() => { const D = window.ZedDebug; D.pause(); D.setFog(true); });
+      await sleep(200);
+      const b = await stamps(sp, `${width} px, a disease with fog`);
+      await sp.evaluate(() => window.ZedDebug.setFog(false));
+      if (!a.includes('fog-stamp') || !b.includes('fog-stamp') || !b.some((x) => x.includes('pg-stamp'))) bad.push(`${width} px: the stamps measured ${JSON.stringify([a, b])}`);
+      if (sp._log.errors.length) bad.push(`${width} px: errors` + errNote(sp));
+    } catch (e) { bad.push(`${width} px: ${e.message.split('\n')[0]}`); } finally { await sp.close(); }
+  }
+  check('[p14-touch] U14-26: under pointer: coarse at 768 × 1,024, 1,180 × 820 and 375 × 760 the transport, the header buttons, region chips, Fog of war, sliders, close buttons and the controls RA-G2R0-5, RA-G3R3-3 and RA-G3R5-2 name are each at least 44 px, each measured somewhere; by mouse at 1,280 × 720 the small ones at least 24 px; at 768 × 1,024 with touch every stamp whole and clear of the page tools (the demo, demo plus fog, an exercise, a disease), and at 480 to 500 px with fog on, in the demo and a disease',
+    bad.length === 0, bad.slice(0, 8).join('; '));
+  // RS-5, RS-11, RS-12
+  const b2 = [];
+  for (const [tag, vp, touch] of [['768×1024 touch', P14_SIZES[2][1], true], ['375×760 touch', P14_SIZES[3][1], true], ['1440×900', P14_SIZES[0][1], false]]) {
+    const page = await openPage(ctx, `p14-help-${vp.width}`, { view: vp });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      const press = (p) => (touch ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
+      // a region chip beside the popover
+      await page.evaluate(() => { const c = document.querySelectorAll('#region-chips button'); c[c.length - 1].scrollIntoView({ block: 'end' }); });
+      await p14Settle(page);
+      await page.evaluate(() => document.getElementById('btn-help').click());
+      await sleep(350);
+      await p14Guard(page);
+      const pt = await page.evaluate(() => {
+        const h = document.getElementById('help').getBoundingClientRect();
+        const c = [...document.querySelectorAll('#region-chips button:not([aria-pressed="true"])')].map((b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: b.dataset.region }; }).find((p) => p.y > 0 && p.y < innerHeight - 2 && (p.x < h.left || p.x > h.right || p.y < h.top || p.y > h.bottom));
+        return c ? Object.assign(c, { on: document.elementFromPoint(c.x, c.y).id, day: window.ZedDebug.sim.day }) : null;
+      });
+      if (!pt) { b2.push(`${tag}: no chip beside the popover`); continue; }
+      await press(pt);
+      await sleep(400);
+      const a = await page.evaluate((r) => { const $ = (id) => document.getElementById(id); return { closed: $('help').hidden, chip: document.querySelector(`#region-chips button[data-region="${r}"]`).getAttribute('aria-pressed') === 'false', world: document.querySelector('#region-chips button[data-region="world"]').getAttribute('aria-pressed') === 'true', panel: $('country').hidden, focus: document.activeElement === $('btn-help'), cover: !$('help-cover').getClientRects().length }; }, pt.r);
+      if (pt.on !== 'help-cover') b2.push(`${tag}: under the tap ${pt.on}`);
+      for (const k of Object.keys(a)) if (!a[k]) b2.push(`${tag} an outside ${touch ? 'tap' : 'click'}: ${k}`);
+      // on the map: closes, and no country opens
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await sleep(150);
+      await page.evaluate(() => document.getElementById('btn-help').click());
+      await sleep(350);
+      const mp = await countryPoint(page, '076');
+      const beside = mp && await page.evaluate((p) => { const h = document.getElementById('help').getBoundingClientRect(); return p.x < h.left || p.x > h.right || p.y < h.top || p.y > h.bottom; }, mp);
+      if (beside) {
+        await press(mp);
+        await sleep(400);
+        const m = await page.evaluate(() => ({ closed: document.getElementById('help').hidden, panel: document.getElementById('country').hidden }));
+        if (!m.closed || !m.panel) b2.push(`${tag} a tap on the map: ${JSON.stringify(m)}`);
+      } else await page.keyboard.press('Escape');
+      await sleep(150);
+      // the help's order, its fold and its close button
+      await page.evaluate(() => document.getElementById('btn-help').click());
+      await sleep(350);
+      await p14Guard(page);
+      const h = await page.evaluate(() => {
+        const $ = (id) => document.getElementById(id), top = (e) => e.getBoundingClientRect().top, f = $('help-keys'), c = $('help-close'), r = c.getBoundingClientRect(), H = $('help'), H0 = H.getBoundingClientRect();
+        const o = { close: c.getClientRects().length > 0, fold: !!f, shut: !!f && !f.open && f.getBoundingClientRect().height <= f.querySelector('summary').getBoundingClientRect().height + 4, keys: !f, keysFirst: top($('help-title')) < top($('help-guide')), first: top($('help-guide')) < top($('about-title')), last: !!f && top($('about-title')) < top(f) && !f.nextElementSibling, title: !!f && f.contains($('help-title')), big: r.width >= 43.5 && r.height >= 43.5, inside: r.top >= H0.top - 0.5 && r.right <= H0.right + 0.5, sw: H.scrollWidth <= H.clientWidth, named: H.getAttribute('aria-labelledby') };
+        H.scrollTop = H.scrollHeight;
+        return o;
+      });
+      await sleep(100);
+      const stuck = await page.evaluate(() => { const r = document.getElementById('help-close').getBoundingClientRect(), H = document.getElementById('help').getBoundingClientRect(); return r.top >= H.top - 0.5 && r.bottom <= H.bottom + 0.5; });
+      if (touch) {
+        const w = { close: h.close, fold: h.fold, shut: h.shut, hidden: !h.keys, foot: !h.keysFirst, first: h.first, last: h.last, title: h.title, big: h.big, inside: h.inside, sw: h.sw, stuck, named: h.named === 'about-title help-title' };
+        for (const k of Object.keys(w)) if (!w[k]) b2.push(`${tag} the help: ${k}`);
+        const o = await page.evaluate(() => { const f = document.getElementById('help-keys'), s = f.querySelector('summary').getBoundingClientRect(); f.open = true; return { tall: s.height >= 43.5, shown: document.getElementById('help-list').getBoundingClientRect().height > 40 && f.getBoundingClientRect().height > s.height + 40, sw: document.getElementById('opt-keys').getClientRects().length > 0 }; });
+        for (const k of Object.keys(o)) if (!o[k]) b2.push(`${tag} the help's fold: ${k}`);
+        await page.evaluate(() => { document.getElementById('help-keys').open = false; document.getElementById('help').scrollTop = 0; });
+        await sleep(100);
+        const q = await page.evaluate(() => { const r = document.getElementById('help-close').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+        await page.touchscreen.tap(q.x, q.y);
+        await sleep(300);
+        const e = await page.evaluate(() => ({ closed: document.getElementById('help').hidden, focus: document.activeElement === document.getElementById('btn-help') }));
+        if (!e.closed || !e.focus) b2.push(`${tag} the close button: ${JSON.stringify(e)}`);
+      } else {
+        if (h.close || h.fold || !h.keys || !h.keysFirst || h.named !== 'help-title about-title') b2.push(`${tag} the help by mouse keeps its order: ${JSON.stringify(h)}`);
+        await page.keyboard.press('Escape');
+      }
+      if (page._log.errors.length) b2.push(`${tag}: errors` + errNote(page));
+    } catch (e) { b2.push(`${tag}: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+  }
+  check('[p14-touch] U14-26: a tap or click outside the open help lands on its cover and only closes it: no region chip changes, no country opens, focus back on "?" (RS-5); on touch the help opens with the guide and the data sources, the shortcuts folded last, a 44 px close button that stays in view (RS-11), and by mouse its order is unchanged (768 × 1,024 and 375 × 760 with touch, 1,440 × 900)',
+    b2.length === 0, b2.slice(0, 6).join('; '));
+  const b3 = [];
+  for (const [tag, vp] of [['320×568 touch', { width: 320, height: 568, deviceScaleFactor: 1, isMobile: true, hasTouch: true }], ['375×760 touch', P14_SIZES[3][1]], ['768×1024 touch', P14_SIZES[2][1]], ['1440×900', P14_SIZES[0][1]]]) {
+    const page = await openPage(ctx, `p14-guide-${vp.width}`, { view: vp });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Guard(page);
+      const g = await page.evaluate(() => {
+        const $ = (id) => document.getElementById(id), r = $('btn-guide').getBoundingClientRect(), t = [...document.querySelectorAll('.mast-tools > button')].map((b) => b.getBoundingClientRect());
+        return { btn: $('btn-guide').textContent === 'How it works' && r.width > 40 && r.left >= 0 && r.right <= innerWidth, help: $('help-guide').textContent === 'How it works', key: [...document.querySelectorAll('#help-list > div')].some((d) => d.querySelector('dt').textContent === 'G' && d.querySelector('dd').textContent.startsWith('How it works')), old: !document.querySelector('.guide-short, .guide-long'), row: t.every((b) => Math.abs(b.top - t[0].top) < 1 && b.right <= innerWidth), sw: document.documentElement.scrollWidth <= innerWidth };
+      });
+      for (const k of Object.keys(g)) if (!g[k]) b3.push(`${tag}: ${k}`);
+      if (page._log.errors.length) b3.push(`${tag}: errors` + errNote(page));
+    } catch (e) { b3.push(`${tag}: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+  }
+  check('[p14-touch] U14-26: the guide has one name, "How it works", on its button at 320, 375, 768 and 1,440 px, in the help\'s link and for shortcut G; the page tools keep to one row, and nothing scrolls sideways (RS-12)', b3.length === 0, b3.slice(0, 6).join('; '));
+}
 async function p14Main(browser) {
   let stop = false;
   const each = async (name, fn) => {
@@ -14377,6 +15686,14 @@ async function p14Main(browser) {
   await each('[p14-proj] U14-19 the projector view', p14Proj);
   await each('[p14-exaxe] plan 4.1 axe on the projector switch and the reload cover', p14ExAxe);
   await each('[p14-exwalk] plan 4.1 2.4.11 through the desk and the debrief bar', p14ExWalk);
+  // (stage 4)
+  await each('[p14-timeline] U14-21 the timeline', p14Timeline);
+  await each('[p14-map] U14-22 the map and its key', p14Map);
+  await each('[p14-board] U14-23 the board and the dispatches', p14Board);
+  await each('[p14-day0] U14-4 stage 4\'s caches', p14CachesS4);
+  await each('[p14-wording] U14-25 the disease set-up\'s wording', p14Wording);
+  await each('[p14-touch] U14-26 touch, stamps, the help and the guide\'s name', p14Touch);
+  await each('[p14-axe] plan 4.1 axe on stage 4\'s new states', p14AxeS4);
   await each('[p14-axe] plan 4.1 axe on stage 1\'s new states', p14Axe);
   await each('[p14-a11y] plan 4.1 2.4.11 while tabbing and forced colours', p14Focus);
 }
