@@ -2439,6 +2439,29 @@ The fragment is 1,633,698 bytes and the offline file 2,211,261 bytes.
   new hooks `ZedDebug.ghostEdge`, `ordersMarked` and `boardSort`. Stage 6 owes the new `--st-c` and the two old names
   in SPEC.
 
+**Stage 5's rule 12 stop and the user's answers (7 November 2026).** Checker C2 stopped stage 5's re-check under plan
+6.2's last item. Its scripts pressed arrow keys meant for a slider in a closed fold. A focus call had failed silently,
+so focus stayed on the checked preset and the keys walked the preset group to two held-out presets. No run started, no
+screenshot was taken, and no preset name or K4 text was printed. One parameter value of each of the two presets was
+printed in that agent's own tool output, so it stands in the session's private transcript. By the agent's account it
+is in no file, and the orchestrator has seen neither value. The final review had not started. The user's answers bind
+the rest of the package.
+- **The breach.** R-H audits all twelve re-check folders before anything else runs, without re-running any script that
+  presses a key. The next exposure entry records the breach. If the audit finds anything more, the package stops
+  again.
+- **The stricter rule on keys.** Every agent that drives the page from now on presses keys through one helper. Before
+  each press it reads `document.activeElement` and refuses unless that is the exact element it means; a focus or click
+  call is never trusted to have moved focus. After each press it reads the checked preset's `PRESET_ORDER` index and
+  stops at once unless it is 0 or 1, before it reads anything else. No slider value or parameter is read while another
+  preset could be checked.
+- **C2's unfinished checks.** A fresh checker finishes what C2 left: DM-8's at-risk note and bins row by row, and
+  whether DM-11's easing is on the page. C2's other verdicts and its 28 item rows stand.
+- **The tooltip (RI-G4R0-6).** The guide button's tooltip takes the one name, "How it works (G)", in `src/index.html`
+  and `src/app.js`, and U-1's pin at `test/build.test.mjs:127` re-pins to it. That is a changed check, and nothing is
+  loosened.
+- **The nine withheld lines (RH-G4R0-4).** They stay as they are. A39 records that no reviewer has read them and that
+  U14-23's mutation runs cover their behaviour. A fault found there still goes to the user first.
+
 ---
 
 ## 6. Acceptance and stop rules
