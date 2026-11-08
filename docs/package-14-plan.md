@@ -2524,6 +2524,22 @@ U4-4 and U6-1, and so read as citations of the wrong check.
   whose styles sit in the header P11-X6 pins. Each sits outside plan 4.3 or the ruling, and each is a minor or carried
   item. RI-G4R3-3 (a) is no longer left.
 
+**G5's second stop and the user's answer (8 November 2026).** P made the renaming and RI-G4R3-3 (a), and G5 ran again
+from the start. It changed no file apart from `dist`. It fails two pre-package checks, U12-8 and E21, which passed at
+G4. Both are regressions of this round, to be fixed in the page, not in the checks: SK1-10's month line on the phone's
+where-and-when button is cut with an ellipsis, and SK2-1's taller left column makes the setup drawer scroll at
+1440x900. R-I and R-A both fail, with 3 and 6 MUSTs: the two checks, the disease short label on a phone without
+"illustrative", and four places where focus is lost or left off screen. The re-run of the zombie play stopped at ZM-4.
+Every route passes at 1440x900, 1280x720 and 768x1024 touch. On a phone, after two region links in a row, the sheet
+keeps its scroll past the orders for every later route. b299815 failed every phone route, so this is not a regression.
+The checkers found the other seven open majors and U6-1 fixed, and the majors fixed at stage 5's first part still
+hold, apart from ZM-1 to ZM-3, which were not re-run. The zombie play's checker and R-H did not run.
+- **The user's answer.** One more fix round, for ZM-4 alone. The zombie play's re-run and its checker run again in
+  full and do not stop for ZM-4; R-H follows. G5's fix round then fixes ZM-4's phone fault with the other MUSTs, and
+  the re-check after it drives ZM-4 at every size and route. A ZM-4 still not fixed then is a plan 6.2 stop, with no
+  further round. This departs from plan 6.2's "a major still not fixed after one fix round" for ZM-4 only, and A39
+  records it.
+
 ---
 
 ## 6. Acceptance and stop rules
