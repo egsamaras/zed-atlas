@@ -2505,6 +2505,25 @@ each with one decision, in the work folder.
 - **G5.** As G4, with six re-run reviewers and six checkers driving every fixed id and items 1 and 3 at the four
   sizes, under the stricter key rule. A major not fixed after this round is a plan 6.2 stop.
 
+**G5's first stop and the user's answer (8 November 2026).** The five builders and I's allow-list step finished. Each
+of the 141 ids is fixed, apart from six parts left with their reasons, none of them a major or a MUST. Gate G5 then
+stopped at the spec check, before the engine checks and the build, and changed no file. `npm test` had the expected
+failures only (453 tests, 447 pass; D13-3 and S-1 at top level). Spec-check item 11 failed its guard. The builders had
+cited re-check findings in new smoke lines, and the re-check's ids U1-n to U6-n have the form of the smoke's own check
+ids, which item 11 reads wherever they stand. 23 of them are not registered. About 16 more match older checks, such as
+U4-4 and U6-1, and so read as citations of the wrong check.
+- **The user's answer.** On this round's new lines in the smoke, the page code and the tests, every citation of a
+  re-check finding takes the form `rcU3-2`, which no check reads as a check id. Citations of real checks, page text,
+  this plan and `test/fixtures/en-identity.json` stay as they are, and the renaming moves no line. Agent P makes the
+  change. P also adds the one test extension the brief left without its text, RI-G4R3-3 (a): from a past day with
+  focus on +1 day, a Replay says the run's words and no day. Item 11's guard is the check for the renaming. Then G5
+  runs again from the start, and the reviews follow as planned.
+- **Five parts left, for the record.** RA-G2R1-4 on a phone's route steps and board rows, where U7-10 and a phone
+  end-card check pin the card's close button; DM-14's third point, the 44 px links on touch; U6-2's reveal button
+  label, which U10-4 pins, and its tiles, which the ruling did not cover; and RA-G3R3-4's saved report chart size,
+  whose styles sit in the header P11-X6 pins. Each sits outside plan 4.3 or the ruling, and each is a minor or carried
+  item. RI-G4R3-3 (a) is no longer left.
+
 ---
 
 ## 6. Acceptance and stop rules
