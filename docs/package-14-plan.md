@@ -2540,6 +2540,19 @@ hold, apart from ZM-1 to ZM-3, which were not re-run. The zombie play's checker 
   further round. This departs from plan 6.2's "a major still not fixed after one fix round" for ZM-4 only, and A39
   records it.
 
+**G5's third stop and the user's answer (9 November 2026).** The zombie play's second re-run and its checker ran in
+full, and R-H passed. Fix rounds 1 and 2 followed, each with its allow-list step, gate, reviews and re-check. G5
+passes on round 2's tree: 504 of 504 smoke checks, `npm test` with the expected failures only, and the engine as it
+was. R-A and R-H pass. R-I has one MUST left: a package 14 test that cannot fail for 12 keys. Round 1's re-check found
+ZM-4 fixed. Round 2's re-check found one phone route still failing at every width from 320 to 699 px: a region link of
+the country already open, right after a region link opened it, scrolls the sheet to the region's row, and Ground
+flights and Seal borders leave the view. Round 2 did not touch that code, so round 1's re-check missed the route. The
+cause is one test in the phone sheet's scroll, which reads the sheet's own earlier scroll as the user's.
+- **The user's answer.** Round 3, which runs for R-I's MUST, also fixes this route, with a check that fails without
+  the fix. If round 3's re-check still finds a ZM-4 route open, it goes to the A39 record and the package goes on to
+  G5's commit, with no round 4. This departs a second time from plan 6.2 and from the answer of 8 November, and A39
+  records it.
+
 ---
 
 ## 6. Acceptance and stop rules
