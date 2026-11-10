@@ -722,6 +722,8 @@
     if (o === OST.NODATA) return `No data since day ${fogDownDay(i, d)} · last report day ${v.pub[i]}`;
     return `As of day ${v.asOf[i]} (report of day ${v.pub[i]})`;
   }
+  // (package 14, FW-1: a fallen country's last report, in the same words in the tooltip and the panel's top lines)
+  const fogFinal = (i, v, d) => (v.ost[i] === OST.FALLEN && v.pub[i] >= 0 ? `Final report: day ${v.pub[i]} · contact lost day ${fogLost(i, d)}` : fogAsOf(i, v, d));
   // Package 14 (FW-1): the first day of the run of days, up to day d, on which the observer's public view
   // (obs.view(t)) showed country i as No data or Fallen; -1 if it did not on day d. Worked out day by day from the
   // views, never from the frames drawn or the truth; cached per observer and per run (startRun, the build helper).
@@ -1923,7 +1925,7 @@
     // report is its final one, with the day contact was lost)
     const cs = fmtCount(v.cases[i]), rc = ttRow('Reported cases', cs);
     if (o !== OST.NONE) html += (v.D[i] >= 1 && cs === fmtCount(v.D[i]) ? rc.replace('</span>', '</span><span class="tt-q">(deaths included)</span>') : rc) + ttRow(pg() ? T('tip.dead.fog') : 'Reported dead', fmtCount(v.D[i])) + ttRow(pg() ? T('tip.active.fog') : 'Reported zombies', fmtCount(v.Z[i]));
-    html += `<div class="tt-asof">${esc(o === OST.FALLEN && v.pub[i] >= 0 ? `Final report: day ${v.pub[i]} · contact lost day ${fogLost(i, d)}` : fogAsOf(i, v, d))}</div>`;
+    html += `<div class="tt-asof">${esc(fogFinal(i, v, d))}</div>`;
     const a = sim.state.announceDay ? sim.state.announceDay[i] : -1;
     html += ttRow('First reported', o !== OST.NONE && a >= 0 && a <= d ? `Day ${a}` : 'None yet');
     if (regOn() && isSplit(i) && o !== OST.NONE) {
@@ -2623,7 +2625,7 @@
     for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) announced++;
     const known = Math.round(W.knownFallenRule[d]), rc = ruleCount(), wf = worldFallCount();
     setText($('tv-fallen'), `${known} / ${rc}`);
-    setText($('ts-fallen'), none ? FOG_EMPTY : `${announced} of ${world.inhabitedCount} have reported cases · world falls at ${wf} of ${rc}`);
+    setText($('ts-fallen'), none ? FOG_EMPTY : `${announced} of ${world.inhabitedCount} ${announced === 1 ? 'has' : 'have'} reported cases · world falls at ${wf} of ${rc}`);
     setAttr($('tile-fallen'), 'title', `${known} of the ${rc} countries drawn as shapes are known to have fallen; the world falls at ${wf}. ` +
       'Countries that fell without telling anyone are not counted until the end.' +
       (pointCount ? ` The ${pointCount} small countries drawn as dots don't count towards it.` : ''));
@@ -2636,17 +2638,18 @@
     // (R-T round 4, SHOULD: the reported figures rounded to whole people first, as the exercise desk rounds them, so the
     // tile and the desk never print the same day's figure differently: "1.65K" against "1.66K", "+360" against "+361")
     const R = Math.round, c = R(W.cases[d]), a = R(W.active[d]), de = R(W.deaths[d]);
+    let announced = 0;
+    for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) announced++;
     setText($('tv-humans'), fmtTile(c));
-    setHTML($('ts-humans'), none ? esc(FOG_EMPTY) : `${esc(T('tile.people.share', { pct: fmtPct(c / world.W0) }))} · <span class="delta">${esc(fmtDeltaPg(c - R(W.cases[back])))} this week</span>`);
+    // (package 14, DM-7: the countries that have reported under Cases, as the truth view has them, before the week's change)
+    setHTML($('ts-humans'), none ? esc(FOG_EMPTY) : `${esc(T('tile.people.share', { pct: fmtPct(c / world.W0) }))} · ${esc(T(announced === 1 ? 'tile.third.subFogOne' : 'tile.third.subFog', { hit: announced, total: world.inhabitedCount }))} · <span class="delta">${esc(fmtDeltaPg(c - R(W.cases[back])))} this week</span>`);
     setText($('tv-zombies'), fmtTile(a));
     let peak = 0, peakDay = 0;
     for (let t = 0; t <= d; t++) if (W.active[t] > peak) { peak = W.active[t]; peakDay = t; }
     // (R-T round 2, SHOULD: no "reported peak 0" while the reported peak rounds to nobody)
     setText($('ts-zombies'), none ? FOG_EMPTY : `${fmtDeltaPg(a - R(W.active[back]))} this week` + (peak >= 0.5 ? ` · reported peak ${fmtCount(peak)} on day ${peakDay}` : ''));
-    let announced = 0;
-    for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) announced++;
     setText($('tv-fallen'), fmtTile(de));
-    setText($('ts-fallen'), none ? FOG_EMPTY : T('tile.third.subFog', { hit: announced, total: world.inhabitedCount }));
+    setText($('ts-fallen'), none ? FOG_EMPTY : `${fmtDeltaPg(de - R(W.deaths[back]))} this week`);
     setAttr($('tile-fallen'), 'title', T('tile.titleFog'));
     return true;
   }
@@ -2726,7 +2729,7 @@
     ints: [], intHover: false,
     storyKey: '', axisKey: '', hScale: null, hOff: 0, pxScale: 1, logTicks: [],
     endItems: [], ghostItems: [],   // right-end labels, laid out together by placeEndLabels()
-    ye: 0, ys: 0, noteEl: null,     // (package 14, ZM-5) the log band's foot, the stack band's top, the axis note
+    ye: 0, ys: 0, noteEl: null, gNote: null, full: false,   // (package 14, ZM-5) the log band's foot, the stack band's top, the axis note, its layer; RI-G4R0-4: tlBands
     ghostCaps: [], capBelow: '',    // (package 14, RS-9) what #tl-ghost-cap holds: the ghosts' captions, the reveal's
   };
   const tx = (d) => tl.m.l + (tl.w - tl.m.l - tl.m.r) * d / tl.xMax;
@@ -2736,7 +2739,7 @@
   // Secondary (right) axis: log10 of a head count, 1 at the foot of the log band and the world's population at its top.
   const tyLog = (v) => tl.m.t + (tl.ye - tl.m.t) * (1 - Math.min(1, log10p(v) / tl.logMax));
   // A log-axis label's place: near its value, inside the log band.
-  const logSpan = (y) => ({ y, lo: Math.max(y - 40, tl.m.t), hi: Math.min(y + 40, tl.ye) });
+  const logSpan = (y) => ({ y, lo: Math.max(y - 40, tl.m.t), hi: Math.min(y + 40, tl.ye), log: true });
 
   // One polyline per series on a log axis (values below 1 sit on the baseline).
   function logPath(arr, len, X, Y, maxPts) {
@@ -2808,6 +2811,7 @@
     tl.scrub = sv('line', { class: 'scrub-rule' }, svg);
     tl.today = sv('line', { class: 'today-rule' }, svg);
     setHidden(tl.scrub, true);
+    tl.gNote = sv('g', { class: 'axis' }, svg);   // (package 14, rcU2-4: over the rules, tlNote)
 
     const sc = $('scrubber');
     sc.textContent = '';
@@ -2974,9 +2978,7 @@
     tl.w = w; tl.h = h;
     tl.m.t = isPhone() ? 20 : 22;
     tl.m.r = w < 480 ? 62 : 70;
-    // (package 14, ZM-5: the log band takes two fifths of the plot, over a gap that holds the axis note)
-    tl.ye = tl.m.t + Math.round((h - tl.m.t - tl.m.b - 14) * 0.4);
-    tl.ys = tl.ye + 14;
+    tlBands();
     tl.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     tl.svg.setAttribute('width', w);
     tl.svg.setAttribute('height', h);
@@ -2987,6 +2989,18 @@
     // A finished run's fitted domain leaves room for the labels at this width.
     if (sim && sim.outcome && !tl.tween) tl.xMax = domainWant();
     drawTimelineAll();
+  }
+
+  // (package 14, RI-G4R0-4: a disease run under fog draws nothing in the stack band until the end, so the log band takes the plot
+  // and the left axis goes, a baseline apart. The same state as drawAreas's branch that clears the truth's areas; ghosts wait for
+  // the end too)
+  const tlFull = () => !!sim && pg() && fogActive() && !sim.outcome && !!fogWorld();
+  function tlBands() {
+    const plot = tl.h - tl.m.t - tl.m.b - 14;
+    tl.full = tlFull();
+    // (package 14, ZM-5: the log band takes two fifths of the plot, over a gap that holds the axis note)
+    tl.ye = tl.m.t + (tl.full ? plot : Math.round(plot * 0.4));
+    tl.ys = tl.ye + 14;
   }
 
   function drawTimelineAll() {
@@ -3000,7 +3014,7 @@
   }
 
   function drawAxis() {
-    const key = tl.w + ':' + tl.h + ':' + f1(tl.xMax);
+    const key = tl.w + ':' + tl.h + ':' + f1(tl.xMax) + ':' + tl.full;
     if (key === tl.axisKey) return;
     tl.axisKey = key;
     const g = tl.gAxis;
@@ -3009,7 +3023,7 @@
     [0, 0.5, 1].forEach((f) => {
       const y = f1(ty(f));
       sv('line', { x1: x0, x2: x1, y1: y, y2: y }, g);
-      sv('text', { x: x0 - 6, y, dy: '0.32em', 'text-anchor': 'end' }, g).textContent = Math.round(f * 100) + '%';
+      if (!tl.full) sv('text', { x: x0 - 6, y, dy: '0.32em', 'text-anchor': 'end' }, g).textContent = Math.round(f * 100) + '%';
     });
     // Ticks every 30 days (every 10 on a short, fitted chart); labels as often as they fit.
     const pxDay = (x1 - x0) / tl.xMax;
@@ -3026,14 +3040,21 @@
       if (lg > tl.logMax + 0.01) continue;
       const y = tyLog(Math.pow(10, lg));
       sv('line', { x1: x0, x2: x1, y1: f1(y), y2: f1(y) }, g);
-      sv('line', { class: 'log-tickmark', x1: x1, x2: x1 + 3, y1: f1(y), y2: f1(y) }, g);
-      const el = sv('text', { class: 'log-tick', x: x1 + 5, y: f1(y), dy: '0.32em' }, g);
+      // (package 14, rcU2-4: past the day marker's dot at the plot's right edge, which covered the top tick at day 730)
+      sv('line', { class: 'log-tickmark', x1: x1, x2: x1 + 7, y1: f1(y), y2: f1(y) }, g);
+      const el = sv('text', { class: 'log-tick', x: x1 + 10, y: f1(y), dy: '0.32em' }, g);
       el.textContent = lab;
-      tl.logTicks.push({ el, x: x1 + 5, y, len: 0 });
+      tl.logTicks.push({ el, x: x1 + 10, y, len: 0 });
     }
-    // (package 14, DM-15: one note for the right axis, in the gap between the bands, in place of every label's "(log)")
-    tl.noteEl = sv('text', { class: 'tl-axis-note', x: x1, y: f1(tl.ye + 7), dy: '0.32em', 'text-anchor': 'end' }, g);
+    // (package 14, DM-15: one note for the right axis, in the gap between the bands, in place of every label's "(log)"; rcU2-4: on a
+    // background of its own, over the day's rule, which crossed it wherever a run ended under it)
+    tl.gNote.textContent = '';
+    const nb = sv('rect', { class: 'tl-axis-bg', y: tl.ye + 1, height: 12 }, tl.gNote);
+    tl.noteEl = sv('text', { class: 'tl-axis-note', x: x1, y: f1(tl.ye + 7), dy: '0.32em', 'text-anchor': 'end' }, tl.gNote);
     tl.noteEl.textContent = W('tl.axis');
+    const nl = textLen(tl.noteEl, 150);
+    nb.setAttribute('x', f1(x1 - nl - 3));
+    nb.setAttribute('width', f1(nl + 4));
   }
 
   // history.humans includes the hiders, so the humans band does too; r is its hidden part.
@@ -3079,6 +3100,11 @@
     }
     return best;
   }
+  // The centres a label of half-height hh may not take in the column x0 to x1, for each log line drawn there.
+  function logCover(x0, x1, hh) {
+    const pd = (tl.w - tl.m.l - tl.m.r) / tl.xMax, d0 = Math.max(0, Math.floor((x0 - tl.m.l) / pd)), d1 = Math.min(sim.day, Math.ceil((x1 - tl.m.l) / pd)), step = Math.max(1, Math.round((d1 - d0) / 24));
+    return (tl.logLines || []).map((s) => { let a = Infinity, b = -Infinity; for (let d = d0; d <= d1; d += step) { const y = tyLog(s[d]); if (y < a) a = y; if (y > b) b = y; } return [a - hh - 1, b + hh + 1]; }).filter((f) => f[0] < f[1]);
+  }
   function placeEndLabels() {
     if (!sim || !tl.w) return;
     const top = tl.m.t + 1, bot = tl.h - tl.m.b - 1, yb = tl.h - tl.m.b;
@@ -3100,10 +3126,11 @@
     items.sort((a, b) => a.prio - b.prio);
     // (package 14, DM-15: every label stays inside the plot)
     const xMin = tl.m.l + 2, xMax = tl.w - tl.m.r, xAxis = tl.w - tl.m.r, pgOn = pg();
+    let newest = null;   // (the latest ghost's label, placed before the older one's)
     for (const it of items) {
       const len = textLen(it.el, it.est || 40), hh = it.hh;
       let best = null;
-      for (const c of it.cands) {
+      const place = (cands, lo, hi, lines) => { for (const c of cands) {
         const x = clamp(c.x, xMin, Math.max(xMin, xMax - len));
         // (pathogen mode, R-T step 9, round 4: a candidate right of the data's end that the clamp pulls back left would sit
         // across the day's rule ("Incubating (log)" read "ncubating (log)" at the end of a 730-day run); it is not taken)
@@ -3112,13 +3139,26 @@
         const pen = (c.pen || 0) + (x + len > xAxis + 2 ? 50 : 0);
         const forb = [];
         for (const b of boxes) if (b.x0 < x + len && b.x1 > x) forb.push([b.y0 - hh - LABEL_GAP, b.y1 + hh + LABEL_GAP]);
+        if (lines) forb.push(...logCover(x, x + len, hh));
         const want = c.y != null ? c.y : it.y;
-        const y = nearestFree(want, Math.max(it.lo, top + hh), Math.min(it.hi, bot - hh), forb);
+        const y = nearestFree(want, Math.max(lo, top + hh), Math.min(hi, bot - hh), forb);
         if (y == null) continue;
         const cost = Math.abs(y - want) * (it.wy || 1) + pen;
         if (!best || cost < best.cost) best = { x, y, cost };
+      } };
+      place(it.cands, it.lo, it.hi);
+      // (package 14, rcU2-3: at a run's end a log line's labels share one column and the longest found no room near its line, so it
+      // takes the log band's free space, left of whatever stands in that band and off the lines if it can: the plan lets a label go
+      // on a narrow screen only)
+      if (!best && it.log) {
+        const cols = it.cands.concat(boxes.filter((b) => b.y0 < tl.ye && b.y1 > tl.m.t).map((b) => ({ x: b.x0 - 2 * LABEL_GAP - len }))).filter((c) => c.x >= xMin);
+        place(cols, tl.m.t, tl.ye, true);
+        if (!best) place(cols, tl.m.t, tl.ye);
       }
+      // (package 14, rcU1-3: an older ghost's label goes when it meets the latest's, as on a narrow chart, rather than stand across the bands)
+      if (best && it.older && newest && newest.x0 < best.x + len && newest.x1 > best.x && Math.abs(newest.y - best.y) < 24) best = null;
       if (!best) { setHidden(it.el, true); if (it.el._bg) setHidden(it.el._bg, true); continue; }
+      if (it.older === false) newest = { x0: best.x, x1: best.x + len, y: best.y };
       setHidden(it.el, false);
       setAttr(it.el, 'x', f1(best.x));
       setAttr(it.el, 'y', f1(best.y));
@@ -3149,6 +3189,7 @@
     tl.pOffZ.setAttribute('d', zp); tl.pOffZHalo.setAttribute('d', zp);
     tl.pOffC.setAttribute('d', cp); tl.pOffCHalo.setAttribute('d', cp);
     tl.offOn = true;
+    tl.logLines = [W.active, W.cases];
     const yh = ty(clamp01(W.humans[last] / W0));
     if (pg()) setHidden(tl.offLabels[0], true);
     else items.push({ el: tl.offLabels[0], prio: -3, y: yh, lo: Math.max(yh - 40, tl.ys), hi: Math.min(yh + 40, tl.h - tl.m.b), hh: 4.5, wy: 2, est: 90, cands: endCands(xd, textLen(tl.offLabels[0], 90)) });
@@ -3159,7 +3200,7 @@
     });
     const none = !(W.cases[last] > 0);
     setHidden(tl.fogEmpty, !none);
-    if (none) { setAttr(tl.fogEmpty, 'x', f1((tl.m.l + tl.w - tl.m.r) / 2)); setAttr(tl.fogEmpty, 'y', f1(ty(0.62))); }
+    if (none) { setAttr(tl.fogEmpty, 'x', f1((tl.m.l + tl.w - tl.m.r) / 2)); setAttr(tl.fogEmpty, 'y', f1(tl.full ? (tl.m.t + tl.ye) / 2 : ty(0.62))); }
     return true;
   }
   function clearOfficial() {
@@ -3241,9 +3282,11 @@
     wkTable(box, wkCp, `${wkRun(sim)}|${i}|${fogOn ? 'fog' : 'truth'}|${labels.join('|')}`, fogOn ? `${name}, week by week: official figures` : `${name}, week by week`, labels, row, D);
   }
   function drawAreas() {
+    if (tlFull() !== tl.full) { tlBands(); drawAxis(); }
     // (package 14, FW-4: at the end in fog the true series are labelled as the truth, under a caption)
     const rvl = fogActive() && !!sim.outcome && !!fogWorld();
     [0, 3].forEach((k) => { const el = tl.labels[k], t = rvl ? W('tl.true' + k) : pg() ? T('tl.band.' + k) : k ? 'Dead' : 'Humans'; if (el.textContent !== t) { el.textContent = t; el._len = 0; } });
+    if (tl.recLabel) { const t = T(rvl ? 'tl.trueRec' : 'tl.band.recovered'); if (tl.recLabel.textContent !== t) { tl.recLabel.textContent = t; tl.recLabel._len = 0; } }
     // (package 14, RS-9, RI-G4R2-1: on a narrow chart it would run past the plot and over the end labels, so it goes below, with the
     // ghosts' captions)
     const below = rvl && tl.w < 600 ? W('tl.trueCap') : '';
@@ -3274,6 +3317,7 @@
     if (tl.pRec) tl.pRec.setAttribute('d', P.rec || '');
     // (at the end in fog the true log lines stay off: the official ones are on that axis)
     const zd = fogOn ? '' : logPath(H.zombies, last + 1, tx, tyLog, maxPts), bd = fogOn ? '' : logPath(H.bitten, last + 1, tx, tyLog, maxPts);
+    if (!fogOn) tl.logLines = [H.zombies, H.bitten].concat(tl.pRec ? [pgSeries().hospital] : []);
     tl.pLogZ.setAttribute('d', zd); tl.pLogZHalo.setAttribute('d', zd);
     tl.pLogB.setAttribute('d', bd); tl.pLogBHalo.setAttribute('d', bd);
     // Right-end labels for the bands (each stays inside its own band) and the two log lines (near
@@ -3296,9 +3340,12 @@
     });
     bands.forEach(([lo, hi], k) => {
       const el = k < 4 ? tl.labels[k] : tl.recLabel, yLo = ty(lo), yHi = ty(hi), thick = yLo - yHi;
-      if (thick < 9) { setHidden(el, true); return; }
+      // (package 14, FW-4: at the end of a fog run "Dead (true)" keeps its band, however thin, ahead of the reported line's label,
+      // which alone on that band would read as its name)
+      const dead = rvl && k === 3 && thick >= 1, thin = thick < 9;
+      if (thin && !dead) { setHidden(el, true); return; }
       // Thinner bands first: thicker ones have more room to give way.
-      items.push({ el, prio: 10 + thick / 1000, y: (yLo + yHi) / 2, lo: yHi + 2, hi: yLo - 2, hh: 4.5, est: 40, cands: endCands(xd, textLen(el, 40)) });
+      items.push({ el, prio: dead ? -4 : 10 + thick / 1000, y: (yLo + yHi) / 2, lo: yHi + (thin ? -4 : 2), hi: yLo + (thin ? 4 : -2), hh: 4.5, est: 40, cands: endCands(xd, textLen(el, 40)) });
     });
     // "In hiding" names the dotted top slice of the humans band once 1% of the world hides. The slice is
     // usually thinner than the label, so the label may sit just above or below it (before the band labels).
@@ -3337,7 +3384,8 @@
       const bg = sv('rect', { class: 'ghost-label-bg', rx: 2, width: 0, height: 0 }, g);
       const el = sv('text', { class: 'ghost-label', dy: '0.35em' }, g);
       // (package 14, ZM-5: the figure is the line's own at its visible end, which the axis may stop short of the ghost's last day)
-      const label = gh.text(fmtPct((gh.P ? W0 - gh.humans[end] : gh.humans[end]) / W0, 0)) + gh.note;
+      // (SK1-4, C1-3: and it names that day when the sentence beside it has another; gh.day, the sentence's day once it has one)
+      const label = gh.text(fmtPct((gh.P ? W0 - gh.humans[end] : gh.humans[end]) / W0, 0)) + (end !== (gh.day == null ? gh.endDay : gh.day) ? W('ghost.byDay', { day: end }) : '') + gh.note;
       el.textContent = label;
       el._bg = bg;
       if (narrow) { setHidden(el, true); setHidden(bg, true); caps.push(label); return; }
@@ -3347,7 +3395,7 @@
       if (xe + 6 + len <= tl.w - tl.m.r) cands.push({ x: xe + 6, y: ye });
       cands.push({ x: xe - 8 - len, y: ye + 10, pen: 8 }, { x: xe - 8 - len, y: ye - 10, pen: 12 });
       // Newer ghosts first (the older one is about to be dropped).
-      tl.ghostItems.push({ el, prio: 20 + (ghosts.length - k) / 10, y: ye, lo: Math.max(ye - 60, tl.ys + 7), hi: ye + 60, hh: 7, est, cands });
+      tl.ghostItems.push({ el, older: k < ghosts.length - 1, prio: 20 + (ghosts.length - k) / 10, y: ye, lo: Math.max(ye - 60, tl.ys + 7), hi: ye + 60, hh: 7, est, cands });
     });
     ghostCap(caps);
   }
@@ -3985,7 +4033,7 @@
       if (fogOn) {
         const o = v.ost[i], rep = o === OST.OUTBREAK || o === OST.LOCKDOWN || o === OST.CLEARED;
         if (board.tab === 'hold' && !rep) continue;
-        rows.push({ i, left, lost: v.cases[i] / pop0[i], z: v.Z[i], nd: o === OST.NODATA });
+        rows.push({ i, left, lost: v.cases[i] / pop0[i], z: v.Z[i], nd: o === OST.NODATA, fr: o === OST.NODATA || o === OST.FALLEN });
         continue;
       }
       // (disease mode, R-T round 2, SHOULD: Hardest hit ranks and prints the unsnapped share, which leftFrac rounds to
@@ -4006,7 +4054,12 @@
     const stay = !!held && held.every(Boolean) && held.length === Math.min(8, list.length);
     const top = stay ? held : list.slice(0, 8);
     if (!stay) board.sort = { key: sortKey, day: sim.day, order: top.map((r) => r.i) };
-    const scale = Math.max(0, ...top.map((r) => (hit ? r.lost : r.left)));
+    // (package 14, DM-12, C2-2: the mini-bars scale by rank, plan 2.6.3, not by value, by which all rows but the top one stood at the
+    // floor early in a run. Equal values read alike, and a row at nothing has no bar)
+    // (C2R-2: ranked by the figure as shown, so rows that read alike have equal bars; the rows stand in value order, so the shown
+    // figures' first appearances are in rank order)
+    const shownOf = (r) => { const v = hit ? r.lost : r.left; return (hit ? fmtPerM(v) : '') || (fogOn || (hit && pg()) ? fmtPctFog(v, !hit) : fmtPct(v, 0)); };
+    const ranks = [...new Set(top.map(shownOf))];
     let long = fogOn && (hit || pg());
 
     const animate = !reduced() && !scrubbing() && board.list.offsetParent !== null && !!board.list.animate;
@@ -4025,6 +4078,7 @@
       const pm = hit ? fmtPerM(val) : '', show = pm || txt, of = pm ? '' : 'of ';
       if (pm) long = true;
       setText(li._rank, String(rank + 1));
+      li._val.classList.toggle('frz', !!r.fr);   // (package 14, C3-2: a frozen last report, dimmed and marked as the Table's cell: the stylesheet)
       if (fogOn && pg()) {
         // (R-T: the reported figures say who was not reported as a case, never who is uninfected)
         setText(li._val, hit ? `${show} reported cases` : T('board.hold.fog', { txt }));
@@ -4032,7 +4086,7 @@
       } else if (fogOn) {
         setHTML(li._name, esc(nameOf(r.i)) + (r.nd ? ' <span class="nd">(no data)</span>' : ''));
         setText(li._val, `${show} ${hit ? 'reported cases' : 'left'}`);
-        setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ` + (hit ? `${show} ${of}people reported as cases` : `${txt} of humans left, as reported`) + (r.nd ? ' (no data)' : ''));
+        setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ` + (hit ? `${show} ${of}people reported as cases` : `${txt} of humans left, as reported`) + (r.nd ? ' (no data)' : '') + (r.fr ? ', last report' : ''));
       } else if (pg()) {
         setText(li._val, T(hit ? 'board.hit' : 'board.hold', { txt: show }));
         setAttr(li._btn, 'aria-label', T(hit ? (pm ? 'board.aria.hitPm' : 'board.aria.hit') : 'board.aria.hold', { rank: rank + 1, name: nameOf(r.i), txt: show }));
@@ -4040,8 +4094,7 @@
         setText(li._val, `${show} ${hit ? 'lost' : 'left'}`);
         setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ${show} ${of}humans ${hit ? 'lost' : 'left'}`);
       }
-      // (package 14, DM-12: the mini-bar is relative to the top row, with a floor, so a small share still shows)
-      setAttr(li._fill, 'width', f1(val > 0 ? Math.max(6, 64 * val / scale) : 0));
+      setAttr(li._fill, 'width', f1(val > 0 ? 64 * (1 - ranks.indexOf(show) / ranks.length) : 0));
       if (board.list.children[rank] !== li) {
         board.list.insertBefore(li, board.list.children[rank] || null);
         if (animate) li.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
@@ -4275,6 +4328,8 @@
     // (R-T round 3: under the figures of a reached country, in the truth view, that only "Infections acquired here" leaves
     // imported cases out; pathogen mode only, hidden and empty otherwise)
     if (PGE) document.querySelector('#country .cp-stats').after(hel('p', { id: 'cp-imp', class: 'cp-note cp-imp', hidden: true }));
+    // (package 14, SK1-1: an order's result sentence, repeated in a phone's sheet, which covers World response)
+    $('cp-note').after(hel('p', { id: 'cp-result', class: 'resp-result', hidden: true }));
     $('cp-close').addEventListener('click', () => closePanel());
     $('cp-name').setAttribute('tabindex', '-1');
     $('cp-why-text').after(hel('p', { id: 'cp-basis', class: 'cp-note', style: 'margin:0 0 10px', hidden: true }));
@@ -4311,8 +4366,7 @@
         if (isPhone()) closePanel(false);
         // During the demo, "here" means the outbreak the visitor just watched: the demo's strain.
         // The new run then becomes the setup form's starting point (adoptRunSetup).
-        // (package 11: outside the demo the setup form's mode decides; the demo's quick start is its own zombie strain)
-        startRun({ pz: key, params: demoMode ? Object.assign(setupParams('zombie'), quickStrain()) : setupParams(), seed: setup.seed });
+        startRun({ pz: key, params: Object.assign(setupParams('zombie'), quickStrain()), seed: setup.seed });
         if (ready()) rdyFocus();   // (G1-RI-R4-1: Ready as Start opens it)
       });
     });
@@ -4360,32 +4414,36 @@
     const a = document.activeElement;
     return !a || a === document.body || !focusable(a);
   }
+  // The foot of what the window shows: the phone's docked transport, else the window's.
+  const viewFoot = () => (document.body.classList.contains('transport-docked') ? $('transport').getBoundingClientRect().top : innerHeight);
   // Runs a start/replay action; if it hid or moved the control that had focus, focus lands on Play.
   function keepFocus(fn) {
     const a = document.activeElement, had = !!(a && a !== document.body);
     const r = fn();
-    if (had && focusLost()) focusEl($('btn-play'));
+    // (package 14, RA-G2R2-3: Play as it takes focus comes into view)
+    if (had && focusLost()) { focusEl($('btn-play')); $('btn-play').scrollIntoView({ block: 'nearest' }); }
     return r;
   }
 
   // Sheet focus management. Every viewport remembers what opened the panel or end card; on phone
   // (bottom sheets) focus also moves in. On close, focus goes back to that trigger, or to Play when
   // the trigger is gone; on desktop only when the closed panel held focus (never yanked otherwise).
-  function sheetOpened(el, trigger) {
+  function sheetOpened(el, trigger, first) {
     const a = document.activeElement;
     sheetReturn.set(el, trigger || (a && a !== document.body && !el.contains(a) ? a : null));
     if (!isPhone()) return;
     const close = el.querySelector('#cp-close, #ec-close');
-    setTimeout(() => { if (!el.hidden) focusEl(close); }, 0);
+    setTimeout(() => { if (!el.hidden) focusEl(first || close); }, 0);
   }
   function sheetClosed(el, restore, hadFocus) {
     const t = sheetReturn.get(el);
     sheetReturn.delete(el);
     if (restore === false || !(hadFocus || isPhone())) return;
     focusEl(focusable(t) ? t : $('btn-play'));
-    // (package 14, RA-G1R1-1: a return target outside the view is brought into it)
+    // (package 14, RA-G1R1-1: a return target outside the view is brought into it; RA-G1R5-2: or under the phone's dock;
+    // RA-G5R1-1: or cut at the view's top, where the feed a closing panel moves up leaves a dispatch)
     const f = document.activeElement, b = f.getBoundingClientRect();
-    if (b.bottom < 0 || b.top > innerHeight) f.scrollIntoView({ block: 'nearest' });
+    if (b.top < 0 || b.bottom > viewFoot()) f.scrollIntoView({ block: 'nearest' });
   }
   // Phone sheets cover the rail: Tab and Shift+Tab wrap inside the open sheet instead of walking
   // to controls hidden under it. The sheets stay non-modal (the map above is still tappable).
@@ -4403,6 +4461,7 @@
   }
 
   let endDisplaced = false;   // phone: the country sheet replaced the open end card
+  let sheetOwn = 0;   // (ZM-4, RR2-1: a phone sheet's scroll as the page's own route left it; further down, by more than 4 px, is the user's)
   // opts.region: a region of this country to pick in its Regions list (a region dot or a region dispatch), else none.
   function selectCountry(key, opts) {
     const i = world.indexOf(key);
@@ -4410,6 +4469,8 @@
     opts = opts || {};
     const rg = opts.region >= 0 && rCountryOf(opts.region) === i ? opts.region : -1;
     if (i !== selIdx || rg >= 0 || opts.region === -1) selRegion = rg;
+    if (i !== selIdx) respAdj = false;   // (package 14, item 3: another country folds World response to its bar, whatever opened it)
+    const other = i !== selIdx;
     selIdx = i;
     raise(i);
     refreshRegionDots();
@@ -4418,21 +4479,47 @@
     const wasHidden = panel.hidden;
     if (isPhone() && !$('endcard').hidden) { closeEndcard(false); endDisplaced = true; }
     panel.hidden = false;
+    // (ZM-4: a sheet that opens, or opens another country, starts at its top, so no scroll from before measures the route's own;
+    // a scroll made in the same open sheet stays, and a region link of that country then goes to its row; RI-G5R2-5: closePanel resets
+    // a sheet before it hides it, so only another country resets it here)
+    if (other) panel.scrollTop = 0;
+    if (wasHidden || other) sheetOwn = 0;
+    if (endClosed) showFinalPill();
     renderPanel(true);
-    if (rg >= 0) revealRegionRow(rg);
+    const li = rg >= 0 ? revealRegionRow(rg) : null;
     if (tableOn) renderTable();
     if (wasHidden) sheetOpened(panel, opts.trigger);
-    // (package 14: the map's tooltip goes once the panel opens, ZM-4; RS-3: a phone's sheet leaves the map's top in view, and a
-    // tablet scrolls only as far as from the World response bar to the country's orders, focus on its name; in an exercise,
-    // whose World response is hidden, from the panel's own top, G1-RI-13)
+    // (package 14: the map's tooltip goes once the panel opens, ZM-4; RS-3: a phone's sheet leaves the map's top in view from
+    // every route, an end card's chain apart; from 700 px every route scrolls only as far as from the folded World response bar
+    // to the country's orders, or from the panel's head when the two do not fit together or the bar is not shown (Adjust open,
+    // or an exercise, whose World response is hidden: G1-RI-13); the end card's chain moves the page itself. On a tablet focus
+    // goes to its name)
     if (tip.el && !tip.el.hidden) { tip.gone = tip.idx; setHidden(tip.el, true); }
     const H = innerHeight, m = $('map-wrap').getBoundingClientRect();
-    if (isPhone()) { if (wasHidden && m.bottom > 0 && m.top < H && (m.top < 0 || m.top > H - panel.offsetHeight - 120)) scrollBy(0, m.top - 4); }
-    else if (!isDesktop() && !opts.fromCard) {
-      const rs = $('response'), a = (rs.getClientRects().length ? rs : panel).getBoundingClientRect().top, b = panel.querySelector('.actions').getBoundingClientRect().bottom;
-      const dy = a < 0 ? a - 8 : Math.max(0, Math.min(b - H + 8, a - 8));
+    const act = panel.querySelector('.actions').getBoundingClientRect(), low = li ? li.getBoundingClientRect().bottom : 0;
+    if (isPhone()) {
+      if (wasHidden && (!opts.fromCard || (m.bottom > 0 && m.top < H)) && (m.top < 0 || m.top > H - panel.offsetHeight - 120)) scrollBy(0, m.top - 4);
+      // (the sheet itself, as far as leaves the orders under its head; with them already scrolled away by the user, to the row. RR2-1:
+      // orders at the head of a sheet that stands where the page's own route left it were not scrolled away; 4 px of slack for rounding)
+      const s = panel.getBoundingClientRect(), lim = act.top - s.top - panel.querySelector('.panel-head').offsetHeight - 8, by = reduced() ? 'auto' : 'smooth';
+      if (li && lim < -4 && panel.scrollTop > sheetOwn + 4) li.scrollIntoView({ block: 'nearest', behavior: by });
+      else if (li && low > s.bottom - 8) {
+        const dy = Math.min(low - s.bottom + 8, lim);
+        sheetOwn = Math.max(0, Math.min(panel.scrollTop + dy, panel.scrollHeight - panel.clientHeight));
+        panel.scrollBy({ top: dy, behavior: by });
+      }
+    } else if (!opts.fromCard) {
+      const rs = $('response'), p = panel.getBoundingClientRect().top, b = Math.max(act.bottom, low);
+      const a = rs.classList.contains('is-folded') && rs.getClientRects().length ? rs.getBoundingClientRect().top : p, t = b - a + 16 <= H ? a : p;
+      const dy = t < 0 ? t - 8 : Math.max(0, Math.min(b - H + 8, t - 8));
+      // (RA-G5R0-1, U3R-2: a pressed button outside the panel that this scroll takes out of the view gives focus to the country's
+      // name, at every width from 700 px, as a tablet's lost focus does; Esc and × take it back to that button. RA-G5R1-2: so does a
+      // button the panel's own opening has pushed out of the view with no scroll. RI-G5R1-1: the button pressed, or the route's
+      // trigger when focus was lost, is the panel's way back even when the panel was open already)
+      const f = document.activeElement, fb = f && f.tagName === 'BUTTON' && !panel.contains(f) ? f.getBoundingClientRect() : null;
+      const d = Math.max(-scrollY, Math.min(dy, document.documentElement.scrollHeight - innerHeight - scrollY)), away = !!fb && (fb.top - d < 0 || fb.bottom - d > H);
       if (dy) scrollBy({ top: dy, behavior: reduced() ? 'auto' : 'smooth' });
-      if (focusLost()) focusEl($('cp-name'));
+      if ((!isDesktop() && focusLost()) || away) { if (fb || !wasHidden) sheetReturn.set(panel, fb ? f : opts.trigger || null); focusEl($('cp-name')); }
     }
   }
   function closePanel(restore) {
@@ -4443,6 +4530,7 @@
     const back = endDisplaced && restore !== false && !!(sim && sim.outcome) && endShownFor === sim;
     endDisplaced = false;
     const trigger = sheetReturn.get(p);
+    p.scrollTop = 0;   // (ZM-4: the sheet's scroll does not outlive it; a hidden box keeps it, and cannot be reset)
     p.hidden = true;
     padSheet();
     respAdj = false;
@@ -4455,8 +4543,9 @@
     refreshRegionDots();
     updateMapClasses();
     if (tableOn) renderTable();
-    if (back) { sheetReturn.delete(p); showEndcard(trigger); }
-    else sheetClosed(p, restore, hadFocus);
+    // (package 14, RA-G2R1-4: back from a country a reveal's button opened, focus goes to that button; U7-10 pins a route step's to ×)
+    if (back) { sheetReturn.delete(p); showEndcard(trigger, $('ec-reveal-list').contains(trigger) ? trigger : null); }
+    else { sheetClosed(p, restore, hadFocus); if (endClosed) showFinalPill(); }
   }
 
   function renderPanel(full) {
@@ -4470,7 +4559,7 @@
     const R = inh ? hiddenOf(i, v) : 0;
     // Fog of war: the official view's figures, the report's date, and no bitten figure (the view has none).
     const fogOn = !!v.official;
-    if (fogOn) setText($('cp-asof'), inh && v.ost[i] !== OST.NONE && v.pub[i] >= 0 ? fogAsOf(i, v, d) : '');
+    if (fogOn) setText($('cp-asof'), inh && v.ost[i] !== OST.NONE && v.pub[i] >= 0 ? fogFinal(i, v, d) : '');
     if (inh) {
       if (pg()) setText($('cp-humans'), pgCountPct(pgEver(i, v), pop0[i]));
       else setText($('cp-humans'), `${fmtCount(humansOf(i, v))} · ${fmtPct(leftFrac(i, v), 0)}`);
@@ -4551,12 +4640,13 @@
     updateRegionClasses();
     if (selIdx >= 0) renderRegions(selIdx, null);
   }
-  // A region picked from the map or the feed: its row is shown (phones: the list opens up) and scrolled into view.
+  // A region picked from the map or the feed: its row is shown (phones: the list opens up); selectCountry scrolls it into view
+  // as far as the country's name and orders allow (package 14, C1-1).
   function revealRegionRow(r) {
     const row = cpr.rows.find((x) => x.r === r);
-    if (!row) return;
+    if (!row) return null;
     if (row.li.hidden) { cpr.all = true; renderRegions(selIdx, null); }
-    try { row.li.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
+    return row.li;
   }
   function buildRegionRows(i) {
     const list = $('cp-regions-list');
@@ -5169,20 +5259,27 @@
         else if (b) notes.push('It has already sealed its borders on its own.');
       }
     }
+    // (package 14, rcU2-6: where a day-0 order is given, what keeps it)
+    const n0 = inh && readyShown() ? orders0Net().filter((o) => o.key === keyOf(i)).length : 0;
+    if (n0) notes.push(W(n0 > 1 ? 'resp.orders0' : 'resp.order0'));   // (C2R-1: two orders, in the plural)
     const note = $('cp-note');
     setText(note, notes.join(' '));
     setHidden(note, !notes.length);
   }
 
+  // An order's name. Possessive: plural names take a bare apostrophe ("the United States' flight ban").
+  function orderOf(key, kind) {
+    const base = nameIn(world.indexOf(key));
+    const nm = /s$/.test(base) && /^the /.test(base) ? base + "'" : base + "'s";
+    const what = kind === 'air' ? (pg() ? T('ghost.air') : 'flight ban') : 'sealed borders'; // (disease mode: most flights, never all)
+    return `${nm} ${what}`;
+  }
   function toggleOverride(kind) {
     if (selIdx < 0 || !sim || sim.outcome || demoMode || !world.inhabited[selIdx] || ex.lock) return;
-    // Possessive: plural names take a bare apostrophe ("the United States' flight ban").
-    const key = keyOf(selIdx), base = nameIn(selIdx);
-    const nm = /s$/.test(base) && /^the /.test(base) ? base + "'" : base + "'s";
+    const key = keyOf(selIdx);
     const ov = (sim.overrides && sim.overrides.get(key)) || {};
     const next = ov[kind] === 'closed' ? 'auto' : 'closed';
-    const what = kind === 'air' ? (pg() ? T('ghost.air') : 'flight ban') : 'sealed borders'; // (disease mode: most flights, never all)
-    const label = next === 'closed' ? `${nm} ${what}` : `lifting ${nm} ${what}`;
+    const label = next === 'closed' ? orderOf(key, kind) : `lifting ${orderOf(key, kind)}`;
     const r0 = ready();
     intervene(label, { key, kind, v: next });
     if (r0) { run.orders0.push({ key, kind, v: next }); syncResponseState(); }
@@ -5274,7 +5371,26 @@
       'aria-valuetext': fmtParam(meta, meta.steps[idx], true), 'aria-describedby': meta.help && !bare ? px + 'h-' + meta.key : null,
     }, null, row);
     if (meta.help && !bare) hel('p', { class: 'help', id: px + 'h-' + meta.key }, sliderHelp(meta, meta.steps[idx]), row);
-    inp.addEventListener('input', () => {
+    // (package 14, rcU6-1) On touch the thumb jumps to the finger before the gesture has shown what it is, and a swipe that starts on
+    // a track is a scroll. So a touch's value waits here: a tap, or a sideways drag past 8 px, lets it through; a gesture that turns
+    // vertical first (past 8 px, or pointercancel when the page takes it) puts back the value from before the touch, so its change
+    // finds nothing changed: a swipe draws no ghost, says no result and leaves the demo and Ready alone.
+    let tch = null;
+    const tchLet = () => { tch.on = true; if (inp.value !== tch.v) inp.dispatchEvent(new Event('input', { bubbles: true })); };
+    const tchBack = () => { tch.off = true; inp.value = tch.v; };
+    const tchEnd = () => setTimeout(() => { tch = null; });   // (after the touch's own change, which the end of the touch fires)
+    inp.addEventListener('pointerdown', (e) => { tch = e.pointerType === 'touch' ? { id: e.pointerId, v: inp.value, x: e.clientX, y: e.clientY, on: false, off: false } : null; });
+    inp.addEventListener('pointermove', (e) => {
+      if (!tch || tch.on || tch.off || e.pointerId !== tch.id) return;
+      const dx = Math.abs(e.clientX - tch.x), dy = Math.abs(e.clientY - tch.y);
+      if (dx > 8 && dx >= dy) tchLet(); else if (dy > 8) tchBack();
+    });
+    inp.addEventListener('pointerup', () => { if (tch && !tch.on && !tch.off) tchLet(); });
+    inp.addEventListener('pointercancel', () => { if (tch && !tch.on) tchBack(); });
+    inp.addEventListener('touchend', tchEnd, { passive: true });
+    inp.addEventListener('touchcancel', tchEnd, { passive: true });
+    inp.addEventListener('input', (e) => {
+      if (tch && !tch.on) { if (tch.off) inp.value = tch.v; e.stopImmediatePropagation(); return; }
       const v = meta.steps[+inp.value];
       out.textContent = fmtParam(meta, v);
       inp.setAttribute('aria-valuetext', fmtParam(meta, v, true));
@@ -5309,7 +5425,8 @@
   // The World response's levers are the mode's (package 11: pathogen mode adds Stay-at-home orders and calls the military
   // lever public-health capacity); rebuilt when the run on screen changes mode.
   function initResponse() {
-    const box = $('response-sliders'), D = pg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS;
+    const box = $('response-sliders'), D = pg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, j = $('resp-jump');
+    if (j) $('response').append(j);
     box.textContent = '';
     respMeta().forEach((m) => box.appendChild(sliderRow(m, D[m.key], null, onResponseChange)));
     if ($('p-orders')) respOrders();
@@ -5334,7 +5451,7 @@
   function syncResponseState() {
     const over = !!(sim && sim.outcome);
     respMeta().forEach((m) => setDisabled($('p-' + m.key), over));
-    setText($('resp-note'), over ? 'This run has ended. Replay it or start a new outbreak to try other responses.' : ready() ? note0() : pg() ? T('resp.note') : RESP_NOTE);
+    setText($('resp-note'), over ? 'This run has ended. Replay it or start a new outbreak to try other responses.' : readyShown() ? note0() : fogActive() ? W('resp.noteFog') : pg() ? T('resp.note') : RESP_NOTE);   // (package 14, rcU3-8: under fog no ghost line is drawn until the end)
   }
   function onResponseChange(meta, v) {
     if (!sim || sim.outcome || ex.lock) return;
@@ -5355,8 +5472,10 @@
   }
   // The ghost keeps the old setting. "Without hot-zone cordons" would read as "no cordons" when the step was down from
   // Nationwide, so a cordons change made while cordons were already on names the setting the ghost kept instead:
-  // "With nationwide cordons kept: 86% left". Null for every other change (the "Without …" label).
+  // "With nationwide cordons kept: 86% left". (Package 14, SK1-5: stay-at-home orders always name the level kept, since a line
+  // "without" them read as a run with no orders.) Null for every other change (the "Without …" label).
   function keptPhrase(meta, old) {
+    if (meta.key === 'orders') return T('ghost.keptOrders', { level: fmtParam(meta, old) });
     if (meta.key !== 'cordons') return null;
     const k = stepIndex(meta, old);
     return k > 0 ? `with ${k === 1 ? 'hot-zone' : 'nationwide'} cordons kept` : null;
@@ -5412,8 +5531,11 @@
   let respText = '';
   function renderRespResult() {
     const res = $('resp-result'), c = $('resp-check'), x = $('resp-cancel'), a = document.activeElement, m = fogActive() && sim && !sim.outcome, b = !m && pf && pf.owner === sim ? pf : null;
+    const ord = $('response').classList.contains('is-folded') ? $('country').querySelector('.actions') : null, b0 = ord ? ord.getBoundingClientRect().bottom : 0;
     setText(res, m && respText ? FOG_RESP : respText);
     setHidden(res, !respText);
+    setText($('cp-result'), res.textContent);
+    setHidden($('cp-result'), !respText);
     // (package 14: "Check against luck" while a change waits unchecked, its snapshot kept; Cancel during a pressed check)
     setHidden(c, !b || !/cap|off|cancel/.test(b.state));
     setHidden(x, !b || b.state !== 'run' || !b.pressed);
@@ -5421,6 +5543,20 @@
     // Cancel, Check and the sentence that shows: to Cancel when a pressed check starts, to Check when it is cancelled or
     // capped, else to the sentence: RI-G2R1-2, WCAG 2.4.3)
     [x, c].includes(a) && focusEl([x, c, res].find(focusable));
+    // (SK1-1, item 3: the sentence stands above the open country: orders it pushes out of the view come back into it)
+    if (ord) { const f = viewFoot(), b1 = ord.getBoundingClientRect().bottom; if (b0 <= f && b1 > f) scrollBy(0, b1 - f + 8); }
+    respPoint();
+  }
+  // Package 14 (SK1-9): the sentence stays under the levers, so that a lever never jumps under the finger. While it is below
+  // the view, a pointer on the changed lever's first line goes to it, in no height of its own; it goes once the sentence is in
+  // view, by any route.
+  function respPoint() {
+    const j = $('resp-jump'), res = $('resp-result'), i = pf && pf.owner === sim && pf.ch.kind === 'p' ? $('p-' + pf.ch.key) : null;
+    const low = !!i && !res.hidden && i.getClientRects().length > 0 && res.getBoundingClientRect().bottom > viewFoot();
+    if (low && j.parentNode !== i.parentNode) i.parentNode.append(j);
+    // (RA-G5R0-4: a pointer that goes while it holds focus hands focus to the sentence it pointed to)
+    if (!low && !j.hidden && document.activeElement === j) focusEl(focusable(res) ? res : $('btn-play'));
+    setHidden(j, !low);
   }
   // Package 14 (plan 2.2.1, D3 (a), D8 (a)): what a mid-run change did. A change is a record {key, kind, v} (kind 'p': a
   // World response level; 'air' or 'border': an order), applied to a given sim, never through the live closure; run.log
@@ -5443,20 +5579,31 @@
     'pf.down': 'fewer humans were left',
     'pf.unclear': '{what}: not clear from 5 futures. Run with and without it on the same luck from day {from}, it changed humans left by day {day} by {range} ({counts}).{out} Its effect was not the same in every future: it may be small, or depend on luck.',
     'pf.later': ' The world still fell{all}, {n} {when}.',
+    'pf.none': '{what}: no difference seen in 5 futures. Run with and without it on the same luck from day {from}, humans left by day {day} stayed within a point in all 5.{out}',
+    'ghost.byDay': ' by day {day}',
     'odds.blurb': 'Replay from day 0 {nw} times with different luck, making your changes and orders on the same days.',
     'odds.phone': ' {n} futures on this device, to keep it fast.',
     'odds.text': 'In {total} futures: {list}. Median humans left {m}.',
     'odds.unitOf': 'of {total} futures {verb}',
     'odds.def': 'Fell: fewer than {x} of humans are left, or half the countries on the map have fallen. Long night: neither by day 730. Contained: the last infection is gone and almost everyone survived; if not, the dead are gone.',
     'odds.v0': 'fell', 'odds.v1': 'reached the long night', 'odds.v2': 'ended with the dead gone', 'odds.v3': 'were contained',
+    'odds.one0': 'fell', 'odds.one1': 'reached the long night', 'odds.one2': 'ended with the dead gone', 'odds.one3': 'was contained',
     'odds.s0': 'Fell', 'odds.s1': 'Long night', 'odds.s2': 'The dead are gone', 'odds.s3': 'Contained',
-    // (plan 2.2.3: FW-2's summary and FW-4's true series, at the end of a fog run)
+    // (plan 5.4, stage 5's fix round: the Ready label and Set's source line, the pointer and the day-0 notes, the reveal's lines, and
+    // the note and the metric button under fog)
+    'run.labelReady': '{sim} · press Play', 'run.labelReadyShort': '{sim} · press Play', 'setup.srcThis': 'This run\'s starting settings.',
+    'resp.jump': 'See the result', 'resp.order0': 'Day-0 order: Replay keeps it; the scenario code does not.',
+    'resp.orders0': 'Day-0 orders: Replay keeps them; the scenario code does not.',
+    'map.metric.fog': 'Show humans left', 'resp.noteFog': 'Changes apply immediately. Their effect shows at the end, when the truth comes out.',
+    'rv.lateOne': '{country} first reported {late} after its first true case.', 'rv.whichNever': 'Show which countries never reported', 'rv.whichFrozen': 'Show which countries stopped reporting',
+    // (plan 2.2.3: FW-2's summary and FW-4's true series at the end of a fog run; plan 2.6.1 and 2.6.2: the axis note and the metric button)
     'map.metric': 'Show humans left', 'map.metric.on': 'Show stages', 'tl.axis': 'Right scale: people, ×1,000 per step',
     'map.metric.said': 'Showing the humans left.', 'map.metric.saidOff': 'Showing the stages.', 'map.metric.saidFog': 'Showing the reported humans left.',
     'rv.sum': 'Reports showed {a} cases; in truth {b}.', 'tl.true0': 'Humans (true)', 'tl.true3': 'Dead (true)', 'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak',
   };
   const W = (k, p) => (pg() ? T(k, p) : ZW[k].replace(/\{(\w+)\}/g, (m, x) => p[x]));
   const rvSum = (a, b) => W('rv.sum', { a, b });   // (package 14, FW-2: the reveal's summary, renderReveal)
+  const rvLate = (country, late) => W('rv.lateOne', { country, late });   // (C3-1: one country reporting)
   let pf = null, pfSlow = [];
   document.addEventListener('visibilitychange', () => { const f = pf && !document.hidden && pf.wait; if (f) { pf.wait = null; pfShow(pf); yieldTask(f); } });
   const applyCh = (s, c) => (c.kind === 'p' ? s.setParams({ [c.key]: c.v }) : s.setOverride(c.key, { [c.kind]: c.v }));
@@ -5495,6 +5642,8 @@
   function pfSay(b, r) {
     const n = [0, 0, 0], v = r.pp.map((p) => (n[p.dir + 1]++, p.pts)).sort((x, y) => x - y), lo = v[0], hi = v[v.length - 1];
     const q = { what: b.what, from: b.from, day: r.D, range: lo === hi ? pfPts(lo, 1) : `${pfPts(lo)} to ${pfPts(hi)} points`, out: pfOut(b.pairs) };
+    // (package 14, SK1-3, RF-2: every pair within a point has its own words: "not the same in every future" was false of them)
+    if (n[1] === r.pp.length) return W('pf.none', q);
     return r.clear ? W('pf.clear', Object.assign(q, { dir: W(n[2] ? 'pf.up' : 'pf.down'), med: pfPts(pfMed(v)) }))
       : W('pf.unclear', Object.assign(q, { counts: [[n[2], 'up'], [n[0], 'down'], [n[1], 'within a point']].filter((x) => x[0]).map((x) => x.join(' ')).join(', ') }));
   }
@@ -5502,6 +5651,7 @@
   // are no change.
   function pfOne(b) {
     const r = pfCmp([b.p1], b.P), p = r.pp[0], pct = fmtPct(pfAt(b.p1[1], r.D), 0), was = fmtPct(pfAt(b.p1[0], r.D), 0);
+    if (b.gh) b.gh.day = r.D;
     return W('ghost.sentence', { what: b.what, pct, day: r.D, was, kept: b.kept || 'without it', diff: p.pts && pct !== was ? pfPts(p.pts, 1) : 'no change', out: pfOut([b.p1]) });
   }
   const pfOn = () => window.ZedBatches !== false && !(OFFLINE && slow.slow);
@@ -5510,12 +5660,19 @@
     const k = b.pairs.length + 1;
     respText = (b.pressed ? `Checking against luck (${k} of 5)…` : W('pf.wait', { what: b.what, k })) + (b.hid ? ' (paused while the tab was hidden)' : '');
     renderRespResult();
+    if (b.pressed && k === 1) announce(respText, true);   // (package 14, RA-G2R2-1: a pressed check says it started)
   }
-  function pfSaid() { renderRespResult(); announce(fogActive() && !sim.outcome ? FOG_RESP : respText); }
+  // (package 14, RA-G2R2-2: the verdict is read once: where focus has just moved to the sentence, that reads it)
+  function pfSaid() {
+    const a = document.activeElement, res = $('resp-result');
+    renderRespResult();
+    if (a === res || document.activeElement !== res) announce(fogActive() && !sim.outcome ? FOG_RESP : respText);
+  }
   function pfStop(b, why) {
     b.state = why;
     b.wait = null;
     respText = pfOne(b) + (why === 'cap' ? ' Not checked against luck: this took too long.' : '');
+    if (b.gh) { drawGhosts(); placeEndLabels(); }
     pfSaid();
   }
   function pfStart(pressed) {
@@ -5532,7 +5689,7 @@
         b.state = 'done';
         b.snap = null;
         respText = pfSay(b, r);
-        if (!r.clear && b.gh) { b.gh.note = W('ghost.note'); drawGhosts(); placeEndLabels(); }
+        if (b.gh) { b.gh.day = r.D; if (!r.clear) b.gh.note = W('ghost.note'); drawGhosts(); placeEndLabels(); }
         return pfSaid();
       }
       if (k && (b.ms > b.cap || (k === 1 && b.ms * 5 > b.cap))) return pfStop(b, 'cap');
@@ -5572,6 +5729,7 @@
       runSliced(now ? [g, now] : [g], alive, () => {
         const gh = { text: (pct) => (kept ? W('ghost.kept', { kept, pct }) : W('ghost.label', { what, pct })), note: '', P, fromDay, endDay: g.day,
           humans: P ? Float64Array.from(g.pathogenSeries().everInfected, (x) => world.W0 - x) : Float64Array.from(g.history.humans.subarray(0, g.day + 1)) };
+        ghosts.forEach((x) => { x.note = ''; });   // (package 14, SK1-13, rcU1-3: a newer change took the result the note points to)
         ghosts.push(gh);
         while (ghosts.length > 2) ghosts.shift();
         if (now && pf === b) {
@@ -5732,7 +5890,7 @@
     setup.presp.orders = PGE.ordersFor(setup.dis).level;
     grp.addEventListener('change', (e) => { if (e.target.name === 'outbreak') { setup.mode = e.target.value === 'pathogen' ? 'pathogen' : 'zombie'; syncSetupMode(); updateCode(); } });
     // (package 14, RA-G1R1-6: disease mode chosen by its family radio says which disease it holds, as a preset choice does)
-    grp.addEventListener('change', (e) => { const P = e.target.value === 'pathogen' && PGE.PRESETS[PGE.presetOf(setup.dis)]; if (P) announce(`Disease outbreak: ${P.label}`); });
+    grp.addEventListener('change', (e) => { const P = e.target.value === 'pathogen' && PGE.PRESETS[PGE.presetOf(setup.dis)]; if (P) announce(`Disease outbreak: ${P.label}`, true); });
     setHidden(grp, false);
     const box = hel('div', { id: 'pg-setup', hidden: true });
     $('strain-advanced').after(box);
@@ -5756,7 +5914,7 @@
         if (!setup.ordersSet) { setup.presp.orders = PGE.ordersFor(setup.dis).level; setup.msg = { pathogen: `Stay-at-home set to ${PGM.orders.labels[setup.presp.orders]} for ${P.label}` }; }
         if (setup.mode !== 'pathogen') { setup.mode = 'pathogen'; syncSetupMode(); } else syncPgSetup();
         updateCode();
-        announce(`Disease outbreak: ${P.label}`);
+        announce(`Disease outbreak: ${P.label}`, true);
       });
     });
     const lab = hel('label', { class: 'preset', hidden: true }, null, po);
@@ -5813,7 +5971,7 @@
     if (c.ok) {
       const D = PGE.derive(d);
       setText($('pg-derived'), T('setup.derived', { L: days(D.L), P: days(D.P), theta: pgShare(d.presym), D: days(D.D), hs: pgShare(D.hs), Dh: days(D.Dh), cfr: pgShare(D.cfr), psi: D.psi }));
-      setHidden($('pg-cfr'), !(D.cfr > +d.ifr));   // (package 14, DM-4: the second death rate says why it differs, when it does)
+      setHidden($('pg-cfr'), pgShare(D.cfr) === pgShare(+d.ifr));   // (package 14, DM-4: the second death rate says why it differs, when the two as shown differ)
     } else setHidden($('pg-cfr'), true);
     setHidden($('pg-derived'), !c.ok);
     pgFault(c);
@@ -5827,10 +5985,12 @@
   // is brought out from under that line.
   function pgFault(c) {
     const el = $('pg-check'), was = el.hidden, s = !c.ok && $('sp-' + c.key), row = s && s.closest('.slider-row');
+    // (package 14, C2b-1: a share bounded by another: the other slider, which may be the one just moved, is marked and says why too)
+    const o = !c.ok && $('sp-' + { ifr: 'ihr', ihr: 'subclinical' }[c.key]);
     // (the slider says why too, whenever it is reached again, not only once by the alert; its own help stays)
     const says = (i, on) => { const v = (i.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && x !== 'pg-check').concat(on ? 'pg-check' : []); if (v.length) setAttr(i, 'aria-describedby', v.join(' ')); else i.removeAttribute('aria-describedby'); };
-    DIS_META.forEach((m) => { const i = $('sp-' + m.key); if (i && i !== s) { i.removeAttribute('aria-invalid'); says(i, false); } });
-    if (s) { setAttr(s, 'aria-invalid', 'true'); says(s, true); }
+    DIS_META.forEach((m) => { const i = $('sp-' + m.key); if (i && i !== s && i !== o) { i.removeAttribute('aria-invalid'); says(i, false); } });
+    [s, o].forEach((i) => { if (i) { setAttr(i, 'aria-invalid', 'true'); says(i, true); } });
     if (row && el.previousElementSibling !== row) row.after(el);
     if (s && $('pg-advanced').contains(s)) $('pg-advanced').open = true;
     setText(el, c.ok ? '' : T('check.off', { why: T('check.' + c.code, { label: PGM[c.key] ? pgLabel(PGM[c.key]) : c.key }) }));
@@ -6063,8 +6223,9 @@
     if (z && z[2]) { selectCountry(z[2], { trigger: z[3] }); setTimeout(() => focusEl(restore ? $('cp-start') : a), 0); }
     else if (restore && setupReturn && document.contains(setupReturn)) focusEl(setupReturn);
     setupReturn = suSheet = null;
+    suViaSet = false;
     // (package 14, EP-2: a visit to New outbreak from the planner's step 1 returns to the plan)
-    if (ex.plBack) { ex.plBack = 0; if (!ex.lock) exOpenSheet('plan', $('btn-setup')); }
+    if (ex.plBack) { ex.plBack = 0; if (!ex.lock) { exOpenSheet('plan', $('btn-setup')); if (ex.pl && ex.pl.srcSaid) exSay(xt('planner.srcMoved')); } }
   }
 
   /* ================
@@ -6082,6 +6243,8 @@
   const ownRun = () => !!(run && !run.demo && sim && !ex.lock);
   // Ready (D2): your own run paused at day 0 before its first step; a panel change is then a starting setting.
   const ready = () => ownRun() && sim.day === 0 && !sim.outcome;
+  // (RF-1: what the page shows of Ready: a Replay or New seed plays at once, and day 0 of a playing run is not Ready on screen)
+  const readyShown = () => ready() && !playing;
   const lvList = (metas, p, def) => metas.filter((m) => stepIndex(m, p[m.key]) !== stepIndex(m, def(m.key))).map((m) => `${pgLabel(m)} ${fmtParam(m, p[m.key])}`).join(', ');
   const lvSay = () => { const l = lvList(respMeta(), run.params0, rDef); return l ? ` World response at the start: ${l}.` : ''; };
   const pgList = () => PGE.PRESET_ORDER.map((id) => PGE.PRESETS[id].label).join(', ');
@@ -6105,7 +6268,7 @@
   function rebuild0(meta, v) {
     const a = document.activeElement;
     startRun({ pz: run.pz, region: run.region, params: Object.assign({}, run.params0, { [meta.key]: v }), seed: run.seed, seedCount: run.seedCount,
-      orders0: run.orders0, quiet: `Starting setting: ${pgLabel(meta)} ${fmtParam(meta, v)}.` });
+      orders0: run.orders0, autoplay: playing, quiet: `Starting setting: ${pgLabel(meta)} ${fmtParam(meta, v)}.` });
     if (document.activeElement !== a) focusEl(a);
   }
   // The day-0 country orders in force (the last of each country and kind).
@@ -6120,31 +6283,40 @@
       (o.length ? ` Day-0 orders: ${o.join('; ')}. Replay keeps them; the scenario code does not.` : '');
   }
   function syncReady() {
-    const c = $('ready-cue'), on = ready();
+    const c = $('ready-cue'), on = readyShown();
     if (!c) return;
     setHidden(c, !on);
     setHidden($('resp-ready'), !on);
-    if (on !== c._on) { c._on = on; syncResponseState(); respFold(); }
-    if (on) { setText($('rc-lv'), `World response at the start: ${lvLine(run.params0)}`); $('rc-set').ariaHasPopup = isDesktop() ? null : 'dialog'; }
+    if (on !== c._on) { c._on = on; syncResponseState(); respFold(); syncRunLabel(); }
+    if (!on) return;
+    // (SK1-14, RA-G1R4-4: named from 700 px; Set's and Adjust's descriptions are named at every width)
+    const n = lvNames(run.params0);
+    setText($('rc-lv'), `World response at the start: ${isPhone() ? lvLine(run.params0) : n}`);
+    setText($('rc-names'), n);
+    $('rc-set').ariaHasPopup = isDesktop() ? null : 'dialog';
   }
   const lvLine = (p) => respMeta().map((m) => fmtParam(m, p[m.key])).join(' · ');
+  const lvNames = (p) => respMeta().map((m) => `${pgLabel(m)} ${fmtParam(m, p[m.key])}`).join(' · ');
   // The form takes this run's outbreak and starting levels (Set, and Ready's exercise link).
-  function fromRun() { adoptRunSetup(); setup.seed = run.seed; carry('run'); }
+  function fromRun(src) { adoptRunSetup(); setup.seed = run.seed; carry(src || 'run'); }
   // Set: on a desktop the rail's World response unfolds in place at its first lever; narrower, New outbreak opens for this
   // run at its first lever.
   function rcSet() {
     if (!ready()) return;
     if (isDesktop()) { respOpen(); return; }
-    fromRun();
+    suViaSet = true;
+    fromRun('this');
     openSetup($('rc-set'), () => $('rp-surveillance'));
   }
   // ZM-4 (D10): from 700 px, with a country open, World response is one line, "World response: ×1 · … [Adjust]"; Adjust
   // (or Set) opens it in place until the panel closes.
-  let respAdj = false, suSheet = null;
+  let respAdj = false, suSheet = null, suViaSet = false;
   function respFold() {
     const f = !!sim && !isPhone() && !$('country').hidden && !respAdj;
     $('response').classList.toggle('is-folded', f);
-    if (f) setText($('rb-lv'), `${ready() ? 'Ready · day 0 · ' : ''}World response: ${lvLine(sim.params)}`);
+    if (!f) return;
+    setText($('rb-lv'), `${readyShown() ? 'Ready · day 0 · ' : ''}World response: ${lvLine(sim.params)}`);
+    setText($('rb-names'), lvNames(sim.params));
   }
   function respOpen() {
     const s = $('response-sliders');
@@ -6171,8 +6343,10 @@
     if (!P) { const c = !ZSim.PRESETS[id]; a = `Simulation 1 of 5: Zombie outbreak (fictional)${c ? ', custom strain' : ''}`; b = `1 of 5: Zombie (fictional)${c ? ', custom' : ''}`; }
     else if (k >= 0) { b = `${k + 2} of 5: ${PGE.PRESETS[id].label}`; a = 'Simulation ' + b; }
     else { a = 'Disease outbreak, custom settings'; b = 'Custom disease'; }
-    setText($('rl-long'), P ? T('run.label', { sim: a }) : a);
-    setText($('rl-short'), P ? T('run.labelShort', { sim: b }) : b);
+    // (SK1-12: in Ready it says to press Play, which a code link's first view may not show)
+    const rd = readyShown();
+    setText($('rl-long'), rd ? W('run.labelReady', { sim: a }) : P ? T('run.label', { sim: a }) : a);
+    setText($('rl-short'), rd ? W('run.labelReadyShort', { sim: b }) : P ? T('run.labelShort', { sim: b }) : b);
   }
   // The drawer's parts, made from the markup's controls (ids kept): 1 where and when, 2 the chooser, 3 World response at
   // the start, 4 Fog of war (left column 1-2, right 3-4 from 700 px), 5 seed and code, 6 the folded settings, the footer.
@@ -6185,9 +6359,10 @@
     w.append(pzRow);
     // (a phone: patient zero and a button for the rest, which shows Random, "Start in" and Start month in place)
     $('pz-random').before(hel('button', { id: 'su-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'su-when' }));
+    hel('span', { id: 'su-mt' }, null, $('su-more'));
     const when = hel('div', { id: 'su-when' }, null, w);
     hel('div', { class: 'su-two' }, null, when).append($('setup-region-row'), $('month-select').parentNode);
-    hel('p', { id: 'su-hint', class: 'help' }, null, when);
+    hel('p', { id: 'su-hint', class: 'help' }, null, $('month-select').parentNode);   // (RI-G5R0-1: in Start month's row)
     $('month-select').setAttribute('aria-describedby', 'su-hint');
     $('su-more').addEventListener('click', () => setAttr($('su-more'), 'aria-expanded', w.classList.toggle('is-open')));
     const ch = hel('div', { id: 'su-chooser', role: 'group', 'aria-labelledby': 'su-ch-h' }, null, L);
@@ -6240,7 +6415,7 @@
       const i = lab.querySelector('input');
       if (e.target !== i && i.checked && isPhone()) { setup.desc = !setup.desc; suDesc(); }
     }));
-    onMQ(MQ.phone, () => { suPlace(); suDesc(); respFold(); });
+    onMQ(MQ.phone, () => { suPlace(); suDesc(); respFold(); syncReady(); if (!$('setup').hidden) suSync(); });
     // the run label, outside the demo notice; the banner's button; Ready's cue under the transport and the panel's kicker
     const rl = hel('div', { id: 'run-label', role: 'region', 'aria-label': 'Simulation', hidden: true });
     $('demo-note').after(rl);
@@ -6254,14 +6429,20 @@
     new ResizeObserver(padSheet).observe($('country'));
     onMQ(MQ.phone, padSheet);
     hel('span', { id: 'rc-lv' }, null, rc);
-    hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-lv' }, 'Set', rc).addEventListener('click', rcSet);
+    hel('span', { id: 'rc-names', class: 'sr-only', hidden: true }, null, rc);   // (RA-G5R0-8: read as the description only)
+    hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-names' }, 'Set', rc).addEventListener('click', rcSet);
     $('resp-title').before(hel('p', { id: 'resp-ready', class: 'kicker', hidden: true }, 'Ready · day 0'));
+    // (SK1-9: respPoint places it on the lever that changed)
+    const rj = hel('button', { id: 'resp-jump', type: 'button', class: 'link', hidden: true }, W('resp.jump'), $('response'));
+    rj.addEventListener('click', () => { focusEl($('resp-result')); $('resp-result').scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); });
+    window.addEventListener('scroll', () => { if (!rj.hidden) respPoint(); }, { passive: true });
     // ZM-4's folded bar; RS-3's pause button in the phone sheet's head; RS-5's cover outside the drawer (a click there only
     // closes it)
     const rb = hel('p', { id: 'resp-bar' });
     $('response').prepend(rb);
     hel('span', { id: 'rb-lv' }, null, rb);
-    hel('button', { id: 'rb-adj', type: 'button', class: 'link', 'aria-describedby': 'rb-lv' }, 'Adjust', rb).addEventListener('click', respOpen);
+    hel('span', { id: 'rb-names', class: 'sr-only', hidden: true }, null, rb);
+    hel('button', { id: 'rb-adj', type: 'button', class: 'link', 'aria-describedby': 'rb-names' }, 'Adjust', rb).addEventListener('click', respOpen);
     $('cp-close').before(hel('button', { id: 'cp-pause', type: 'button' }));
     $('cp-pause').addEventListener('click', () => $('btn-play').click());
     d.after(hel('div', { id: 'su-cover' }));   // (empty: nothing to hide from assistive technology)
@@ -6341,7 +6522,8 @@
       if (ch) setAttr(inp, 'aria-valuetext', `${fmtParam(m, lv[m.key], true)}, changed from the default ${fmtParam(m, d, true)}`);
     });
     setDisabled($('su-reset'), !dif);
-    setText($('su-source'), setup.msg[setup.mode] || SRC[setup.src[setup.mode]]);
+    const sk = setup.src[setup.mode];
+    setText($('su-source'), setup.msg[setup.mode] || (sk === 'this' ? W('setup.srcThis') : SRC[sk]));
     // the run on screen changed its levels after day 0: offer them
     const rm = own && isPgParams(sim.params) === P ? respMeta() : [];
     const use = rm.some((m) => sim.params[m.key] !== run.params0[m.key]) && rm.some((m) => sim.params[m.key] !== lv[m.key]);
@@ -6350,14 +6532,17 @@
     const pa = own && !sim.outcome;
     setHidden($('su-paused'), !pa);
     if (pa) $('setup').setAttribute('aria-describedby', 'su-paused'); else $('setup').removeAttribute('aria-describedby');
-    const n0 = own && sim.day === 0 ? orders0Net().length : 0;
-    setText($('su-foot'), P && $('btn-start').disabled ? $('pg-check').textContent : `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${n0} day-0 order${n0 > 1 ? 's' : ''}).` : `Replaces your run (day ${sim.day}).`}`);
+    // (SK1-7: Set's Start drops the run's day-0 orders, and says which; SK1-8: a phone keeps it to one line)
+    const o0 = own && sim.day === 0 ? orders0Net() : [], n0 = o0.length, ph = isPhone(), cnt = `${n0} day-0 order${n0 > 1 ? 's' : ''}`, on = n0 === 1 ? orderOf(o0[0].key, o0[0].kind) : cnt;
+    const drop = suViaSet && n0 ? ` Drops ${ph && on.length > 30 ? cnt : on}.` : '';
+    setText($('su-foot'), P && $('btn-start').disabled ? $('pg-check').textContent : ph && n0 ? (drop ? `Replaces your run.${drop}` : `Replaces your run (${cnt})`) : `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${cnt}).${drop}` : `Replaces your run (day ${sim.day}).`}`);
     const cus = P ? !PGE.PRESETS[PGE.presetOf(setup.dis)] : !ZSim.PRESETS[ZSim.strainOf(setup.strain)];
     setHidden($('su-custom'), !cus);
     if (cus) setText($('su-back'), `Back to ${(P ? PGE.PRESETS[setup.lastPg] : ZSim.PRESETS[setup.lastStrain]).label}`);
     const i = world.indexOf(setup.pz);
-    const mt = (isSplit(i) ? rName(rFirstOf(i) + setup.region) + ' · ' : '') + MONTHS[setup.month - 1];
-    setText($('su-more'), mt);
+    const mt = MONTHS[setup.month - 1] + (isSplit(i) ? ' · ' + rName(rFirstOf(i) + setup.region) : '');
+    // (RI-G5R0-2: the month alone, whole on a phone; the place is in the name. RA-G5R1-3: no title, which would say the place again)
+    setText($('su-mt'), MONTHS[setup.month - 1]);
     // (G1-RI-R3-7, RA-G1R3-4: its name starts with the value it shows, then says what it opens)
     setAttr($('su-more'), 'aria-label', `${mt}: more where and when settings`);
     suDesc();
@@ -6400,6 +6585,7 @@
     });
     $('final-pill').addEventListener('click', () => {
       const ec = $('endcard');
+      if (ec.hidden) showEndcard($('final-pill'));
       setHidden($('final-pill'), true);
       try { ec.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
       focusEl($('ec-title'));
@@ -6423,6 +6609,7 @@
     if (tableOn) tableT(true);
     updateMapAria();
     // Fog of war: the end reveals the truth on the timeline (areas, ghost lines) and the response result.
+    fogSyncControls();
     if (fogActive()) { drawAreas(); drawGhosts(); placeEndLabels(); }
     renderRespResult();
     if (endShownFor === sim) return;
@@ -6530,9 +6717,10 @@
     if (o.type === 'contained') { const lc = lastToClear(o); rows.push(['Last to clear', lc && lc.i >= 0 ? `${nameStart(lc.i)}, on day ${lc.day}` : 'None']); }
     return { sub, rows, note: pgTotals(sim.params, true) };
   }
-  function showEndcard(trigger) {
+  function showEndcard(trigger, first) {
     const o = sim && sim.outcome;
     if (!o) return;
+    endClosed = false;
     const s = o.summary || {};
     const pzKey = s.patientZero || run.pz, pzI = world.indexOf(pzKey);
     const hold = holdoutOf(s, pzKey), holdI = hold ? world.indexOf(hold.key) : -1;
@@ -6618,7 +6806,7 @@
     const wasHidden = ec.hidden;
     if (isPhone() && !$('country').hidden) closePanel(false);
     ec.hidden = false;
-    if (wasHidden) sheetOpened(ec, trigger || null);
+    if (wasHidden) sheetOpened(ec, trigger || null, first);
     showFinalPill();
   }
   // Fog of war (SPEC §5.9): when fog was on at any point of the run, the end card says what the reports missed, from
@@ -6628,7 +6816,8 @@
   const fogRatio = (x) => (x >= 10 ? Math.round(x).toLocaleString('en-US') : x.toFixed(1));
   // (package 14, FW-7: a country in the reveal is a button opening its panel; more than three names fold behind "Show which")
   const rvB = (i, nm) => `<button type="button" class="link rv-c" data-key="${keyOf(i)}">${esc(nm)}</button>`;
-  const rvList = (a) => { const b = a.map((i) => rvB(i, nameStart(i))).join(', '); return `<li class="rv-names">${a.length > 3 ? `<details><summary>Show which</summary>${b}</details>` : b}</li>`; };
+  // (RA-G2R1-3: each "Show which" has a name of its own)
+  const rvList = (a, k) => { const b = a.map((i) => rvB(i, nameStart(i))).join(', '); return `<li class="rv-names">${a.length > 3 ? `<details><summary aria-label="${esc(W(k))}">Show which</summary>${b}</details>` : b}</li>`; };
   // (FW-9; plan 5.4, G2's rulings: the true-map toggle is a plain button with two labels, its on state a class)
   function rvMap(on) { const b = $('ec-reveal-map'); setClass(b, on ? 'on' : ''); setText(b, on ? 'Back to official figures' : 'Show the true map'); }
   // reveal()'s own tests on the truth, which is public at the end: [the countries hit that never reported, the frozen ones]
@@ -6647,8 +6836,9 @@
     const box = $('ec-reveal'), btn = $('ec-reveal-map');
     const R = sim && sim.outcome && fog.everOn && fog.obs && fog.sim === sim ? fogCall((o) => o.reveal(), null) : null;
     // (package 14, FW-2 and ZM-13: the card opens with the reveal, its summary and the toggle under the headline, and the
-    // card's own totals are headed "In truth")
+    // card's own totals are headed "In truth"; #ec-sub, true figures too, stands under that heading, the node moved, its text as set)
     for (const id of ['ec-rv-sum', 'ec-truth']) setHidden($(id), !R);
+    $(R ? 'ec-truth' : 'ec-title').after($('ec-sub'));
     if (!R) { setHidden(box, true); return; }
     const total = (k, a, b, ka, kb) => `<li class="rv-total"><span class="rv-k">${esc(k)}</span> <span class="rv-o">${esc(a)} ${ka}</span> · <span class="rv-t">${esc(b)} ${kb}</span></li>`;
     const W = R.world || {}, items = [];
@@ -6670,7 +6860,7 @@
       const s = pg() ? T(g.ratio == null ? 'rv.firstOnly' : 'rv.gap', { country: '', a: fmtCount(g.cases), b: fmtCount(g.victims), ratio })
         : g.ratio == null ? `: only its first case reported, ${fmtCount(g.victims)} in truth`
           : `: ${fmtCount(g.cases)} reported, ${fmtCount(g.victims)} in truth (${ratio})`;
-      items.push(`<li class="rv-gap"><span>${rvB(i, nameStart(i))}:</span> <span>${esc(s.slice(2))}</span></li>`);
+      items.push(`<li class="rv-gap"><span>${rvB(i, nameStart(i) + ':')}</span> <span>${esc(s.slice(2))}</span></li>`);
     }
     let big = null;
     for (const c of R.coverups || []) if (!big || c.victims > big.victims) big = c;
@@ -6686,30 +6876,34 @@
     }
     // (FW-7: after the end, the countries behind each count, by reveal()'s own tests on the truth; the counts alone if
     // those differ)
-    if (S.count > 0 && nm && nm[0].length === S.count) items.push(rvList(nm[0]));
+    if (S.count > 0 && nm && nm[0].length === S.count) items.push(rvList(nm[0], 'rv.whichNever'));
     const F = R.frozen || {};
     // obs.reveal().frozen: announced and not reporting on day E, whether the government fell or lost contact
     if (F.count > 0) items.push(`<li class="rv-frozen">${esc(`${F.count} ${F.count === 1 ? 'country stopped reporting: its government fell or lost contact' : 'countries stopped reporting: their governments fell or lost contact'}`)}</li>`);
-    if (F.count > 0 && nm && nm[1].length === F.count) items.push(rvList(nm[1]));
+    if (F.count > 0 && nm && nm[1].length === F.count) items.push(rvList(nm[1], 'rv.whichFrozen'));
     setHTML($('ec-reveal-list'), items.join(''));
     // (FW-8: how late the first reports came, over the countries that announced)
     const L = [];
-    for (let i = 0; i < N; i++) { const f = sim.state.firstDay[i], r = f >= 0 && announcedBy(i, R.day) && fogReports(i); if (r && r.pub.length) L.push(r.pub[0] - f); }
-    L.sort((a, b) => a - b);
-    const m = L.length ? Math.round((L[(L.length - 1) >> 1] + L[L.length >> 1]) / 2) : -1;
-    setText($('ec-rv-late'), m < 0 ? '' : `Countries first reported a median of ${m} ${m === 1 ? 'day' : 'days'} after their first true case.`);
+    let lone = -1;
+    for (let i = 0; i < N; i++) { const f = sim.state.firstDay[i], r = f >= 0 && announcedBy(i, R.day) && fogReports(i); if (r && r.pub.length) { L.push(r.pub[0] - f); lone = i; } }
+    const m = L.length ? Math.round(pfMed(L)) : -1;
+    const late = `${m} ${m === 1 ? 'day' : 'days'}`;
+    setText($('ec-rv-late'), m < 0 ? '' : L.length === 1 ? rvLate(nameStart(lone), late) : `Countries first reported a median of ${late} after their first true case.`);
     // The true map is one press away while fog is on; Replay and New seed reset it.
-    setHidden(btn, !fog.on);
+    setHidden(btn, !fog.on && !fog.trueMap);
     rvMap(fog.trueMap);
     setHidden(box, false);
   }
   // Tablet (and short or scrolled desktops): the end card can open off screen. A pill points to it
   // instead of yanking the page: over the map while the map's top is on screen, otherwise floating
   // at the bottom of the window; its arrow says which way the card is.
+  // (package 14, rcU3-2: after × or Esc on an ended run's card the pill stays, with no arrow, and brings the card back; a phone's
+  // country sheet covers it)
+  let endClosed = false;
   function showFinalPill() {
     const pill = $('final-pill'), ec = $('endcard');
     if (!pill) return;
-    let dir = 0;
+    let dir = endClosed && ec.hidden && !(isPhone() && !$('country').hidden) ? 2 : 0;
     if (!ec.hidden && !isPhone() && !tableOn) {
       // Off screen = less than 100 px of it in view (a sliver of buttons at an edge is not "seen").
       const r = ec.getBoundingClientRect(), vh = window.innerHeight;
@@ -6724,7 +6918,9 @@
       return;
     }
     const mt = map.wrap.getBoundingClientRect().top;
-    const float = dir < 0 || mt < 0 || mt > window.innerHeight - 80;
+    // (U1R-2, U3R-1: the closed card's pill, and any pill while the true map's banner shows, floats at the window's foot, off the
+    // land the map's top centre holds and off the banner's way back)
+    const float = dir > 1 || !$('true-banner').hidden || dir < 0 || mt < 0 || mt > window.innerHeight - 80 || tableOn;
     // The map's containers use size containment (a containing block even for position: fixed),
     // so the floating pill moves to the document body, and back into the map when it docks there again.
     const home = float ? document.body : map.wrap;
@@ -6733,14 +6929,16 @@
       if (hadFocus) focusEl(pill);
     }
     pill.classList.toggle('is-floating', float);
-    setText(pill.querySelector('.pill-arrow') || pill, dir > 0 ? '↓' : '↑');
+    setText(pill.querySelector('.pill-arrow') || pill, dir > 1 ? '' : dir > 0 ? '↓' : '↑');
   }
   function closeEndcard(restore) {
     const ec = $('endcard');
     setHidden($('final-pill'), true);
+    endClosed = false;
     if (ec.hidden) return;
     const hadFocus = ec.contains(document.activeElement);
     ec.hidden = true;
+    if (restore === true && sim && sim.outcome) { endClosed = true; showFinalPill(); }
     sheetClosed(ec, restore, hadFocus);
   }
 
@@ -6748,6 +6946,7 @@
    * 20. Odds ("Was it luck?")
    * ================ */
   let oddsTok = 0;
+  const oddsVerb = (i, n) => W((n === 1 ? 'odds.one' : 'odds.v') + i);   // (package 14, rcU2-2: a count of 1 takes the singular)
   // The last finished batch, each future's {outcome, humansLeftFrac} in seed order (read by the smoke test's paired
   // futures mode through ZedDebug.oddsResults; SPEC §7.7).
   let oddsRes = null;
@@ -6757,6 +6956,7 @@
     // (package 14: the result's "Check against luck" and a pressed check's Cancel)
     $('resp-check').addEventListener('click', () => pfStart(true));
     $('resp-cancel').addEventListener('click', () => pf && pf.state === 'run' && pfStop(pf, 'cancel'));   // (focus: renderRespResult)
+    $('resp-cancel').setAttribute('aria-describedby', 'resp-result');   // (RA-G2R2-1: what it would cancel)
     labelOdds();
   }
   // 20 futures on wider screens, 8 on phone; 10 with regions, which roughly double a run's cost, so the batch stays
@@ -6788,7 +6988,7 @@
     const mine = sim && sim.outcome ? endCat(sim.outcome, pg()) : -1, key = mine >= 0 ? mine : r.n.indexOf(Math.max(...r.n));
     setClass(fig, 'odds-figure is-' + ODDS_CLS[key]);
     setText($('odds-num'), String(r.n[key]));
-    setText($('odds-unit'), W('odds.unitOf', { total: r.total, verb: W('odds.v' + key) }) + (mine >= 0 ? ', like this one' : ''));
+    setText($('odds-unit'), W('odds.unitOf', { total: r.total, verb: oddsVerb(key, r.n[key]) }) + (mine >= 0 ? ', like this one' : ''));
   }
   function cancelOdds() {
     oddsTok++;
@@ -6872,7 +7072,7 @@
     oddsPh();
     const txt = $('odds-text');
     txt.removeAttribute('aria-busy');
-    setText(txt, W('odds.text', { total, list: cats.map((i) => `${n[i]} ${W('odds.v' + i)}`).join(', '), m: P ? fmtPct(med) : Math.round(med * 100) + '%' }));
+    setText(txt, W('odds.text', { total, list: cats.map((i) => `${n[i]} ${oddsVerb(i, n[i])}`).join(', '), m: P ? fmtPct(med) : Math.round(med * 100) + '%' }));
     setOddsFigure({ n, total });
     setDisabled($('odds-run'), false);
   }
@@ -6964,8 +7164,6 @@
     if (!b) return;
     const want = playing ? 'pause' : 'play';
     if (b._state !== want) { b._state = want; b.innerHTML = ICON[want]; b.setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
-    setHTML($('cp-pause'), b.innerHTML);
-    setAttr($('cp-pause'), 'aria-label', b.getAttribute('aria-label'));
     const over = !sim || !!sim.outcome;
     setAttr(b, 'aria-disabled', over);
     setAttr($('btn-step'), 'aria-disabled', over);
@@ -6978,6 +7176,11 @@
     setText($('transport-status'), status);
     syncReady();
     if (ex.lock) exTransport();
+    // (package 14, rcU6-5, G1-RI-R4-5: the sheet's Play is Play as it now stands, name and disabled state, an exercise's too)
+    const c = $('cp-pause');
+    setHTML(c, b.innerHTML);
+    setAttr(c, 'aria-label', b.getAttribute('aria-label'));
+    setAttr(c, 'aria-disabled', b.getAttribute('aria-disabled'));
   }
 
   // (package 14, RS-8: the slider's own words. A press leaves focus on a button whose name does not change, or on Play, which
@@ -7342,7 +7545,7 @@
     const willPlay = !!(cfg.autoplay && !reduced());
     // The live region forgets the old run and says what just started.
     const pzWhere = pzRegion() >= 0 ? rAddress(pzRegion()) : nameIn(run.pzIdx);
-    if (cfg.quiet) announce(cfg.quiet);
+    if (cfg.quiet) announce(cfg.quiet, true);
     else if (cfg.adopt) resetLive(cfg.live || '');
     else resetLive((pg() ? T('live.start', { kind: 'New outbreak', preset: strainName(run.params0), where: pzWhere })
       : `${run.demo ? 'Demo outbreak' : 'New outbreak'}: ${strainName(run.params0)} strain, patient zero in ${pzWhere}. `) +
@@ -7410,12 +7613,9 @@
     // First frame: the last 3 days of infected flights, already in the air.
     fxAddFlights(fxFlights(D.startDay - 3), true);
     fxRender(performance.now());
+    // (package 14, rcU6-3: under reduced motion focus takes Play with no scroll, so the first view keeps the banner whole)
     if (!reduced()) play();
-    else {
-      focusEl($('btn-play'));
-      // Focus never lands off-screen: bring Play into view (no smooth scroll under reduced motion).
-      try { $('btn-play').scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
-    }
+    else focusEl($('btn-play'));
   }
 
   function loadFromHash() {
@@ -7461,7 +7661,7 @@
   }
   // The title hints and the help's key caps follow the switch.
   function syncKeyHints() {
-    $('btn-guide').title = keysOn ? 'How the simulation works (G)' : 'How the simulation works';
+    $('btn-guide').title = keysOn ? 'How it works (G)' : 'How it works';
     $('btn-help').title = keysOn ? 'Shortcuts and data sources (?)' : 'Shortcuts and data sources';
     const list = $('help-list');
     list.classList.toggle('keys-off', !keysOn);
@@ -7562,6 +7762,8 @@
     if (ex.halted) { exDisarm(); return true; }
     if (tipsShown()) { hideTips(); return true; }
     // (package 14, EP-2: in the planner Esc does nothing while a text field has the focus, and a changed plan asks first)
+    // (U4R-1: while Start asks, Esc ends only the question, the planner open and focus on Start)
+    if (exSheetOpen() && exArmedOn($('ex-pl-start'))) { exDisarm(); return true; }
     if (exSheetOpen()) { if (!document.activeElement.matches('#ex-pl textarea, #ex-pl input:not([type=radio], [type=checkbox])')) exClose(); return true; }
     if (exDisarm()) return true;
     if (guideOpen()) { closeGuide(true); return true; }
@@ -7590,8 +7792,8 @@
     // The guide is modal: only Esc and G (which closes it) act while it is open.
     if (guideOpen()) { if (k === 'G') { e.preventDefault(); closeGuide(true); } return; }
     // Inside the setup drawer or the help popover, only Esc and "?" act: R, N, Space and the arrows
-    // would otherwise replay, reseed or scrub the run behind the dialog.
-    if (t.closest && t.closest('#setup, #help')) { if (k === '?') toggleHelp(); return; }
+    // would otherwise replay, reseed or scrub the run behind the dialog. (package 14, C1-2: with the drawer open, wherever focus is)
+    if ((t.closest && t.closest('#setup, #help')) || !$('setup').hidden) { if (k === '?') toggleHelp(); return; }
     const role = t.getAttribute ? t.getAttribute('role') : null;
     switch (k) {
       case ' ': case 'Spacebar':
@@ -7605,8 +7807,9 @@
         if (!sim) return;
         e.preventDefault();
         setViewDay(viewDay() + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1));
+        sayDay();   // (package 14, RA-G4R1-6: as the day buttons do)
         break;
-      case '1': case '2': case '3': setSpeed(+k, true); break;
+      case '1': case '2': case '3': setSpeed(+k, true); announce(document.querySelector(`#speed [data-speed="${k}"]`).getAttribute('aria-label'), true); break;
       case 'R': keepFocus(replay); break;
       case 'N': keepFocus(newSeed); break;
       case '/': e.preventDefault(); if (tableOn) setTable(false); focusEl($('country-search')); break;
@@ -7632,7 +7835,7 @@
   // labels do (plan 5.4, G2's rulings); a class styles its on state)
   function syncMetric() {
     const b = $('btn-metric');
-    setText(b, W(metricHumans ? 'map.metric.on' : 'map.metric'));
+    setText(b, W(metricHumans ? 'map.metric.on' : fogActive() ? 'map.metric.fog' : 'map.metric'));   // (package 14, rcU2-5, C2b-2: under fog it opens the reported figures)
     b.classList.toggle('on', metricHumans);
   }
   function initMapTools() {
@@ -7680,8 +7883,12 @@
       // Enter is never silent; said again on a repeat)
       fieldStatus(sst, `Showing ${c.name}.`, false, true);
       alignSearch();
-      if (selIdx === world.indexOf(c.key) && !$('country').hidden) return;
+      // (RR1-1: Enter on the country already open takes the same way to it as a new pick; a list pick or leaving the box does not)
+      if (selIdx === world.indexOf(c.key) && !$('country').hidden && !fuzzy) return;
       selectCountry(c.key, { trigger: inp });
+      // (C1R-1: the status line takes its height 80 ms later, above the rail from 700 px: the route's scroll is measured again then)
+      const k = c.key;
+      setTimeout(() => { if (!isPhone() && !$('country').hidden && selIdx === world.indexOf(k)) selectCountry(k, { trigger: inp }); }, 120);
     };
     inp.addEventListener('change', () => go(false));
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(true); } });
@@ -7752,11 +7959,18 @@
     setHidden($('fog-stamp'), !fogActive());
     // (package 14, FW-9 and RS-2: the true map says so in the masthead and on the map, and a phone's end card folds to a
     // strip under it; FW-3: the fog note goes when fog does)
-    const tm = !!(fog.trueMap && sim && sim.outcome && fog.sim === sim && fog.obs && !ex.lock);
+    // (rcU6-2: an exercise's true map too, which can end with no outcome)
+    const tm = !!(fog.trueMap && sim && (sim.outcome || ex.lock) && fog.sim === sim && fog.obs);
     setHidden($('true-stamp'), !tm);
     setHidden($('true-banner'), !tm);
+    if (!$('final-pill').hidden) showFinalPill();   // (U3R-1: the pill leaves the banner's place as it shows)
     $('endcard').classList.toggle('is-strip', tm && isPhone());
-    if (!fogActive()) setHidden($('fog-note'), true);
+    // (C3-4: the note says the truth comes at the end, so it goes then, and the stamp has nothing to open; an exercise's stays)
+    const over = !!(sim && sim.outcome && !ex.lock);
+    if (!fogActive() || over) fogNote(false);
+    // (RA-G5R0-2: a stamp disabled while it holds focus first hands focus to Play, in view, so it never falls to the page)
+    if (over && document.activeElement === $('fog-stamp')) { focusEl($('btn-play')); $('btn-play').scrollIntoView({ block: 'nearest' }); }
+    setDisabled($('fog-stamp'), over);
     bodyClass('fog-on', fogActive());
   }
   // Package 11: the framing stamp's element (id), made once in parent before `before` (pathogen mode only).
@@ -7777,7 +7991,7 @@
     if (!modeTexts) {
       // [element, its zombie text (the markup's), the pathogen key]; the standfirst (package 14: zombie mode's names the five
       // simulations; disease mode's counts the countries, #standfirst-n)
-      modeTexts = [[document.querySelector('.standfirst'), null, 'mast.standfirst'], [$('btn-metric'), null, 'map.metric'],
+      modeTexts = [[document.querySelector('.standfirst'), null, 'mast.standfirst'],
         [$('cp-bitten').previousElementSibling, null, 'cp.exposed'], [$('cp-hidden-row').querySelector('dt'), null, 'cp.fifth'],
         [$('cp-route-title'), null, 'cp.route'], [$('cp-why-title'), null, 'cp.why'], [$('board-title'), null, 'board.title'], [$('fog-note-t'), null, 'fog.note']];
       for (const m of modeTexts) m[1] = m[0].textContent;
@@ -7839,6 +8053,7 @@
     fogSyncControls();
     vcache.sim = null; rvcache.sim = null; ovc.obs = null;
     fogMarkSeen();
+    syncMetric();
     if (on === fogShown) return;
     fogShown = on;
     for (const [el, off, onText] of fogLabelEls()) if (el) setText(el, on ? onText : off);
@@ -7873,6 +8088,7 @@
     tl.storyKey = '';
     tl.storySig = '';
     drawTimelineAll();
+    syncResponseState();
     renderRespResult();
     renderView();
     updateMapAria();
@@ -7885,24 +8101,32 @@
   }
   const FOG_ON_TEXT = 'Fog of war on: you see only what governments report, as of their last report.';
   const FOG_OFF_TEXT = 'Fog of war off: you see the true state.';
+  // (package 14, FW-3: × dismisses the note for the page session, in memory, D20 and D16; the stamp still opens it)
+  let fogNoteGone = false;
+  function fogNote(on) {
+    setHidden($('fog-note'), !on);
+    setAttr($('fog-stamp'), 'aria-expanded', !!on);
+  }
   function setFog(on) {
     // Locked during an exercise: zed.fog is never written (package 10). (Package 14, ER-11: after the reveal the toggle
     // shows the true map or the official figures.)
     if (!zOfficial() || ex.lock) { if (ex.lock) exMapFlip(); return; }
     on = !!on;
     if (fog.failed && sim && fog.sim === sim) { fogSyncControls(); return; }   // unavailable for this run
-    const changed = fog.on !== on || fog.trueMap;
+    // (package 14, rcU3-3: switched off at the end of a fog run, the view is "Show the true map"'s, with its stamp, banner and way back)
+    const end = !on && (fog.on || fog.trueMap) && !!(sim && sim.outcome && fog.sim === sim && fog.obs);
+    const changed = fog.on !== on || fog.trueMap !== end;
     fog.on = on;
-    fog.trueMap = false;
+    fog.trueMap = end;
     store.set('zed.fog', on ? '1' : '0');
     if (fogActive()) fog.everOn = true;
     if (!changed) { fogSyncControls(); return; }
     fogRefresh();
-    announce(on ? FOG_ON_TEXT : FOG_OFF_TEXT, true);
+    announce(end ? 'Showing the true map.' : on ? FOG_ON_TEXT : FOG_OFF_TEXT, true);
   }
   // The button and F: after "Show the true map", one press returns to the official view (fog stays on).
   // (package 14, FW-3: fog switched on by the button or F shows the note under the map)
-  function toggleFog() { setFog(fog.trueMap ? true : !fog.on); if (fogActive()) setHidden($('fog-note'), false); }
+  function toggleFog() { setFog(fog.trueMap ? true : !fog.on); if (fogActive() && !fogNoteGone && !sim.outcome) fogNote(true); }
   function initFog() {
     fog.on = store.get('zed.fog') === '1';
     $('btn-fog').addEventListener('click', toggleFog);
@@ -7912,23 +8136,51 @@
     const tmap = (on) => {
       if (!fog.obs || !sim || !sim.outcome) return;
       fog.trueMap = on;
+      if (!on && !fog.on) { fog.on = true; store.set('zed.fog', '1'); }   // (rcU3-3: the official figures, after fog was switched off at the end)
       fogRefresh();
       announce(on ? 'Showing the true map.' : 'Back to official figures.', true);
-      if (on && !isDesktop()) { try { map.wrap.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ } }
+      if (on && !isDesktop()) {
+        // (package 14, C6-2: when the press moves the page, off a phone's fixed sheet, focus goes with it to the banner's way back)
+        const to = Math.min(scrollY + map.wrap.getBoundingClientRect().top, document.documentElement.scrollHeight - innerHeight), moved = !isPhone() && Math.abs(to - scrollY) > 1;
+        try { map.wrap.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
+        if (moved) focusEl($('true-off'));
+      }
     };
     $('ec-reveal-map').addEventListener('click', () => tmap(!fog.trueMap));
-    $('true-off').addEventListener('click', () => { tmap(false); focusEl($('ec-reveal-map')); });
+    $('true-off').addEventListener('click', () => {
+      if (ex.lock) exMapFlip(); else tmap(false);
+      const b = $('ec-reveal-map'), t = focusable(b) ? b : $('btn-fog');   // (with the card closed, Fog of war)
+      focusEl(t);
+      t.scrollIntoView({ block: 'nearest' });
+    });
     // (FW-3: the stamp reopens the note; the note links to the guide's section and can be dismissed, focus going back to
     // Fog of war, or to the stamp while Fog of war is disabled, as in an exercise)
-    $('fog-stamp').addEventListener('click', () => setHidden($('fog-note'), false));
-    $('fog-note-x').addEventListener('click', () => { const f = $('btn-fog'); setHidden($('fog-note'), true); focusEl(f.disabled ? $('fog-stamp') : f); });
+    // (RA-G2R1-2: the stamp says so in aria-expanded and brings the note into view; when that takes the stamp out of it, focus
+    // goes with the note; open and in view, a press closes it)
+    $('fog-stamp').addEventListener('click', () => {
+      const n = $('fog-note'), foot = viewFoot(), r0 = n.getBoundingClientRect();
+      if (!n.hidden && r0.top >= 0 && r0.bottom <= foot) { fogNoteGone = true; fogNote(false); return; }
+      fogNote(true);
+      const r = n.getBoundingClientRect(), dy = r.top < 0 ? r.top - 8 : Math.max(0, r.bottom - foot + 8);
+      if (!dy) return;
+      const sb = $('fog-stamp').getBoundingClientRect(), away = sb.top - dy < 0 || sb.bottom - dy > foot;   // (RA-G5R0-11: whole, or away)
+      scrollBy({ top: dy, behavior: reduced() ? 'auto' : 'smooth' });
+      if (away) focusEl(n);
+    });
+    // (RA-G5R0-3: the focused control comes into view, above a phone's dock, as sheetClosed's does)
+    $('fog-note-x').addEventListener('click', () => {
+      const f = $('btn-fog'), t = f.disabled ? $('fog-stamp') : f;
+      fogNoteGone = true; fogNote(false); focusEl(t);
+      const b = t.getBoundingClientRect();
+      if (b.top < 0 || b.bottom > viewFoot()) t.scrollIntoView({ block: 'nearest' });
+    });
     $('fog-note-g').addEventListener('click', () => {
       openGuide($('fog-note-g'));
       const s = $('g-official'), h = s && (s.querySelector('h3, h4') || s);
       if (h) { if (!h.hasAttribute('tabindex')) h.tabIndex = -1; h.scrollIntoView(); focusEl(h); }
     });
     // (FW-7: a country named in the reveal opens its panel, as a route step does)
-    $('ec-reveal-list').addEventListener('click', (e) => { const b = e.target.closest('button[data-key]'); if (b) selectCountry(b.getAttribute('data-key'), { trigger: b, fromCard: true }); });
+    $('ec-reveal-list').addEventListener('click', (e) => { const b = e.target.closest('button[data-key]'); if (b) selectCountry(b.getAttribute('data-key'), { trigger: b }); });
     fogSyncControls();
   }
 
@@ -7954,7 +8206,7 @@
     }
     window.addEventListener('resize', scheduleLayout);
     onMQ(MQ.phone, () => { scheduleLayout(); labelOdds(); if (selIdx >= 0) renderPanel(true); });
-    onMQ(MQ.desktop, () => { positionCallout(); exFacPlace(); });
+    onMQ(MQ.desktop, () => { positionCallout(); exFacPlace(); syncReady(); });
     onMQ(MQ.reduced, () => { fxClearMotion(); fx.staticList = null; fxRender(performance.now()); });
     onMQ(MQ.dark, onThemeChange);
     document.addEventListener('visibilitychange', () => {
@@ -9106,6 +9358,7 @@
     if (!el) return;
     clearTimeout(el._t);
     el.textContent = '';
+    el._said = text;
     if (text) el._t = setTimeout(() => { el.textContent = text; }, 80);
   }
   // A refused key or control: said in #ex-status and shown in #transport-status until the next change.
@@ -9124,25 +9377,47 @@
   function exNote(s) { noteArrivals(s); noteSea(s); pgNote(s); }
 
   // ---- two-press controls (plan section 3.17): the first press says what the next does; armed until blur or Esc, no time limit
+  // (package 14: rcU5-3 and RA-G3R3-7, a button that grew or moved with its armed words stays in view, above a phone's dock; C5-1,
+  // a press elsewhere disarms at its click, not on its mouse-down, where the shorter label moved the row and lost the press;
+  // RI-G3R3-2, the armed words go with the arming, from #ex-status and the transport's line too)
   function exTwo(btn, label, act) {
     // the second press: the confirmation's words leave #ex-status (never hidden) before the act says its own
     if (ex.armed && ex.armed.btn === btn) { exDisarm(); exSay(''); act(); return; }
     exDisarm();
-    ex.armed = { btn, text: btn.textContent, al: btn.getAttribute('aria-label') };
+    ex.armed = { btn, text: btn.textContent, al: btn.getAttribute('aria-label'), label };
     btn.textContent = label;
     btn.removeAttribute('aria-label');   // (package 14: the armed words are its name, WCAG 2.5.3)
     btn.classList.add('ex-armed');
-    btn.addEventListener('blur', exDisarm, { once: true });
+    btn.addEventListener('blur', exBlurred, { once: true });
     exSay(label);
+    if (btn === document.activeElement) exInView(btn);
   }
-  function exDisarm() {
+  const EX_PRESS_END = ['mouseup', 'dragend', 'contextmenu', 'keydown'];
+  function exBlurred(e) {
+    if (!ex.down) { exDisarm(e); return; }
+    // (a press that ends with no click: its mouse-up or key disarms a moment later, after the click it may still bring)
+    const a = ex.armed, later = () => setTimeout(done, 0), done = () => {
+      document.removeEventListener('click', done, true);
+      EX_PRESS_END.forEach((n) => document.removeEventListener(n, later, true));
+      if (ex.armed === a) exDisarm(e);
+    };
+    document.addEventListener('click', done, true);
+    EX_PRESS_END.forEach((n) => document.addEventListener(n, later, true));
+  }
+  function exDisarm(e) {
     const a = ex.armed;
     if (!a) return false;
     ex.armed = null;
     a.btn.classList.remove('ex-armed');
-    a.btn.removeEventListener('blur', exDisarm);
+    a.btn.removeEventListener('blur', exBlurred);
+    // (U4R-1: words said before the question, such as Start's warnings, go with it)
+    const said = $('ex-status') && $('ex-status')._said;
+    if (said && (said === a.label || said.endsWith(' ' + a.label))) exSay('');
+    if (ex.notice === a.label) { ex.notice = ''; updateTransport(); }
     if (a.btn.isConnected) a.btn.textContent = a.text;
     if (a.al) a.btn.setAttribute('aria-label', a.al);
+    // (package 14, RI-G3R5-1: a planner problem held back while a control stood armed is said once focus leaves that control)
+    if (e && ex.sheet === 'plan' && ex.pl && ex.pl.held && ex.pl.held.length) { exSay(ex.pl.held.join(' ')); ex.pl.held = []; }
     return true;
   }
   const exArmedOn = (el) => !!(ex.armed && ex.armed.btn === el);
@@ -9235,10 +9510,16 @@
     sh.addEventListener('change', exSheetChange);
     // (package 11: a code pasted or typed that decodes to the other engine mode redraws the planner in that mode at once)
     sh.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#ex-pl')) { exPlRead(e.target); exPlSees(e.target); exPlModeRedraw(); } });
-    // (package 14: see exPlChange; a list's own press opens a menu, and its mouse-up may never come; so a key too ends a press,
-    // for one whose mouse-up went astray, as a scroll bar's can)
-    sh.addEventListener('mousedown', (e) => { ex.press = !e.button && !e.target.closest('select'); }, true);
-    ['mouseup', 'dragend', 'contextmenu', 'keydown'].forEach((n) => document.addEventListener(n, exPlPress, true));
+    // (package 14: see exPlChange; a key too ends a press, for one whose mouse-up went astray, as a scroll bar's can. RI-G3R4-2: a
+    // list's own press opens a menu and its mouse-up may never come, so its wait has a limit)
+    sh.addEventListener('mousedown', (e) => {
+      ex.press = !e.button;
+      clearTimeout(ex.pressT);
+      if (ex.press && e.target.closest('select')) ex.pressT = setTimeout(exPlPress, 350);
+    }, true);
+    EX_PRESS_END.forEach((n) => document.addEventListener(n, exPlPress, true));
+    document.addEventListener('mousedown', () => { ex.down = true; }, true);
+    EX_PRESS_END.forEach((n) => document.addEventListener(n, () => { ex.down = false; }, true));
     const halt = attrs($('ex-halt'), 'ex-halt', { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'ex-halt-text' });
     halt.addEventListener('click', exHaltClick);
     exTrap(halt);
@@ -9251,7 +9532,7 @@
     d.addEventListener('keydown', exTabKey);
     const f = attrs($('ex-fac'), 'panel ex-fac', { 'aria-labelledby': 'ex-fac-title' });
     f.addEventListener('click', exFacClick);
-    f.addEventListener('change', (e) => { const t = e.target; if (t.id === 'ex-weeks') { ex.weeks = +t.value || 1; exRenderDesk(); exRenderFac(); updateTransport(); const w = $('ex-weeks-warn'); if (!w.hidden) exSay(w.textContent); } else if (t.id === 'ex-proj') { bodyClass('ex-proj', t.checked); scheduleLayout(); } });
+    f.addEventListener('change', (e) => { const t = e.target; if (t.id === 'ex-weeks') { ex.weeks = +t.value || 1; exRenderDesk(); exRenderFac(); updateTransport(); const w = $('ex-weeks-warn'); if (!w.hidden) exSay(w.textContent); } else if (t.id === 'ex-proj') { bodyClass('ex-proj', t.checked); if ($('ex-desk-more')) $('ex-desk-more').open = !t.checked; scheduleLayout(); } });
     const sk = hel('button', { type: 'button', id: 'ex-skip', class: 'skip-link ex-skip', hidden: true }, xt('desk.skip'));
     $('masthead').after(sk);
     // the desk's title is at the top of its own scroll box (desktops), which may be scrolled down to the foot
@@ -9512,7 +9793,9 @@
   // the sheet head's scroll padding kept).
   function exFocusIn(el) {
     focusEl(el);
-    if (!el || el !== document.activeElement) return;
+    if (el && el === document.activeElement) exInView(el);
+  }
+  function exInView(el) {
     try { el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
     // and its focus ring (a 2 px outline 2 px out) with it: 8 px clear of the window's edge when the window scrolled
     const r = el.getBoundingClientRect(), h = window.innerHeight;
@@ -9780,8 +10063,10 @@
     // ER-4, each tab's staged count; ER-3, the turn strip, and ER-4, the staged summary, in the turn bar above Commit, with
     // the strip's step 1 beside Commit while an inject is due)
     d.innerHTML = `<div id="ex-desk-main"><header class="ex-desk-head"><h2 id="ex-desk-title" tabindex="-1">${esc(exPlan().title)}</h2><p id="ex-desk-week" class="ex-desk-week"></p>` +
+      // (package 14, C5-2: under Large text these three lines fold, so the figures reach the first view)
+      `<details id="ex-desk-more" class="ex-desk-more"${document.body.classList.contains('ex-proj') ? '' : ' open'}><summary>${exT('desk.more')}</summary>` +
       `<p class="ex-desk-cell">${esc(exCellText(exHome()))}</p><p class="ex-desk-obj">${exT('card.objectives')}: ${esc(exPlan().objectives || xt('card.noObjectives'))}</p>` +
-      `<p id="ex-desk-saved" class="ex-desk-saved"></p>${exB('ex-brief-btn', 'brief.title')}${exB('ex-jump', 'fac.jump')}</header>` +
+      `<p id="ex-desk-saved" class="ex-desk-saved"></p></details>${exB('ex-brief-btn', 'brief.title')}${exB('ex-jump', 'fac.jump')}</header>` +
       `<div class="ex-tabs" role="tablist" aria-labelledby="ex-desk-title">${tabs.map(([r, label]) => `<button type="button" role="tab" id="ex-tab-${r}" data-role="${r}" ` +
         `aria-controls="ex-pane" aria-selected="${r === ex.role}" tabindex="${r === ex.role ? 0 : -1}">${esc(label)}<span class="ex-n"></span></button>`).join('')}</div>` +
       `<div id="ex-pane" class="ex-pane" role="tabpanel" aria-labelledby="ex-tab-${ex.role}"></div></div>` +
@@ -9892,10 +10177,11 @@
     const d = exDec(kind), e = d ? d.effect : 'recorded';
     return e === 'engine' ? 'desk.yourOrder' : e === 'request' ? 'desk.request' : 'desk.recordedOnly';
   }
-  // (package 14, ER-6: "Currently: closed by your government's standing rules · since day N", from the public state)
+  // (package 14, ER-6: "Currently: Closed by standing policy since day N", plan 2.4.4's words, from the public state; it was
+  // no order of the room's, so the chip never says "by order")
   function exNowHTML(kind) {
     const v = officialView(sim.day), i = world.indexOf(exHome()), ov = sim.overrides.get(exHome()) || {}, s = ((ex.pub || {}).home || {})[kind + 'Since'];
-    return v && i >= 0 && (v.flags[i] & (kind === 'air' ? FLAG.AIR_CLOSED : FLAG.BORDER_CLOSED)) && ov[kind] !== 'closed' ? `${exT('desk.now')} <span class="ex-chip">${exT('val.closed')}</span> ${exT('desk.standing')}${s >= 0 ? ' · ' + exT('bf.since', { day: s }) : ''}` : '';
+    return v && i >= 0 && (v.flags[i] & (kind === 'air' ? FLAG.AIR_CLOSED : FLAG.BORDER_CLOSED)) && ov[kind] !== 'closed' ? `${exT('desk.now')} <span class="ex-chip" title="${exT('desk.standing')}">${s >= 0 ? exT('desk.nowStanding', { day: s }) : exT('desk.nowStandingAny')}</span>` : '';
   }
   function exFieldsHTML(role, kind, pre) {
     const l = exLever(role, kind), p = pre || {}, chips = new Set(p.chips || []), L = ZX.LIMITS;
@@ -10080,7 +10366,11 @@
     else if (b.id === 'ex-play') exGo(b);
     else if (b.id === 'ex-again') exOpenSheet(exAgainMode(), b);
     else if (b.id === 'ex-brief-btn') exOpenSheet('brief', b);
-    else if (b.id === 'ex-jump') exFocusIn($('ex-fac-title'));
+    else if (b.id === 'ex-jump') {
+      // (package 14, rcU5-5: the panel's title at the top of the view, not at its foot)
+      exFocusIn($('ex-fac-title'));
+      try { $('ex-fac-title').scrollIntoView({ block: 'start' }); } catch (e) { /* ignore */ }
+    }
     else if (b.id === 'ex-bar-issue') {
       // (the panel's own line may be out of view; with nothing left to issue the focus stays in the bar)
       $('ex-issue-next').click();
@@ -10114,6 +10404,7 @@
   }
   function exReopen() {
     if (!ex.S || exPh() !== 'ready') return;
+    exDisarm();   // (package 14, RI-G3R3-2: Play armed from the transport has no blur)
     let r;
     try { r = ex.S.reopen({ onStep: exNote }); } catch (e) { exHalt(e); return; }
     if (!r.ok) { exSay(r.reasonKey ? xt(r.reasonKey) : xt('fac.checkFailed', { week: ex.S.week() })); exRender(); return; }
@@ -10155,8 +10446,9 @@
     const S = ex.S, ph = exPh(), tn = S.turn(), at = exAt() && !ex.halted, done = exRevealed();
     $('ex-fac').classList.toggle('ex-done', done);
     setHidden($('ex-db'), !done);
-    exLabel($('ex-db-map'), xt(fog.trueMap ? 'rv.hideMap' : 'rv.trueMap'));
-    setText($('ex-fac-turn'), xt('fac.turn', { week: S.week(), day: tn ? tn.day : exPlan().start.day, phase: exPhaseLabel(ph) }));
+    exLabel($('ex-db-map'), xt(fog.trueMap ? 'rv.backMap' : 'rv.trueMap'));   // (package 14, RI-G3R3-4 and rcU6-2: FW-9's label)
+    // (package 14, rcU5-8: after the end, the day the desk shows, not the last turn's boundary)
+    setText($('ex-fac-turn'), done ? xt('fac.turnEnd', { week: S.week(), day: sim.day, phase: exPhaseLabel(ph) }) : xt('fac.turn', { week: S.week(), day: tn ? tn.day : exPlan().start.day, phase: exPhaseLabel(ph) }));
     const sel = $('ex-weeks'), n = Math.max(1, Math.min(ZX.LIMITS.maxTurnWeeks, S.weeksLeft()));
     if (sel.options.length !== n) sel.innerHTML = Array.from({ length: n }, (x, j) => exOpt(j + 1, false, j + 1)).join('');
     ex.weeks = Math.min(ex.weeks || 1, n);
@@ -10218,7 +10510,9 @@
       if (focusLost()) focusEl($('ex-inj-label'));
     } else if (id === 'ex-new-inject') exOpenSheet('inject', b);
     else if (id === 'ex-db-aar') exOpenAar(b);
-    else if (id === 'ex-db-map') { if (exMapFlip()) exScroll('map'); }
+    // (C6R-1, C6R-2: at every size the true map comes into view when it is not, and focus goes with the page to the banner's way
+    // back; back to official figures, the page and focus stay)
+    else if (id === 'ex-db-map') { if (exMapFlip() && fog.trueMap) { const m = $('map-wrap').getBoundingClientRect(); if (m.top < 0 || m.bottom > innerHeight) { exScroll('map', true); focusEl($('true-off')); } } }
     else if (id === 'ex-note-save') {
       const ta = $('ex-note-text');
       if (!ta.value.trim()) return;
@@ -10372,7 +10666,11 @@
       // Replacing an exercise that is running takes a second press.
       const go = () => { const why = id === 'ex-start-plan' ? exBegin(ex.pasted.plan) : exResume(ex.pasted); if (why) exPasteMsg(id === 'ex-start-plan' ? xt(why) : why); };
       if (ex.lock) exTwo(b, xt('fac.armed'), go); else go();
-    } else if (id === 'ex-edit-plan') { exPlInit(ex.pasted.plan); exOpenSheet('plan', ex.opener); }
+    } else if (id === 'ex-edit-plan') {
+      // (package 14, C4-6: a changed draft is not replaced without asking, as closing it asks)
+      const go = () => { exPlInit(ex.pasted.plan); exOpenSheet('plan', ex.opener); };
+      if (ex.pl && ex.pl.dirty) exTwo(b, xt('planner.discard'), go); else go();
+    }
     else if (ex.sheet === 'plan') exPlClick(b);
     else if (id === 'ex-rv-aar') exOpenAar();
     else if (ex.sheet === 'report') exReportClick(b);
@@ -10398,7 +10696,7 @@
   function exSheetChange(e) {
     const t = e.target;
     if (t.closest && t.closest('#ex-pl')) { exPlChange(t); return; }
-    if (t.id === 'ex-file' && t.files[0]) { const r = new FileReader(); r.onload = () => { $('ex-paste').value = r.result; exPasteOpen(); }; r.readAsText(t.files[0]); return; }
+    if (t.id === 'ex-file' && t.files[0]) { const r = new FileReader(); r.onload = () => { $('ex-paste').value = r.result; exPasteOpen(true); }; r.readAsText(t.files[0]); return; }
     if (t.id === 'ex-i-kind') { $('ex-i-fields').innerHTML = exInjFieldsHTML(t.value); return; }
     exInjChange(t, (nm) => $('ex-i-' + nm));
   }
@@ -10425,7 +10723,9 @@
   // A pasted plan's or record's line (a plan: a record still in phase plan with no turn), and a record's last week.
   const exIsPlan = (r) => r.session.phase === 'plan' && !r.session.turns.length;
   const exLastWeek = (r) => { const t = r.session.turns; return t.length ? t[t.length - 1].k : 1; };
-  const exPastedText = (r) => (exIsPlan(r) ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: exLastWeek(r) }));
+  // (package 14, rcU4-9: a saved file was opened, not pasted)
+  const exPastedText = (r) => (ex.fromFile ? (exIsPlan(r) ? xt('record.openedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.openedRecord', { title: r.plan.title, week: exLastWeek(r) }))
+    : exIsPlan(r) ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: exLastWeek(r) }));
   // The paste box of the record sheet and the comparison.
   const exPasteBox = (rows, label) => `${exFld(label || xt('record.paste'), '', ' for="ex-paste"')}<textarea id="ex-paste" class="ex-rec" rows="${rows}" spellcheck="false" autocomplete="off"></textarea>`;
   // record: paste a plan or a record; once decoded the box is cleared and masked (it may hold unplayed injects)
@@ -10442,9 +10742,10 @@
     return exPasteBox(8) + exFld(xt('record.file'), '<input type="file" id="ex-file" accept=".txt,text/plain">') +
       `<p id="ex-paste-msg" class="ex-why" hidden></p><div class="actions">${exP('ex-paste-open', 'record.open')}</div>`;
   }
-  function exPasteOpen() {
+  function exPasteOpen(file) {
     const ta = $('ex-paste');
     if (!ta) return;
+    ex.fromFile = file === true;
     const text = ta.value;
     if (!text.trim()) { exPasteMsg(xt('record.empty')); return; }
     const d = ex.lock ? ZX.decode(text, { adapter: ex.A, world }) : exDecode(text);
@@ -10468,7 +10769,7 @@
     ex.pl = { src: s ? 'code' : 'setup', code: s ? s.code : '', scen: s, kind: c ? c.kind : 'country', home: c && c.home ? c.home : '', names: {},
       title: plan ? plan.title : '', obj: plan ? plan.objectives : '', rule: st.rule || 'auto', lead: st.lead || ZX.LIMITS.leadDefault, day: st.day || 0,
       weeks: plan ? plan.weeks : 8, injects: plan ? plan.injects.map((x) => Object.assign({}, x)) : [], disclose: Object.assign({ strain: false, origin: false }, plan && plan.disclose),
-      facts: null, found: null, finding: false, fk: 0, msg: '', hooks: ex.hooks || null };
+      facts: null, found: null, finding: false, fk: 0, msg: '', hooks: ex.hooks || null, left: {} };
     if (c) for (const t of c.teams) ex.pl.names[t.role] = t.name;
     exPlMode();
   }
@@ -10506,28 +10807,53 @@
   // the first: the form's own checks, each failing field given a valid stand-in, then newPlan's an inject at a time, a
   // refused inject left out and the rest checked again)
   function exPlProbs() {
-    const P = ex.pl, i = Object.assign(exPlInput(0), { injects: P.injects.slice() }), out = [], m = ZSim.DEFAULT_PARAMS.maxDays - 1, n = i.injects.map((x, j) => j);
+    const P = ex.pl, i = Object.assign(exPlInput(0), { injects: [] }), out = [], m = ZSim.DEFAULT_PARAMS.maxDays - 1, n = [];
     if (!exPlScen() || P.injects.length > ZX.LIMITS.entries) return [exPlScen() ? { m: xt('refuse.injectLimit'), f: { f: 'inject' } } : { m: xt('planner.codeBad'), f: { f: 'scenario' } }];
     if (P.rule === 'chosen' && !(P.day >= 0 && P.day <= m)) { out.push({ m: xt('refuse.startRange', { min: 0, max: m }), f: { f: 'start' } }); i.start.day = 0; }
+    // (package 14, C4-5: a chosen day the rehearsal refused stays marked until the day changes)
+    else if (P.rule === 'chosen' && P.dayBad && P.dayBad.day === P.day) out.push({ m: P.dayBad.m, f: { f: 'start' } });
+    P.injects.forEach((x, j) => {
+      const y = exPlRowWhy(x), d = exInj(x.kind);
+      if (y) out.push({ m: xt('plan.inj', { i: j + 1, kind: xt(d.labelKey), week: x.week, what: xt(y.what) }), f: { f: 'inject', i: j, part: y.part }, stays: y.stays });
+      else { i.injects.push(x); n.push(j); }
+    });
+    // (package 14, RI-G3R3-3: the blank home's stand-in names no country of the plan, so an order is never refused for aiming at it)
+    const stand = () => world.countries.find((c, k) => world.inhabited[k] && !i.injects.some((x) => x.key === c.key)).key;
     for (let r, k = 0; k < 60 && (r = exPlanFrom(i)).error; k++) {
       const w = r.field || {}, j = w.f === 'inject' ? w.i : -1;
       if (j >= 0) r.msg.params.i = n[j] + 1;
       out.push({ m: ZX.say(r.msg, exFmt()), f: j < 0 ? w : Object.assign({}, w, { i: n[j] }) });
-      if (j >= 0) { i.injects.splice(j, 1); n.splice(j, 1); } else if (w.f === 'weeks') i.weeks = ZX.LIMITS.weeks; else if (w.f === 'home') i.cell.home = i.scenario.pz; else if (w.f === 'lead') i.start.lead = ZX.LIMITS.leadDefault; else break;
+      if (j >= 0) { i.injects.splice(j, 1); n.splice(j, 1); } else if (w.f === 'weeks') i.weeks = ZX.LIMITS.weeks; else if (w.f === 'home') i.cell.home = stand(); else if (w.f === 'lead') i.start.lead = ZX.LIMITS.leadDefault; else break;
     }
-    return out;
+    // (the plan's own fields first, then the rows in their order)
+    const at = (p) => (p.f && p.f.f === 'inject' ? 1 + p.f.i : 0);
+    return out.sort((a, b) => at(a) - at(b));
   }
+  // (package 14) A row's problem that newPlan would not word: kept across a change of cell, flagged until changed (rcU4-5, as EP-12's
+  // flag); a library item with no country (EP-11); Imported cases left bad with its Country still blank (EP-4).
+  function exPlRowWhy(x) {
+    const P = ex.pl, d = exInj(x.kind), L = x.kind === 'news' ? exLibOf(x) : null;
+    if (d && d.cell && d.cell !== P.kind) return { part: 'kind', what: 'planner.cellOnly', stays: 1 };
+    if (x.audience !== 'all' && !ZX.ROLES[P.kind].includes(x.audience)) return { part: 'aud', what: P.kind === 'country' ? 'planner.intlOnly' : 'planner.cellOnly', stays: 1 };
+    if (L && L.country && !x.key) return { part: 'libkey', what: 'plan.what.key' };
+    if (x.kind === 'import' && P.left[x.id + ':n'] && !(x.n >= 1 && x.n <= ZX.LIMITS.importMax)) return { part: 'n', what: 'plan.what.n' };
+    return null;
+  }
+  // (package 14, rcU4-3) A news row's library item: the one picked, or for a plan read back the one its text is.
+  const exLibOf = (x) => ZX.NEWS_LIBRARY.find((y) => (x.lib ? y.id === x.lib : !!x.text && x.text === xt(y.textKey, { country: x.key ? nameIn(world.indexOf(x.key)) : '' })));
   const exPlWhy = () => ex.pl.msg || (ex.pl.probs[0] || {}).m;
   // Rehearse: the plain run's facts (and the start under the rule) → the plan, or null with its problems (ex.pl.probs) or
   // the reason in ex.pl.msg.
   function exPlRehearse() {
     const P = ex.pl, f = exFmt();
+    P.dayBad = null;
     Object.assign(P, { facts: null, shown: 1, msg: '', dirty: 0, probs: exPlProbs() });
     if (P.probs.length) return null;
     let r = exPlanFrom(exPlInput(0));
     try { P.facts = ZX.rehearse(ex.A, world, r.plan, P.hooks ? { hooks: P.hooks } : undefined); } catch (e) { P.msg = xt('refuse.scenario'); return null; }
     const F = P.facts;
-    if (F.refused.length) { P.msg = ZX.say(F.refused[0], f); return null; }
+    // (package 14, C4-5: a chosen start past the run's end is Start day's problem)
+    if (F.refused.length) { P.msg = ZX.say(F.refused[0], f); if (P.rule === 'chosen' && F.refused[0].key === 'refuse.endsBeforeStart') P.dayBad = { day: P.day, m: P.msg }; return null; }
     if (P.rule === 'auto') r = exPlanFrom(exPlInput(F.start));
     if (r.error) { P.msg = ZX.say(r.msg, f); return null; }
     return r.plan;
@@ -10553,17 +10879,18 @@
     const rad = (nm, v, on, k) => exChk(`type="radio" name="${nm}" value="${v}"`, on, xt(k));
     const fld = exFld;
     // (package 14, EP-14: the field of the start rule not chosen is disabled)
-    const num = (id, v, a, b, off) => `<input type="number" id="${id}" min="${a}" max="${b}" step="1" value="${esc(String(v))}"${off ? ' disabled' : ''}>`;
+    const num = (id, v, a, b, off) => `<input type="number" id="${id}" min="${a}" max="${b}" step="1" value="${Number.isNaN(v) ? '' : esc(String(v))}"${off ? ' disabled' : ''}>`;
     const chk = (id, on, k) => exChk(`type="checkbox" id="${id}"`, on, xt(k));
     const B = exB;
     // (package 14, EP-7: how an exercise works and its words, folded, at the top; EP-16: the code box only for a code;
     // EP-2: New outbreak, visited from step 1, returns here; EP-10: the home starts blank and says when it is the origin)
-    return `<p class="ex-use">${esc(exUse())}</p><details class="ex-how"><summary>${exT('how.title')}</summary><p>${exT('how.text')}</p><p>${exT('how.gloss')}</p></details>` +
+    // (package 14, C4-2: the panel stays open across redraws)
+    return `<p class="ex-use">${esc(exUse())}</p><details class="ex-how"${P.how ? ' open' : ''}><summary>${exT('how.title')}</summary><p>${exT('how.text')}</p><p>${exT('how.gloss')}</p></details>` +
       '<form id="ex-pl" class="ex-form ex-pl" novalidate>' +
       fs('planner.step.scenario', rad('ex-pl-src', 'setup', P.src === 'setup', 'planner.useSetup') + `<button type="button" id="ex-pl-setup" class="link">${exT('planner.change')}</button>` +
         rad('ex-pl-src', 'code', P.src !== 'setup', 'planner.code') +
         `<input type="text" id="ex-pl-code" aria-label="${exT('planner.code')}" value="${esc(P.code)}" spellcheck="false" autocomplete="off"${P.src === 'setup' ? ' hidden' : ''}>` +
-        `<p id="ex-pl-scen" class="ex-note">${esc(exPlScenText())}</p>`) +
+        `<p id="ex-pl-scen" class="ex-note">${esc(exPlScenText())}</p><p id="ex-pl-srcnote" class="ex-note"${P.srcSaid ? '' : ' hidden'}>${exT('planner.srcMoved')}</p>`) +
       fs('planner.step.cell', `<div role="radiogroup" aria-label="${exT('planner.cellKind')}">${rad('ex-pl-kind', 'country', P.kind === 'country', 'cell.country')}` +
         `<p class="ex-help">${exT('cell.country.help')}</p>${rad('ex-pl-kind', 'international', P.kind !== 'country', 'cell.international')}<p class="ex-help">${exT('cell.international.help')}</p></div>` +
         (P.kind === 'country' ? fld(xt('planner.home'), `<select id="ex-pl-home">${exCountryOpts(P.home, null, xt('planner.choose'))}</select>`) + `<p class="ex-help">${exT('planner.homeHelp')}</p>` +
@@ -10576,21 +10903,32 @@
         fld(xt('planner.startDay'), num('ex-pl-day', P.day, 0, ZSim.DEFAULT_PARAMS.maxDays - 1, !ch)) + '</div>' + fld(xt('planner.weeks'), num('ex-pl-weeks', P.weeks, 1, L.weeks)) +
         `<div class="ex-acts">${B('ex-pl-rehearse', 'planner.rehearse')}${B('ex-pl-find', P.finding ? 'planner.findStop' : 'planner.find')}</div><p id="ex-pl-rmsg" class="ex-why" hidden></p>` +
         `<div id="ex-pl-facts">${exPlFactsHTML()}</div>`) +
-      fs('planner.step.injects', `<ol id="ex-pl-injs" class="ex-list">${P.injects.map(exPlInjHTML).join('')}</ol><div class="ex-acts">${B('ex-pl-add', 'planner.injAdd')}</div>`) +
+      fs('planner.step.injects', `<ol id="ex-pl-injs" class="ex-list">${P.injects.map((x, j) => exPlInjHTML(x, j)).join('')}</ol><div class="ex-acts">${B('ex-pl-add', 'planner.injAdd')}</div>`) +
       fs('planner.step.disclose', chk('ex-pl-ds', P.disclose.strain, 'planner.discloseStrain') + chk('ex-pl-do', P.disclose.origin, 'planner.discloseOrigin')) +
       // (package 14, EP-8: step 7, the plan at a glance (the browser's Print prints the open sheet); EP-9: Save plan, at top level)
       fs('planner.step.review', `<div id="ex-pl-rev">${exPlRevHTML()}</div>` +
         `<p id="ex-pl-msg" class="ex-why"${P.msg ? '' : ' hidden'}>${esc(P.msg)}</p><div class="actions">${B('ex-pl-copy', 'planner.copyPlan')}` +
-        `${window.self === window.top ? B('ex-pl-save', 'planner.savePlan') : ''}${exP('ex-pl-start', 'planner.start')}</div>` +
-        `<textarea id="ex-pl-rt" class="ex-rec" rows="6" readonly hidden aria-label="${exT('planner.copyPlan')}"></textarea>`) + '</form>';
+        `${window.self === window.top ? B('ex-pl-save', 'planner.savePlan') : ''}${exP('ex-pl-start', 'planner.start')}</div><p id="ex-pl-hint" class="ex-note" hidden></p>` +
+        `<textarea id="ex-pl-rt" class="ex-rec" rows="6" readonly hidden aria-label="${exT('planner.planText')}"></textarea><p class="ex-note">${exT('planner.printHow')}</p>`) + '</form>';
+  }
+  // (package 14, rcU4-10, C4-3: what went only to #ex-status also stands beside the buttons, for ms if given)
+  function exPlHint(text, ms) {
+    const p = $('ex-pl-hint');
+    if (!p) return;
+    clearTimeout(ex.hintT);
+    setText(p, text);
+    setHidden(p, false);
+    if (ms) ex.hintT = setTimeout(() => setHidden(p, true), ms);
   }
   function exPlScenText() {
     const s = exPlScen();
     return s ? xt('planner.scenario', { strain: strainName(s.params), country: nameIn(world.indexOf(s.pz)), seed: seedStr(s.seed) }) : xt('planner.codeBad');
   }
   function exPlSumText() {
-    const P = ex.pl, h = P.kind === 'country' && world.indexOf(P.home) >= 0 ? P.home : null, day = P.rule === 'chosen' ? P.day : P.facts && P.facts.start >= 0 ? P.facts.start : '…';
-    return xt('planner.summary', { title: P.title || xt('planner.exTitleDefault'), cell: exCellText(h), weeks: P.weeks, day });
+    const P = ex.pl, h = P.kind === 'country' && world.indexOf(P.home) >= 0 ? P.home : null, day = P.rule === 'chosen' ? P.day : P.facts && P.facts.start >= 0 ? P.facts.start : NaN;
+    // (package 14, rcU4-1: worded from the chosen cell, and no start day before there is one)
+    const title = P.title || xt('planner.exTitleDefault'), cell = P.kind === 'country' && !h ? xt('planner.homeChoose') : exCellText(h);
+    return Number.isNaN(day) ? xt('planner.sumPlan', { title, cell, n: P.weeks }) : xt('planner.summary', { title, cell, weeks: P.weeks, day });
   }
   // (package 14, EP-8) Step 7: the plan at a glance, each part on a line of its own (so "day 76" and "7 injects" never run
   // together), the injects by week, the rehearsal's warnings again (EP-6) and every problem as a link to its field (EP-4).
@@ -10603,13 +10941,14 @@
   // (package 14, EP-6) The rehearsal's refusals and warnings in a block of their own, each with its fix.
   const exWarnHTML = (F, f = exFmt()) => (F && F.refused.length + F.warnings.length ? `<div class="ex-warn"><p><strong>${exT('warn.heading')}</strong></p>` +
     exList(F.refused.concat(F.warnings).map((w) => `<li>${esc(ZX.say(w, f) + (w.fix ? ' ' + ZX.say(w.fix, f) : ''))}</li>`).join('')) + '</div>' : '');
-  // A week of the rehearsed exercise with its days (package 14, EP-5).
+  // A week of the rehearsed exercise with its days (package 14, EP-5); a refused rehearsal has no exercise to show (C4-5).
   const exWk = (w) => xt('planner.weekDays', { week: w + 1, from: ex.pl.facts.start + 7 * w, to: ex.pl.facts.start + 7 * w + 6 });
+  const exPlRun = (F) => !!F && F.start >= 0 && !F.refused.length;
   function exPlFactsHTML() {
     const P = ex.pl, F = P.facts, h = F && F.home, f = exFmt(), un = F ? [...new Set(F.unsupported.map((u) => u.reasonKey))] : [];
     // (package 14, EP-5: the rehearsal's events week by week, each week with its days; EP-6: an International cell's note
     // in a neutral style)
-    const ev = F && F.start >= 0 ? [[F.firstReport, 'fact.firstReport'], [(F.outcome || {}).day, 'fact.outcome']].concat(h ? [[h.first, 'fact.homeFirst'], [h.detect, 'fact.homeDetect'],
+    const ev = exPlRun(F) ? [[F.firstReport, 'fact.firstReport'], [(F.outcome || {}).day, 'fact.outcome']].concat(h ? [[h.first, 'fact.homeFirst'], [h.detect, 'fact.homeDetect'],
       [h.announce, 'fact.homeAnnounce'], [h.fall, 'fact.homeFall']] : []).filter(([d]) => d >= F.start && d < F.start + 7 * P.weeks).sort((a, b) => a[0] - b[0]) : [];
     return (F ? exFactsHTML(F, true) + exWarnHTML(F) + un.map((k) => `<p class="ex-note">${exT(k)}</p>`).join('') +
       exList(ev.map(([d, k]) => `<li>${esc(exWk(Math.floor((d - F.start) / 7)) + ': ' + xt(k, { day: d, country: h && f.name(h.key) }))}</li>`).join('')) : '') +
@@ -10625,23 +10964,25 @@
   }
   // A scheduled inject's row: its week and kind, the kind's fields, audience, announced or silent, truth flag, and
   // whether it applies in the rehearsal.
-  function exPlInjHTML(x) {
-    const P = ex.pl, kinds = ZX.INJECTS.filter((d) => !d.cell || d.cell === P.kind), fact = P.facts && P.facts.injects.find((y) => y.id === x.id);
-    if (!kinds.some((d) => d.kind === x.kind)) x.kind = 'news';
+  function exPlInjHTML(x, j) {
+    // (package 14, rcU4-5: a kind that does not fit a changed cell stays, flagged by exPlRowWhy)
+    const P = ex.pl, kinds = ZX.INJECTS.filter((d) => !d.cell || d.cell === P.kind || d.kind === x.kind), fact = P.facts && P.facts.injects.find((y) => y.id === x.id);
     const opts = (list, cur) => list.map(([v, label]) => exOpt(v, String(v) === String(cur), label)).join('');
-    // (package 14, EP-5: after a rehearsal each week with its days; EP-12: an inject keeps a week past Weeks to play)
-    return `<li class="ex-pl-inj" data-id="${esc(x.id)}">` + exFld(xt('planner.injWeek'), '<select data-f="week">' + opts(Array.from({ length: Math.max(P.weeks || 1, x.week) }, (_, k) =>
-      [k + 1, P.facts && P.facts.start >= 0 ? exWk(k) : k + 1]), x.week) + '</select>') +
+    // (package 14, EP-5: after a rehearsal each week with its days; EP-12: an inject keeps a week past Weeks to play; RA-G3R3-6: each
+    // row a named group, its Week list named by its row)
+    return `<li><div class="ex-pl-inj" role="group" aria-label="${exT('planner.injRow', { i: j + 1 })}" data-id="${esc(x.id)}">` + exFld(xt('planner.injWeek'), `<select data-f="week" aria-label="${exT('planner.injWeekOf', { i: j + 1 })}">${exPlWeeks(x)}</select>`) +
       exFld(xt('planner.injKind'), '<select data-f="kind">' + opts(kinds.map((d) => [d.kind, xt(d.labelKey)]), x.kind) + '</select>') + exInjFieldsHTML(x.kind, x) + exInjMetaHTML(x, true) +
       (fact ? `<p class="ex-note">${esc(fact.ok ? xt('planner.injOk') : ZX.say({ key: fact.reasonKey, params: fact.params }, exFmt()))}</p>` : '') +
-      `<button type="button" data-ex="inj-remove">${exT('planner.injRemove')}</button></li>`;
+      `<button type="button" data-ex="inj-remove">${exT('planner.injRemove')}</button></div></li>`;
   }
+  const exPlWeeks = (x) => Array.from({ length: Math.max(ex.pl.weeks || 1, x.week) }, (_, k) => exOpt(k + 1, k + 1 === x.week, exPlRun(ex.pl.facts) ? exWk(k) : k + 1)).join('');
   // The form → ex.pl (every input and change); a change that alters the run drops the rehearsal's facts.
   function exPlRead(t) {
     const P = ex.pl, b = $('ex-pl');
     if (!P || !b) return;
     const v = (id) => $(id) ? $(id).value : '', r = (nm) => (b.querySelector(`input[name="${nm}"]:checked`) || {}).value, int = (id) => ($(id) ? Math.round(+$(id).value) : NaN);
     P.src = r('ex-pl-src') || 'setup';
+    if (t && (t.name === 'ex-pl-src' || t.id === 'ex-pl-code')) P.srcSaid = 0;
     P.code = v('ex-pl-code');
     P.kind = r('ex-pl-kind') || 'country';
     if ($('ex-pl-home')) P.home = v('ex-pl-home');
@@ -10650,7 +10991,8 @@
     b.querySelectorAll('input[data-role]').forEach((x) => { P.names[x.getAttribute('data-role')] = x.value; });
     P.rule = r('ex-pl-rule') || 'auto';
     if ($('ex-pl-lead')) P.lead = int('ex-pl-lead');
-    P.day = int('ex-pl-day');
+    // (package 14, rcU4-12: a blank Start day is no day, not day 0)
+    P.day = v('ex-pl-day').trim() === '' ? NaN : int('ex-pl-day');
     P.weeks = int('ex-pl-weeks');
     P.disclose = { strain: $('ex-pl-ds').checked, origin: $('ex-pl-do').checked };
     P.injects = Array.from(b.querySelectorAll('.ex-pl-inj')).map((li) => {
@@ -10659,20 +11001,31 @@
     });
     // (package 14, EP-2: a change by the user marks the draft changed)
     if (t) P.dirty = 1;
-    if (t && !/^(ex-pl-title|ex-pl-obj|ex-pl-ds|ex-pl-do)$/.test(t.id) && !t.hasAttribute('data-role')) { Object.assign(P, { facts: null, found: null, msg: '' }); if (P.finding) exPlFind(); }
+    // (package 14, EP-5: a Week pick and a Text edit keep the rehearsal, as they did before the package; C4R-2: so do Announced or
+    // Silent, the audience and a library item, which do not change the run, and a new kind runs the rehearsal again at once)
+    if (t && !/^(ex-pl-title|ex-pl-obj|ex-pl-ds|ex-pl-do)$/.test(t.id) && !t.hasAttribute('data-role') && !/^(week|text|ann|aud|lib|libkey)$/.test(t.getAttribute('data-f'))) { P.reRun = t.getAttribute('data-f') === 'kind' && (P.reRun || !!P.facts); Object.assign(P, { facts: null, found: null, msg: '', dayBad: null }); if (P.finding) exPlFind(); }
     exPlMode();
+  }
+  // (package 14, RA-G3R4-1, rcU4-2) The focused control stays where it stood in the sheet, whatever a redraw put above it.
+  function exPlHold(fn) {
+    const a = document.activeElement, sh = $('ex-sheet'), y = a && a.closest && a.closest('#ex-pl') ? a.getBoundingClientRect().top : null;
+    fn();
+    const e = document.activeElement;
+    if (y != null && e && e.closest && e.closest('#ex-pl')) sh.scrollTop += e.getBoundingClientRect().top - y;
   }
   // Redraws the planner (or only its inject list), keeping the focus, the caret and the scroll. The whole planner is
   // redrawn with the sheet's title and stamp line, in its scenario's mode (package 11).
   function exPlRender(listOnly, probs) {
     if (ex.sheet !== 'plan') return;
     ex.plWait = null;
-    const a = document.activeElement, li = a && a.closest ? a.closest('.ex-pl-inj') : null, sh = $('ex-sheet'), top = sh.scrollTop;
+    const a = document.activeElement, li = a && a.closest ? a.closest('.ex-pl-inj') : null, sh = $('ex-sheet'), top = sh.scrollTop, how = $('ex-sheet-body').querySelector('.ex-how');
     const sel = !a ? '' : a.id ? '#' + a.id : li && a.hasAttribute('data-f') ? `[data-id="${li.getAttribute('data-id')}"] [data-f="${a.getAttribute('data-f')}"]`
       : a.name ? `input[name="${a.name}"][value="${a.value}"]` : a.hasAttribute('data-role') ? `[data-role="${a.getAttribute('data-role')}"]` : '';
+    if (how) ex.pl.how = how.open;
     let caret = null;
     try { caret = a && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null; } catch (e) { caret = null; }
-    if (listOnly) $('ex-pl-injs').innerHTML = ex.pl.injects.sort(exByWeek).map(exPlInjHTML).join('');
+    const y = a && a.closest && a.closest('#ex-pl') ? a.getBoundingClientRect().top : null;
+    if (listOnly) $('ex-pl-injs').innerHTML = ex.pl.injects.sort(exByWeek).map((x, j) => exPlInjHTML(x, j)).join('');
     else {
       $('ex-sheet-body').innerHTML = exSheetStamp('plan') + exPlannerHTML();
       exSheetHead('plan');
@@ -10692,6 +11045,9 @@
       if (caret) try { el.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text field */ }
     }
     exPlMarks();
+    // (package 14, RA-G3R4-1, rcU4-2: see exPlHold)
+    const at = document.activeElement;
+    if (y != null && at && at.closest && at.closest('#ex-pl')) sh.scrollTop += at.getBoundingClientRect().top - y;
   }
   // Package 11 (R-P): the scenario now decodes to the other engine mode (a code typed, pasted or changed): the whole
   // planner, its stamp and every mode-keyed label are redrawn in that mode. True when it redrew.
@@ -10707,6 +11063,10 @@
     const li = t.closest('.ex-pl-inj'), f = t.getAttribute('data-f');
     if (li && f) exInjChange(t, (nm) => li.querySelector(`[data-f="${nm}"]`));
     exPlRead(t);
+    // (package 14, EP-4, rcU4-12: a field is checked once it is left; a row's new kind starts clean)
+    const P = ex.pl, r = li && li.getAttribute('data-id');
+    if (f === 'kind') for (const k in P.left) if (k.startsWith(r + ':')) delete P.left[k];
+    P.left[r ? `${r}:${/^(val|step|field|lever)$/.test(f) ? 'value' : f}` : { 'ex-pl-day': 'start', 'ex-pl-weeks': 'weeks', 'ex-pl-lead': 'lead', 'ex-pl-home': 'home' }[t.id] || t.id] = 1;
     if (ex.press) ex.plWait = t; else exPlDrawn(t);
   }
   const exPlPress = () => { ex.press = false; if (ex.plWait) setTimeout(() => { const t = ex.plWait; ex.plWait = null; if (t) exPlDrawn(t); }); };
@@ -10714,24 +11074,33 @@
   // list; anything else only the lines that depend on it.
   function exPlDrawn(t) {
     if (ex.sheet !== 'plan' || !$('ex-pl')) return;
-    const P = ex.pl, f = t.getAttribute('data-f');
-    exPlSees(t);
+    const P = ex.pl, f = t.getAttribute('data-f'), li = t.closest('.ex-pl-inj'), id = li && li.getAttribute('data-id'), at = () => P.injects.findIndex((x) => x.id === id);
+    document.querySelectorAll('.ex-pl-inj').forEach(exPlSees);
     // (package 14, EP-4: the problems are checked again at every change, so a stale one clears; EP-10: the home redraws
     // step 2; EP-5: a week sorts the list)
     P.probs = exPlProbs();
     if ((t.type === 'radio' && !f) || t.id === 'ex-pl-home') return exPlRender();
     if (exPlModeRedraw()) return;
-    if (t.id === 'ex-pl-weeks' || f === 'kind' || f === 'week') exPlRender(true);
-    setText($('ex-pl-scen'), exPlScenText());
-    $('ex-pl-rev').innerHTML = exPlRevHTML();
-    // (`input` came first and dropped the rehearsal: what it drew goes now, by what is drawn)
-    if (!P.facts) {
-      setHidden($('ex-pl-msg'), !P.msg);
-      $('ex-pl-facts').innerHTML = exPlFactsHTML();
-      document.querySelectorAll('.ex-pl-inj > .ex-note').forEach((n) => n.remove());
-      document.querySelectorAll('.ex-pl-inj [data-f="week"] option').forEach((o) => { o.textContent = o.value; });
-    }
-    exPlMarks();
+    const was = at();
+    exPlHold(() => {
+      // (package 14, RI-G3R4-2: Weeks changes each row's Week list in place: a list under a press stays that list)
+      if (t.id === 'ex-pl-weeks') document.querySelectorAll('.ex-pl-inj').forEach((r) => { const x = P.injects.find((y) => y.id === r.getAttribute('data-id')); r.querySelector('[data-f="week"]').innerHTML = exPlWeeks(x); });
+      if (f === 'kind' || f === 'week') exPlRender(true);
+      // (C4R-2: a rehearsed plan whose row took a new kind is rehearsed again once the row's new fields are drawn and read, its block
+      // kept and the draft still changed)
+      if (P.reRun) { P.reRun = false; const d = P.dirty; if (exPlRehearse()) { $('ex-pl-facts').innerHTML = exPlFactsHTML(); exPlRender(true); } P.dirty = d; }
+      setText($('ex-pl-scen'), exPlScenText());
+      $('ex-pl-rev').innerHTML = exPlRevHTML();
+      // (`input` came first and dropped the rehearsal: what it drew goes now, by what is drawn)
+      if (!P.facts) {
+        setHidden($('ex-pl-msg'), !P.msg);
+        $('ex-pl-facts').innerHTML = exPlFactsHTML();
+        document.querySelectorAll('.ex-pl-inj > .ex-note').forEach((n) => n.remove());
+        document.querySelectorAll('.ex-pl-inj [data-f="week"] option').forEach((o) => { o.textContent = o.value; });
+      }
+      // (package 14, rcU4-2: a pick that moved its row says where it went)
+      if (!exPlMarks() && f === 'week' && at() !== was) exSay(xt('planner.rowMoved', { week: P.injects[at()].week, i: at() + 1, n: P.injects.length }));
+    });
   }
   function exPlClick(b) {
     const P = ex.pl, id = b.id;
@@ -10749,12 +11118,17 @@
       P.injects.push({ id: 'i' + k, week: 1, kind: 'news', audience: 'all', announced: true, truth: 'unknown' });
       Object.assign(P, { facts: null, dirty: 1 });
       exPlRender();
-      focusEl($('ex-sheet-body').querySelector(`[data-id="i${k}"] [data-f="kind"]`));
+      exFocusIn($('ex-sheet-body').querySelector(`[data-id="i${k}"] [data-f="kind"]`));
     } else if (b.getAttribute('data-ex') === 'inj-remove') {
-      b.closest('.ex-pl-inj').remove();
+      // (package 14, C4-4, RA-G3R3-1: focus goes to the row that takes its place, or the one before it, in view; Add an inject when none is left)
+      const row = b.closest('.ex-pl-inj'), r = row.getAttribute('data-id'), at = [...document.querySelectorAll('.ex-pl-inj')].indexOf(row);
+      row.closest('li').remove();
+      for (const k in P.left) if (k.startsWith(r + ':')) delete P.left[k];
       exPlRead(b);
       exPlRender();
-      focusEl($('ex-pl-add'));
+      const rows = document.querySelectorAll('.ex-pl-inj'), nx = rows[at] || rows[at - 1];
+      exFocusIn(nx ? nx.querySelector('[data-ex="inj-remove"]') : $('ex-pl-add'));
+      exSay(xt('planner.injRemoved', { i: at + 1 }));   // (RA-G5R0-10: a screen reader hears that the row went)
     } else if (b.hasAttribute('data-seed')) {
       const x = (P.found || []).find((y) => String(y.seed) === b.getAttribute('data-seed'));
       if (!x) return;
@@ -10766,21 +11140,39 @@
       exFocusIn($('ex-pl-rehearse'));
       exSay(exPlScenText());
     } else if (b.hasAttribute('data-go')) exFocusIn(exPlEl(P.sh[+b.getAttribute('data-go')].f));
-    else if (id === 'ex-pl-setup') { P.src = 'setup'; ex.plBack = 1; exCloseSheet(false); openSetup($('btn-setup')); }
+    // (package 14, rcU4-4: a plan on a pasted code or a found seed now uses New outbreak, and says so)
+    else if (id === 'ex-pl-setup') { if (P.src !== 'setup') P.srcSaid = 1; P.src = 'setup'; ex.plBack = 1; exCloseSheet(false); openSetup($('btn-setup')); }
     else if (id === 'ex-pl-copy' || id === 'ex-pl-start' || id === 'ex-pl-save') {
       exPlRead();
+      const sure = exArmedOn(b);
       const go = () => {
-        const plan = exPlRehearse();
+        const was = P.dirty, plan = exPlRehearse();
         exPlRender();
         if (!plan) { exSay(exPlWhy()); return; }
-        if (id === 'ex-pl-start') { const why = exBegin(plan); if (why) { P.msg = xt(why); exPlRender(); exSay(P.msg); } return; }
+        if (id === 'ex-pl-start') {
+          // (package 14, EP-6: the rehearsal run here warned: the block stands above Start, and Start asks, once; the press a running
+          // exercise takes is this same press)
+          const Wn = P.facts.warnings, c = $('ex-pl-start'), f = exFmt();
+          if (!sure && (Wn.length || ex.lock)) {
+            const ask = xt(Wn.length ? 'planner.startAnyway' : 'fac.armed');
+            exFocusIn(c);
+            exTwo(c, ask, go);
+            P.dirty = was;   // (U4R-1: the question is no rehearsal the room asked for, so × still asks over a changed plan)
+            if (Wn.length) exSay([xt('warn.heading') + ':'].concat(Wn.map((w) => ZX.say(w, f) + (w.fix ? ' ' + ZX.say(w.fix, f) : '')), ask).join(' '));
+            return;
+          }
+          const why = exBegin(plan);
+          if (why) { P.msg = xt(why); exPlRender(); exSay(P.msg); }
+          return;
+        }
         let rec, text = '';
         try { rec = ZX.newRecord(plan, ex.A, world, exMeta()); text = ZX.encode(rec, ex.A.cadence); } catch (e) { P.msg = xt('refuse.planSize'); exPlRender(); return; }
         // (package 14, EP-9: Save plan writes the copied text to a file; Copy says "Copied." on its button for a moment)
-        if (id === 'ex-pl-save') { if (exSaveFile(`zed-atlas-plan-${ZX.planHash(rec)}.txt`, text, 'text/plain;charset=utf-8')) exSay(xt('out.saveHint')); return; }
-        exClip(text, () => exShowText($('ex-pl-rt'), text), exFlash($('ex-pl-copy')));
+        // (rcU4-10, C4-3: the words also stand beside the buttons)
+        if (id === 'ex-pl-save') { if (exSaveFile(`zed-atlas-plan-${ZX.planHash(rec)}.txt`, text, 'text/plain;charset=utf-8')) { exSay(xt('out.saveHint')); exPlHint(xt('out.saveHint'), 8000); } return; }
+        exClip(text, () => { exShowText($('ex-pl-rt'), text); exPlHint(xt('status.selected')); }, exFlash($('ex-pl-copy')));
       };
-      if (ex.lock && id === 'ex-pl-start') exTwo(b, xt('fac.armed'), go); else go();
+      if (sure) exTwo(b, '', go); else go();
     }
   }
   // "Find a scenario" (plan section 3.11): seeds s, s+1, … of the same strain and origin, one rehearsal per task, with Stop.
@@ -10814,8 +11206,24 @@
   // (package 14, EP-7) Under a planned inject, what the room will see (its figures, from the run, as "…"), or for a silent
   // one what Silent does.
   function exSees(x) {
-    const i = world.indexOf(x.key), k = { leak: 'inj.leak.field', silence: 'inj.silence.none', import: 'inj.import', coverup: 'inj.coverup.neutral' }[x.kind];
-    return `<p class="ex-help ex-sees">${x.announced === false ? exT('planner.silentHelp') : exT('planner.sees', { line: (k ? xt(k, { country: i < 0 ? '…' : nameIn(i), Country: i < 0 ? '…' : nameStart(i), fig: '…' }) : x.text) || '…' })}</p>`;
+    const i = world.indexOf(x.key), k = { leak: 'inj.leak.field', silence: 'inj.silence.none', import: 'inj.import', coverup: 'inj.coverup.neutral' }[x.kind], own = String(x.text || '').trim() ? x.text : '';
+    return `<p class="ex-help ex-sees">${x.announced === false ? exT('planner.silentHelp') : exT('planner.sees', { line: (k ? xt(k, { country: i < 0 ? '…' : nameIn(i), Country: i < 0 ? '…' : nameStart(i), fig: '…' }) : own || exSeesRun(x, i < 0 ? '…' : nameStart(i))) || '…' })}</p>`;
+  }
+  // (package 14, EP-7) An order or a world posture with no Text: the dispatch the run gives it. A posture's "raised" or "lowered" and
+  // its "nothing" follow the lever's level at that point of the plan: the scenario's, then the postures before it.
+  function exSeesRun(x, Country) {
+    const [a, b] = String(x.value || '').split(':');
+    if (x.kind === 'order') return xt(({ 'air:closed': 'sees.air.closed', 'air:open': 'sees.air.open', 'air:auto': 'sees.air.auto', 'border:closed': 'sees.border.closed', 'border:open': 'sees.border.open', 'border:auto': 'sees.border.auto' })[x.value] || '', { Country });
+    const m = x.kind === 'posture' ? exMetaOf(a) : null, sc = m && exPlScen();
+    if (!sc) return '';
+    let was = sc.params[a];
+    for (const y of ex.pl.injects) { if (y === x) break; const [c, d] = String(y.value || '').split(':'); if (y.kind === 'posture' && c === a) was = +d; }
+    const v = +b, level = fmtParam(m, v);
+    if (v === was) return xt('sees.same');
+    if (a === 'travelPolicy') return xt('sees.policy', { level });
+    if (a === 'cordons') return v ? xt('sees.cordons', { level }) : xt('sees.cordonsOff');
+    if (a === 'orders') return xt('sees.orders', { level });
+    return xt(v > was ? 'sees.raised' : 'sees.lowered', { lever: m.label, level });
   }
   function exPlSees(t) {
     const li = t.closest('.ex-pl-inj'), p = li && li.querySelector('.ex-sees'), x = p && ex.pl.injects.find((y) => y.id === li.getAttribute('data-id'));
@@ -10830,8 +11238,10 @@
   // first beside Rehearse, every one in step 7 as a link to its field; before a first Rehearse, Copy or Start only an
   // inject outside the exercise (EP-12).
   function exPlMarks() {
-    const P = ex.pl, b = $('ex-pl'), was = (P.sh || []).map((p) => p.m), sh = (P.sh = (P.probs || []).filter((p) => P.shown || (p.f && p.f.part === 'week'))), r = $('ex-pl-rmsg');
-    if (!b) return;
+    // (package 14, EP-4, rcU4-12: and a field that has been left)
+    const P = ex.pl, b = $('ex-pl'), was = (P.sh || []).map((p) => p.m), left = (w) => w && P.left[w.f === 'inject' ? `${(P.injects[w.i] || {}).id}:${w.part}` : w.f];
+    const sh = (P.sh = (P.probs || []).filter((p) => P.shown || p.stays || (p.f && p.f.part === 'week') || left(p.f))), r = $('ex-pl-rmsg');
+    if (!b) return false;
     // (a fixed field keeps no old message in its description; a field's own description stays, its messages added)
     const ds = (e, id) => { const v = (e.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && !x.startsWith('ex-err')).concat(id || []); if (v.length) e.setAttribute('aria-describedby', v.join(' ')); else e.removeAttribute('aria-describedby'); };
     b.querySelectorAll('[aria-invalid], [aria-describedby*="ex-err"], .ex-err').forEach((e) => (e.className === 'ex-err' ? e.remove() : (e.removeAttribute('aria-invalid'), ds(e))));
@@ -10839,12 +11249,15 @@
       const e = exPlEl(p.f);
       if (e) { e.setAttribute('aria-invalid', 'true'); ds(e, 'ex-err' + k); (e.closest('.ex-field') || e).insertAdjacentHTML('afterend', `<p id="ex-err${k}" class="ex-err">${esc(p.m)}</p>`); }
     });
-    // a problem that a change brings is said (Rehearse, Copy and Start then say their own words; a press that armed its button has)
-    const nw = sh.find((p) => !was.includes(p.m));
-    if (nw && !ex.armed) exSay(nw.m);
+    // a problem that a change brings is said (Rehearse, Copy and Start then say their own words; a press that armed its button has,
+    // and what it held back is said after, RI-G3R5-1)
+    const held = P.held || [], nw = sh.map((p) => p.m).filter((m) => !was.includes(m) || held.includes(m));
+    if (ex.armed) P.held = nw;
+    else { P.held = []; if (nw.length) exSay(held.length ? nw.join(' ') : nw[0]); }
     setText(r, sh.length ? sh[0].m : '');
     r.hidden = !sh.length;
     $('ex-pl-errs').innerHTML = sh.map((p, k) => `<li><button type="button" class="link" data-go="${k}">${esc(p.m)}</button></li>`).join('');
+    return nw.length > 0;
   }
 
   // inject: a live inject (D10); its truth flag folded under "Facilitator details", unknown by default
@@ -10860,8 +11273,10 @@
     const A = (nm) => (row ? `data-f="${nm}"` : `id="ex-i-${nm}"`), P = ex.pl, roles = row ? ZX.ROLES[P.kind] : exRoles();
     const truth = exFld(xt('planner.injTruth'), `<select ${A('truth')}>` +
       ['unknown', 'true', 'false'].map((v) => { const k = 'truth.' + v; return exOpt(v, v === (x.truth || 'unknown'), xt(k)); }).join('') + '</select>');
+    // (package 14, rcU4-5: a row keeps an audience of the other cell, flagged by exPlRowWhy)
+    const kept = row && x.audience && x.audience !== 'all' && !roles.includes(x.audience) ? exOpt(x.audience, true, P.names[x.audience] || exRoleLabel(x.audience)) : '';
     return exFld(xt('planner.injAudience'), `<select ${A('aud')}>${exOpt('all', false, xt('audience.all'))}` +
-      roles.map((r) => exOpt(r, x.audience === r, row ? P.names[r] || exRoleLabel(r) : exTeam(r))).join('') + '</select>') + '<div class="ex-radios">' +
+      roles.map((r) => exOpt(r, x.audience === r, row ? P.names[r] || exRoleLabel(r) : exTeam(r))).join('') + kept + '</select>') + '<div class="ex-radios">' +
       [['1', 'planner.injAnnounced'], ['0', 'planner.injSilent']].map(([v, k]) => exChk(`type="radio" name="${row ? 'ex-pl-ann-' + x.id : 'ex-i-ann'}" data-f="ann" value="${v}"`,
         (x.announced === false) === (v === '0'), xt(k))).join('') + '</div>' +
       // (package 14, EP-7: a planned inject's truth flag only where it applies, then what the room will see)
@@ -10880,8 +11295,12 @@
     if (!d) return '';
     let h = `<p class="ex-help">${exT(d.helpKey)}</p>`;
     if (kind === 'news') {
-      h += F('planner.injLibrary', sel('lib', `<option value=""></option>${ZX.NEWS_LIBRARY.map((y) => exOpt(y.id, false, xt(y.textKey, { country: '…' }))).join('')}`));
-      h += exFld(xt('planner.injTarget'), sel('libkey', exCountryOpts(x.key || home || '', null)), ` ${A('libkey-row')}${x.key ? '' : ' hidden'}`);
+      // (package 14, rcU4-3: a row's library item survives a redraw, and its Country list shows only with an item that names a country;
+      // a key the row holds without one is kept. EP-11: that list starts empty, and an item waiting for a country takes the home)
+      const L = row ? exLibOf(x) : null, on = !!L && L.country, k = x.key || home || '';
+      if (on && !x.key && !x.text && k) x.text = xt(L.textKey, { country: nameIn(world.indexOf(k)) });
+      h += F('planner.injLibrary', sel('lib', `<option value=""></option>${ZX.NEWS_LIBRARY.map((y) => exOpt(y.id, y === L, xt(y.textKey, { country: '…' }))).join('')}`));
+      h += exFld(xt('planner.injTarget'), sel('libkey', exCountryOpts(k, null, row ? xt('planner.choose') : undefined)), ` ${A('libkey-row')}${on ? '' : ' hidden'}${x.key && !on ? ` data-keep="${esc(x.key)}"` : ''}`);
       return h + F('planner.injText', `<textarea ${A('text')} rows="3" maxlength="${ZX.LIMITS.text}">${esc(x.text || '')}</textarea>`);
     }
     // (package 14, EP-11: "Choose a country" first, and checked; Imported cases and Silence spotlight start at the home)
@@ -10897,7 +11316,8 @@
       h += F('planner.injLever', sel('lever', ex.A.responseKeys.map((k) => exOpt(k, k === lv, exMetaOf(k) ? exMetaOf(k).label : k)).join(''))) +
         F('planner.injSetting', sel('step', exStepOpts(lv, ok && q ? +q : sc ? sc.params[lv] : undefined)));
     } else if (kind === 'import') {
-      h += F('planner.injPeople', `<input ${A('n')} type="number" min="1" max="${ZX.LIMITS.importMax}" step="1" value="${x.n || 20}">`);
+      // (package 14, EP-4: 0 or blank stays as typed, to be marked and refused; 20 only for a new row)
+      h += F('planner.injPeople', `<input ${A('n')} type="number" min="1" max="${ZX.LIMITS.importMax}" step="1" value="${x.n == null ? 20 : esc(String(x.n))}">`);
       h += F('planner.injSource', sel('src', exCountryOpts(x.src || '', null, true)));
     }
     // An order or a world posture may carry the room's line (the engine's dispatch shows either way).
@@ -10910,7 +11330,8 @@
     if (nm === 'lib' || nm === 'libkey') {
       const L = ZX.NEWS_LIBRARY.find((y) => y.id === q('lib').value), k = q('libkey').value;
       if (nm === 'lib') setHidden(q('libkey-row'), !(L && L.country));
-      if (L) { q('text').value = xt(L.textKey, { country: k ? nameIn(world.indexOf(k)) : '' }); if (nm === 'lib') q('truth').value = L.truth; }
+      // (package 14, EP-11: an item that names a country waits for one)
+      if (L) { q('text').value = L.country && !k ? '' : xt(L.textKey, { country: k ? nameIn(world.indexOf(k)) : '' }); if (nm === 'lib') q('truth').value = L.truth; }
       return true;
     }
     if (nm === 'lever') { const sc = !t.id && exPlScen(); q('step').innerHTML = exStepOpts(t.value, sc ? sc.params[t.value] : undefined); return true; }
@@ -10921,11 +11342,15 @@
     const v = (nm) => (q(nm) ? q(nm).value : undefined), kind = (x.kind = v('kind'));
     Object.assign(x, { audience: v('aud') || 'all', announced: (scope.querySelector('input[data-f="ann"]:checked') || {}).value !== '0', truth: v('truth') || 'unknown' });
     if (q('text')) x.text = v('text');
-    if (kind === 'news') { if (q('libkey-row') && !q('libkey-row').hidden && v('libkey')) x.key = v('libkey'); }
-    else if (kind !== 'posture') x.key = v('key');
+    if (kind === 'news') {
+      const kr = q('libkey-row'), keep = kr && kr.getAttribute('data-keep');
+      if (kr && !kr.hidden && v('libkey')) x.key = v('libkey'); else if (kr && kr.hidden && keep) x.key = keep;
+      // (package 14, rcU4-3: a planner row remembers its library item; newPlan takes no such field, so no plan holds it)
+      if (x.id && v('lib')) x.lib = v('lib');
+    } else if (kind !== 'posture') x.key = v('key');
     if (kind === 'order') x.value = v('field') + ':' + v('val');
     else if (kind === 'posture') x.value = v('lever') + ':' + v('step');
-    else if (kind === 'import') { x.n = Math.round(+v('n')); if (v('src')) x.src = v('src'); }
+    else if (kind === 'import') { if (q('n')) x.n = x.id && v('n') === '' ? '' : Math.round(+v('n')); if (v('src')) x.src = v('src'); }
     return x;
   }
   function exIssueLive() {
@@ -10974,7 +11399,7 @@
       parts.push(v === 'closed' ? xt(fl === 'air' ? 'inj.order.closedAir' : 'inj.order.closedBorder', { Country: Cn }) : xt(a) + ': ' + xt(b));
     }
     if (x.kind === 'posture' && x.value) { const [k, v] = String(x.value).split(':'), m = exMetaOf(k); parts.push(m ? `${m.label} ${fmtParam(m, +v)}` : x.value); }
-    if (x.kind === 'import') parts.push(fmtCount(x.n) + (x.src ? ' · ' + nameOf(world.indexOf(x.src)) : ''));
+    if (x.kind === 'import') parts.push((x.n === '' ? '…' : fmtCount(x.n)) + (x.src ? ' · ' + nameOf(world.indexOf(x.src)) : ''));
     if (x.text) parts.push(x.text);
     return parts.join(' · ');
   }
@@ -10999,7 +11424,7 @@
   function exFactsHTML(F, noW) {
     if (!F) return '';
     const f = exFmt(), L = [];
-    if (F.start >= 0) L.push(xt('fact.window', { day: F.start, end: F.end }));
+    if (F.start >= 0 && !F.refused.length) L.push(xt('fact.window', { day: F.start, end: F.end }));
     L.push(F.firstReport >= 0 ? xt('fact.firstReport', { day: F.firstReport }) : xt('fact.noReport', { day: F.lastDay }));
     const h = F.home;
     if (h) {
@@ -11017,16 +11442,16 @@
   function exRevealHTML() {
     const r = fogCall((o) => ex.A.reveal(ex.S.sim, o), null), p = exPlan(), f = exFmt(), c = (x) => fmtCount(Math.round(x)); // (the adapter's: in disease mode its figures leave the facilitator's imports out)
     if (!r) return '';
-    const li = (s) => `<li>${esc(s)}</li>`, sec = (h, body) => exCard(h, exList(body));
+    const li = (s) => `<li>${esc(s)}</li>`, sec = (h, body) => exCard(h, exList(body)), big = (h, line, body) => exCard(h, `<ul class="ex-list ex-rv-big">${li(line)}</ul>${exList(body)}`);
     // (package 11: no country falls in pathogen mode, so no line on fallen countries)
-    // (package 14, ER-8: the actions first, then the large reported-against-true pair of the world and the home; ER-17:
-    // "1 true victim")
+    // (package 14, ER-8: the actions first, then the large reported-against-true pair of the world and the home, rcU5-1: each
+    // line first in its card, under the card's head, the cards side by side where the sheet has room; ER-17: "1 true victim")
     const home = exHome(), o = home && ex.A.official(ex.S.sim, ex.S.obs, home, r.day), t = home && ex.A.truth(ex.S.sim, ex.S.obs, home), one = t && Math.round(t.victims) === 1;
-    let h = `<div class="actions">${exB('ex-rv-map', fog.trueMap ? 'rv.hideMap' : 'rv.trueMap')}${exP('ex-rv-aar', 'rv.openAar')}</div><ul class="ex-list ex-rv-big">` +
-      li(xt('rv.cases', { rep: c(r.world.cases[0]), tru: c(r.world.cases[1]) })) +
-      (home ? li(o.asOf >= 0 ? xt(one ? 'rv.homeCases1' : 'rv.homeCases', { rep: c(o.cases), day: o.asOf, tru: c(t.victims) }) : xt(one ? 'rv.homeCasesNone1' : 'rv.homeCasesNone', { tru: c(t.victims) })) : '') + '</ul>' +
-      sec(xt('rv.world'), li(xt('rv.dead', { rep: c(r.world.deaths[0]), tru: c(r.world.deaths[1]) })) + (exPg() ? '' : li(xt('rv.fallen', { rep: c(r.world.fallen[0]), tru: c(r.world.fallen[1]) }))));
-    if (home) h += sec(xt('rv.home', { Country: f.nameStart(home) }), li(xt('rv.homeActive', { rep: c(o.active), tru: c(t.act) })) + li(xt('rv.homeStatus', { rep: f.ostatus(o.status), tru: f.status(t.status) })));
+    let h = `<div class="actions">${exB('ex-rv-map', fog.trueMap ? 'rv.hideMap' : 'rv.trueMap')}${exP('ex-rv-aar', 'rv.openAar')}</div><div class="ex-rv-pair">` +
+      big(xt('rv.world'), xt('rv.cases', { rep: c(r.world.cases[0]), tru: c(r.world.cases[1]) }), li(xt('rv.dead', { rep: c(r.world.deaths[0]), tru: c(r.world.deaths[1]) })) + (exPg() ? '' : li(xt('rv.fallen', { rep: c(r.world.fallen[0]), tru: c(r.world.fallen[1]) }))));
+    if (home) h += big(xt('rv.home', { Country: f.nameStart(home) }), o.asOf >= 0 ? xt(one ? 'rv.homeCases1' : 'rv.homeCases', { rep: c(o.cases), day: o.asOf, tru: c(t.victims) }) : xt(one ? 'rv.homeCasesNone1' : 'rv.homeCasesNone', { tru: c(t.victims) }),
+      li(xt('rv.homeActive', { rep: c(o.active), tru: c(t.act) })) + li(xt('rv.homeStatus', { rep: f.ostatus(o.status), tru: f.status(t.status) })));
+    h += '</div>';
     if (r.gaps.length) h += sec(xt('rv.gaps'), r.gaps.map((g) => li(xt('rv.gap', { Country: f.nameStart(g.key), rep: c(g.cases), tru: c(g.victims) }))).join(''));
     if (r.coverups.length) h += sec(xt('rv.coverups'), r.coverups.slice(0, 5).map((g) => li(xt('rv.coverup', { Country: f.nameStart(g.key), n: g.days }))).join(''));
     h += sec(xt('rv.silent', { n: r.silent.count, v: c(r.silent.victims) }), (exPg() ? '' : li(xt('rv.frozen', { n: r.frozen.count }))) +
@@ -11053,21 +11478,26 @@
       done(r);
       if (ex.sheet === 'report' || ex.sheet === 'compare') exSheetRender(true);
       if (ex.sheet === 'report' && focusLost()) exAarFocus(what);
+      // (package 14, C5-4: the button's gone and the focus on the sheet's title, so the answer is said)
+      if (ex.sheet === 'report' && what === 'loo') { const w = exLooText(); if (w) exSay(w); }
     };
     yieldTask(tick);
   }
   // After an on-demand run the button that started it is disabled or gone: its result takes the focus, brought into view
   // (a leave-one-out's line under its decision; the continuation's section heading).
   function exAarFocus(what) {
-    const body = $('ex-sheet-body'), home = exHome(), f = exFmt(), d = what === 'loo' && exAarReport().decisions.find((x) => x.seq === ex.aar.looSeq);
-    const q = d && d.loo ? { country: home ? f.name(home) : '', v: f.count(d.loo.v), day: d.loo.day, w: f.count(d.loo.w) } : null;
-    const want = q && (home ? xt('aar.dec.loo', q) : xt('aar.dec.looWorld', q));
+    const body = $('ex-sheet-body'), want = what === 'loo' && (exLooText() || null);
     // (package 14, ER-12: the continuation and the comparison come in from their section's top, so their content shows)
     const el = what === 'loo' ? [...body.querySelectorAll('.ex-aar-decisions p')].find((p) => p.textContent === want) : body.querySelector(`.ex-aar-${what} h3`);
     if (!el) return;
     el.tabIndex = -1;
     focusEl(el);
     try { (want ? el : el.parentNode).scrollIntoView({ block: want ? 'nearest' : 'start' }); } catch (e) { /* ignore */ }
+  }
+  function exLooText() {
+    const home = exHome(), f = exFmt(), d = exAarReport().decisions.find((x) => x.seq === ex.aar.looSeq);
+    const q = d && d.loo ? { country: home ? f.name(home) : '', v: f.count(d.loo.v), day: d.loo.day, w: f.count(d.loo.w) } : null;
+    return q ? (home ? xt('aar.dec.loo', q) : xt('aar.dec.looWorld', q)) : '';
   }
   function exAarReport() {
     const A = ex.aar;
@@ -11106,12 +11536,16 @@
       // (package 14, ER-13: a field for another cell's record and "Add record")
       (A.recs.length < 6 ? exPasteBox(6, xt('aar.cmp.paste')) +
         `<div class="actions">${exB('ex-cmp-add', 'aar.cmp.add')}</div>` : '') +
-      `<p id="ex-paste-msg" class="ex-why"${A.msg ? '' : ' hidden'}>${esc(A.msg)}</p><div class="actions">${exP('ex-cmp-go', 'sheet.compare', A.recs.length && !A.busy ? '' : ' disabled')}${exB('ex-cmp-back', 'sheet.report')}</div>`;
+      // (package 14, rcU5-6: why Compare waits, said beside it)
+      `<p id="ex-paste-msg" class="ex-why"${A.msg ? '' : ' hidden'}>${esc(A.msg)}</p>${A.recs.length ? '' : `<p id="ex-cmp-first" class="ex-note">${exT('aar.cmp.first')}</p>`}` +
+      `<div class="actions">${exP('ex-cmp-go', 'sheet.compare', (A.recs.length ? '' : ' aria-describedby="ex-cmp-first"') + (A.recs.length && !A.busy ? '' : ' disabled'))}${exB('ex-cmp-back', 'sheet.report')}</div>`;
   }
   function exCmpAdd() {
-    const A = ex.aar, ta = $('ex-paste'), d = ta && ta.value.trim() ? ZX.decode(ta.value, { adapter: ex.A, world }) : { error: { key: 'record.empty' } };
-    // (package 14, ER-13: a plan is refused as one)
-    A.msg = d.error ? exRefusal(ta ? ta.value : '', d) : exIsPlan(d.record) ? xt('aar.cmp.plan') : ZX.planHash(d.record) !== ZX.planHash(ex.rec) ? xt('aar.cmp.otherPlan') : !d.record.session.summary ? xt('aar.cmp.notEnded') : '';
+    const A = ex.aar, ta = $('ex-paste'), none = !ta || !ta.value.trim(), d = none ? { error: { key: 'record.empty' } } : ZX.decode(ta.value, { adapter: ex.A, world });
+    // (package 14: ER-13, a plan is refused as one; C5-6, this sheet's own line for nothing pasted; C5-5, a record already
+    // here, this session's own included, adds nothing but a second column)
+    const again = !d.error && [ex.rec].concat(A.recs).some((x) => ZX.encode(x) === ZX.encode(d.record));
+    A.msg = none ? xt('aar.cmp.empty') : d.error ? exRefusal(ta ? ta.value : '', d) : again ? xt('aar.cmp.again') : exIsPlan(d.record) ? xt('aar.cmp.plan') : ZX.planHash(d.record) !== ZX.planHash(ex.rec) ? xt('aar.cmp.otherPlan') : !d.record.session.summary ? xt('aar.cmp.notEnded') : '';
     if (!A.msg) A.recs.push(d.record);
     exSheetRender(true);
     exSay(A.msg || xt('record.pastedRecord', { title: d.record.plan.title, week: d.record.session.turns.length }));

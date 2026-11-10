@@ -29,11 +29,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FONT_URL =
   'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400&display=swap';
 const LS = String.fromCharCode(0x2028);
-// B12-5's bounds. Package 14 re-pins them to 1,640,000 bytes for the fragment and 2,220,000 for the offline file, D19 (a)'s
-// bounds raised by 20,000 at stage 3 (plan 5.4; package 12 pinned min(S11 + 40,000, 1,560,000) = 1,553,119, S11 being
+// B12-5's bounds. Package 14 re-pins them to 1,680,000 bytes for the fragment and 2,260,000 for the offline file, D19 (a)'s
+// bounds raised by 20,000 at stage 3, by 20,000 again in stage 5's fix round and, the fragment's and then the offline file's (G5's fix round), by 20,000 more each when a build passed that pin (plan 5.4, the user's direction on size; package 12 pinned min(S11 + 40,000, 1,560,000) = 1,553,119, S11 being
 // package 11's fragment, 1,513,119, and 2,200,000).
-const FRAGMENT_BOUND = 1640000;
-const OFFLINE_BOUND = 2220000;
+const FRAGMENT_BOUND = 1680000;
+const OFFLINE_BOUND = 2260000;
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 /** Inline (src-less) script bodies, in document order. */
@@ -124,7 +124,7 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.match(markup, /<div id="guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>/);
     // (package 12, E7 (WCAG 2.5.3): no aria-label; the name is the visible text; package 14, RS-12: one name at every width,
     // "How it works": the expected value changed with each fix, the test's name did not)
-    assert.match(markup, /<button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works \(G\)">How it works<\/button>/);
+    assert.match(markup, /<button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How it works \(G\)">How it works<\/button>/);
     // The masthead's first tool is "How it works".
     const tools = markup.slice(markup.indexOf('class="mast-tools"'));
     assert.ok(tools.indexOf('id="btn-guide"') < tools.indexOf('id="btn-setup"'));
@@ -349,10 +349,54 @@ test('real build: fragment, preview and contract', async (t) => {
     for (const id of ['demo-choose', 'tn-fallen', 'standfirst-n']) assert.equal(markup.split(`id="${id}"`).length - 1, 1, `#${id} exactly once`);
     for (const id of ['su-paused', 'su-cols', 'su-where', 'su-more', 'su-when', 'su-hint', 'su-chooser', 'su-ch-h', 'su-sdesc', 'su-custom', 'su-back', 'su-resp',
       'su-r-h', 'su-reset', 'su-source', 'su-levers', 'su-use', 'su-fixed', 'su-why', 'su-adjust', 'su-about', 'su-about-body', 'su-foot', 'run-label', 'rl-long',
-      'rl-short', 'rl-all', 'ready-cue', 'rc-lv', 'rc-set', 'resp-ready', 'resp-bar', 'rb-lv', 'rb-adj', 'cp-pause', 'su-cover', 'su-ex', 'rc-ex', 'rc-exh', 'su-dsc', 'su-exh']) {
+      'rl-short', 'rl-all', 'ready-cue', 'rc-lv', 'rc-set', 'resp-ready', 'resp-bar', 'rb-lv', 'rb-adj', 'cp-pause', 'su-cover', 'su-ex', 'rc-ex', 'rc-exh', 'su-dsc', 'su-exh', 'su-mt', 'rc-names', 'rb-names', 'resp-jump', 'cp-result']) {
       assert.equal(app.split(`id: '${id}'`).length - 1, 1, `#${id} made once`);
       assert.ok(!markup.includes(`id="${id}"`), `#${id} not in the markup`);
     }
+    // (the tooltip takes the one name in the page's own refresh of it too: plan 5.4, RI-G4R0-6)
+    assert.ok(app.includes("$('btn-guide').title = keysOn ? 'How it works (G)' : 'How it works';"));
+  });
+
+  // Package 14 (stage 5's tidying, RF-6, RF-7, RF-8): what the final review found left behind stays gone. The page is unchanged, so
+  // only the sources can show it.
+  await t.test('Package 14: stage 5\'s tidying: no dead branch, by-hand median, overwritten entry or repeated rule', async () => {
+    const app = await readFile(path.join(ROOT, 'src', 'app.js'), 'utf8'), css = await readFile(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+    assert.ok(app.includes("params: Object.assign(setupParams('zombie'), quickStrain()), seed: setup.seed"), 'the quick start has one branch');
+    assert.ok(!app.includes('demoMode ? Object.assign(setupParams('), 'no branch that cannot run');
+    assert.ok(!app.includes("[$('btn-metric'), null, 'map.metric']"), 'syncMetric alone words the button');
+    assert.ok(app.includes('Math.round(pfMed(L))') && !app.includes('(L.length - 1) >> 1'), 'the lateness median is pfMed');
+    assert.ok(!/#setup \{ --tap: 44px; \}/.test(css), 'the root rule gives the drawer its 44 px');
+    assert.ok(!css.includes('body.is-exercise .legend-toggle'), 'the base rule shows Key');
+    const narrow = css.slice(css.indexOf('@media (max-width: 340px)'), css.indexOf('}', css.indexOf('#speed button', css.indexOf('@media (max-width: 340px)'))));
+    assert.ok(narrow.includes('#transport') && !narrow.includes('#masthead') && !narrow.includes('.mast-tools'), 'the 340 px block is the transport\'s');
+    // (RI-G5R0-4: RF-8's comment stands straight over the keys it names; the stage 5 keys stand above it, under a comment of their own)
+    const zw = app.slice(app.indexOf('  const ZW = {'), app.indexOf('  const W = (k, p)'));
+    assert.ok(/\/\/ \(plan 2\.2\.3: FW-2's summary[^\n]*\n    'map\.metric': /.test(zw) && /\/\/ \(plan 5\.4, stage 5's fix round:[^\n]*\n[^\n]*\n    'run\.labelReady': /.test(zw), 'RF-8\'s comment over the keys it names');
+  });
+
+  // Package 14 (RI-G5R2-3, plan 1.5 rule 12's stricter form): a catch in the smoke's package 14 groups that keeps an error in its list
+  // passes a rule 12 stop on, so that the run stops at once. Counts only.
+  await t.test('Package 14: every catch of the smoke\'s package 14 groups that keeps an error passes a rule 12 stop on', async () => {
+    const L = (await readFile(path.join(ROOT, 'tools', 'smoke.mjs'), 'utf8')).split('\n'), a = L.findIndex((l) => l.startsWith('async function p14Rule12'));
+    const kept = a < 0 ? [] : L.slice(a).filter((l) => /catch \(e\) \{[^}]*\.push\(/.test(l));
+    assert.ok(a > 0 && kept.length >= 20, 'the package 14 block and its catches');
+    assert.equal(kept.filter((l) => !l.includes('if (/rule 12 stop/.test(e.message)) throw e;')).length, 0, 'each passes a rule 12 stop on');
+  });
+
+  // Package 14 (G5's fix round 4: RI-G5R3-1, RH-G5R3-1, RR3-1; plan 1.5 rule 12's stricter form): every key press of the smoke's
+  // package 14 groups goes through p14Key or p14KeyAt, each of which reads the focused element before its press and the preset index
+  // after it; no other key press stands anywhere in the block. Counts only.
+  await t.test('Package 14: every key press of the smoke\'s package 14 groups goes through p14Key or p14KeyAt', async () => {
+    const L = (await readFile(path.join(ROOT, 'tools', 'smoke.mjs'), 'utf8')).split('\n'), a = L.findIndex((l) => l.startsWith('async function p14Rule12'));
+    const span = (f) => { const i = L.findIndex((l) => l.startsWith(`async function ${f}(`)); return [i, i < 0 ? -1 : L.findIndex((l, k) => k > i && l.startsWith('}'))]; };
+    const helpers = [span('p14Key'), span('p14KeyAt')], inside = (k) => helpers.some(([i, j]) => k >= i && k <= j);
+    assert.ok(a > 0 && helpers.every(([i, j]) => i > a && j > i), 'the package 14 block and its two key helpers');
+    for (const [i, j] of helpers) {
+      const b = L.slice(i, j + 1), f = b.findIndex((l) => l.includes('document.activeElement')), p = b.findIndex((l) => l.includes('page.keyboard.press(key)')), r = b.findIndex((l) => l.includes('await p14Rule12(page)'));
+      assert.ok(f > 0 && p > f && r > p, 'each helper reads the focus before its press and the preset index after it');
+    }
+    const outside = L.filter((l, k) => k > a && !inside(k) && /\.keyboard\b|\.(press|type|sendCharacter)\(/.test(l));
+    assert.equal(outside.length, 0, 'no key press outside the two helpers');
   });
 
   // Package 14 (plan 2.2.1, plan 2.2.5, plan 4.2): stage 2's new ids, each exactly once in the markup: the result's "Check
@@ -615,9 +659,9 @@ test('real build: fragment, preview and contract', async (t) => {
     assert.ok(offlineBanList(off.replace(/(<script>)(\(function\(\)\{var d=document)/, '$1fetch("x");$2')).includes('script: fetch('), 'a banned call in ZBOOT');
   });
 
-  await t.test('B12-5: sizes: the fragment within 1,640,000 bytes, the offline file within 2,220,000 bytes and its 3 MiB limit', () => {
+  await t.test('B12-5: sizes: the fragment within 1,680,000 bytes, the offline file within 2,260,000 bytes and its 3 MiB limit', () => {
     assert.ok(bytes <= FRAGMENT_BOUND, `${bytes} bytes, bound ${FRAGMENT_BOUND} (package 14, plan 5.4)`);
-    assert.deepEqual([FRAGMENT_BOUND, OFFLINE_BOUND], [1640000, 2220000]);
+    assert.deepEqual([FRAGMENT_BOUND, OFFLINE_BOUND], [1680000, 2260000]);
     const ob = Buffer.byteLength(off, 'utf8');
     assert.equal(res.offline.bytes, ob);
     assert.ok(ob <= OFFLINE_BOUND, `${ob} bytes, package bound ${OFFLINE_BOUND}`);

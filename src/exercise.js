@@ -86,6 +86,10 @@ const EN = {
   "record.pastedPlan.one": "Plan pasted: {title}, 1 inject",
   "record.pastedPlan.other": "Plan pasted: {title}, {n} injects",
   "record.pastedRecord": "Record pasted: {title}, week {week}",
+  // (package 14, rcU4-9: the same line for a saved file)
+  "record.openedPlan.one": "Plan opened: {title}, 1 inject",
+  "record.openedPlan.other": "Plan opened: {title}, {n} injects",
+  "record.openedRecord": "Record opened: {title}, week {week}",
   "record.startPlan": "Start this plan",
   "record.resume": "Resume",
   "record.edit": "Edit this plan",
@@ -175,6 +179,36 @@ const EN = {
   "planner.sumRehearse": "Start day: rehearse to compute it",
   "planner.savePlan": "Save plan",
   "planner.change": "Change it in New outbreak",
+  // (package 14, stage 5's fix round, the planner: EP-6's question at Start; rcU4-1's first line before a rehearsal and with no
+  // home; EP-8's print line; rcU4-4; rcU4-5's flags; RA-G3R3-2's and RA-G3R3-6's names; rcU4-2's words)
+  "planner.startAnyway": "Start anyway? Press again",
+  "planner.sumPlan.one": "{title}: {cell}, 1 week",
+  "planner.sumPlan.other": "{title}: {cell}, {n} weeks",
+  "planner.homeChoose": "Country cell: choose a home",
+  "planner.printHow": "To print this plan, use your browser's Print: only this sheet prints.",
+  "planner.srcMoved": "This plan now uses the outbreak set in New outbreak.",
+  "planner.cellOnly": "Country cells only",
+  "planner.intlOnly": "International cells only",
+  "planner.planText": "The plan as text",
+  "planner.injRow": "Inject {i}",
+  "planner.injWeekOf": "Inject {i}, Week",
+  "planner.rowMoved": "Inject moved to week {week}: now {i} of {n}",
+  // (package 14, G5's fix round, RA-G5R0-10: Remove says which row went)
+  "planner.injRemoved": "Inject {i} removed",
+  // (package 14, EP-7: what the room reads for an order or a world posture with no Text of its own, the run's own dispatch)
+  "sees.air.closed": "{Country}: flights grounded by order",
+  "sees.air.open": "{Country}: flights kept open by order",
+  "sees.air.auto": "{Country}: flights back under normal policy",
+  "sees.border.closed": "{Country}: borders sealed by order",
+  "sees.border.open": "{Country}: borders kept open by order",
+  "sees.border.auto": "{Country}: borders back under normal policy",
+  "sees.policy": "World adopts {level} travel policy",
+  "sees.cordons": "Internal cordons: {level}",
+  "sees.cordonsOff": "Internal cordons lifted",
+  "sees.orders": "Stay-at-home orders: {level}",
+  "sees.raised": "{lever} raised to {level}",
+  "sees.lowered": "{lever} lowered to {level}",
+  "sees.same": "nothing: this lever is already at that setting",
   "record.file": "Or open a saved file",
   "audience.all": "Everyone",
   "truth.true": "True",
@@ -199,7 +233,9 @@ const EN = {
   "warn.heading": "Check before you run",
   "warn.fixFind": "Fix: use Find a scenario.",
   "warn.fixWeeks": "Fix: shorten Weeks to play to {n} or fewer.",
-  "rh.cell": "Going public belongs to a Country cell's government.",
+  // (package 14, C4-5: a chosen start past the run's end has one fix, and it is not another scenario)
+  "warn.fixDay": "Fix: choose an earlier start day.",
+  "rh.cell": "Home-country dates do not apply to an International cell.",
   "refuse.endsBeforeStart": "The run ends on day {day}, before the exercise would start. Choose another start or scenario.",
   "refuse.noReport": "No government reports a case in this scenario, so the automatic start cannot be used.",
   "refuse.startRange": "Choose a start day between {min} and {max}.",
@@ -273,6 +309,9 @@ const EN = {
   "strip.play": "Play",
   "desk.sum": "Staged for the commit: {list}",
   "desk.now": "Currently:",
+  "desk.nowStanding": "Closed by standing policy since day {day}",
+  "desk.nowStandingAny": "Closed by standing policy",
+  "desk.more": "Cell and objectives",
   "desk.skip": "Go to the desk",
   "desk.reopen": "Reopen week {week}",
   "desk.reopenBlocked": "An inject followed the commit: decisions stand",
@@ -444,6 +483,7 @@ const EN = {
   "bf.since": "Since day {day}",
   "fac.heading": "Facilitator",
   "fac.turn": "Week {week} · boundary day {day} · {phase}",
+  "fac.turnEnd": "Week {week} · end day {day} · {phase}",
   "fac.weeksTurn": "Weeks in this turn",
   "fac.clock": "Session clock {time}",
   "fac.countdown": "Time left in this round",
@@ -595,6 +635,7 @@ const EN = {
   "rv.origin": "It began in {country}.",
   "rv.trueMap": "Show the true map",
   "rv.hideMap": "Hide the true map",
+  "rv.backMap": "Back to official figures",
   "rv.openAar": "Open the after-action report",
   "resume.text": "Exercise paused (week {week}): {title}.",
   "resume.resume": "Resume",
@@ -630,6 +671,8 @@ const EN = {
   // (package 14, EP-15: a refusal says what was pasted, and never "record" of a plan)
   "refuse.code": "That is a scenario code: use it in step 1 of Plan an exercise.",
   "refuse.checkPlan": "This plan was changed after it was copied. Copy it again from the planner.",
+  "refuse.cutPlan": "This plan is cut short: its last line is missing. Copy it again from the planner.",
+  "refuse.cut": "This text is cut short: its last line is missing. Copy it again in full.",
   "refuse.plan": "This plan has a missing or malformed field.",
   "refuse.planSize": "This plan is too large to run: shorten its texts or remove injects.",
   "refuse.planCtrl": "Remove tabs and other control characters from this plan's texts.",
@@ -685,6 +728,12 @@ const EN = {
   "aar.dec.seenNone": "Seen: no report yet. True that day: {act} active cases.",
   "aar.dec.seenIn": "Seen in {country}: {rep} reported active cases as of day {asOf}. True that day: {act} active cases.",
   "aar.dec.seenNoneIn": "Seen in {country}: no report yet. True that day: {act} active cases.",
+  "aar.dec.case.one": "case",
+  "aar.dec.case.other": "cases",
+  "aar.dec.seen1": "Seen: {rep} reported active {repWord} as of day {asOf}. True that day: {act} active {actWord}.",
+  "aar.dec.seenNone1": "Seen: no report yet. True that day: 1 active case.",
+  "aar.dec.seenIn1": "Seen in {country}: {rep} reported active {repWord} as of day {asOf}. True that day: {act} active {actWord}.",
+  "aar.dec.seenNoneIn1": "Seen in {country}: no report yet. True that day: 1 active case.",
   "aar.dec.seenWorld": "Seen: {rep} reported cases worldwide. True that day: {victims} victims.",
   "aar.dec.lag.one": "Information lag: 1 day.",
   "aar.dec.lag.other": "Information lag: {n} days.",
@@ -695,6 +744,7 @@ const EN = {
   "aar.dec.standingAir": "Standing policy closed your airports on day {day}.",
   "aar.dec.standingBorder": "Standing policy closed your borders on day {day}.",
   "aar.dec.standingNever": "Standing policy never did this in this run.",
+  "aar.dec.without": "With none of your decisions: {line}",
   // (package 14, ER-12: one replay's figures, worded as such; the button that asks for one)
   "aar.dec.loo": "In one replay without this order, {country} had {v} victims by day {day}, against {w} in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.",
   "aar.dec.looWorld": "In one replay without this order, the world had {v} victims by day {day}, against {w} in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.",
@@ -749,6 +799,9 @@ const EN = {
   "aar.cmp.paste": "Paste another cell's record (up to 6)",
   "aar.cmp.add": "Add record",
   "aar.cmp.plan": "That is a plan; paste a finished record",
+  "aar.cmp.empty": "Paste a finished record first.",
+  "aar.cmp.again": "That record is already in the comparison.",
+  "aar.cmp.first": "Add a record above first; then you can compare.",
   // (package 14, stage 3, the page: the comparison table's rows, ER-13)
   "aar.cmp.rows": "Checked|Victims at the end|Decisions|Airports closed|Borders closed|Went public",
   "aar.next.label": "The simulation's own story, not a forecast.",
@@ -1616,12 +1669,16 @@ function decode(text, ctx) {
     const lines = text.replace(/^\uFEFF/, '').split('\n');
     let h = -1, c = -1, sum = '';
     for (let j = 0; j < lines.length; j++) if (stripLine(lines[j]) === HEADER) { h = j; break; }
-    if (h < 0) { if (/^\s*[ZP][1-3]-\S+\s*$/.test(text)) refuse('header', 'scenario code', 'refuse.code'); refuse('header'); }
+    // (package 14, EP-15: a plan with a wrong header or cut short is called a plan; the code stays "header")
+    const flat = lines.map(stripLine).join('');
+    if (h < 0) { if (/^\s*[ZP][1-3]-\S+\s*$/.test(text)) refuse('header', 'scenario code', 'refuse.code'); if (flat.includes('"session":{"phase":"plan"')) refuse('header', 'plan', 'refuse.checkPlan'); refuse('header'); }
     for (let j = lines.length - 1; j > h; j--) {
       const m = /^CHECK ([0-9a-f]{8})$/.exec(stripLine(lines[j]));
       if (m) { c = j; sum = m[1]; break; }
     }
-    if (c < 0) refuse('header', 'no CHECK line');
+    // (RI-G5R1-2: a cut text is called a plan only where its plan phase shows; cut before its session's phase it names neither plan nor record.
+    // RI-G5R2-2: nor does one cut in its statement block, before its first brace, in either mode)
+    if (c < 0) { if (flat.includes('"session":{"phase":"plan"')) refuse('header', 'plan', 'refuse.cutPlan'); if ((flat.indexOf('{') >= 0 || stripLine(lines[h + 1] || '') === USE) && !/"session":\{"phase":"(?!plan")[^"]*"/.test(flat)) refuse('header', 'cut', 'refuse.cut'); refuse('header', 'no CHECK line'); }
     const body = lines.slice(h + 1, c).join('\n'), i0 = body.indexOf('{'), i1 = body.lastIndexOf('}');
     if (i0 < 0 || i1 < i0) refuse('json');
     const json = body.slice(i0, i1 + 1).split('\n').map(stripLine).join('');
@@ -1667,7 +1724,8 @@ function newPlan(input, ctx) {
     const injects = (input.injects || []).map((x, j) => {
       const o = {id: x.id != null ? String(x.id) : 'i' + (j + 1), week: x.week, kind: x.kind};
       for (const f of ['key', 'value', 'n', 'src']) if (x[f] !== undefined && x[f] !== null && x[f] !== '') o[f] = x[f];
-      if (x.text != null && x.text !== '') o.text = multiLine(x.text);
+      // (package 14, C4-1: only spaces are no text)
+      if (x.text != null && String(x.text).trim() !== '') o.text = multiLine(x.text);
       o.audience = x.audience || 'all';
       o.announced = x.announced !== false;
       if (x.truth != null) o.truth = x.truth;
@@ -2844,7 +2902,7 @@ function rehearse(A, world, plan, opts) {
   facts.outcome = f.outcome;
   facts.lastDay = f.day;
   if (start === undefined) return facts;
-  if (f.outcome && f.outcome.day <= start) { facts.refused.push(fixed(W('refuse.endsBeforeStart', {day: f.outcome.day}), W('warn.fixFind'))); return facts; }
+  if (f.outcome && f.outcome.day <= start) { facts.refused.push(fixed(W('refuse.endsBeforeStart', {day: f.outcome.day}), st.rule === 'chosen' ? W('warn.fixDay') : W('warn.fixFind'))); return facts; }
   const last = f.outcome ? f.outcome.day : maxD;
   if ((f.outcome && f.outcome.day < facts.end) || facts.end > maxD) facts.warnings.push(fixed(W('warn.endsEarly', {day: last}), W('warn.fixWeeks', {n: Math.max(1, Math.floor((last - start) / CAD))})));
   if (home && (f.home.first < 0 || f.home.first > facts.end)) facts.warnings.push(fixed(W('warn.homeNotReached', {key: home}), W('warn.fixFind')));
@@ -3239,12 +3297,13 @@ function aarChart(series, w, h, x) {
 // (package 14, ER-7) The week-by-week chart: its title shown, the y-axis's values, the week labels under the points and
 // each line's legend; a sentence instead when every value is under the floor.
 function chartHTML(c, f, M) {
-  const ch = aarChart(c.series, 600, 240, c.x), [L, , R, B] = ch.box, ps = ch.paths.filter((p) => p.d), line = (p) => `<path class="ex-line-${esc(p.id)}" d="`;
+  const ch = aarChart(c.series, 600, 240, c.x), [L, , R, B] = ch.box, ps = ch.paths.filter((p) => p.d), line = (p) => `<path class="ex-line-${esc(p.id)}"${p.id === 'act' ? ' stroke-dasharray="2 3"' : ''} d="`;
   const tx = (x, y, s, a = 'start') => `<text x="${x}" y="${y}" text-anchor="${a}">${esc(s)}</text>`;
   if (ch.low) return `<p>${esc(t('aar.chartLow', {n: CHART_FLOOR}, f.locale, M))}</p>`;
   let g = '', lx = L;
   for (const k of ch.ticks) g += tx(L - 6, +k.y + 4, f.count(k.v), 'end');
-  for (const k of ch.marks) g += tx(k.x, B + 16, k.label, 'middle');
+  // (package 14, RA-G3R3-4: the last label ends at the box's edge, not past it)
+  for (const k of ch.marks) g += tx(k.x, B + 16, k.label, +k.x > R - 14 ? 'end' : 'middle');
   for (const p of ps) { g += line(p) + `M${lx} 10h20"/>` + tx(lx + 26, 14, p.label); lx += 44 + p.label.length * 7; }
   return `<p class="ex-chart-t">${esc(c.label)}</p><svg role="img" aria-label="${esc(c.label)}" viewBox="0 0 ${ch.w} ${ch.h}"><path d="${ch.ticks.map((k) => `M${L} ${k.y}H${R}`).join('')}" stroke="currentColor" stroke-opacity=".3"/>` +
     ps.map((p) => line(p) + `${esc(p.d)}"><` + `title>${esc(p.label)}</title></path>`).join('') + `<g fill="currentColor" font-size="12">${g}</g></svg>`;
@@ -3344,15 +3403,20 @@ function aarBlocks(report, fmt) {
     if (d.reason && chips) dl.push(T('aar.dec.chips', {list: chips}));
     if (d.conf) dl.push(T('log.conf', {conf: T(CONFIDENCE.find((r) => r.id === d.conf).labelKey)}));
     // a request names another country, so its line names the home whose figures it gives (the final review)
-    if (d.seen && home && d.effect === 'request') dl.push(d.seen.asOf >= 0 ? T('aar.dec.seenIn', {country: n(home), rep: c(d.seen.rep), asOf: d.seen.asOf, act: c(d.seen.act)})
-      : T('aar.dec.seenNoneIn', {country: n(home), act: c(d.seen.act)}));
+    // (package 14, rcU5-4: a count of 1 reads in the singular, by keys of their own; package 10's keep their words, and disease
+    // mode's have no noun beside the count)
+    const on = d.seen && home, rp = on && d.seen.asOf >= 0 ? c(d.seen.rep) : '', ac = on ? c(d.seen.act) : '', one = !pg && (rp === '1' || ac === '1');
+    const cw = (x) => T('aar.dec.case', {n: x === '1' ? 1 : 2}), pq = on ? {country: n(home), rep: rp, asOf: d.seen.asOf, act: ac, repWord: cw(rp), actWord: cw(ac)} : null;
+    if (d.seen && home && d.effect === 'request') dl.push(T(d.seen.asOf >= 0 ? (one ? 'aar.dec.seenIn1' : 'aar.dec.seenIn') : one ? 'aar.dec.seenNoneIn1' : 'aar.dec.seenNoneIn', pq));
     else if (d.seen) dl.push(!home ? T('aar.dec.seenWorld', {rep: c(d.seen.rep), victims: c(d.seen.victims)})
-      : d.seen.asOf >= 0 ? T('aar.dec.seen', {rep: c(d.seen.rep), asOf: d.seen.asOf, act: c(d.seen.act)}) : T('aar.dec.seenNone', {act: c(d.seen.act)}));
+      : T(d.seen.asOf >= 0 ? (one ? 'aar.dec.seen1' : 'aar.dec.seen') : one ? 'aar.dec.seenNone1' : 'aar.dec.seenNone', pq));
     if (d.lag != null) dl.push(T('aar.dec.lag', {n: d.lag}));
     // going public announces on the boundary day itself (the gated sequence's same-day row); orders and postures from the next
     if (d.effect === 'engine') dl.push(d.out.applied ? T('aar.dec.applied', {day: d.day + (d.kind === 'public' ? 0 : 1)}) : T('aar.dec.notApplied', {why: T(OUT_WHY[d.out.why] || 'why.ended')}));
     else dl.push(T(d.effect === 'request' ? 'aar.dec.request' : 'aar.dec.recorded'));
-    if (d.standing != null) dl.push(d.standing >= 0 ? T(d.kind === 'air' ? 'aar.dec.standingAir' : 'aar.dec.standingBorder', {day: d.standing}) : T('aar.dec.standingNever'));
+    // (package 14, ER-6: the day is the baseline's, the run with none of the decisions, so it never reads as a second closure
+    // after the room's own order)
+    if (d.standing != null) dl.push(d.standing >= 0 ? T('aar.dec.without', {line: T(d.kind === 'air' ? 'aar.dec.standingAir' : 'aar.dec.standingBorder', {day: d.standing})}) : T('aar.dec.standingNever'));
     if (d.loo) dl.push(home ? T('aar.dec.loo', {country: n(home), v: c(d.loo.v), day: d.loo.day, w: c(d.loo.w)}) : T('aar.dec.looWorld', {v: c(d.loo.v), day: d.loo.day, w: c(d.loo.w)}));
   }
   blocks.push({id: 'decisions', heading: T('aar.s.decisions'), lines: dl, seqs: sq});

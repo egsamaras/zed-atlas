@@ -2698,7 +2698,7 @@ test("P11-X6. zombie mode is package 10's: P10-1 … P10-10 run unchanged in thi
   };
   const intlIn = { scenario: { pz: "566", seed: 2, params: paramsOf("revenant") }, cell: { kind: "international" }, start: { rule: "chosen", day: 30 }, weeks: 4 };
   // (package 14, stage 3) the re-pinned report of each script: FNV-1a 32 of its text, its page and its pseudo-locale text
-  const PIN = [["7dd5fe35", "38e59f9e", "441c679e"], ["24564744", "11ea9c44", "1e5ad7d1"]];
+  const PIN = [["3cac3b6c", "7ab76d55", "b823aac0"], ["24564744", "dca19d36", "1e5ad7d1"]];
   for (const [input, script] of [[lurkerIn, lurkerScript], [intlIn, intlScript]]) {
     const runs = [[X, A], [X10, A10]].map(([Xm, Am]) => {
       const plan = planWith(Xm, Am, { ...input, scenario: Am.scenario(world, input.scenario) });
@@ -3010,11 +3010,49 @@ test("Package 14 (stage 3): refusals say what was pasted and name the plan's fie
   const fw = R({ scenario: us, cell: { kind: "country", home: "732" }, start: { rule: "auto" }, weeks: 6 });
   assert.deepEqual(fw.warnings.find((w) => w.key === "warn.homeNotReached").fix, { key: "warn.fixFind", params: {} });
   const fr = R({ scenario: sp, cell: { kind: "international" }, start: { rule: "chosen", day: 150 }, weeks: 4 });
-  assert.deepEqual(fr.refused.find((r) => r.key === "refuse.endsBeforeStart").fix, { key: "warn.fixFind", params: {} });
+  assert.deepEqual(fr.refused.find((r) => r.key === "refuse.endsBeforeStart").fix, { key: "warn.fixDay", params: {} }, "a chosen start past the run's end: choose an earlier day (C4-5)");
+  assert.equal(X.t("warn.fixDay"), "Fix: choose an earlier start day.");
   const fi = R({ scenario: us, cell: { kind: "international" }, start: { rule: "chosen", day: 30 }, weeks: 6 }).unsupported.map((u) => u.reasonKey);
   assert.ok(fi.includes("rh.cell") && !fi.includes("unsupported.cell"), fi.join());
-  assert.equal(X.t("rh.cell"), "Going public belongs to a Country cell's government.");
+  assert.equal(X.t("rh.cell"), "Home-country dates do not apply to an International cell.");
   assert.equal(X.t("warn.heading"), "Check before you run");
+  // (stage 5's fix round) EP-15: a plan cut short, with its CHECK line gone or its header wrong is called a plan, and the code stays
+  // "header"; a record keeps its words. C4-1: only spaces are no text
+  const pt = X.encode(prec), rt = X.encode(S0.rec), noCheck = (s) => s.split("\n").filter((l) => !l.startsWith("CHECK ")).join("\n"), wrong = (s) => s.replace("ZED-EXERCISE 1", "ZED-EXERCISE 9");
+  // (RI-G5R1-2) a cut text is called a plan only where its plan phase shows; cut before its session's phase, a plan or a record is called
+  // neither; a record cut where its own phase shows keeps its words
+  const flatOf = (s) => s.split("\n").map((l) => l.trim()).join(""), early = (s) => s.split("\n").slice(0, 4).join("\n");
+  const upTo = (s, w) => { const L = s.split("\n"); for (let k = 1; k <= L.length; k++) if (flatOf(L.slice(0, k).join("\n")).includes(w)) return L.slice(0, k).join("\n"); return null; };
+  const pCut = upTo(pt, '"session":{"phase":"plan"'), rCut = upTo(rt, '"session":{"phase":' + JSON.stringify(S0.rec.session.phase));
+  assert.ok(pCut && rCut && S0.rec.session.phase !== "plan" && !/CHECK/.test(pCut + rCut) && ![early(pt), early(rt)].some((x) => flatOf(x).includes('"session"')), "each cut stands where it is meant to");
+  assert.deepEqual(pick(dec(pCut)), ["header", "refuse.cutPlan"], "a plan cut short where its plan phase shows");
+  assert.deepEqual(pick(dec(early(pt))), ["header", "refuse.cut"], "a plan cut before its session");
+  assert.deepEqual(pick(dec(early(rt))), ["header", "refuse.cut"], "a record cut before its session");
+  assert.deepEqual(pick(dec(rCut)), ["header", "refuse.header"], "a record cut where its phase shows");
+  const jr = flatOf(rt.split("\n").slice(2).join("\n")), ph = jr.indexOf('"session":{"phase":"');
+  assert.ok(ph > 0, "the record's phase");
+  assert.deepEqual(pick(dec(rt.split("\n").slice(0, 2).join("\n") + "\n" + jr.slice(0, ph + 22))), ["header", "refuse.cut"], "a text cut inside its session's phase");
+  assert.equal(X.t("refuse.cut"), "This text is cut short: its last line is missing. Copy it again in full.");
+  for (const m of ["zombie", "pathogen"]) assert.ok(!/record|plan/i.test(X.t("refuse.cut", null, "en", m)), "refuse.cut names neither, " + m);
+  assert.deepEqual(pick(dec(noCheck(pt))), ["header", "refuse.cutPlan"], "a plan with no CHECK line");
+  assert.deepEqual(pick(dec(wrong(pt))), ["header", "refuse.checkPlan"], "a plan with a wrong header");
+  assert.deepEqual(pick(dec(noCheck(rt))), ["header", "refuse.header"], "a record with no CHECK line");
+  assert.deepEqual(pick(dec(wrong(rt))), ["header", "refuse.header"], "a record with a wrong header");
+  assert.deepEqual(pick(dec("ZED-EXERCISE 1\nhello")), ["header", "refuse.header"], "a header and nothing of a plan");
+  // (RI-G5R2-2) a text cut in its statement block, before its first brace, names neither, in either mode: a disease plan's first four lines
+  // (header, statement, the disease sentence and the stamp), and a plan or a record cut after its statement; a header alone keeps its words
+  const ppt = X.encode(X.newRecord(planOfP({ scenario: pgScen("covid", "156", 2), cell: { kind: "international" }, start: { rule: "chosen", day: 46 }, weeks: 2 }), PX, world));
+  const two = (x) => x.split("\n").slice(0, 2).join("\n");
+  assert.ok(!early(ppt).includes("{") && early(pt).includes("{") && ppt.split("\n").length > 6, "a disease plan's first four lines hold no brace");
+  assert.deepEqual(pick(dec(early(ppt))), ["header", "refuse.cut"], "a disease plan cut in its statement block");
+  for (const [x, w] of [[ppt, "a disease plan"], [pt, "a plan"], [rt, "a record"]]) assert.deepEqual(pick(dec(two(x))), ["header", "refuse.cut"], w + " cut after its statement");
+  assert.deepEqual(pick(dec(pt.split("\n")[0])), ["header", "refuse.header"], "a header alone");
+  assert.ok(!/record/i.test(X.t("refuse.cutPlan")), "refuse.cutPlan");
+  const sp1 = err({ injects: [{ week: 1, kind: "news", text: " \n  " }] });
+  assert.deepEqual([sp1.field, X.say(sp1.msg, fmt)], [{ f: "inject", i: 0, part: "text" }, "Inject 1 (News, week 1): write the news text"], "a news text of spaces");
+  const okp = X.newPlan({ ...base, injects: [{ week: 1, kind: "order", key: "682", value: "air:closed", text: "   " }] }, CTX);
+  assert.equal(okp.plan.injects[0].text, undefined, "an order's Text of spaces is no text");
+  assert.equal(X.newPlan({ ...base, injects: [{ week: 1, kind: "news", text: " kept as typed " }] }, CTX).plan.injects[0].text, " kept as typed ", "text is not trimmed");
 });
 
 // plan 2.4.4 and 2.2.4 (ER-6, ER-13, ER-17): the border desk's own airports and borders, officially open or closed and since
@@ -3151,4 +3189,52 @@ test("Package 14 (stage 3): the written report's reveal says \"1 true victim\" w
     assert.deepEqual(lines[3][0], lines[3][1], "3 true victims: package 10's section");
     assert.equal(X.t(asOf >= 0 ? "rv.homeCases1" : "rv.homeCasesNone1", { rep: "1", day: 1 }, "en", "pathogen"), X.t(asOf >= 0 ? "rv.homeCases" : "rv.homeCasesNone", { rep: "1", day: 1, tru: "1" }, "en", "pathogen"), "disease mode reads as before");
   }
+});
+
+// plan 5.4 (the re-check's result, the fix round on the running exercise): a standing closure's day is the baseline's, so it says so and
+// never reads as a second closure after the room's own order (ER-6; the whole sentence stays, P10-8's pin); a count of 1 is singular
+// by keys of its own, and package 10's keys keep their words for every other count (rcU5-4); the chart's true line differs from the
+// reported one by more than colour and its last label ends at the box's edge, with the report's text unchanged (RA-G3R3-4).
+test("Package 14 (stage 5): a standing closure names the run it comes from (ER-6), a count of 1 is singular (rcU5-4), and the chart's true line is dotted (RA-G3R3-4)", () => {
+  const S = drive(lurkerPlan(), (S, k) => { for (const d of S.due()) S.issue(d.id); if (k === 1) assert.ok(S.stage({ role: "border", kind: "air", value: "closed", reason: "r" }).ok); return 1; });
+  const bl = X.replay(A, world, S.rec, { skip: X.SKIP_BASELINE }), rep = X.aar({ adapter: A, record: S.rec, exercise: S.result(), baseline: bl });
+  const seenOf = (r) => X.aarText(r, fmt).split("\n").filter((l) => l.startsWith("Seen"));
+  // ER-6: the sentence behind its lead-in, after "It applied", for each of the two kinds; none on its own; "never" as it was
+  for (const [kind, what] of [["air", "airports"], ["border", "borders"]]) {
+    const r = clone(rep), d = r.decisions.find((x) => x.kind === "air");
+    d.kind = kind; d.standing = 40;
+    const ls = X.aarText(r, fmt).split("\n"), i = ls.indexOf("With none of your decisions: Standing policy closed your " + what + " on day 40.");
+    assert.ok(i > 0 && ls.findIndex((l) => l.startsWith("It applied from day ")) < i, what);
+    assert.equal(ls.filter((l) => l.startsWith("Standing policy closed")).length, 0, "no bare sentence");
+    d.standing = -1;
+    assert.ok(X.aarText(r, fmt).split("\n").includes(X.t("aar.dec.standingNever")), "never");
+  }
+  // rcU5-4
+  const dec = (over, effect) => { const r = clone(rep), d = r.decisions[0]; Object.assign(d.seen, over); if (effect) d.effect = effect; return seenOf(r)[0]; };
+  assert.equal(dec({ rep: 0, asOf: 92, act: 1 }), "Seen: 0 reported active cases as of day 92. True that day: 1 active case.");
+  assert.equal(dec({ rep: 1, asOf: 92, act: 1 }), "Seen: 1 reported active case as of day 92. True that day: 1 active case.");
+  assert.equal(dec({ rep: 1, asOf: 92, act: 3 }), "Seen: 1 reported active case as of day 92. True that day: 3 active cases.");
+  assert.equal(dec({ rep: 2, asOf: 92, act: 3 }), X.t("aar.dec.seen", { rep: "2", asOf: 92, act: "3" }), "package 10's words for any other count");
+  assert.equal(dec({ asOf: -1, act: 1 }), "Seen: no report yet. True that day: 1 active case.");
+  assert.equal(dec({ asOf: -1, act: 3 }), X.t("aar.dec.seenNone", { act: "3" }));
+  const c = fmt.name(UAE);
+  assert.equal(dec({ rep: 0, asOf: 92, act: 1 }, "request"), "Seen in " + c + ": 0 reported active cases as of day 92. True that day: 1 active case.");
+  assert.equal(dec({ asOf: -1, act: 1 }, "request"), "Seen in " + c + ": no report yet. True that day: 1 active case.");
+  assert.equal(dec({ asOf: -1, act: 3 }, "request"), X.t("aar.dec.seenNoneIn", { country: c, act: "3" }));
+  // disease mode's lines have no noun beside the count, so a count of 1 reads as before
+  const SP = driveP(planOfP({ scenario: pgScen("covid", "156", 2), cell: { kind: "country", home: "156" }, start: { rule: "chosen", day: 46 }, weeks: 1 }), (S) => { assert.ok(S.stage({ role: "border", kind: "air", value: "closed", reason: "r" }).ok); return 1; });
+  const rp = clone(X.aar({ adapter: PX, record: SP.rec, exercise: SP.result() }));
+  Object.assign(rp.decisions[0].seen, { rep: 1, asOf: 40, act: 1 });
+  assert.equal(X.aarText(rp, fmtP).split("\n").find((l) => l.startsWith("Seen")), X.t("aar.dec.seen", { rep: "1", asOf: 40, act: "1" }, "en", "pathogen"));
+  // RA-G3R3-4
+  const week = (h) => h.slice(h.indexOf('<section class="ex-aar-weeks">'), h.indexOf("</section>", h.indexOf('<section class="ex-aar-weeks">')));
+  const r2 = clone(rep);
+  r2.weeks.forEach((w, k) => { if (w.row) { w.row.home.rep = 100 * (k + 1); w.row.home.act = 300 * (k + 1); } });
+  r2.endRow.row.home.rep = 500; r2.endRow.row.home.act = 900;
+  const wk = week(X.aarHTML(r2, fmt)), last = [...wk.matchAll(/<text x="([\d.]+)" y="[\d.]+" text-anchor="(\w+)">/g)].pop();
+  assert.ok(/<path class="ex-line-act" stroke-dasharray="2 3" d="/.test(wk) && !/<path class="ex-line-rep" stroke-dasharray/.test(wk), "the true line, in the chart and its legend");
+  assert.ok(last, "the last label");
+  assert.ok(!X.aarText(r2, fmt).includes("stroke"), "the text has no chart");
+  const end = [...wk.matchAll(/<text x="([\d.]+)" y="(\d+)" text-anchor="(\w+)">([^<]*)<\/text>/g)].filter((m) => +m[1] > 578);
+  assert.ok(end.length >= 1 && end.every((m) => m[3] === "end"), "the label at the right edge ends there");
 });

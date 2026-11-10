@@ -306,12 +306,13 @@ select {
 /* (package 12, E3: placeholders in --ink-2, 4.5:1; --muted read 3.65:1) */
 input::placeholder, textarea::placeholder { color: var(--ink-2); }
 
-/* Range: a fader cap on a ruled slot; works in both themes. */
+/* Range: a fader cap on a ruled slot; works in both themes. (package 14, rcU6-1: a vertical swipe on a lever is the page's) */
 input[type="range"] {
   -webkit-appearance: none; appearance: none;
   display: block; width: 100%; height: 28px;
   margin: 2px 0; padding: 0;
   background: transparent; cursor: pointer;
+  touch-action: pan-y;
 }
 /* (package 12, E3: the track's edge is a 1 px --edge border, 3:1 against the page; a 4 px content box keeps it 6 px tall, so
    the thumb sits 1 px higher in its box than before) */
@@ -812,6 +813,14 @@ svg.swatch--wide { width: 32px; }
 #final-pill.is-floating {
   position: fixed; top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 30;
 }
+body.transport-docked #final-pill.is-floating { bottom: calc(var(--transport-h, 64px) + 12px + env(safe-area-inset-bottom, 0px)); }
+/* (RA-G5R1-5: while it floats, a control that takes focus scrolls clear of it, as the docked transport's scroll padding does) */
+:root:has(#final-pill.is-floating:not([hidden])) { scroll-padding-block-end: calc(68px + env(safe-area-inset-bottom, 0px)); }
+:root:has(body.transport-docked #final-pill.is-floating:not([hidden])) { scroll-padding-block-end: calc(var(--transport-h, 64px) + 68px + env(safe-area-inset-bottom, 0px)); }
+/* (RA-G5R2-1: and the page's foot has room for its last control to scroll clear of it; the body already pads for the docked transport) */
+body:has(#final-pill.is-floating:not([hidden])) main { padding-block-end: calc(68px + env(safe-area-inset-bottom, 0px)); }
+/* (RA-G5R2-3: a way back that a closed panel brings into view keeps its focus ring, 4 px past it, inside the view) */
+#feed button, #ec-reveal-list button, #board-list button { scroll-margin-block: 8px; }
 
 /* Tooltip (desktop hover). app.js sets left/top only. */
 #tooltip {
@@ -1087,7 +1096,8 @@ body.is-playing #btn-play:empty::before {
 .log-label--zombies { fill: var(--zombie-text); }
 .log-label--bitten { fill: var(--ink); }
 /* (package 14, DM-15: the right axis's one note, in the gap between the bands) */
-.axis text.tl-axis-note { font-style: italic; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.axis text.tl-axis-note { font-style: italic; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.tl-axis-bg { fill: var(--bg); }
 /* (package 14, RS-9: on a narrow chart the ghost captions, below it) */
 #tl-ghost-cap { margin: 4px 0 0; font-family: var(--font-news); font-size: 13px; font-style: italic; line-height: 1.25; color: var(--ink-2); white-space: pre-line; }
 .band-label--hidden { fill: var(--human-text); }
@@ -1168,8 +1178,9 @@ body.is-playing #btn-play:empty::before {
   border-top: 1px solid var(--line);
 }
 .slider-row:first-child { border-top: 0; }
-.slider-row > label { font-size: 13px; font-weight: 600; }
+.slider-row > label { grid-area: 1 / 1; font-size: 13px; font-weight: 600; }
 .slider-row > output {
+  grid-area: 1 / 2;
   font-size: 13px; font-weight: 700; font-stretch: 87.5%;
   text-align: right; white-space: nowrap;
 }
@@ -1211,7 +1222,11 @@ body.is-playing #btn-play:empty::before {
   color: var(--ink); text-align: left;
   overflow-wrap: anywhere;
 }
-button.dispatch-text { font-family: var(--font-news); font-weight: 400; font-stretch: 100%; letter-spacing: 0; }
+/* (package 14, RA-G4R0-11, RA-G4R3-2: a press target, so 24 px by mouse with one line in it) */
+button.dispatch-text { display: flex; align-items: center; justify-content: flex-start; min-height: 24px; font-family: var(--font-news); font-weight: 400; font-stretch: 100%; letter-spacing: 0; }
+#cp-regions-news > summary { line-height: 24px; }
+/* (RA-G5R1-6: step 7's link to each fault is a press target too, 24 px by mouse) */
+@media (not (pointer: coarse)) { #ex-pl-errs button.link { min-height: 24px; } }
 .dispatch.pri-high { box-shadow: inset 3px 0 0 var(--zombie); }
 .dispatch.pri-high .stamp { color: var(--zombie-text); }
 .dispatch.pri-high .dispatch-text { font-weight: 600; }
@@ -1440,7 +1455,7 @@ svg.minibar { display: block; width: 56px; height: 8px; }
 /* A step that opens its country (package 7): the whole chip is the button. */
 .chain-step:has(> .chain-link) { padding: 0; }
 .chain-link {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 0; padding: 2px 7px 2px 5px;
+  display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 7px 2px 5px;
   font: inherit; letter-spacing: inherit;
   color: inherit; background: none; border: 0;
   text-align: left; white-space: normal;
@@ -1823,6 +1838,7 @@ body.guide-open { overflow: hidden; }
 #guide-body p, #guide-body .g-list, #guide-body .g-steps, #guide-body .g-ladder { margin: 0 0 12px; }
 .g-lede { padding: 10px 0 2px; font-style: italic; color: var(--ink-2); }
 .g-sec { padding: 18px 0 6px; border-top: 1px solid var(--ink); scroll-margin-top: 108px; }
+#g-official :is(h3, h4) { scroll-margin-top: 93px; }   /* (rcU3-5: the fog note's link lands clear of the sticky header) */
 .g-sec:first-of-type { border-top-width: 2px; }
 .g-sec h3 {
   display: flex; align-items: center; gap: 9px; margin-bottom: 12px;
@@ -2020,9 +2036,9 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   font-family: var(--font-news); font-size: 14.5px; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere;
 }
 #ec-reveal-list > li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 6px; height: 6px; background: var(--fog-stamp); }
-#ec-reveal-list > li.rv-total { padding-left: 0; font-family: var(--font-ui); font-size: 13px; }
+#ec-reveal-list > li.rv-total { padding-left: 66px; text-indent: -66px; font-family: var(--font-ui); font-size: 13px; }   /* (DM-14, rcU3-6: a wrapped value stands under its first line, not under the label) */
 #ec-reveal-list > li.rv-total::before { display: none; }
-.rv-total .rv-k { display: inline-block; min-width: 7.4em; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.rv-total .rv-k { display: inline-block; min-width: 6em; text-indent: 0; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
 .rv-total .rv-o { font-weight: 700; color: var(--fog-stamp); }
 .rv-total .rv-t { font-weight: 700; }
 /* Package 14 (plan 2.2.2, 2.2.3, 2.6.4): the stamp is a button that reopens the fog note (FW-3), and "True figures" stands
@@ -2030,12 +2046,13 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
    (FW-2), the gaps are two columns (DM-14), named countries open their panels (FW-7); a frozen table cell is dimmed and
    marked (FW-1); a phone's end card folds to a strip while the true map shows (RS-2). */
 .fog-stamp { margin-block: -1px; background: none; }   /* (E23: its 32 px leaves the brand row's height as it was) */
+.fog-stamp:disabled { opacity: 1; cursor: default; }   /* (C3-4: at a run's end the note is gone, and the stamp is its label) */
 .true-stamp { --fog-stamp: var(--ink); }
 .true-stamp:not([hidden]) { border-style: solid; }
 @media (max-width: 1251px) { body:not(.is-pathogen) .brand:has(> #true-stamp:not([hidden])) > .standfirst { display: none; } }
 .fog-note:not([hidden]) { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 6px 6px 6px 10px; font-size: 13px; line-height: 1.4; border: 1px dashed var(--fog-stamp); }
 .fog-note p { flex: 1; margin: 0; }
-.true-banner:not([hidden]) { position: absolute; top: 8px; left: 50%; z-index: 5; transform: translateX(-50%); margin: 0; padding: 3px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--surface); border: 1.5px solid var(--ink); }
+.true-banner:not([hidden]) { position: absolute; top: 8px; left: 50%; z-index: 5; transform: translateX(-50%); inline-size: max-content; margin: 0; padding: 3px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--surface); border: 1.5px solid var(--ink); }
 .ec-rv-sum:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 12px; font-weight: 600; }
 #ec-reveal-map { color: var(--fog-stamp); border: 1.5px dashed var(--fog-stamp); }
 #ec-reveal-map.on { color: var(--surface); background: var(--fog-stamp); border-style: solid; }
@@ -2047,9 +2064,9 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
 .rv-late { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
 .rv-late:empty { display: none; }
 #ec-stats dd.ec-why { grid-column: 1 / -1; padding-top: 0; font-size: 12px; font-weight: 400; text-align: left; color: var(--ink-2); }
-#country-table td.frz { color: var(--ink-2); font-style: italic; }
-#country-table td.frz::after { content: " · last report"; font-size: 11px; }
-@media (forced-colors: active) { #country-table td.frz { color: inherit; } }
+#country-table td.frz, .board-row .val.frz { color: var(--ink-2); font-style: italic; }
+#country-table td.frz::after, .board-row .val.frz::after { content: " · last report"; font-size: 11px; }
+@media (forced-colors: active) { #country-table td.frz, .board-row .val.frz { color: inherit; } }
 .tt-q { margin-right: auto; font-size: 11px; color: var(--ink-2); }
 .tl-cap { fill: var(--ink-2); font-size: 11px; font-style: italic; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; pointer-events: none; }
 @media (max-width: 699px) { #endcard.is-strip > :not(.ec-rv-sum) { display: none; } #endcard.is-strip > .ec-rv-sum { margin: 0; } }
@@ -2129,7 +2146,7 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
     font-size: 20px; line-height: 1.2;
   }
 
-  #demo-banner { margin-top: 10px; padding-left: 40px; }
+  #demo-banner { gap: 4px; margin-top: 10px; padding-left: 36px; }   /* (package 14, SK1-11: two lines at 375 px) */
   #demo-banner p { font-size: 13px; line-height: 1.3; }
 
   #tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
@@ -2286,6 +2303,7 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   #guide-toc button[aria-current="true"] { border-color: var(--line-2); }
   #guide-body { font-size: 16px; line-height: 1.5; }
   .g-sec { scroll-margin-top: 92px; }
+  #g-official :is(h3, h4) { scroll-margin-top: 79px; }
   .g-rule h4 { font-size: 18px; }
 }
 
@@ -2304,18 +2322,19 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   .brand { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   .mast-tools { justify-content: flex-start; padding-left: 0; }
 }
-/* 340 px and below: the page tools take their own row under the brand, and the transport
-   tightens so Play, Step, the speeds and Live still fit side by side. */
+/* 340 px and below: the transport tightens so Play, Step, the speeds and Live still fit side by side. */
 @media (max-width: 340px) {
-  #masthead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "tools" "headline"; }
-  .mast-tools { justify-content: flex-start; padding-left: 0; }
   #transport { gap: 5px; }
   #btn-play { width: 48px; }
   #speed button { min-width: 40px; padding: 0 4px; }
 }
-/* (package 14, ZM-16, RI-G4R2-2: under 400 px the unit would take the status line's room, and the row would grow. The status line
-   says days/s while playing, and the radios keep their full names) */
-@media (max-width: 399px) { #speed-unit { display: none; } }
+/* (package 14, ZM-16, RI-G4R2-2, RI-G4R3-2, RA-G4R3-1: under 400 px the unit beside the radios would take the status line's room and
+   the row would grow, so each radio shows it under its figure, in its 44 px; the radios keep their full names) */
+@media (max-width: 399px) {
+  #speed-unit { display: none; }
+  #speed button { flex-direction: column; justify-content: center; gap: 2px; line-height: 1; }
+  #speed button::after { content: "days/s"; font-size: 10px; font-weight: 400; font-stretch: 87.5%; letter-spacing: 0; }
+}
 
 /* ---------- 22. Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -2401,7 +2420,7 @@ body.is-pathogen .board-row .val { white-space: normal; line-height: 1.2; overfl
   body.is-pathogen .board-row .rank { grid-row: span 2; }
   body.is-pathogen .board-row .val { grid-column: 2 / -1; text-align: left; }
 }
-@media (max-width: 360px) { .mode-options, #pg-preset-options { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 340px) { .mode-options, #pg-preset-options { grid-template-columns: minmax(0, 1fr); } }
 /* Final review: the search never narrows below its label, gap and input's least width (about 189 px), so "Find country"
    cannot slide left over the region chips at 1,440 px and wider; the view tools wrap instead. Zombie mode untouched. */
 body.is-pathogen .search { min-width: 190px; }
@@ -2508,7 +2527,6 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
    The drawer: its head 52 px on touch (no top padding), 12 px between parts; from 700 px two columns (where and when and the
    chooser; World response at the start and Fog of war), 760 px wide from 1,100 px; touch sizes under pointer: coarse. */
 #setup [hidden], #run-label[hidden], #ready-cue[hidden] { display: none !important; }
-@media (pointer: coarse) { #setup { --tap: 44px; } }
 .drawer { gap: 12px; padding-top: env(safe-area-inset-top, 0px); }
 .drawer > .panel-head { top: calc(0px - env(safe-area-inset-top, 0px)); margin-bottom: 0; padding-block: 4px 3px; }
 #su-paused { flex: none; font-size: 12.5px; color: var(--ink-2); }
@@ -2517,8 +2535,11 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 #su-where, #su-when, #su-levers { gap: 4px; }
 #su-hint, #su-source, #su-use, #su-fixed, #su-foot, #su-why, #su-ex, #rc-exh { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
 #pg-orders { margin-top: 4px; }
-.su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+/* (SK2-1: Start in on its own row, and from 700 px patient zero's list across the column with Random below it, so a long name is not cut) */
+.su-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .su-two > .row > select { flex-basis: 0; }
+/* (RI-G5R0-1: Start month's hint stands in Start month's row: under its list on a phone, beside it from 700 px) */
+#su-hint { flex: 1 0 100%; }
 #su-more, .rl-short, #resp-bar, #cp-pause, #su-cover, #help-cover, #help-close { display: none; }
 #su-more::after, #su-dsc::after { content: "▸" / ""; }
 #su-dsc[aria-expanded="true"]::after { content: "▾" / ""; }
@@ -2526,6 +2547,7 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 #su-dsc { display: inline-flex; align-items: flex-end; gap: 4px; min-height: var(--tap); margin-top: -12px; }
 #su-chooser > .su-rhead { align-items: flex-end; margin-bottom: 6px; }
 #su-hint, #su-source, #su-use, #su-fixed, .su-fognote, .su-means, #su-ex, #su-chooser > .pg-stamp-line, .su-rhead > .su-h { margin: 0; }
+#su-exh { display: block; }
 /* (RA-G1R3-1, WCAG 2.5.8: the link's target is 24 px tall at every pointer; 44 px on touch, below) */
 #su-use button { display: inline-flex; align-items: center; min-height: 24px; }
 .su-h { margin: 0 0 6px; line-height: 16px; }
@@ -2547,14 +2569,27 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 #su-chooser > .pg-caveat { margin-top: 4px; }
 .su-rhead { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 /* One row per lever at every width: name, slider, level (Stay-at-home's tick labels under its slider) */
-#su-resp .slider-row { grid-template-columns: 7.4em minmax(0, 1fr) 6.8em; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-height: var(--tap); padding: 0; border: 0; }
+#su-resp .slider-row { grid-template-columns: 7em minmax(0, 1fr) 6em; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-height: var(--tap); padding: 0; border: 0; }
 #su-resp .slider-row > label { grid-area: 1 / 1 / 3 / 2; line-height: 1.2; }
 #su-resp .slider-row > input[type="range"] { grid-area: 1 / 2 / 2 / 3; height: var(--tap); margin: 0; }
 #su-resp .slider-row > output { grid-area: 1 / 3 / 3 / 4; }
 #su-resp .slider-row.is-changed > output::before { content: "●" / ""; margin-right: 4px; font-size: 9px; vertical-align: 2px; color: var(--zombie-text); }
 #pg-orders .slider-row > input[type="range"] { height: 26px; }
-.su-ticks { grid-area: 2 / 2 / 3 / 3; display: flex; justify-content: space-between; gap: 2px; font-size: 10px; line-height: 12px; color: var(--ink-2); white-space: nowrap; }
+/* (rcU2-1, rcU6-7: each label at its stop, from 370 px, the narrowest width where the four stand apart there (rcU6-7's re-check: they met
+   from 341 to 369 px); under pointer: coarse the thumb
+   stands in the top 32 px of its 44 px, so the labels' strip is clear of it) */
+.su-ticks { grid-area: 2 / 2 / 3 / 3; --th: 12px; display: flex; justify-content: space-between; gap: 2px; height: 12px; font-size: 10px; line-height: 12px; color: var(--ink-2); white-space: nowrap; }
+@media (min-width: 370px) {
+  .su-ticks { display: block; position: relative; }
+  .su-ticks > span { position: absolute; top: 0; left: calc(var(--th) / 2 + (100% - var(--th)) * var(--k) / 3); transform: translateX(-50%); }
+  .su-ticks > span:nth-child(1) { --k: 0; }
+  .su-ticks > span:nth-child(2) { --k: 1; }
+  .su-ticks > span:nth-child(3) { --k: 2; }
+  .su-ticks > span:nth-child(4) { --k: 3; }
+}
 .su-fold > summary { display: flex; align-items: center; min-height: var(--tap); font-size: 12px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.su-fold > summary::before { content: "▸" / ""; margin-right: 6px; }
+.su-fold[open] > summary::before { content: "▾" / ""; }
 #su-adjust, #su-about { border-top: 1px solid var(--line-2); }
 #su-adjust[open] > :not(summary) + *, #su-about-body > * + * { margin-top: 12px; }
 #su-about-body { padding-bottom: 6px; }
@@ -2565,12 +2600,30 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 @media (max-width: 699px) {
   #su-where > .row { row-gap: 2px; }
   #su-where > .row > select { flex: 1 1 0; }
-  #su-more { display: inline-flex; flex: none; max-width: 60%; }
+  /* (RI-G5R0-2, U12-8: the button shows the month alone, whole, with no clipping box; the place is in its name and the
+     opened rows. U2R-1: opened, Random takes a row of its own, so the list keeps its room beside the button) */
+  #su-more { display: inline-flex; flex: none; }
+  #su-mt { white-space: nowrap; }
+  #su-where.is-open > .row > #pz-random { flex: 1 0 100%; }
+  #su-more::after { flex: none; }
   #su-where:not(.is-open) :is(#pz-random, #su-when) { display: none; }
 }
 @media (min-width: 700px) {
+  #su-where > .row > select { flex-basis: 100%; }
+  /* (RI-G5R0-1, E21: the left column no taller than the right, so the drawer is not scrolled at 1,440 × 900 from the demo: Start
+     month's label, list and hint on one line, the start place's label 2 px from its list; every name in the lists still whole) */
+  .su-two { gap: 4px; }
+  .su-two > .row { row-gap: 2px; }
+  .su-two > .row:has(> #su-hint) > label, .su-two > .row:has(> #su-hint) > select { flex: 0 0 auto; }
+  #su-hint { flex: 1 1 0; min-width: 0; }
   .drawer, .drawer-cover { width: 100%; }
   #su-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+}
+/* (RI-G5R0-1: by mouse, Random stands on Patient zero's label line, 24 px reaching above and below it, the list under them) */
+@media (min-width: 700px) and (not (pointer: coarse)) {
+  #su-where > .row > label { flex: 1 0 auto; }
+  #pz-random { order: 1; min-height: 24px; margin-block: -4px; font-size: 12.5px; }
+  #su-where > .row > select { order: 2; }
 }
 @media (min-width: 1100px) {
   .drawer { width: min(760px, 100%); }
@@ -2585,7 +2638,7 @@ input[aria-invalid="true"], input[aria-invalid="true"]:hover, input[aria-invalid
 #demo-choose:focus-visible { outline-offset: 2px; }
 @media (max-width: 699px) { .rl-long { display: none; } .rl-short { display: inline; } }
 /* Ready (plan 2.1 C): the cue under the transport */
-#ready-cue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
+#ready-cue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; font-size: 13px; line-height: 1.35; scroll-margin-block-end: 6px; }
 /* ZM-11: the fallen tile's denominator, the countries on the map (zombie mode) */
 body:not(.is-pathogen) #tile-fallen { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 1px; align-content: start; }
 body:not(.is-pathogen) #tile-fallen > :not(#tv-fallen, #tn-fallen) { grid-column: 1 / -1; }
@@ -2593,10 +2646,18 @@ body:not(.is-pathogen) #tile-fallen > :not(#tv-fallen, #tn-fallen) { grid-column
 body.is-pathogen #tn-fallen { display: none; }
 /* plan 2.5 and plan 2.6.8: World response as one line beside an open country from 700 px (ZM-4); the phone sheet's pause button
    (RS-3); the cover outside New outbreak (RS-5); EP-1's line and Ready's exercise link */
-#response.is-folded > :not(#resp-bar) { display: none; }
+#response.is-folded > :not(#resp-bar, #resp-result, #resp-check, #resp-cancel) { display: none; }
 #response.is-folded > #resp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; font-size: 13px; font-weight: 600; }
 @media (max-width: 1099px) { #response.is-folded, #response.is-folded ~ #dispatches { grid-column: 1 / -1; } }
 @media (max-width: 699px) { #cp-pause { display: inline-flex; justify-content: center; width: var(--tap); padding: 0; flex: none; } }
+/* (SK1-1: an order's sentence stands under the folded bar; a phone's sheet, which covers World response, repeats it. SK1-9: the
+   pointer stands on the changed lever's first line, beside its level, and takes no height: its own box reaches over the row) */
+#cp-result { display: none; }
+@media (max-width: 699px) { #cp-result:not([hidden]) { display: block; } }
+#resp-jump { grid-area: 1 / 1; justify-self: end; z-index: 1; display: inline-flex; align-items: center; min-height: 24px; margin-block: -4px; padding-inline: 4px; font-size: 12px; background: var(--surface); }
+#resp-jump[hidden] { display: none; }
+#resp-jump::after { content: " ↓" / ""; white-space: pre; }
+@media (pointer: coarse) { #resp-jump { min-height: 44px; margin-block: -13px; } }
 #setup:not([hidden]) + #su-cover, #help:not([hidden]) + #help-cover { display: block; position: fixed; inset: 0; }
 #su-cover { z-index: 49; }
 #help-cover { z-index: 59; }
@@ -2609,8 +2670,8 @@ body.is-pathogen #tn-fallen { display: none; }
   #rl-all { margin-block: -13px; }
   #setup input[type="range"] { height: var(--tap); }
   #setup summary { min-height: var(--tap); align-content: center; }
-  #pg-orders .slider-row > input[type="range"] { grid-row: 1 / 3; height: var(--tap); }
-  .su-ticks { pointer-events: none; }
+  #pg-orders .slider-row > input[type="range"] { grid-row: 1 / 3; height: var(--tap); padding-bottom: 12px; }
+  .su-ticks { --th: 16px; pointer-events: none; }
 }
 /* (plan 5.4: by mouse these links are 24 px, reaching above and below their line, so the line keeps its height) */
 @media not (pointer: coarse) { #demo-choose, #su-ex button, #rc-set, #rc-ex, #rb-adj, #rl-all, #help-guide { display: inline-flex; align-items: center; min-height: 24px; margin-block: -4px; } }
@@ -2649,7 +2710,9 @@ body.is-pathogen #tn-fallen { display: none; }
   .resp-btn { min-width: 44px; }
   /* (and the phone's own 44 px rules, at every width: the rows and links of the board, the dispatches, the panel and the
      Table's heads) */
+  /* (RA-G1R4-2: its 44 px run past the banner, which stands over the tile below so that all of them reach the button) */
   #demo-choose { display: inline-flex; align-items: center; min-height: 44px; margin-block: -13px; }
+  #demo-banner { position: relative; z-index: 1; }
   button.dispatch-text { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; }
   .board-row { min-height: 44px; }
   #cp-origin button.link { display: inline-flex; align-items: center; min-height: 44px; }
@@ -2850,6 +2913,8 @@ body.ex-sheet-open { overflow: hidden; }
 .ex-aar .ex-line-rep { stroke: var(--ink); }
 .ex-aar .ex-line-own { stroke: var(--ink-2); stroke-dasharray: 6 4; }
 .ex-aar .ex-line-act { stroke: var(--zombie-text); }
+/* (RA-G3R3-4: on a phone the chart keeps a size its labels can be read at, and scrolls with the table in its section) */
+@media screen and (max-width: 699px) { .ex-aar svg { min-inline-size: 520px; } }
 /* Package 14, stage 3 (plan 2.2.4, 2.4.1, 2.4.2, 2.6.6): the chart's title (ER-7); a leave-one-out button under its
    decision (ER-12); how an exercise works (EP-7); a field's problem (EP-4) and the warnings' block (EP-6); options stacked,
    in the drawer's card style (EP-16, RS-14); the close button armed (EP-2); the debrief bar after the reveal (ER-11) */
@@ -2882,9 +2947,12 @@ body.ex-sheet-open { overflow: hidden; }
 .ex-strip li::before { counter-increment: s; content: counter(s) " "; font-weight: 800; }
 .ex-strip [aria-current] { color: var(--ink); font-weight: 800; text-decoration: underline; }
 .ex-rv-big > li { font-family: var(--font-news); font-size: 24px; font-weight: 700; }
+/* (rcU5-1: each large line first in its card, under the card's head; the two cards side by side where the sheet has room, so the
+   pair stays together in the first view) */
+.ex-rv-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 18px; margin-block-start: 14px; }
+.ex-rv-pair .ex-rv-big { margin-block-end: 6px; }
 .country.ex-home { stroke: var(--ink); stroke-width: 2.5px; }
 .ex-you { font: 800 13px var(--font-ui); fill: var(--ink); stroke: var(--bg); stroke-width: 3px; paint-order: stroke; text-anchor: middle; pointer-events: none; }
-body.is-exercise .legend-toggle { display: inline-flex; align-self: flex-start; }
 body.is-exercise #legend:not(.is-open) .legend-row { display: none; }
 /* (a window of 660 px or more: the desk's box ends inside it, 240 px being what stands above the desk, and all but the turn bar
    scrolls in it, so the bar stays at the box's foot and nothing goes under it; a shorter window scrolls the box whole) */
@@ -2903,6 +2971,12 @@ body.is-exercise #legend:not(.is-open) .legend-row { display: none; }
 @media (max-width: 699px) {
   .ex-tabs { display: grid; grid-template-columns: 1fr 1fr; }
 }
+/* (RI-G3R3-5 and C5-2: two rows in the rail too, where they took three) */
+@media (min-width: 1100px) {
+  .ex-tabs { display: grid; grid-template-columns: auto 1fr; }
+}
+.ex-desk-more > summary { display: none; }
+#ex-fac-title { scroll-margin-block-start: 12px; }
 body.is-exercise.ex-proj { --rail: 560px; }
 body.is-exercise.ex-proj :is(#ex-desk, #ex-fac, .ex-sheet-body) :not(svg, svg *), body.ex-proj #ex-fac > #ex-fac-title { font-size: max(18px, 1em); }
 /* the report's chart across the sheet, its 13-unit text 18 px or more where the sheet is 831 px or wider */
@@ -2910,6 +2984,11 @@ body.is-exercise.ex-proj .ex-aar svg { max-inline-size: none; }
 body.is-exercise.ex-proj .ex-aar g { font-size: 13px; }
 body.is-exercise.ex-proj :is(#ex-desk, #ex-fac, .ex-sheet-body) :is(.ex-v, .ex-desk-week, .ex-rv-big > li) { font-size: 32px; }
 body.is-exercise.ex-proj :is(#dispatches, #board) { display: none; }
+/* (ER-8: the report's table figures at 32 px, the last two columns of the weeks being words; C5-2: the desk's cell, objectives and
+   saved lines fold, so the 32 px figures reach the first view) */
+body.is-exercise.ex-proj :is(#ex-desk, #ex-fac, .ex-sheet-body) :is(.ex-aar-weeks td:nth-last-child(n + 3), .ex-aar-compare tbody tr:nth-child(n + 2) td) { font-size: 32px; }
+body.is-exercise.ex-proj .ex-desk-more > summary { display: list-item; min-block-size: 24px; color: var(--ink-2); }
+@media (pointer: coarse) { body.is-exercise.ex-proj .ex-desk-more > summary { min-block-size: 44px; } }
 
 /* Print: only the open sheet (the report, the briefing or the run sheet), without its controls. The page never prints. */
 @media print {

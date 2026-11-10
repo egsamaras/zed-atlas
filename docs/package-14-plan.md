@@ -2553,6 +2553,37 @@ cause is one test in the phone sheet's scroll, which reads the sheet's own earli
   G5's commit, with no round 4. This departs a second time from plan 6.2 and from the answer of 8 November, and A39
   records it.
 
+**G5's record (10 November 2026).** G5 passed on 10 November in its bounded last round (plan 5.4, "Bounded rounds"),
+after the first run's stop at item 11, round 0 and three fix rounds. On the final tree: `npm test` with the expected
+failures only (455 tests, 449 pass; D13-3 and S-1 at top level); spec-check items 4, 8, 11 and 16 only, each guarded;
+the engine as it was; two byte-identical builds; and the whole smoke 504 of 504 in 4,747 s. A first whole run counted
+503 of 503: the end card's last-stand check runs only when the real-time desktop run ends with a last-stand row, as in
+G2's record. Drawer fit lowest 9.5 px at 375x760; A13 2,821 ms. The fragment is 1,665,350 bytes and the offline file
+2,242,913 (+125,290 since `b299815`). A builder raised the offline pin to 2,260,000 in part B; the fragment pin stays
+1,680,000. R-I, R-A and R-H passed with 0 must-fix items.
+- **Round 3 and the last round.** Round 3 fixed ZM-4's last route (the phone sheet now reads only a scroll past its
+  own route as the user's) and R-I's MUST on 12 unused keys, so no ZM-4 record was needed. Three MUSTs were left, all
+  one problem: about 63 key presses in package 14's older smoke steps stood outside p14Key and p14KeyAt, the worst a
+  run of ArrowLeft presses in the disease drawer after a focus that was not checked. Nothing walked. Round 4 fixed
+  only those. Every key press of the package 14 groups now goes through the two helpers (p14KeyAt gained a Shift
+  option and a Tab-walk option), and a count-only pin in `test/build.test.mjs` fails if a direct press comes back. A
+  mutant that closes the drawer's fold makes the step fail by refusal, with no key pressed. The pin's known limits
+  (key routes by CDP or synthetic events, and the helpers' refusal itself) and leakScan's one synthetic Enter go to
+  A39.
+- **The identity guard.** `tools/en-identity.mjs` has no diff since `d165ace`, and `build.mjs` none since `b299815`.
+  The fixture has 249 entries, 40 new and 2 changed against `d165ace`; R-H's proof by counts found 0 newly allowed K4
+  or `#g-real` rows in 7,560 probes. Three entries no longer match any difference (213 to 215) and go to agent I at
+  stage 6. R-H ruled that `#ec-sub`'s removal-only allowance holds no K4 text (RH-G5R4-4).
+- **Withheld lines.** The nine stage 4 lines are byte-identical to G4's and stay unread. Nine new lines are withheld
+  by the filter's name scan, each on one ordinary code word, and stay unread.
+- **A pause.** On 9 November the user asked to pause when it was safe. The run was stopped at 20:15, six seconds into
+  round 4's allow-list step, which had used no tool. On resuming, the 48 finished agents replayed and that step ran
+  again from its start.
+- **Carried.** `orch/carry-g5.json`: 24 items for A39 (the left should items, the pin's limits and the rulings among
+  them); the triage's 17 records and the five left parts; the stage 6 items (plan 5.2's expected failures, the
+  triage's six ids, the three stale fixture entries and SPEC's old long name); six items for the briefs; and five
+  lines in R-H's own scripts for G6's R-H to class. Entry 64 records stage 5's reads, departures and deletions.
+
 ---
 
 ## 6. Acceptance and stop rules

@@ -294,6 +294,18 @@ if (process.env.P14_CHILD === 'P14-1') {
     assert.deepEqual([r.pp[0].pts, r.pp[0].dir], [0, -1], 'Contained against The dead are gone at the bound');
     assert.equal(one([futc('contained', 3, 200, 0.994), futc('contained', 3, 200, 0.996)], 'A flight ban'),
       'A flight ban, in this one future: >99% of humans left by day 200, against >99% without it (no change). One future can differ by luck alone.');
+    // (stage 5, SK1-3, RF-2, RI-G2R0-5, rcU1-1) every pair within a point: no difference, no talk of luck; one pair off by a point or by an
+    // outcome stays not clear; the later fall still said
+    pairs = five(P, 'fell', [106, 106, 106, 106, 106], [0.52, 0.52, 0.52, 0.52, 0.52], 'fell', [106, 106, 106, 106, 106], [0.524, 0.518, 0.52, 0.52, 0.52]);
+    assert.equal(say("The Falkland Islands' flight ban", 20, pairs), "The Falkland Islands' flight ban: no difference seen in 5 futures. Run with and without it on the same luck from day 20, humans left by day 106 stayed within a point in all 5.");
+    pairs = five(P, 'fell', [106, 106, 106, 106, 106], [0.52, 0.52, 0.52, 0.52, 0.52], 'fell', [110, 111, 112, 110, 111], [0.52, 0.52, 0.52, 0.52, 0.52]);
+    assert.equal(say('A flight ban', 20, pairs), 'A flight ban: no difference seen in 5 futures. Run with and without it on the same luck from day 20, humans left by day 106 stayed within a point in all 5. The world still fell in all 5, about 5 days later.');
+    pairs = five(P, 'fell', [106, 106, 106, 106, 106], [0.52, 0.52, 0.52, 0.52, 0.52], 'fell', [106, 106, 106, 106, 106], [0.52, 0.52, 0.52, 0.52, 0.53]);
+    assert.match(say('A flight ban', 20, pairs), /^A flight ban: not clear from 5 futures\. .*\(1 up, 4 within a point\)\. Its effect was not the same in every future/);
+    assert.match(say('Fortress', 30, same5(futc('contained', 3, 200, 0.991), futc('contained', 2, 200, 0.989))), /^Fortress: in 5 of 5 futures from day 30, fewer humans were left/, 'a change of outcome at the same rounded figure is a move');
+    P = mode('pathogen');
+    assert.equal(say('Lax travel policy', 30, same5(futc('survived', 1, 730, 0.3), futc('survived', 1, 730, 0.3))), 'Lax travel policy: no difference seen in 5 replays. Run with and without it on the same luck from day 30, the share ever infected by day 730 stayed within a point in all 5 (deaths and peaks not compared).');
+    P = mode('zombie');
     // the ghost's labels and their note, and the running state, in both modes
     const words = (m) => { mode(m); return [page.W('ghost.label', { what: 'nationwide cordons', pct: '52%' }) + page.W('ghost.note'), page.W('ghost.kept', { kept: 'with nationwide cordons kept', pct: '86%' }), page.W('pf.wait', { what: 'Nationwide cordons', k: 3 })]; };
     assert.deepEqual(words('zombie'), ['This future without nationwide cordons: 52% left (one future; see the result for five)', 'This future with nationwide cordons kept: 86% left', 'Nationwide cordons: checking against luck (3 of 5 futures)…']);

@@ -474,7 +474,7 @@ async function interactionChecks(page) {
       r.label === 'Internal cordons' && /^Seal infected districts .* Nationwide: /.test(r.help), `${r.labels.join(' / ')}; "${r.vt}"`);
     await page.evaluate(() => document.getElementById('p-cordons').dispatchEvent(new Event('change', { bubbles: true })));
     const ghost = await waitFor(page, () => [...document.querySelectorAll('#timeline-svg .ghost-label')]
-      .some((g) => /^This future without nationwide cordons: [<>]?\d+% left$/.test(g.textContent)), null, 10000);
+      .some((g) => /^This future without nationwide cordons: [<>]?\d+% left( by day \d+)?$/.test(g.textContent)), null, 10000);
     const s = await page.evaluate(() => ({
       ev: window.ZedDebug.sim.events.filter((e) => e.type === 'intervention' && e.data && e.data.param === 'cordons').map((e) => e.text),
       cordons: window.ZedDebug.sim.params.cordons,
@@ -491,7 +491,7 @@ async function interactionChecks(page) {
       inp.dispatchEvent(new Event('change', { bubbles: true }));
     });
     const kept = await waitFor(page, () => [...document.querySelectorAll('#timeline-svg .ghost-label')]
-      .some((g) => /^This future with nationwide cordons kept: [<>]?\d+% left$/.test(g.textContent)), null, 10000);
+      .some((g) => /^This future with nationwide cordons kept: [<>]?\d+% left( by day \d+)?$/.test(g.textContent)), null, 10000);
     const k = await page.evaluate(() => ({ labels: [...document.querySelectorAll('#timeline-svg .ghost-label')].map((g) => g.textContent),
       result: document.getElementById('resp-result').textContent, cordons: window.ZedDebug.sim.params.cordons }));
     check('cordons Nationwide -> Hot zones: the ghost is labelled with the setting it kept', kept && k.cordons === 1 &&
@@ -11361,9 +11361,11 @@ const P14_DRAWER = () => {
   const help = !d.querySelector('[id^="rh-"], #sh-orders') && [...$('su-resp').querySelectorAll('.help')].every((h) => ['su-source', 'su-use', 'su-fixed'].includes(h.id) || !!h.closest('#su-why'));
   const last = levers.length ? levers[levers.length - 1].getBoundingClientRect().bottom : 0, pz = D.world.indexOf($('pz-select').value);
   const hit = (el) => { const b = el.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && (h === el || el.contains(h)); };
-  return { dis, reading, named, groups, none, tap, chooser: order.every(inView), levers: levers.length === (dis ? 5 : 4) && levers.every(inView) && inView($('btn-start')),
+  // (SK1-11) the demo's banner says what the other four are, at every width
+  const bp = $('demo-banner').querySelector('p'), banner = !D.run.demo || (/1 of 5/.test(bp.innerText) && /and four illustrative diseases/.test(bp.innerText));
+  return { dis, reading, named, groups, none, banner, tap, chooser: order.every(inView), levers: levers.length === (dis ? 5 : 4) && levers.every(inView) && inView($('btn-start')),
     hits: levers.every((r) => hit(r.querySelector('input[type=range]'))) && hit($('btn-start')), help, ticks: !dis || (!!tk && [...tk.children].map((s) => s.textContent).join('|') === L.join('|')), top: d.scrollTop,
-    slack: Math.round(($('su-foot').getBoundingClientRect().top - last) * 10) / 10, split: D.world.split[pz] === 1 };
+    slack: Math.round(($('su-foot').getBoundingClientRect().top - last) * 10) / 10, split: D.world.split[pz] === 1, over: d.scrollHeight - d.clientHeight };
 };
 async function p14Fit(ctx, name, vp, state, mode) {
   const page = await openPage(ctx, `p14-fit-${vp.width}-${state}-${mode}`, { view: vp });
@@ -11400,10 +11402,10 @@ async function p14Desc(ctx, vp) {
       await p14Rule12(page);
       const a = await st();
       await page.focus('#su-dsc');
-      await page.keyboard.press('Enter');
+      await p14Key(page, 'su-dsc', 'Enter');
       await sleep(100);
       const b = await st();
-      await page.keyboard.press('Space');
+      await p14Key(page, 'su-dsc', 'Space');
       await sleep(100);
       const c = await st();
       await p14Rule12(page);
@@ -11421,19 +11423,21 @@ async function p14Drawer(ctx) {
     for (const state of ['demo', 'worst']) {
       for (const mode of ['zombie', 'disease']) {
         const r = await p14Fit(ctx, name, vp, state, mode), tag = `${state} ${mode}`;
-        if (r.dis !== (mode === 'disease') || !r.reading || !r.named || !r.groups || !r.none || !r.chooser || r.top || r.errors) b1.push(`${tag}: ${JSON.stringify(r)}`);
-        if (!r.levers || !r.hits || r.slack < 0 || (state === 'worst' && !r.split) || !r.help || !r.ticks || !r.tap || r.top || r.errors)
-          b2.push(`${tag}: levers ${r.levers}, hit ${r.hits}, slack ${r.slack}, split ${r.split}, no help ${r.help}, ticks ${r.ticks}, 44 px ${r.tap}, scrolled ${r.top}, errors ${r.errors}`);
+        if (r.dis !== (mode === 'disease') || !r.reading || !r.named || !r.groups || !r.none || !r.banner || !r.chooser || r.top || r.errors) b1.push(`${tag}: ${JSON.stringify(r)}`);
+        // (E21, RI-G5R0-1: at 1,440 × 900 the drawer opened from the demo is not scrolled at all)
+        if (!r.levers || !r.hits || r.slack < 0 || (state === 'worst' && !r.split) || !r.help || !r.ticks || !r.tap || r.top || r.errors || (vp.width === 1440 && state === 'demo' && mode === 'zombie' && r.over > 0))
+          b2.push(`${tag}: levers ${r.levers}, hit ${r.hits}, slack ${r.slack}, split ${r.split}, no help ${r.help}, ticks ${r.ticks}, 44 px ${r.tap}, scrolled ${r.top}, errors ${r.errors}, scrolls by ${r.over}`);
         if (state === 'worst' && mode === 'disease') notes.push(`worst disease, Brazil (split ${r.split}): ${r.slack} px below the last lever`);
       }
     }
     if (vp.width === 375) {
       await p14Desc(ctx, vp);
       for (const [state, mode] of [['demo', 'zombie'], ['worst', 'disease']]) { const r = await p14Fit(ctx, name, P14_SHORT, state, mode); notes.push(`375×667 ${state} ${mode} (information): ${r.slack} px`); }
+      for (const [state, mode] of [['demo', 'zombie'], ['worst', 'disease']]) { const r = await p14Fit(ctx, name, { width: 360, height: 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, state, mode); notes.push(`360×800 ${state} ${mode} (information): ${r.slack} px`); }
     }
     check(`[p14-drawer] U14-1: at ${name}, New outbreak just opened, from the demo and in the worst case, both modes: "Simulation: choose 1 of 5", the zombie choice and the four disease labels (PRESET_ORDER's, numbered 2 to 5, with the stamp) all in view without scrolling, in reading order as in the page; the group's name, the nested group's and the five "simulation k of 5" names; in zombie mode no preset checked and no disease description shown`,
       b1.length === 0, b1.slice(0, 2).join('; '));
-    check(`[p14-drawer] U14-2: at ${name}, both modes, from the demo and in the worst case: every lever of World response at the start and Start in view without scrolling, each hit at its centre, the last lever above the pinned footer (in the worst case with a split country); no rh-* or sh-orders node in #setup and no help text outside "Why this level?" but the source, the link and the fixed line; Stay-at-home's four tick labels in its row; on touch, the exercise line's and the link's buttons and Stay-at-home's slider 44 px tall`,
+    check(`[p14-drawer] U14-2: at ${name}, both modes, from the demo and in the worst case: every lever of World response at the start and Start in view without scrolling, each hit at its centre, the last lever above the pinned footer (in the worst case with a split country); no rh-* or sh-orders node in #setup and no help text outside "Why this level?" but the source, the link and the fixed line; Stay-at-home's four tick labels in its row; on touch, the exercise line's and the link's buttons and Stay-at-home's slider 44 px tall; at 1,440 × 900 from the demo the drawer itself does not scroll (E21, RI-G5R0-1)`,
       b2.length === 0, b2.slice(0, 2).join('; ') || notes.join('; '));
   }
 }
@@ -11483,6 +11487,23 @@ async function p14Choices(ctx) {
     await sleep(150);
     const i = await st();
     if (!h.custom || h.back !== 'Back to Sprinter' || i.custom || i.strain !== 'sprinter') bad.push('Back to the strain ' + JSON.stringify([h.custom, h.back, i.custom, i.strain]));
+    // (RF-3) with the demo playing behind New outbreak, as on a first visit, a choice is said at once, not after the 5 s gate
+    const lv = await openPage(ctx, 'p14-choices-live', { view: P14_SIZES[0][1] });
+    try {
+      await p14Open(lv);
+      const on = await lv.evaluate(() => document.body.classList.contains('is-playing') && window.ZedDebug.run.demo);
+      await p14Ear(lv);
+      await p14Pick(lv, 0);
+      await sleep(300);
+      const h1 = await p14Heard(lv);
+      await lv.evaluate(() => document.querySelector('#outbreak-group input[value="zombie"]').click());
+      await sleep(100);
+      await lv.evaluate(() => { window.__p14said.length = 0; document.querySelector('#outbreak-group input[value="pathogen"]').click(); });
+      await sleep(300);
+      await p14Rule12(lv);
+      const h2 = await p14Heard(lv);
+      if (!on || !h1.includes(`Disease outbreak: ${L[0]}`) || !h2.includes(`Disease outbreak: ${L[0]}`)) bad.push('said at once behind a playing demo ' + JSON.stringify([on, h1.length, h2.length]));
+    } finally { await lv.close(); }
     check('[p14-choices] U14-1: a preset click sets disease mode, that preset and a P1 or P2 code, and is announced; zombie mode leaves the four unchecked with no description; the last preset returns with disease mode; Custom\'s "Back to" returns to the disease and to the strain (Sprinter, the demo\'s)',
       bad.length === 0 && page._log.errors.length === 0, bad.slice(0, 3).join('; ') || errNote(page));
     // U14-2: Military ×1.5 and Travel policy Fortress move the code's digits (the 11th and 12th), in both modes
@@ -11571,12 +11592,15 @@ async function p14Ready(ctx) {
             focus: document.activeElement === $('btn-play'), inView: play.top >= -0.5 && play.bottom <= innerHeight + 0.5, setIn: set.top >= -0.5 && set.bottom <= innerHeight + 0.5, form: keys.every((k) => p0[k] === lv[k]) && p0.military === 1.5,
             panel: keys.every((k) => +$('p-' + k).value === window.ZSim.PARAM_META.find((m) => m.key === k).steps.indexOf(p0[k])),
             ints: D.sim.events.filter((e) => e.type === 'intervention').length, ghosts: D.ghostEnds.length, result: $('resp-result').hidden && !$('resp-result').textContent,
-            hash: location.hash.slice(1) === $('code-input').value, say: /Ready at day 0: press Play to begin\. World response at the start: Military response ×1\.5\./.test($('live').textContent) };
+            hash: location.hash.slice(1) === $('code-input').value, say: /Ready at day 0: press Play to begin\. World response at the start: Military response ×1\.5\./.test($('live').textContent),
+            // (SK1-14, RA-G1R4-4) the cue names its levers from 700 px; Set's description names them at every width
+            cue: /^World response at the start: Surveillance ×?\S+ · Military response ×1\.5 · Travel policy \S+ · Internal cordons \S+$/.test($('rc-lv').textContent) === (innerWidth >= 700),
+            desc: /^Surveillance ×?\S+ · Military response ×1\.5 · Travel policy \S+ · Internal cordons \S+$/.test($($('rc-set').getAttribute('aria-describedby')).textContent) };
         });
         r.errors = page._log.errors.length;
       } finally { await page.close(); }
       check(`[p14-ready] U14-3: at ${name}${reduced ? ' with reduced motion' : ''}, Start gives Ready: day 0, still paused after 2 s, "Ready · day 0 · press Play", focus on Play, and Play and the Ready cue's Set in view; the run's levels are the form's and the panel shows them; no intervention event, no ghost, an empty #resp-result; the hash is the code; the announcement names Military response ×1.5`,
-        r && r.day === 0 && r.ready && !r.playing && r.tr && r.focus && r.inView && r.setIn && r.form && r.panel && !r.ints && !r.ghosts && r.result && r.hash && r.say && !r.errors, JSON.stringify(r));
+        r && r.day === 0 && r.ready && !r.playing && r.tr && r.focus && r.inView && r.setIn && r.form && r.panel && !r.ints && !r.ghosts && r.result && r.hash && r.say && r.cue && r.desc && !r.errors, JSON.stringify(r));
     }
   }
   const page = await openPage(ctx, 'p14-ready-keys', { view: P14_SIZES[0][1] });
@@ -11585,12 +11609,12 @@ async function p14Ready(ctx) {
     await p14Open(page);
     await p14Seed(page);   // (plan 5.4: before the key step, so that Start still follows it at once; the run is played below)
     await page.focus('#rp-surveillance');
-    await page.keyboard.press('ArrowRight');
+    await p14Key(page, 'rp-surveillance', 'ArrowRight');
     await page.evaluate(() => document.getElementById('btn-start').click());
     await waitFor(page, () => window.ZedDebug.ready);
     const a = await page.evaluate(() => { const D = window.ZedDebug; return { s: D.run.params0.surveillance, hash: location.hash.slice(1) === document.getElementById('code-input').value, code: document.getElementById('code-input').value.split('-')[3].slice(9, 10) }; });
     await page.focus('#p-cordons');
-    await page.keyboard.press('ArrowRight');
+    await p14Key(page, 'p-cordons', 'ArrowRight');
     await page.evaluate(() => document.getElementById('btn-play').click());
     await sleep(200);
     await page.evaluate(() => window.ZedDebug.pause());
@@ -11628,17 +11652,17 @@ async function p14Cue(ctx, vp) {
     await p14Rule12(page);
     await page.evaluate(() => { const i = document.getElementById('seed-input'); i.value = 'P14X'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.focus('#code-input');
-    for (let k = 0; k < 40 && !await page.evaluate(() => document.activeElement === document.getElementById('btn-start')); k++) await page.keyboard.press('Tab');
+    for (let k = 0, at = '#code-input'; k < 40 && !await page.evaluate(() => document.activeElement === document.getElementById('btn-start')); k++) at = await p14KeyAt(page, at, 'Tab', { walk: true });
     const differ = await page.evaluate(() => {
       const $ = (id) => document.getElementById(id);
       return document.activeElement === $('btn-start') && $('setup').scrollTop > 0 && $('pz-select').value === '404' && window.ZedDebug.setupMode === 'pathogen' && $('code-input').value !== decodeURIComponent(location.hash.slice(1));
     });
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'btn-start', 'Escape');
     await waitFor(page, () => document.getElementById('setup').hidden);
     await sleep(300);
     const esc = await page.evaluate(() => !document.getElementById('country').hidden && document.activeElement === document.getElementById('cp-start'));
     await page.focus('#rc-set');
-    await page.keyboard.press('Enter');
+    await p14Key(page, 'rc-set', 'Enter');
     if (!await waitFor(page, () => !document.getElementById('setup').hidden)) throw new Error('Set did not open New outbreak');
     await sleep(450);
     await p14Guard(page);
@@ -11685,7 +11709,10 @@ async function p14Day0(ctx) {
     await p14Open(page);
     await p14Start(page);
     await page.evaluate(() => { window.__p14 = { s: window.ZedDebug.sim, o: window.ZedDebug.obs, feed: document.getElementById('feed').textContent }; document.getElementById('p-cordons').focus(); });
+    await p14Ear(page);
     await p14Set(page, 'p-cordons', 2, true);
+    await sleep(300);   // (RF-4: at once, inside the 5 s gate the start's own words opened)
+    if (!(await p14Heard(page)).some((t) => /^Starting setting: Internal cordons/.test(t))) bad.push('the rebuild\'s words not said at once');
     await waitFor(page, () => /Starting setting: Internal cordons/.test(document.getElementById('live').textContent), null, 7000);
     const a = await page.evaluate(() => {
       const D = window.ZedDebug, $ = (id) => document.getElementById(id), w = window.__p14;
@@ -11707,14 +11734,26 @@ async function p14Day0(ctx) {
     await waitFor(page, () => !document.getElementById('country').hidden);
     await page.evaluate(() => document.getElementById('cp-air').click());
     await sleep(200);
-    const o = await page.evaluate(() => ({ n: window.ZedDebug.run.orders0.length, note: /Day-0 orders: Brazil grounds flights\. Replay keeps them; the scenario code does not\./.test(document.getElementById('resp-note').textContent) }));
+    const o = await page.evaluate(() => ({ n: window.ZedDebug.run.orders0.length, note: /Day-0 orders: Brazil grounds flights\. Replay keeps them; the scenario code does not\./.test(document.getElementById('resp-note').textContent),
+      // (rcU2-6, rcU6-6) where the order is given
+      cp: !document.getElementById('cp-note').hidden && document.getElementById('cp-note').textContent === window.ZTerms.t('zombie', 'resp.order0') }));
     const kept = [];
     for (const id of ['ec-replay', 'ec-new']) {
       await page.evaluate((x) => document.getElementById(x).click(), id);
       await sleep(200);
       kept.push(await page.evaluate(() => { const D = window.ZedDebug; D.pause(); const ov = D.sim.overrides && D.sim.overrides.get('076'); return D.run.orders0.length === 1 && !!ov && ov.air === 'closed'; }));
     }
-    if (o.n !== 1 || !o.note || !kept.every(Boolean)) bad.push('the day-0 order ' + JSON.stringify([o, kept]));
+    const gone = await page.evaluate(() => { window.ZedDebug.select('076'); return document.getElementById('cp-note').textContent; });
+    if (o.n !== 1 || !o.note || !o.cp || gone.includes('Day-0 order') || !kept.every(Boolean)) bad.push('the day-0 order ' + JSON.stringify([o, kept, gone.length]));
+    // (C2R-1) two day-0 orders in one country: the note in the plural
+    await p14Open(page);
+    await p14Start(page);
+    await page.evaluate(() => window.ZedDebug.select('076'));
+    await waitFor(page, () => !document.getElementById('country').hidden);
+    await page.evaluate(() => { document.getElementById('cp-air').click(); document.getElementById('cp-border').click(); });
+    await sleep(200);
+    const two = await page.evaluate(() => [window.ZedDebug.run.orders0.length, document.getElementById('cp-note').textContent === window.ZTerms.t('zombie', 'resp.orders0')]);
+    if (two[0] !== 2 || !two[1]) bad.push('two day-0 orders ' + JSON.stringify(two));
     // a change after day 0, from day 1 (G1-RI-R3-4: the day-0 rule's boundary), is a mid-run change: an intervention on the
     // same sim, the starting levels unchanged, and a ghost; Replay drops it and keeps the starting level
     await p14Open(page);
@@ -11891,7 +11930,7 @@ async function p14Label(ctx) {
       await p14Guard(page);
       const r = await page.evaluate(() => {
         const $ = (id) => document.getElementById(id), p = $('demo-banner').querySelector('p'), b = $('demo-choose').getBoundingClientRect();
-        return { shown: !$('demo-banner').hidden, n: /1 of 5/.test(p.textContent), btn: b.height > 0 && b.top >= 0 && b.bottom <= innerHeight, lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)),
+        return { shown: !$('demo-banner').hidden, n: /1 of 5/.test(p.innerText) && /and four illustrative diseases/.test(p.innerText), btn: b.height > 0 && b.top >= 0 && b.bottom <= innerHeight, lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)),
           verb: $('demo-verb').textContent, region: $('demo-note').getAttribute('aria-label') === 'Demo notice' && $('demo-note').contains($('demo-banner')) && !$('demo-note').contains($('run-label')), label: $('run-label').hidden,
           sf: document.querySelector('.standfirst').textContent === 'Five simulations, one of them a fictional zombie virus.', sfLines: (() => { const s = document.querySelector('.standfirst'); return s.getClientRects().length ? Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) : 0; })() };
       });
@@ -11947,9 +11986,11 @@ async function p14Label(ctx) {
           ban: Z.BAN.some((w) => new RegExp('\\b' + w.replace(/ /g, '\\s+'), 'i').test(t)) || /\b(forecast|prediction|projection|futures)/i.test(t),
           names: window.ZSim.PATHOGEN.PRESET_ORDER.some((id) => t.includes(window.ZSim.PATHOGEN.PRESETS[id].label)) };
       });
+      // (SK1-12: read in Ready, so each says to press Play; RI-G5R0-3: a phone's disease value keeps "illustrative" and leaves "press Play"
+      // to the docked transport's line)
       const phone = vp.width < 700, want = phone
-        ? { z: '1 of 5: Zombie (fictional)', zc: '1 of 5: Zombie (fictional), custom', p: `2 of 5: ${L} · illustrative`, pc: 'Custom disease · illustrative' }
-        : { z: 'Simulation 1 of 5: Zombie outbreak (fictional)', zc: 'Simulation 1 of 5: Zombie outbreak (fictional), custom strain', p: `Simulation 2 of 5: ${L} · illustrative scenario`, pc: 'Disease outbreak, custom settings · illustrative scenario' };
+        ? { z: '1 of 5: Zombie (fictional) · press Play', zc: '1 of 5: Zombie (fictional), custom · press Play', p: `2 of 5: ${L} · illustrative`, pc: 'Custom disease · illustrative' }
+        : { z: 'Simulation 1 of 5: Zombie outbreak (fictional) · press Play', zc: 'Simulation 1 of 5: Zombie outbreak (fictional), custom strain · press Play', p: `Simulation 2 of 5: ${L} · illustrative scenario · press Play`, pc: 'Disease outbreak, custom settings · illustrative scenario · press Play' };
       await p14Open(page);
       await p14Start(page);
       const z = await read();
@@ -11957,6 +11998,8 @@ async function p14Label(ctx) {
       await all('zombie', 'a zombie run');
       // opening New outbreak pauses your own run, and closing leaves it paused
       await page.evaluate(() => window.ZedDebug.play());
+      const zp = await read();
+      if (zp.t !== want.z.replace(' · press Play', '')) lb.push(`${vp.width} playing: the label still says to press Play`);
       await p14Open(page);
       const ps = await page.evaluate(() => ({ playing: document.body.classList.contains('is-playing'), note: !document.getElementById('su-paused').hidden }));
       await page.evaluate(() => document.getElementById('setup-close').click());
@@ -11980,11 +12023,11 @@ async function p14Label(ctx) {
       if (phone) {
         const w = await page.evaluate(() => {
           const P = window.ZSim.PATHOGEN, s = document.getElementById('rl-short'), el = document.getElementById('run-label'), t0 = s.textContent, lh = parseFloat(getComputedStyle(el).lineHeight);
-          const n = P.PRESET_ORDER.map((id, k) => { s.textContent = `${k + 2} of 5: ${P.PRESETS[id].label} · illustrative`; return (k || s.textContent === t0 ? 0 : 9) + Math.round(el.getBoundingClientRect().height / lh); });
+          const n = P.PRESET_ORDER.flatMap((id, k) => [` · illustrative`, ` · press Play`].map((x, j) => { s.textContent = `${k + 2} of 5: ${P.PRESETS[id].label}${x}`; return (k || j || s.textContent === t0 ? 0 : 9) + Math.round(el.getBoundingClientRect().height / lh); }));
           s.textContent = t0;
           return n;
         });
-        if (w.length !== 4 || w.some((n) => n !== 1)) lb.push(`375 the four phone values written in place: lines ${w.join(',')} (9+ when the first differs from the page's own)`);
+        if (w.length !== 8 || w.some((n) => n !== 1)) lb.push(`375 the four phone values written in place: lines ${w.join(',')} (9+ when the first differs from the page's own)`);
       }
       await p14Open(page);
       await p14Set(page, 'sp-R0', 0, false, 1);
@@ -12054,7 +12097,7 @@ async function p14Exercise(ctx) {
     await page.evaluate(() => document.getElementById('ex-plan').click());
     const b = await plan();
     if (b.src !== 'setup' || !b.clip.includes(code) || code === code0 || b.clip.includes(code0)) bad.push(`the planner from New outbreak: source ${b.src}, the drawer's code in the plan ${b.clip.includes(code)}, the default levels' ${b.clip.includes(code0)}`);
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-title', 'Escape');
     await waitFor(page, () => !window.ZedDebug.exercise.state.sheet);
     await p14Open(page);
     await p14Start(page);
@@ -12069,7 +12112,7 @@ async function p14Exercise(ctx) {
     await page.evaluate(() => document.getElementById('cp-start').click());
     await waitFor(page, () => !document.getElementById('setup').hidden);
     const dif = await page.evaluate((x) => document.getElementById('pz-select').value === '404' && document.getElementById('code-input').value !== x, c0.code);
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'pz-select', 'Escape');
     await waitFor(page, () => document.getElementById('setup').hidden);
     await page.evaluate(() => document.getElementById('rc-ex').click());
     const c = await plan();
@@ -12123,7 +12166,9 @@ const P14_RAIL = (tablet) => {
   const outs = [...document.querySelectorAll('#response-sliders output')].map((o) => o.textContent).join(' · ');
   return { open: !$('country').hidden, order: at('ex-desk') === 0 && at('endcard') < at('response') && at('response') < at('country') && at('country') < at('dispatches'),
     fold: $('response').classList.contains('is-folded'), bar: iv($('resp-bar')) && $('rb-lv').textContent === 'World response: ' + outs && $('resp-bar').getBoundingClientRect().bottom <= $('cp-name').getBoundingClientRect().top,
-    air: iv($('cp-air')) && iv($('cp-border')), tip: $('tooltip').hidden, focus: !tablet || document.activeElement === $('cp-name'), map: $('map-wrap').getBoundingClientRect().bottom > 0 };
+    air: iv($('cp-air')) && iv($('cp-border')), tip: $('tooltip').hidden, focus: !tablet || document.activeElement === $('cp-name'), map: $('map-wrap').getBoundingClientRect().bottom > 0,
+    // (SK1-14, RA-G1R4-4) Adjust's description names the levers
+    desc: /^Surveillance ×?\S+ · Military response ×?\S+ · Travel policy \S+ · Internal cordons \S+$/.test($($('rb-adj').getAttribute('aria-describedby')).textContent) };
 };
 const P14_LEVERS = () => {
   const $ = (id) => document.getElementById(id), iv = (el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.top >= -0.5 && b.bottom <= innerHeight + 0.5; };
@@ -12153,7 +12198,7 @@ async function p14During(ctx) {
       await page.evaluate(() => document.getElementById('cp-start').click());
       await waitFor(page, () => !document.getElementById('setup').hidden);
       const b = await st();
-      await page.keyboard.press('Escape');
+      await p14Key(page, 'pz-select', 'Escape');
       await waitFor(page, () => document.getElementById('setup').hidden);
       const c = await st();
       // (G1-RI-R3-2) a cancel by tabbing out of New outbreak puts the form's country back too, and leaves focus where it went
@@ -12161,14 +12206,14 @@ async function p14During(ctx) {
       await page.evaluate(() => document.getElementById('cp-start').click());
       await waitFor(page, () => !document.getElementById('setup').hidden);
       await page.evaluate(() => document.getElementById('setup-close').focus());
-      let tabs = 0;
-      for (; tabs < 60 && !(await page.evaluate(() => document.getElementById('setup').hidden)); tabs++) { await page.keyboard.down('Shift'); await page.keyboard.press('Tab'); await page.keyboard.up('Shift'); await sleep(90); await p14Rule12(page); }
+      let tabs = 0, at = '#setup-close';
+      for (; tabs < 60 && !(await page.evaluate(() => document.getElementById('setup').hidden)); tabs++) { at = await p14KeyAt(page, at, 'Tab', { shift: true, walk: true }); await sleep(90); await p14Rule12(page); }
       await sleep(150);
       const t = await page.evaluate(() => { const a = document.activeElement; return { shut: document.getElementById('setup').hidden, out: !!a && a !== document.body && !document.getElementById('setup').contains(a), pz0: window.ZedDebug.run.pz }; });
       t.tabs = tabs;
       await p14Open(page);
       t.pz = await page.evaluate(() => document.getElementById('pz-select').value);
-      await page.keyboard.press('Escape');
+      await p14Key(page, 'pz-select', 'Escape');
       await waitFor(page, () => document.getElementById('setup').hidden);
       await page.evaluate(() => document.getElementById('cp-start').click());
       await waitFor(page, () => !document.getElementById('setup').hidden);
@@ -12307,7 +12352,7 @@ async function p14During(ctx) {
     await pz.evaluate(() => document.getElementById('cp-start').click());
     await waitFor(pz, () => !document.getElementById('setup').hidden);
     await sleep(300);
-    await pz.keyboard.press('Escape');
+    await p14Key(pz, 'pz-select', 'Escape');
     await waitFor(pz, () => document.getElementById('setup').hidden && !document.getElementById('country').hidden);
     await sleep(300);
     const back = await pz.evaluate(() => document.activeElement === document.getElementById('cp-start'));
@@ -12322,6 +12367,1037 @@ async function p14During(ctx) {
   } finally { await pz.close(); }
   check('[p14-during] U14-20: at 375 × 760 with touch, in your own run at day 30, Kenya\'s quick start cancelled by Esc brings its sheet back with focus on the quick start; closing the sheet then sends focus where it goes without that detour, in view; New outbreak afterwards shows the run\'s country, not Kenya',
     !!z && z.back && z.to && z.inView && z.day === 30 && z.pz === '076' && !z.errors, JSON.stringify(z));
+}
+// (plan 1.5 rule 12, the stricter form of 7 November) Every key press of stage 5's fix round goes through p14Key: refused unless
+// focus is on the element named ('BODY': the page), and never with focus in the preset group; the checked preset's index is read
+// right after the press, before anything else, and anything but COVID-19-like or 2009 H1N1-like stops the group.
+async function p14Key(page, id, key) {
+  const a = await page.evaluate(() => { const e = document.activeElement; return { id: !e || e === document.body ? 'BODY' : e.id, pg: !!e && !!e.closest('#pg-preset-group') }; });
+  if (a.id !== id || a.pg) throw new Error(`p14Key: focus is on ${a.pg ? 'the preset group' : a.id}, not ${id}`);
+  await page.keyboard.press(key);
+  await p14Rule12(page);
+}
+// #live as it changes, every text kept: a later dispatch overwrites what a read of the node would see.
+const p14Ear = (page) => page.evaluate(() => { const l = document.getElementById('live'), s = (window.__p14said = []); new MutationObserver(() => s.push(l.textContent)).observe(l, { childList: true, characterData: true, subtree: true }); });
+const p14Heard = (page) => page.evaluate(() => window.__p14said.slice());
+// A preset chosen in an open New outbreak (0 or 1 only), from the demo's page.
+const p14Preset = async (page, k) => { await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click()); await p14Rule12(page); await p14Pick(page, k); };
+// U14-20 (plan 2.5, item 3): one change for every route to a country. From 1,100 px another country folds World response whatever
+// opened it (Set, Adjust), and its head and orders come into view: the map after Set and after Adjust, a second country, a dispatch
+// and a board row from a scrolled page, at 1,440 × 900 and 1,280 × 720, by real presses and layout reads; after a run's end its name
+// (C1-5); a press in the end card's list at 1,440, 1,280 and 768 (FW-7). On a phone a dispatch and a board row leave the map's top in
+// view above the sheet (RS-3), and Esc leaves focus clear of the dock (RA-G1R5-2).
+const P14_CP = () => {
+  const $ = (id) => document.getElementById(id), iv = (el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.top >= -0.5 && b.bottom <= innerHeight + 0.5; };
+  return { fold: $('response').classList.contains('is-folded'), name: iv($('cp-name')), orders: iv($('cp-air')) && iv($('cp-border')), title: $('cp-name').textContent };
+};
+async function p14Rail(ctx) {
+  const bad = [];
+  // a press on a list's button from wherever the page then stands, by the page's own input
+  const press = async (page, vp, sel) => {
+    await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center', behavior: 'instant' }), sel);
+    await sleep(200);
+    await p14Guard(page);
+    const b = await page.evaluate((s) => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, k: e.getAttribute('data-key') }; }, sel);
+    if (vp.hasTouch) await page.touchscreen.tap(b.x, b.y); else await page.mouse.click(b.x, b.y);
+    await sleep(100);
+    return b.k;
+  };
+  const nm = (page, k) => page.evaluate((x) => { const w = window.ZedDebug.world; return w.countries[w.indexOf(x)].name; }, k);
+  for (const [name, vp] of P14_SIZES.slice(0, 2)) {
+    const page = await openPage(ctx, `p14-rail-${vp.width}`, { view: vp });
+    try {
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Start(page);
+      const read = async (tag, key, orders = true) => {
+        await p14Settle(page);
+        await p14Guard(page);
+        const r = await page.evaluate(P14_CP);
+        if (!r.fold || !r.name || (orders && !r.orders) || r.title !== await nm(page, key)) bad.push(`${name} ${tag}: fold ${r.fold}, name ${r.name}, orders ${r.orders}`);
+      };
+      const map = async (key) => {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await sleep(150);
+        await p14Guard(page);
+        const pt = await countryPoint(page, key);
+        if (!pt) throw new Error('no point on the map for ' + key);
+        await page.mouse.click(pt.x, pt.y);
+        await sleep(100);
+      };
+      await map('356');
+      await read('the first country, Ready', '356');
+      await page.evaluate(() => document.getElementById('rc-set').click());
+      await sleep(300);
+      await map('840');
+      await read('Set, then another country', '840');
+      await page.evaluate(() => window.ZedDebug.runTo(40));
+      await page.evaluate(() => document.getElementById('rb-adj').click());
+      await sleep(300);
+      await map('276');
+      await read('Adjust, then another country', '276');
+      await map('076');
+      await read('a second country', '076');
+      await read('a dispatch from a scrolled page', await press(page, vp, '#feed button[data-key]'));
+      if (await page.evaluate(() => !!document.querySelector('#feed button[data-key][data-r]'))) await read('a dispatch naming a region', await press(page, vp, '#feed button[data-key][data-r]')); else bad.push(name + ': no dispatch names a region');
+      await read('a board row from a scrolled page', await press(page, vp, '#board-list button[data-key]'));
+      await page.evaluate(() => { document.getElementById('cp-close').click(); window.ZedDebug.runToEnd(); });
+      await waitFor(page, () => !!window.ZedDebug.sim.outcome && !document.getElementById('endcard').hidden, null, 20000);
+      await sleep(600);
+      await map('356');
+      await read('a country after the run\'s end', '356', false);
+      if (page._log.errors.length) bad.push(name + ' errors' + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-during] U14-20: at 1,440 × 900 and 1,280 × 720 a country picked after Set and after Adjust, a second country, a dispatch, one naming a region and a board row pressed from a scrolled page fold World response to its bar and show the name and both orders, and a country picked after the run\'s end shows its name, by real presses and layout reads (ZM-4, C1-1, rcU1-2, rcU3-1, rcU4-6, rcU5-2, SK1-2, C1-5)',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+  const fw = [];
+  for (const [name, vp] of P14_SIZES.slice(0, 3)) {
+    const page = await openPage(ctx, `p14-rail-fog-${vp.width}`, { view: vp, fog: true });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Sprinter(page, 7);
+      await page.evaluate(() => window.ZedDebug.runToEnd());
+      if (!await waitFor(page, () => !document.getElementById('ec-reveal').hidden, null, 20000)) throw new Error('no reveal');
+      await sleep(600);
+      const k = await press(page, vp, '#ec-reveal-list button[data-key]');
+      await p14Settle(page);
+      await p14Guard(page);
+      const r = await page.evaluate(P14_CP);
+      if (!r.name || r.title !== await nm(page, k)) fw.push(`${name}: name ${r.name}`);
+      if (page._log.errors.length) fw.push(name + ' errors' + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-during] U14-20: at 1,440, 1,280 and 768 a press in the end card\'s list brings the country\'s name into view (FW-7)', fw.length === 0, fw.join('; '));
+  const page = await openPage(ctx, 'p14-rail-375', { view: P14_SIZES[3][1] }), vp = P14_SIZES[3][1], rs = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Open(page);
+    await p14Start(page);
+    await page.evaluate(() => { window.ZedDebug.runTo(40); window.ZedDebug.pause(); });
+    for (const [tag, sel] of [['a dispatch', '#feed button[data-key]'], ['a board row', '#board-list button[data-key]']]) {
+      await press(page, vp, sel);
+      await waitFor(page, () => !document.getElementById('country').hidden);
+      await sleep(500);
+      await p14Guard(page);
+      const r = await page.evaluate(() => { const m = document.getElementById('map-wrap').getBoundingClientRect(), s = document.getElementById('country').getBoundingClientRect(); return { top: m.top >= -0.5, above: m.top < s.top }; });
+      if (!r.top || !r.above) rs.push(`${tag} ${JSON.stringify(r)}`);
+      await page.evaluate(() => document.getElementById('cp-close').click());
+      await sleep(300);
+    }
+    // (C1-1) a link naming a region: the sheet does not scroll past the orders
+    await press(page, vp, '#feed button[data-key][data-r]');
+    await waitFor(page, () => !document.getElementById('country').hidden);
+    await sleep(600);
+    await p14Guard(page);
+    const rr = await page.evaluate(() => { const $ = (id) => document.getElementById(id), s = $('country').getBoundingClientRect(), h = $('country').querySelector('.panel-head').getBoundingClientRect(), iv = (e) => { const b = e.getBoundingClientRect(); return b.height > 0 && b.top >= h.bottom - 0.5 && b.bottom <= Math.min(innerHeight, s.bottom) + 0.5; }; return { air: iv($('cp-air')), border: iv($('cp-border')) }; });
+    if (!rr.air || !rr.border) rs.push(`a link naming a region ${JSON.stringify(rr)}`);
+    await page.evaluate(() => document.getElementById('cp-close').click());
+    await sleep(300);
+    // the link put under the dock behind the sheet, as a page scrolled by hand leaves it; focus back on it by Esc
+    await page.evaluate(() => { const b = document.querySelector('#feed button[data-key]'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); b.focus({ preventScroll: true }); b.click(); });
+    await waitFor(page, () => !document.getElementById('country').hidden);
+    await sleep(500);
+    await p14Guard(page);
+    await page.evaluate(() => { const b = document.querySelector('#feed button[data-key]'); window.scrollBy({ top: b.getBoundingClientRect().top - innerHeight + 40, behavior: 'instant' }); });
+    await sleep(400);
+    const under = await page.evaluate(() => { const b = document.querySelector('#feed button[data-key]').getBoundingClientRect(), t = document.getElementById('transport').getBoundingClientRect(); return document.body.classList.contains('transport-docked') && b.bottom > t.top; });
+    await p14Key(page, 'cp-close', 'Escape');
+    await sleep(400);
+    await p14Guard(page);
+    const e = await page.evaluate(() => { const a = document.activeElement, b = a.getBoundingClientRect(), t = document.getElementById('transport').getBoundingClientRect(); return { link: a === document.querySelector('#feed button[data-key]'), clear: b.top >= -0.5 && b.bottom <= t.top + 0.5 }; });
+    if (!under || !e.link || !e.clear) rs.push(`Esc ${JSON.stringify([under, e])}`);
+    if (page._log.errors.length) rs.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-during] U14-20: at 375 × 760 with touch a dispatch and a board row leave the map\'s top in view above the sheet (RS-3), a link naming a region leaves the orders in view in the sheet (C1-1), and Esc from the sheet with the dispatch under the dock brings it clear of the dock with focus on it (RA-G1R5-2)', rs.length === 0, rs.slice(0, 3).join('; '));
+}
+// U14-20, G5's fix rounds (ZM-4's phone fault, C1R-1, RA-G5R0-1, U1R-1, U3R-2; round 2: RI-G5R1-1, RI-G5R1-4, RA-G5R1-1, RA-G5R1-2,
+// RR1-1, RR1-2). On a phone (375 × 760, 320 × 568, 390 × 844 and 699 × 1,000 with touch, and 375 × 760 under reduced motion) a country's
+// sheet starts at its top on every route after an earlier scroll of it: a finger scroll, × and the map, then a board row; two and three
+// region links in a row, then the map and a board row; another country's region link tapped above an open sheet, and after that sheet was
+// scrolled past its orders; a Table row; the map after a Replay; a region link while playing; Find after a finger scroll. A scroll made in
+// the same open sheet still sends that country's region link to its row. Fix round 3 (RR2-1, RI-G5R2-6), also at 360 × 800: region links
+// of the country already open, right after a region link opened its sheet (the same link twice and three times, then another region
+// link of that country, twice), keep its orders under the head; on the fresh sheet the first link scrolls toward the region's row, to the
+// row or as far as the orders allow. From 700 px Find leaves the orders in view at 1,099 × 700,
+// 1,024 × 768 and 768 × 1,024 with touch, also on the country already open. At 1,440 × 900, 1,280 × 720, 768 × 1,024 and 1,024 × 768 with
+// touch and 1,099 × 700, Enter on a board row, a dispatch (the fourth too), a country link, a row with another country open, or a row after
+// a map press leaves focus in view: on the country's name when the button left the view, and Esc or × then takes it back to that button,
+// wholly in view; at each size some route must reach the name.
+const P14_SHEET = (r) => {
+  const c = document.getElementById('country'), s = c.getBoundingClientRect(), h = c.querySelector('.panel-head').getBoundingClientRect();
+  const top = Math.max(0, h.bottom), foot = Math.min(innerHeight, s.bottom), row = r == null ? null : document.querySelector(`#cp-regions-list li[data-r="${r}"]`);
+  const iv = (e) => { const b = e.getBoundingClientRect(); return b.height > 0 && b.top >= top - 0.5 && b.bottom <= foot + 0.5; };
+  return { open: !c.hidden, st: Math.round(c.scrollTop), orders: iv(document.getElementById('cp-air')) && iv(document.getElementById('cp-border')), row: !!row && iv(row) };
+};
+// The focused element and whether it stands wholly in the view, above a phone's docked transport.
+const P14_FOCUS_SEEN = () => {
+  const a = document.activeElement, f = document.body.classList.contains('transport-docked') ? document.getElementById('transport').getBoundingClientRect().top : innerHeight;
+  const b = a && a !== document.body ? a.getBoundingClientRect() : null;
+  return { id: !a || a === document.body ? 'BODY' : a.id || a.tagName, seen: !!b && b.height > 0 && b.top >= -0.5 && b.bottom <= f + 0.5 };
+};
+async function p14Routes(ctx) {
+  const ph = [], fd = [], fo = [];
+  // a real tap at the centre of a shown element (the n-th that shows), first centred (or put `at` px from the top), refused where covered
+  const tapAt = async (page, sel, k = 0, at = null) => {
+    let c = null;
+    for (let t = 0; t < 6 && !(c && c.hit); t++) {
+      await page.evaluate((s, n, y) => { const e = [...document.querySelectorAll(s)].filter((q) => q.getClientRects().length > 0)[n]; if (!e || y === 'stay') return; if (y == null) e.scrollIntoView({ block: 'center', behavior: 'instant' }); else window.scrollBy(0, e.getBoundingClientRect().top - y); }, sel, k, at);
+      await sleep(200);
+      await p14Guard(page);
+      c = await page.evaluate((s, n) => {
+        const e = [...document.querySelectorAll(s)].filter((q) => q.getClientRects().length > 0)[n];
+        if (!e) return null;
+        const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, h = document.elementFromPoint(x, y);
+        return { x, y, hit: !!h && (h === e || e.contains(h)), key: e.getAttribute('data-key'), r: e.getAttribute('data-r'), on: h ? h.id || String(h.className).split(' ')[0] || h.tagName : 'none' };
+      }, sel, k);
+    }
+    if (!c || !c.hit) throw new Error(`no free point on ${sel} [${k}]: ${c ? c.on : 'no element'}`);
+    await page.touchscreen.tap(c.x, c.y);
+    return c;
+  };
+  const mapTap = async (page, key) => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await sleep(150);
+    await p14Guard(page);
+    const pt = await countryPoint(page, key);
+    if (!pt) throw new Error('no point on the map for ' + key);
+    await page.touchscreen.tap(pt.x, pt.y);
+  };
+  // a finger drawn up the sheet by dy px; returns the sheet's scroll
+  const drag = async (page, dy) => {
+    await p14Guard(page);
+    const c = await page.evaluate(() => { const b = document.getElementById('country').getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(Math.min(innerHeight - 40, b.bottom - 40)) }; });
+    await page.touchscreen.touchStart(c.x, c.y);
+    for (let k = 1; k <= 12; k++) { await page.touchscreen.touchMove(c.x, c.y - (dy * k) / 12); await sleep(16); }
+    await page.touchscreen.touchEnd();
+    await sleep(700);
+    return page.evaluate(() => Math.round(document.getElementById('country').scrollTop));
+  };
+  const RL = '#feed button[data-key][data-r]', BR = '#board-list button[data-key]';
+  for (const [sz, vp, rm] of [P14_SIZES[3], P14_320, ['390×844 touch', { width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true }],
+    ['360×800 touch', { width: 360, height: 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true }],
+    ['699×1000 touch', { width: 699, height: 1000, deviceScaleFactor: 1, isMobile: true, hasTouch: true }], ['375×760 touch, reduced motion', P14_SIZES[3][1], true]]) {
+    const page = await openPage(ctx, `p14-routes-${vp.width}${rm ? '-rm' : ''}`, { view: vp, fog: false, reduced: !!rm });
+    try {
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, P14_REVIEW);   // (ZM-4's own run: by day 40 it has nine links naming a region)
+      await page.evaluate(() => { window.ZedDebug.runTo(40); window.ZedDebug.pause(); });
+      await sleep(300);
+      const read = async (tag) => {
+        await sleep(700);
+        await p14Guard(page);
+        const o = await page.evaluate(P14_SHEET, null);
+        if (!o.open || !o.orders) ph.push(`${sz} ${tag}: ${JSON.stringify(o)}`);
+      };
+      // (× where it stands: a scroll to it would scroll the sheet itself, and so take away the very scroll under test)
+      const x = async () => { await tapAt(page, '#cp-close', 0, 'stay'); await sleep(400); };
+      if (await page.evaluate((s) => [...document.querySelectorAll(s)].filter((q) => q.getClientRects().length > 0).length, RL) < 2) throw new Error('fewer than two links naming a region');
+      await mapTap(page, '356');
+      await read('the map');
+      const st = await drag(page, 200);
+      if (st < 100) ph.push(`${sz}: a finger moved the sheet only ${st} px`);
+      await x(); await mapTap(page, '276'); await read('a finger scroll, ×, then the map');
+      await x(); await tapAt(page, BR, 1); await read('then a board row');
+      await x(); await tapAt(page, RL, 0); await read('a region link');
+      await x(); await tapAt(page, RL, 1); await read('a second region link in a row');
+      await x(); await tapAt(page, RL, 0); await read('a third region link in a row');
+      await x(); await mapTap(page, '840'); await read('then the map');
+      await x(); await tapAt(page, BR, 0); await read('then a board row');
+      await x(); await tapAt(page, RL, 1); await read('a region link again');
+      // (s5-ru1b's routes) another country's region link tapped in the strip above a sheet open on India, and again after India's sheet was
+      // scrolled past its orders; a Table row; the map after a Replay by R
+      const RO = `${RL}:not([data-key="356"])`;
+      await x(); await mapTap(page, '356'); await sleep(400);
+      await tapAt(page, RO, 0, 110); await read('another country\'s region link above an open sheet');
+      await x(); await mapTap(page, '356'); await sleep(400);
+      await page.evaluate(() => { document.getElementById('country').scrollTop = 600; });
+      await sleep(200);
+      await tapAt(page, RO, 0, 110); await read('another country\'s region link after the open sheet was scrolled past its orders');
+      await x(); await tapAt(page, '#btn-table'); await sleep(300);
+      await tapAt(page, '#country-table tbody button.link', 2); await read('a Table row');
+      await x(); await page.evaluate(() => { const b = document.getElementById('btn-table'); if (b.getAttribute('aria-pressed') === 'true') b.click(); document.getElementById('btn-play').focus(); });
+      await p14Key(page, 'btn-play', 'r');
+      await sleep(500);
+      await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(40); window.ZedDebug.pause(); });
+      await sleep(300);
+      await mapTap(page, '076'); await read('the map after a Replay');
+      await x();
+      // a region link pressed while playing (by the page's own click, so that a new dispatch cannot move it from under a finger)
+      await page.evaluate((s) => { window.ZedDebug.play(); [...document.querySelectorAll(s)].filter((q) => q.getClientRects().length > 0)[0].click(); }, RL);
+      await sleep(300);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await read('a region link while playing');
+      // Find after a finger scroll
+      await x(); await mapTap(page, '356'); await sleep(400); await drag(page, 200); await x();
+      await page.evaluate(() => { const i = document.getElementById('country-search'); i.scrollIntoView({ block: 'center', behavior: 'instant' }); i.focus(); i.value = 'Germany'; });
+      await sleep(150);
+      await p14Key(page, 'country-search', 'Enter');
+      await p14Settle(page);
+      await read('Find after a finger scroll');
+      // a scroll made in the same open sheet: that country's region link still goes to its row
+      await x();
+      const c = await tapAt(page, RL, 0);
+      await sleep(700);
+      const st2 = await drag(page, 500);
+      await tapAt(page, `${RL}[data-key="${c.key}"]`, 0, 110);
+      await sleep(800);
+      await p14Guard(page);
+      const kept = await page.evaluate(P14_SHEET, +c.r);
+      if (!kept.open || !kept.row || kept.st < Math.min(st2, 100)) ph.push(`${sz} a scroll in the same sheet, then its region link: ${JSON.stringify([st2, kept])}`);
+      // RR2-1 (ZM-4's last route, fix round 3): on ZM-4's run replayed to day 40, India's region link opens its sheet; the same link pressed
+      // again and a third time, in the strip above the sheet, and on day 60 India's other region link, twice, keep the orders under the head.
+      // RI-G5R2-6: the first press scrolls the fresh sheet toward the region's row, to the row or as far as the orders allow
+      await x(); await page.evaluate(() => document.getElementById('btn-play').focus());
+      await p14Key(page, 'btn-play', 'r');
+      await sleep(500);
+      await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.runTo(40); window.ZedDebug.pause(); window.scrollTo(0, 0); });
+      await sleep(300);
+      const IN = `${RL}[data-key="356"]`;
+      if (!(await page.evaluate((q) => document.querySelectorAll(q).length, IN))) throw new Error('no region link of India on day 40');
+      const near = async (r) => {
+        await sleep(700);
+        await p14Guard(page);
+        return page.evaluate((rr) => {
+          const c = document.getElementById('country'), s = c.getBoundingClientRect(), h = c.querySelector('.panel-head').getBoundingClientRect(), a = c.querySelector('.actions').getBoundingClientRect();
+          const row = document.querySelector(`#cp-regions-list li[data-r="${rr}"]`), b = row ? row.getBoundingClientRect() : null;
+          return { st: Math.round(c.scrollTop), max: Math.round(c.scrollHeight - c.clientHeight), gap: Math.round(a.top - h.bottom), row: !!b && b.top >= h.bottom - 0.5 && b.bottom <= Math.min(innerHeight, s.bottom) + 0.5 };
+        }, r);
+      };
+      const c0 = await tapAt(page, IN, 0);
+      const f0 = await near(+c0.r);
+      if (!(f0.row || (f0.st > 0 && (Math.abs(f0.gap - 8) <= 4 || f0.st >= f0.max - 1)))) ph.push(`${sz} RR2-1: India's region link did not scroll the fresh sheet toward its row: ${JSON.stringify(f0)}`);
+      await read('RR2-1: India\'s region link');
+      await tapAt(page, IN, 0, 110); await read('RR2-1: the same link again');
+      await tapAt(page, IN, 0, 110); await read('RR2-1: the same link a third time');
+      await page.evaluate(() => { window.ZedDebug.runTo(60); window.ZedDebug.pause(); });
+      await sleep(300);
+      await p14Guard(page);
+      if (!(await page.evaluate(P14_SHEET, null)).open) ph.push(`${sz} RR2-1: the sheet closed on day 60`);
+      const c60 = await tapAt(page, IN, 0, 110);
+      if (c60.r === c0.r) ph.push(`${sz} RR2-1: no other region link of India on day 60`);
+      await read('RR2-1: another region link of the open country (day 60)');
+      await tapAt(page, IN, 0, 110); await read('RR2-1: and that link again');
+      if (page._log.errors.length) ph.push(`${sz} errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-during] U14-20: on a phone (375 × 760, 320 × 568, 390 × 844, 360 × 800 and 699 × 1,000 with touch, and 375 × 760 under reduced motion) a country\'s orders stand in its sheet under its head on every route after an earlier scroll of the sheet: a finger scroll, × and the map, then a board row; two and three region links in a row, then the map and a board row; another country\'s region link above an open sheet, and after that sheet was scrolled past its orders; a Table row; the map after a Replay; a region link while playing; Find after a finger scroll; a scroll made in the same open sheet still takes that country\'s region link to its row; region links of the country already open, right after a region link opened its sheet, the same link twice and three times and another region link of that country, the first scrolling the fresh sheet toward its row (ZM-4, RR2-1, RI-G5R2-6)',
+    ph.length === 0, ph.slice(0, 4).join('; '));
+  for (const [name, vp] of [['1,099 × 700', { width: 1099, height: 700, deviceScaleFactor: 1 }], ['1,024 × 768 touch', { width: 1024, height: 768, deviceScaleFactor: 1, isMobile: true, hasTouch: true }], P14_SIZES[2]]) {
+    const page = await openPage(ctx, `p14-routes-find-${vp.width}`, { view: vp, fog: false });
+    try {
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Start(page);
+      await page.evaluate(() => { window.ZedDebug.runTo(40); window.ZedDebug.pause(); window.scrollTo(0, 0); });
+      await sleep(200);
+      for (const k of ['Germany', 'Japan']) {
+        await page.evaluate((q) => { const i = document.getElementById('country-search'); i.scrollIntoView({ block: 'nearest', behavior: 'instant' }); i.focus(); i.value = q; }, k);
+        await sleep(150);
+        await p14Key(page, 'country-search', 'Enter');
+        await sleep(500);
+        await p14Settle(page);
+        await p14Guard(page);
+        const r = await page.evaluate(P14_CP);
+        if (!r.name || !r.orders || r.title !== k) fd.push(`${name} Find ${k}: ${JSON.stringify(r)}`);
+      }
+      // (RR1-1) the country already open, typed again and found by Enter from the page's top, is brought into view as a new pick is
+      await page.evaluate(() => { const i = document.getElementById('country-search'); i.focus({ preventScroll: true }); i.value = 'Japan'; i.dispatchEvent(new Event('input', { bubbles: true })); window.scrollTo(0, 0); });
+      await sleep(150);
+      await p14Key(page, 'country-search', 'Enter');
+      await sleep(500);
+      await p14Settle(page);
+      await p14Guard(page);
+      const ra = await page.evaluate(P14_CP);
+      if (!ra.name || !ra.orders || ra.title !== 'Japan') fd.push(`${name} Find Japan again from the page's top: ${JSON.stringify(ra)}`);
+      if (page._log.errors.length) fd.push(`${name} errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-during] U14-20: at 1,099 × 700 and at 1,024 × 768 and 768 × 1,024 with touch, Find country by Enter, from the page\'s top and again with a country open, and on the country already open typed again from the page\'s top, leaves the country\'s name and orders in view, measured after the search\'s status line is drawn (C1R-1, RR1-1)',
+    fd.length === 0, fd.join('; '));
+  // Enter on a list's n-th shown button, placed by `how` in the view, through the stricter key helper (named by its own path from the
+  // list, never read from the focus); focus must stay wholly in view. On the country's name, Esc or Enter on × (`back`) must take it back
+  // to that button, wholly in view with its focus ring, drawn 4 px past it (RA-G5R2-3). Returns 1 when the name took focus.
+  const enterOn = async (page, name, tag, sel, n = 0, how = 'nearest', back = 'Esc') => {
+    const t = await page.evaluate((s, i, h) => {
+      const e = [...document.querySelectorAll(s)].filter((q) => q.getClientRects().length > 0)[i], root = document.querySelector(s.split(' ')[0]);
+      if (!e) return null;
+      const path = []; for (let q = e; q !== root; q = q.parentNode) path.unshift(`:nth-child(${[...q.parentNode.children].indexOf(q) + 1})`);
+      if (h) e.scrollIntoView({ block: h, behavior: 'instant' });
+      e.focus({ preventScroll: true });
+      window.__p14t = e;
+      return { sel: `#${root.id} > ${path.join(' > ')}`, key: e.getAttribute('data-key') };
+    }, sel, n, how);
+    if (!t) { fo.push(`${name} ${tag}: no such button`); return 0; }
+    await sleep(150);
+    await p14Guard(page);
+    await p14KeyAt(page, t.sel, 'Enter');
+    await sleep(300);
+    await p14Settle(page);
+    await p14Guard(page);
+    const a = await page.evaluate(P14_FOCUS_SEEN);
+    if (!a.seen || a.id === 'BODY') fo.push(`${name} ${tag}: focus ${JSON.stringify(a)}`);
+    if (a.id !== 'cp-name' || !back) return a.id === 'cp-name' ? 1 : 0;
+    if (back === 'Esc') await p14Key(page, 'cp-name', 'Escape');
+    else { await page.evaluate(() => document.getElementById('cp-close').focus({ preventScroll: true })); await p14Key(page, 'cp-close', 'Enter'); }
+    await sleep(300);
+    await p14Settle(page);
+    await p14Guard(page);
+    const b = await page.evaluate((r, k) => {
+      const e = document.activeElement, q = e.getBoundingClientRect(), f = document.body.classList.contains('transport-docked') ? document.getElementById('transport').getBoundingClientRect().top : innerHeight;
+      return { on: e === window.__p14t || (!!e.closest && !!e.closest(r) && e.getAttribute('data-key') === k), id: e === document.body ? 'BODY' : e.id || e.tagName, seen: q.height > 0 && q.top >= 3.5 && q.bottom <= f - 3.5, top: Math.round(q.top), bottom: Math.round(q.bottom) };
+    }, sel.split(' ')[0], t.key);
+    if (!b.on || !b.seen) fo.push(`${name} ${tag}: ${back} ${JSON.stringify(b)}`);
+    return 1;
+  };
+  const shut = async (page) => { await page.evaluate(() => { if (!document.getElementById('country').hidden) document.getElementById('cp-close').click(); window.scrollTo(0, 0); }); await sleep(300); };
+  const DP = '#feed button[data-key]';
+  for (const [name, vp] of [...P14_SIZES.slice(0, 3), ['1024×768 touch', { width: 1024, height: 768, deviceScaleFactor: 1, isMobile: true, hasTouch: true }], ['1099×700', { width: 1099, height: 700, deviceScaleFactor: 1 }]]) {
+    const page = await openPage(ctx, `p14-routes-focus-${vp.width}`, { view: vp, fog: false });
+    try {
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, P14_REVIEW);   // (the finding's run, as U1R-1's steps)
+      await page.evaluate(() => { window.ZedDebug.runTo(40); window.ZedDebug.pause(); });
+      if (!await waitFor(page, (s) => document.querySelectorAll(s).length > 4, BR, 10000)) throw new Error('no board rows');
+      let reached = 0;
+      for (const [tag, sel, n, how, back] of [['a board row', BR, 0, 'nearest', 'Esc'], ['the fifth board row', BR, 4, 'nearest', '×'], ['a dispatch', DP, 0, 'nearest', 'Esc'],
+        ['a dispatch at the view\'s centre', DP, 0, 'center', '×'], ['the fourth dispatch', DP, 3, 'nearest', 'Esc'], ['a country link', '#feed button.link[data-key]:not([data-r])', 0, 'nearest', 'Esc']]) {
+        await shut(page);
+        reached += await enterOn(page, name, tag, sel, n, how, back);
+      }
+      // (RI-G5R1-1) a second country pressed with the panel open, and a row after a press on the map: the way back is that row
+      await shut(page);
+      await enterOn(page, name, 'the first board row, before another', BR, 0, 'nearest', null);
+      reached += await enterOn(page, name, 'the fifth board row with another country open', BR, 4);
+      await shut(page);
+      await p14Guard(page);
+      const pt = await countryPoint(page, '356');
+      if (!pt) throw new Error('no point on the map for India');
+      if (vp.hasTouch) await page.touchscreen.tap(pt.x, pt.y); else await page.mouse.click(pt.x, pt.y);
+      await sleep(300);
+      await p14Settle(page);
+      reached += await enterOn(page, name, 'the fourth board row after a press on the map', BR, 3);
+      if (!reached) fo.push(`${name}: no route handed focus to the country's name, so no way back was tried`);
+      if (page._log.errors.length) fo.push(`${name} errors` + errNote(page));
+    } finally { await page.close(); }
+    if (vp.width < 1280) continue;
+    const pf = await openPage(ctx, `p14-routes-reveal-${vp.width}`, { view: vp, fog: true });
+    try {
+      await p14Guard(pf);
+      await pf.evaluate(() => window.ZedDebug.pause());
+      await p14Sprinter(pf, 7);
+      await pf.evaluate(() => window.ZedDebug.runToEnd());
+      if (!await waitFor(pf, () => !document.getElementById('ec-reveal').hidden, null, 20000)) throw new Error('no reveal');
+      await sleep(600);
+      if (!await waitFor(pf, () => !!document.querySelector('#ec-reveal-list button[data-key]'), null, 10000)) fo.push(`${name}: no country in the reveal list (${await pf.evaluate(() => [document.querySelectorAll('#ec-reveal-list button').length, window.ZedDebug.sim.day, !!window.ZedDebug.sim.outcome].join(','))})`);
+      else {
+        await pf.evaluate(() => document.querySelector('#ec-reveal-list button[data-key]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await enterOn(pf, name, 'a reveal list\'s country', '#ec-reveal-list button[data-key]');
+      }
+      if (pf._log.errors.length) fo.push(`${name} reveal errors` + errNote(pf));
+    } finally { await pf.close(); }
+  }
+  check('[p14-during] U14-20: at 1,440 × 900, 1,280 × 720, 768 × 1,024 and 1,024 × 768 with touch and 1,099 × 700, Enter on a board row, a dispatch (at the view\'s edge, at its centre, the fourth), a country link, a row with another country open, a row after a press on the map, and at 1,440 and 1,280 a reveal list\'s country, leaves focus wholly in view, on the country\'s name when the button left the view, and Esc or × from there takes focus back to the button pressed, wholly in view with its focus ring; at each size some route reaches the name (RA-G5R0-1, U1R-1, U3R-2, RI-G5R1-1, RI-G5R1-4, RA-G5R1-1, RA-G5R1-2, RR1-2, RA-G5R2-3)',
+    fo.length === 0, fo.slice(0, 4).join('; '));
+}
+// U14-9, U14-11, U14-12 and U14-13, G5's fix round: focus never falls to the page or out of the view. The fog note's × by Enter leaves
+// focus on Fog of war in view, above a phone's dock (RA-G5R0-3); a stamp that holds focus as a fog run ends hands it on, in view
+// (RA-G5R0-2); the pointer that holds focus as the sentence scrolls into view hands focus to the sentence (RA-G5R0-4); the desk's
+// true-map toggle by Enter brings the true map's banner into view with focus in view (C6R-1, C6R-2). After × on a fog run's end card the
+// pill leaves the map's countries and the true map's way back to their presses, and so it does with the card open (U1R-2, U3R-1). The
+// stamp's press leaves focus wholly in view (RA-G5R0-11); Set's and Adjust's descriptions are hidden nodes (RA-G5R0-8).
+async function p14KeptFocus(ctx) {
+  const b9 = [], b11 = [], b12 = [], bp = [], b13 = [];
+  const fogOn = async (page, mode) => {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Open(page);
+    if (mode === 'disease') await p14Preset(page, 0);
+    await p14Start(page);
+    await p14Rule12(page);
+    await page.evaluate(() => { window.ZedDebug.runTo(20); window.ZedDebug.pause(); });
+    await sleep(400);
+    await page.evaluate(() => document.getElementById('btn-fog').click());
+    if (!await waitFor(page, () => !document.getElementById('fog-note').hidden && !document.getElementById('fog-stamp').hidden, null, 5000)) throw new Error('fog did not come on with its note');
+    await sleep(200);
+  };
+  for (const [name, vp] of [P14_SIZES[1], P14_SIZES[3]]) for (const mode of ['zombie', 'disease']) {
+    const page = await openPage(ctx, `p14-kept-note-${vp.width}-${mode}`, { view: vp, fog: false });
+    try {
+      await p14Guard(page);
+      await fogOn(page, mode);
+      // (the note at the view's top, then, opened again by the stamp, at its foot: Fog of war then stands out of the view one way or the other)
+      for (const at of ['start', 'end']) {
+        if (at === 'end') { await page.evaluate(() => document.getElementById('fog-stamp').click()); await waitFor(page, () => !document.getElementById('fog-note').hidden); }
+        await page.evaluate((v) => { const x = document.getElementById('fog-note-x'); x.scrollIntoView({ block: v, behavior: 'instant' }); x.focus(); }, at);
+        await sleep(150);
+        await p14Key(page, 'fog-note-x', 'Enter');
+        await sleep(300);
+        await p14Settle(page);
+        await p14Guard(page);
+        const r = await page.evaluate(P14_FOCUS_SEEN);
+        if (r.id !== 'btn-fog' || !r.seen) b11.push(`${name} ${mode}, the note at the view's ${at}: ${JSON.stringify(r)}`);
+      }
+      if (page._log.errors.length) b11.push(`${name} ${mode} errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-fog] U14-11: at 1,280 × 720 and 375 × 760 with touch, in both modes, × on the fog note by Enter, the note at the view\'s top and at its foot, sends focus to Fog of war, in view and above a phone\'s docked transport (RA-G5R0-3)', b11.length === 0, b11.join('; '));
+  for (const [name, vp] of P14_SIZES.slice(0, 2)) for (const mode of ['zombie', 'disease']) {
+    const page = await openPage(ctx, `p14-kept-stamp-${vp.width}-${mode}`, { view: vp, fog: false });
+    try {
+      await p14Guard(page);
+      await fogOn(page, mode);
+      const on = await page.evaluate(() => { const s = document.getElementById('fog-stamp'); s.scrollIntoView({ block: 'center', behavior: 'instant' }); s.focus(); return document.activeElement === s; });
+      await page.evaluate(() => window.ZedDebug.runToEnd());
+      await waitFor(page, () => !!window.ZedDebug.sim.outcome, null, 30000);
+      await sleep(800);
+      await p14Settle(page);
+      await p14Guard(page);
+      const r = await page.evaluate(P14_FOCUS_SEEN);
+      if (!on || r.id === 'BODY' || r.id === 'fog-stamp' || !r.seen) b12.push(`${name} ${mode}: ${JSON.stringify([on, r])}`);
+      if (page._log.errors.length) b12.push(`${name} ${mode} errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-reveal] U14-12: at 1,440 × 900 and 1,280 × 720, in both modes, a fog stamp that holds focus as the run ends hands it to a control in view, never to the page (RA-G5R0-2)', b12.length === 0, b12.join('; '));
+  const KEYS = ['276', '250', '826', '724', '380', '616', '752', '578', '804', '643', '840', '076', '356', '156', '392', '036'];
+  const wayBack = (page, tag, name) => page.evaluate(() => {
+    const e = document.getElementById('true-off'), r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { banner: !document.getElementById('true-banner').hidden, hit: !!h && (h === e || e.contains(h)) };
+  }).then((t) => { if (!t.banner || !t.hit) bp.push(`${name} the true map's way back ${tag} ${JSON.stringify(t)}`); });
+  for (const [name, vp] of P14_SIZES) {
+    const page = await openPage(ctx, `p14-kept-pill-${vp.width}`, { view: vp, fog: true });
+    try {
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Sprinter(page, 7);
+      await page.evaluate(() => window.ZedDebug.runToEnd());
+      if (!await waitFor(page, () => !document.getElementById('endcard').hidden, null, 20000)) throw new Error('no end card');
+      await sleep(600);
+      await page.evaluate(() => document.getElementById('ec-close').click());
+      await sleep(400);
+      await page.evaluate(() => document.getElementById('map-wrap').scrollIntoView({ block: 'start', behavior: 'instant' }));
+      await sleep(300);
+      await p14Guard(page);
+      const p = await page.evaluate((ks) => {
+        const pill = document.getElementById('final-pill'), D = window.ZedDebug;
+        let n = 0, on = 0;
+        for (const k of ks) { const q = D.mapXY(k); if (!q || q.y < 0 || q.y > innerHeight) continue; n++; const h = document.elementFromPoint(q.x, q.y); if (h && pill.contains(h)) on++; }
+        return { shown: !pill.hidden, n, on };
+      }, KEYS);
+      if (!p.shown || p.n < 8 || p.on) bp.push(`${name} the pill over the map after × ${JSON.stringify(p)}`);
+      if (vp.width < 700) {
+        // (RA-G5R1-5) a Tab walk down the board's rows, from a row 400 px down the view, with the pill floating: no focused row under it
+        const keys = await page.evaluate(() => [...document.querySelectorAll('#board-list button[data-key]')].filter((q) => q.getClientRects().length > 0).slice(0, 10).map((q) => q.getAttribute('data-key')));
+        await page.evaluate((k) => { const e = document.querySelector(`#board-list button[data-key="${k}"]`); window.scrollBy(0, e.getBoundingClientRect().top - 400); e.focus({ preventScroll: true }); }, keys[0]);
+        await sleep(200);
+        let walked = 0, under = 0;
+        for (let i = 1; i < keys.length; i++) {
+          await p14KeyAt(page, `#board-list button[data-key="${keys[i - 1]}"]`, 'Tab');
+          await sleep(150);
+          await p14Guard(page);
+          const o = await page.evaluate((k) => { const a = document.activeElement, q = document.getElementById('final-pill'); if (!a || a.getAttribute('data-key') !== k || q.hidden) return null; const r = a.getBoundingClientRect(), b = q.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom; }, keys[i]);
+          if (o == null) break;
+          walked++;
+          if (o) under++;
+        }
+        if (walked < 6 || under) bp.push(`${name} a Tab walk down the board with the pill floating ${JSON.stringify({ walked, under })}`);
+        // (RA-G5R2-1) on to the page's last control: Tab from the board's last row reaches Run futures, in view and clear of the floating pill
+        const rows = await page.evaluate(() => [...document.querySelectorAll('#board-list button[data-key]')].filter((q) => q.getClientRects().length > 0).map((q) => q.getAttribute('data-key')));
+        const lastKey = rows[rows.length - 1];
+        if (lastKey) await page.evaluate((k) => { const e = document.querySelector(`#board-list button[data-key="${k}"]`); window.scrollBy(0, e.getBoundingClientRect().top - 300); e.focus({ preventScroll: true }); }, lastKey);
+        await sleep(200);
+        if (!lastKey) bp.push(`${name} no board row to walk from`);
+        else {
+          await p14KeyAt(page, `#board-list button[data-key="${lastKey}"]`, 'Tab');
+          await sleep(300);
+          await p14Guard(page);
+          const o = await page.evaluate(() => { const a = document.activeElement, q = document.getElementById('final-pill'), r = a.getBoundingClientRect(), b = q.getBoundingClientRect(); return { id: a.id || a.tagName, floats: !q.hidden && q.classList.contains('is-floating'), over: !(r.bottom <= b.top || r.top >= b.bottom || r.right <= b.left || r.left >= b.right), seen: r.height > 0 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5 }; });
+          if (o.id !== 'odds-run' || !o.floats || o.over || !o.seen) bp.push(`${name} Tab from the board's last row to the page's last control with the pill floating ${JSON.stringify(o)}`);
+        }
+        await page.evaluate(() => { document.activeElement.blur(); document.getElementById('map-wrap').scrollIntoView({ block: 'start', behavior: 'instant' }); });
+        await sleep(300);
+        await p14Guard(page);
+      }
+      await page.evaluate(() => document.getElementById('btn-fog').click());
+      await sleep(400);
+      await p14Guard(page);
+      await wayBack(page, 'after ×', name);
+      await page.evaluate(() => document.getElementById('true-off').click());
+      await sleep(300);
+      await page.evaluate(() => document.getElementById('final-pill').click());
+      await sleep(400);
+      await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById('btn-fog').click(); });
+      await sleep(500);
+      await p14Guard(page);
+      await wayBack(page, 'with the card open', name);
+      if (page._log.errors.length) bp.push(`${name} errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-reveal] U14-12: at the four sizes, after × on a fog run\'s end card the Final edition pill covers none of 16 countries\' points on the map, at 375 × 760 it covers no board row a Tab walk focuses (RA-G5R1-5) and not the page\'s last control, reached by Tab from the board\'s last row (RA-G5R2-1), and while the true map shows, with the card closed or open, the banner\'s way back takes a press at its centre (U1R-2, U3R-1)', bp.length === 0, bp.slice(0, 4).join('; '));
+  for (const [name, vp] of [P14_SIZES[1], ['1,024 × 768', { width: 1024, height: 768, deviceScaleFactor: 1 }]]) {
+    const page = await openPage(ctx, `p14-kept-point-${vp.width}`, { view: vp, fog: false });
+    try {
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Start(page);
+      await page.evaluate(() => { const D = window.ZedDebug; D.runTo(20); D.pause(); document.getElementById('p-surveillance').scrollIntoView({ block: 'center', behavior: 'instant' }); });
+      await sleep(250);
+      await p14Set(page, 'p-surveillance', 0, true, 1);
+      await waitFor(page, () => document.getElementById('resp-jump').checkVisibility(), null, 20000);
+      await p14Guard(page);
+      const up = await page.evaluate(() => { const j = document.getElementById('resp-jump'); if (!j.checkVisibility()) return false; j.focus(); return document.activeElement === j; });
+      let n = 0;
+      while (up && n < 40 && await page.evaluate(() => document.activeElement.id === 'resp-jump' && document.getElementById('resp-jump').checkVisibility())) { await p14Key(page, 'resp-jump', 'ArrowDown'); await sleep(120); n++; }
+      await sleep(300);
+      await p14Guard(page);
+      const r = await page.evaluate(P14_FOCUS_SEEN), gone = await page.evaluate(() => !document.getElementById('resp-jump').checkVisibility());
+      if (!up || !gone || r.id === 'BODY' || !r.seen) b9.push(`${name}: ${JSON.stringify([up, n, gone, r])}`);
+      if (page._log.errors.length) b9.push(`${name} errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-futures] U14-9: at 1,280 × 720 and 1,024 × 768, the pointer that holds focus while ArrowDown scrolls its sentence into view goes and hands focus to a control in view, never to the page (RA-G5R0-4)', b9.length === 0, b9.join('; '));
+  for (const [name, vp] of P14_SIZES) {
+    const page = await openPage(ctx, `p14-kept-db-${vp.width}`, { view: vp, fog: false });
+    try {
+      await p14Guard(page);
+      await p14Discard(page);
+      await p14RfEnd(page);
+      await page.evaluate(() => document.getElementById('ex-sheet-close').click());
+      await sleep(400);
+      await page.evaluate(() => { const b = document.getElementById('ex-db-map'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); b.focus(); });
+      await sleep(200);
+      await p14Key(page, 'ex-db-map', 'Enter');
+      await sleep(400);
+      await p14Settle(page);
+      await p14Guard(page);
+      const r = await page.evaluate(() => {
+        const $ = (id) => document.getElementById(id), f = document.body.classList.contains('transport-docked') ? $('transport').getBoundingClientRect().top : innerHeight;
+        const iv = (e) => { const b = e.getBoundingClientRect(); return b.height > 0 && b.top >= -0.5 && b.bottom <= f + 0.5; };
+        return { map: window.ZedDebug.fog.trueMap, banner: iv($('true-banner')), at: document.activeElement.id, seen: iv(document.activeElement) };
+      });
+      if (!r.map || !r.banner || !r.seen || (r.at !== 'true-off' && r.at !== 'ex-db-map')) b13.push(`${name}: ${JSON.stringify(r)}`);
+      if (!noErrors(page)) b13.push(`${name} errors` + errNote(page));
+      // (the next page must not open on this exercise's reload cover)
+      await page.evaluate(() => localStorage.removeItem('zed.exercise'));
+    } finally { await page.close(); }
+  }
+  check('[p14-reveal] U14-13: at the four sizes, Enter on the desk\'s Show the true map after the reveal brings the true map\'s banner into view, with focus in view: on the banner\'s way back when the page moved (C6R-1, C6R-2)', b13.length === 0, b13.join('; '));
+  // (RA-G5R0-11) the stamp's press brings the note into view; a stamp it leaves only partly in view hands focus to the note
+  const b11b = [], b3 = [];
+  for (const mode of ['zombie', 'disease']) {
+    // (1,280 × 700: there the press leaves the stamp partly above the view)
+    const page = await openPage(ctx, `p14-kept-stamp-press-${mode}`, { view: { width: 1280, height: 700, deviceScaleFactor: 1 }, fog: false });
+    try {
+      await p14Guard(page);
+      await fogOn(page, mode);
+      await page.evaluate(() => document.getElementById('fog-note-x').click());
+      await sleep(200);
+      await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById('fog-stamp').focus(); });
+      await sleep(150);
+      await p14Key(page, 'fog-stamp', 'Enter');
+      await sleep(300);
+      await p14Settle(page);
+      await p14Guard(page);
+      const r = await page.evaluate(() => { const a = document.activeElement, b = a.getBoundingClientRect(); return { id: a.id, whole: b.top >= -0.5 && b.bottom <= innerHeight + 0.5, note: !document.getElementById('fog-note').hidden }; });
+      if (!r.note || (r.id !== 'fog-note' && !(r.id === 'fog-stamp' && r.whole))) b11b.push(`${mode}: ${JSON.stringify(r)}`);
+      if (page._log.errors.length) b11b.push(`${mode} errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-fog] U14-11: at 1,280 × 700, in both modes, the fog stamp pressed by Enter opens the note in view and leaves focus wholly in view, on the stamp or on the note (RA-G5R0-11)', b11b.length === 0, b11b.join('; '));
+  // (RA-G5R0-8) Set's and Adjust's descriptions are hidden nodes, read as descriptions only, not twice in the reading order
+  for (const [name, vp] of [P14_SIZES[0], P14_SIZES[3]]) {
+    const page = await openPage(ctx, `p14-kept-names-${vp.width}`, { view: vp, fog: false });
+    try {
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Start(page);
+      const d = (b, n) => page.evaluate((x, y) => { const e = document.getElementById(x), s = document.getElementById(y); return !!e && e.getAttribute('aria-describedby') === y && !!s && s.hidden && s.textContent.trim().length > 0; }, b, n);
+      const set = await d('rc-set', 'rc-names');
+      await page.evaluate(() => { window.ZedDebug.runTo(20); window.ZedDebug.pause(); window.ZedDebug.select('076'); });
+      await waitFor(page, () => !document.getElementById('country').hidden);
+      await sleep(300);
+      const adj = await d('rb-adj', 'rb-names');
+      if (!set || (vp.width >= 700 && !adj)) b3.push(`${name}: Set ${set}, Adjust ${adj}`);   // (Adjust's bar shows from 700 px)
+    } finally { await page.close(); }
+  }
+  check('[p14-ready] U14-3: at 1,440 × 900 and 375 × 760 with touch, Set\'s description, and at 1,440 Adjust\'s, name the levers from hidden nodes, so a reading of the page meets them once (RA-G5R0-8)', b3.length === 0, b3.join('; '));
+}
+// U14-20 (SK1-1, G1-RI-R4-6): an order given in the country's panel shows its result: read by checkVisibility, since the markup's
+// hidden attribute and the text say nothing of a fold. In both modes at the four sizes, a batch's full sentence: from 700 px under
+// the folded bar with the country's orders still in view; on a phone repeated in the sheet. Check against luck and Cancel show too.
+async function p14Sentence(ctx) {
+  const bad = [];
+  for (const [name, vp] of P14_SIZES) for (const mode of ['zombie', 'disease']) {
+    const page = await openPage(ctx, `p14-sentence-${vp.width}-${mode}`, { view: vp });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      if (mode === 'disease') await p14Preset(page, 0);
+      await p14Start(page);
+      await p14Rule12(page);
+      await page.evaluate(() => { const D = window.ZedDebug; D.runTo(20); D.pause(); D.batches = true; window.scrollTo(0, 0); D.select('392'); });
+      await waitFor(page, () => !document.getElementById('country').hidden);
+      await p14Settle(page);
+      await page.evaluate(() => document.getElementById('cp-air').click());
+      await p14Settled(page, 60000);
+      await p14Settle(page);
+      await p14Guard(page);
+      const r = await page.evaluate(() => {
+        const $ = (id) => document.getElementById(id), phone = innerWidth < 700, res = $('resp-result'), cp = $('cp-result'), sr = $('country').getBoundingClientRect(), R = (e) => e.getBoundingClientRect();
+        const iv = (el) => { const b = R(el), t = phone ? Math.max(0, sr.top) : 0, u = phone ? Math.min(innerHeight, sr.bottom) : innerHeight; return b.height > 0 && b.top >= t - 0.5 && b.bottom <= u + 0.5; };
+        const o = { orders: iv($('cp-air')) && iv($('cp-border')), name: iv($('cp-name')), text: res.textContent.length > 40 };
+        if (phone) Object.assign(o, { sheet: cp.checkVisibility() && iv(cp), same: cp.textContent === res.textContent });
+        else {
+          const seen = {};
+          for (const id of ['resp-check', 'resp-cancel']) { const e = $(id), h = e.hidden; e.hidden = false; seen[id] = e.checkVisibility(); e.hidden = h; }
+          Object.assign(o, { shown: res.checkVisibility(), inView: iv(res), bar: R(res).top >= R($('resp-bar')).bottom - 1, above: R(res).bottom <= R($('cp-name')).top, check: seen['resp-check'], cancel: seen['resp-cancel'], off: !cp.checkVisibility() });
+        }
+        return o;
+      });
+      const no = Object.keys(r).filter((k) => !r[k]);
+      if (no.length) bad.push(`${name} ${mode}: ${no.join(', ')}`);
+      if (page._log.errors.length) bad.push(`${name} ${mode} errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-during] U14-20: an order given with a country open shows its result by checkVisibility, in both modes at the four sizes: from 700 px under the folded bar and above the country, with Check against luck and Cancel able to show there, its orders and name still in view; on a phone repeated in the sheet, in view (SK1-1, G1-RI-R4-6)',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+}
+// U14-9 (SK1-9): with no country open and the sentence below the view, a pointer on the changed lever's first line, of no height,
+// clear of the name and the level, takes focus to the sentence; it goes once the sentence is in view, by the pointer or by hand,
+// and a change whose sentence is in view shows none.
+async function p14Point(ctx) {
+  const bad = [];
+  for (const [name, vp] of P14_SIZES.slice(1)) {
+    const page = await openPage(ctx, `p14-point-${vp.width}`, { view: vp });
+    try {
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Start(page);
+      await page.evaluate(() => { const D = window.ZedDebug; D.runTo(20); D.pause(); document.getElementById('p-surveillance').scrollIntoView({ block: 'center', behavior: 'instant' }); });
+      await sleep(250);
+      const change = async (id, d = 1) => { await page.evaluate(() => { window.__p14h = document.getElementById('p-surveillance').closest('.slider-row').getBoundingClientRect().height; }); await p14Set(page, id, 0, true, d); await sleep(400); await p14Settled(page); await sleep(150); await p14Guard(page); };
+      const st = () => page.evaluate(() => {
+        const $ = (id) => document.getElementById(id), j = $('resp-jump'), row = $('p-surveillance').closest('.slider-row'), R = (e) => e.getBoundingClientRect(), res = R($('resp-result'));
+        const foot = document.body.classList.contains('transport-docked') ? R($('transport')).top : innerHeight, g = document.createRange();
+        g.selectNodeContents(row.querySelector('label'));
+        const o = R(row.querySelector('output')), b = R(j), l = g.getBoundingClientRect();
+        return { shown: j.checkVisibility(), inRow: row.contains(j), tap: !matchMedia('(pointer: coarse)').matches || !j.checkVisibility() || b.height >= 43.5, same: R(row).height === window.__p14h, clear: b.left >= l.right - 0.5 && b.right <= o.left + 0.5, low: res.bottom > foot, focus: document.activeElement === $('resp-result') };
+      });
+      await change('p-surveillance');
+      const a = await st();
+      if (!a.shown || !a.inRow || !a.tap || !a.same || !a.clear || !a.low) bad.push(`${name} the pointer ${JSON.stringify(a)}`);
+      await page.evaluate(() => document.getElementById('resp-jump').click());
+      await p14Settle(page);
+      await p14Guard(page);
+      const b = await st();
+      if (b.shown || b.low || !b.focus) bad.push(`${name} after its press ${JSON.stringify(b)}`);
+      await p14Guard(page);
+      await page.evaluate(() => { const b = document.getElementById('resp-result').getBoundingClientRect().bottom, t = document.getElementById('transport'), f = document.body.classList.contains('transport-docked') ? t.getBoundingClientRect().top : innerHeight; window.scrollBy({ top: b - f - 60, behavior: 'instant' }); });
+      await sleep(250);
+      await change('p-surveillance', -1);
+      const c = await st();
+      await page.evaluate(() => document.getElementById('resp-result').scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await sleep(250);
+      await p14Guard(page);
+      const d = await st();
+      if (!c.shown || d.shown || d.low) bad.push(`${name} by hand ${JSON.stringify([c.shown, d.shown, d.low])}`);
+      await change('p-cordons');
+      const e = await st();
+      if (e.shown || e.low) bad.push(`${name} the sentence in view ${JSON.stringify([e.shown, e.low])}`);
+      if (page._log.errors.length) bad.push(name + ' errors' + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-futures] U14-9: with the sentence below the view a pointer on the changed lever\'s line, of no height and clear of its name and level, takes focus to the sentence and goes; it goes when the sentence is scrolled into view, and shows for no change whose sentence is in view (SK1-9)',
+    bad.length === 0, bad.slice(0, 3).join('; '));
+}
+// U14-3 (RF-1): Replay and New seed play at once, so at speed 1 no frame shows Ready's cue, kicker or day-0 note while playing, and
+// a lever moved in that window keeps the run playing, as a starting setting.
+async function p14Frames(ctx) {
+  const page = await openPage(ctx, 'p14-frames', { view: P14_SIZES[0][1] }), bad = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Open(page);
+    await p14Start(page);
+    await page.evaluate(() => { window.ZedDebug.setSpeed(1); document.getElementById('btn-play').click(); });
+    await sleep(900);
+    for (const id of ['ec-replay', 'ec-new']) {
+      const r = await page.evaluate((x) => new Promise((done) => {
+        const $ = (i) => document.getElementById(i), D = window.ZedDebug;
+        let n = 0, shown = 0, day0 = 0;
+        const tick = () => {
+          if (document.body.classList.contains('is-playing') && D.sim.day === 0) { day0++; if (!$('ready-cue').hidden || !$('resp-ready').hidden || /^Day 0/.test($('resp-note').textContent) || / press Play$/.test($('rl-long').textContent)) shown++; }
+          if (++n < 45) requestAnimationFrame(tick); else done({ shown, day0 });
+        };
+        $(x).click();
+        requestAnimationFrame(tick);
+      }), id);
+      if (r.shown || r.day0 < 2) bad.push(`${id} ${JSON.stringify(r)}`);
+    }
+    const k = await page.evaluate(() => {
+      const $ = (i) => document.getElementById(i), D = window.ZedDebug, i = $('p-cordons'), to = +i.value ? 0 : 1;
+      $('ec-replay').click();
+      const day = D.sim.day;
+      i.value = String(to); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true }));
+      return { to, day };
+    });
+    await sleep(900);
+    const m = await page.evaluate(() => { const D = window.ZedDebug; return { playing: document.body.classList.contains('is-playing'), p0: D.run.params0.cordons, day: D.sim.day, ints: D.sim.events.filter((e) => e.type === 'intervention').length }; });
+    await page.evaluate(() => window.ZedDebug.pause());
+    if (k.day !== 0 || !m.playing || m.p0 !== k.to || !m.day || m.ints) bad.push('a lever in the window ' + JSON.stringify([k, m]));
+    if (page._log.errors.length) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-ready] U14-3: through Replay and New seed at speed 1 no frame of a playing run at day 0 shows Ready\'s cue, kicker, day-0 note or label, and a lever moved in that window keeps the run playing and is a starting setting (RF-1)',
+    bad.length === 0, bad.join('; '));
+}
+// U14-8: the first load under reduced motion keeps the banner whole, focus on Play (rcU6-3); a code link's first view says to press
+// Play (SK1-12); the run's shortcuts do nothing while New outbreak is open, wherever focus is (C1-2).
+async function p14First(ctx) {
+  const bad = [];
+  for (const [name, vp] of [P14_SIZES[3], ['1024×768 touch', { width: 1024, height: 768, deviceScaleFactor: 1, isMobile: true, hasTouch: true }]]) {
+    const page = await openPage(ctx, `p14-first-rm-${vp.width}`, { view: vp, reduced: true });
+    try {
+      await sleep(300);
+      await p14Guard(page);
+      const r = await page.evaluate(() => { const b = document.getElementById('demo-banner').getBoundingClientRect(), a = document.getElementById('demo-choose').getBoundingClientRect(); return { focus: document.activeElement === document.getElementById('btn-play'), top: scrollY === 0, whole: b.top >= -0.5 && b.bottom <= innerHeight + 0.5 && a.top >= -0.5, paused: !document.body.classList.contains('is-playing') }; });
+      if (Object.values(r).some((v) => !v)) bad.push(`${name} ${JSON.stringify(r)}`);
+    } finally { await page.close(); }
+  }
+  check('[p14-label] U14-8: the first load with reduced motion at 375 × 760 and 1,024 × 768 with touch: paused, focus on Play, the page not scrolled and the banner whole (rcU6-3)', bad.length === 0, bad.join('; '));
+  const cl = [];
+  for (const [name, vp] of [P14_SIZES[1], P14_SIZES[3]]) {
+    const page = await openPage(ctx, `p14-first-code-${vp.width}`, { view: vp, hash: '#Z2-ISL-5-75562253245102' });
+    try {
+      await sleep(300);
+      await p14Guard(page);
+      const r = await page.evaluate(() => { const $ = (id) => document.getElementById(id), e = $('run-label'), b = e.getBoundingClientRect(), t = (innerWidth < 700 ? $('rl-short') : $('rl-long')).textContent; return { ready: window.ZedDebug.ready, says: / · press Play$/.test(t), inView: !e.hidden && b.top >= -0.5 && b.bottom <= innerHeight + 0.5, lines: Math.round(b.height / parseFloat(getComputedStyle(e).lineHeight)) === 1 }; });
+      if (Object.values(r).some((v) => !v)) cl.push(`${name} ${JSON.stringify(r)}`);
+    } finally { await page.close(); }
+  }
+  check('[p14-label] U14-8: a code link\'s first view at 1,280 × 720 and 375 × 760 says to press Play in the run label, on one line, in view (SK1-12)', cl.length === 0, cl.join('; '));
+  const page = await openPage(ctx, 'p14-first-keys', { view: P14_SIZES[1][1] }), ks = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Open(page);
+    await p14Start(page);
+    await page.evaluate(() => { const D = window.ZedDebug; D.runTo(20); D.pause(); window.__p14 = D.sim; });
+    await p14Open(page);
+    await p14Guard(page);
+    const t = await page.evaluate(() => { const r = document.getElementById('setup-title').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.click(t.x, t.y);
+    await sleep(150);
+    for (const key of ['Space', 'r', 'n', '.', 'ArrowLeft']) {
+      await p14Key(page, 'BODY', key);
+      await sleep(250);
+      const r = await page.evaluate(() => { const D = window.ZedDebug; return { same: D.sim === window.__p14, day: D.sim.day, playing: document.body.classList.contains('is-playing'), open: !document.getElementById('setup').hidden, view: document.getElementById('scrubber').getAttribute('aria-valuenow') }; });
+      if (!r.same || r.day !== 20 || r.playing || !r.open || r.view !== '20') ks.push(`${key} ${JSON.stringify(r)}`);
+    }
+    if (page._log.errors.length) ks.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-label] U14-8: with New outbreak open over your own run and focus on the page, Space, R, N, "." and the arrows do nothing: the run stays paused at its day (C1-2)', ks.length === 0, ks.join('; '));
+  const mq = await openPage(ctx, 'p14-first-mq', { view: P14_SIZES[1][1] });
+  try {
+    await mq.evaluate(() => window.ZedDebug.pause());
+    await p14Open(mq);
+    await p14Start(mq);
+    const pop = () => mq.evaluate(() => document.getElementById('rc-set').getAttribute('aria-haspopup'));
+    const a = await pop();
+    await mq.setViewport({ width: 1000, height: 720, deviceScaleFactor: 1 });
+    await sleep(200);
+    const b = await pop(), c = await mq.evaluate(() => /^World response at the start: Surveillance /.test(document.getElementById('rc-lv').textContent));
+    await mq.setViewport({ width: 600, height: 720, deviceScaleFactor: 1 });
+    await sleep(200);
+    const d = await mq.evaluate(() => /^World response at the start: [^A-Z]/.test(document.getElementById('rc-lv').textContent));
+    await mq.setViewport(P14_SIZES[1][1]);
+    await sleep(200);
+    const e = await pop();
+    check('[p14-label] U14-8: Set\'s aria-haspopup follows a live resize across 1,100 px, and the cue\'s names one across 700 px, with no other step of the run (SK1-16, SK1-14)', a === null && b === 'dialog' && c && d && e === null, JSON.stringify([a, b, c, d, e]));
+  } finally { await mq.close(); }
+}
+// U14-2 (SK2-1, SK1-10, SK1-6): the chosen start place and patient zero are not cut, the phone's compact button stays in its row with
+// its month first, and the 2×2 chooser holds at 360 px.
+async function p14Places(ctx) {
+  const bad = [];
+  for (const [name, vp] of P14_SIZES) {
+    const page = await openPage(ctx, `p14-places-${vp.width}`, { view: vp });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      const phone = vp.width < 700;
+      if (phone) { await page.evaluate(() => document.getElementById('su-more').click()); await sleep(150); }
+      await p14Guard(page);
+      const r = await page.evaluate(() => {
+        const cv = document.createElement('canvas').getContext('2d');
+        const cut = (s) => { const c = getComputedStyle(s), room = s.getBoundingClientRect().width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); cv.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; return { n: s.options.length, cut: [...s.options].filter((o) => cv.measureText(o.text).width > room).length }; };
+        return { region: cut(document.getElementById('setup-region')), pz: cut(document.getElementById('pz-select')) };
+      });
+      if (r.region.n < 13 || r.region.cut || (!phone && (r.pz.n < 200 || r.pz.cut))) bad.push(`${name} ${JSON.stringify(r)}`);
+      if (phone) for (const mode of ['zombie', 'disease']) {
+        if (mode === 'disease') { await p14Preset(page, 0); await page.evaluate(() => document.getElementById('su-more').click()); await sleep(150); await p14Guard(page); }
+        const m = await page.evaluate(() => {
+          const $ = (id) => document.getElementById(id), s = $('setup-region'), L = [...s.options].sort((a, b) => b.text.length - a.text.length)[0];
+          s.value = L.value; s.dispatchEvent(new Event('change', { bubbles: true }));
+          const open = $('pz-select').getBoundingClientRect().width;   // (U2R-1: opened, the list keeps its room)
+          $('su-more').click();
+          const b = $('su-more'), t = $('su-mt'), row = b.parentNode.getBoundingClientRect(), R = b.getBoundingClientRect(), mo = $('month-select').selectedOptions[0].text;
+          return { inRow: R.right <= row.right + 0.5 && document.documentElement.scrollWidth <= innerWidth, whole: t.scrollWidth <= t.clientWidth && getComputedStyle(t).overflow !== 'hidden' && b.scrollWidth <= b.clientWidth, first: t.textContent === mo,
+            title: !b.hasAttribute('title'), name: b.getAttribute('aria-label').startsWith(mo + ' · ') && b.getAttribute('aria-label').endsWith(L.text.replace(/^.*?: /, '') + ': more where and when settings'), pz: $('pz-select').getBoundingClientRect().width >= 140, open: open >= 140 };
+        });
+        if (Object.values(m).some((v) => !v)) bad.push(`${name} ${mode} the compact button ${JSON.stringify(m)}`);
+      }
+      if (page._log.errors.length) bad.push(name + ' errors' + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-drawer] U14-2: at the four sizes none of Brazil\'s start places is cut in its list, and from 700 px no patient zero; on a phone, in both modes, the compact button holds the month, whole and with no clipping box, inside its row, the place in its name and no title to say it again, and the list keeps its room with the button open (SK2-1, SK1-10, RI-G5R0-2, U2R-1, RA-G5R1-3)',
+    bad.length === 0, bad.slice(0, 3).join('; '));
+  const cols = [];
+  for (const [w, want] of [[360, 2], [320, 1]]) {
+    const page = await openPage(ctx, `p14-places-${w}`, { view: { width: w, height: 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true } });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Guard(page);
+      const n = await page.evaluate(() => ['#outbreak-group .mode-options', '#pg-preset-options'].map((s) => getComputedStyle(document.querySelector(s)).gridTemplateColumns.split(' ').length));
+      if (n.some((k) => k !== want)) cols.push(`${w}: ${n.join()}`);
+    } finally { await page.close(); }
+  }
+  check('[p14-drawer] U14-2: the chooser keeps two columns at 360 px and has one at 320 px (SK1-6)', cols.length === 0, cols.join('; '));
+}
+// U14-3 (SK1-7, SK1-8): Set's Start drops the run's day-0 orders, as plan 2.1 C says, and its footer says which; on a phone in one line.
+async function p14Foot(ctx) {
+  const bad = [];
+  for (const [name, vp] of P14_SIZES.slice(2)) {
+    const page = await openPage(ctx, `p14-foot-${vp.width}`, { view: vp }), phone = vp.width < 700;
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await p14Start(page);
+      const order = async () => {
+        await page.evaluate(() => window.ZedDebug.select('076'));
+        await waitFor(page, () => !document.getElementById('country').hidden);
+        await page.evaluate(() => { document.getElementById('cp-air').click(); });
+        await sleep(200);
+        await page.evaluate(() => document.getElementById('cp-close').click());
+        await sleep(200);
+      };
+      const foot = () => page.evaluate(() => { const f = document.getElementById('su-foot'); return { t: f.textContent, lines: Math.round(f.getBoundingClientRect().height / parseFloat(getComputedStyle(f).lineHeight)), src: document.getElementById('su-source').textContent }; });
+      await order();
+      await p14Open(page);
+      await p14Guard(page);
+      const a = await foot();
+      await p14Shut(page);
+      await page.evaluate(() => document.getElementById('rc-set').click());
+      await waitFor(page, () => !document.getElementById('setup').hidden);
+      await sleep(450);
+      await p14Guard(page);
+      const b = await foot(), drop = "Drops Brazil's flight ban.";
+      if (a.t !== (phone ? 'Replaces your run (1 day-0 order)' : 'Opens ready at day 0. Replaces your run (day 0, 1 day-0 order).') || b.t !== (phone ? `Replaces your run. ${drop}` : `Opens ready at day 0. Replaces your run (day 0, 1 day-0 order). ${drop}`) || (phone && (a.lines !== 1 || b.lines !== 1)) || b.src !== 'This run\'s starting settings.') bad.push(`${name} ${JSON.stringify([a, b])}`);
+      await page.evaluate(() => document.getElementById('btn-start').click());
+      await waitFor(page, () => window.ZedDebug.ready && document.getElementById('setup').hidden);
+      if (await page.evaluate(() => window.ZedDebug.run.orders0.length)) bad.push(`${name}: the order stayed`);
+      if (phone) {
+        // a custom disease (from preset 0 by one named slider) with a day-0 order: a name too long for the line gives its count, one line, and the levers stay above the footer
+        await p14Open(page);
+        await p14Preset(page, 0);
+        await page.evaluate(() => { document.getElementById('su-about').open = true; });
+        await p14Set(page, 'sp-R0', 0, false, 1);
+        await p14Start(page);
+        await p14Rule12(page);
+        await order();
+        await page.evaluate(() => document.getElementById('rc-set').click());
+        await waitFor(page, () => !document.getElementById('setup').hidden);
+        await sleep(450);
+        await p14Rule12(page);
+        await p14Guard(page);
+        const c = await foot(), f = await page.evaluate(P14_DRAWER);
+        if (c.t !== 'Replaces your run. Drops 1 day-0 order.' || c.lines !== 1 || f.slack < 0) bad.push(`${name} a custom disease ${JSON.stringify([c, f.slack])}`);
+      }
+      if (page._log.errors.length) bad.push(name + ' errors' + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-ready] U14-3: Set\'s Start drops the day-0 order, its footer naming it, with "This run\'s starting settings." as the source line; New outbreak by its button counts it; at 375 × 760 each in one line, in a custom disease too, with the levers above the footer (SK1-7, SK1-8, SK1-14)',
+    bad.length === 0, bad.slice(0, 3).join('; '));
+}
+// U14-21 (RA-G4R1-6): the speed keys and the day keys speak, as the day buttons do.
+async function p14Speak(ctx) {
+  const page = await openPage(ctx, 'p14-speak', { view: P14_SIZES[1][1] }), bad = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Open(page);
+    await p14Start(page);
+    await page.evaluate(() => { const D = window.ZedDebug; D.runTo(20); D.pause(); document.activeElement.blur(); });
+    await sleep(100);
+    await p14Ear(page);
+    for (const [key, want] of [['1', '2 days a second'], ['3', '15 days a second'], ['2', '5 days a second']]) {
+      await p14Key(page, 'BODY', key);
+      await sleep(120);
+      if (!(await p14Heard(page)).includes(want)) bad.push(`key ${key}`);
+    }
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      await page.evaluate(() => { window.__p14said.length = 0; });   // (RI-G5R0-5: said once, so each press is heard alone)
+      await p14Key(page, 'BODY', key);
+      await sleep(250);
+      const r = await page.evaluate(() => ({ now: document.getElementById('scrubber').getAttribute('aria-valuetext'), said: window.__p14said.filter(Boolean) }));
+      if (r.said.length !== 1 || r.said[0] !== r.now) bad.push(`key ${key}: ${r.said.length} lines`);
+    }
+    if (page._log.errors.length) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-timeline] U14-21: #live says the speed on 1, 2 and 3 and the day on the arrow keys, once each (RA-G4R1-6, RI-G5R0-5)', bad.length === 0, bad.join('; '));
+}
+// U14-9 (RA-G2R2-1, RA-G2R2-2, RI-G2R2-2, RA-G2R2-3), at 768 × 1,024 with touch: Cancel is described and a pressed check says it
+// started; its verdict is read once, by focus; a batch nobody pressed by #live; R from Cancel leaves Play in view, focus on it.
+async function p14Cancel(ctx) {
+  const page = await openPage(ctx, 'p14-cancel', { view: P14_SIZES[2][1] }), bad = [];
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Open(page);
+    await p14Start(page);
+    await page.evaluate(() => { const D = window.ZedDebug; D.runTo(20); D.pause(); });
+    await p14Ear(page);
+    await p14Order(page, '352');
+    await p14Settled(page);
+    await page.evaluate(() => { document.getElementById('cp-close').click(); const k = document.getElementById('resp-check'); k.focus(); k.click(); });
+    await p14Settled(page, 60000);
+    await sleep(5600);   // (past the 5 s gate of #live, which a second reading would wait for)
+    const a = await page.evaluate(() => ({ focus: document.activeElement.id, text: document.getElementById('resp-result').textContent, said: window.__p14said.slice() }));
+    if (a.focus !== 'resp-result' || a.said.includes(a.text) || !a.said.some((t) => /^Checking against luck \(1 of 5\)…$/.test(t))) bad.push(`pressed ${JSON.stringify([a.focus, a.said.includes(a.text), a.said.length])}`);
+    // a batch nobody pressed: the sentence by #live, focus elsewhere
+    await page.evaluate(() => { window.ZedDebug.batches = true; window.__p14said.length = 0; });
+    await p14Order(page, '124');
+    await p14Settled(page, 60000);
+    if (!await waitFor(page, () => window.__p14said.includes(document.getElementById('resp-result').textContent), null, 7000)) bad.push('a batch not pressed: no sentence by #live');
+    // a pressed check paused by a hidden tab holds Cancel, at the foot of the page, with Play above the view
+    await page.evaluate(() => { window.ZedDebug.batches = false; });
+    await p14Order(page, '496');
+    await p14Settled(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.getElementById('cp-close').click();
+      const k = document.getElementById('resp-check'); k.focus(); k.click();
+    });
+    await p14Running(page);
+    await sleep(300);
+    const c = await page.evaluate(() => { const $ = (id) => document.getElementById(id), x = $('resp-cancel'), d = $(x.getAttribute('aria-describedby') || 'x'); return { focus: document.activeElement === x, desc: !!d && /^Checking against luck/.test(d.textContent) }; });
+    if (!c.focus || !c.desc) bad.push(`Cancel ${JSON.stringify(c)}`);
+    await page.evaluate(() => { document.getElementById('resp-cancel').scrollIntoView({ block: 'center', behavior: 'instant' }); });
+    await sleep(200);
+    await p14Guard(page);
+    const up = await page.evaluate(() => document.getElementById('btn-play').getBoundingClientRect().bottom < 0);
+    await p14Key(page, 'resp-cancel', 'r');
+    await sleep(300);
+    await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); window.ZedDebug.pause(); });
+    await p14Guard(page);
+    const d = await page.evaluate(() => { const p = document.getElementById('btn-play'), r = p.getBoundingClientRect(); return { focus: document.activeElement === p, inView: r.top >= -0.5 && r.bottom <= innerHeight + 0.5 }; });
+    if (!up || !d.focus || !d.inView) bad.push(`R from Cancel ${JSON.stringify([up, d])}`);
+    if (page._log.errors.length) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-futures] U14-9: at 768 × 1,024 with touch a pressed check says it started and Cancel is described by the sentence; its verdict is read once, by focus on the sentence, and a batch nobody pressed by #live; R from Cancel leaves focus on Play, in view (RA-G2R2-1, RA-G2R2-2, RI-G2R2-2, RA-G2R2-3)',
+    bad.length === 0, bad.slice(0, 3).join('; '));
 }
 // U14-27 (plan 2.1's smaller items) at 1,440 px: New outbreak opened from the untouched demo shows Brazil and Sprinter (ZM-9);
 // the fallen tile's denominator is explained in visible text outside ts-fallen (ZM-11); Fog of war's note (FW-11); zombie and
@@ -12382,7 +13458,7 @@ async function p14Small(ctx) {
       await q.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.select('076'); });
       await waitFor(q, () => !document.getElementById('country').hidden);
       await q.focus('#cp-start');
-      await q.keyboard.press('Enter');
+      await p14Key(q, 'cp-start', 'Enter');
       if (!await waitFor(q, () => window.ZedDebug.ready && !window.ZedDebug.run.demo)) { bad.push(`${name}: the quick start did not open Ready`); continue; }
       await sleep(300);
       await p14Rule12(q);
@@ -12475,7 +13551,7 @@ async function p14AxeS4(ctx) {
       await sleep(300);
       await page.evaluate(() => { const f = document.getElementById('help-keys'); if (f) f.open = true; });
       await scan('the help');
-      await page.keyboard.press('Escape');
+      await p14Key(page, 'help', 'Escape');
       await sleep(150);
       await p14Open(page);
       await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
@@ -12522,8 +13598,8 @@ const P14_SEEN = () => {
 async function p14Walk(page, start, stop, need, tag, bad) {
   await page.evaluate((s) => document.querySelector(s).focus(), start);
   const seen = new Set();
-  for (let k = 0; k < 60; k++) {
-    await page.keyboard.press('Tab');
+  for (let k = 0, at = start; k < 60; k++) {
+    at = await p14KeyAt(page, at, 'Tab', { walk: true });
     await sleep(90);
     await p14Rule12(page);
     const s = await page.evaluate(P14_SEEN);
@@ -12648,6 +13724,7 @@ const p14Pts = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 function p14Agrees(r) {
   const b = r.b, t = r.text, pts = b && b.r ? b.r.pp.map((p) => p.pts).sort((x, y) => x - y) : [];
   if (!b || b.state !== 'done' || pts.length !== 5 || b.pairs.length !== 5 || b.r.D !== p14Day(b.pairs) || !t.includes(' by day ' + b.r.D)) return false;
+  if (b.r.pp.every((p) => !p.dir)) return t.includes(' no difference seen in 5 ') && t.includes(' stayed within a point in all 5');   // (SK1-3)
   if (!t.includes(pts[0] === pts[4] ? p14Pts(pts[0]) + ' point' : `${p14Pts(pts[0])} to ${p14Pts(pts[4])} points`)) return false;
   if (b.r.clear) return t.includes(' in 5 of 5 ') && t.includes(` (median ${p14Pts(pts[2])}`);
   const n = [['up', 1], ['down', -1], ['within a point', 0]].map(([w, d]) => [b.r.pp.filter((p) => p.dir === d).length, w]).filter(([k]) => k);
@@ -12669,7 +13746,7 @@ async function p14Futures(ctx) {
     await p14Settled(page);
     const ice = await p14Res(page);
     if (!/^Iceland's flight ban: not clear from 5 futures\. Run with and without it on the same luck from day 20, it changed humans left by day \d+ by [−+]?\d+ to [−+]?\d+ points \([^)]+\)\. Its effect was not the same in every future: it may be small, or depend on luck\.$/.test(ice.text) ||
-      !p14Agrees(ice) || ice.check || !ice.labels.some((l) => /^This future without Iceland's flight ban: [<>]?\d+% left \(one future; see the result for five\)$/.test(l))) bad.push('Iceland ' + JSON.stringify([ice.text.slice(0, 160), ice.labels]));
+      !p14Agrees(ice) || ice.check || !ice.labels.some((l) => /^This future without Iceland's flight ban: [<>]?\d+% left( by day \d+)? \(one future; see the result for five\)$/.test(l))) bad.push('Iceland ' + JSON.stringify([ice.text.slice(0, 160), ice.labels]));
     // the same change after Replay, and in a second page of the same run: the same verdict
     await p14Replay(page, 20);
     await p14Order(page, '352');
@@ -12936,10 +14013,19 @@ async function p14Ends(ctx) {
       window.ZedDebug.oddsResults.forEach((x) => { n[x.outcome === 'fell' ? 0 : x.outcome !== 'contained' ? 1 : x.everInfectedFrac <= C ? 3 : 2]++; });
       const cats = [0, 1, 2, 3].filter((k) => k || n[k]);
       return { num: document.getElementById('odds-num').textContent, unit: document.getElementById('odds-unit').textContent, text: document.getElementById('odds-text').textContent, n,
-        list: cats.map((k) => `${n[k]} ${T('odds.v' + k)}`).join(', '), want: `of 10 replays ${T('odds.v3')}, like this one`,
+        list: cats.map((k) => `${n[k]} ${T((n[k] === 1 ? 'odds.one' : 'odds.v') + k)}`).join(', '), want: `of 10 replays ${T((n[3] === 1 ? 'odds.one' : 'odds.v') + 3)}, like this one`,
         segs: [...document.querySelectorAll('#odds-bar .seg-label')].map((x) => x.textContent).join(' | '), segWant: cats.filter((k) => n[k]).map((k) => `${T('odds.s' + k)} ${n[k]}`).join(' | ') };
     });
     if (!ran || od.num !== String(od.n[3]) || od.unit !== od.want || !od.text.startsWith(`In 10 replays: ${od.list}. Median share ever infected `) || od.segs !== od.segWant) bad.push('the replays ' + JSON.stringify(od));
+    // (rcU2-2) a count of 1 takes the singular, in its clause and, on a run that ended so, in the headline
+    await p14Code(page, await p11Code(page, 'covid', '156', 18));
+    await page.evaluate(() => window.ZedDebug.runToEnd());
+    await sleep(400);
+    await page.bringToFront();
+    await page.evaluate(() => document.getElementById('odds-run').click());
+    if (!await waitFor(page, () => /^In 10 replays: /.test(document.getElementById('odds-text').textContent), null, 60000)) bad.push('the count of 1 did not run');
+    const one = await page.evaluate(() => { const $ = (id) => document.getElementById(id); return [$('odds-text').textContent, $('odds-num').textContent, $('odds-unit').textContent]; });
+    if (!one[0].startsWith('In 10 replays: 9 were still spreading at day 730, 0 ended with the epidemic over, 1 was contained. ') || one[1] !== '1' || one[2] !== 'of 10 replays was contained, like this one') bad.push('a count of 1 ' + JSON.stringify(one));
     // the day-730 card's two-year line: a COVID-19-like run still spreading at the end
     await p14Code(page, P14_EARLY);
     await page.evaluate(() => window.ZedDebug.runToEnd());
@@ -13136,7 +14222,7 @@ async function p14Fog(ctx) {
     if (!okA(rl) || rl.tip !== a.tip) bad.push(`reloaded: ${JSON.stringify(rl)}`);
     // the fog note and the announcements: F off, the button on (within 5 s of each other), each said within a second
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
-    await page.keyboard.press('f');
+    await p14Key(page, 'BODY', 'f');
     const s1 = await p14Said(page, 'Fog of war off: you see the true state.');
     await page.click('#btn-fog');
     const s2 = await p14Said(page, 'Fog of war on: you see only what governments report, as of their last report.');
@@ -13160,9 +14246,9 @@ async function p14Fog(ctx) {
     const gd = await page.evaluate(() => { const a = document.activeElement, s = document.getElementById('g-official'); return window.ZedDebug.guideOpen && !!s && !!a && s.contains(a); });
     await page.evaluate(() => document.getElementById('guide-close').click());
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
-    await page.keyboard.press('f');
+    await p14Key(page, 'BODY', 'f');
     const off = await page.evaluate(() => document.getElementById('fog-note').hidden);
-    await page.keyboard.press('f');
+    await p14Key(page, 'BODY', 'f');
     if (!s1 || !s2 || !nt.shown || !nt.text.includes('Cover-ups stay hidden until admitted') || nt.link !== 'Official figures (fog of war)' || !dis[0] || dis[1] !== 'btn-fog' || !re || dz !== 'fog-stamp' || !gd || !off) {
       bad.push(`note and announcements: ${JSON.stringify({ s1, s2, nt: nt.shown, dis, re, dz, gd, off })}`);
     }
@@ -13341,7 +14427,7 @@ async function p14Report(ctx) {
     await p10CommitNone(page);
     await p10Play(page);
     if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'reveal', null, 30000)) throw new Error('no reveal');
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-title', 'Escape');
     const db = await page.evaluate(() => {
       const $ = (id) => document.getElementById(id), X = window.ZExercise;
       return { done: $('ex-fac').classList.contains('ex-done'), bar: !$('ex-db').hidden && $('ex-db-aar').textContent === X.t('sheet.report') && $('ex-db-map').textContent === X.t('rv.trueMap'),
@@ -13350,7 +14436,7 @@ async function p14Report(ctx) {
     });
     if (!lock0 || !db.done || !db.bar || !db.live || !db.kept || db.form || db.fog) bad.push(`the debrief bar ${JSON.stringify(db)}, fog locked before the reveal ${lock0}`);
     await page.click('#btn-fog');
-    const m1 = await page.evaluate(() => [document.getElementById('ex-db-map').textContent === window.ZExercise.t('rv.hideMap'), document.getElementById('btn-fog').getAttribute('aria-pressed')]);
+    const m1 = await page.evaluate(() => [document.getElementById('ex-db-map').textContent === window.ZExercise.t('rv.backMap'), document.getElementById('btn-fog').getAttribute('aria-pressed')]);
     await page.click('#ex-db-map');
     const m2 = await page.evaluate(() => [document.getElementById('ex-db-map').textContent === window.ZExercise.t('rv.trueMap'), document.getElementById('btn-fog').getAttribute('aria-pressed')]);
     if (!m1[0] || m1[1] !== 'false' || !m2[0] || m2[1] !== 'true') bad.push(`Fog of war and the debrief bar's map after the reveal ${JSON.stringify([m1, m2])}`);
@@ -13399,7 +14485,9 @@ async function p14Report(ctx) {
     await page.click('#ex-aar-cmp');
     const cf = await page.evaluate(() => { const X = window.ZExercise, l = document.querySelector('#ex-sheet-body label[for="ex-paste"]'); return [!!l && l.textContent === X.t('aar.cmp.paste'), document.getElementById('ex-cmp-add').textContent === X.t('aar.cmp.add')]; });
     const add = async (t) => { await page.evaluate((x) => { document.getElementById('ex-paste').value = x; }, t); await page.click('#ex-cmp-add'); return page.evaluate(() => (document.getElementById('ex-paste-msg').hidden ? '' : document.getElementById('ex-paste-msg').textContent)); };
-    const msgs = [await add(planText), await add(recText)];
+    // (a second copy of the record, its clock moved: this session's own is refused, C5-5)
+    const recOther = await page.evaluate((t) => { const X = window.ZExercise, d = X.decode(t).record; d.meta = Object.assign({}, d.meta, { clock: d.meta.clock + 1 }); return X.encode(d); }, recText);
+    const msgs = [await add(planText), await add(recOther)];
     const want = await p10T(page, 'aar.cmp.plan');
     await page.click('#ex-cmp-go');
     await waitFor(page, () => { const a = window.ZedDebug.exercise.aar(); return a && a.cmp && !a.busy && window.ZedDebug.exercise.state.sheet === 'report'; }, null, 60000);
@@ -13443,18 +14531,18 @@ async function p14Planner(ctx) {
     const a = await page.evaluate(() => {
       const $ = (id) => document.getElementById(id), X = window.ZExercise, h = document.querySelector('#ex-sheet-body > .ex-how');
       return { how: !!h && h.querySelector('summary').textContent === X.t('how.title') && h.textContent.includes(X.t('how.gloss')), home: $('ex-pl-home').value === '' && $('ex-pl-home').options[0].textContent === X.t('planner.choose'),
-        code: $('ex-pl-code').hidden, rule: $('ex-pl-day').disabled && !$('ex-pl-lead').disabled, box: $('ex-pl-rt').getAttribute('aria-label') === X.t('planner.copyPlan'), fold: h.querySelector('summary').getBoundingClientRect().height >= 24 };
+        code: $('ex-pl-code').hidden, rule: $('ex-pl-day').disabled && !$('ex-pl-lead').disabled, box: $('ex-pl-rt').getAttribute('aria-label') === X.t('planner.planText'), fold: h.querySelector('summary').getBoundingClientRect().height >= 24 };
     });
     if (!a.how || !a.home || !a.code || !a.rule || !a.box || !a.fold) bad.push(`the planner opened ${JSON.stringify(a)}`);
     // EP-2: Esc in a text field, then Esc twice on the changed plan; the draft is gone
     await p10Set(page, '#ex-pl-title', 'Draft one');
     await page.focus('#ex-pl-title');
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-pl-title', 'Escape');
     const e1 = await st();
     await page.focus('#ex-sheet-title');
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-title', 'Escape');
     const e2 = await st();
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-close', 'Escape');
     const e3 = await st();
     await open();
     const e4 = await st();
@@ -13481,7 +14569,7 @@ async function p14Planner(ctx) {
     await page.click('#ex-pl-setup');
     await sleep(300);
     const c5 = await page.evaluate(() => [!document.getElementById('setup').hidden, window.ZedDebug.exercise.state.sheet]);
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'pz-select', 'Escape');
     await sleep(300);
     const c6 = await st();
     if (c1.close !== await T('planner.discard') || an[0] !== c1.close || an[1] !== await T('sheet.close') || c1.sheet !== 'plan' || c2.close !== '×' || copied !== await T('status.copied') || c3.sheet || c4.title !== 'Draft two' || !c5[0] || c5[1] || c6.sheet !== 'plan' || c6.title !== 'Draft two')
@@ -13492,7 +14580,7 @@ async function p14Planner(ctx) {
     const wp = await page.evaluate(() => {
       const X = window.ZExercise, r = document.querySelector('.ex-pl-inj'), s = r.querySelector('[data-f="step"]');
       return { n: s.options.length, value: s.value !== '', label: s.closest('label').querySelector('span').textContent === X.t('planner.injSetting'), truth: !r.querySelector('[data-f="truth"]'),
-        hint: r.textContent.includes(X.t('planner.textHelp')), sees: r.textContent.includes(X.t('planner.sees', { line: '…' })) };
+        hint: r.textContent.includes(X.t('planner.textHelp')), sees: r.textContent.includes(X.t('planner.sees', { line: X.t('sees.same') })) };
     });
     if (wp.n < 2 || !wp.value || !wp.label || !wp.truth || !wp.hint || !wp.sees) bad.push(`World posture ${JSON.stringify(wp)}`);
     // (G3's fix round 2) EP-7's line follows the row at once: the text as it is typed, Silent, the country
@@ -13529,9 +14617,12 @@ async function p14Planner(ctx) {
         err(rows[1].querySelector('[data-f="n"]')), err(rows[2].querySelector('[data-f="key"]'))], key: rows[2].querySelector('[data-f="key"]').options[0].textContent, imp: rows[1].querySelector('[data-f="key"]').value,
         beside: document.getElementById('ex-pl-rmsg').hidden ? '' : document.getElementById('ex-pl-rmsg').textContent, list: [...document.querySelectorAll('#ex-pl-errs button')].map((b) => b.textContent) };
     });
+    // (RA-G5R1-6: by mouse each link to a fault is at least 24 px tall)
+    await p14Guard(page);
+    const errH = await page.evaluate(() => Math.min(...[...document.querySelectorAll('#ex-pl-errs button')].map((b) => b.getBoundingClientRect().height)));
     // (G3's fix round 1: by keyboard, the field then shows the focus ring, not the problem's red outline)
     await page.focus('#ex-pl-errs button');
-    await page.keyboard.press('Enter');
+    await p14KeyAt(page, '#ex-pl-errs button', 'Enter');
     const go = await page.evaluate(() => { const a = document.activeElement, e = document.querySelector('#ex-pl .ex-err'); return a.id + (a.matches(':focus-visible') && !!e && getComputedStyle(a).outlineColor !== getComputedStyle(e).color ? '' : ' without the focus ring'); });
     await page.select('#ex-pl-home', '784');
     const fixed = await page.evaluate(() => [!document.getElementById('ex-pl-home').hasAttribute('aria-invalid'), document.querySelectorAll('#ex-pl-errs button').length]);
@@ -13543,8 +14634,8 @@ async function p14Planner(ctx) {
       const own = (e) => { const s = []; for (let n = (e.closest('.ex-field') || e).nextElementSibling; n && n.matches('p.ex-err'); n = n.nextElementSibling) s.push(n.id); return s.sort().join(); };
       return [document.querySelectorAll('#ex-pl-errs button').length, b.querySelectorAll('[aria-describedby*="ex-err"]:not([aria-invalid])').length, [...b.querySelectorAll('[aria-invalid]')].every((e) => !!ids(e) && ids(e) === own(e))];
     }));
-    if (pr.at.join('|') !== want.join('|') || pr.beside !== want[0] || pr.list.join('|') !== want.join('|') || pr.key !== await T('planner.choose') || go !== 'ex-pl-home' || !fixed[0] || fixed[1] !== 5 || fixed[2] !== 4 || fixed[3] || !fixed[4])
-      bad.push(`the field problems ${JSON.stringify({ at: pr.at.map((x, k) => x === want[k]), beside: pr.beside === want[0], list: pr.list.length, key: pr.key === await T('planner.choose'), go, fixed })}`);
+    if (pr.at.join('|') !== want.join('|') || pr.beside !== want[0] || pr.list.join('|') !== want.join('|') || pr.key !== await T('planner.choose') || go !== 'ex-pl-home' || !fixed[0] || fixed[1] !== 5 || fixed[2] !== 4 || fixed[3] || !fixed[4] || !(errH >= 23.5))
+      bad.push(`the field problems ${JSON.stringify({ at: pr.at.map((x, k) => x === want[k]), beside: pr.beside === want[0], list: pr.list.length, key: pr.key === await T('planner.choose'), go, fixed, errH })}`);
     // EP-12: weeks 8 and an inject in week 6, then weeks 3: the week kept and flagged, Copy blocked
     const clear = () => page.evaluate(() => { for (let b, k = 0; k < 9 && (b = document.querySelector('.ex-pl-inj [data-ex="inj-remove"]')); k++) b.click(); });
     await clear();
@@ -13564,22 +14655,23 @@ async function p14Planner(ctx) {
     // EP-6: the warnings' block (denial off), in step 4 and step 7
     await p10Set(page, '#ex-pl-weeks', '8');
     await page.evaluate(() => window.ZedDebug.exercise.hooks({ denial: false }));
-    await page.click('#ex-pl-rehearse');
+    await page.evaluate(() => document.getElementById('ex-pl-rehearse').click());   // (it may stand under the sticky head: focus keeps the view on Copy)
     await waitFor(page, () => !!document.querySelector('#ex-pl-facts .ex-warn'), null, 20000);
     const wb = await page.evaluate(() => { const X = window.ZExercise; return ['#ex-pl-facts', '#ex-pl-rev'].map((s) => (document.querySelector(`${s} .ex-warn strong`) || {}).textContent === X.t('warn.heading')); });
-    // (G3's fix round 3) real changes, where `input` comes first: Weeks typed, an audience, a lever: what the rehearsal drew (its
-    // facts, warnings, rows' lines and week days) goes at the change, here and in step 7
+    // (G3's fix round 3) real changes, where `input` comes first: Weeks typed and a lever: what the rehearsal drew (its facts,
+    // warnings, rows' lines and week days) goes at the change, here and in step 7; an audience, which cannot change the run, keeps it (C4R-2)
     const stale = () => page.evaluate(() => ({ f: /runs from day/.test(document.getElementById('ex-pl-facts').textContent), w: document.querySelectorAll('#ex-pl .ex-warn').length, n: document.querySelectorAll('.ex-pl-inj > .ex-note').length,
       o: [...document.querySelectorAll('.ex-pl-inj [data-f="week"] option')].some((o) => o.textContent !== o.value) }));
     const gone = (s) => !s.f && !s.w && !s.n && !s.o;
-    const again = async () => { await page.click('#ex-pl-rehearse'); await waitFor(page, () => !!document.querySelector('#ex-pl-facts .ex-warn'), null, 20000); };
+    // (Rehearse's own redraw waited for: with the rehearsal kept, its block stands before the press as well as after it)
+    const again = async () => { await page.evaluate(() => document.getElementById('ex-pl-facts').setAttribute('data-was', '')); await page.click('#ex-pl-rehearse'); await waitFor(page, () => { const f = document.getElementById('ex-pl-facts'); return !f.hasAttribute('data-was') && !!f.querySelector('.ex-warn'); }, null, 20000); };
     await page.click('#ex-pl-add');
     await kind(0, 'posture');
     await again();
     const sA = await stale();
     await page.click('#ex-pl-weeks', { clickCount: 3 });
-    await page.keyboard.type('7');
-    await page.keyboard.press('Tab');
+    await p14Key(page, 'ex-pl-weeks', '7');
+    await p14Key(page, 'ex-pl-weeks', 'Tab');
     const sB = await stale();
     await again();
     await page.select('.ex-pl-inj [data-f="aud"]', 'health');
@@ -13588,7 +14680,7 @@ async function p14Planner(ctx) {
     const lv = await page.evaluate(() => [...document.querySelector('.ex-pl-inj [data-f="lever"]').options].map((o) => o.value));
     await page.select('.ex-pl-inj [data-f="lever"]', lv[1]);
     const sD = await stale();
-    if (!sA.f || sA.w !== 2 || !sA.n || !sA.o || !gone(sB) || !gone(sC) || !gone(sD)) bad.push(`a rehearsal dropped by a real change ${JSON.stringify([sA, sB, sC, sD])}`);
+    if (!sA.f || sA.w !== 2 || !sA.n || !sA.o || !gone(sB) || !(sC.f && sC.w && sC.o) || !gone(sD)) bad.push(`a rehearsal dropped by a real change, and kept by an audience (C4R-2) ${JSON.stringify([sA, sB, sC, sD])}`);
     // (G3's fix round 3) EP-3: a lever chosen in a row takes the plan's scenario's level, not the run on screen's
     await page.select('.ex-pl-inj [data-f="lever"]', lv[0]);
     const cl = await page.evaluate((k) => { const Z = window.ZSim, m = Z.PARAM_META.find((x) => x.key === k), v = m.steps.find((x) => x !== window.ZedDebug.sim.params[k]); return { v, code: Z.encode({ patientZero: '356', seed: 3, params: Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS.lurker.params, { [k]: v }) }) }; }, lv[0]);
@@ -13618,8 +14710,8 @@ async function p14Planner(ctx) {
     await page.click('#ex-pl-rehearse');
     const ref = await waitFor(page, () => !document.getElementById('ex-pl-msg').hidden, null, 20000);
     await page.click('#ex-pl-weeks', { clickCount: 3 });
-    await page.keyboard.type('5');
-    await page.keyboard.press('Tab');
+    await p14Key(page, 'ex-pl-weeks', '5');
+    await p14Key(page, 'ex-pl-weeks', 'Tab');
     if (!ref || !await page.evaluate(() => document.getElementById('ex-pl-msg').hidden)) bad.push(`a refusal after a change, refused ${ref}`);
     await page.click('input[name="ex-pl-rule"][value="auto"]');
     await p10Set(page, '#ex-pl-weeks', '8');
@@ -13686,7 +14778,7 @@ async function p14Planner(ctx) {
     await kind(0, 'leak');
     await rowSet(0, 'key', '586');
     await rowSet(0, 'week', '6');
-    check('[p14-planner] U14-16: the planner\'s explainer, a blank home and the code box only for a code; Esc in a text field does nothing, and Esc or the close button on a changed plan asks first ("Discard this plan?") before it discards it; a copied plan closes at once and returns, also after New outbreak visited from step 1; World posture\'s setting filled at once under "New setting", no truth flag there, the Text box\'s hint and the room\'s line; each field problem under its field, beside Rehearse and in step 7 as a link to the field and its focus ring, a blank country refused, a stale one cleared with its description; the armed close button named by its words; an inject keeps its week, flagged and said, and Copy stays blocked; the warnings\' block in step 4 and step 7',
+    check('[p14-planner] U14-16: the planner\'s explainer, a blank home and the code box only for a code; Esc in a text field does nothing, and Esc or the close button on a changed plan asks first ("Discard this plan?") before it discards it; a copied plan closes at once and returns, also after New outbreak visited from step 1; World posture\'s setting filled at once under "New setting", no truth flag there, the Text box\'s hint and the room\'s line; each field problem under its field, beside Rehearse and in step 7 as a link to the field, 24 px by mouse (RA-G5R1-6), and its focus ring, a blank country refused, a stale one cleared with its description; the armed close button named by its words; an inject keeps its week, flagged and said, and Copy stays blocked; the warnings\' block in step 4 and step 7',
       bad.length === 0, bad.slice(0, 4).join('; '));
     // EP-5, EP-8, EP-9: week labels after a rehearsal, step 7, "Copied" back to "Copy plan", Save plan, Open with a file; EP-15
     await page.click('#ex-pl-rehearse');
@@ -13728,7 +14820,7 @@ async function p14Planner(ctx) {
       await page.click('#ex-pl-setup');
       await sleep(300);
       if (pz) await page.select('#pz-select', pz);
-      await page.keyboard.press('Escape');
+      await p14Key(page, 'pz-select', 'Escape');
       await sleep(300);
       return dr();
     };
@@ -13736,18 +14828,21 @@ async function p14Planner(ctx) {
     await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
     const dk = await visit(null), dg = await visit('356');
     if (!fd0 || !fd1[0] || fd1[1] || !dk.facts || !dk.found || dk.wk === '1' || !dk.day || dg.facts || dg.found || dg.wk !== '1' || dg.day) bad2.push(`a draft and its scenario ${JSON.stringify([fd0, fd1, dk, dg])}`);
-    await page.keyboard.press('Escape');
-    const refuse = async (text) => { await open('#ex-open'); await page.evaluate((x) => { document.getElementById('ex-paste').value = x; }, text); await page.click('#ex-paste-open'); const m = await page.evaluate(() => document.getElementById('ex-paste-msg').textContent); await page.keyboard.press('Escape'); return m; };
+    await p14Key(page, 'ex-sheet-title', 'Escape');
+    // (RI-G5R1-2: a plan cut where its plan phase shows is called a plan; cut before its session, it names neither plan nor record.
+    // RI-G5R2-4: the sheet closes by Escape through p14Key, on the button that opened the text)
+    const upTo = (s, w) => { const L = s.split('\n'); for (let k = 1; k <= L.length; k++) if (L.slice(0, k).map((l) => l.trim()).join('').includes(w)) return L.slice(0, k).join('\n'); return s; };
+    const refuse = async (text) => { await open('#ex-open'); await page.evaluate((x) => { document.getElementById('ex-paste').value = x; }, text); await page.click('#ex-paste-open'); const m = await page.evaluate(() => document.getElementById('ex-paste-msg').textContent); await page.evaluate(() => document.getElementById('ex-paste-open').focus()); await p14Key(page, 'ex-paste-open', 'Escape'); return m; };
     const code = await page.evaluate(() => document.getElementById('code-input').value);
-    const rf = [await refuse(code), await refuse(now.replace(/CHECK ([0-9a-f])/, (m, c) => 'CHECK ' + (c === '0' ? '1' : '0')))];
-    const wantRf = [await T('refuse.code'), await T('refuse.checkPlan')];
+    const rf = [await refuse(code), await refuse(now.replace(/CHECK ([0-9a-f])/, (m, c) => 'CHECK ' + (c === '0' ? '1' : '0'))), await refuse(upTo(now, '"session":{"phase":"plan"')), await refuse(now.replace(/\nCHECK [0-9a-f]{8}\n?$/, '\n')), await refuse(now.replace('ZED-EXERCISE 1', 'ZED-EXERCISE 9')), await refuse(now.split('\n').slice(0, 4).join('\n'))];
+    const wantRf = [await T('refuse.code'), await T('refuse.checkPlan'), await T('refuse.cutPlan'), await T('refuse.cutPlan'), await T('refuse.checkPlan'), await T('refuse.cut')];
     await open('#ex-open');
     const fh = await page.$('#ex-file');
     await fh.uploadFile(path.join(dir, file));
     await waitFor(page, () => !!document.querySelector('#ex-sheet-body .ex-masked'), null, 10000);
-    const of = await page.evaluate(() => { const m = document.querySelector('#ex-sheet-body .ex-masked'); return { masked: !!m && m.textContent === window.ZExercise.t('record.pastedPlan', { title: 'Draft two', n: 1 }), stamp: !!m && !!m.previousElementSibling && m.previousElementSibling.matches('p.ex-stamp') }; });
+    const of = await page.evaluate(() => { const m = document.querySelector('#ex-sheet-body .ex-masked'); return { masked: !!m && m.textContent === window.ZExercise.t('record.openedPlan', { title: 'Draft two', n: 1 }), stamp: !!m && !!m.previousElementSibling && m.previousElementSibling.matches('p.ex-stamp') }; });
     // (G3's fix round 2) Start during a visit from step 1: the planner back, the focus in it, not on Play behind it
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-start-plan', 'Escape');
     await open();
     await page.click('#ex-pl-setup');
     await sleep(300);
@@ -13764,7 +14859,7 @@ async function p14Planner(ctx) {
     const newRun = (w) => waitFor(page, (x) => { const m = /runs from day [^.]*/.exec(document.getElementById('ex-pl-facts').textContent); return !!m && m[0] !== x; }, w, 8000);
     const fresh = async () => { await page.evaluate(() => document.getElementById('ex-pl-rehearse').click()); await sleep(150); await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000); };
     const wAt = (y) => page.evaluate((v) => { document.getElementById('ex-sheet').scrollTop += document.getElementById('ex-pl-weeks').getBoundingClientRect().top - v; }, y);
-    const typeW = async (v) => { const w = await bx('#ex-pl-weeks'); await page.mouse.click(w.x, w.y, { clickCount: 3 }); if (v) await page.keyboard.type(v); else await page.keyboard.press('Backspace'); };
+    const typeW = async (v) => { const w = await bx('#ex-pl-weeks'); await page.mouse.click(w.x, w.y, { clickCount: 3 }); for (const c of v) await p14Key(page, 'ex-pl-weeks', c); if (!v) await p14Key(page, 'ex-pl-weeks', 'Backspace'); };
     const press = async (s, off = 0) => {
       const b = await bx(s);
       await page.evaluate((q) => { window.__hit = 0; document.querySelector(q).addEventListener('click', () => { window.__hit = 1; }, { capture: true, once: true }); }, s);
@@ -13785,7 +14880,7 @@ async function p14Planner(ctx) {
     const ph1 = await press('#ex-pl-rehearse'), pr1 = await newRun(pw), py1 = await bx('#ex-pl-rehearse');
     if (!py0.in || !ph1 || !pr1 || Math.abs(py1.y - py0.y) > 1) bad2.push(`the block going under a press ${JSON.stringify([py0.in, ph1, pr1, Math.round(py1.y - py0.y)])}`);
     await typeW('');
-    await page.keyboard.press('Tab');
+    await p14Key(page, 'ex-pl-weeks', 'Tab');
     const pm = await page.evaluate(() => document.querySelectorAll('#ex-pl .ex-err').length);
     await wAt(200);
     await typeW('5');
@@ -13815,21 +14910,22 @@ async function p14Planner(ctx) {
       await page.mouse.move(b.x, b.y);
       await page.mouse.down();
       await sleep(60);
-      if (n === 'keydown') await page.keyboard.press('Shift'); else await page.evaluate((e) => document.dispatchEvent(new Event(e)), n);
+      if (n === 'keydown') await p14Key(page, 'ex-pl-rehearse', 'Shift'); else await page.evaluate((e) => document.dispatchEvent(new Event(e)), n);
       await sleep(60);
       const s = await stale();
       await page.mouse.up();
       await sleep(300);
       if (!gone(s)) bad2.push(`a press ended by ${n} ${JSON.stringify(s)}`);
     }
-    // ... and a list's own press draws at once: it opens a menu, and its mouse-up may never come (a press made in the page: a
-    // real press on a list shows no difference in headless Chrome)
+    // ... and a list's own press, which opens a menu and may never get its mouse-up, waits a moment only (a press made in the page;
+    // p14PlanFix makes a real one)
     await page.click('#ex-pl-add');
     await rowSet(0, 'text', 'A row');
     await fresh();
     await wAt(200);
     await typeW('7');
     await page.evaluate(() => { document.querySelector('.ex-pl-inj [data-f="week"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); document.getElementById('ex-pl-weeks').blur(); });
+    await sleep(450);
     const pr8 = await stale();
     await page.evaluate(() => document.dispatchEvent(new MouseEvent('mouseup')));
     await sleep(100);
@@ -13882,13 +14978,624 @@ async function p14Planner(ctx) {
     const ph7 = await press('#ex-pl-start'), pr7 = await waitFor(page, () => window.ZedDebug.exercise.state.lock, null, 8000);
     if (!pv7 || !ph7 || !pr7) bad2.push(`Start at 1920×1080 ${JSON.stringify([pv7, ph7, pr7])}`);
     if (!svSaid) bad2.push('Save plan said nothing');
-    if (!wk.opt || !wk.sum || !wk.rev || !lab[0] || !lab[1] || !got.includes(file) || !same || rf[0] !== wantRf[0] || rf[1] !== wantRf[1] || !of.masked || !of.stamp)
+    if (!wk.opt || !wk.sum || !wk.rev || !lab[0] || !lab[1] || !got.includes(file) || !same || rf.join('|') !== wantRf.join('|') || !of.masked || !of.stamp)
       bad2.push(`after a rehearsal ${JSON.stringify(wk)}; "Copied." then "Copy plan" ${lab}; Save plan ${got.includes(file)}, the same plan ${same}; refusals ${rf.map((m, k) => m === wantRf[k])}; Open a file ${JSON.stringify(of)}`);
-    check('[p14-planner] U14-16: a press that ends an edit lands, and one on × keeps its armed words; after a rehearsal each Week option shows its days, step 7 lists the scenario and the injects\' count apart from the start day; "Copied." returns to "Copy plan"; Save plan writes the copied text to zed-atlas-plan-<planHash>.txt; a pasted scenario code and a plan changed after it was copied are refused in their own words; Open takes a saved file, its facilitator stamp a banner above the result',
+    check('[p14-planner] U14-16: a press that ends an edit lands, and one on × keeps its armed words; after a rehearsal each Week option shows its days, step 7 lists the scenario and the injects\' count apart from the start day; "Copied." returns to "Copy plan"; Save plan writes the copied text to zed-atlas-plan-<planHash>.txt; a pasted scenario code and a plan changed after it was copied are refused in their own words, a plan cut where its plan phase shows is called a plan and one cut before its session names neither plan nor record (RI-G5R1-2); Open takes a saved file, its facilitator stamp a banner above the result',
       bad2.length === 0 && page._log.errors.length === 0, bad2.slice(0, 4).join('; ') || errNote(page));
   } finally {
     await page.close();
     await rm(dir, { recursive: true, force: true });
+  }
+}
+// (stage 5's fix round, the planner) Keys into a control with no id of its own, under plan 1.5 rule 12's stricter form: the helper refuses
+// unless the focused element is the first match of `sel`, and reads the preset index after the press.
+// (G5's fix round 4: RI-G5R3-1, RH-G5R3-1, RR3-1) Two options. `shift` holds Shift through the press (Shift+Tab). `walk` is for a Tab walk,
+// whose order is what its step reads: there Tab alone may leave a radio of the preset group (a Tab checks nothing; any other key is
+// still refused there), and the helper returns a selector for where the press left focus, its id or its place under the nearest
+// ancestor with one, which the walk names as the element of its next press. A focus that moves between two presses is refused.
+async function p14KeyAt(page, sel, key, o = {}) {
+  const a = await page.evaluate((s) => { const e = document.activeElement; return { ok: !!e && e === document.querySelector(s), pg: !!e && !!e.closest('#pg-preset-group'), at: !e || e === document.body ? 'BODY' : e.closest('#pg-preset-group') ? 'the preset group' : e.id || e.localName }; }, sel);
+  if (!a.ok || (a.pg && !(o.walk && key === 'Tab'))) throw new Error(`p14KeyAt: focus is not on ${sel} (on ${a.at})`);
+  if (o.shift) await page.keyboard.down('Shift');
+  try { await page.keyboard.press(key); } finally { if (o.shift) await page.keyboard.up('Shift'); }
+  await p14Rule12(page);
+  if (o.walk) return page.evaluate(() => { const p = (e) => (!e || e === document.body ? 'body' : e.id ? '#' + CSS.escape(e.id) : `${p(e.parentElement)} > ${e.localName}:nth-child(${[...e.parentElement.children].indexOf(e) + 1})`); return p(document.activeElement); });
+}
+// A field typed in as a person types: focus, its text selected, its keys ('' blanks it).
+async function p14Type(page, sel, text) {
+  await page.evaluate((s) => { const e = document.querySelector(s); e.focus(); e.select(); }, sel);
+  if (!text) await p14KeyAt(page, sel, 'Backspace');
+  for (const c of text) await p14KeyAt(page, sel, c === ' ' ? 'Space' : c);
+}
+// U14-16, stage 5's fix round. At the four sizes: a field marked on leaving it, with Imported cases 0 and blank refused and a press never
+// silent (EP-4, rcU4-12, C4-1); step 7's first line (rcU4-1, EP-8); a Week pick and a Text edit keep the rehearsal, the moved row in view and
+// said (EP-5, rcU4-2); Copy after a typed edit stays in view (RA-G3R4-1); Remove's focus (C4-4, RA-G3R3-1); Start's warnings and its one
+// question (EP-6). At 1,440: the rest of group J.
+async function p14PlanFix(ctx) {
+  const bad = [], bad2 = [], bad3 = [], fdir = await mkdtemp(path.join(os.tmpdir(), 'zed-smoke-plan-'));
+  const row = (f, k = 0) => `#ex-pl-injs > li:nth-child(${k + 1}) [data-f="${f}"]`, rmQ = (k = 0) => `#ex-pl-injs > li:nth-child(${k + 1}) [data-ex="inj-remove"]`, byId = (id, f) => `[data-id="${id}"] [data-f="${f}"]`;
+  const tools = (page) => {
+    const T = (k, p) => p10T(page, k, p);
+    return {
+      T,
+      open: async () => { await p14Open(page); await page.evaluate(() => document.getElementById('ex-plan').click()); await sleep(250); await p14Guard(page); },
+      press: async (id, ms = 300) => { await page.evaluate((i) => document.getElementById(i).click(), id); await sleep(ms); },
+      err: (s) => page.evaluate((q) => { const e = document.querySelector(q), id = e.getAttribute('aria-describedby'), ids = (id || '').split(' ').filter((x) => x.startsWith('ex-err')); return e.getAttribute('aria-invalid') === 'true' && ids.length ? document.getElementById(ids[0]).textContent : ''; }, s),
+      val: (s) => page.evaluate((q) => document.querySelector(q).value, s),
+      // in view in the sheet, below its sticky head: `s`, or the focused control
+      seen: async (s) => { await p14Guard(page); return page.evaluate((q) => { const e = q ? document.querySelector(q) : document.activeElement, sh = document.getElementById('ex-sheet'), r = e.getBoundingClientRect(); return r.top >= sh.querySelector('.ex-sheet-head').getBoundingClientRect().bottom - 1 && r.bottom <= Math.min(sh.getBoundingClientRect().bottom, innerHeight) + 1; }, s || null); },
+      add: async (n, text) => { for (let k = 0; k < n; k++) { await page.evaluate(() => document.getElementById('ex-pl-add').click()); if (text) await p10Set(page, row('text', await page.evaluate(() => document.querySelectorAll('.ex-pl-inj').length - 1)), 'Row words'); } },
+      clear: () => page.evaluate(() => { for (let b, k = 0; k < 19 && (b = document.querySelector('.ex-pl-inj [data-ex="inj-remove"]')); k++) b.click(); }),
+      facts: () => page.evaluate(() => /runs from day/.test(document.getElementById('ex-pl-facts').textContent) && [...document.querySelectorAll('.ex-pl-inj [data-f="week"] option')].every((o) => o.textContent !== o.value)),
+      lock: () => page.evaluate(() => window.ZedDebug.exercise.state.lock),
+    };
+  };
+  const dispatches = async (page, bad0) => {
+    const { T, add, clear } = tools(page);
+    const keys = await page.evaluate(() => { const Z = window.ZedDebug.sim.params.model === 'pathogen' ? window.ZSim.PATHOGEN : window.ZSim; return Z.PARAM_META.filter((m) => m.group === 'response').map((m) => m.key); });
+    await add(1);
+    await p10Set(page, row('kind'), 'order');
+    await sleep(100);
+    await p10Set(page, row('key'), '250');
+    for (const f of ['air', 'border']) for (const v of ['closed', 'open', 'auto']) {
+      await p10Set(page, row('field'), f);
+      await p10Set(page, row('val'), v);
+      await sleep(50);
+      const r = await page.evaluate((fl, vl) => { const s = window.ZedDebug.sim.clone(); s.setOverride('250', { [fl]: vl }); return [s.events[s.events.length - 1].text, document.querySelector('.ex-pl-inj .ex-sees').textContent]; }, f, v);
+      if (r[1] !== await T('planner.sees', { line: r[0] })) bad0.push(`the order ${f} ${v}`);
+    }
+    await p10Set(page, row('kind'), 'posture');
+    await sleep(100);
+    for (const k of keys) {
+      await p10Set(page, row('lever'), k);
+      await sleep(50);
+      const steps = await page.evaluate((q) => [...document.querySelector(q).options].map((o) => o.value), row('step'));
+      for (const v of steps) {
+        await p10Set(page, row('step'), v);
+        await sleep(30);
+        const r = await page.evaluate((a, b) => { const s = window.ZedDebug.sim.clone(), n = s.events.length; s.setParams({ [a]: +b }); return [s.events.length > n ? s.events[s.events.length - 1].text : '', document.querySelector('.ex-pl-inj .ex-sees').textContent]; }, k, v);
+        if (r[1] !== await T('planner.sees', { line: r[0] || await T('sees.same') })) bad0.push(`the lever ${k}, step ${v}`);
+      }
+    }
+    // a second posture on a lever reads from the first
+    await clear();
+    await add(2);
+    for (const k of [0, 1]) { await p10Set(page, row('kind', k), 'posture'); await sleep(100); await p10Set(page, row('lever', k), keys[0]); await sleep(50); }
+    const lv = await page.evaluate((q) => { const s = document.querySelector(q); return [...s.options].map((o) => o.value).find((v) => v !== s.value); }, row('step', 0));
+    await p10Set(page, row('step', 0), lv);
+    await p10Set(page, row('step', 1), lv);
+    await sleep(100);
+    const two = await page.evaluate(() => [...document.querySelectorAll('.ex-pl-inj .ex-sees')].map((p) => p.textContent)), sameL = await T('planner.sees', { line: await T('sees.same') });
+    if (two[0] === sameL || two[1] !== sameL) bad0.push('a second posture on a lever');
+    await clear();
+  };
+  for (const [name, view] of P14_SIZES) {
+    const page = await openPage(ctx, 'p14-planfix', { view }), { T, open, press, err, val, seen, add, clear, facts, lock } = tools(page);
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p10Clip(page, false);
+      await p14Seed(page);
+      await p14Guard(page);
+      await open();
+      // rcU4-1, EP-8: step 7's first line from the chosen cell, no day before there is one, and how to print
+      const sum = () => page.evaluate(() => document.getElementById('ex-pl-sum').textContent), dflt = await T('planner.exTitleDefault');
+      const s1 = await sum(), w1 = await T('planner.sumPlan', { title: dflt, cell: await T('planner.homeChoose'), n: 8 });
+      await page.evaluate(() => document.querySelector('input[name="ex-pl-kind"][value="international"]').click());
+      await sleep(150);
+      const s2 = await sum(), w2 = await T('planner.sumPlan', { title: dflt, cell: await T('cell.international'), n: 8 });
+      await page.evaluate(() => document.querySelector('input[name="ex-pl-kind"][value="country"]').click());
+      await sleep(150);
+      await p10Set(page, '#ex-pl-home', '784');
+      await sleep(150);
+      const s3 = await sum(), pr = await page.evaluate((t) => [...document.querySelectorAll('#ex-pl .ex-note')].some((p) => p.textContent === t && p.closest('.ex-pl-step:last-of-type') && p.checkVisibility()), await T('planner.printHow'));
+      if (s1 !== w1 || s2 !== w2 || !s3.startsWith(dflt) || !s3.includes('United Arab Emirates') || /from day/.test(s3) || !pr) bad.push(`${name}: step 7's first line ${JSON.stringify([s1 === w1, s2 === w2, /from day/.test(s3), pr])}`);
+      // rcU4-12: step 4's fields on Tab, before any press; a blank Start day
+      await p14Type(page, '#ex-pl-weeks', '60');
+      await p14KeyAt(page, '#ex-pl-weeks', 'Tab');
+      const e1 = await err('#ex-pl-weeks');
+      await p14Type(page, '#ex-pl-lead', '3');
+      await p14KeyAt(page, '#ex-pl-lead', 'Tab');
+      const e2 = await err('#ex-pl-lead'), max = await page.evaluate(() => window.ZSim.DEFAULT_PARAMS.maxDays - 1);
+      await p14Type(page, '#ex-pl-weeks', '8');
+      await p14KeyAt(page, '#ex-pl-weeks', 'Tab');
+      await p14Type(page, '#ex-pl-lead', '14');
+      await p14KeyAt(page, '#ex-pl-lead', 'Tab');
+      const e3 = [await err('#ex-pl-weeks'), await err('#ex-pl-lead')];
+      await page.evaluate(() => document.querySelector('input[name="ex-pl-rule"][value="chosen"]').click());
+      await sleep(150);
+      await p14Type(page, '#ex-pl-day', '');
+      await p14KeyAt(page, '#ex-pl-day', 'Tab');
+      const e4 = await err('#ex-pl-day'), v4 = await val('#ex-pl-day');
+      await p14Type(page, '#ex-pl-day', '90');
+      await p14KeyAt(page, '#ex-pl-day', 'Tab');
+      const e5 = await err('#ex-pl-day');
+      await page.evaluate(() => document.querySelector('input[name="ex-pl-rule"][value="auto"]').click());
+      await sleep(150);
+      if (e1 !== await T('refuse.weeks') || e2 !== await T('refuse.lead') || e3.join('') || e4 !== await T('refuse.startRange', { min: 0, max }) || v4 !== '' || e5) bad.push(`${name}: step 4 on Tab ${JSON.stringify([!!e1, !!e2, e3.join('').length, !!e4, v4.length, e5.length])}`);
+      // EP-4: Imported cases 0 and blank marked on Tab and refused by each press, the value left as typed; 20 only for a new row
+      await add(1);
+      await p10Set(page, row('kind'), 'import');
+      await sleep(100);
+      const v0 = await val(row('n')), mN = await T('plan.inj', { i: 1, kind: await T('injk.import'), week: 1, what: await T('plan.what.n') });
+      await p14Type(page, row('n'), '0');
+      await p14KeyAt(page, row('n'), 'Tab');
+      const n1 = await err(row('n')), n1v = await val(row('n'));
+      await p14Type(page, row('n'), '');
+      await p14KeyAt(page, row('n'), 'Tab');
+      const n2 = await err(row('n'));
+      await press('ex-pl-rehearse', 400);
+      const n3 = await page.evaluate(() => ({ v: document.querySelector('#ex-pl-injs [data-f="n"]').value, beside: document.getElementById('ex-pl-rmsg').hidden ? '' : document.getElementById('ex-pl-rmsg').textContent, run: /runs from day/.test(document.getElementById('ex-pl-facts').textContent) })), said = await p10Said(page);
+      await p14Type(page, row('n'), '0');
+      await press('ex-pl-copy', 400);
+      await press('ex-pl-start', 400);
+      const n4 = await page.evaluate(() => ({ v: document.querySelector('#ex-pl-injs [data-f="n"]').value, clip: !!window.__clip })), l4 = await lock();
+      await p14Type(page, row('n'), '20');
+      await p14KeyAt(page, row('n'), 'Tab');
+      const n5 = await err(row('n'));
+      if (v0 !== '20' || n1 !== mN || n1v !== '0' || n2 !== mN || n3.v !== '' || n3.beside !== mN || n3.run || said.text !== mN || n4.v !== '0' || n4.clip || l4 || n5) bad.push(`${name}: Imported cases ${JSON.stringify([v0, n1 === mN, n1v, n2 === mN, n3.v, n3.beside === mN, n3.run, said.text === mN, n4, l4, n5.length])}`);
+      // C4-1: only spaces are no text, and the room's line says nothing
+      await p10Set(page, row('kind'), 'news');
+      await sleep(100);
+      await p14Type(page, row('text'), '   ');
+      await press('ex-pl-copy', 400);
+      const c1 = await err(row('text')), c1s = await page.evaluate(() => document.querySelector('.ex-pl-inj .ex-sees').textContent);
+      if (c1 !== await T('plan.inj', { i: 1, kind: await T('injk.news'), week: 1, what: await T('plan.what.text') }) || c1s !== await T('planner.sees', { line: '…' })) bad.push(`${name}: a news text of spaces ${JSON.stringify([!!c1, c1s === await T('planner.sees', { line: '…' })])}`);
+      await clear();
+      await press('ex-pl-rehearse', 500);
+      await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+      // EP-5, rcU4-2: a Week pick and a Text edit keep the rehearsal; the row moved by a pick stays in view, focused, and is said; Add drops it
+      await add(3, true);
+      await press('ex-pl-rehearse', 500);
+      await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+      const f0 = await facts();
+      await page.focus(row('week'));
+      await p10Set(page, row('week'), '5');
+      await sleep(250);
+      const wk = await page.evaluate(() => { const a = document.activeElement; return [a.getAttribute('data-f'), a.value, [...document.querySelectorAll('.ex-pl-inj [data-f="week"]')].map((s) => s.value).join()]; }), inV = await seen(null), mv = await p10Said(page), f1 = await facts();
+      await p14Type(page, row('text'), 'New');
+      await p14KeyAt(page, row('text'), 'Tab');
+      const f2 = await facts();
+      // (C4R-2) after a rehearsal, Silent, an audience, a library item and a new kind on a row keep its block (a new kind rehearses again)
+      const c4 = [];
+      const pickOther = (q, any) => page.evaluate((s, a) => { const e = document.querySelector(s), o = [...e.options].find((x) => (a || x.value) && x.value !== e.value); e.value = o.value; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, q, any);
+      await page.evaluate((q) => document.querySelector(q).click(), '#ex-pl-injs > li:nth-child(1) input[data-f="ann"][value="0"]');
+      await sleep(300);
+      c4.push(await facts());
+      await pickOther(row('aud'), true);
+      await sleep(300);
+      c4.push(await facts());
+      await pickOther(row('lib'), false);
+      await sleep(300);
+      c4.push(await facts());
+      await p10Set(page, row('kind'), 'posture');
+      await sleep(500);
+      c4.push(await facts());
+      if (c4.some((v) => !v)) bad.push(`${name}: a row's Silent, audience, library item and kind after a rehearsal (C4R-2) ${JSON.stringify(c4)}`);
+      await add(1);
+      await sleep(100);
+      const f3 = await page.evaluate(() => /runs from day/.test(document.getElementById('ex-pl-facts').textContent));
+      if (!f0 || wk.join('|') !== 'week|5|1,1,5' || !inV || mv.text !== await T('planner.rowMoved', { week: 5, i: 3, n: 3 }) || !f1 || !f2 || f3) bad.push(`${name}: a Week pick and a Text edit ${JSON.stringify([f0, wk, inV, mv.text === await T('planner.rowMoved', { week: 5, i: 3, n: 3 }), f1, f2, f3])}`);
+      // RA-G3R4-1: a typed edit, then Enter on Copy: the rehearsal's block drawn above it leaves Copy where it was, in view
+      await clear();
+      await p10Set(page, '#ex-pl-weeks', '5');
+      await sleep(100);
+      await p14Type(page, '#ex-pl-weeks', '4');
+      await page.evaluate(() => { window.__clip = null; });
+      await page.focus('#ex-pl-copy');
+      await sleep(100);
+      await p14KeyAt(page, '#ex-pl-copy', 'Enter');
+      await waitFor(page, () => !!window.__clip, null, 20000);
+      await sleep(100);
+      const cp = await page.evaluate(() => [document.activeElement.id, !!document.querySelector('#ex-pl-facts .ex-note, #ex-pl-facts li')]), cpV = await seen('#ex-pl-copy');
+      if (cp[0] !== 'ex-pl-copy' || !cp[1] || !cpV) bad.push(`${name}: Enter on Copy after a typed edit ${JSON.stringify([cp, cpV])}`);
+      // C4-4, RA-G3R3-1: Remove by Enter: focus on the row that takes its place, in view; then the row before; then Add an inject
+      await add(3, true);
+      await page.focus(rmQ(1));
+      await p14KeyAt(page, rmQ(1), 'Enter');
+      await sleep(100);
+      const r1 = [await page.evaluate((q) => document.activeElement === document.querySelector(q), rmQ(1)), await seen(null)];
+      // (RA-G5R0-10) and it says which row went
+      if ((await p10Said(page)).text !== await T('planner.injRemoved', { i: 2 })) bad.push(`${name}: Remove said nothing`);
+      await p14KeyAt(page, rmQ(1), 'Enter');
+      await sleep(100);
+      const r2 = [await page.evaluate((q) => document.activeElement === document.querySelector(q), rmQ(0)), await seen(null)];
+      await p14KeyAt(page, rmQ(0), 'Enter');
+      await sleep(100);
+      const r3 = [await page.evaluate(() => document.activeElement.id), await seen(null), await page.evaluate(() => document.querySelectorAll('.ex-pl-inj').length)];
+      if (!r1[0] || !r1[1] || !r2[0] || !r2[1] || r3[0] !== 'ex-pl-add' || !r3[1] || r3[2]) bad.push(`${name}: Remove's focus ${JSON.stringify([r1, r2, r3])}`);
+      // EP-6: warnings (denial off): an edited plan, Start: the block in step 7, in view with Start, the words said, one question; leaving
+      // Start ends the question; a rehearsed plan that warned asks too; the second press starts
+      await page.evaluate(() => window.ZedDebug.exercise.hooks({ denial: false }));
+      await p10Set(page, '#ex-pl-weeks', '3');
+      await sleep(100);
+      const ask = await T('planner.startAnyway'), lab = () => page.evaluate(() => document.getElementById('ex-pl-start').textContent), lbl = await T('planner.start'), blockR = () => page.evaluate(() => { const w = document.querySelector('#ex-pl-rev .ex-warn'), s = document.getElementById('ex-pl-start'); return !!w && w.getBoundingClientRect().bottom <= s.getBoundingClientRect().top; });
+      await page.focus('#ex-pl-start');
+      // (Start just below the sheet's head, so the block would stand above the view)
+      await page.evaluate(() => { const s = document.getElementById('ex-sheet'); s.scrollTop += document.getElementById('ex-pl-start').getBoundingClientRect().top - s.querySelector('.ex-sheet-head').getBoundingClientRect().bottom - 4; });
+      await p14KeyAt(page, '#ex-pl-start', 'Enter');
+      await waitFor(page, (t) => document.getElementById('ex-pl-start').textContent === t, ask, 20000);
+      await sleep(150);
+      const q1 = [await lab() === ask, await lock(), await blockR(), await seen('#ex-pl-rev .ex-warn'), await seen('#ex-pl-start'), await page.evaluate(() => document.activeElement.id)], qs = await p10Said(page), head = await T('warn.heading');
+      await p14KeyAt(page, '#ex-pl-start', 'Tab');
+      await sleep(100);
+      const q2 = await lab();
+      // (U4R-1) while Start asks, Esc ends only the question (the planner open, focus on Start, the warnings no longer said), and a press
+      // on × asks "Discard this plan?" over the changed plan; Tab then ends that question
+      await page.evaluate(() => document.getElementById('ex-pl-start').focus());
+      await p14KeyAt(page, '#ex-pl-start', 'Enter');
+      await waitFor(page, (t) => document.getElementById('ex-pl-start').textContent === t, ask, 20000);
+      await p14KeyAt(page, '#ex-pl-start', 'Escape');
+      await sleep(200);
+      const u1 = await page.evaluate((t) => ({ open: window.ZedDebug.exercise.state.sheet === 'plan', at: document.activeElement.id, lab: !!document.getElementById('ex-pl-start') && document.getElementById('ex-pl-start').textContent !== t, said: !(document.getElementById('ex-status')._said || '').endsWith(t) }), ask);
+      if (!u1.open) { bad.push(`${name}: Esc while Start asks closed the planner (U4R-1)`); continue; }
+      await p14KeyAt(page, '#ex-pl-start', 'Enter');
+      await waitFor(page, (t) => document.getElementById('ex-pl-start').textContent === t, ask, 20000);
+      await p14Guard(page);
+      const xb = await page.evaluate(() => { const r = document.getElementById('ex-sheet-close').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      if (view.hasTouch) await page.touchscreen.tap(xb.x, xb.y); else await page.mouse.click(xb.x, xb.y);
+      await sleep(300);
+      const u2 = await page.evaluate((d) => ({ open: window.ZedDebug.exercise.state.sheet === 'plan', asks: document.getElementById('ex-sheet-close').textContent === d, at: document.activeElement.id }), await T('planner.discard'));
+      if (u2.at === 'ex-sheet-close') await p14KeyAt(page, '#ex-sheet-close', 'Tab');
+      await sleep(150);
+      if (!u1.open || u1.at !== 'ex-pl-start' || !u1.lab || !u1.said || !u2.open || !u2.asks) bad.push(`${name}: while Start asks, Esc and × (U4R-1) ${JSON.stringify([u1, u2])}`);
+      await press('ex-pl-rehearse', 500);
+      await waitFor(page, () => !!document.querySelector('#ex-pl-facts .ex-warn'), null, 20000);
+      await page.focus('#ex-pl-start');
+      await p14KeyAt(page, '#ex-pl-start', 'Enter');
+      await waitFor(page, (t) => document.getElementById('ex-pl-start').textContent === t, ask, 20000);
+      const q3 = [await lab() === ask, await lock()];
+      await p14KeyAt(page, '#ex-pl-start', 'Enter');
+      const q4 = await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'brief' && window.ZedDebug.exercise.state.lock, null, 20000);
+      if (!q1[0] || q1[1] || !q1[2] || !q1[3] || !q1[4] || q1[5] !== 'ex-pl-start' || !qs.text.startsWith(head) || !qs.text.endsWith(ask) || q2 !== lbl || !q3[0] || q3[1] || !q4) bad.push(`${name}: Start's warnings ${JSON.stringify([q1, qs.text.startsWith(head), qs.text.endsWith(ask), q2 === lbl, q3, q4])}`);
+      // rcU4-9: a saved record's file opens as "Record opened" (a plan's: U14-16's file step)
+      if (view === P14_SIZES[0][1]) {
+        const file = path.join(fdir, 'record.txt');
+        await writeFile(file, await page.evaluate(() => { const Z = window.ZExercise; return Z.encode(window.ZedDebug.exercise.recordObj, Z.adapter(window.ZSim, window.ZOfficial).cadence); }));
+        await page.evaluate(() => { document.getElementById('ex-sheet-close').click(); document.getElementById('ex-open-rec').click(); });
+        await sleep(200);
+        const fh = await page.$('#ex-file');
+        await fh.uploadFile(file);
+        await waitFor(page, () => !!document.querySelector('#ex-sheet-body .ex-masked'), null, 10000);
+        const rm1 = await page.evaluate(() => document.querySelector('#ex-sheet-body .ex-masked').textContent);
+        if (rm1 !== await T('record.openedRecord', { title: dflt, week: 1 })) bad.push('a saved record\'s file');
+      }
+      if (page._log.errors.length) bad.push(`${name}: ${errNote(page)}`);
+      // (the next size's page must not open on this exercise's reload cover)
+      await page.evaluate(() => localStorage.removeItem('zed.exercise'));
+    } finally { await page.close(); }
+  }
+  check('[p14-planner] U14-16: at the four sizes, step 7\'s first line follows the chosen cell, with no day before there is one, and says how to print (rcU4-1, EP-8); Weeks, Lead and a blank Start day are marked on Tab before any press (rcU4-12); Imported cases 0 and blank are marked on Tab, refused by Rehearse, Copy and Start with the value as typed, and a press is never silent (EP-4); only spaces are no text (C4-1); a Week pick and a Text edit keep the rehearsal, the moved row stays in view and is said (EP-5, rcU4-2); Copy stays in view after Enter on a typed edit (RA-G3R4-1); Remove moves focus to the next row, in view (C4-4, RA-G3R3-1); Start shows the warnings and asks once, whether or not the plan was rehearsed (EP-6); while it asks, Esc ends only the question and × asks "Discard this plan?" (U4R-1); Silent, an audience, a library item and a new kind on a row keep a rehearsal (C4R-2)',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+  // At 1,440: the rest of group J, on one draft.
+  const page = await openPage(ctx, 'p14-planfix2', { view: P14_SIZES[0][1] }), { T, open, press, err, seen, add, clear } = tools(page);
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zed-smoke-plan-'));
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p10Clip(page, false);
+    await p14Seed(page);
+    await p14Guard(page);
+    await open();
+    // A fresh draft, no press yet (EP-4, rcU4-12): Imported cases left bad with its Country blank is marked at its own field; a row's new kind
+    // starts clean, and so does a row added in a removed row's place
+    await add(1);
+    await p10Set(page, row('kind'), 'import');
+    await sleep(100);
+    await p14Type(page, row('n'), '');
+    await p14KeyAt(page, row('n'), 'Tab');
+    const z1 = await err(row('n')), zN = await T('plan.inj', { i: 1, kind: await T('injk.import'), week: 1, what: await T('plan.what.n') });
+    await p10Set(page, row('kind'), 'leak');
+    await sleep(100);
+    await p10Set(page, row('key'), '586');
+    await p10Set(page, row('key'), '');
+    await sleep(100);
+    const z2 = await err(row('key'));
+    await p10Set(page, row('kind'), 'coverup');
+    await sleep(100);
+    const z3 = await err(row('key'));
+    await p10Set(page, row('kind'), 'news');
+    await sleep(100);
+    await p10Set(page, row('text'), 'x');
+    await p10Set(page, row('text'), '');
+    await sleep(100);
+    const z4 = await err(row('text'));
+    await clear();
+    await add(1);
+    await sleep(100);
+    const z5 = await err(row('text'));
+    if (z1 !== zN || !z2 || z3 || !z4 || z5) bad2.push(`a fresh draft's marks ${JSON.stringify([z1 === zN, !!z2, !!z3, !!z4, !!z5])}`);
+    await clear();
+    // rcU4-5: rows of the other cell stay, flagged before any press, blocked, and are as they were on the way back
+    await add(2);
+    await p10Set(page, row('kind', 0), 'posture');
+    await sleep(100);
+    await p10Set(page, row('text', 1), 'A row');
+    await page.select(row('aud', 1), 'border');
+    await p10Set(page, '#ex-pl-home', '784');
+    await sleep(150);
+    const cellT = await T('planner.cellOnly'), rowsNow = () => page.evaluate(() => [...document.querySelectorAll('.ex-pl-inj')].map((r) => r.querySelector('[data-f="kind"]').value + ':' + r.querySelector('[data-f="aud"]').value).join());
+    await page.evaluate(() => document.querySelector('input[name="ex-pl-kind"][value="international"]').click());
+    await sleep(200);
+    const c1 = [await rowsNow(), (await err(row('kind', 0))).endsWith(cellT), (await err(row('aud', 1))).endsWith(cellT), await seen(row('kind', 0))];
+    await page.evaluate(() => { window.__clip = null; });
+    await press('ex-pl-copy', 300);
+    const c2 = await page.evaluate(() => !!window.__clip);
+    await page.select(row('aud', 1), 'travel');
+    await sleep(100);
+    await page.evaluate(() => document.querySelector('input[name="ex-pl-kind"][value="country"]').click());
+    await sleep(200);
+    const c3 = [await rowsNow(), await err(row('kind', 0)), (await err(row('aud', 1))).endsWith(await T('planner.intlOnly'))];
+    await page.select(row('aud', 1), 'border');
+    await sleep(100);
+    const c4 = await err(row('aud', 1));
+    if (c1[0] !== 'posture:all,news:border' || !c1[1] || !c1[2] || !c1[3] || c2 || c3[0] !== 'posture:all,news:travel' || c3[1] || !c3[2] || c4) bad3.push(`rows of the other cell ${JSON.stringify([c1, c2, c3, c4.length])}`);
+    // RA-G3R3-6: a row is a named group, and its Week list names its row
+    const nm = [await page.evaluate(() => [...document.querySelectorAll('.ex-pl-inj')].map((r) => r.getAttribute('role') + ':' + r.getAttribute('aria-label')).join()), await p14AxName(page, row('week', 1))];
+    if (nm[0] !== `group:${await T('planner.injRow', { i: 1 })},group:${await T('planner.injRow', { i: 2 })}` || nm[1] !== await T('planner.injWeekOf', { i: 2 })) bad3.push(`the rows' names ${JSON.stringify(nm)}`);
+    await clear();
+    await p10Set(page, '#ex-pl-home', '');
+    await sleep(150);
+    // EP-11, rcU4-3: a library item that names a country: the list starts empty and is checked; the item waits for the home; it survives
+    // a Week pick, Rehearse, Add and a change of home, and its Country list then changes the text and the room's line
+    await add(1);
+    await p10Set(page, byId('i1', 'lib'), 'hospitals');
+    await sleep(100);
+    const l1 = await page.evaluate((a, b, c) => ({ row: !document.querySelector(a).hidden, key: document.querySelector(b).value, first: document.querySelector(b).options[0].textContent, text: document.querySelector(c).value }), byId('i1', 'libkey-row'), byId('i1', 'libkey'), byId('i1', 'text'));
+    await press('ex-pl-rehearse', 300);
+    const mKey = await T('plan.inj', { i: 1, kind: await T('injk.news'), week: 1, what: await T('plan.what.key') }), l2 = await err(byId('i1', 'libkey'));
+    await p10Set(page, '#ex-pl-home', '784');
+    await sleep(200);
+    const lib = () => page.evaluate((a, b, c) => [document.querySelector(a).value, document.querySelector(b).value, document.querySelector(c).value.includes('United Arab Emirates')], byId('i1', 'lib'), byId('i1', 'libkey'), byId('i1', 'text'));
+    const l3 = [await lib(), await err(byId('i1', 'libkey'))];
+    await p10Set(page, byId('i1', 'week'), '2');
+    await sleep(100);
+    const l4 = await lib();
+    await press('ex-pl-rehearse', 500);
+    await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+    const l5 = await lib();
+    await add(1);
+    await sleep(100);
+    const l6 = await lib();
+    await p10Set(page, '#ex-pl-home', '586');
+    await sleep(200);
+    const l7 = await lib();
+    await p10Set(page, byId('i1', 'libkey'), '250');
+    await sleep(150);
+    const l8 = await page.evaluate((a, b) => [document.querySelector(a).value.includes('France'), document.querySelector(b).textContent.includes('France')], byId('i1', 'text'), '[data-id="i1"] .ex-sees');
+    const same = (x) => x.join() === 'hospitals,784,true';
+    if (!l1.row || l1.key || l1.first !== await T('planner.choose') || l1.text || l2 !== mKey || !same(l3[0]) || l3[1] || !same(l4) || !same(l5) || !same(l6) || !same(l7) || l8.join() !== 'true,true')
+      bad2.push(`a library item ${JSON.stringify([l1.row, l1.key, l1.first === await T('planner.choose'), l1.text.length, l2 === mKey, l3, l4, l5, l6, l7, l8])}`);
+    // ... and a plan read back: an item known by its text, and a key with hand-written words kept, with no list
+    await clear();
+    await add(1);
+    await p10Set(page, row('lib'), 'hospitals');
+    await p10Set(page, row('libkey'), '250');
+    const pasted = async (text) => {
+      await page.evaluate(() => document.getElementById('ex-sheet-close').click());
+      await sleep(150);
+      await p14Open(page);
+      await page.evaluate(() => document.getElementById('ex-open').click());
+      await sleep(200);
+      await page.evaluate((x) => { document.getElementById('ex-paste').value = x; document.getElementById('ex-paste-open').click(); }, text);
+      await sleep(150);
+    };
+    const copy = async () => { await page.evaluate(() => { window.__clip = null; }); await press('ex-pl-copy', 200); await waitFor(page, () => !!window.__clip, null, 20000); return page.evaluate(() => window.__clip); };
+    const clip0 = await copy();
+    await pasted(clip0);
+    await press('ex-edit-plan', 250);
+    const kn = await page.evaluate(() => ({ lib: document.querySelector('.ex-pl-inj [data-f="lib"]').value, row: !document.querySelector('.ex-pl-inj [data-f="libkey-row"]').hidden, key: document.querySelector('.ex-pl-inj [data-f="libkey"]').value }));
+    await p10Set(page, row('text'), 'Words of a person');
+    const clip1 = await copy();
+    await pasted(clip1);
+    await press('ex-edit-plan', 250);
+    const kp = await page.evaluate(() => ({ lib: document.querySelector('.ex-pl-inj [data-f="lib"]').value, row: !document.querySelector('.ex-pl-inj [data-f="libkey-row"]').hidden }));
+    const clip2 = await copy(), hs = await page.evaluate((a, b) => { const A = (t) => window.ZExercise.decode(t).record.plan.injects[0]; return [A(a).key, A(b).key, A(a).text === A(b).text]; }, clip1, clip2);
+    if (kn.lib !== 'hospitals' || !kn.row || kn.key !== '250' || kp.lib || kp.row || hs[0] !== '250' || hs[1] !== '250' || !hs[2]) bad2.push(`a plan read back ${JSON.stringify([kn, kp.lib.length, kp.row, hs])}`);
+    // C4-6: a changed draft is not replaced by Edit this plan without asking
+    await p10Set(page, '#ex-pl-title', 'Changed draft');
+    await press('ex-pl-setup', 300);
+    await page.evaluate(() => document.getElementById('ex-open').click());
+    await sleep(200);
+    await page.evaluate((x) => { document.getElementById('ex-paste').value = x; document.getElementById('ex-paste-open').click(); }, clip2);
+    await sleep(150);
+    await press('ex-edit-plan', 150);
+    const d1 = await page.evaluate(() => [document.getElementById('ex-edit-plan').textContent, window.ZedDebug.exercise.state.sheet]), dw = await T('planner.discard');
+    await press('ex-edit-plan', 250);
+    const d2 = await page.evaluate(() => [window.ZedDebug.exercise.state.sheet, document.getElementById('ex-pl-title').value]);
+    if (d1[0] !== dw || d1[1] !== 'record' || d2[0] !== 'plan' || d2[1] === 'Changed draft') bad2.push(`Edit this plan over a changed draft ${JSON.stringify([d1[0] === dw, d1[1], d2[0], d2[1] === 'Changed draft'])}`);
+    // rcU4-5 on a plan read back, no field of it touched and no press made: flagged at once, and it returns as it was
+    const clip3 = await page.evaluate((t) => { const Z = window.ZExercise, r = Z.decode(t).record; r.plan.injects[0].audience = 'border'; return Z.encode(r, Z.adapter(window.ZSim, window.ZOfficial).cadence); }, clip2);
+    await pasted(clip3);
+    await press('ex-edit-plan', 250);
+    await page.evaluate(() => document.querySelector('input[name="ex-pl-kind"][value="international"]').click());
+    await sleep(200);
+    const b1 = await err(row('aud')), b2 = await page.evaluate((q) => document.querySelector(q).value, row('aud'));
+    await page.evaluate(() => document.querySelector('input[name="ex-pl-kind"][value="country"]').click());
+    await sleep(200);
+    const b3 = await err(row('aud'));
+    if (!b1.endsWith(await T('planner.cellOnly')) || b2 !== 'border' || b3) bad2.push(`a plan read back, its cell changed ${JSON.stringify([!!b1, b2, b3.length])}`);
+    await clear();
+    // EP-7: an Order and a World posture with no Text show the run's own dispatch, every order and each lever, up and down, in zombie mode
+    await dispatches(page, bad2);
+    check('[p14-planner] U14-16: a library item naming a country starts with an empty, checked list and waits for the home; it survives a redraw and its list changes the text; a plan read back keeps its item or its key (EP-11, rcU4-3); Edit this plan asks before replacing a changed draft (C4-6); an Order and a World posture with no Text show the run\'s own dispatch, every order and every lever\'s every step (EP-7)',
+      bad2.length === 0, bad2.slice(0, 4).join('; '));
+    // rcU4-4: the source flips to New outbreak by the link: said, and shown until the source changes
+    const code = await scenarioCode(page, '356', 'lurker', 3);
+    await page.evaluate(() => document.querySelector('input[name="ex-pl-src"][value="code"]').click());
+    await sleep(100);
+    await p10Set(page, '#ex-pl-code', code);
+    await sleep(100);
+    const u0 = await page.evaluate(() => document.getElementById('ex-pl-srcnote').hidden);
+    await press('ex-pl-setup', 300);
+    await page.evaluate(() => document.getElementById('setup-close').click());
+    await sleep(300);
+    const sm = await T('planner.srcMoved'), u1 = await page.evaluate(() => ({ sheet: window.ZedDebug.exercise.state.sheet, note: document.getElementById('ex-pl-srcnote').hidden ? '' : document.getElementById('ex-pl-srcnote').textContent, src: document.querySelector('input[name="ex-pl-src"]:checked').value })), us = await p10Said(page);
+    await page.evaluate(() => document.querySelector('input[name="ex-pl-src"][value="code"]').click());
+    await sleep(100);
+    const u2 = await page.evaluate(() => document.getElementById('ex-pl-srcnote').hidden);
+    await page.evaluate(() => document.querySelector('input[name="ex-pl-src"][value="setup"]').click());
+    await sleep(100);
+    if (!u0 || u1.sheet !== 'plan' || u1.note !== sm || u1.src !== 'setup' || us.text !== sm || !u2) bad3.push(`the source moved ${JSON.stringify([u0, u1.sheet, u1.note === sm, u1.src, us.text === sm, u2])}`);
+    // RI-G3R3-3: a blank home: an order aimed at the origin is not told to choose a country
+    await p10Set(page, '#ex-pl-home', '');
+    await sleep(150);
+    await add(1);
+    await p10Set(page, row('kind'), 'order');
+    await sleep(100);
+    await p10Set(page, row('key'), await page.evaluate(() => document.getElementById('pz-select').value));
+    await press('ex-pl-copy', 300);
+    const oh = await page.evaluate(() => [...document.querySelectorAll('#ex-pl-errs button')].map((b) => b.textContent));
+    if (oh.join('|') !== await T('refuse.home')) bad3.push(`an order on the origin with no home: ${oh.length} problems`);
+    await p10Set(page, '#ex-pl-home', '784');
+    await sleep(150);
+    await clear();
+    // C4-2: the panel stays open across Add and Rehearse
+    await page.click('.ex-how summary');
+    await add(1);
+    await sleep(100);
+    const h1 = await page.evaluate(() => document.querySelector('.ex-how').open);
+    await clear();
+    await press('ex-pl-rehearse', 500);
+    await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+    const h2 = await page.evaluate(() => document.querySelector('.ex-how').open);
+    await page.click('.ex-how summary');
+    if (!h1 || !h2) bad3.push(`the panel across redraws ${JSON.stringify([h1, h2])}`);
+    // rcU4-10, C4-3, RA-G3R3-2: Save's and the blocked Copy's words stand beside the buttons; the box has its own name
+    const cdp = await page.target().createCDPSession();
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir, browserContextId: ctx.id });
+    const hint = () => page.evaluate(() => { const p = document.getElementById('ex-pl-hint'); return p.checkVisibility() ? p.textContent : ''; });
+    await press('ex-pl-save', 300);
+    const sv1 = await hint();
+    await sleep(8200);
+    const sv2 = await hint();
+    await cdp.detach();
+    await p10Clip(page, true);
+    await press('ex-pl-copy', 400);
+    await waitFor(page, () => !document.getElementById('ex-pl-rt').hidden, null, 20000);
+    const cb = [await hint(), await p14AxName(page, '#ex-pl-rt')];
+    await p10Clip(page, false);
+    if (sv1 !== await T('out.saveHint') || sv2 || cb[0] !== await T('status.selected') || cb[1] !== await T('planner.planText')) bad3.push(`words beside the buttons ${JSON.stringify([sv1.length, sv2.length, cb[0].length, cb[1]])}`);
+    // C4-5: a chosen start past the run's end: Start day marked and linked, no exercise shown, its own fix; an earlier day clears it
+    const early = await page.evaluate(() => {
+      const Z = window.ZSim, w = window.ZedDebug.world;
+      for (const preset of ['sprinter', 'revenant', 'shambler']) for (let seed = 1; seed <= 6; seed++) {
+        const params = Object.assign({}, Z.DEFAULT_PARAMS, Z.PRESETS[preset].params), s = Z.createSim(w, params, seed, { history: false });
+        s.seedOutbreak('076', 5, w.split && w.split[w.indexOf('076')] === 1 ? { region: Z.defaultRegion(w, '076') } : undefined);
+        while (!s.outcome && s.day < 600) if (!s.step(1)) break;
+        if (s.outcome && s.outcome.day < 600) return { code: Z.encode({ patientZero: '076', seed, params }), day: s.outcome.day };
+      }
+      return null;
+    });
+    if (!early) bad3.push('no scenario ends before day 600');
+    else {
+      await page.evaluate(() => document.querySelector('input[name="ex-pl-src"][value="code"]').click());
+      await sleep(100);
+      await p10Set(page, '#ex-pl-code', early.code);
+      await sleep(100);
+      await page.evaluate(() => document.querySelector('input[name="ex-pl-rule"][value="chosen"]').click());
+      await sleep(150);
+      await p10Set(page, '#ex-pl-day', String(early.day + 50));
+      await press('ex-pl-rehearse', 600);
+      await waitFor(page, () => document.getElementById('ex-pl-day').getAttribute('aria-invalid') === 'true', null, 20000);
+      const mE = await T('refuse.endsBeforeStart', { day: early.day }), e1 = await err('#ex-pl-day');
+      const e2 = await page.evaluate(() => ({ beside: document.getElementById('ex-pl-rmsg').textContent, run: /runs from day/.test(document.getElementById('ex-pl-facts').textContent), warn: (document.querySelector('#ex-pl-facts .ex-warn') || {}).textContent || '', links: document.querySelectorAll('#ex-pl-errs button').length }));
+      const fixD = await T('warn.fixDay'), fixF = await T('warn.fixFind');
+      await page.focus('#ex-pl-errs button');
+      await p14KeyAt(page, '#ex-pl-errs button', 'Enter');
+      await sleep(100);
+      const e3 = await page.evaluate(() => document.activeElement.id);
+      await p10Set(page, '#ex-pl-day', '20');
+      await sleep(150);
+      const e4 = await err('#ex-pl-day');
+      if (e1 !== mE || e2.beside !== mE || e2.run || !e2.warn.includes(fixD) || e2.warn.includes(fixF) || e2.links !== 1 || e3 !== 'ex-pl-day' || e4) bad3.push(`a start past the run's end ${JSON.stringify([e1 === mE, e2.beside === mE, e2.run, e2.warn.includes(fixD), e2.warn.includes(fixF), e2.links, e3, e4.length])}`);
+      await page.evaluate(() => document.querySelector('input[name="ex-pl-rule"][value="auto"]').click());
+      await sleep(150);
+      await page.evaluate(() => document.querySelector('input[name="ex-pl-src"][value="setup"]').click());
+      await sleep(150);
+    }
+    // RI-G3R4-2: a real press on a row's list after typing in Weeks: the same list, focused, where it stood, and the draw still comes
+    await page.setViewport({ width: 1920, height: 1400, deviceScaleFactor: 1 });
+    await sleep(200);
+    await p14Guard(page);
+    await add(1, true);
+    await press('ex-pl-rehearse', 500);
+    await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+    await page.evaluate(() => { const s = document.getElementById('ex-sheet'); s.scrollTop += document.getElementById('ex-pl-weeks').getBoundingClientRect().top - 120; document.querySelector('.ex-pl-inj [data-f="week"]').__same = 1; });
+    await p14Type(page, '#ex-pl-weeks', '6');
+    const bx = await page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, in: r.bottom <= innerHeight }; }, row('week'));
+    await page.mouse.move(bx.x, bx.y);
+    await page.mouse.down();
+    await sleep(60);
+    await page.mouse.up();
+    await sleep(500);
+    await p14Guard(page);
+    const pl = await page.evaluate((q) => { const a = document.activeElement, r = document.querySelector(q).getBoundingClientRect(); return { same: !!a.__same, y: r.top + r.height / 2, run: /runs from day/.test(document.getElementById('ex-pl-facts').textContent), n: document.querySelector(q).options.length }; }, row('week'));
+    if (!bx.in || !pl.same || Math.abs(pl.y - bx.y) > 1 || pl.run || pl.n !== 6) bad3.push(`a real press on a row's list ${JSON.stringify([bx.in, pl.same, Math.round(pl.y - bx.y), pl.run, pl.n])}`);
+    await page.evaluate(() => document.activeElement.blur());
+    await page.setViewport(P14_SIZES[0][1]);
+    await sleep(200);
+    await p14Guard(page);
+    // RI-G3R5-1: a problem held back by an armed × is said once focus leaves ×
+    await clear();
+    await press('ex-pl-rehearse', 500);
+    await waitFor(page, () => /runs from day/.test(document.getElementById('ex-pl-facts').textContent), null, 20000);
+    await page.evaluate(() => { const s = document.getElementById('ex-sheet'); s.scrollTop += document.getElementById('ex-pl-weeks').getBoundingClientRect().top - 200; });
+    await p14Type(page, '#ex-pl-weeks', '');
+    const xb = await page.evaluate(() => { const r = document.getElementById('ex-sheet-close').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.click(xb.x, xb.y);
+    await sleep(250);
+    const a0 = await p10Said(page);
+    await p14KeyAt(page, '#ex-sheet-close', 'Tab');
+    const a1 = await p10Said(page), wE = await T('refuse.weeks');
+    if (a0.text !== await T('planner.discard') || a1.text !== wE) bad3.push(`a problem held back by ×: ${JSON.stringify([a0.text === await T('planner.discard'), a1.text === wE])}`);
+    check('[p14-planner] U14-16: the plan moved to New outbreak by the link says so (rcU4-4); rows of the other cell stay, flagged and blocked, and return as they were (rcU4-5); rows are named groups (RA-G3R3-6); a blank home does not make an order "choose a country" (RI-G3R3-3); the panel stays open (C4-2); Save\'s and a blocked Copy\'s words stand beside the buttons, and the box has its own name (rcU4-10, C4-3, RA-G3R3-2); a chosen start past the run\'s end marks Start day, with its own fix and no exercise shown (C4-5); a real press on a list keeps it (RI-G3R4-2); a problem held back by × is said after (RI-G3R5-1)',
+      bad3.length === 0 && page._log.errors.length === 0, bad3.slice(0, 4).join('; ') || errNote(page));
+  } finally {
+    await page.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+  // EP-7 in disease mode (preset 0, PRESET_ORDER index 0), and axe on a planner with its marks and flags, light and dark, both modes
+  const pg = await openPage(ctx, 'p14-planfix3', { view: P14_SIZES[1][1] }), bad4 = [], c = p12Cell('p14-planner');
+  try {
+    const { open, press, add: more, clear } = tools(pg);
+    const scan = async (k) => { for (const th of ['light', 'dark']) { await pg.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: th }]); await sleep(120); try { c.add(`${k} ${th}`, await p12Axe(pg)); } catch (e) { c.fail(`${k} ${th}`, e); } } await pg.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]); };
+    const marks = async () => {
+      await more(2);
+      await p10Set(pg, row('kind', 0), 'posture');
+      await sleep(100);
+      await p10Set(pg, row('kind', 1), 'import');
+      await sleep(100);
+      await p10Set(pg, row('n', 1), '0');
+      await press('ex-pl-rehearse', 400);
+      await pg.evaluate(() => document.querySelector('input[name="ex-pl-kind"][value="international"]').click());
+      await sleep(200);
+      await p14Guard(pg);
+    };
+    await pg.evaluate(() => window.ZedDebug.pause());
+    await p14Guard(pg);
+    await open();
+    await marks();
+    await scan('zombie planner');
+    await pg.evaluate(() => { document.getElementById('ex-sheet-close').click(); });
+    await sleep(100);
+    await pg.evaluate(() => document.getElementById('ex-sheet-close').click());
+    await sleep(200);
+    await p14Open(pg);
+    await p14Preset(pg, 0);
+    await p14Start(pg);
+    await p14Rule12(pg);
+    await p14Guard(pg);
+    await open();
+    await p14Rule12(pg);
+    await dispatches(pg, bad4);
+    await marks();
+    await scan('disease planner');
+    await p14Rule12(pg);
+    await clear();
+    check('[p14-planner] U14-16: in a COVID-19-like plan an Order and a World posture with no Text show the run\'s own dispatch, every order and every lever\'s every step (EP-7)', bad4.length === 0 && pg._log.errors.length === 0, bad4.slice(0, 6).join('; ') || errNote(pg));
+    check('[p14-axe] plan 4.1: axe 4.13.0 as U12-4 runs it on the planner with its marks and flagged rows, zombie and COVID-19-like, light and dark: no violation', c.bad.length === 0 && c.errors.length === 0 && c.states === 4, c.note());
+  } finally {
+    await pg.close();
+    await rm(fdir, { recursive: true, force: true });
   }
 }
 // ---------------------------------------------------------------- package 14, stage 3's second part: U14-15, U14-17 to U14-19
@@ -13940,7 +15647,7 @@ async function p14Reload(ctx) {
     if (lk.leaks.length || lk.guide || nm.length) bad.push(`U10-7's leak scan after Resume: ${lk.leaks.length} leaks, ${nm.length} names`);
     // after the reveal: the cover again, no demo; Discard's first press only arms it
     if (!await p10ToEnd(page)) throw new Error('no reveal');
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-title', 'Escape');
     await p14Fresh(page, '#' + code);
     await p14Guard(page);
     const b = await look();
@@ -13948,7 +15655,7 @@ async function p14Reload(ctx) {
     // (G3's fix round 1) Resume of a revealed record: the debrief bar, no live control or Decide form, Fog of war free
     await page.click('#ex-resume-go');
     await waitFor(page, () => window.ZedDebug.exercise.state.lock, null, 30000);
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-title', 'Escape');
     const rr = await page.evaluate(() => { const $ = (id) => document.getElementById(id); return { db: !$('ex-db').hidden, done: $('ex-fac').classList.contains('ex-done'), live: [...document.querySelectorAll('#ex-fac .ex-live')].some((e) => e.getClientRects().length), form: !!$('ex-form'), fog: $('btn-fog').disabled }; });
     if (!rr.db || !rr.done || rr.live || rr.form || rr.fog) bad.push(`Resume after the reveal ${JSON.stringify(rr)}`);
     // (G3's fix round 1) the hash changed under the cover (a bookmark or a pasted link of the same page): no run, nothing said
@@ -13994,7 +15701,7 @@ async function p14Turn(ctx) {
     if (tc.n.join('|') !== ' / 1| / 2|' || tc.sum !== await T('desk.sum', { list: `${tc.names[0]} 1, ${tc.names[1]} 2` })) bad.push(`the tabs' counts and the summary ${JSON.stringify(tc)}`);
     await page.click('#ex-end');
     const e1 = await page.evaluate(() => document.getElementById('ex-end').textContent);
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-end', 'Escape');
     const e1b = await page.evaluate(() => [document.getElementById('ex-end').textContent, window.ZedDebug.exercise.state.phase]);
     if (e1 !== await T('fac.endStaged', { n: 3 }) || e1b[0] !== await T('fac.endNow') || e1b[1] !== 'decide') bad.push(`End now with 3 staged: "${e1 === await T('fac.endStaged', { n: 3 })}", then ${e1b[1]}`);
     await page.click('#ex-commit');
@@ -14010,11 +15717,11 @@ async function p14Turn(ctx) {
     const day0 = await page.evaluate(() => window.ZedDebug.sim.day), due = await T('desk.playDue', { n: 1 });
     await page.click('#ex-play');
     const p1 = await page.evaluate(() => ({ label: document.getElementById('ex-play').textContent, ph: window.ZedDebug.exercise.state.phase, day: window.ZedDebug.sim.day }));
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-play', 'Escape');
     await page.click('#btn-play');
     await sleep(250);
     const p2 = await page.evaluate(() => ({ label: document.getElementById('ex-play').textContent, tr: document.getElementById('transport-status').textContent, ph: window.ZedDebug.exercise.state.phase, day: window.ZedDebug.sim.day }));
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'btn-play', 'Escape');
     if (p1.label !== due || p1.ph !== 'ready' || p1.day !== day0 || p2.label !== due || p2.tr !== due || p2.ph !== 'ready' || p2.day !== day0) bad.push(`Play with an inject due: ${JSON.stringify([p1.label === due, p1.ph, p1.day - day0, p2.label === due, p2.tr === due, p2.ph, p2.day - day0])}`);
     // the issue's visible line; then the strip's Play, and one press plays
     await page.click('#ex-issue-next');
@@ -14027,7 +15734,7 @@ async function p14Turn(ctx) {
     // "Copied." on Copy the record; a note listed with its week
     await page.click('#ex-copy');
     const cp = await waitFor(page, (t) => document.getElementById('ex-copy').textContent === t, await T('status.copied'), 3000);
-    await page.type('#ex-note-text', 'Check the airports');
+    await page.focus('#ex-note-text'); for (const c of 'Check the airports') await p14Key(page, 'ex-note-text', c);
     await page.click('#ex-note-save');
     const ns = await waitFor(page, () => { const l = document.querySelector('#ex-notes li:last-child'); return !!l && document.getElementById('ex-status').textContent === l.textContent; }, null, 3000);
     const nt = await page.evaluate(() => [[...document.querySelectorAll('#ex-notes li')].map((li) => li.textContent), window.ZedDebug.exercise.recordObj.session.notes.map((n) => n.day)]);
@@ -14037,7 +15744,7 @@ async function p14Turn(ctx) {
     const e2 = await page.evaluate(() => document.getElementById('ex-end').textContent);
     await page.click('#ex-end');
     if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'reveal', null, 30000)) throw new Error('End now did not end');
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-title', 'Escape');
     await sleep(2300);
     const c1 = await clock();
     await page.click('#ex-leave');
@@ -14082,21 +15789,21 @@ async function p14Turn(ctx) {
       };
       const issue = async (when, next) => {
         await q.focus('#ex-bar-issue');
-        await q.keyboard.press('Enter');
+        await p14Key(q, 'ex-bar-issue', 'Enter');
         const r = await q.evaluate(() => ({ at: document.activeElement.id, gone: document.getElementById('ex-bar-issue').hidden, said: document.getElementById('ex-desk-note').textContent, line: document.getElementById('ex-issued').hidden ? '' : document.getElementById('ex-issued').textContent, first: document.getElementById('ex-strip').children[0].textContent, armed: document.querySelectorAll('.ex-armed').length, play: document.getElementById('ex-play').textContent }));
         if (r.at !== next || !r.gone || !r.line || r.said !== r.line || r.armed || r.play !== await p10T(q, 'desk.play', { n: 1 }) || r.first !== await p10T(q, 'strip.inj', { n: 0 })) bad.push(`${tag}, ${when}: the bar's Issue ${JSON.stringify(r)}`);
       };
       const commit = async () => {
         await q.evaluate(() => window.ZedDebug.exercise.stage({ role: 'health', kind: 'none', reason: 'r' }));
         await q.focus('#ex-commit');
-        await q.keyboard.press('Enter');
+        await p14Key(q, 'ex-commit', 'Enter');
         if (!await waitFor(q, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
       };
       await seen('week 1, an inject due', ['ex-strip', 'ex-bar-issue', 'ex-commit', 'ex-play']);
       await issue('week 1', 'ex-commit');
       await commit();
       await seen('week 1, ready', ['ex-strip', 'ex-reopen', 'ex-play']);
-      await q.keyboard.press('Enter');
+      await p14Key(q, 'ex-play', 'Enter');
       if (!await waitFor(q, () => window.ZedDebug.exercise.state.phase === 'decide', null, 30000)) throw new Error('week 2 did not begin');
       await sleep(200);
       await seen('week 2, an inject due', ['ex-strip', 'ex-bar-issue', 'ex-commit', 'ex-play']);
@@ -14108,12 +15815,12 @@ async function p14Turn(ctx) {
       await p14Guard(q);
       const ky = await q.evaluate(() => document.getElementById('ex-desk-main').scrollTop);
       await q.focus('#ex-commit');
-      await q.keyboard.press('Enter');
+      await p14Key(q, 'ex-commit', 'Enter');
       if (!await waitFor(q, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
       if (ky !== 300) bad.push(`${tag}: Reopen left the desk at ${ky}`);
       // (G3's fix round 3) Play armed from the transport, which has no blur: the issue disarms it
       await q.focus('#btn-play');
-      await q.keyboard.press('Enter');
+      await p14Key(q, 'btn-play', 'Enter');
       if (!await q.evaluate(() => document.getElementById('ex-play').classList.contains('ex-armed'))) bad.push(`${tag}: the transport's Play did not arm the desk's`);
       await issue('week 2', 'ex-play');
       await p14Guard(q);
@@ -14143,8 +15850,8 @@ async function p14Turn(ctx) {
       const fj = await q.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { id: a.id, seen: r.top >= 0 && r.bottom <= innerHeight }; });
       if (!r.jump || !r.next || r.rows > 2 || fj.id !== 'ex-fac-title' || !fj.seen) bad.push(`${tag} px: ${JSON.stringify(Object.assign(r, fj))}`);
       // (G3's fix round 1) Tab on from the desk's last control reaches the panel before any control of the rail or the extras
-      const nd = await q.evaluate(() => { const f = [...document.querySelectorAll('#ex-desk :is(button, select, input, textarea, [href], [tabindex])')].filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length); if (f.length) f[f.length - 1].focus(); return f.length; });
-      await q.keyboard.press('Tab');
+      const nd = await q.evaluate(() => { const f = [...document.querySelectorAll('#ex-desk :is(button, select, input, textarea, [href], [tabindex])')].filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length); if (f.length) { f[f.length - 1].setAttribute('data-p14-at', ''); f[f.length - 1].focus(); } return f.length; });
+      await p14KeyAt(q, '#ex-desk [data-p14-at]', 'Tab');
       const nx = await q.evaluate(() => { const a = document.activeElement; return a.closest('#ex-fac') ? 'panel' : a.closest('#rail, #extras') ? 'rail or extras' : a.id || a.tagName; });
       if (!nd || nx !== 'panel') bad.push(`${tag} px: Tab from the desk's last control reaches ${nx}`);
       // (G3's fix round 3) touch: option rows of 44 px at either width; the bar's Issue leaves the focus on Play, clear of the dock
@@ -14152,7 +15859,7 @@ async function p14Turn(ctx) {
       if (!ck.length || Math.min(...ck) < 43.5) bad.push(`${tag} px: option rows ${JSON.stringify(ck.slice(0, 3))}`);
       await p10CommitNone(q);
       await q.evaluate(() => { const p = document.getElementById('ex-play').getBoundingClientRect(), d = document.getElementById('transport').getBoundingClientRect(); if (document.body.classList.contains('transport-docked')) window.scrollBy(0, p.bottom + 2 - d.top); document.getElementById('ex-bar-issue').focus({ preventScroll: true }); });
-      await q.keyboard.press('Enter');
+      await p14Key(q, 'ex-bar-issue', 'Enter');
       await sleep(300);
       await p14Guard(q);
       const pb = await q.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(), d = document.getElementById('transport').getBoundingClientRect(); return { id: a.id, clear: !document.body.classList.contains('transport-docked') || r.bottom + 4 <= d.top, dock: document.body.classList.contains('transport-docked') }; });
@@ -14172,7 +15879,7 @@ async function p14Desk(ctx) {
   try {
     await page.evaluate(() => window.ZedDebug.pause());
     await p10Start(page, P14_HOME, { weeks: 2, objectives: 'Keep the airports open' }, false);
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-title', 'Escape');
     const b0 = await page.evaluate(() => document.getElementById('ex-brief-btn').hidden);
     await page.click('#ex-again');
     await page.click('#ex-begin');
@@ -14180,14 +15887,14 @@ async function p14Desk(ctx) {
     const b1 = await page.evaluate(() => ({ btn: !document.getElementById('ex-brief-btn').hidden, obj: document.querySelector('#ex-desk .ex-desk-obj').textContent }));
     await page.click('#ex-brief-btn');
     const b2 = await page.evaluate(() => ({ sheet: window.ZedDebug.exercise.state.sheet, begin: !!document.querySelector('#ex-sheet #ex-begin:not([hidden])') }));
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-title', 'Escape');
     if (!b0 || !b1.btn || b1.obj !== `${await T('card.objectives')}: Keep the airports open` || b2.sheet !== 'brief' || b2.begin) bad.push(`the Briefing button and the objectives ${JSON.stringify([b0, b1.btn, b2])}`);
     // the briefing puts its text in the same elements in English and in U10-13's pseudo locale (plan 5.4, G3's allow-list stop)
     const bfp = async (l) => { await page.evaluate((x) => window.ZedDebug.exercise.locale(x), l); await page.click('#ex-brief-btn');
       const r = await page.evaluate(() => { const b = document.getElementById('ex-sheet-body'), ps = new Set(), tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let k = 0;
         for (let n = tw.nextNode(); n; n = tw.nextNode()) { if (!n.textContent.trim()) continue; let s = ''; for (let e = n.parentElement; e !== b; e = e.parentElement) { let i = 1; for (let x = e.previousElementSibling; x; x = x.previousElementSibling) i += x.tagName === e.tagName; s = e.tagName + i + '>' + s; } ps.add(s); k += /\u27e6/.test(n.textContent); }
         return [[...ps].sort(), k, b.querySelectorAll('.ex-roles li').length]; });
-      await page.keyboard.press('Escape'); return r; };
+      await p14Key(page, 'ex-sheet-title', 'Escape'); return r; };
     const bp = await bfp('pseudo'), be = await bfp('en'), bd = bp[0].filter((x) => !be[0].includes(x)).concat(be[0].filter((x) => !bp[0].includes(x)).map((x) => '-' + x));
     if (bd.length || !bp[1] || be[1] || be[2] < 3) bad.push(`the briefing's elements with text in the pseudo locale: ${bd.slice(0, 3).join(', ')} (${bp[1]} bracketed, ${be[1]} in English, ${be[2]} teams)`);
     // the Border desk's own rows, against the home's public flags read forwards (the first day of each current run)
@@ -14200,7 +15907,10 @@ async function p14Desk(ctx) {
     const row = async (lab, s, closed) => [await T(lab), await T(s >= 0 ? closed : 'bf.open'), s >= 0 ? await T('bf.since', { day: s }) : ''];
     const wantRows = [await row('bf.yourAir', yo.air, 'bf.closedAir'), await row('bf.yourBorder', yo.border, 'bf.closedBorder')];
     const now = async (kind) => { await page.select('#ex-f-kind', kind); return page.evaluate((w) => [...document.querySelectorAll('#ex-pane .ex-note')].map((p) => p.textContent).filter((t) => t.startsWith(w)), await T('desk.now')); };
-    const cur = [await now('border'), await now('air')], wantNow = `${await T('desk.now')} ${await T('val.closed')} ${await T('desk.standing')} · ${await T('bf.since', { day: yo.border })}`;
+    const cur = [await now('border'), await now('air')], wantNow = `${await T('desk.now')} ${await T('desk.nowStanding', { day: yo.border })}`;
+    await page.select('#ex-f-kind', 'border');
+    const chip = await page.evaluate(() => { const c = document.querySelector('#ex-f-now .ex-chip'); return c ? c.title : ''; });
+    if (chip !== await T('desk.standing')) bad.push('the chip\'s title');
     await page.click('#ex-tab-health');
     const hy = await page.evaluate(() => document.querySelectorAll('#ex-brief .ex-bf-yours').length);
     if (yo.air >= 0 || yo.border < 0 || JSON.stringify(yo.rows) !== JSON.stringify(wantRows) || hy || cur[0].length !== 1 || cur[0][0] !== wantNow || cur[1].length) bad.push(`the home's own rows ${JSON.stringify(yo.rows) === JSON.stringify(wantRows)} (air ${yo.air}, borders ${yo.border}), on the health desk ${hy}, "Currently:" ${JSON.stringify([cur[0].length, cur[0][0] === wantNow, cur[1].length])}`);
@@ -14235,6 +15945,9 @@ async function p14Desk(ctx) {
     });
     if (!await p10Aar(page)) throw new Error('the report did not open');
     const txt = await page.evaluate(() => window.ZedDebug.exercise.aar().text);
+    // (ER-6: the baseline's day says whose it is; no bare sentence follows the room's own order)
+    const lead = await T('aar.dec.without', { line: '' }), ls = txt.split('\n'), nl = [ls.filter((l) => l.startsWith(lead + 'Standing policy closed your borders on day ')).length, ls.filter((l) => l.startsWith('Standing policy closed your ')).length];
+    if (nl[0] !== 1 || nl[1]) bad.push(`the report's standing line ${JSON.stringify(nl)}`);
     if (!pr.p || pr.p.what !== 'border' || pr.p.day !== pr.truth || !(pr.truth >= 0 && pr.truth <= pr.order) || pr.p.week !== 1 || !pr.tail || !txt.includes(pr.tail)) bad.push(`the closure prompt ${JSON.stringify(Object.assign(pr, { tail: !!pr.tail && txt.includes(pr.tail) }))}`);
   } finally {
     if (!noErrors(page)) bad.push('errors' + errNote(page));
@@ -14255,7 +15968,7 @@ async function p14Desk(ctx) {
     if (n0 || n1 !== 1 || sn !== 'decide') bad.push(`"Currently:" over the turns ${JSON.stringify([n0, n1, sn])}`);
     if (!noErrors(page2)) bad.push('errors' + errNote(page2));
   } finally { await page2.close(); }
-  check('[p14-desk] U14-18: the Border desk shows the home\'s airports and borders, open or closed since the day the public flags show, and the Decide form says, at each turn, "Currently: closed by your government\'s standing rules · since day N" only for a closure in force; a chip-only reason reads "Reason: …" with its confidence in the staged list and the Log, and only a decision with neither text nor chips says "No reason recorded"; the objectives on the desk; the Briefing button after Begin week 1 (without Begin) and after Resume, the briefing\'s text in the same elements in U10-13\'s pseudo locale; the debrief prompt gives the closure\'s effective day',
+  check('[p14-desk] U14-18: the Border desk shows the home\'s airports and borders, open or closed since the day the public flags show, and the Decide form says, at each turn, "Currently: Closed by standing policy since day N" only for a closure in force; a chip-only reason reads "Reason: …" with its confidence in the staged list and the Log, and only a decision with neither text nor chips says "No reason recorded"; the objectives on the desk; the Briefing button after Begin week 1 (without Begin) and after Resume, the briefing\'s text in the same elements in U10-13\'s pseudo locale; the debrief prompt gives the closure\'s effective day',
     bad.length === 0, bad.slice(0, 4).join('; '));
 }
 // U14-19: the projector view at 1,280 × 720: the switch's text and figure sizes, a wider desk and the secondary panels hidden;
@@ -14331,7 +16044,7 @@ async function p14Proj(ctx) {
     const rw = await page.evaluate(() => { const r = document.querySelector('#region-chips button[aria-pressed="true"]'); return r ? r.getAttribute('data-region') : ''; });
     if (rw !== 'world') bad.push(`an International cell over a Country cell: ${rw}`);
     // (G3's fix round 2) after Leave the planner's text is its own size, the switch being out of reach
-    await page.keyboard.press('Escape');
+    await p14Key(page, 'ex-sheet-title', 'Escape');
     await page.click('#ex-leave');
     await page.click('#ex-leave');
     await waitFor(page, () => !window.ZedDebug.exercise.state.lock, null, 30000);
@@ -14345,6 +16058,322 @@ async function p14Proj(ctx) {
   } finally { await page.close(); }
   check('[p14-proj] U14-19: at 1,280 × 720 the home is outlined and labelled "You: …", the folded legend clear of it and its continent in view; the "Large text (projector)" switch sets the desk\'s and the panel\'s text at 18 px or more and the figures at 32 px or more, widens the desk and hides Dispatches and the Leaderboard; the reveal opens on the whole world with its two actions and its large reported-against-true pair (32 px or more) in the first view; at 1,024 × 768 the desk\'s and the panel\'s text at 18 px or more too, and the report\'s chart text; a home inside two continents\' boxes on the nearer one',
     bad.length === 0, bad.slice(0, 4).join('; '));
+}
+// U14-13, U14-17, U14-18 and U14-19, stage 5's fix round on the running exercise. At the four sizes: each big line first in its card, under
+// its head, in both modes (rcU5-1); an exercise's true map says so by the fog run's banner and stamp, the banner's way back and FW-9's label
+// (rcU6-2, RI-G3R3-4); the end day in the panel (rcU5-8). At 1,280 and 1,440: two rows of tabs, and under Large text the cell, objectives and saved
+// lines folded with a 32 px figure in the desk's first view, and the report's table figures at 32 px (ER-8, C5-2, RI-G3R3-5); real presses
+// beside an armed button are kept (C5-1) and the armed words go with the arming (RI-G3R3-2). An armed button stays in view above the dock
+// (rcU5-3, RA-G3R3-7); the jump's title at the top of the view (rcU5-5). The report's answer said (C5-4), the comparison's lines (rcU5-6, C5-5, C5-6)
+// and the chart on a phone (RA-G3R3-4).
+const p14RfPress = async (page, vp, sel, y) => {
+  await p14Guard(page);
+  const b = await page.evaluate((s, yy) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: yy == null ? r.top + r.height / 2 : yy }; }, sel, y == null ? null : y);
+  if (vp.hasTouch) await page.touchscreen.tap(b.x, b.y); else await page.mouse.click(b.x, b.y);
+  await sleep(200);
+};
+const p14RfEnd = async (page, disease) => {
+  await page.evaluate(() => window.ZedDebug.pause());
+  if (disease) {
+    const r = await page.evaluate(() => {
+      const P = window.ZSim.PATHOGEN, id = P.PRESET_ORDER[0], params = {};
+      for (const m of P.PARAM_META) params[m.key] = Object.assign({}, P.DEFAULT_PARAMS, P.PRESETS[id].params, { orders: P.ordersFor(P.PRESETS[id].params).level })[m.key];
+      return window.ZedDebug.exercise.start({ title: 'Smoke fix round', scenario: { pz: '156', seed: 2, params }, cell: { kind: 'country', home: '156' }, start: { rule: 'chosen', day: 50 }, weeks: 1, injects: [] });
+    });
+    if (!r || !r.ok) throw new Error('the disease exercise did not start');
+    await waitFor(page, () => window.ZedDebug.exercise.state.lock && window.ZedDebug.mode === 'pathogen');
+    await p14Rule12(page);
+    await page.click('#ex-begin');
+    await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'decide');
+  } else await p10Start(page, P10_UAE, { weeks: 1 });
+  await p10CommitNone(page);
+  await p10Play(page);
+  if (!await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'reveal', null, 30000)) throw new Error('no reveal');
+  await sleep(300);
+  await p14Guard(page);
+  await p14Rule12(page);
+};
+const P14_RF_HEADS = (hb, mode, home) => {
+  const X = window.ZExercise, f = window.ZedDebug.exercise.fmt(), top = eval(hb), want = [X.t('rv.world', null, 'en', mode), X.t('rv.home', { Country: f.nameStart(home) }, 'en', mode)];
+  return [...document.querySelectorAll('#ex-sheet-body .ex-rv-big')].map((u, k) => {
+    const c = u.closest('.ex-card'), h = c && c.querySelector('h3'), li = u.firstElementChild, hb2 = h ? h.getBoundingClientRect() : null, lb = li.getBoundingClientRect();
+    return { head: !!h && h.textContent === want[k], first: !!c && c.children[1] === u, above: !!hb2 && hb2.bottom <= lb.top + 1, one: u.children.length === 1, seen: !!hb2 && hb2.top >= top - 1, big: parseFloat(getComputedStyle(li).fontSize) };
+  });
+};
+async function p14RunFix(ctx) {
+  const bad = [], bad2 = [], bad3 = [], bad4 = [];
+  for (const [tag, vp] of P14_SIZES) {
+    const page = await openPage(ctx, 'p14-rf-' + vp.width, { view: vp });
+    try {
+      await p14Discard(page);
+      await p14RfEnd(page);
+      const h = await page.evaluate(P14_RF_HEADS, p14HeadBottom, 'zombie', '784');
+      if (h.length !== 2 || h.some((x) => !x.head || !x.first || !x.above || !x.one || !x.seen)) bad.push(tag + ': the big lines ' + JSON.stringify(h));
+      const sd = await page.evaluate(() => { const c = [...document.querySelectorAll('#ex-sheet-body .ex-rv-pair > .ex-card')].map((e) => Math.round(e.getBoundingClientRect().top)); return c.length === 2 && c[0] === c[1]; });
+      if (sd !== (vp.width >= 768)) bad.push(tag + ': the pair side by side ' + sd);
+      const tt = await page.evaluate(() => { const D = window.ZedDebug, t = document.getElementById('ex-fac-turn').textContent, w = window.ZExercise.t('fac.turnEnd', { week: 1, day: D.sim.day, phase: '' }); return { ok: t.startsWith(w) && t.length > w.length, was: t.includes(window.ZExercise.t('fac.turn', { week: 1, day: D.exercise.recordObj.session.turns[0].day, phase: '' })) }; });
+      if (!tt.ok || tt.was) bad.push(tag + ': the panel after the end ' + JSON.stringify(tt));
+      await p14RfPress(page, vp, '#ex-rv-map');
+      await sleep(500);
+      await p14Guard(page);
+      const seen = () => page.evaluate(() => {
+        const $ = (id) => document.getElementById(id), on = (e) => !e.closest('[hidden]') && e.getClientRects().length > 0, X = window.ZExercise, b = $('true-banner').getBoundingClientRect();
+        return { map: window.ZedDebug.fog.trueMap, banner: on($('true-banner')), view: b.top >= 0 && b.bottom <= innerHeight, fit: $('true-off').getBoundingClientRect().right <= b.right + 0.5, stamp: on($('true-stamp')), fog: on($('fog-stamp')), back: $('ex-db-map').textContent === X.t('rv.backMap'), show: $('ex-db-map').textContent === X.t('rv.trueMap'), at: document.activeElement.id };
+      });
+      const s1 = await seen();
+      if (!s1.map || !s1.banner || !s1.view || !s1.fit || !s1.stamp || s1.fog || !s1.back) bad.push(tag + ': the true map ' + JSON.stringify(s1));
+      await page.evaluate(() => document.getElementById('true-off').scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await sleep(250);
+      await p14RfPress(page, vp, '#true-off');
+      await sleep(300);
+      await p14Guard(page);
+      const s2 = await seen();
+      if (s2.map || s2.banner || s2.stamp || !s2.fog || !s2.show || s2.at !== 'btn-fog') bad.push(tag + ': back by the banner ' + JSON.stringify(s2));
+      if (!noErrors(page)) bad.push(tag + ': errors' + errNote(page));
+    } finally { await page.close(); }
+  }
+  const pd = await openPage(ctx, 'p14-rf-disease', { view: P14_SIZES[1][1] });
+  try {
+    await p14Discard(pd);
+    await p14RfEnd(pd, true);
+    const h = await pd.evaluate(P14_RF_HEADS, p14HeadBottom, 'pathogen', '156');
+    if (h.length !== 2 || h.some((x) => !x.head || !x.first || !x.above || !x.one || !x.seen)) bad.push('COVID-19-like: the big lines ' + JSON.stringify(h));
+    if (!noErrors(pd)) bad.push('COVID-19-like: errors' + errNote(pd));
+  } finally { await pd.close(); }
+  check('[p14-reveal] U14-13: stage 5\'s fix round: at the four sizes and in both modes each large line of an exercise\'s reveal stands first in its card, under the world\'s or the home\'s head; the panel gives the end day; the true map shows the fog run\'s banner and True figures stamp, the debrief bar says "Back to official figures", and the banner goes back, with the focus on Fog of war (rcU5-1, rcU5-8, rcU6-2, RI-G3R3-4)',
+    bad.length === 0, bad.slice(0, 4).join('; '));
+  // Large text and the tabs, and real presses beside an armed button
+  for (const [tag, vp] of P14_SIZES.slice(0, 2)) {
+    const page = await openPage(ctx, 'p14-rf-proj-' + vp.width, { view: vp });
+    const rows = () => page.evaluate(() => new Set([...document.querySelectorAll('#ex-desk [role=tab]')].map((t) => Math.round(t.getBoundingClientRect().top))).size);
+    try {
+      await p14Discard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p10Start(page, P10_UAE, { weeks: 3, injects: [P10_NEWS, { week: 1, kind: 'leak', key: '586' }] });
+      await sleep(300);
+      await p14Guard(page);
+      const r0 = await rows();
+      const m0 = await page.evaluate(() => { const m = document.getElementById('ex-desk-more'), c = document.querySelector('.ex-desk-cell'); return { open: m.open, sum: m.querySelector('summary').getClientRects().length, cell: c.checkVisibility() }; });
+      if (r0 > 2 || !m0.open || m0.sum || !m0.cell) bad2.push(tag + ': the desk as it stands ' + JSON.stringify([r0, m0]));
+      await page.evaluate(() => { document.getElementById('ex-proj').click(); scrollTo(0, 0); });
+      await sleep(450);
+      await p14Guard(page);
+      const r1 = await rows();
+      const fig = () => page.evaluate(() => {
+        const m = document.getElementById('ex-desk-main').getBoundingClientRect(), more = document.getElementById('ex-desk-more');
+        const f = [...document.querySelectorAll('#ex-pane .ex-v')].filter((e) => e.getClientRects().length).map((e) => { const b = e.getBoundingClientRect(), h = document.elementFromPoint(b.left + 4, b.top + b.height / 2); return { px: parseFloat(getComputedStyle(e).fontSize), seen: b.top >= m.top && b.bottom <= Math.min(m.bottom, innerHeight) && !!h && e.contains(h) }; });
+        return { n: f.filter((x) => x.px >= 31.5 && x.seen).length, open: more.open, sum: more.querySelector('summary').getClientRects().length, sumPx: parseFloat(getComputedStyle(more.querySelector('summary')).fontSize), objText: !!document.querySelector('.ex-desk-obj').textContent, obj: document.querySelector('.ex-desk-obj').checkVisibility() };
+      });
+      const f1 = await fig();
+      if (r1 > 2 || !f1.n || f1.open || !f1.sum || f1.sumPx < 17.5 || !f1.objText || f1.obj) bad2.push(tag + ': Large text on the desk ' + JSON.stringify([r1, f1]));
+      await page.evaluate(() => { const m = document.getElementById('ex-desk-more').querySelector('summary'); m.click(); });
+      await sleep(100);
+      const f2 = await page.evaluate(() => document.querySelector('.ex-desk-obj').checkVisibility());
+      if (!f2) bad2.push(tag + ': the fold does not open');
+      await page.evaluate(() => { document.getElementById('ex-desk-more').open = false; document.getElementById('ex-proj').click(); });
+      await sleep(300);
+      if (!await page.evaluate(() => document.getElementById('ex-desk-more').open)) bad2.push(tag + ': Large text off leaves the lines folded');
+      await page.evaluate(() => { document.getElementById('ex-proj').click(); });
+      // C5-1: Commit armed, then a real press on Issue next; Play armed, then Issue next, then Reopen
+      const dueIs = (n) => page.evaluate((k) => document.getElementById('ex-strip').children[0].textContent === window.ZExercise.t('strip.inj', { n: k }), n);
+      await page.evaluate(() => { window.ZedDebug.exercise.stage({ role: 'border', kind: 'none' }); document.getElementById('ex-desk-main').scrollTop = 0; scrollTo(0, 0); });
+      await page.evaluate(() => { document.getElementById('ex-proj').click(); });
+      await sleep(250);
+      await p14RfPress(page, vp, '#ex-commit');
+      const a1 = await page.evaluate(() => document.getElementById('ex-commit').classList.contains('ex-armed'));
+      await p14RfPress(page, vp, '#ex-bar-issue');
+      const a2 = await page.evaluate(() => document.getElementById('ex-commit').classList.contains('ex-armed'));
+      if (!a1 || a2 || !await dueIs(1)) bad2.push(tag + ': Issue next beside the armed Commit ' + JSON.stringify([a1, a2, await dueIs(1)]));
+      await page.click('#ex-commit');
+      await page.click('#ex-commit');
+      if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
+      await p14RfPress(page, vp, '#ex-play');
+      const p1 = await page.evaluate(() => document.getElementById('ex-play').classList.contains('ex-armed'));
+      await p14RfPress(page, vp, '#ex-bar-issue');
+      if (!p1 || !await dueIs(0)) bad2.push(tag + ': Issue next beside the armed Play ' + JSON.stringify([p1, await dueIs(0)]));
+      // a desk built again under Large text stays folded
+      const fb = await page.evaluate(() => { document.getElementById('ex-proj').click(); window.ZedDebug.exercise.locale('en'); return document.getElementById('ex-desk-more').open; });
+      if (fb) bad2.push(tag + ': a desk rebuilt under Large text opens the fold');
+      if (!noErrors(page)) bad2.push(tag + ': errors' + errNote(page));
+    } finally { await page.close(); }
+    const q = await openPage(ctx, 'p14-rf-armed-' + vp.width, { view: vp });
+    try {
+      await p14Discard(q);
+      await q.evaluate(() => window.ZedDebug.pause());
+      await p10Start(q, P10_UAE, { weeks: 3, injects: [P10_NEWS] });
+      await p10CommitNone(q);
+      const armed = () => q.evaluate(() => document.getElementById('ex-play').classList.contains('ex-armed'));
+      const st = async () => { await sleep(150); return q.evaluate(() => { const a = window.ZExercise.t('desk.playDue', { n: 1 }); return { notice: window.ZedDebug.exercise.state.notice === a, tr: document.getElementById('transport-status').textContent === a, said: document.getElementById('ex-status').textContent === a, on: document.getElementById('ex-play').classList.contains('ex-armed') }; }); };
+      const none = (s) => !s.notice && !s.tr && !s.said && !s.on;
+      // armed from the transport, then Esc
+      await q.focus('#btn-play');
+      await p14Key(q, 'btn-play', 'Enter');
+      const s1 = await st();
+      await p14Key(q, 'btn-play', 'Escape');
+      const s2 = await st();
+      if (!s1.notice || !s1.tr || !s1.said || !s1.on || !none(s2)) bad2.push(tag + ': Esc ' + JSON.stringify([s1, s2]));
+      // armed from the transport, then Reopen, a real press beside it
+      await q.focus('#btn-play');
+      await p14Key(q, 'btn-play', 'Enter');
+      await p14RfPress(q, vp, '#ex-reopen');
+      const s3 = await st(), ph = await q.evaluate(() => window.ZedDebug.exercise.state.phase);
+      if (!none(s3) || ph !== 'decide') bad2.push(tag + ': Reopen beside the armed Play ' + JSON.stringify([s3, ph]));
+      await p10CommitNone(q);
+      // armed on the desk, then Tab: at once, with no press
+      await q.focus('#ex-play');
+      await p14Key(q, 'ex-play', 'Enter');
+      const s4 = await armed();
+      await p14Key(q, 'ex-play', 'Tab');
+      const s5 = await st();
+      if (!s4 || !none(s5)) bad2.push(tag + ': Tab ' + JSON.stringify([s4, s5]));
+      // a press whose mouse-up went astray, then Tab: the key ends it, so Tab disarms at once
+      await q.focus('#ex-play');
+      await p14Key(q, 'ex-play', 'Enter');
+      await q.evaluate(() => document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+      await p14Key(q, 'ex-play', 'Tab');
+      const s7 = await st();
+      if (!none(s7)) bad2.push(tag + ': Tab after a lost mouse-up ' + JSON.stringify(s7));
+      // armed from the transport, then a sheet
+      await q.focus('#btn-play');
+      await p14Key(q, 'btn-play', 'Enter');
+      await q.evaluate(() => window.ZedDebug.exercise.sheet('brief'));
+      const s6 = await st();
+      if (!none(s6)) bad2.push(tag + ': a sheet ' + JSON.stringify(s6));
+      if (!noErrors(q)) bad2.push(tag + ': errors' + errNote(q));
+    } finally { await q.close(); }
+    // the report at Large text
+    const r = await openPage(ctx, 'p14-rf-table-' + vp.width, { view: vp });
+    try {
+      await p14Discard(r);
+      await r.evaluate(() => { window.ZedDebug.pause(); });
+      await p10Start(r, P10_UAE, { weeks: 1 });
+      await r.evaluate(() => document.getElementById('ex-proj').click());
+      await p10CommitNone(r);
+      await p10Play(r);
+      if (!await waitFor(r, () => window.ZedDebug.exercise.state.sheet === 'reveal', null, 30000)) throw new Error('no reveal');
+      if (!await p10Aar(r)) throw new Error('the report did not open');
+      await sleep(200);
+      await p14Guard(r);
+      const px = await r.evaluate(() => { const c = [...document.querySelectorAll('#ex-sheet-body .ex-aar-weeks tbody tr:first-child td')].map((e) => parseFloat(getComputedStyle(e).fontSize)); return { fig: Math.min(...c.slice(0, -2)), words: Math.max(...c.slice(-2)), n: c.length }; });
+      if (px.n < 5 || px.fig < 31.5 || px.words > 18.5 || px.words < 17.5) bad2.push(tag + ': the report\'s table ' + JSON.stringify(px));
+      // and the comparison's figures
+      const rt = await r.evaluate(() => window.ZedDebug.exercise.record());
+      const ro = await r.evaluate((t) => { const X = window.ZExercise, d = X.decode(t).record; d.meta = Object.assign({}, d.meta, { clock: d.meta.clock + 1 }); return X.encode(d); }, rt);
+      await r.click('#ex-aar-cmp');
+      await r.evaluate((x) => { document.getElementById('ex-paste').value = x; document.getElementById('ex-cmp-add').click(); }, ro);
+      await sleep(100);
+      await r.click('#ex-cmp-go');
+      await waitFor(r, () => { const a = window.ZedDebug.exercise.aar(); return a && a.cmp && !a.busy && window.ZedDebug.exercise.state.sheet === 'report'; }, null, 60000);
+      await sleep(200);
+      await p14Guard(r);
+      const cx = await r.evaluate(() => { const c = [...document.querySelectorAll('#ex-sheet-body .ex-aar-compare tbody tr:nth-child(2) td')].map((e) => parseFloat(getComputedStyle(e).fontSize)); return c.length ? Math.min(...c) : 0; });
+      if (cx < 31.5) bad2.push(tag + ': the comparison\'s figures at ' + cx);
+      if (!noErrors(r)) bad2.push(tag + ': errors' + errNote(r));
+    } finally { await r.close(); }
+  }
+  check('[p14-proj] U14-19 and U14-17: stage 5\'s fix round: two rows of tabs in the rail; under Large text the desk\'s cell, objectives and saved lines fold, open on a press and come back with the switch, a 32 px figure stands in the desk\'s first view, and the report\'s table figures are 32 px with its words 18 px; a real press on Issue next beside an armed Commit or Play, or on Reopen beside an armed Play, is kept; Esc, Reopen, Tab or a sheet clears the armed words from the transport\'s line and #ex-status (ER-8, C5-2, RI-G3R3-5, C5-1, RI-G3R3-2)',
+    bad2.length === 0, bad2.slice(0, 4).join('; '));
+  // an armed button in view, above the dock; the jump's title at the top
+  for (const [tag, vp, ids, staged] of [['1,280 × 720', P14_SIZES[1][1], ['ex-end', 'ex-runsheet'], false], ['1,366 × 768', { width: 1366, height: 768, deviceScaleFactor: 1 }, ['ex-runsheet'], false], ['1,440 × 900', P14_SIZES[0][1], ['ex-end'], true], ['375 × 760 touch', P14_SIZES[3][1], ['ex-end', 'ex-runsheet', 'ex-leave'], false]]) {
+    const page = await openPage(ctx, 'p14-rf-view-' + vp.width, { view: vp });
+    try {
+      await p14Discard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p10Start(page, P10_UAE, { weeks: 3 });
+      await p14Guard(page);
+      if (staged) await page.evaluate(() => window.ZedDebug.exercise.stage({ role: 'border', kind: 'none', reason: 'r' }));
+      for (const id of ids) {
+        await page.evaluate((i) => {
+          const e = document.getElementById(i), d = document.getElementById('transport'), dock = document.body.classList.contains('transport-docked');
+          e.scrollIntoView({ block: 'end', behavior: 'instant' });
+          if (dock) { const b = e.getBoundingClientRect(), t = d.getBoundingClientRect().top; scrollBy({ top: b.top + b.height / 2 - t, behavior: 'instant' }); }
+        }, id);
+        await sleep(250);
+        await p14Guard(page);
+        const y = await page.evaluate((i) => { const b = document.getElementById(i).getBoundingClientRect(), d = document.body.classList.contains('transport-docked') ? document.getElementById('transport').getBoundingClientRect().top : innerHeight; return Math.min(b.top + b.height / 2, d - 4); }, id);
+        await p14RfPress(page, vp, '#' + id, y);
+        await sleep(350);
+        await p14Guard(page);
+        const r = await page.evaluate((i) => {
+          const e = document.getElementById(i), b = e.getBoundingClientRect(), d = document.body.classList.contains('transport-docked') ? document.getElementById('transport').getBoundingClientRect().top : innerHeight, h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          return { armed: e.classList.contains('ex-armed'), top: b.top >= 0, foot: b.bottom <= d + 0.5, hit: !!h && e.contains(h), at: document.activeElement.id };
+        }, id);
+        if (!r.armed || !r.top || !r.foot || !r.hit) bad3.push(tag + ' ' + id + ': ' + JSON.stringify(r));
+        await page.evaluate(() => document.getElementById('ex-fac-title').focus());
+      }
+      if (!noErrors(page)) bad3.push(tag + ': errors' + errNote(page));
+    } finally { await page.close(); }
+  }
+  for (const [tag, vp] of [['768 × 1,024 touch', P14_SIZES[2][1]], ['375 × 760 touch', P14_SIZES[3][1]], ['1,099 × 800', { width: 1099, height: 800, deviceScaleFactor: 1 }]]) {
+    const page = await openPage(ctx, 'p14-rf-jump-' + vp.width, { view: vp });
+    try {
+      await p14Discard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p10Start(page, P10_UAE, { weeks: 3 });
+      await p14Guard(page);
+      await page.evaluate(() => document.getElementById('ex-jump').scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await sleep(250);
+      await p14RfPress(page, vp, '#ex-jump');
+      await p14Settle(page);
+      await p14Guard(page);
+      const r = await page.evaluate(() => { const e = document.getElementById('ex-fac-title'), b = e.getBoundingClientRect(), h = document.elementFromPoint(b.left + 10, b.top + b.height / 2); return { top: Math.round(b.top), hit: !!h && e.contains(h), at: document.activeElement.id }; });
+      if (r.top < 0 || r.top > 60 || !r.hit || r.at !== 'ex-fac-title') bad3.push(tag + ': the jump ' + JSON.stringify(r));
+      if (!noErrors(page)) bad3.push(tag + ': errors' + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-turn] U14-17: stage 5\'s fix round: End now, Run sheet and Leave, armed from the foot of the view or half under the phone\'s dock, stand in view above the dock with a tap at their centre reaching them, at 1,280, 1,366, 1,440 and 375 px; the jump to the facilitator panel puts its title at the top of the view at 768, 375 and 1,099 px (rcU5-3, RA-G3R3-7, rcU5-5)',
+    bad3.length === 0, bad3.slice(0, 4).join('; '));
+  // the report's answer, the comparison's lines and the chart
+  const page = await openPage(ctx, 'p14-rf-report', { view: P14_SIZES[0][1] });
+  try {
+    await p14Discard(page);
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p10Clip(page, false);
+    await p10Start(page, P10_UAE, { weeks: 1 });
+    await page.evaluate(() => window.ZedDebug.exercise.stage({ role: 'border', kind: 'air', value: 'closed', reason: 'r' }));
+    await page.click('#ex-commit');
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.phase === 'ready')) throw new Error('the commit did not take');
+    await p10Play(page);
+    if (!await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'reveal', null, 30000)) throw new Error('no reveal');
+    if (!await p10Aar(page)) throw new Error('the report did not open');
+    await sleep(200);
+    await page.evaluate(() => { const s = document.getElementById('ex-status'); window.__p14rf = []; new MutationObserver(() => window.__p14rf.push(s.textContent)).observe(s, { childList: true, characterData: true, subtree: true }); });
+    const seq = await page.evaluate(() => { const b = document.querySelector('#ex-sheet-body [data-loo]'); b.focus(); return b.getAttribute('data-loo'); });
+    await p14KeyAt(page, '[data-loo="' + seq + '"]', 'Enter');
+    await waitFor(page, () => { const a = window.ZedDebug.exercise.aar(); return a.loo.length === 1 && !a.busy; }, null, 30000);
+    await sleep(300);
+    const an = await page.evaluate(() => { const ps = [...document.querySelectorAll('#ex-sheet-body .ex-aar-decisions p')].map((p) => p.textContent).filter((t) => t.startsWith('In one replay without this order')); return { n: ps.length, said: ps.length === 1 && window.__p14rf.includes(ps[0]) }; });
+    if (an.n !== 1 || !an.said) bad4.push('the answer ' + JSON.stringify(an));
+    const recText = await page.evaluate(() => window.ZedDebug.exercise.record());
+    const recOther = await page.evaluate((t) => { const X = window.ZExercise, d = X.decode(t).record; d.meta = Object.assign({}, d.meta, { clock: d.meta.clock + 1 }); return X.encode(d); }, recText);
+    await page.click('#ex-aar-cmp');
+    await sleep(150);
+    const T = (k) => p10T(page, k), msg = () => page.evaluate(() => (document.getElementById('ex-paste-msg').hidden ? '' : document.getElementById('ex-paste-msg').textContent));
+    const add = async (t) => { await page.evaluate((x) => { document.getElementById('ex-paste').value = x; }, t); await page.click('#ex-cmp-add'); await sleep(100); return msg(); };
+    await p14Guard(page);
+    const f0 = await page.evaluate(() => { const p = document.getElementById('ex-cmp-first'), g = document.getElementById('ex-cmp-go'); return { text: p && p.getClientRects().length ? p.textContent : '', dis: g.disabled, by: g.getAttribute('aria-describedby') }; });
+    const m1 = await add(''), m2 = await add(recText), m3 = await add(recOther), m4 = await add(recOther);
+    const f1 = await page.evaluate(() => ({ line: !!document.getElementById('ex-cmp-first'), dis: document.getElementById('ex-cmp-go').disabled, by: document.getElementById('ex-cmp-go').hasAttribute('aria-describedby'), n: document.querySelectorAll('#ex-sheet-body ol .ex-masked').length }));
+    const w = [await T('aar.cmp.first'), await T('aar.cmp.empty'), await T('aar.cmp.again')];
+    if (f0.text !== w[0] || !f0.dis || f0.by !== 'ex-cmp-first' || f1.line || f1.dis || f1.by || f1.n !== 1 || m1 !== w[1] || m2 !== w[2] || m3 || m4 !== w[2]) bad4.push('the comparison ' + JSON.stringify({ f0: !!f0.text, dis: f0.dis, by: f0.by, f1, m: [m1 === w[1], m2 === w[2], m3 === '', m4 === w[2]] }));
+    if (!noErrors(page)) bad4.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  const ph = await openPage(ctx, 'p14-rf-chart', { view: P14_SIZES[3][1] });
+  try {
+    await p14Discard(ph);
+    await p14RfEnd(ph);
+    await p10Aar(ph);
+    await sleep(200);
+    await p14Guard(ph);
+    const c = await ph.evaluate(() => {
+      const g = document.querySelector('#ex-sheet-body .ex-aar-weeks svg'), r = g.getBoundingClientRect(), tx = [...g.querySelectorAll('text')], sd = (s) => getComputedStyle(g.querySelector(s)).strokeDasharray;
+      return { n: tx.length, px: Math.min(...tx.map((e) => parseFloat(getComputedStyle(e).fontSize) * e.getScreenCTM().a)), over: Math.max(...tx.map((e) => e.getBoundingClientRect().right - r.right)), rep: sd('.ex-line-rep'), act: sd('.ex-line-act') };
+    });
+    if (c.n < 3 || c.px < 10 || c.over > 0.1 || c.rep === c.act) bad4.push('the chart at 375 ' + JSON.stringify(c));
+    if (!noErrors(ph)) bad4.push('the chart: errors' + errNote(ph));
+  } finally { await ph.close(); }
+  check('[p14-report] U14-13: stage 5\'s fix round: a leave-one-out\'s answer pressed by key is said through #ex-status; the comparison says a record must be added first, its own line for nothing pasted, and refuses this session\'s own record or one already in the list; the chart on a phone has labels of 10 px or more, none past its edge, and the true line differs from the reported one by more than colour (C5-4, rcU5-6, C5-5, C5-6, RA-G3R3-4)',
+    bad4.length === 0, bad4.slice(0, 4).join('; '));
 }
 // plan 4.1's axe runs for stage 3's states: the projector switch on (the desk at 1,280 × 720) and the reload cover, in a
 // zombie and a COVID-19-like exercise, light and dark (rule ids, impacts and selectors only).
@@ -14413,7 +16442,7 @@ async function p14ExWalk(ctx) {
       await p14Walk(page, '#ex-desk-title', 'ex-play', ['ex-reopen'], `the turn bar ${tag}`, bad);
       await page.evaluate(() => document.activeElement && document.activeElement.blur());
       if (!await p10Play(page) || !await waitFor(page, () => window.ZedDebug.exercise.state.sheet === 'reveal', null, 30000)) throw new Error('no reveal');
-      await page.keyboard.press('Escape');
+      await p14Key(page, 'ex-sheet-title', 'Escape');
       await sleep(300);
       await p14Guard(page);
       await p14Walk(page, '#ex-fac-title', 'ex-leave', ['ex-proj', 'ex-db-aar', 'ex-db-map', 'ex-copy'], `the debrief bar ${tag}`, bad);
@@ -14522,11 +16551,13 @@ async function p14Timeline(ctx) {
       bad.push(...await p14TlRead(page, tag + ' ghost'));
       const g = await page.evaluate(() => {
         const D = window.ZedDebug, l = document.querySelector('#timeline-svg .ghost-label'), c = document.getElementById('tl-ghost-cap'), svg = document.getElementById('timeline-svg').getBoundingClientRect();
-        return { edge: D.ghostEdge[0], text: l.textContent, inSvg: !l.closest('[hidden]') && !l.hasAttribute('hidden'), cap: c.hidden ? '' : c.textContent, capTop: c.getBoundingClientRect().top, svgBottom: svg.bottom };
+        return { edge: D.ghostEdge[0], text: l.textContent, inSvg: !l.closest('[hidden]') && !l.hasAttribute('hidden'), cap: c.hidden ? '' : c.textContent, capTop: c.getBoundingClientRect().top, svgBottom: svg.bottom, ws: getComputedStyle(c).whiteSpace };
       });
       const m = /: ([<>]?\d+%) left/.exec(g.text);
       if (!(g.edge.end < g.edge.last) || !m || m[1] !== p14Pct(g.edge.at) || m[1] === p14Pct(g.edge.atLast)) bad.push(`${tag}: the ghost's figure ${JSON.stringify(g)}`);
       if (view.width < 600 ? g.inSvg || g.cap !== g.text || g.capTop < g.svgBottom - 0.5 : !g.inSvg || g.cap) bad.push(`${tag}: the ghost's caption ${JSON.stringify(g)}`);
+      // (RI-G4R3-3 (c): the caption's lines stand one under another)
+      if (view.width < 600 && g.ws !== 'pre-line') bad.push(`${tag}: the caption's white-space is ${g.ws}`);
       if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
     } finally { await page.close(); }
   }
@@ -14582,7 +16613,7 @@ async function p14Timeline(ctx) {
         await sleep(300);
         bad.push(...await p14CapRead(page, `${mode} ${width} px`), ...await p14TlRead(page, `${mode} ${width} px, the reveal`));
         if (!noErrors(page)) bad.push(`${mode} ${width} px: errors` + errNote(page));
-      } catch (e) { bad.push(`${mode} ${width} px: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+      } catch (e) { bad.push(`${mode} ${width} px: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
     }
   }
   // (a ghost that outlasts the run leaves the data's end under the caption, where the official label must give way; below a chart of
@@ -14601,7 +16632,7 @@ async function p14Timeline(ctx) {
       await sleep(300);
       bad.push(...await p14CapRead(page, `a ghost, ${width} px`), ...await p14TlRead(page, `a ghost, ${width} px, the reveal`));
       if (!noErrors(page)) bad.push(`a ghost, ${width} px: errors` + errNote(page));
-    } catch (e) { bad.push(`a ghost, ${width} px: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+    } catch (e) { bad.push(`a ghost, ${width} px: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
   }
   // every day by touch: into the past with a tap on the scrubber, down to day 0 with −1 day, up to the live day with +1 day
   for (const [tag, view] of [P14_SIZES[3], P14_320]) {
@@ -14657,7 +16688,7 @@ async function p14Timeline(ctx) {
         await page.evaluate((i) => { const D = window.ZedDebug; D.view(D.sim.day - 1); document.getElementById(i).focus(); }, id);
         await sleep(80);
         await listen();
-        await page.keyboard.press(key);
+        await p14Key(page, id, key);
         await sleep(150);
         const k = await page.evaluate(() => { const D = window.ZedDebug, $ = (x) => document.getElementById(x); return { day: D.viewDay, live: D.sim.day, focus: document.activeElement.id, said: window.__said.filter(Boolean), want: $('scrubber').getAttribute('aria-valuetext'), gone: $('btn-live').hidden && $('btn-day-fwd').hidden && $('btn-day-back').hidden }; });
         if (k.day !== k.live || k.focus !== 'btn-play' || !k.gone || k.said.length !== 1 || k.said[0] !== k.want || !k.want.startsWith(`Day ${k.live}:`)) bad.push(`${tag}: ${key} from ${id} ${JSON.stringify([k.day, k.live, k.focus, k.gone, k.said.length, k.said[0] === k.want])}`);
@@ -14672,6 +16703,17 @@ async function p14Timeline(ctx) {
         const [m, now, want] = await page.evaluate(() => [window.__said.filter(Boolean), document.getElementById('live').textContent, document.getElementById('scrubber').getAttribute('aria-valuetext')]);
         if (m.length !== 1 || m[0] !== want || now !== want) bad.push(`${tag}: Live, press ${k + 1}: said ${m.length} times`);
       }
+      // (a Replay by its key from a past day with focus on +1 day: focus on Play and the run's words, no day, as startRun's quiet
+      // argument has it: RI-G4R3-3 (a). The demo's fixed seed; the key through p14Key, focus checked before the press)
+      await page.evaluate(() => { const D = window.ZedDebug; D.view(D.sim.day - 3); document.getElementById('btn-day-fwd').focus(); });
+      await sleep(120);
+      await p14Guard(page);
+      await listen();
+      await p14Key(page, 'btn-day-fwd', 'r');
+      await sleep(300);
+      const rp = await page.evaluate(() => { const D = window.ZedDebug, $ = (x) => document.getElementById(x); return { day: D.sim.day, view: D.viewDay, focus: document.activeElement.id, said: window.__said.filter(Boolean), now: $('live').textContent, gone: $('btn-live').hidden && $('btn-day-fwd').hidden && $('btn-day-back').hidden }; });
+      const words = rp.said.filter((x) => /^Demo outbreak: .+ strain, patient zero in .+\. /.test(x)), daySaid = rp.said.filter((x) => /^Day \d+:/.test(x)).length;
+      if (words.length !== 1 || rp.said[0] !== words[0] || rp.now !== words[0] || daySaid || rp.view !== rp.day || rp.day >= 30 || rp.focus !== 'btn-play' || !rp.gone) bad.push(`${tag}: Replay by key from a past day ${JSON.stringify([words.length, rp.said.length, daySaid, rp.now === words[0], rp.view === rp.day, rp.day, rp.focus, rp.gone])}`);
       await page.evaluate(() => window.__saidObs.disconnect());
       if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
     } finally { await page.close(); }
@@ -14687,6 +16729,10 @@ async function p14Timeline(ctx) {
       };
       await page.evaluate(() => window.ZedDebug.pause());
       await rd('Paused');
+      // (RI-G4R3-2, RA-G4R3-1: each radio shows the unit under 400 px, in its 44 px, and above that it stands beside them)
+      await p14Guard(page);
+      const un = await page.evaluate(() => { const b = [...document.querySelectorAll('#speed button')]; return { on: b.map((x) => getComputedStyle(x, '::after').content), box: b.every((x) => { const r = x.getBoundingClientRect(); return r.width >= 43.5 && r.width <= 44.5 && r.height >= 43.5 && r.height <= 44.5 && x.scrollWidth <= x.clientWidth && x.scrollHeight <= x.clientHeight; }), unit: getComputedStyle(document.getElementById('speed-unit')).display }; });
+      if (width < 400 ? un.on.some((c) => c !== '"days/s"') || un.unit !== 'none' || !un.box : un.on.some((c) => c !== 'none' && c !== 'normal') || un.unit === 'none') bad.push(`${width} px: the speeds' unit ${JSON.stringify(un)}`);
       await page.evaluate(() => document.getElementById('btn-play').click());
       await sleep(150);
       await rd('Playing');
@@ -14696,7 +16742,7 @@ async function p14Timeline(ctx) {
       await sleep(250);
       await rd('Ready');
       if (!noErrors(page)) bad.push(`${width} px: errors` + errNote(page));
-    } catch (e) { bad.push(`${width} px: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+    } catch (e) { bad.push(`${width} px: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
   }
   // the speeds by pace: the labels, the keys, the status line's measured rate; Bitten and Incubating apart from the humans fill
   const page = await openPage(ctx, 'p14-speed', { view: P14_SIZES[0][1] });
@@ -14707,7 +16753,7 @@ async function p14Timeline(ctx) {
     await page.evaluate(() => document.getElementById('btn-play').click());
     for (const [key, n] of [['1', 2], ['2', 5], ['3', 15]]) {
       await page.evaluate(() => document.activeElement && document.activeElement.blur());
-      await page.keyboard.press(key);
+      await p14Key(page, 'BODY', key);
       await sleep(120);
       const s = await page.evaluate(() => ({ t: document.getElementById('transport-status').textContent, on: (document.querySelector('#speed [aria-checked="true"]') || {}).textContent }));
       if (s.t !== `Playing · ${n} days/s` || s.on !== String(n)) bad.push(`key ${key}: ${JSON.stringify(s)}`);
@@ -14725,7 +16771,7 @@ async function p14Timeline(ctx) {
     }
     if (!noErrors(page)) bad.push('errors' + errNote(page));
   } finally { await page.close(); }
-  check('[p14-timeline] U14-21: the log lines in a band of their own over the stack band, every label inside the plot, clear of the one axis note and of the others, at phone width and in disease mode at day 730 (no "(log)"), and on a paused run, read at once after each Step across a label\'s first day and after fog is switched on; the ghost\'s figure at the visible edge, its caption below a phone\'s chart; at the end of a fog run in both modes, from 640 to 320 px, every label clear of the others and of the reveal\'s caption, which goes below a chart under 600 px; −1 day and +1 day reach every day by touch, at 375 and 320 px, each press saying the new day; a key that leaves the past with focus on a day button or Live moves focus to Play and says the live day once, and Live pressed again says it again; the status line at most two lines in a row of 61 px from 341 to 414 px, in a real Ready, paused and playing; the speeds by pace, keys 1, 2 and 3 kept; Bitten and Incubating apart from the humans fill and the zombies line under every colour-vision type, in three themes',
+  check('[p14-timeline] U14-21: the log lines in a band of their own over the stack band, every label inside the plot, clear of the one axis note and of the others, at phone width and in disease mode at day 730 (no "(log)"), and on a paused run, read at once after each Step across a label\'s first day and after fog is switched on; the ghost\'s figure at the visible edge, its caption below a phone\'s chart; at the end of a fog run in both modes, from 640 to 320 px, every label clear of the others and of the reveal\'s caption, which goes below a chart under 600 px; −1 day and +1 day reach every day by touch, at 375 and 320 px, each press saying the new day; a key that leaves the past with focus on a day button or Live moves focus to Play and says the live day once, and Live pressed again says it again; a Replay by its key from a past day with focus on +1 day says the run\'s words and no day; the status line at most two lines in a row of 61 px from 341 to 414 px, in a real Ready, paused and playing; the speeds by pace, keys 1, 2 and 3 kept; Bitten and Incubating apart from the humans fill and the zombies line under every colour-vision type, in three themes',
     bad.length === 0, bad.slice(0, 4).join('; ') || seen.join('; '));
 }
 // The stay-at-home marks on the view day against what the page and the official view say. → what is wrong; n, the count.
@@ -14799,9 +16845,9 @@ async function p14Map(ctx) {
       });
       const a = await st();
       await page.focus('#legend .legend-toggle');
-      await page.keyboard.press('Enter');
+      await p14KeyAt(page, '#legend .legend-toggle', 'Enter');
       const b = await st();
-      await page.keyboard.press('Enter');
+      await p14KeyAt(page, '#legend .legend-toggle', 'Enter');
       const c = await st();
       if (!a.tog || !a.ramp || a.marks || a.thr || a.exp !== 'false' || !b.marks || !b.thr || b.exp !== 'true' || c.marks || c.thr) bad.push(`${tag}: the fold ${JSON.stringify([a, b, c].map((x) => [x.tog, x.ramp, x.marks, x.thr, x.exp]))}`);
       if (view.hasTouch && a.h < 44) bad.push(`${tag}: Key ${a.h} px tall`);
@@ -14815,6 +16861,17 @@ async function p14Map(ctx) {
       if (metF.join('|') !== 'Showing the reported humans left.|Reported humans left') bad.push(`${tag}: the metric's words under fog ${metF.join('|')}`);
       await page.evaluate(() => window.ZedDebug.setFog(false));
       await sleep(200);
+      // (RI-G4R3-3 (d): the on state as it paints, not only its class)
+      const ink = () => page.evaluate(() => { const c = getComputedStyle(document.getElementById('btn-metric')); return [c.backgroundColor, c.color]; });
+      await p14Guard(page);
+      const paint0 = await ink();
+      await page.evaluate(() => document.getElementById('btn-metric').click());
+      await sleep(300);
+      await p14Guard(page);
+      const paint1 = await ink(), want1 = await page.evaluate(() => { const p = document.createElement('i'); p.style.cssText = 'background-color: var(--ink); color: var(--surface)'; document.body.append(p); const c = getComputedStyle(p), r = [c.backgroundColor, c.color]; p.remove(); return r; });
+      await page.evaluate(() => document.getElementById('btn-metric').click());
+      await sleep(300);
+      if (paint1.join() !== want1.join() || paint0[0] === paint1[0]) bad.push(`${tag}: the metric button's on state paints ${JSON.stringify([paint0, paint1, want1])}`);
       const met = await page.evaluate(() => { const b = document.getElementById('btn-metric'), L = document.getElementById('live'), r = [b.textContent, b.className, b.getAttribute('aria-pressed')]; b.click(); const on = [b.textContent, b.className, b.getAttribute('aria-pressed'), document.querySelectorAll('#legend-thr p').length, L.textContent]; b.click(); return [r, on, b.textContent, L.textContent]; });
       if (JSON.stringify(met) !== JSON.stringify([['Show humans left', '', null], ['Show stages', 'on', null, 0, 'Showing the humans left.'], 'Show humans left', 'Showing the stages.'])) bad.push(`${tag}: the metric button ${JSON.stringify(met)}`);
       if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
@@ -14841,7 +16898,7 @@ async function p14Map(ctx) {
         if (c !== band(ev < 0.5 ? 0 : ev / W.pop0[i])) out.bad.push(`${W.countries[i].name} ${c}`);
       }
       out.key = [...document.querySelectorAll('#legend-row-1 .legend-item')].slice(0, 6).map((e) => e.querySelector('rect').getAttribute('class') + ' ' + e.textContent);
-      out.fill = [getComputedStyle(document.querySelector('#map path.country.hum-none')).fill, getComputedStyle(document.documentElement).getPropertyValue('--land').trim()];
+      out.fill = [getComputedStyle(document.querySelector('#map path.country.hum-none')).fill, getComputedStyle(document.documentElement).getPropertyValue('--land').trim(), getComputedStyle(document.querySelector('#legend-row-1 .legend-item rect.hum-none')).fill];
       out.label = $('btn-metric').textContent;
       out.said = $('live').textContent;
       out.orders = [...document.querySelectorAll('#legend-row-1 .legend-item')].some((e) => e.textContent === window.ZTerms.t('pathogen', 'legend.orders') && !!e.querySelector('.overlay-orders'));
@@ -14850,7 +16907,7 @@ async function p14Map(ctx) {
       return out;
     });
     if (!bins.orders) bad.push('the orders item left the key with the metric on');
-    if (bins.bad.length || !bins.n['hum-none'] || Object.keys(bins.n).length < 4 || bins.key.join('|') !== 'hum-5 20%+|hum-4 5–20%|hum-3 1–5%|hum-2 0.1–1%|hum-1 Under 0.1%|hum-none None' || bins.label !== 'Show stages' || bins.said !== 'Showing the share ever infected.' || bins.saidOff !== 'Showing the stages.' || p14Least(bins.fill[0], bins.fill[1]) > 0.5) bad.push('day 200\'s bins ' + JSON.stringify(bins));
+    if (bins.bad.length || !bins.n['hum-none'] || Object.keys(bins.n).length < 4 || bins.key.join('|') !== 'hum-5 20%+|hum-4 5–20%|hum-3 1–5%|hum-2 0.1–1%|hum-1 Under 0.1%|hum-none None' || bins.label !== 'Show stages' || bins.said !== 'Showing the share ever infected.' || bins.saidOff !== 'Showing the stages.' || p14Least(bins.fill[0], bins.fill[1]) > 0.5 || p14Least(bins.fill[2], bins.fill[1]) > 0.5) bad.push('day 200\'s bins ' + JSON.stringify(bins));
     seen.push('day 200: ' + JSON.stringify(bins.n));
     await page.evaluate(() => window.ZedDebug.runTo(300));
     await page.click('#btn-table');
@@ -15229,7 +17286,7 @@ const P14_LEVELS = () => {
 };
 async function p14Wording(ctx) {
   const bad = [];
-  for (const [name, vp] of [P14_SIZES[0], P14_SIZES[3], ['320×568 touch', { width: 320, height: 568, deviceScaleFactor: 1, isMobile: true, hasTouch: true }]]) {
+  for (const [name, vp] of [P14_SIZES[0], P14_SIZES[2], P14_SIZES[3], ['320×568 touch', { width: 320, height: 568, deviceScaleFactor: 1, isMobile: true, hasTouch: true }]]) {
     const page = await openPage(ctx, `p14-wording-${vp.width}`, { view: vp });
     try {
       await page.evaluate(() => window.ZedDebug.pause());
@@ -15247,7 +17304,27 @@ async function p14Wording(ctx) {
           note: !n.hidden && n.textContent === T('setup.cfrNote') && !d.contains(n) && d.compareDocumentPosition(n) === Node.DOCUMENT_POSITION_FOLLOWING,
           ticks: tk.map((s) => s.textContent).join('|') === Lv.L.join('|') && tk.every((s) => { const b = s.getBoundingClientRect(); return b.left >= r.left - 0.5 && b.right <= r.right + 0.5 && b.top >= r.top - 0.5 && b.bottom <= r.bottom + 0.5; }),
           means: [...document.querySelectorAll('#su-why .su-means li')].map((x) => x.textContent).join('|') === Lv.means.join('|'),
-          noHelp: !$('setup').querySelector('#sh-orders, [id^="rh-"]') };
+          noHelp: !$('setup').querySelector('#sh-orders, [id^="rh-"]'),
+          // (rcU2-1, rcU6-7) the labels stand at their stops, apart, on a strip clear of the thumb; on touch the slider keeps its 44 px
+          ...(() => {
+            const s = $('sp-orders'), sl = s.getBoundingClientRect(), co = matchMedia('(pointer: coarse)').matches, th = co ? 16 : 12, b = tk.map((x) => x.getBoundingClientRect());
+            const foot = co ? sl.top + (sl.height - parseFloat(getComputedStyle(s).paddingBottom)) / 2 + 15 : sl.bottom;
+            const wide = innerWidth >= 370;
+            return { stops: !wide || [0, 1, 2, 3].every((k) => Math.abs((b[k].left + b[k].right) / 2 - (sl.left + th / 2 + (sl.width - th) * k / 3)) <= 1),
+              apart: !wide || b.every((x, k) => !k || x.left >= b[k - 1].right + 1), clear: b.every((x) => x.top >= foot - 0.5), tall: !co || sl.height >= 43.5,
+              // (the level's name stays clear of the slider, the longest level and the changed mark included)
+              level: (() => { const o = row.querySelector('output'), t = o.textContent, cl = row.classList.contains('is-changed'); row.classList.add('is-changed'); const w = Lv.L.every((x) => { o.textContent = x; return o.getBoundingClientRect().left >= sl.right - 0.5 && o.scrollWidth <= o.clientWidth + 0.5; }); o.textContent = t; row.classList.toggle('is-changed', cl); return w; })() };
+          })(),
+          // (rcU4-11, rcU6-8) the exercise line's sentence stands on its own line, under the link
+          exLine: $('su-exh').getBoundingClientRect().top >= $('su-ex').querySelector('button').getBoundingClientRect().bottom - 4.5,
+          // (RI-G4R3-1) the folds' marker, shown as the help's is, with no added height and an empty alt text
+          fold: ['su-why', 'su-about'].every((id) => {
+            const f = $(id), q = f.querySelector('summary'), c = (x) => getComputedStyle(x, '::before').content, h = q.getBoundingClientRect().height, a = c(q);
+            f.open = false;
+            const z = c(q), hz = q.getBoundingClientRect().height;
+            f.open = true;
+            return a === '"▾" / ""' && z === '"▸" / ""' && h === hz && h <= parseFloat(getComputedStyle(q).minHeight || '0') + 16.5;
+          }) };
       }, await page.evaluate(P14_LEVELS));
       for (const k of Object.keys(a)) if (!a[k]) bad.push(`${name} the drawer: ${k}`);
       // with no one free of symptoms the two rates are one, and the note goes
@@ -15258,11 +17335,16 @@ async function p14Wording(ctx) {
       const helps = () => page.evaluate(() => [...document.querySelectorAll('#setup input[type=range]')].map((i) => `${i.id}=${i.getAttribute('aria-describedby') || ''}`).join());
       const h0 = await helps();
       if (!/(^|,)sp-generation=sh-generation(,|$)/.test(h0)) bad.push(`${name}: Generation interval's own help is not its description`);
+      // (G5's fix round 4: RI-G5R3-1, RH-G5R3-1, RR3-1) the slider's fold #su-about opened by script and confirmed open, since a focus
+      // call on a control in a closed fold does not land; each press goes through p14Key, refused unless focus is on the slider, with
+      // the preset index read after it
+      await page.evaluate(() => { document.getElementById('su-about').open = true; });
+      if (!await page.evaluate(() => document.getElementById('su-about').open)) throw new Error('DM-9: the fold #su-about is not open');
       await page.focus('#sp-generation');
       // (with the slider at the foot of the drawer's view, so the message would open under the pinned footer)
       await page.evaluate(() => { const r = document.getElementById('sp-generation').closest('.slider-row').getBoundingClientRect(); document.getElementById('setup').scrollTop += r.bottom - document.getElementById('su-foot').getBoundingClientRect().top + 2; });
       let k = 0;
-      while (k++ < 24 && await page.evaluate(() => document.getElementById('pg-check').hidden)) await page.keyboard.press('ArrowLeft');
+      while (k++ < 24 && await page.evaluate(() => document.getElementById('pg-check').hidden)) await p14Key(page, 'sp-generation', 'ArrowLeft');
       await sleep(150);
       await p14Guard(page);
       const read = () => page.evaluate(() => {
@@ -15289,6 +17371,17 @@ async function p14Wording(ctx) {
       await p14Guard(page);
       const c = await page.evaluate(() => { const $ = (id) => document.getElementById(id), T = (k) => window.ZTerms.t('pathogen', k), r = $('pg-check').getBoundingClientRect(), d = $('setup').querySelectorAll('[aria-describedby~="pg-check"]'); return { says: d.length === 1 && d[0].getAttribute('aria-invalid') === 'true', seen: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === $('pg-check'), fold: $('pg-advanced').open, beside: $('pg-check').previousElementSibling === $('sp-onsetDeath').closest('.slider-row'), text: $('pg-check').textContent.endsWith(T('check.death')), invalid: $('sp-onsetDeath').getAttribute('aria-invalid') === 'true', one: $('setup').querySelectorAll('[aria-invalid]').length === 1 }; });
       for (const q of Object.keys(c)) if (!c[q]) bad.push(`${name} a slider in the fold: ${q}`);
+      await p14Pick(page, 0);
+      // (C2b-1) Admitted to hospital per infection too low faults Deaths per infection: the message names it, and the slider moved is
+      // marked and described as well as the one the message stands by
+      await p14Set(page, 'sp-ihr', 0);
+      await sleep(100);
+      await p14Rule12(page);
+      const ih = await page.evaluate(() => {
+        const $ = (id) => document.getElementById(id), T = (k, p) => window.ZTerms.t('pathogen', k, p), c = $('pg-check'), m = (s) => s.getAttribute('aria-invalid') === 'true' && (s.getAttribute('aria-describedby') || '').split(' ').includes('pg-check');
+        return { text: c.textContent === T('check.off', { why: T('check.ifr') }) && c.textContent.includes($('sp-ihr').closest('.slider-row').querySelector('label').textContent), both: m($('sp-ifr')) && m($('sp-ihr')), n: $('setup').querySelectorAll('[aria-invalid]').length === 2, beside: c.previousElementSibling === $('sp-ifr').closest('.slider-row') };
+      });
+      for (const q of Object.keys(ih)) if (!ih[q]) bad.push(`${name} too low a hospital share: ${q}`);
       await p14Pick(page, 0);
       const e = await page.evaluate(() => { const $ = (id) => document.getElementById(id); return { gone: $('pg-check').hidden, marks: !$('setup').querySelector('[aria-invalid]'), on: !$('btn-start').disabled, foot: $('su-foot').textContent.startsWith('Opens ready at day 0.') }; });
       for (const q of Object.keys(e)) if (!e[q]) bad.push(`${name} a possible disease again: ${q}`);
@@ -15325,7 +17418,23 @@ async function p14Wording(ctx) {
       if (page._log.errors.length) bad.push(`${name}: errors` + errNote(page));
     } catch (e) { bad.push(`${name}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
   }
-  check('[p14-wording] U14-25: the Derived line as a labelled list in one text, shown a line to a fact, with "latent" gone and the note on case fatality outside it, only while the two rates differ; Stay-at-home\'s four levels as tick labels in the drawer\'s row and on the panel with their thresholds, in order under the slider, their meanings in "Why this level?" and in the panel\'s fold, set as the panel\'s help, no per-level help in the drawer; an impossible value\'s message next to its slider (an alert, the slider marked invalid, the Advanced fold opened for its own), the reason above the pinned Start, not covered, Start solid, the focus ring on the slider at fault, and all of it gone again with a possible disease (1,440 × 900, and 375 × 760 and 320 × 568 with touch; the panel at the four sizes)',
+  // (rcU6-7's re-check: from 341 to 369 px the four labels met at their stops, so there they keep the old flow: apart, inside the row)
+  for (const w of [350, 360]) {
+    const page = await openPage(ctx, `p14-wording-${w}`, { view: { width: w, height: 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true } });
+    try {
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Open(page);
+      await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+      await p14Rule12(page);
+      await sleep(150);
+      await p14Guard(page);
+      const t = await page.evaluate(() => { const row = document.getElementById('sp-orders').closest('.slider-row'), r = row.getBoundingClientRect(), b = [...row.querySelectorAll('.su-ticks > span')].map((s) => s.getBoundingClientRect()); return b.length === 4 && b.every((x, k) => (!k || x.left >= b[k - 1].right + 1) && x.left >= r.left - 0.5 && x.right <= r.right + 0.5); });
+      if (!t) bad.push(`${w} px: Stay-at-home's tick labels meet, or leave the row`);
+      if (page._log.errors.length) bad.push(`${w} px: errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  check('[p14-wording] U14-25: the Derived line as a labelled list in one text, shown a line to a fact, with "latent" gone and the note on case fatality outside it, only while the two rates differ; Stay-at-home\'s four levels as tick labels in the drawer\'s row and on the panel with their thresholds, in order under the slider, their meanings in "Why this level?" and in the panel\'s fold, set as the panel\'s help, no per-level help in the drawer; an impossible value\'s message next to its slider (an alert, the slider marked invalid, the Advanced fold opened for its own), the reason above the pinned Start, not covered, Start solid, the focus ring on the slider at fault, and all of it gone again with a possible disease; the tick labels each at its stop, apart and clear of the thumb, the exercise line\'s sentence on its own line, the folds\' marker, and too low a hospital share marking both sliders (1,440 × 900, and 768 × 1,024, 375 × 760 and 320 × 568 with touch; the panel at the four sizes)',
     bad.length === 0, bad.slice(0, 6).join('; '));
 }
 // U14-26 (plan 2.6.7, 2.6.8, plan 5.4): the tablet's stamps whole beside the page tools; the touch sizes, at every width, of the
@@ -15338,7 +17447,7 @@ const P14_NAMED = ['#btn-guide', '#btn-setup', '#btn-theme', '#btn-help', '#help
 // (the jump shows under 1,100 px only)
 const P14_NAMED_NARROW = ['#ex-jump', '#cp-regions-more'];
 // (by mouse: the small controls plan 5.4 names and the links and buttons package 14 added, at least 24 px)
-const P14_NAMED_MOUSE = ['#help-guide', '#fog-stamp', '#fog-note-g', '#fog-note-x', '#ex-pl-setup', '#ex-sheet-close', '#demo-choose', '#su-ex button', '#rl-all', '#rc-set', '#rc-ex', '#rb-adj', '#btn-day-back', '#btn-day-fwd', '#speed button', '#resp-check', '#resp-cancel', '#ec-reveal-map', '#true-off', 'button.rv-c', '.rv-names summary'];
+const P14_NAMED_MOUSE = ['button.dispatch-text', '.chain-link', '#cp-regions-news > summary', '#help-guide', '#fog-stamp', '#fog-note-g', '#fog-note-x', '#ex-pl-setup', '#ex-sheet-close', '#demo-choose', '#su-ex button', '#rl-all', '#rc-set', '#rc-ex', '#rb-adj', '#btn-day-back', '#btn-day-fwd', '#speed button', '#resp-check', '#resp-cancel', '#ec-reveal-map', '#true-off', 'button.rv-c', '.rv-names summary'];
 const p14Boxes = (page, sels, min) => page.evaluate((S, m) => {
   const out = [];
   for (const s of S) {
@@ -15394,10 +17503,16 @@ async function p14Touch(ctx) {
       await p14Guard(page);
       if (!await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) bad.push(`${tag}: not a coarse pointer`);
       await take(page, `${tag} the demo`);
+      // (RA-G1R4-2: all of the banner's button takes a press: the tile below stood over its foot)
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await sleep(200);
+      await p14Guard(page);
+      const dc = await page.evaluate(() => { const e = document.getElementById('demo-choose'), b = e.getBoundingClientRect(); let n = 0; for (let y = Math.ceil(b.top); y < b.bottom; y++) { const q = document.elementFromPoint(b.left + b.width / 2, y); if (q === e || e.contains(q)) n++; } return { h: b.height, n }; });
+      if (!(dc.h >= 44 && dc.n >= 44)) bad.push(`${tag}: the banner's button takes a press on ${dc.n} of ${dc.h} px`);
       await page.evaluate(() => document.getElementById('btn-help').click());
       await sleep(250);
       await take(page, `${tag} the help`);
-      await page.keyboard.press('Escape');
+      await p14Key(page, 'help', 'Escape');
       await sleep(150);
       const s0 = await stamps(page, `${tag} the demo`);
       await page.evaluate(() => document.getElementById('btn-fog').click());
@@ -15411,7 +17526,7 @@ async function p14Touch(ctx) {
       await take(page, `${tag} the drawer`);
       await p14Start(page);
       await page.evaluate(() => window.ZedDebug.runTo(12));
-      await page.keyboard.press('ArrowLeft');
+      await p14Key(page, 'btn-play', 'ArrowLeft');
       await sleep(250);
       await take(page, `${tag} a past day`);
       await page.evaluate(() => document.getElementById('btn-live').click());
@@ -15430,9 +17545,9 @@ async function p14Touch(ctx) {
       await page.evaluate(() => document.getElementById('btn-guide').click());
       await sleep(350);
       await take(page, `${tag} the guide`);
-      await page.keyboard.press('Escape');
+      await p14Key(page, 'guide-title', 'Escape');
       if (page._log.errors.length) bad.push(`${tag}: errors` + errNote(page));
-    } catch (e) { bad.push(`${tag}: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+    } catch (e) { bad.push(`${tag}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
     // the reveal after a fog run: the true map's banner, its countries, "Show which"
     const rv = await openPage(ctx, `p14-touch-rv-${vp.width}`, { view: vp, fog: true });
     try {
@@ -15447,7 +17562,7 @@ async function p14Touch(ctx) {
       await p14Settle(rv);
       await take(rv, `${tag} the true map`);
       if (rv._log.errors.length) bad.push(`${tag} the reveal: errors` + errNote(rv));
-    } catch (e) { bad.push(`${tag} the reveal: ${e.message.split('\n')[0]}`); } finally { await rv.close(); }
+    } catch (e) { bad.push(`${tag} the reveal: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await rv.close(); }
     // the exercise: the desk, the brief's sheet, the debrief bar's two buttons, the reload's cover, the planner, Open
     const ex = await openPage(ctx, `p14-touch-ex-${vp.width}`, { view: vp });
     try {
@@ -15478,7 +17593,7 @@ async function p14Touch(ctx) {
       await sleep(250);
       await take(ex, `${tag} Open a plan or record`);
       if (ex._log.errors.length) bad.push(`${tag} the exercise: errors` + errNote(ex));
-    } catch (e) { bad.push(`${tag} the exercise: ${e.message.split('\n')[0]}`); } finally { await ex.close(); }
+    } catch (e) { bad.push(`${tag} the exercise: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await ex.close(); }
   }
   const miss = named.filter((s) => !seen.has(s));
   if (miss.length) bad.push(`never measured: ${miss.join(', ')}`);
@@ -15501,7 +17616,7 @@ async function p14Touch(ctx) {
     await ms.evaluate(() => document.getElementById('btn-help').click());
     await sleep(250);
     await mine(ms, 'the help');
-    await ms.keyboard.press('Escape');
+    await p14Key(ms, 'help', 'Escape');
     await sleep(150);
     await p14Open(ms);
     await mine(ms, 'the drawer');
@@ -15515,7 +17630,7 @@ async function p14Touch(ctx) {
     await sleep(200);
     await mine(ms, 'Ready');
     await ms.evaluate(() => window.ZedDebug.runTo(12));
-    await ms.keyboard.press('ArrowLeft');
+    await p14Key(ms, 'btn-play', 'ArrowLeft');
     await sleep(250);
     await mine(ms, 'a past day');
     await ms.evaluate(() => document.getElementById('btn-live').click());
@@ -15539,8 +17654,16 @@ async function p14Touch(ctx) {
       await p14Settle(rv);
       await mine(rv, 'the true map');
     } finally { await rv.close(); }
+    // (RA-G4R0-11, RA-G4R3-2: a country with its regions' news and a dispatch's row, in the truth view)
+    const cn = await openPage(ctx, 'p14-touch-mouse-cn', { view: P14_SIZES[1][1] });
+    try {
+      await cn.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(60); D.select('076'); });
+      await waitFor(cn, () => !document.getElementById('country').hidden);
+      await sleep(250);
+      await mine(cn, 'a country on day 60');
+    } finally { await cn.close(); }
     if (P14_NAMED_MOUSE.some((s) => !seen24.has(s))) bad.push(`by mouse, never measured: ${P14_NAMED_MOUSE.filter((s) => !seen24.has(s)).join(', ')}`);
-  } catch (e) { bad.push(`by mouse: ${e.message.split('\n')[0]}`); } finally { await ms.close(); }
+  } catch (e) { bad.push(`by mouse: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await ms.close(); }
   // (either side of the width where the tools share the brand's row, fog on, in the demo and in a disease's run: RI-G4R2-6)
   for (const width of [480, 484, 489, 490, 500]) {
     const sp = await openPage(ctx, `p14-stamp-${width}`, { view: { width, height: 760, deviceScaleFactor: 1, isMobile: true, hasTouch: true } });
@@ -15555,7 +17678,7 @@ async function p14Touch(ctx) {
       await sp.evaluate(() => window.ZedDebug.setFog(false));
       if (!a.includes('fog-stamp') || !b.includes('fog-stamp') || !b.some((x) => x.includes('pg-stamp'))) bad.push(`${width} px: the stamps measured ${JSON.stringify([a, b])}`);
       if (sp._log.errors.length) bad.push(`${width} px: errors` + errNote(sp));
-    } catch (e) { bad.push(`${width} px: ${e.message.split('\n')[0]}`); } finally { await sp.close(); }
+    } catch (e) { bad.push(`${width} px: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await sp.close(); }
   }
   check('[p14-touch] U14-26: under pointer: coarse at 768 × 1,024, 1,180 × 820 and 375 × 760 the transport, the header buttons, region chips, Fog of war, sliders, close buttons and the controls RA-G2R0-5, RA-G3R3-3 and RA-G3R5-2 name are each at least 44 px, each measured somewhere; by mouse at 1,280 × 720 the small ones at least 24 px; at 768 × 1,024 with touch every stamp whole and clear of the page tools (the demo, demo plus fog, an exercise, a disease), and at 480 to 500 px with fog on, in the demo and a disease',
     bad.length === 0, bad.slice(0, 8).join('; '));
@@ -15595,7 +17718,7 @@ async function p14Touch(ctx) {
         await sleep(400);
         const m = await page.evaluate(() => ({ closed: document.getElementById('help').hidden, panel: document.getElementById('country').hidden }));
         if (!m.closed || !m.panel) b2.push(`${tag} a tap on the map: ${JSON.stringify(m)}`);
-      } else await page.keyboard.press('Escape');
+      } else await p14Key(page, 'help', 'Escape');
       await sleep(150);
       // the help's order, its fold and its close button
       await page.evaluate(() => document.getElementById('btn-help').click());
@@ -15623,10 +17746,10 @@ async function p14Touch(ctx) {
         if (!e.closed || !e.focus) b2.push(`${tag} the close button: ${JSON.stringify(e)}`);
       } else {
         if (h.close || h.fold || !h.keys || !h.keysFirst || h.named !== 'help-title about-title') b2.push(`${tag} the help by mouse keeps its order: ${JSON.stringify(h)}`);
-        await page.keyboard.press('Escape');
+        await p14Key(page, 'help', 'Escape');
       }
       if (page._log.errors.length) b2.push(`${tag}: errors` + errNote(page));
-    } catch (e) { b2.push(`${tag}: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+    } catch (e) { b2.push(`${tag}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
   }
   check('[p14-touch] U14-26: a tap or click outside the open help lands on its cover and only closes it: no region chip changes, no country opens, focus back on "?" (RS-5); on touch the help opens with the guide and the data sources, the shortcuts folded last, a 44 px close button that stays in view (RS-11), and by mouse its order is unchanged (768 × 1,024 and 375 × 760 with touch, 1,440 × 900)',
     b2.length === 0, b2.slice(0, 6).join('; '));
@@ -15642,9 +17765,677 @@ async function p14Touch(ctx) {
       });
       for (const k of Object.keys(g)) if (!g[k]) b3.push(`${tag}: ${k}`);
       if (page._log.errors.length) b3.push(`${tag}: errors` + errNote(page));
-    } catch (e) { b3.push(`${tag}: ${e.message.split('\n')[0]}`); } finally { await page.close(); }
+    } catch (e) { b3.push(`${tag}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
   }
   check('[p14-touch] U14-26: the guide has one name, "How it works", on its button at 320, 375, 768 and 1,440 px, in the help\'s link and for shortcut G; the page tools keep to one row, and nothing scrolls sideways (RS-12)', b3.length === 0, b3.slice(0, 6).join('; '));
+}
+// U14-9 and U14-21 (stage 5's fix round): five pairs all within a point have their own words (SK1-3, RF-2, RI-G2R0-5, rcU1-1); a ghost's
+// label names its figure's day when the sentence beside it has another, and only then (SK1-4, C1-3); the long wording on the latest
+// ghost alone, the older label dropped where the two meet (SK1-13, rcU1-3); stay-at-home orders' kept level in label and sentence (SK1-5).
+async function p14Verdicts(ctx) {
+  const page = await openPage(ctx, 'p14-verdicts', { view: P14_SIZES[0][1] });
+  try {
+    const bad = [];
+    const settled = (ci) => waitFor(page, (c) => { const b = window.ZedDebug.batch; return !!b && b.ci === c && /done|cap|off|cancel/.test(b.state); }, ci, 30000);
+    const rd = async () => {
+      await sleep(350);
+      await p14Guard(page);
+      return Object.assign(await p14Res(page), await page.evaluate(() => ({ edge: window.ZedDebug.ghostEdge, shown: [...document.querySelectorAll('#timeline-svg .ghost-label')].map((g) => !g.hasAttribute('hidden') && g.getClientRects().length > 0) })));
+    };
+    const NOTE = ' (one future; see the result for five)', dayOf = (g, D) => (g.end !== D ? ` by day ${g.end}` : '');
+    await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.batches = true; });
+    await p14Code(page, P14_REVIEW);
+    await page.evaluate(() => window.ZedDebug.runTo(20));
+    await p14Order(page, '238');
+    if (!await settled(0)) bad.push('the first batch did not end');
+    const a = await rd(), D = a.b.r ? a.b.r.D : -1;
+    if (!new RegExp(`^The Falkland Islands' flight ban: no difference seen in 5 futures\\. Run with and without it on the same luck from day 20, humans left by day ${D} stayed within a point in all 5\\.`).test(a.text) ||
+      /not the same in every|may be small|depend on luck/.test(a.text) || a.b.r.pp.some((p) => p.dir) || !p14Agrees(a)) bad.push('no difference ' + JSON.stringify([a.text.slice(0, 220), a.b.r]));
+    if (a.edge[0].end === D || a.labels[0] !== `This future without the Falkland Islands' flight ban: ${p14Pct(a.edge[0].at)} left${dayOf(a.edge[0], D)}${NOTE}`) bad.push('the label beside it ' + JSON.stringify([a.labels, a.edge, D]));
+    // the same order lifted: a second ghost; the note on the latest alone, and the older label gone where the two meet
+    await page.evaluate(() => document.getElementById('cp-air').click());
+    if (!await settled(1)) bad.push('the second batch did not end');
+    const b = await rd();
+    if (b.labels.length !== 2 || b.labels[0].includes(NOTE) || !b.labels[1].endsWith(NOTE) || b.shown[0] || !b.shown[1] || !b.text.startsWith('Lifting the Falkland Islands\' flight ban: no difference seen in 5 futures.')) bad.push('two ghosts ' + JSON.stringify([b.labels, b.shown]));
+    // one future: the sentence's day, and a label that names its own when the ghost's figure comes from another
+    await page.evaluate(() => { window.ZedDebug.batches = false; });
+    await p14Replay(page, 20);
+    await p14Set(page, 'p-travelPolicy', 0, true);
+    if (!await settled(0)) bad.push('the one future did not end');
+    const c = await rd(), d1 = +(/ by day (\d+), against /.exec(c.text) || [])[1];
+    if (!d1 || c.edge[0].end === d1 || c.labels[0] !== `This future without Lax travel policy: ${p14Pct(c.edge[0].at)} left by day ${c.edge[0].end}`) bad.push('another day ' + JSON.stringify([c.text.slice(0, 120), c.labels, c.edge]));
+    await p14Replay(page, 20);
+    await p14Lever(page, 'cordons', 2);
+    if (!await settled(0)) bad.push('the cordons did not end');
+    const e = await rd(), d2 = +(/ by day (\d+), against /.exec(e.text) || [])[1];
+    if (e.edge[0].end !== d2 || e.labels[0] !== `This future without nationwide cordons: ${p14Pct(e.edge[0].at)} left`) bad.push('the same day ' + JSON.stringify([e.text.slice(0, 120), e.labels, e.edge]));
+    // stay-at-home orders: the level kept, in the label and the sentence
+    await p14Code(page, await p11Code(page, 'covid', '156', 1));
+    await page.evaluate(() => window.ZedDebug.runTo(30));
+    const lv = await page.evaluate(() => { const m = window.ZSim.PATHOGEN.PARAM_META.find((q) => q.key === 'orders'); return m.labels[m.steps.indexOf(window.ZedDebug.sim.params.orders)]; });
+    await p14Set(page, 'p-orders', 0, true);
+    if (!await settled(0)) bad.push('the orders did not end');
+    await p14Rule12(page);
+    const f = await rd(), kept = `with stay-at-home orders kept at ${lv}`;
+    if (f.labels[0] !== `This replay ${kept}: ${p14Pct(f.edge[0].at)} infected by day ${f.edge[0].end}` || !f.text.includes(` ${kept} (`) || f.labels[0].includes('without')) bad.push('the orders kept ' + JSON.stringify([f.text.slice(0, 160), f.labels]));
+    check('[p14-futures] U14-9 and U14-21: five pairs within a point read "no difference seen", with none of the not-clear wording; a ghost\'s label names its figure\'s day when the sentence has another, and only then; the long wording on the latest ghost alone, the older label dropped where the two meet; stay-at-home orders name the level kept',
+      bad.length === 0 && noErrors(page), bad.slice(0, 2).join('; ') || errNote(page));
+  } finally { await page.close(); }
+}
+// U14-11 (stage 5's fix round): a fallen country's as-of line, in view and kept on falling (FW-1); the board's frozen values (C3-2); × for the
+// page session and the stamp's disclosure (FW-3, RA-G2R1-2); the words under fog (rcU3-8, rcU2-5, C2b-2, C3-3, DM-7); the guide link's landing (rcU3-5).
+async function p14FogWords(ctx) {
+  const bad = [];
+  const noteState = (page) => page.evaluate(() => {
+    const $ = (id) => document.getElementById(id), n = $('fog-note'), r = n.getBoundingClientRect(), f = document.body.classList.contains('transport-docked') ? $('transport').getBoundingClientRect().top : innerHeight;
+    return { open: !n.hidden, exp: $('fog-stamp').getAttribute('aria-expanded'), seen: !n.hidden && r.top >= 0 && r.bottom <= f, act: document.activeElement.id };
+  });
+  for (const [tag, view] of [P14_SIZES[1], P14_SIZES[3]]) {
+    const page = await openPage(ctx, 'p14-fw-' + view.width, { view, fog: true });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Sprinter(page, 12);
+      await page.evaluate(() => window.ZedDebug.runTo(45));
+      await sleep(300);
+      await p14Guard(page);
+      const e = await p14Lost(page, '826');
+      await page.evaluate(() => window.ZedDebug.select('826'));
+      await waitFor(page, () => !document.getElementById('country').hidden);
+      await p14Settle(page);
+      await p14Guard(page);
+      const as = await page.evaluate(() => { const c = document.getElementById('cp-asof'), r = c.getBoundingClientRect(); return { t: c.textContent, top: r.top, bottom: r.bottom, h: innerHeight }; });
+      if (!e.fallen || as.t !== `Final report: day ${e.pub} · contact lost day ${e.lost}` || as.top < 0 || as.bottom > as.h) bad.push(`${tag}: the as-of line ${JSON.stringify([e, as])}`);
+      // a country that goes from No data to Fallen keeps its mark
+      const tr = await page.evaluate(() => {
+        const D = window.ZedDebug, O = window.ZOfficial.OSTATUS, w = D.world, st = (d) => Array.from(D.obs.view(d).status);
+        for (let d = 30; d < 45; d++) { const a = st(d), b = st(d + 1); for (let i = 0; i < w.n; i++) if (w.inhabited[i] && !(w.point && w.point[i]) && a[i] === O.NODATA && b[i] === O.FALLEN && D.obs.view(d + 1).pub[i] >= 0) return [w.countries[i].key, d]; }
+        return false;
+      });
+      if (tr) {
+        await page.evaluate((k, d) => { document.getElementById('cp-close').click(); window.ZedDebug.view(d); window.ZedDebug.select(k); }, tr[0], tr[1]);
+        await sleep(300);
+        const before = await page.evaluate(() => document.getElementById('cp-asof').textContent);
+        await page.evaluate((d) => window.ZedDebug.view(d), tr[1] + 1);
+        await sleep(300);
+        const after = await page.evaluate(() => document.getElementById('cp-asof').textContent);
+        if (!/^No data since day \d+ · last report day \d+$/.test(before) || !/^Final report: day \d+ · contact lost day \d+$/.test(after)) bad.push(`${tag}: on falling ${JSON.stringify([before, after])}`);
+        await page.evaluate(() => window.ZedDebug.view(45));
+      } else bad.push(`${tag}: no country went from No data to Fallen`);
+      await page.evaluate(() => { const c = document.getElementById('cp-close'); if (!document.getElementById('country').hidden) c.click(); document.getElementById('board-tab-hit').click(); });
+      await sleep(300);
+      await p14Guard(page);
+      // the board's value: dimmed and marked exactly where the country's figures stopped
+      const bd = await page.evaluate(() => {
+        const D = window.ZedDebug, O = window.ZOfficial.OSTATUS, v = D.obs.view(D.viewDay), w = D.world;
+        return [...document.querySelectorAll('#board-list li')].map((li) => { const b = li.querySelector('button'), x = li.querySelector('.val'), s = v.status[w.indexOf(b.dataset.key)], cs = getComputedStyle(x); return { fr: s === O.NODATA || s === O.FALLEN, on: x.classList.contains('frz'), mark: getComputedStyle(x, '::after').content, it: cs.fontStyle, lab: b.getAttribute('aria-label') }; });
+      });
+      if (!bd.some((r) => r.fr) || !bd.some((r) => !r.fr) || bd.some((r) => r.on !== r.fr || (r.mark === '" · last report"') !== r.fr || (r.it === 'italic') !== r.fr || r.lab.endsWith(', last report') !== r.fr)) bad.push(`${tag}: the board ${JSON.stringify(bd.slice(0, 4))}`);
+      if (view.width >= 1280) {
+        const x = await p14AxeIn(page, 'color-contrast', '#board-list', '.val.frz');
+        if (x[0] !== 0 || x[1] < 1) bad.push(`${tag}: the board's contrast ${x.slice(0, 3)}`);
+      }
+      // × holds for the page session: not by the button, not by F; the stamp opens the note, into view
+      const bounce = () => page.evaluate(() => { const b = document.getElementById('btn-fog'); b.click(); b.click(); });
+      await bounce();
+      const s0 = await noteState(page);
+      await page.evaluate(() => document.getElementById('fog-note-x').click());
+      const s1 = await noteState(page);
+      await bounce();
+      if (view.width >= 1280) { await page.evaluate(() => document.activeElement && document.activeElement.blur()); await p14Key(page, 'BODY', 'f'); await p14Key(page, 'BODY', 'f'); }
+      const s2 = await noteState(page);
+      await page.evaluate(() => scrollTo(0, 0));
+      await p14Settle(page);
+      await page.evaluate(() => document.getElementById('fog-stamp').click());
+      await p14Settle(page);
+      await p14Guard(page);
+      const s3 = await noteState(page);
+      await page.evaluate(() => document.getElementById('fog-stamp').click());
+      await sleep(100);
+      const s4 = await noteState(page);
+      if (!s0.open || s0.exp !== 'true' || s1.open || s1.exp !== 'false' || s2.open || s2.exp !== 'false' || !s3.open || s3.exp !== 'true' || !s3.seen || (view.width < 700 ? s3.act !== 'fog-note' : s3.act === 'fog-note') || s4.open || s4.exp !== 'false') bad.push(`${tag}: the note ${JSON.stringify([s0, s1, s2, s3, s4])}`);
+      // the words under fog, and off it
+      const words = () => page.evaluate(() => [document.getElementById('resp-note').textContent, document.getElementById('btn-metric').textContent]);
+      const w1 = await words();
+      await page.evaluate(() => window.ZedDebug.setFog(false));
+      await sleep(200);
+      const w2 = await words();
+      if (w1.join('|') !== 'Changes apply immediately. Their effect shows at the end, when the truth comes out.|Show humans left' || w2.join('|') !== 'Changes apply immediately. The old future stays as a dashed ghost line on the timeline.|Show humans left') bad.push(`${tag}: the words ${JSON.stringify([w1, w2])}`);
+      await page.evaluate(() => window.ZedDebug.setFog(true));
+      await sleep(200);
+      // the note's link lands clear of the guide's sticky header
+      await page.evaluate(() => document.getElementById('fog-stamp').click());
+      await sleep(100);
+      await page.evaluate(() => document.getElementById('fog-note-g').click());
+      await sleep(450);
+      await p14Guard(page);
+      const g = await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(), h = document.querySelector('.guide-head').getBoundingClientRect(); return { in: !!a.closest('#g-official'), top: r.top, head: h.bottom }; });
+      if (!g.in || g.top < g.head) bad.push(`${tag}: the guide's heading ${JSON.stringify(g)}`);
+      await page.evaluate(() => document.getElementById('guide-close').click());
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } finally { await page.close(); }
+  }
+  // a count of 1 in the countries tile, zombie mode; disease mode's sub-line under Cases, its words and its count
+  const page = await openPage(ctx, 'p14-fw-tiles', { view: P14_SIZES[1][1], fog: true });
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    const tile = async (id, day) => {
+      await page.evaluate((d) => window.ZedDebug.runTo(d), day);
+      await sleep(300);
+      await p14Rule12(page);
+      return page.evaluate((i) => { const D = window.ZedDebug, O = window.ZOfficial.OSTATUS, v = D.obs.view(D.viewDay), w = D.world; let n = 0; for (let k = 0; k < w.n; k++) if (w.inhabited[k] && v.status[k] !== O.NONE && v.status[k] !== O.UNINHABITED) n++; return { n, N: w.inhabitedCount, t: document.getElementById(i).textContent, f: document.getElementById('ts-fallen').textContent }; }, id);
+    };
+    await p14Code(page, P14_SHAMBLER);
+    const z1 = await tile('ts-fallen', 21), z2 = await tile('ts-fallen', 100);
+    if (z1.n !== 1 || !z1.t.startsWith(`1 of ${z1.N} has reported cases · world falls at `) || z2.n < 2 || !z2.t.startsWith(`${z2.n} of ${z2.N} have reported cases · `)) bad.push(`the zombie tile ${JSON.stringify([z1, z2])}`);
+    await p14Disease(page, 3);
+    const d1 = await tile('ts-humans', 120), d2 = await tile('ts-humans', 300);
+    const line = (x, v) => new RegExp(` · ${x.n} of ${x.N} countries ${v} reported cases · [−+]?[\\d.,]+[KMBT]? this week$`).test(x.t) && /^[−+]?[\d.,]+[KMBT]? this week/.test(x.f) && !x.f.includes('reported cases');
+    if (d1.n !== 1 || d2.n < 2 || !line(d1, 'has') || !line(d2, 'have')) bad.push(`the disease tiles ${JSON.stringify([d1, d2])}`);
+    const dw = await page.evaluate(() => [document.getElementById('resp-note').textContent, document.getElementById('btn-metric').textContent]);
+    await page.evaluate(() => window.ZedDebug.setFog(false));
+    await sleep(200);
+    const dw2 = await page.evaluate(() => [document.getElementById('resp-note').textContent === window.ZTerms.t('pathogen', 'resp.note'), document.getElementById('btn-metric').textContent]);
+    if (dw[0] !== 'Changes apply immediately. Their effect shows at the end, when the truth comes out.' || dw[1] !== 'Show reported share' || !dw2[0] || dw2[1] !== 'Show ever infected') bad.push(`disease's words ${JSON.stringify([dw, dw2])}`);
+    if (!noErrors(page)) bad.push('tiles: errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-fog] U14-11: a fallen country\'s as-of line reads as its tooltip, in view on opening, and keeps its mark on falling; the board\'s frozen values dimmed and marked, aria-label too, at 4.5:1; × holds for the page session and the stamp opens the note into view with aria-expanded; under fog the note and the metric\'s button name what waits and what shows; the countries tile says "has" at 1, and disease mode\'s stands under Cases; the guide link lands clear of the header',
+    bad.length === 0, bad.slice(0, 2).join('; '));
+}
+// U14-12 (stage 5's fix round): the end of a fog run: #ec-sub under "In truth" (FW-2); the labels of the true series (FW-4); the note gone and
+// the stamp a label (C3-4); F, the button and the drawer's box as the true map (rcU3-3); × keeps the pill (rcU3-2); C6-2's focus; one reporting country (C3-1).
+async function p14FogEnd(ctx) {
+  const bad = [];
+  const toEnd = async (page) => {
+    await page.evaluate(() => window.ZedDebug.runToEnd());
+    if (!await waitFor(page, () => !document.getElementById('ec-rv-sum').hidden, null, 20000)) throw new Error('no reveal');
+    await sleep(500);
+    await p14Rule12(page);
+    await p14Guard(page);
+  };
+  const seen = (page) => page.evaluate(() => {
+    const $ = (id) => document.getElementById(id), D = window.ZedDebug, b = $('ec-reveal-map');
+    return { fog: D.fog.active, on: D.fog.on, tm: D.fog.trueMap, stamp: !$('fog-stamp').hidden, trueStamp: !$('true-stamp').hidden, banner: !$('true-banner').hidden, toggle: b.hidden ? '' : b.textContent, note: !$('fog-note').hidden };
+  });
+  const isTrue = (x) => x.tm && !x.fog && !x.stamp && x.trueStamp && x.banner && x.toggle === 'Back to official figures' && !x.note;
+  const isOfficial = (x) => !x.tm && x.fog && x.stamp && !x.trueStamp && !x.banner && x.toggle === 'Show the true map' && !x.note;
+  for (const [tag, view] of P14_SIZES) {
+    const page = await openPage(ctx, 'p14-fe-' + view.width, { view, fog: true });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Sprinter(page, 12);
+      await page.evaluate(() => { const b = document.getElementById('btn-fog'); b.click(); b.click(); });
+      if (await page.evaluate(() => document.getElementById('fog-note').hidden)) bad.push(`${tag}: the note did not open`);
+      await toEnd(page);
+      const o = await page.evaluate(() => { const $ = (id) => document.getElementById(id), r = (id) => $(id).getBoundingClientRect(); return { truth: $('ec-truth').nextElementSibling === $('ec-sub'), below: r('ec-rv-sum').bottom <= r('ec-sub').top && r('ec-reveal').bottom <= r('ec-sub').top, dis: $('fog-stamp').disabled, note: !$('fog-note').hidden, exp: $('fog-stamp').getAttribute('aria-expanded') }; });
+      if (!o.truth || !o.below) bad.push(`${tag}: the card's order ${JSON.stringify(o)}`);
+      if (!o.dis || o.note || o.exp !== 'false') bad.push(`${tag}: the note at the end ${JSON.stringify(o)}`);
+      // the button at the end: the true map's view, labelled, and back; F likewise; the drawer's box from the true map
+      await page.evaluate(() => document.getElementById('btn-fog').click());
+      await sleep(250);
+      const t1 = await seen(page);
+      await page.evaluate(() => document.getElementById('btn-fog').click());
+      await sleep(250);
+      const t2 = await seen(page);
+      if (!isTrue(t1) || t1.on || !isOfficial(t2) || !t2.on) bad.push(`${tag}: the button at the end ${JSON.stringify([t1, t2])}`);
+      if (view.width >= 1280) {
+        await page.evaluate(() => { document.activeElement.blur(); });
+        await p14Key(page, 'BODY', 'f');
+        await sleep(250);
+        const k1 = await seen(page);
+        await p14Key(page, 'BODY', 'f');
+        await sleep(250);
+        const k2 = await seen(page);
+        if (!isTrue(k1) || !isOfficial(k2)) bad.push(`${tag}: F at the end ${JSON.stringify([k1, k2])}`);
+      }
+      await page.evaluate(() => document.getElementById('ec-reveal-map').click());
+      await sleep(250);
+      await page.evaluate(() => { const b = document.getElementById('setup-fog'); b.checked = false; b.dispatchEvent(new Event('change', { bubbles: true })); });
+      await sleep(250);
+      const b1 = await seen(page);
+      await page.evaluate(() => document.getElementById('ec-reveal-map').click());
+      await sleep(250);
+      const b2 = await seen(page);
+      if (!isTrue(b1) || b1.on || !isOfficial(b2) || !b2.on) bad.push(`${tag}: the box ${JSON.stringify([b1, b2])}`);
+      // × and Esc keep the pill, which brings the card back
+      const pill = () => page.evaluate(() => { const p = document.getElementById('final-pill'), r = p.getBoundingClientRect(); return { shown: !p.hidden, seen: r.top >= 0 && r.bottom <= innerHeight, card: !document.getElementById('endcard').hidden, arrow: p.textContent.includes('↓') || p.textContent.includes('↑') }; });
+      await page.evaluate(() => document.getElementById('ec-close').click());
+      await sleep(250);
+      await p14Guard(page);
+      const p1 = await pill();
+      if (view.width < 700) {
+        await page.evaluate(() => window.ZedDebug.select('076'));
+        await waitFor(page, () => !document.getElementById('country').hidden);
+        const under = await pill();
+        await page.evaluate(() => document.getElementById('cp-close').click());
+        await sleep(250);
+        const back = await pill();
+        if (under.shown || !back.shown) bad.push(`${tag}: the pill and a sheet ${JSON.stringify([under, back])}`);
+      }
+      await page.evaluate(() => document.getElementById('final-pill').click());
+      await sleep(300);
+      const p2 = await pill();
+      await page.evaluate(() => document.getElementById('ec-close').focus());
+      await p14Key(page, 'ec-close', 'Escape');
+      await sleep(250);
+      await p14Guard(page);
+      const p3 = await pill();
+      await page.evaluate(() => document.getElementById('final-pill').click());
+      await sleep(300);
+      if (!p1.shown || !p1.seen || p1.card || p1.arrow || p2.shown || !p2.card || !p3.shown || p3.card) bad.push(`${tag}: the pill ${JSON.stringify([p1, p2, p3])}`);
+      await page.evaluate(() => document.getElementById('ec-replay').click());
+      await sleep(300);
+      const rp = await page.evaluate(() => [document.getElementById('final-pill').hidden, document.getElementById('fog-stamp').disabled]);
+      if (!rp[0] || rp[1]) bad.push(`${tag}: after Replay ${JSON.stringify(rp)}`);
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } finally { await page.close(); }
+    // the true series' labels, shown: "Dead (true)" on its band beside "Humans (reported)"; "Recovered (true)", and plain on the true map
+    const lab = await openPage(ctx, 'p14-fe-l-' + view.width, { view, fog: true });
+    try {
+      const shown = () => lab.evaluate(() => [...document.querySelectorAll('#timeline-svg text.band-label')].filter((e) => !e.hasAttribute('hidden') && e.getClientRects().length > 0).map((e) => e.textContent));
+      await lab.evaluate(() => window.ZedDebug.pause());
+      await p14Code(lab, P14_SHAMBLER);
+      await toEnd(lab);
+      const z = await shown(), zl = await timelineLabels(lab);
+      if (!z.includes('Dead (true)') || !z.includes('Humans (true)') || !z.includes('Humans (reported)') || zl.bad.some((x) => x.includes('(true)'))) bad.push(`${tag}: zombie labels ${JSON.stringify([z, zl.bad.slice(0, 2)])}`);
+      await p14Disease(lab, 3);
+      await toEnd(lab);
+      const d = await shown();
+      await lab.evaluate(() => document.getElementById('ec-reveal-map').click());
+      await sleep(300);
+      await p14Guard(lab);
+      const d2 = await shown();
+      if (!d.includes('Recovered (true)') || !d2.includes('Recovered') || d2.includes('Recovered (true)')) bad.push(`${tag}: disease labels ${JSON.stringify([d, d2])}`);
+    } finally { await lab.close(); }
+  }
+  // with fog off to the end, F opens the official figures with no note and the card's sentence moves to its heading
+  const off = await openPage(ctx, 'p14-fe-off', { view: P14_SIZES[1][1], fog: false });
+  try {
+    await off.evaluate(() => window.ZedDebug.pause());
+    await p14Sprinter(off, 12);
+    await off.evaluate(() => window.ZedDebug.runToEnd());
+    await waitFor(off, () => !document.getElementById('endcard').hidden, null, 20000);
+    await sleep(400);
+    const a = await off.evaluate(() => document.getElementById('ec-title').nextElementSibling === document.getElementById('ec-sub'));
+    await off.evaluate(() => document.getElementById('btn-fog').click());
+    await sleep(300);
+    const b = await off.evaluate(() => [window.ZedDebug.fog.active, document.getElementById('fog-note').hidden, document.getElementById('ec-truth').nextElementSibling === document.getElementById('ec-sub')]);
+    if (!a || !b[0] || !b[1] || !b[2]) bad.push(`fog off to the end ${JSON.stringify([a, b])}`);
+  } finally { await off.close(); }
+  // C6-2: where the press moves the page, focus goes to the banner's way back, and returns
+  for (const view of [{ width: 800, height: 600, deviceScaleFactor: 1 }, { width: 1024, height: 768, deviceScaleFactor: 1 }]) {
+    const page = await openPage(ctx, 'p14-fe-c6-' + view.width, { view, fog: true });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Sprinter(page, 12);
+      await toEnd(page);
+      await page.evaluate(() => { const b = document.getElementById('ec-reveal-map'); b.scrollIntoView({ block: 'center' }); b.focus(); });
+      await p14Settle(page);
+      await p14Key(page, 'ec-reveal-map', 'Enter');
+      await p14Settle(page);
+      await p14Guard(page);
+      const fc = () => page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { id: a.id, seen: r.top >= 0 && r.bottom <= innerHeight + 1 }; });
+      const a = await fc();
+      await p14Key(page, 'true-off', 'Enter');
+      await p14Settle(page);
+      await p14Guard(page);
+      const b = await fc();
+      if (a.id !== 'true-off' || !a.seen || b.id !== 'ec-reveal-map' || !b.seen) bad.push(`${view.width}: focus ${JSON.stringify([a, b])}`);
+    } finally { await page.close(); }
+  }
+  // one reporting country, by name, and two, as before
+  const late = await openPage(ctx, 'p14-fe-late', { view: P14_SIZES[1][1], fog: true });
+  try {
+    await late.evaluate(() => window.ZedDebug.pause());
+    await p14Code(late, 'Z2-ISL-2-7556225328F102');
+    await toEnd(late);
+    const x = await late.evaluate(() => { const D = window.ZedDebug, i = D.world.indexOf('352'), n = D.obs.reports('352').pub[0] - D.sim.state.firstDay[i]; return { t: document.getElementById('ec-rv-late').textContent, n }; });
+    if (x.t !== `Iceland first reported ${x.n} ${x.n === 1 ? 'day' : 'days'} after its first true case.`) bad.push(`one country ${JSON.stringify(x)}`);
+    await p14Code(late, 'Z2-ISL-8-7556225328F102');
+    await toEnd(late);
+    const y = await late.evaluate(() => document.getElementById('ec-rv-late').textContent);
+    if (!/^Countries first reported a median of \d+ days? after their first true case\.$/.test(y)) bad.push(`two countries ${y}`);
+  } finally { await late.close(); }
+  check('[p14-reveal] U14-12: at the end of a fog run #ec-sub stands under "In truth", below the reveal; the note is gone and the stamp is a label; the button, F and the drawer\'s box give the true map\'s stamp, banner and way back; × and Esc keep the pill, with no arrow, which brings the card back; "Dead (true)" and "Recovered (true)" show; a press that moves the page sends focus to the banner and back; one reporting country is named',
+    bad.length === 0, bad.slice(0, 2).join('; '));
+}
+// U14-24 (stage 5's fix round): the two lists' own names (RA-G2R1-3); the colon with the name's last word and a wrapped total under its value
+// (rcU3-6, DM-14); back from a reveal's country on a phone, focus on its button (RA-G2R1-4).
+async function p14GapRows(ctx) {
+  const bad = [];
+  const end = async (page, seed) => {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Sprinter(page, seed);
+    await page.evaluate(() => window.ZedDebug.runToEnd());
+    await waitFor(page, () => !document.getElementById('ec-reveal').hidden, null, 20000);
+    await sleep(500);
+    await p14Guard(page);
+  };
+  const page = await openPage(ctx, 'p14-gr', { view: P14_SIZES[1][1], fog: true });
+  try {
+    await end(page, 9);
+    const r = await page.evaluate(() => {
+      const L = document.getElementById('ec-reveal-list'), s = [...L.querySelectorAll('summary')].map((x) => [x.textContent, x.getAttribute('aria-label')]);
+      const g = [...L.querySelectorAll('.rv-gap')].map((li) => { const sp = li.firstElementChild, b = sp.firstElementChild; return { own: sp.textContent === b.textContent, colon: b.textContent.endsWith(':') }; });
+      L.style.width = '170px';
+      const li = L.querySelector('.rv-total'), k = li.querySelector('.rv-k').getBoundingClientRect(), box = li.querySelector('.rv-t').getClientRects(), lefts = [...box].map((x) => x.left);
+      const w = { low: box[box.length - 1].top >= k.bottom - 2, left: Math.min(...lefts), k: k.left };
+      L.style.width = '';
+      return { s, g, w };
+    });
+    if (JSON.stringify(r.s) !== JSON.stringify([['Show which', 'Show which countries never reported'], ['Show which', 'Show which countries stopped reporting']])) bad.push(`the lists' names ${JSON.stringify(r.s)}`);
+    if (!r.g.length || r.g.some((x) => !x.own || !x.colon)) bad.push(`the gap rows ${JSON.stringify(r.g.slice(0, 3))}`);
+    if (!r.w.low || r.w.left < r.w.k + 60) bad.push(`a wrapped total ${JSON.stringify(r.w)}`);
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  const ph = await openPage(ctx, 'p14-gr-phone', { view: P14_SIZES[3][1], fog: true });
+  try {
+    await end(ph, 9);
+    for (const how of ['Escape', 'close']) {
+      const k = await ph.evaluate(() => { for (const d of document.querySelectorAll('#ec-reveal-list details')) d.open = true; const b = [...document.querySelectorAll('#ec-reveal-list details button[data-key]')].pop(); b.focus(); b.click(); return b.dataset.key; });
+      await waitFor(ph, () => document.activeElement && document.activeElement.id === 'cp-close', null, 3000);
+      if (how === 'Escape') await p14Key(ph, 'cp-close', 'Escape'); else await ph.evaluate(() => document.getElementById('cp-close').click());
+      await sleep(350);
+      await p14Guard(ph);
+      const a = await ph.evaluate(() => { const x = document.activeElement, r = x.getBoundingClientRect(); return { key: x.dataset ? x.dataset.key : '', list: !!x.closest('#ec-reveal-list'), seen: r.top >= 0 && r.bottom <= innerHeight, card: !document.getElementById('endcard').hidden }; });
+      if (a.key !== k || !a.list || !a.seen || !a.card) bad.push(`${how}: ${JSON.stringify([k, a])}`);
+    }
+    if (!noErrors(ph)) bad.push('phone: errors' + errNote(ph));
+  } finally { await ph.close(); }
+  check('[p14-gaps] U14-24: the two "Show which" have names of their own, their text as it was; a gap row\'s colon is inside its name\'s button; a wrapped total stands under its value; on a phone Esc or × back from a reveal\'s country puts focus on its button, in view',
+    bad.length === 0, bad.slice(0, 2).join('; '));
+}
+// ---------------------------------------------------------------- package 14, stage 5's fix round, builder P
+// U14-26 (rcU6-1): a finger on a lever, by raw touch events (Input.dispatchTouchEvent), at 375 × 760 and 768 × 1,024: a swipe from the
+// track, away from the thumb, moves the page and changes nothing, in the demo, in Ready, in the drawer and on the Stay-at-home rows;
+// a tap and a sideways drag still commit, in both modes. Disease mode stays at preset 0, read after every gesture (plan 1.5 rule 12).
+const p14Raw = async (c, x, y, dx, dy, n = 10, mid = null) => {
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let k = 1; k <= n; k++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * k / n, y: y + dy * k / n }] }); await sleep(16); }
+  if (mid) await mid(x + dx, y + dy);
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
+// Where a finger goes: on the track `far` px from the thumb, refused unless that point is the lever itself.
+const p14Spot = async (page, id, far) => {
+  await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: 'center', behavior: 'instant' }), id);
+  await sleep(250);
+  await p14Guard(page);
+  const s = await page.evaluate((i, f) => {
+    const e = document.getElementById(i), r = e.getBoundingClientRect(), x = r.left + 8 + (r.width - 16) * (+e.value - +e.min) / (+e.max - +e.min), back = x > r.left + r.width / 2, to = x + (back ? -1 : 1) * Math.min(f, (back ? x - r.left : r.right - x) - 10), y = r.top + r.height / 2;
+    return { x: to, y, thumb: x, on: document.elementFromPoint(to, y) === e, ta: getComputedStyle(e).touchAction };
+  }, id, far);
+  if (!s.on) throw new Error(`the finger's point is not on ${id}`);
+  if (s.ta !== 'pan-y') throw new Error(`${id} takes touch-action ${s.ta}`);
+  return s;
+};
+const P14_FINGER = (i) => {
+  const D = window.ZedDebug, r = document.getElementById('resp-result'), k = i.replace(/^[a-z]?p-/, '');
+  return { v: document.getElementById(i).value, text: document.getElementById(i.replace('p-', 'o-')).textContent, param: D.sim.params[k], ghosts: document.querySelectorAll('#timeline-svg .ghost-line').length, demo: document.body.classList.contains('is-demo'),
+    said: !r.hidden && r.textContent.length > 0, orders: D.sim.events.filter((e) => e.type === 'intervention').length, levels: JSON.stringify(D.setupLevels), y: Math.round(scrollY) };
+};
+const p14Raw2 = async (c, x, y) => { for (let k = 1; k <= 6; k++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 5 * k, y: y - 16 * k }] }); await sleep(16); } };
+async function p14Swipe(ctx) {
+  const bad = [];
+  const finger = async (page, c, tag, id, what) => {
+    let live = null;
+    await page.evaluate(() => window.ZedDebug.pause());
+    const s = await p14Spot(page, id, 90), a = await page.evaluate(P14_FINGER, id);
+    if (what === 'swipe') await p14Raw(c, s.x, s.y, 0, -150);
+    // (a first move a little sideways, so that the page does not take the gesture: only the lever can see it turn vertical)
+    else if (what === 'hook') await p14Raw(c, s.x, s.y, 6, 0, 2, (x, y) => p14Raw2(c, x, y));
+    // (a touch the system takes back: the page's pointercancel alone)
+    else if (what === 'cancel') { await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: s.x, y: s.y }] }); await sleep(50); await c.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); }
+    // (the lever's own rule alone: 8 px vertical before any sideways move, in a browser that sends no pointercancel; synthetic events)
+    else if (what === 'turn') await page.evaluate((i, x, y) => {
+      const e = document.getElementById(i), o = { pointerType: 'touch', pointerId: 9, isPrimary: true, bubbles: true, clientX: x, clientY: y }, at = (dx, dy) => Object.assign({}, o, { clientX: x + dx, clientY: y + dy });
+      e.dispatchEvent(new PointerEvent('pointerdown', o));
+      e.value = String(+e.value > (+e.max + +e.min) / 2 ? +e.min : +e.max);
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+      e.dispatchEvent(new PointerEvent('pointermove', at(2, -12)));
+      // (a slider that still follows the finger after the turn, as one with no touch slop would)
+      e.value = String(+e.value === +e.min ? +e.max : +e.min);
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+      e.dispatchEvent(new PointerEvent('pointerup', at(2, -12)));
+      e.dispatchEvent(new Event('touchend'));
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+    }, id, s.x, s.y);
+    else if (what === 'drag') await p14Raw(c, s.thumb, s.y, s.x - s.thumb, 0, 10, async () => { live = await page.evaluate(P14_FINGER, id); });
+    else { await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: s.x, y: s.y }] }); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+    await sleep(350);
+    await p14Rule12(page);
+    const b = await page.evaluate(P14_FINGER, id);
+    if (what === 'drag' && live.text === a.text) bad.push(`${tag}: a sideways drag on ${id} shows nothing until the finger lifts`);
+    if (what === 'swipe' || what === 'hook' || what === 'cancel' || what === 'turn') {
+      const moved = Object.keys(a).filter((k) => k !== 'y' && a[k] !== b[k]);
+      if (moved.length) bad.push(`${tag}: a ${what} on ${id} changed ${moved.map((k) => `${k} ${a[k]} to ${b[k]}`).join(', ')}`);
+    } else if (a.v === b.v || a.text === b.text) bad.push(`${tag}: a ${what} on ${id} moved nothing, ${JSON.stringify([a.v, b.v, a.text, b.text])}`);
+    return { a, b };
+  };
+  const scrolled = (r, tag) => { if (Math.abs(r.b.y - r.a.y) < 60) bad.push(`${tag}: the swipe did not move the page (${r.a.y} to ${r.b.y})`); };
+  for (const [tag, view] of [P14_SIZES[3], P14_SIZES[2]]) {
+    // the demo: a swipe leaves it running as it was; a tap on a lever ends it, and a sideways drag then changes the run
+    const page = await openPage(ctx, `p14-swipe-${view.width}`, { view });
+    try {
+      const c = await page.createCDPSession();
+      await page.evaluate(() => window.ZedDebug.pause());
+      scrolled(await finger(page, c, tag + ', the demo', 'p-military', 'swipe'), tag + ', the demo');
+      const t = await finger(page, c, tag + ', the demo', 'p-military', 'tap');
+      if (t.b.demo || t.b.param === t.a.param) bad.push(`${tag}: a tap on a lever did not change the demo: ${JSON.stringify(t.b)}`);
+      if (!await waitFor(page, () => document.querySelectorAll('#timeline-svg .ghost-line').length >= 1, null, 15000)) bad.push(`${tag}: no ghost after a tap`);
+      const d = await finger(page, c, tag + ', your run', 'p-military', 'drag');
+      if (d.b.param === d.a.param || d.b.orders <= d.a.orders) bad.push(`${tag}: a sideways drag did not commit: ${JSON.stringify([d.a, d.b])}`);
+      await finger(page, c, tag + ', your run', 'p-military', 'hook');
+      await finger(page, c, tag + ', your run', 'p-military', 'cancel');
+      await finger(page, c, tag + ', your run', 'p-military', 'turn');
+      // (a swipe holds nothing back afterwards: the lever's keys still act)
+      await finger(page, c, tag + ', your run', 'p-military', 'swipe');
+      await page.evaluate(() => document.getElementById('p-military').focus({ preventScroll: true }));
+      const v0 = await page.evaluate(() => +document.getElementById('p-military').value);
+      await p14Key(page, 'p-military', v0 > 0 ? 'ArrowLeft' : 'ArrowRight');
+      if (await page.evaluate(() => +document.getElementById('p-military').value) === v0) bad.push(`${tag}: the lever's keys did nothing after a swipe`);
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } catch (e) { bad.push(`${tag}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+    // Ready: the starting level; the drawer: the levels Start would use
+    const pr = await openPage(ctx, `p14-swipe-ready-${view.width}`, { view });
+    try {
+      const c = await pr.createCDPSession();
+      await pr.evaluate(() => window.ZedDebug.pause());
+      await p14Open(pr);
+      const l0 = await finger(pr, c, tag + ', the drawer', 'rp-surveillance', 'swipe');
+      if (l0.a.levels !== l0.b.levels) bad.push(`${tag}: a swipe moved the drawer's levels`);
+      const l1 = await finger(pr, c, tag + ', the drawer', 'rp-surveillance', 'tap');
+      if (l1.a.levels === l1.b.levels) bad.push(`${tag}: a tap left the drawer's levels`);
+      const l2 = await finger(pr, c, tag + ', the drawer', 'rp-surveillance', 'drag');
+      if (l2.a.levels === l2.b.levels) bad.push(`${tag}: a sideways drag left the drawer's levels`);
+      await p14Start(pr);
+      await sleep(250);
+      if (!await pr.evaluate(() => window.ZedDebug.ready)) bad.push(`${tag}: Start did not open Ready`);
+      await finger(pr, c, tag + ', Ready', 'p-military', 'swipe');
+      if (!await pr.evaluate(() => window.ZedDebug.ready)) bad.push(`${tag}: a swipe left Ready`);
+      const k = await finger(pr, c, tag + ', Ready', 'p-military', 'tap');
+      if (k.b.param === k.a.param || k.b.ghosts) bad.push(`${tag}: a tap in Ready: ${JSON.stringify([k.a, k.b])}`);
+      if (!noErrors(pr)) bad.push(`${tag}: errors` + errNote(pr));
+    } catch (e) { bad.push(`${tag}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await pr.close(); }
+    // disease mode, preset 0: the Stay-at-home lever of a run and of the drawer
+    const pd = await openPage(ctx, `p14-swipe-disease-${view.width}`, { view });
+    try {
+      const c = await pd.createCDPSession();
+      await pd.evaluate(() => window.ZedDebug.pause());
+      await p14Code(pd, await p11Code(pd, 'covid', '156', 1));
+      await pd.evaluate(() => window.ZedDebug.runTo(40));
+      await p14Rule12(pd);
+      scrolled(await finger(pd, c, tag + ', a disease', 'p-orders', 'swipe'), tag + ', a disease');
+      const t = await finger(pd, c, tag + ', a disease', 'p-orders', 'tap');
+      if (t.b.param === t.a.param || t.b.orders <= t.a.orders) bad.push(`${tag}: a tap in a disease's run did not commit: ${JSON.stringify([t.a, t.b])}`);
+      const d = await finger(pd, c, tag + ', a disease', 'p-orders', 'drag');
+      if (d.b.param === d.a.param || d.b.orders <= d.a.orders) bad.push(`${tag}: a drag in a disease's run did not commit: ${JSON.stringify([d.a, d.b])}`);
+      await p14Open(pd);
+      await p14Rule12(pd);
+      const u = await finger(pd, c, tag + ', a disease\'s drawer', 'sp-orders', 'swipe');
+      if (u.a.levels !== u.b.levels) bad.push(`${tag}: a swipe moved a disease's levels`);
+      const v = await finger(pd, c, tag + ', a disease\'s drawer', 'sp-orders', 'tap');
+      if (v.a.levels === v.b.levels) bad.push(`${tag}: a tap left a disease's levels`);
+      if (!noErrors(pd)) bad.push(`${tag}: errors` + errNote(pd));
+    } catch (e) { bad.push(`${tag}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await pd.close(); }
+  }
+  check('[p14-touch] U14-26: a finger on a lever, by raw touch events at 375 × 760 and 768 × 1,024: a vertical swipe from a track moves the page and changes nothing (no value, no ghost, no result, the demo goes on, Ready and the drawer keep their levels), and a tap and a sideways drag commit, in zombie mode and at preset 0',
+    bad.length === 0, bad.slice(0, 5).join('; '));
+}
+// U14-21 (rcU2-3, rcU2-4, RI-G4R0-4): the timeline at a long run's end, the marker and the note, and a disease run under fog.
+const P14_PLOT = () => {
+  const s = document.getElementById('timeline-svg'), m = [...s.querySelectorAll('.log-tickmark')].map((x) => +x.getAttribute('y1')), e = s.querySelector('.fog-empty-tl');
+  return { pct: [...s.querySelectorAll('.axis text')].filter((t) => /%$/.test(t.textContent)).length, foot: Math.max(...m), h: s.getBoundingClientRect().height, empty: !!e && !e.hasAttribute('hidden') ? +e.getAttribute('y') : null };
+};
+async function p14TlEnd(ctx) {
+  const bad = [], seen = [];
+  for (const [tag, view] of P14_SIZES) {
+    const page = await openPage(ctx, 'p14-tlend-' + tag, { view });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, P14_TRAIN1);
+      const day = await page.evaluate(() => { const D = window.ZedDebug; D.runTo(730); return D.sim.day; });
+      await settledTimeline(page);
+      if (day !== 730) bad.push(`${tag}: the run stopped on day ${day}`);
+      bad.push(...await p14TlRead(page, tag + ' day 730'));
+      await p14Guard(page);
+      const r = await page.evaluate(() => {
+        const s = document.getElementById('timeline-svg'), R = (e) => e.getBoundingClientRect(), m = s.getScreenCTM();
+        const over = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        const on = [...s.querySelectorAll('.log-label')].filter((e) => !e.hasAttribute('hidden') && e.getClientRects().length).map((e) => e.getAttribute('class'));
+        const hosp = s.querySelector('.log-label--hosp');
+        let cross = false;
+        if (hosp && !hosp.hasAttribute('hidden')) { const b = R(hosp); for (const p of s.querySelectorAll('.line-zombies-log, .line-bitten-log, .line-hosp-log')) { const L = p.getTotalLength(); for (let k = 0; k <= L && !cross; k += 2) { const q = p.getPointAtLength(k), x = q.x * m.a + m.e, y = q.y * m.d + m.f; if (x > b.left && x < b.right && y > b.top && y < b.bottom) cross = true; } } }
+        const h = R(document.querySelector('.scrub-handle')), ticks = [...s.querySelectorAll('.log-tick')], mark = R(s.querySelector('.log-tickmark'));
+        const note = s.querySelector('.tl-axis-note'), bg = s.querySelector('.tl-axis-bg'), nr = R(note), br = bg ? R(bg) : null, later = (x) => !!bg && !!(s.querySelector(x).compareDocumentPosition(bg) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const page = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+        return { on, cross, atEdge: Math.abs(h.left + h.width / 2 - mark.left) <= 2, dot: ticks.filter((t) => over(R(t), h)).map((t) => t.textContent), over: later('.today-rule') && later('.scrub-rule'), covers: !!br && br.left <= nr.left + 0.5 && br.right >= nr.right - 1.5 && br.top <= (nr.top + nr.bottom) / 2 && br.bottom >= (nr.top + nr.bottom) / 2, fill: bg ? getComputedStyle(bg).fill : '', page };
+      });
+      if (view.width >= 700 && r.on.length !== 3) bad.push(`${tag}: ${r.on.length} of the three log labels at day 730`);
+      seen.push(`${tag}: ${r.on.length} log labels`);
+      if (r.cross) bad.push(`${tag}: the hospital label stands on a line`);
+      if (!r.atEdge || r.dot.length) bad.push(`${tag}: the marker ${r.atEdge ? 'covers the tick ' + r.dot.join() : 'is not at the right edge'}`);
+      if (!r.over || !r.covers || p14Least(r.fill, r.page) > 0.5) bad.push(`${tag}: the axis note's background ${JSON.stringify(r)}`);
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } catch (e) { bad.push(`${tag}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  // disease mode under fog: the log band takes the plot, with no left axis, until the end or until fog goes
+  for (const [tag, view] of [P14_SIZES[0], P14_SIZES[3]]) {
+    const page = await openPage(ctx, 'p14-tlfog-' + tag, { view, fog: true });
+    try {
+      const plot = async () => { await settledTimeline(page); await p14Guard(page); return page.evaluate(P14_PLOT); };
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, P14_TRAIN1);
+      const z = await plot();
+      if (z.empty == null || !(z.empty > 0.25 * z.h && z.empty < 0.75 * z.h)) bad.push(`${tag}: the empty state's place ${JSON.stringify(z)}`);
+      await page.evaluate(() => window.ZedDebug.runTo(300));
+      const a = await plot();
+      if (a.pct || a.foot < 0.7 * a.h) bad.push(`${tag}: under fog the plot ${JSON.stringify(a)}`);
+      bad.push(...await p14TlRead(page, tag + ' fog, day 300'));
+      await page.evaluate(() => window.ZedDebug.setFog(false));
+      await sleep(250);
+      const b = await plot();
+      if (b.pct !== 3 || b.foot > 0.55 * b.h) bad.push(`${tag}: fog off, the plot ${JSON.stringify(b)}`);
+      await page.evaluate(() => window.ZedDebug.setFog(true));
+      await sleep(250);
+      const c = await plot();
+      if (c.pct || c.foot < 0.7 * c.h) bad.push(`${tag}: fog back, the plot ${JSON.stringify(c)}`);
+      await page.evaluate(() => window.ZedDebug.runToEnd());
+      await sleep(500);
+      const d = await plot();
+      if (d.pct !== 3 || d.foot > 0.55 * d.h) bad.push(`${tag}: at the end, the plot ${JSON.stringify(d)}`);
+      if (!noErrors(page)) bad.push(`${tag}: errors` + errNote(page));
+    } catch (e) { bad.push(`${tag}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  // zombie mode under fog keeps both bands: the reported humans stand in the lower one
+  const zf = await openPage(ctx, 'p14-tlfog-zombie', { view: P14_SIZES[1][1], fog: true });
+  try {
+    await zf.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(70); });
+    await settledTimeline(zf);
+    await p14Guard(zf);
+    const e = await zf.evaluate(P14_PLOT);
+    if (e.pct !== 3 || e.foot > 0.55 * e.h) bad.push(`zombie fog: the plot ${JSON.stringify(e)}`);
+  } finally { await zf.close(); }
+  check('[p14-timeline] U14-21: at day 730 the three log labels stand at 1,440, 1,280 and 768, the hospital label off the lines, the marker clear of every tick and the axis note on its background over the day\'s rule, at the four sizes; a disease run under fog gives the log band the plot, with no left axis, and both come back with fog off and at the end; zombie fog keeps its two bands',
+    bad.length === 0, bad.slice(0, 4).join('; ') || seen.join('; '));
+}
+// U14-23 (C2-2): the mini-bars by rank, the review's run on day 150: a bar for each row, each rank its own step.
+async function p14Bars(ctx) {
+  const bad = [], page = await openPage(ctx, 'p14-bars', { view: P14_SIZES[0][1] });
+  try {
+    await page.evaluate(() => window.ZedDebug.pause());
+    await p14Code(page, P14_TRAIN1);
+    // (C2R-2, RI-G5R0-6: days 40 and 400 too, where rows read alike; such rows have equal bars)
+    for (const day of [40, 150, 400]) {
+    await page.evaluate((d) => window.ZedDebug.runTo(d), day);
+    await sleep(300);
+    await p14Guard(page);
+    for (const t0 of ['board-tab-hit', 'board-tab-hold']) {
+      const tab = `${t0} day ${day}`;
+      await page.evaluate((t) => document.getElementById(t).click(), t0);
+      await sleep(200);
+      const r = await page.evaluate(() => [...document.querySelectorAll('#board-list li')].map((li) => [+li.querySelector('.mb-fill').getAttribute('width'), li.querySelector('.val').textContent]));
+      if (r.length < 2) bad.push(`${tab}: ${r.length} rows`);
+      r.forEach(([w, v], k) => {
+        if (!(w >= 6)) bad.push(`${tab}: no bar on row ${k + 1}`);
+        if (k && !(w <= r[k - 1][0])) bad.push(`${tab}: row ${k + 1}'s bar is longer than the row above it`);
+        if (k && v !== r[k - 1][1] && !(w < r[k - 1][0] - 1)) bad.push(`${tab}: rows ${k} and ${k + 1} differ, and their bars do not: ${JSON.stringify(r)}`);
+        if (k && v === r[k - 1][1] && Math.abs(w - r[k - 1][0]) > 0.1) bad.push(`${tab}: rows ${k} and ${k + 1} read alike, and their bars differ: ${JSON.stringify(r)}`);
+      });
+      if (Math.abs(r[0][0] - 64) > 0.1) bad.push(`${tab}: the top bar is ${r[0][0]}`);
+    }
+    }
+    if (!noErrors(page)) bad.push('errors' + errNote(page));
+  } finally { await page.close(); }
+  check('[p14-board] U14-23: the mini-bars scale by rank (plan 2.6.3): on days 40, 150 and 400 of the review\'s run each row has a bar, the top row the full one, rows that differ differ by a step and rows that read alike have equal bars, on both tabs (C2-2, C2R-2, RI-G5R0-6)', bad.length === 0, bad.slice(0, 3).join('; '));
+}
+// U14-20 (rcU6-5, G1-RI-R4-5): the sheet's Play says what Play says, disabled too: after a run's end and in an exercise before Commit.
+const P14_PAUSE = () => { const p = document.getElementById('btn-play'), c = document.getElementById('cp-pause'); return { l: [p.getAttribute('aria-label'), c.getAttribute('aria-label')], d: [p.getAttribute('aria-disabled'), c.getAttribute('aria-disabled')], o: +getComputedStyle(c).opacity, i: p.innerHTML === c.innerHTML }; };
+async function p14SheetPlay(ctx) {
+  const bad = [], view = P14_SIZES[3][1], same = (x) => x.l[0] === x.l[1] && x.d[0] === x.d[1] && x.i;
+  const page = await openPage(ctx, 'p14-sheet-play', { view });
+  try {
+    await page.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(30); D.select('076'); });
+    await waitFor(page, () => !document.getElementById('country').hidden);
+    await sleep(250);
+    await p14Guard(page);
+    const a = await page.evaluate(P14_PAUSE);
+    if (!same(a) || a.d[1] !== 'false' || a.o < 0.99) bad.push(`a paused run: ${JSON.stringify(a)}`);
+    await page.evaluate(() => { const D = window.ZedDebug; document.getElementById('cp-close').click(); D.runToEnd(); D.select('076'); });
+    await sleep(500);
+    await p14Guard(page);
+    const b = await page.evaluate(P14_PAUSE);
+    if (!same(b) || b.d[1] !== 'true' || b.o > 0.5) bad.push(`after the end: ${JSON.stringify(b)}`);
+  } finally { await page.close(); }
+  const ex = await openPage(ctx, 'p14-sheet-play-ex', { view });
+  try {
+    await p14Discard(ex);
+    await ex.evaluate(() => window.ZedDebug.pause());
+    await p10Start(ex, P10_UAE);
+    await ex.evaluate(() => window.ZedDebug.select('784'));
+    await sleep(400);
+    await p14Guard(ex);
+    const c = await ex.evaluate(P14_PAUSE);
+    if (!same(c) || c.d[1] !== 'true' || c.o > 0.5) bad.push(`an exercise before Commit: ${JSON.stringify(c)}`);
+  } finally { await ex.close(); }
+  check('[p14-during] U14-20: the sheet\'s Play has Play\'s name, icon and disabled state and look: on in a paused run, disabled after the end and in an exercise before Commit', bad.length === 0, bad.join('; '));
+}
+// U14-12 (rcU6-4): the true map's banner holds its 44 px button, 320 to 390 px wide.
+async function p14TrueFit(ctx) {
+  const bad = [];
+  for (const width of [320, 360, 375, 390]) {
+    const page = await openPage(ctx, `p14-truefit-${width}`, { view: { width, height: 760, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, fog: true });
+    try {
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p14Code(page, P14_SHAMBLER);
+      await page.evaluate(() => window.ZedDebug.runToEnd());
+      if (!await waitFor(page, () => !document.getElementById('endcard').hidden && !document.getElementById('ec-rv-sum').hidden, null, 20000)) throw new Error('no reveal');
+      await page.evaluate(() => document.getElementById('ec-reveal-map').click());
+      await p14Settle(page);
+      await p14Guard(page);
+      const m = await page.evaluate(() => { const R = (e) => e.getBoundingClientRect(), b = document.getElementById('true-banner'), a = R(document.getElementById('true-off')), o = R(b), w = R(b.offsetParent); return { off: b.hidden, h: a.height, inBox: a.left >= o.left - 0.5 && a.right <= o.right + 0.5 && a.top >= o.top - 0.5 && a.bottom <= o.bottom + 0.5, inMap: o.left >= w.left - 0.5 && o.right <= w.right + 0.5 }; });
+      if (m.off || m.h < 44 || !m.inBox || !m.inMap) bad.push(`${width} px: ${JSON.stringify(m)}`);
+    } catch (e) { bad.push(`${width} px: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  check('[p14-reveal] U14-12: at 320, 360, 375 and 390 px the true map\'s banner holds its 44 px button inside its box, on the map', bad.length === 0, bad.join('; '));
 }
 async function p14Main(browser) {
   let stop = false;
@@ -15667,32 +18458,54 @@ async function p14Main(browser) {
   await each('[p14-label] U14-8 the banner and the run label', p14Label);
   await each('[p14-label] U14-8 the drawer\'s cover', p14Cover);
   await each('[p14-during] U14-20 setting up during a run', p14During);
+  await each('[p14-during] U14-20 every route to a country', p14Rail);
+  await each('[p14-during] U14-20 a phone sheet\'s scroll, Find, and focus after a route (G5\'s fix round)', p14Routes);
+  await each('[p14-during] U14-20 an order\'s result with a country open', p14Sentence);
+  await each('[p14-ready] U14-3 no Ready while playing', p14Frames);
+  await each('[p14-ready] U14-3 Set\'s footer', p14Foot);
+  await each('[p14-label] U14-8 the first view and the drawer\'s keys', p14First);
+  await each('[p14-drawer] U14-2 the start place and the chooser at 360 px', p14Places);
   await each('[p14-small] U14-27 the smaller items', p14Small);
   // (stage 2)
   await each('[p14-futures] U14-9 the paired futures', p14Futures);
   await each('[p14-futures] U14-9 the fallback, the caps and a hidden tab', p14Slow);
+  await each('[p14-futures] U14-9 the pointer to the sentence', p14Point);
+  await each('[p14-futures] U14-9 no difference, and the ghost\'s day and wording', p14Verdicts);
+  await each('[p14-futures] U14-9 Cancel and the verdict\'s one reading', p14Cancel);
   await each('[p14-luck] U14-10 "Was it luck?" replays the log', p14Luck);
   await each('[p14-ends] U14-14 the end card\'s outcomes', p14Ends);
   await each('[p14-day0] U14-4 stage 2\'s caches', p14Caches);
   await each('[p14-fog] U14-11 fog during play', p14Fog);
+  await each('[p14-fog] U14-11 frozen marks and the words under fog', p14FogWords);
   await each('[p14-reveal] U14-12 the reveal', p14Reveal);
+  await each('[p14-reveal] U14-12 the end of a fog run', p14FogEnd);
+  await each('[p14-reveal] U14-3, U14-9, U14-11, U14-12 and U14-13 focus kept in view, the pill off the map and the hidden descriptions (G5\'s fix round)', p14KeptFocus);
   await each('[p14-gaps] U14-24 the gap list', p14Gaps);
+  await each('[p14-gaps] U14-24 the gap rows', p14GapRows);
   // (stage 3)
   await each('[p14-report] U14-13 the exercise report', p14Report);
   await each('[p14-planner] U14-16 the planner', p14Planner);
+  await each('[p14-planner] U14-16 the planner\'s fix round', p14PlanFix);
   await each('[p14-reload] U14-15 the reload cover', p14Reload);
   await each('[p14-turn] U14-17 a turn\'s steps', p14Turn);
   await each('[p14-desk] U14-18 the desk\'s content', p14Desk);
   await each('[p14-proj] U14-19 the projector view', p14Proj);
+  await each('[p14-proj] U14-13, U14-17 and U14-19 running the exercise, the fix round', p14RunFix);
   await each('[p14-exaxe] plan 4.1 axe on the projector switch and the reload cover', p14ExAxe);
   await each('[p14-exwalk] plan 4.1 2.4.11 through the desk and the debrief bar', p14ExWalk);
   // (stage 4)
   await each('[p14-timeline] U14-21 the timeline', p14Timeline);
+  await each('[p14-timeline] U14-21 the speed and day keys speak', p14Speak);
   await each('[p14-map] U14-22 the map and its key', p14Map);
   await each('[p14-board] U14-23 the board and the dispatches', p14Board);
   await each('[p14-day0] U14-4 stage 4\'s caches', p14CachesS4);
   await each('[p14-wording] U14-25 the disease set-up\'s wording', p14Wording);
   await each('[p14-touch] U14-26 touch, stamps, the help and the guide\'s name', p14Touch);
+  await each('[p14-touch] U14-26 a finger on a lever', p14Swipe);
+  await each('[p14-timeline] U14-21 the end of a long run, the marker, the note and a disease under fog', p14TlEnd);
+  await each('[p14-board] U14-23 the bars by rank', p14Bars);
+  await each('[p14-during] U14-20 the sheet\'s Play', p14SheetPlay);
+  await each('[p14-reveal] U14-12 the true map\'s banner on a phone', p14TrueFit);
   await each('[p14-axe] plan 4.1 axe on stage 4\'s new states', p14AxeS4);
   await each('[p14-axe] plan 4.1 axe on stage 1\'s new states', p14Axe);
   await each('[p14-a11y] plan 4.1 2.4.11 while tabbing and forced colours', p14Focus);

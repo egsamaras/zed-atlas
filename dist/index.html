@@ -247,6 +247,7 @@ input[type="range"] {
 display: block; width: 100%; height: 28px;
 margin: 2px 0; padding: 0;
 background: transparent; cursor: pointer;
+touch-action: pan-y;
 }
 input[type="range"]::-webkit-slider-runnable-track {
 height: 4px;
@@ -664,6 +665,11 @@ box-shadow: 3px 3px 0 var(--shadow);
 #final-pill.is-floating {
 position: fixed; top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 30;
 }
+body.transport-docked #final-pill.is-floating { bottom: calc(var(--transport-h, 64px) + 12px + env(safe-area-inset-bottom, 0px)); }
+:root:has(#final-pill.is-floating:not([hidden])) { scroll-padding-block-end: calc(68px + env(safe-area-inset-bottom, 0px)); }
+:root:has(body.transport-docked #final-pill.is-floating:not([hidden])) { scroll-padding-block-end: calc(var(--transport-h, 64px) + 68px + env(safe-area-inset-bottom, 0px)); }
+body:has(#final-pill.is-floating:not([hidden])) main { padding-block-end: calc(68px + env(safe-area-inset-bottom, 0px)); }
+#feed button, #ec-reveal-list button, #board-list button { scroll-margin-block: 8px; }
 #tooltip {
 position: absolute; left: 0; top: 0; z-index: 10;
 width: max-content; min-width: 200px; max-width: min(280px, calc(100% - 16px));
@@ -893,7 +899,8 @@ pointer-events: none;
 }
 .log-label--zombies { fill: var(--zombie-text); }
 .log-label--bitten { fill: var(--ink); }
-.axis text.tl-axis-note { font-style: italic; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.axis text.tl-axis-note { font-style: italic; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.tl-axis-bg { fill: var(--bg); }
 #tl-ghost-cap { margin: 4px 0 0; font-family: var(--font-news); font-size: 13px; font-style: italic; line-height: 1.25; color: var(--ink-2); white-space: pre-line; }
 .band-label--hidden { fill: var(--human-text); }
 #story-bar { position: absolute; left: 0; right: 0; top: 0; height: 22px; z-index: 3; pointer-events: none; }
@@ -964,8 +971,9 @@ padding: 9px 0 7px;
 border-top: 1px solid var(--line);
 }
 .slider-row:first-child { border-top: 0; }
-.slider-row > label { font-size: 13px; font-weight: 600; }
+.slider-row > label { grid-area: 1 / 1; font-size: 13px; font-weight: 600; }
 .slider-row > output {
+grid-area: 1 / 2;
 font-size: 13px; font-weight: 700; font-stretch: 87.5%;
 text-align: right; white-space: nowrap;
 }
@@ -1003,7 +1011,9 @@ font-family: var(--font-news); font-size: 15px; line-height: 1.32; font-weight: 
 color: var(--ink); text-align: left;
 overflow-wrap: anywhere;
 }
-button.dispatch-text { font-family: var(--font-news); font-weight: 400; font-stretch: 100%; letter-spacing: 0; }
+button.dispatch-text { display: flex; align-items: center; justify-content: flex-start; min-height: 24px; font-family: var(--font-news); font-weight: 400; font-stretch: 100%; letter-spacing: 0; }
+#cp-regions-news > summary { line-height: 24px; }
+@media (not (pointer: coarse)) { #ex-pl-errs button.link { min-height: 24px; } }
 .dispatch.pri-high { box-shadow: inset 3px 0 0 var(--zombie); }
 .dispatch.pri-high .stamp { color: var(--zombie-text); }
 .dispatch.pri-high .dispatch-text { font-weight: 600; }
@@ -1196,7 +1206,7 @@ border-left: 4px solid var(--ink-2); border-block: 3px solid transparent;
 }
 .chain-step:has(> .chain-link) { padding: 0; }
 .chain-link {
-display: inline-flex; align-items: center; gap: 4px; min-height: 0; padding: 2px 7px 2px 5px;
+display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 7px 2px 5px;
 font: inherit; letter-spacing: inherit;
 color: inherit; background: none; border: 0;
 text-align: left; white-space: normal;
@@ -1549,6 +1559,7 @@ overflow-wrap: break-word;
 #guide-body p, #guide-body .g-list, #guide-body .g-steps, #guide-body .g-ladder { margin: 0 0 12px; }
 .g-lede { padding: 10px 0 2px; font-style: italic; color: var(--ink-2); }
 .g-sec { padding: 18px 0 6px; border-top: 1px solid var(--ink); scroll-margin-top: 108px; }
+#g-official :is(h3, h4) { scroll-margin-top: 93px; }
 .g-sec:first-of-type { border-top-width: 2px; }
 .g-sec h3 {
 display: flex; align-items: center; gap: 9px; margin-bottom: 12px;
@@ -1716,18 +1727,19 @@ position: relative; padding-left: 13px;
 font-family: var(--font-news); font-size: 14.5px; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere;
 }
 #ec-reveal-list > li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 6px; height: 6px; background: var(--fog-stamp); }
-#ec-reveal-list > li.rv-total { padding-left: 0; font-family: var(--font-ui); font-size: 13px; }
+#ec-reveal-list > li.rv-total { padding-left: 66px; text-indent: -66px; font-family: var(--font-ui); font-size: 13px; }
 #ec-reveal-list > li.rv-total::before { display: none; }
-.rv-total .rv-k { display: inline-block; min-width: 7.4em; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.rv-total .rv-k { display: inline-block; min-width: 6em; text-indent: 0; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
 .rv-total .rv-o { font-weight: 700; color: var(--fog-stamp); }
 .rv-total .rv-t { font-weight: 700; }
 .fog-stamp { margin-block: -1px; background: none; }
+.fog-stamp:disabled { opacity: 1; cursor: default; }
 .true-stamp { --fog-stamp: var(--ink); }
 .true-stamp:not([hidden]) { border-style: solid; }
 @media (max-width: 1251px) { body:not(.is-pathogen) .brand:has(> #true-stamp:not([hidden])) > .standfirst { display: none; } }
 .fog-note:not([hidden]) { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 6px 6px 6px 10px; font-size: 13px; line-height: 1.4; border: 1px dashed var(--fog-stamp); }
 .fog-note p { flex: 1; margin: 0; }
-.true-banner:not([hidden]) { position: absolute; top: 8px; left: 50%; z-index: 5; transform: translateX(-50%); margin: 0; padding: 3px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--surface); border: 1.5px solid var(--ink); }
+.true-banner:not([hidden]) { position: absolute; top: 8px; left: 50%; z-index: 5; transform: translateX(-50%); inline-size: max-content; margin: 0; padding: 3px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--surface); border: 1.5px solid var(--ink); }
 .ec-rv-sum:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 12px; font-weight: 600; }
 #ec-reveal-map { color: var(--fog-stamp); border: 1.5px dashed var(--fog-stamp); }
 #ec-reveal-map.on { color: var(--surface); background: var(--fog-stamp); border-style: solid; }
@@ -1738,9 +1750,9 @@ font-family: var(--font-news); font-size: 14.5px; line-height: 1.35; text-wrap: 
 .rv-late { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
 .rv-late:empty { display: none; }
 #ec-stats dd.ec-why { grid-column: 1 / -1; padding-top: 0; font-size: 12px; font-weight: 400; text-align: left; color: var(--ink-2); }
-#country-table td.frz { color: var(--ink-2); font-style: italic; }
-#country-table td.frz::after { content: " · last report"; font-size: 11px; }
-@media (forced-colors: active) { #country-table td.frz { color: inherit; } }
+#country-table td.frz, .board-row .val.frz { color: var(--ink-2); font-style: italic; }
+#country-table td.frz::after, .board-row .val.frz::after { content: " · last report"; font-size: 11px; }
+@media (forced-colors: active) { #country-table td.frz, .board-row .val.frz { color: inherit; } }
 .tt-q { margin-right: auto; font-size: 11px; color: var(--ink-2); }
 .tl-cap { fill: var(--ink-2); font-size: 11px; font-style: italic; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; pointer-events: none; }
 @media (max-width: 699px) { #endcard.is-strip > :not(.ec-rv-sum) { display: none; } #endcard.is-strip > .ec-rv-sum { margin: 0; } }
@@ -1809,7 +1821,7 @@ min-height: calc(3 * 20px * 1.2 + 20px);
 padding: 10px 0;
 font-size: 20px; line-height: 1.2;
 }
-#demo-banner { margin-top: 10px; padding-left: 40px; }
+#demo-banner { gap: 4px; margin-top: 10px; padding-left: 36px; }
 #demo-banner p { font-size: 13px; line-height: 1.3; }
 #tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
 .tile { padding: 9px 0 10px 12px; }
@@ -1935,6 +1947,7 @@ border: 1px solid var(--line-2);
 #guide-toc button[aria-current="true"] { border-color: var(--line-2); }
 #guide-body { font-size: 16px; line-height: 1.5; }
 .g-sec { scroll-margin-top: 92px; }
+#g-official :is(h3, h4) { scroll-margin-top: 79px; }
 .g-rule h4 { font-size: 18px; }
 }
 @media (max-width: 379px) {
@@ -1950,13 +1963,15 @@ border: 1px solid var(--line-2);
 .mast-tools { justify-content: flex-start; padding-left: 0; }
 }
 @media (max-width: 340px) {
-#masthead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "tools" "headline"; }
-.mast-tools { justify-content: flex-start; padding-left: 0; }
 #transport { gap: 5px; }
 #btn-play { width: 48px; }
 #speed button { min-width: 40px; padding: 0 4px; }
 }
-@media (max-width: 399px) { #speed-unit { display: none; } }
+@media (max-width: 399px) {
+#speed-unit { display: none; }
+#speed button { flex-direction: column; justify-content: center; gap: 2px; line-height: 1; }
+#speed button::after { content: "days/s"; font-size: 10px; font-weight: 400; font-stretch: 87.5%; letter-spacing: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
 *, *::before, *::after {
 animation: none !important;
@@ -2020,7 +2035,7 @@ body.is-pathogen .board-row { grid-template-columns: 1.6em minmax(0, 1fr) 40px; 
 body.is-pathogen .board-row .rank { grid-row: span 2; }
 body.is-pathogen .board-row .val { grid-column: 2 / -1; text-align: left; }
 }
-@media (max-width: 360px) { .mode-options, #pg-preset-options { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 340px) { .mode-options, #pg-preset-options { grid-template-columns: minmax(0, 1fr); } }
 body.is-pathogen .search { min-width: 190px; }
 .help-switch {
 display: flex; align-items: center; gap: 10px;
@@ -2082,7 +2097,6 @@ input[type="range"]::-moz-range-track { background: Canvas; border-color: Canvas
 input[type="range"]::-moz-range-thumb { background: Highlight; }
 }
 #setup [hidden], #run-label[hidden], #ready-cue[hidden] { display: none !important; }
-@media (pointer: coarse) { #setup { --tap: 44px; } }
 .drawer { gap: 12px; padding-top: env(safe-area-inset-top, 0px); }
 .drawer > .panel-head { top: calc(0px - env(safe-area-inset-top, 0px)); margin-bottom: 0; padding-block: 4px 3px; }
 #su-paused { flex: none; font-size: 12.5px; color: var(--ink-2); }
@@ -2091,14 +2105,16 @@ input[type="range"]::-moz-range-thumb { background: Highlight; }
 #su-where, #su-when, #su-levers { gap: 4px; }
 #su-hint, #su-source, #su-use, #su-fixed, #su-foot, #su-why, #su-ex, #rc-exh { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
 #pg-orders { margin-top: 4px; }
-.su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+.su-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .su-two > .row > select { flex-basis: 0; }
+#su-hint { flex: 1 0 100%; }
 #su-more, .rl-short, #resp-bar, #cp-pause, #su-cover, #help-cover, #help-close { display: none; }
 #su-more::after, #su-dsc::after { content: "▸" / ""; }
 #su-dsc[aria-expanded="true"]::after { content: "▾" / ""; }
 #su-dsc { display: inline-flex; align-items: flex-end; gap: 4px; min-height: var(--tap); margin-top: -12px; }
 #su-chooser > .su-rhead { align-items: flex-end; margin-bottom: 6px; }
 #su-hint, #su-source, #su-use, #su-fixed, .su-fognote, .su-means, #su-ex, #su-chooser > .pg-stamp-line, .su-rhead > .su-h { margin: 0; }
+#su-exh { display: block; }
 #su-use button { display: inline-flex; align-items: center; min-height: 24px; }
 .su-h { margin: 0 0 6px; line-height: 16px; }
 #su-chooser .mode-options, #su-chooser #pg-preset-options { gap: 4px; }
@@ -2118,14 +2134,24 @@ input[type="range"]::-moz-range-thumb { background: Highlight; }
 #su-chooser #pg-preset-options .preset-name { padding-right: 12px; }
 #su-chooser > .pg-caveat { margin-top: 4px; }
 .su-rhead { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-#su-resp .slider-row { grid-template-columns: 7.4em minmax(0, 1fr) 6.8em; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-height: var(--tap); padding: 0; border: 0; }
+#su-resp .slider-row { grid-template-columns: 7em minmax(0, 1fr) 6em; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-height: var(--tap); padding: 0; border: 0; }
 #su-resp .slider-row > label { grid-area: 1 / 1 / 3 / 2; line-height: 1.2; }
 #su-resp .slider-row > input[type="range"] { grid-area: 1 / 2 / 2 / 3; height: var(--tap); margin: 0; }
 #su-resp .slider-row > output { grid-area: 1 / 3 / 3 / 4; }
 #su-resp .slider-row.is-changed > output::before { content: "●" / ""; margin-right: 4px; font-size: 9px; vertical-align: 2px; color: var(--zombie-text); }
 #pg-orders .slider-row > input[type="range"] { height: 26px; }
-.su-ticks { grid-area: 2 / 2 / 3 / 3; display: flex; justify-content: space-between; gap: 2px; font-size: 10px; line-height: 12px; color: var(--ink-2); white-space: nowrap; }
+.su-ticks { grid-area: 2 / 2 / 3 / 3; --th: 12px; display: flex; justify-content: space-between; gap: 2px; height: 12px; font-size: 10px; line-height: 12px; color: var(--ink-2); white-space: nowrap; }
+@media (min-width: 370px) {
+.su-ticks { display: block; position: relative; }
+.su-ticks > span { position: absolute; top: 0; left: calc(var(--th) / 2 + (100% - var(--th)) * var(--k) / 3); transform: translateX(-50%); }
+.su-ticks > span:nth-child(1) { --k: 0; }
+.su-ticks > span:nth-child(2) { --k: 1; }
+.su-ticks > span:nth-child(3) { --k: 2; }
+.su-ticks > span:nth-child(4) { --k: 3; }
+}
 .su-fold > summary { display: flex; align-items: center; min-height: var(--tap); font-size: 12px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.su-fold > summary::before { content: "▸" / ""; margin-right: 6px; }
+.su-fold[open] > summary::before { content: "▾" / ""; }
 #su-adjust, #su-about { border-top: 1px solid var(--line-2); }
 #su-adjust[open] > :not(summary) + *, #su-about-body > * + * { margin-top: 12px; }
 #su-about-body { padding-bottom: 6px; }
@@ -2135,12 +2161,25 @@ input[type="range"]::-moz-range-thumb { background: Highlight; }
 @media (max-width: 699px) {
 #su-where > .row { row-gap: 2px; }
 #su-where > .row > select { flex: 1 1 0; }
-#su-more { display: inline-flex; flex: none; max-width: 60%; }
+#su-more { display: inline-flex; flex: none; }
+#su-mt { white-space: nowrap; }
+#su-where.is-open > .row > #pz-random { flex: 1 0 100%; }
+#su-more::after { flex: none; }
 #su-where:not(.is-open) :is(#pz-random, #su-when) { display: none; }
 }
 @media (min-width: 700px) {
+#su-where > .row > select { flex-basis: 100%; }
+.su-two { gap: 4px; }
+.su-two > .row { row-gap: 2px; }
+.su-two > .row:has(> #su-hint) > label, .su-two > .row:has(> #su-hint) > select { flex: 0 0 auto; }
+#su-hint { flex: 1 1 0; min-width: 0; }
 .drawer, .drawer-cover { width: 100%; }
 #su-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+}
+@media (min-width: 700px) and (not (pointer: coarse)) {
+#su-where > .row > label { flex: 1 0 auto; }
+#pz-random { order: 1; min-height: 24px; margin-block: -4px; font-size: 12.5px; }
+#su-where > .row > select { order: 2; }
 }
 @media (min-width: 1100px) {
 .drawer { width: min(760px, 100%); }
@@ -2150,15 +2189,21 @@ input[type="range"]::-moz-range-thumb { background: Highlight; }
 #rl-all { margin-left: 6px; }
 #demo-choose:focus-visible { outline-offset: 2px; }
 @media (max-width: 699px) { .rl-long { display: none; } .rl-short { display: inline; } }
-#ready-cue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
+#ready-cue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; font-size: 13px; line-height: 1.35; scroll-margin-block-end: 6px; }
 body:not(.is-pathogen) #tile-fallen { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 1px; align-content: start; }
 body:not(.is-pathogen) #tile-fallen > :not(#tv-fallen, #tn-fallen) { grid-column: 1 / -1; }
 #tn-fallen { align-self: end; padding-bottom: 3px; font-size: 11px; color: var(--ink-2); }
 body.is-pathogen #tn-fallen { display: none; }
-#response.is-folded > :not(#resp-bar) { display: none; }
+#response.is-folded > :not(#resp-bar, #resp-result, #resp-check, #resp-cancel) { display: none; }
 #response.is-folded > #resp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; font-size: 13px; font-weight: 600; }
 @media (max-width: 1099px) { #response.is-folded, #response.is-folded ~ #dispatches { grid-column: 1 / -1; } }
 @media (max-width: 699px) { #cp-pause { display: inline-flex; justify-content: center; width: var(--tap); padding: 0; flex: none; } }
+#cp-result { display: none; }
+@media (max-width: 699px) { #cp-result:not([hidden]) { display: block; } }
+#resp-jump { grid-area: 1 / 1; justify-self: end; z-index: 1; display: inline-flex; align-items: center; min-height: 24px; margin-block: -4px; padding-inline: 4px; font-size: 12px; background: var(--surface); }
+#resp-jump[hidden] { display: none; }
+#resp-jump::after { content: " ↓" / ""; white-space: pre; }
+@media (pointer: coarse) { #resp-jump { min-height: 44px; margin-block: -13px; } }
 #setup:not([hidden]) + #su-cover, #help:not([hidden]) + #help-cover { display: block; position: fixed; inset: 0; }
 #su-cover { z-index: 49; }
 #help-cover { z-index: 59; }
@@ -2168,8 +2213,8 @@ body.is-pathogen #tn-fallen { display: none; }
 #rl-all { margin-block: -13px; }
 #setup input[type="range"] { height: var(--tap); }
 #setup summary { min-height: var(--tap); align-content: center; }
-#pg-orders .slider-row > input[type="range"] { grid-row: 1 / 3; height: var(--tap); }
-.su-ticks { pointer-events: none; }
+#pg-orders .slider-row > input[type="range"] { grid-row: 1 / 3; height: var(--tap); padding-bottom: 12px; }
+.su-ticks { --th: 16px; pointer-events: none; }
 }
 @media not (pointer: coarse) { #demo-choose, #su-ex button, #rc-set, #rc-ex, #rb-adj, #rl-all, #help-guide { display: inline-flex; align-items: center; min-height: 24px; margin-block: -4px; } }
 #pg-derived { white-space: pre-line; }
@@ -2198,6 +2243,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 30px; }
 #true-off, #fog-note-g, button.rv-c { min-width: 44px; min-height: 44px; }
 .resp-btn { min-width: 44px; }
 #demo-choose { display: inline-flex; align-items: center; min-height: 44px; margin-block: -13px; }
+#demo-banner { position: relative; z-index: 1; }
 button.dispatch-text { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; }
 .board-row { min-height: 44px; }
 #cp-origin button.link { display: inline-flex; align-items: center; min-height: 44px; }
@@ -2369,6 +2415,7 @@ body.is-exercise { padding-block-end: calc(64px + env(safe-area-inset-bottom)); 
 .ex-aar .ex-line-rep { stroke: var(--ink); }
 .ex-aar .ex-line-own { stroke: var(--ink-2); stroke-dasharray: 6 4; }
 .ex-aar .ex-line-act { stroke: var(--zombie-text); }
+@media screen and (max-width: 699px) { .ex-aar svg { min-inline-size: 520px; } }
 .ex-chart-t, .ex-how summary { font-weight: 700; }
 #ex-pl [aria-invalid="true"] { outline: 2px solid var(--zombie-text); }
 #ex-pl [aria-invalid="true"]:focus-visible { outline-color: var(--focus); }
@@ -2392,9 +2439,10 @@ body.is-exercise { padding-block-end: calc(64px + env(safe-area-inset-bottom)); 
 .ex-strip li::before { counter-increment: s; content: counter(s) " "; font-weight: 800; }
 .ex-strip [aria-current] { color: var(--ink); font-weight: 800; text-decoration: underline; }
 .ex-rv-big > li { font-family: var(--font-news); font-size: 24px; font-weight: 700; }
+.ex-rv-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 18px; margin-block-start: 14px; }
+.ex-rv-pair .ex-rv-big { margin-block-end: 6px; }
 .country.ex-home { stroke: var(--ink); stroke-width: 2.5px; }
 .ex-you { font: 800 13px var(--font-ui); fill: var(--ink); stroke: var(--bg); stroke-width: 3px; paint-order: stroke; text-anchor: middle; pointer-events: none; }
-body.is-exercise .legend-toggle { display: inline-flex; align-self: flex-start; }
 body.is-exercise #legend:not(.is-open) .legend-row { display: none; }
 @media (min-width: 1100px) { #ex-jump { display: none; } }
 @media (min-width: 1100px) and (min-height: 660px) {
@@ -2411,12 +2459,20 @@ body.is-exercise #ex-fac { order: 2; }
 @media (max-width: 699px) {
 .ex-tabs { display: grid; grid-template-columns: 1fr 1fr; }
 }
+@media (min-width: 1100px) {
+.ex-tabs { display: grid; grid-template-columns: auto 1fr; }
+}
+.ex-desk-more > summary { display: none; }
+#ex-fac-title { scroll-margin-block-start: 12px; }
 body.is-exercise.ex-proj { --rail: 560px; }
 body.is-exercise.ex-proj :is(#ex-desk, #ex-fac, .ex-sheet-body) :not(svg, svg *), body.ex-proj #ex-fac > #ex-fac-title { font-size: max(18px, 1em); }
 body.is-exercise.ex-proj .ex-aar svg { max-inline-size: none; }
 body.is-exercise.ex-proj .ex-aar g { font-size: 13px; }
 body.is-exercise.ex-proj :is(#ex-desk, #ex-fac, .ex-sheet-body) :is(.ex-v, .ex-desk-week, .ex-rv-big > li) { font-size: 32px; }
 body.is-exercise.ex-proj :is(#dispatches, #board) { display: none; }
+body.is-exercise.ex-proj :is(#ex-desk, #ex-fac, .ex-sheet-body) :is(.ex-aar-weeks td:nth-last-child(n + 3), .ex-aar-compare tbody tr:nth-child(n + 2) td) { font-size: 32px; }
+body.is-exercise.ex-proj .ex-desk-more > summary { display: list-item; min-block-size: 24px; color: var(--ink-2); }
+@media (pointer: coarse) { body.is-exercise.ex-proj .ex-desk-more > summary { min-block-size: 44px; } }
 @media print {
 body.ex-sheet-open > :not(#ex-sheet) { display: none !important; }
 body.ex-sheet-open { overflow: visible; }
@@ -2428,17 +2484,17 @@ body.ex-sheet-open { overflow: visible; }
 }</style>
 <a class="skip-link" href="#main">Skip to simulation</a>
 <header id="masthead">
-  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><button id="fog-stamp" type="button" class="fog-stamp" aria-controls="fog-note" hidden>Official figures</button><span id="true-stamp" class="fog-stamp true-stamp" hidden>True figures</span><span class="standfirst">Five simulations, one of them a fictional zombie virus.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
+  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><button id="fog-stamp" type="button" class="fog-stamp" aria-controls="fog-note" aria-expanded="false" hidden>Official figures</button><span id="true-stamp" class="fog-stamp true-stamp" hidden>True figures</span><span class="standfirst">Five simulations, one of them a fictional zombie virus.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
-    <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)">How it works</button>
+    <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How it works (G)">How it works</button>
     <button id="btn-setup" aria-expanded="false" aria-controls="setup">New outbreak</button>
     <button id="btn-theme" aria-label="Colour theme: system"></button>
     <button id="btn-help" aria-expanded="false" aria-controls="help" aria-label="Shortcuts and data sources" title="Shortcuts and data sources (?)">?</button>
   </nav>
 </header>
 <div id="ex-resume" hidden></div>
-<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p><span class="rl-long">Demo of the fictional zombie outbreak, 1 of 5 simulations.</span><span class="rl-short">Fictional zombie demo, 1 of 5.</span> <span id="demo-verb">Click</span> <span class="rl-long">any country to start your own</span><span class="rl-short">a country to start</span>, or <button id="demo-choose" type="button" class="link">Choose a simulation</button>.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
+<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p><span class="rl-long">Demo of the fictional zombie outbreak, 1 of 5 simulations: this and four illustrative diseases.</span><span class="rl-short">Fictional zombie demo, 1 of 5, and four illustrative diseases.</span> <span class="rl-long"><span id="demo-verb">Click</span> any country to start your own, or </span><button id="demo-choose" type="button" class="link">Choose a simulation</button><span class="rl-long">.</span></p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
 <section id="tiles" aria-label="World status">
   <div class="tile" id="tile-day"><span class="tile-label">Day</span><span class="tile-value" id="tv-day"></span><span class="tile-sub" id="ts-day"></span></div>
   <div class="tile" id="tile-humans"><span class="tile-label">Humans left</span><span class="tile-value" id="tv-humans"></span><span class="tile-sub" id="ts-humans"></span></div>
@@ -2457,7 +2513,7 @@ body.ex-sheet-open { overflow: visible; }
       <div id="legend"><div id="legend-nodata" class="legend-item" hidden></div></div>
       <button id="final-pill" type="button" hidden>Final edition <span class="pill-arrow" aria-hidden="true">↓</span></button>
     </div>
-    <div id="fog-note" class="fog-note" role="note" hidden><p><span id="fog-note-t">You now see only what governments report: weekly, late and under-counted. Cover-ups stay hidden until admitted, and figures freeze when contact is lost. The truth comes out at the end.</span> <button id="fog-note-g" type="button" class="link">Official figures (fog of war)</button></p><button id="fog-note-x" type="button" aria-label="Dismiss the note">×</button></div>
+    <div id="fog-note" class="fog-note" role="note" tabindex="-1" hidden><p><span id="fog-note-t">You now see only what governments report: weekly, late and under-counted. Cover-ups stay hidden until admitted, and figures freeze when contact is lost. The truth comes out at the end.</span> <button id="fog-note-g" type="button" class="link">Official figures (fog of war)</button></p><button id="fog-note-x" type="button" aria-label="Dismiss the note">×</button></div>
     <div id="map-tools">
       <div id="region-chips" role="group" aria-label="Zoom to continent">
         <button data-region="world" aria-pressed="true">World</button><button data-region="n-america" aria-pressed="false" aria-label="N. America (North America)">N. America</button><button data-region="s-america" aria-pressed="false" aria-label="S. America (South America)">S. America</button><button data-region="europe" aria-pressed="false">Europe</button><button data-region="africa" aria-pressed="false">Africa</button><button data-region="asia" aria-pressed="false">Asia</button><button data-region="oceania" aria-pressed="false">Oceania</button>
@@ -8441,7 +8497,13 @@ const ZOMBIE = {
 'board.title': 'Leaderboard',
 'run.label': '{sim}',
 'run.labelShort': '{sim}',
+'run.labelReady': '{sim} · press Play',
+'run.labelReadyShort': '{sim} · press Play',
+'setup.srcThis': 'This run\'s starting settings.',
 'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
+'resp.order0': 'Day-0 order: Replay keeps it; the scenario code does not.',
+'resp.orders0': 'Day-0 orders: Replay keeps them; the scenario code does not.',
+'resp.jump': 'See the result',
 'setup.monthHint': 'Sets the season the outbreak starts in.',
 'guide.five': 'There are five simulations: this fictional zombie virus and four illustrative diseases ({list}). Choose one in New outbreak.',
 'ghost.note': ' (one future; see the result for five)',
@@ -8451,6 +8513,12 @@ const ZOMBIE = {
 'pf.down': 'fewer humans were left',
 'pf.unclear': '{what}: not clear from 5 futures. Run with and without it on the same luck from day {from}, it changed humans left by day {day} by {range} ({counts}).{out} Its effect was not the same in every future: it may be small, or depend on luck.',
 'pf.later': ' The world still fell{all}, {n} {when}.',
+'pf.none': '{what}: no difference seen in 5 futures. Run with and without it on the same luck from day {from}, humans left by day {day} stayed within a point in all 5.{out}',
+'ghost.byDay': ' by day {day}',
+'odds.one0': 'fell',
+'odds.one1': 'reached the long night',
+'odds.one2': 'ended with the dead gone',
+'odds.one3': 'was contained',
 'odds.phone': ' {n} futures on this device, to keep it fast.',
 'odds.text': 'In {total} futures: {list}. Median humans left {m}.',
 'odds.def': 'Fell: fewer than {x} of humans are left, or half the countries on the map have fallen. Long night: neither by day 730. Contained: the last infection is gone and almost everyone survived; if not, the dead are gone.',
@@ -8463,6 +8531,11 @@ const ZOMBIE = {
 'odds.s2': 'The dead are gone',
 'odds.s3': 'Contained',
 'rv.sum': 'Reports showed {a} cases; in truth {b}.',
+'rv.lateOne': '{country} first reported {late} after its first true case.',
+'rv.whichNever': 'Show which countries never reported',
+'rv.whichFrozen': 'Show which countries stopped reporting',
+'resp.noteFog': 'Changes apply immediately. Their effect shows at the end, when the truth comes out.',
+'map.metric.fog': 'Show humans left',
 'tl.true0': 'Humans (true)',
 'tl.true3': 'Dead (true)',
 'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak'
@@ -8581,7 +8654,13 @@ const PATHOGEN_SHARED = {
 'board.title': 'Countries compared',
 'run.label': '{sim} · illustrative scenario',
 'run.labelShort': '{sim} · illustrative',
+'run.labelReady': '{sim} · illustrative scenario · press Play',
+'run.labelReadyShort': '{sim} · illustrative',
+'setup.srcThis': 'This run\'s starting settings.',
 'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
+'resp.order0': 'Day-0 order: Replay keeps it; the scenario code does not.',
+'resp.orders0': 'Day-0 orders: Replay keeps them; the scenario code does not.',
+'resp.jump': 'See the result',
 'setup.monthHint': 'Sets the calendar only; diseases in this tool have no seasons.',
 'guide.five': 'Disease mode holds four of the tool\'s five simulations ({list}); the fifth is the fictional virus of the demo.',
 'ghost.note': ' (one replay; see the result for five)',
@@ -8591,6 +8670,12 @@ const PATHOGEN_SHARED = {
 'pf.down': 'the share ever infected was lower',
 'pf.unclear': '{what}: not clear from 5 replays. Run with and without it on the same luck from day {from}, it changed the share ever infected by day {day} by {range} ({counts}; deaths and peaks not compared).{out} Its effect was not the same in every replay: it may be small, or depend on luck.',
 'pf.later': ' The run still stopped{all}, {n} {when}.',
+'pf.none': '{what}: no difference seen in 5 replays. Run with and without it on the same luck from day {from}, the share ever infected by day {day} stayed within a point in all 5 (deaths and peaks not compared).{out}',
+'ghost.byDay': ' by day {day}',
+'odds.one0': 'was stopped early by the model',
+'odds.one1': 'was still spreading at day 730',
+'odds.one2': 'ended with the epidemic over',
+'odds.one3': 'was contained',
 'odds.phone': ' {n} replays on this device, to keep it fast.',
 'odds.text': 'In {total} replays: {list}. Median share ever infected {m}.',
 'odds.def': 'Contained: the last infection ended with at most {x} of the world ever infected. Epidemic over: it ended after more. Still spreading: runs stop at day 730.',
@@ -8603,6 +8688,11 @@ const PATHOGEN_SHARED = {
 'odds.s2': 'Epidemic over',
 'odds.s3': 'Contained',
 'rv.sum': 'Reports showed {a} cases; in truth {b} infections.',
+'rv.lateOne': '{country} first reported {late} after its first true case.',
+'rv.whichNever': 'Show which countries never reported',
+'rv.whichFrozen': 'Show which countries stopped reporting',
+'resp.noteFog': 'Changes apply immediately. Their effect shows at the end, when the truth comes out.',
+'map.metric.fog': 'Show reported share',
 'tl.true0': 'Not infected (true)',
 'tl.true3': 'Died (true)',
 'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak'
@@ -8628,8 +8718,8 @@ const PATHOGEN_ONLY = {
 'check.missing': 'Every disease setting is needed.',
 'check.range': '{label} is outside the range this tool offers.',
 'check.gen': 'The generation interval must be longer than the incubation period, by enough to leave at least two hours of illness.',
-'check.ifr': 'Deaths per infection cannot exceed the severe share: every death comes from a severe case.',
-'check.ihr': 'The severe share cannot exceed the share of infections with symptoms.',
+'check.ifr': 'Deaths per infection cannot exceed Admitted to hospital per infection: every death comes from that group.',
+'check.ihr': 'Admitted to hospital per infection cannot exceed the share of infections with symptoms.',
 'check.death': 'Symptom onset to death must be at least a day longer than the ill stage it implies.',
 'check.off': 'This disease cannot be run: {why}',
 'orders.help.0': 'Never: no government orders people to stay at home, and orders in force are lifted.',
@@ -8643,6 +8733,7 @@ const PATHOGEN_ONLY = {
 'board.hold.fog': '{txt} not reported as cases',
 'tile.third.sub': '{hit} of {total} countries reached',
 'tile.third.subFog': '{hit} of {total} countries have reported cases',
+'tile.third.subFogOne': '{hit} of {total} countries has reported cases',
 'legend.orders': 'Stay-at-home order in force',
 'legend.orders.title': 'Hatched: a stay-at-home order is in force in this country',
 'legend.orders.titleFog': 'Hatched: the government has announced a stay-at-home order',
@@ -8731,6 +8822,8 @@ const PATHOGEN_ONLY = {
 'ec.title.fell': 'Run stopped. Day {day}.',
 'ec.sub.fell': 'The model stops a run once the ill and the dead pass 90% of the world\'s people: {active} people are infected now; {humans} were never infected.',
 'ghost.air': 'grounding of most flights',
+'ghost.keptOrders': 'with stay-at-home orders kept at {level}',
+'tl.trueRec': 'Recovered (true)',
 'rv.cases.truth': 'infections in truth',
 'ec.deaths': 'Deaths',
 'ec.hospital': 'Peak needing hospital care',
@@ -8743,7 +8836,7 @@ const PATHOGEN_ONLY = {
 'ec.limit': 'Runs stop after two years (day 730); the disease was still spreading then.',
 'ec.hardestLow': '{country}: <1 death per 100,000',
 'rv.def': 'Reported cases include imported ones; true infections are those acquired there.',
-'fog.note': 'You now see only what governments report: weekly, late and under-counted. An outbreak stays out of the figures until its government announces it, and figures freeze when contact is lost. The truth comes out at the end.',
+'fog.note': 'You now see only what governments report: weekly, late and under-counted. An outbreak stays out of the figures until its government announces it. The truth comes out at the end.',
 'map.aria.one': 'Day {day}: {n} country infected',
 'map.aria.other': 'Day {day}: {n} countries infected',
 'map.ariaFog.one': 'Day {day} (official figures): {n} country reporting cases',
@@ -8830,6 +8923,9 @@ const EN = {
 "record.pastedPlan.one": "Plan pasted: {title}, 1 inject",
 "record.pastedPlan.other": "Plan pasted: {title}, {n} injects",
 "record.pastedRecord": "Record pasted: {title}, week {week}",
+"record.openedPlan.one": "Plan opened: {title}, 1 inject",
+"record.openedPlan.other": "Plan opened: {title}, {n} injects",
+"record.openedRecord": "Record opened: {title}, week {week}",
 "record.startPlan": "Start this plan",
 "record.resume": "Resume",
 "record.edit": "Edit this plan",
@@ -8915,6 +9011,32 @@ const EN = {
 "planner.sumRehearse": "Start day: rehearse to compute it",
 "planner.savePlan": "Save plan",
 "planner.change": "Change it in New outbreak",
+"planner.startAnyway": "Start anyway? Press again",
+"planner.sumPlan.one": "{title}: {cell}, 1 week",
+"planner.sumPlan.other": "{title}: {cell}, {n} weeks",
+"planner.homeChoose": "Country cell: choose a home",
+"planner.printHow": "To print this plan, use your browser's Print: only this sheet prints.",
+"planner.srcMoved": "This plan now uses the outbreak set in New outbreak.",
+"planner.cellOnly": "Country cells only",
+"planner.intlOnly": "International cells only",
+"planner.planText": "The plan as text",
+"planner.injRow": "Inject {i}",
+"planner.injWeekOf": "Inject {i}, Week",
+"planner.rowMoved": "Inject moved to week {week}: now {i} of {n}",
+"planner.injRemoved": "Inject {i} removed",
+"sees.air.closed": "{Country}: flights grounded by order",
+"sees.air.open": "{Country}: flights kept open by order",
+"sees.air.auto": "{Country}: flights back under normal policy",
+"sees.border.closed": "{Country}: borders sealed by order",
+"sees.border.open": "{Country}: borders kept open by order",
+"sees.border.auto": "{Country}: borders back under normal policy",
+"sees.policy": "World adopts {level} travel policy",
+"sees.cordons": "Internal cordons: {level}",
+"sees.cordonsOff": "Internal cordons lifted",
+"sees.orders": "Stay-at-home orders: {level}",
+"sees.raised": "{lever} raised to {level}",
+"sees.lowered": "{lever} lowered to {level}",
+"sees.same": "nothing: this lever is already at that setting",
 "record.file": "Or open a saved file",
 "audience.all": "Everyone",
 "truth.true": "True",
@@ -8938,7 +9060,8 @@ const EN = {
 "warn.heading": "Check before you run",
 "warn.fixFind": "Fix: use Find a scenario.",
 "warn.fixWeeks": "Fix: shorten Weeks to play to {n} or fewer.",
-"rh.cell": "Going public belongs to a Country cell's government.",
+"warn.fixDay": "Fix: choose an earlier start day.",
+"rh.cell": "Home-country dates do not apply to an International cell.",
 "refuse.endsBeforeStart": "The run ends on day {day}, before the exercise would start. Choose another start or scenario.",
 "refuse.noReport": "No government reports a case in this scenario, so the automatic start cannot be used.",
 "refuse.startRange": "Choose a start day between {min} and {max}.",
@@ -9011,6 +9134,9 @@ const EN = {
 "strip.play": "Play",
 "desk.sum": "Staged for the commit: {list}",
 "desk.now": "Currently:",
+"desk.nowStanding": "Closed by standing policy since day {day}",
+"desk.nowStandingAny": "Closed by standing policy",
+"desk.more": "Cell and objectives",
 "desk.skip": "Go to the desk",
 "desk.reopen": "Reopen week {week}",
 "desk.reopenBlocked": "An inject followed the commit: decisions stand",
@@ -9180,6 +9306,7 @@ const EN = {
 "bf.since": "Since day {day}",
 "fac.heading": "Facilitator",
 "fac.turn": "Week {week} · boundary day {day} · {phase}",
+"fac.turnEnd": "Week {week} · end day {day} · {phase}",
 "fac.weeksTurn": "Weeks in this turn",
 "fac.clock": "Session clock {time}",
 "fac.countdown": "Time left in this round",
@@ -9330,6 +9457,7 @@ const EN = {
 "rv.origin": "It began in {country}.",
 "rv.trueMap": "Show the true map",
 "rv.hideMap": "Hide the true map",
+"rv.backMap": "Back to official figures",
 "rv.openAar": "Open the after-action report",
 "resume.text": "Exercise paused (week {week}): {title}.",
 "resume.resume": "Resume",
@@ -9362,6 +9490,8 @@ const EN = {
 "refuse.effect": "This record has a decision whose effect does not match its kind.",
 "refuse.code": "That is a scenario code: use it in step 1 of Plan an exercise.",
 "refuse.checkPlan": "This plan was changed after it was copied. Copy it again from the planner.",
+"refuse.cutPlan": "This plan is cut short: its last line is missing. Copy it again from the planner.",
+"refuse.cut": "This text is cut short: its last line is missing. Copy it again in full.",
 "refuse.plan": "This plan has a missing or malformed field.",
 "refuse.planSize": "This plan is too large to run: shorten its texts or remove injects.",
 "refuse.planCtrl": "Remove tabs and other control characters from this plan's texts.",
@@ -9416,6 +9546,12 @@ const EN = {
 "aar.dec.seenNone": "Seen: no report yet. True that day: {act} active cases.",
 "aar.dec.seenIn": "Seen in {country}: {rep} reported active cases as of day {asOf}. True that day: {act} active cases.",
 "aar.dec.seenNoneIn": "Seen in {country}: no report yet. True that day: {act} active cases.",
+"aar.dec.case.one": "case",
+"aar.dec.case.other": "cases",
+"aar.dec.seen1": "Seen: {rep} reported active {repWord} as of day {asOf}. True that day: {act} active {actWord}.",
+"aar.dec.seenNone1": "Seen: no report yet. True that day: 1 active case.",
+"aar.dec.seenIn1": "Seen in {country}: {rep} reported active {repWord} as of day {asOf}. True that day: {act} active {actWord}.",
+"aar.dec.seenNoneIn1": "Seen in {country}: no report yet. True that day: 1 active case.",
 "aar.dec.seenWorld": "Seen: {rep} reported cases worldwide. True that day: {victims} victims.",
 "aar.dec.lag.one": "Information lag: 1 day.",
 "aar.dec.lag.other": "Information lag: {n} days.",
@@ -9426,6 +9562,7 @@ const EN = {
 "aar.dec.standingAir": "Standing policy closed your airports on day {day}.",
 "aar.dec.standingBorder": "Standing policy closed your borders on day {day}.",
 "aar.dec.standingNever": "Standing policy never did this in this run.",
+"aar.dec.without": "With none of your decisions: {line}",
 "aar.dec.loo": "In one replay without this order, {country} had {v} victims by day {day}, against {w} in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.",
 "aar.dec.looWorld": "In one replay without this order, the world had {v} victims by day {day}, against {w} in this run. One replay differs by luck as well as by the order, so this alone does not show what the order did.",
 "aar.dec.looRun": "Replay without this order",
@@ -9476,6 +9613,9 @@ const EN = {
 "aar.cmp.paste": "Paste another cell's record (up to 6)",
 "aar.cmp.add": "Add record",
 "aar.cmp.plan": "That is a plan; paste a finished record",
+"aar.cmp.empty": "Paste a finished record first.",
+"aar.cmp.again": "That record is already in the comparison.",
+"aar.cmp.first": "Add a record above first; then you can compare.",
 "aar.cmp.rows": "Checked|Victims at the end|Decisions|Airports closed|Borders closed|Went public",
 "aar.next.label": "The simulation's own story, not a forecast.",
 "aar.next.button": "What happened next",
@@ -10208,12 +10348,13 @@ if (utf8Length(text) > LIMITS.bytes) refuse('limits', 'size');
 const lines = text.replace(/^\uFEFF/, '').split('\n');
 let h = -1, c = -1, sum = '';
 for (let j = 0; j < lines.length; j++) if (stripLine(lines[j]) === HEADER) { h = j; break; }
-if (h < 0) { if (/^\s*[ZP][1-3]-\S+\s*$/.test(text)) refuse('header', 'scenario code', 'refuse.code'); refuse('header'); }
+const flat = lines.map(stripLine).join('');
+if (h < 0) { if (/^\s*[ZP][1-3]-\S+\s*$/.test(text)) refuse('header', 'scenario code', 'refuse.code'); if (flat.includes('"session":{"phase":"plan"')) refuse('header', 'plan', 'refuse.checkPlan'); refuse('header'); }
 for (let j = lines.length - 1; j > h; j--) {
 const m = /^CHECK ([0-9a-f]{8})$/.exec(stripLine(lines[j]));
 if (m) { c = j; sum = m[1]; break; }
 }
-if (c < 0) refuse('header', 'no CHECK line');
+if (c < 0) { if (flat.includes('"session":{"phase":"plan"')) refuse('header', 'plan', 'refuse.cutPlan'); if ((flat.indexOf('{') >= 0 || stripLine(lines[h + 1] || '') === USE) && !/"session":\{"phase":"(?!plan")[^"]*"/.test(flat)) refuse('header', 'cut', 'refuse.cut'); refuse('header', 'no CHECK line'); }
 const body = lines.slice(h + 1, c).join('\n'), i0 = body.indexOf('{'), i1 = body.lastIndexOf('}');
 if (i0 < 0 || i1 < i0) refuse('json');
 const json = body.slice(i0, i1 + 1).split('\n').map(stripLine).join('');
@@ -10255,7 +10396,7 @@ const scenario = ctx && ctx.adapter ? ctx.adapter.scenario(ctx.world, input.scen
 const injects = (input.injects || []).map((x, j) => {
 const o = {id: x.id != null ? String(x.id) : 'i' + (j + 1), week: x.week, kind: x.kind};
 for (const f of ['key', 'value', 'n', 'src']) if (x[f] !== undefined && x[f] !== null && x[f] !== '') o[f] = x[f];
-if (x.text != null && x.text !== '') o.text = multiLine(x.text);
+if (x.text != null && String(x.text).trim() !== '') o.text = multiLine(x.text);
 o.audience = x.audience || 'all';
 o.announced = x.announced !== false;
 if (x.truth != null) o.truth = x.truth;
@@ -11273,7 +11414,7 @@ facts.home = f.home;
 facts.outcome = f.outcome;
 facts.lastDay = f.day;
 if (start === undefined) return facts;
-if (f.outcome && f.outcome.day <= start) { facts.refused.push(fixed(W('refuse.endsBeforeStart', {day: f.outcome.day}), W('warn.fixFind'))); return facts; }
+if (f.outcome && f.outcome.day <= start) { facts.refused.push(fixed(W('refuse.endsBeforeStart', {day: f.outcome.day}), st.rule === 'chosen' ? W('warn.fixDay') : W('warn.fixFind'))); return facts; }
 const last = f.outcome ? f.outcome.day : maxD;
 if ((f.outcome && f.outcome.day < facts.end) || facts.end > maxD) facts.warnings.push(fixed(W('warn.endsEarly', {day: last}), W('warn.fixWeeks', {n: Math.max(1, Math.floor((last - start) / CAD))})));
 if (home && (f.home.first < 0 || f.home.first > facts.end)) facts.warnings.push(fixed(W('warn.homeNotReached', {key: home}), W('warn.fixFind')));
@@ -11615,12 +11756,12 @@ return {id: s.id, label: s.label, d};
 return {w, h, max, top, low: max < CHART_FLOOR, box: [L, T0, R, B], ticks: [0, top / 2, top].map((v) => ({v, y: r1(Y(v))})), marks, paths};
 }
 function chartHTML(c, f, M) {
-const ch = aarChart(c.series, 600, 240, c.x), [L, , R, B] = ch.box, ps = ch.paths.filter((p) => p.d), line = (p) => `<path class="ex-line-${esc(p.id)}" d="`;
+const ch = aarChart(c.series, 600, 240, c.x), [L, , R, B] = ch.box, ps = ch.paths.filter((p) => p.d), line = (p) => `<path class="ex-line-${esc(p.id)}"${p.id === 'act' ? ' stroke-dasharray="2 3"' : ''} d="`;
 const tx = (x, y, s, a = 'start') => `<text x="${x}" y="${y}" text-anchor="${a}">${esc(s)}<\/text>`;
 if (ch.low) return `<p>${esc(t('aar.chartLow', {n: CHART_FLOOR}, f.locale, M))}<\/p>`;
 let g = '', lx = L;
 for (const k of ch.ticks) g += tx(L - 6, +k.y + 4, f.count(k.v), 'end');
-for (const k of ch.marks) g += tx(k.x, B + 16, k.label, 'middle');
+for (const k of ch.marks) g += tx(k.x, B + 16, k.label, +k.x > R - 14 ? 'end' : 'middle');
 for (const p of ps) { g += line(p) + `M${lx} 10h20"/>` + tx(lx + 26, 14, p.label); lx += 44 + p.label.length * 7; }
 return `<p class="ex-chart-t">${esc(c.label)}<\/p><svg role="img" aria-label="${esc(c.label)}" viewBox="0 0 ${ch.w} ${ch.h}"><path d="${ch.ticks.map((k) => `M${L} ${k.y}H${R}`).join('')}" stroke="currentColor" stroke-opacity=".3"/>` +
 ps.map((p) => line(p) + `${esc(p.d)}"><` + `title>${esc(p.label)}<\/title><\/path>`).join('') + `<g fill="currentColor" font-size="12">${g}<\/g><\/svg>`;
@@ -11701,14 +11842,15 @@ const chips = (d.chips || []).map((x) => T(REASON_CHIPS.find((r) => r.id === x).
 dl.push(d.reason || chips ? T('aar.dec.reason', {text: d.reason || chips}) : T('aar.dec.noReason'));
 if (d.reason && chips) dl.push(T('aar.dec.chips', {list: chips}));
 if (d.conf) dl.push(T('log.conf', {conf: T(CONFIDENCE.find((r) => r.id === d.conf).labelKey)}));
-if (d.seen && home && d.effect === 'request') dl.push(d.seen.asOf >= 0 ? T('aar.dec.seenIn', {country: n(home), rep: c(d.seen.rep), asOf: d.seen.asOf, act: c(d.seen.act)})
-: T('aar.dec.seenNoneIn', {country: n(home), act: c(d.seen.act)}));
+const on = d.seen && home, rp = on && d.seen.asOf >= 0 ? c(d.seen.rep) : '', ac = on ? c(d.seen.act) : '', one = !pg && (rp === '1' || ac === '1');
+const cw = (x) => T('aar.dec.case', {n: x === '1' ? 1 : 2}), pq = on ? {country: n(home), rep: rp, asOf: d.seen.asOf, act: ac, repWord: cw(rp), actWord: cw(ac)} : null;
+if (d.seen && home && d.effect === 'request') dl.push(T(d.seen.asOf >= 0 ? (one ? 'aar.dec.seenIn1' : 'aar.dec.seenIn') : one ? 'aar.dec.seenNoneIn1' : 'aar.dec.seenNoneIn', pq));
 else if (d.seen) dl.push(!home ? T('aar.dec.seenWorld', {rep: c(d.seen.rep), victims: c(d.seen.victims)})
-: d.seen.asOf >= 0 ? T('aar.dec.seen', {rep: c(d.seen.rep), asOf: d.seen.asOf, act: c(d.seen.act)}) : T('aar.dec.seenNone', {act: c(d.seen.act)}));
+: T(d.seen.asOf >= 0 ? (one ? 'aar.dec.seen1' : 'aar.dec.seen') : one ? 'aar.dec.seenNone1' : 'aar.dec.seenNone', pq));
 if (d.lag != null) dl.push(T('aar.dec.lag', {n: d.lag}));
 if (d.effect === 'engine') dl.push(d.out.applied ? T('aar.dec.applied', {day: d.day + (d.kind === 'public' ? 0 : 1)}) : T('aar.dec.notApplied', {why: T(OUT_WHY[d.out.why] || 'why.ended')}));
 else dl.push(T(d.effect === 'request' ? 'aar.dec.request' : 'aar.dec.recorded'));
-if (d.standing != null) dl.push(d.standing >= 0 ? T(d.kind === 'air' ? 'aar.dec.standingAir' : 'aar.dec.standingBorder', {day: d.standing}) : T('aar.dec.standingNever'));
+if (d.standing != null) dl.push(d.standing >= 0 ? T('aar.dec.without', {line: T(d.kind === 'air' ? 'aar.dec.standingAir' : 'aar.dec.standingBorder', {day: d.standing})}) : T('aar.dec.standingNever'));
 if (d.loo) dl.push(home ? T('aar.dec.loo', {country: n(home), v: c(d.loo.v), day: d.loo.day, w: c(d.loo.w)}) : T('aar.dec.looWorld', {v: c(d.loo.v), day: d.loo.day, w: c(d.loo.w)}));
 }
 blocks.push({id: 'decisions', heading: T('aar.s.decisions'), lines: dl, seqs: sq});
@@ -12390,6 +12532,7 @@ if (o === OST.NONE || o === OST.UNINHABITED || v.pub[i] < 0) return 'No reported
 if (o === OST.NODATA) return `No data since day ${fogDownDay(i, d)} · last report day ${v.pub[i]}`;
 return `As of day ${v.asOf[i]} (report of day ${v.pub[i]})`;
 }
+const fogFinal = (i, v, d) => (v.ost[i] === OST.FALLEN && v.pub[i] >= 0 ? `Final report: day ${v.pub[i]} · contact lost day ${fogLost(i, d)}` : fogAsOf(i, v, d));
 let fogLostC = null;
 function fogLost(i, d) {
 if (!fog.obs || i < 0) return -1;
@@ -13379,7 +13522,7 @@ const d = viewDay(), o = v.ost[i];
 if (!world.inhabited[i]) { setHTML(tip.el, html + ttRow('Population', 'None')); return; }
 const cs = fmtCount(v.cases[i]), rc = ttRow('Reported cases', cs);
 if (o !== OST.NONE) html += (v.D[i] >= 1 && cs === fmtCount(v.D[i]) ? rc.replace('<\/span>', '<\/span><span class="tt-q">(deaths included)<\/span>') : rc) + ttRow(pg() ? T('tip.dead.fog') : 'Reported dead', fmtCount(v.D[i])) + ttRow(pg() ? T('tip.active.fog') : 'Reported zombies', fmtCount(v.Z[i]));
-html += `<div class="tt-asof">${esc(o === OST.FALLEN && v.pub[i] >= 0 ? `Final report: day ${v.pub[i]} · contact lost day ${fogLost(i, d)}` : fogAsOf(i, v, d))}<\/div>`;
+html += `<div class="tt-asof">${esc(fogFinal(i, v, d))}<\/div>`;
 const a = sim.state.announceDay ? sim.state.announceDay[i] : -1;
 html += ttRow('First reported', o !== OST.NONE && a >= 0 && a <= d ? `Day ${a}` : 'None yet');
 if (regOn() && isSplit(i) && o !== OST.NONE) {
@@ -13982,7 +14125,7 @@ let announced = 0;
 for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) announced++;
 const known = Math.round(W.knownFallenRule[d]), rc = ruleCount(), wf = worldFallCount();
 setText($('tv-fallen'), `${known} / ${rc}`);
-setText($('ts-fallen'), none ? FOG_EMPTY : `${announced} of ${world.inhabitedCount} have reported cases · world falls at ${wf} of ${rc}`);
+setText($('ts-fallen'), none ? FOG_EMPTY : `${announced} of ${world.inhabitedCount} ${announced === 1 ? 'has' : 'have'} reported cases · world falls at ${wf} of ${rc}`);
 setAttr($('tile-fallen'), 'title', `${known} of the ${rc} countries drawn as shapes are known to have fallen; the world falls at ${wf}. ` +
 'Countries that fell without telling anyone are not counted until the end.' +
 (pointCount ? ` The ${pointCount} small countries drawn as dots don't count towards it.` : ''));
@@ -13991,16 +14134,16 @@ return true;
 }
 function renderTilesFogPg(d, W, v, back, none) {
 const R = Math.round, c = R(W.cases[d]), a = R(W.active[d]), de = R(W.deaths[d]);
+let announced = 0;
+for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) announced++;
 setText($('tv-humans'), fmtTile(c));
-setHTML($('ts-humans'), none ? esc(FOG_EMPTY) : `${esc(T('tile.people.share', { pct: fmtPct(c / world.W0) }))} · <span class="delta">${esc(fmtDeltaPg(c - R(W.cases[back])))} this week<\/span>`);
+setHTML($('ts-humans'), none ? esc(FOG_EMPTY) : `${esc(T('tile.people.share', { pct: fmtPct(c / world.W0) }))} · ${esc(T(announced === 1 ? 'tile.third.subFogOne' : 'tile.third.subFog', { hit: announced, total: world.inhabitedCount }))} · <span class="delta">${esc(fmtDeltaPg(c - R(W.cases[back])))} this week<\/span>`);
 setText($('tv-zombies'), fmtTile(a));
 let peak = 0, peakDay = 0;
 for (let t = 0; t <= d; t++) if (W.active[t] > peak) { peak = W.active[t]; peakDay = t; }
 setText($('ts-zombies'), none ? FOG_EMPTY : `${fmtDeltaPg(a - R(W.active[back]))} this week` + (peak >= 0.5 ? ` · reported peak ${fmtCount(peak)} on day ${peakDay}` : ''));
-let announced = 0;
-for (let i = 0; i < N; i++) if (world.inhabited[i] && v.ost[i] !== OST.NONE && v.ost[i] !== OST.UNINHABITED) announced++;
 setText($('tv-fallen'), fmtTile(de));
-setText($('ts-fallen'), none ? FOG_EMPTY : T('tile.third.subFog', { hit: announced, total: world.inhabitedCount }));
+setText($('ts-fallen'), none ? FOG_EMPTY : `${fmtDeltaPg(de - R(W.deaths[back]))} this week`);
 setAttr($('tile-fallen'), 'title', T('tile.titleFog'));
 return true;
 }
@@ -14064,13 +14207,13 @@ bar: null, tip: null, markers: [], focusIdx: 0, storySig: '', tipDay: null, tipK
 ints: [], intHover: false,
 storyKey: '', axisKey: '', hScale: null, hOff: 0, pxScale: 1, logTicks: [],
 endItems: [], ghostItems: [],
-ye: 0, ys: 0, noteEl: null,
+ye: 0, ys: 0, noteEl: null, gNote: null, full: false,
 ghostCaps: [], capBelow: '',
 };
 const tx = (d) => tl.m.l + (tl.w - tl.m.l - tl.m.r) * d / tl.xMax;
 const ty = (f) => tl.ys + (tl.h - tl.ys - tl.m.b) * (1 - f);
 const tyLog = (v) => tl.m.t + (tl.ye - tl.m.t) * (1 - Math.min(1, log10p(v) / tl.logMax));
-const logSpan = (y) => ({ y, lo: Math.max(y - 40, tl.m.t), hi: Math.min(y + 40, tl.ye) });
+const logSpan = (y) => ({ y, lo: Math.max(y - 40, tl.m.t), hi: Math.min(y + 40, tl.ye), log: true });
 function logPath(arr, len, X, Y, maxPts) {
 const idx = sampleIdx(len, Math.max(8, maxPts));
 let d = '';
@@ -14133,6 +14276,7 @@ tl.gInt = sv('g', { class: 'interventions' }, svg);
 tl.scrub = sv('line', { class: 'scrub-rule' }, svg);
 tl.today = sv('line', { class: 'today-rule' }, svg);
 setHidden(tl.scrub, true);
+tl.gNote = sv('g', { class: 'axis' }, svg);
 const sc = $('scrubber');
 sc.textContent = '';
 tl.handle = hel('span', { class: 'scrub-handle', 'aria-hidden': 'true' }, null, sc);
@@ -14282,8 +14426,7 @@ if (!force && w === tl.w && h === tl.h) return;
 tl.w = w; tl.h = h;
 tl.m.t = isPhone() ? 20 : 22;
 tl.m.r = w < 480 ? 62 : 70;
-tl.ye = tl.m.t + Math.round((h - tl.m.t - tl.m.b - 14) * 0.4);
-tl.ys = tl.ye + 14;
+tlBands();
 tl.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 tl.svg.setAttribute('width', w);
 tl.svg.setAttribute('height', h);
@@ -14293,6 +14436,13 @@ tl.labels.concat(tl.logLabels, [tl.hidLabel, tl.cap], tl.offLabels, tl.pgLabels 
 tl.hScale = null;
 if (sim && sim.outcome && !tl.tween) tl.xMax = domainWant();
 drawTimelineAll();
+}
+const tlFull = () => !!sim && pg() && fogActive() && !sim.outcome && !!fogWorld();
+function tlBands() {
+const plot = tl.h - tl.m.t - tl.m.b - 14;
+tl.full = tlFull();
+tl.ye = tl.m.t + (tl.full ? plot : Math.round(plot * 0.4));
+tl.ys = tl.ye + 14;
 }
 function drawTimelineAll() {
 if (!tl.w) return;
@@ -14304,7 +14454,7 @@ drawStory(true);
 drawRules();
 }
 function drawAxis() {
-const key = tl.w + ':' + tl.h + ':' + f1(tl.xMax);
+const key = tl.w + ':' + tl.h + ':' + f1(tl.xMax) + ':' + tl.full;
 if (key === tl.axisKey) return;
 tl.axisKey = key;
 const g = tl.gAxis;
@@ -14313,7 +14463,7 @@ const x0 = tl.m.l, x1 = tl.w - tl.m.r, yb = tl.h - tl.m.b;
 [0, 0.5, 1].forEach((f) => {
 const y = f1(ty(f));
 sv('line', { x1: x0, x2: x1, y1: y, y2: y }, g);
-sv('text', { x: x0 - 6, y, dy: '0.32em', 'text-anchor': 'end' }, g).textContent = Math.round(f * 100) + '%';
+if (!tl.full) sv('text', { x: x0 - 6, y, dy: '0.32em', 'text-anchor': 'end' }, g).textContent = Math.round(f * 100) + '%';
 });
 const pxDay = (x1 - x0) / tl.xMax;
 const tick = pxDay * 10 >= 40 ? 10 : 30;
@@ -14328,13 +14478,18 @@ for (const [lg, lab] of LOG_TICKS) {
 if (lg > tl.logMax + 0.01) continue;
 const y = tyLog(Math.pow(10, lg));
 sv('line', { x1: x0, x2: x1, y1: f1(y), y2: f1(y) }, g);
-sv('line', { class: 'log-tickmark', x1: x1, x2: x1 + 3, y1: f1(y), y2: f1(y) }, g);
-const el = sv('text', { class: 'log-tick', x: x1 + 5, y: f1(y), dy: '0.32em' }, g);
+sv('line', { class: 'log-tickmark', x1: x1, x2: x1 + 7, y1: f1(y), y2: f1(y) }, g);
+const el = sv('text', { class: 'log-tick', x: x1 + 10, y: f1(y), dy: '0.32em' }, g);
 el.textContent = lab;
-tl.logTicks.push({ el, x: x1 + 5, y, len: 0 });
+tl.logTicks.push({ el, x: x1 + 10, y, len: 0 });
 }
-tl.noteEl = sv('text', { class: 'tl-axis-note', x: x1, y: f1(tl.ye + 7), dy: '0.32em', 'text-anchor': 'end' }, g);
+tl.gNote.textContent = '';
+const nb = sv('rect', { class: 'tl-axis-bg', y: tl.ye + 1, height: 12 }, tl.gNote);
+tl.noteEl = sv('text', { class: 'tl-axis-note', x: x1, y: f1(tl.ye + 7), dy: '0.32em', 'text-anchor': 'end' }, tl.gNote);
 tl.noteEl.textContent = W('tl.axis');
+const nl = textLen(tl.noteEl, 150);
+nb.setAttribute('x', f1(x1 - nl - 3));
+nb.setAttribute('width', f1(nl + 4));
 }
 function worldArrays(upto) {
 const H = sim.history, len = upto + 1, Q = pg() ? pgSeries().recovered : null;
@@ -14368,6 +14523,10 @@ if (best == null || Math.abs(c - want) < Math.abs(best - want)) best = c;
 }
 return best;
 }
+function logCover(x0, x1, hh) {
+const pd = (tl.w - tl.m.l - tl.m.r) / tl.xMax, d0 = Math.max(0, Math.floor((x0 - tl.m.l) / pd)), d1 = Math.min(sim.day, Math.ceil((x1 - tl.m.l) / pd)), step = Math.max(1, Math.round((d1 - d0) / 24));
+return (tl.logLines || []).map((s) => { let a = Infinity, b = -Infinity; for (let d = d0; d <= d1; d += step) { const y = tyLog(s[d]); if (y < a) a = y; if (y > b) b = y; } return [a - hh - 1, b + hh + 1]; }).filter((f) => f[0] < f[1]);
+}
 function placeEndLabels() {
 if (!sim || !tl.w) return;
 const top = tl.m.t + 1, bot = tl.h - tl.m.b - 1, yb = tl.h - tl.m.b;
@@ -14385,22 +14544,32 @@ if (!tl.cap.hasAttribute('hidden')) boxes.push({ x0: tl.m.l + 4, x1: tl.m.l + 8 
 const items = (tl.endItems || []).concat(tl.ghostItems || []);
 items.sort((a, b) => a.prio - b.prio);
 const xMin = tl.m.l + 2, xMax = tl.w - tl.m.r, xAxis = tl.w - tl.m.r, pgOn = pg();
+let newest = null;
 for (const it of items) {
 const len = textLen(it.el, it.est || 40), hh = it.hh;
 let best = null;
-for (const c of it.cands) {
+const place = (cands, lo, hi, lines) => { for (const c of cands) {
 const x = clamp(c.x, xMin, Math.max(xMin, xMax - len));
 if (pgOn && x < c.x - 0.5) continue;
 const pen = (c.pen || 0) + (x + len > xAxis + 2 ? 50 : 0);
 const forb = [];
 for (const b of boxes) if (b.x0 < x + len && b.x1 > x) forb.push([b.y0 - hh - LABEL_GAP, b.y1 + hh + LABEL_GAP]);
+if (lines) forb.push(...logCover(x, x + len, hh));
 const want = c.y != null ? c.y : it.y;
-const y = nearestFree(want, Math.max(it.lo, top + hh), Math.min(it.hi, bot - hh), forb);
+const y = nearestFree(want, Math.max(lo, top + hh), Math.min(hi, bot - hh), forb);
 if (y == null) continue;
 const cost = Math.abs(y - want) * (it.wy || 1) + pen;
 if (!best || cost < best.cost) best = { x, y, cost };
+} };
+place(it.cands, it.lo, it.hi);
+if (!best && it.log) {
+const cols = it.cands.concat(boxes.filter((b) => b.y0 < tl.ye && b.y1 > tl.m.t).map((b) => ({ x: b.x0 - 2 * LABEL_GAP - len }))).filter((c) => c.x >= xMin);
+place(cols, tl.m.t, tl.ye, true);
+if (!best) place(cols, tl.m.t, tl.ye);
 }
+if (best && it.older && newest && newest.x0 < best.x + len && newest.x1 > best.x && Math.abs(newest.y - best.y) < 24) best = null;
 if (!best) { setHidden(it.el, true); if (it.el._bg) setHidden(it.el._bg, true); continue; }
+if (it.older === false) newest = { x0: best.x, x1: best.x + len, y: best.y };
 setHidden(it.el, false);
 setAttr(it.el, 'x', f1(best.x));
 setAttr(it.el, 'y', f1(best.y));
@@ -14424,6 +14593,7 @@ tl.pOffH.setAttribute('d', hp); tl.pOffHHalo.setAttribute('d', hp);
 tl.pOffZ.setAttribute('d', zp); tl.pOffZHalo.setAttribute('d', zp);
 tl.pOffC.setAttribute('d', cp); tl.pOffCHalo.setAttribute('d', cp);
 tl.offOn = true;
+tl.logLines = [W.active, W.cases];
 const yh = ty(clamp01(W.humans[last] / W0));
 if (pg()) setHidden(tl.offLabels[0], true);
 else items.push({ el: tl.offLabels[0], prio: -3, y: yh, lo: Math.max(yh - 40, tl.ys), hi: Math.min(yh + 40, tl.h - tl.m.b), hh: 4.5, wy: 2, est: 90, cands: endCands(xd, textLen(tl.offLabels[0], 90)) });
@@ -14434,7 +14604,7 @@ items.push(Object.assign(logSpan(tyLog(v)), { el, prio: k - 3, hh: 6.5, wy: 2, e
 });
 const none = !(W.cases[last] > 0);
 setHidden(tl.fogEmpty, !none);
-if (none) { setAttr(tl.fogEmpty, 'x', f1((tl.m.l + tl.w - tl.m.r) / 2)); setAttr(tl.fogEmpty, 'y', f1(ty(0.62))); }
+if (none) { setAttr(tl.fogEmpty, 'x', f1((tl.m.l + tl.w - tl.m.r) / 2)); setAttr(tl.fogEmpty, 'y', f1(tl.full ? (tl.m.t + tl.ye) / 2 : ty(0.62))); }
 return true;
 }
 function clearOfficial() {
@@ -14508,8 +14678,10 @@ return P ? [s, h.E[k], h.Z[k], q, h.D[k]] : [s, h.E[k], h.Z[k], h.D[k]];
 wkTable(box, wkCp, `${wkRun(sim)}|${i}|${fogOn ? 'fog' : 'truth'}|${labels.join('|')}`, fogOn ? `${name}, week by week: official figures` : `${name}, week by week`, labels, row, D);
 }
 function drawAreas() {
+if (tlFull() !== tl.full) { tlBands(); drawAxis(); }
 const rvl = fogActive() && !!sim.outcome && !!fogWorld();
 [0, 3].forEach((k) => { const el = tl.labels[k], t = rvl ? W('tl.true' + k) : pg() ? T('tl.band.' + k) : k ? 'Dead' : 'Humans'; if (el.textContent !== t) { el.textContent = t; el._len = 0; } });
+if (tl.recLabel) { const t = T(rvl ? 'tl.trueRec' : 'tl.band.recovered'); if (tl.recLabel.textContent !== t) { tl.recLabel.textContent = t; tl.recLabel._len = 0; } }
 const below = rvl && tl.w < 600 ? W('tl.trueCap') : '';
 if (below !== tl.capBelow) { tl.capBelow = below; ghostCap(tl.ghostCaps); }
 setHidden(tl.cap, !rvl || !!below);
@@ -14536,6 +14708,7 @@ tl.pZom.setAttribute('d', P.zom);
 tl.pDead.setAttribute('d', P.dead);
 if (tl.pRec) tl.pRec.setAttribute('d', P.rec || '');
 const zd = fogOn ? '' : logPath(H.zombies, last + 1, tx, tyLog, maxPts), bd = fogOn ? '' : logPath(H.bitten, last + 1, tx, tyLog, maxPts);
+if (!fogOn) tl.logLines = [H.zombies, H.bitten].concat(tl.pRec ? [pgSeries().hospital] : []);
 tl.pLogZ.setAttribute('d', zd); tl.pLogZHalo.setAttribute('d', zd);
 tl.pLogB.setAttribute('d', bd); tl.pLogBHalo.setAttribute('d', bd);
 const W0 = world.W0, s = A.s[last] / W0, e = A.e[last] / W0, z = A.z[last] / W0, q = A.q ? A.q[last] / W0 : 0;
@@ -14555,8 +14728,9 @@ items.push(Object.assign(logSpan(tyLog(v)), { el, prio: k, hh: 6.5, wy: 2, est: 
 });
 bands.forEach(([lo, hi], k) => {
 const el = k < 4 ? tl.labels[k] : tl.recLabel, yLo = ty(lo), yHi = ty(hi), thick = yLo - yHi;
-if (thick < 9) { setHidden(el, true); return; }
-items.push({ el, prio: 10 + thick / 1000, y: (yLo + yHi) / 2, lo: yHi + 2, hi: yLo - 2, hh: 4.5, est: 40, cands: endCands(xd, textLen(el, 40)) });
+const dead = rvl && k === 3 && thick >= 1, thin = thick < 9;
+if (thin && !dead) { setHidden(el, true); return; }
+items.push({ el, prio: dead ? -4 : 10 + thick / 1000, y: (yLo + yHi) / 2, lo: yHi + (thin ? -4 : 2), hi: yLo + (thin ? 4 : -2), hh: 4.5, est: 40, cands: endCands(xd, textLen(el, 40)) });
 });
 const hid = A.r ? Math.min(A.s[last], A.r[last]) / W0 : 0;
 if (hid >= 0.01) {
@@ -14586,7 +14760,7 @@ for (const j of idx) { const t = gh.fromDay + j; d += 'L' + f1(tx(t)) + ',' + f1
 sv('path', { class: 'ghost-line', d, fill: 'none' }, g);
 const bg = sv('rect', { class: 'ghost-label-bg', rx: 2, width: 0, height: 0 }, g);
 const el = sv('text', { class: 'ghost-label', dy: '0.35em' }, g);
-const label = gh.text(fmtPct((gh.P ? W0 - gh.humans[end] : gh.humans[end]) / W0, 0)) + gh.note;
+const label = gh.text(fmtPct((gh.P ? W0 - gh.humans[end] : gh.humans[end]) / W0, 0)) + (end !== (gh.day == null ? gh.endDay : gh.day) ? W('ghost.byDay', { day: end }) : '') + gh.note;
 el.textContent = label;
 el._bg = bg;
 if (narrow) { setHidden(el, true); setHidden(bg, true); caps.push(label); return; }
@@ -14595,7 +14769,7 @@ const xe = tx(end), ye = ty(gh.humans[end] / W0);
 const cands = [];
 if (xe + 6 + len <= tl.w - tl.m.r) cands.push({ x: xe + 6, y: ye });
 cands.push({ x: xe - 8 - len, y: ye + 10, pen: 8 }, { x: xe - 8 - len, y: ye - 10, pen: 12 });
-tl.ghostItems.push({ el, prio: 20 + (ghosts.length - k) / 10, y: ye, lo: Math.max(ye - 60, tl.ys + 7), hi: ye + 60, hh: 7, est, cands });
+tl.ghostItems.push({ el, older: k < ghosts.length - 1, prio: 20 + (ghosts.length - k) / 10, y: ye, lo: Math.max(ye - 60, tl.ys + 7), hi: ye + 60, hh: 7, est, cands });
 });
 ghostCap(caps);
 }
@@ -15139,7 +15313,7 @@ const left = leftFrac(i, v);
 if (fogOn) {
 const o = v.ost[i], rep = o === OST.OUTBREAK || o === OST.LOCKDOWN || o === OST.CLEARED;
 if (board.tab === 'hold' && !rep) continue;
-rows.push({ i, left, lost: v.cases[i] / pop0[i], z: v.Z[i], nd: o === OST.NODATA });
+rows.push({ i, left, lost: v.cases[i] / pop0[i], z: v.Z[i], nd: o === OST.NODATA, fr: o === OST.NODATA || o === OST.FALLEN });
 continue;
 }
 if (pg()) { const ev = pgEver(i, v); if (board.tab === 'hit' && !(ev >= 0.5)) continue; rows.push({ i, left, lost: ev >= 0.5 ? ev / pop0[i] : 0, z: v.Z[i] }); continue; }
@@ -15153,7 +15327,8 @@ const sortKey = board.tab + (fogOn ? '+fog' : ''), held = playing && board.sort 
 const stay = !!held && held.every(Boolean) && held.length === Math.min(8, list.length);
 const top = stay ? held : list.slice(0, 8);
 if (!stay) board.sort = { key: sortKey, day: sim.day, order: top.map((r) => r.i) };
-const scale = Math.max(0, ...top.map((r) => (hit ? r.lost : r.left)));
+const shownOf = (r) => { const v = hit ? r.lost : r.left; return (hit ? fmtPerM(v) : '') || (fogOn || (hit && pg()) ? fmtPctFog(v, !hit) : fmtPct(v, 0)); };
+const ranks = [...new Set(top.map(shownOf))];
 let long = fogOn && (hit || pg());
 const animate = !reduced() && !scrubbing() && board.list.offsetParent !== null && !!board.list.animate;
 const keep = new Set(top.map((r) => r.i));
@@ -15167,13 +15342,14 @@ const txt = fogOn || (hit && pg()) ? fmtPctFog(val, !hit) : fmtPct(val, 0);
 const pm = hit ? fmtPerM(val) : '', show = pm || txt, of = pm ? '' : 'of ';
 if (pm) long = true;
 setText(li._rank, String(rank + 1));
+li._val.classList.toggle('frz', !!r.fr);
 if (fogOn && pg()) {
 setText(li._val, hit ? `${show} reported cases` : T('board.hold.fog', { txt }));
 setAttr(li._btn, 'aria-label', hit ? `${rank + 1}. ${nameOf(r.i)}: ${show} ${of}people reported as cases` : T('board.aria.holdFog', { rank: rank + 1, name: nameOf(r.i), txt }));
 } else if (fogOn) {
 setHTML(li._name, esc(nameOf(r.i)) + (r.nd ? ' <span class="nd">(no data)<\/span>' : ''));
 setText(li._val, `${show} ${hit ? 'reported cases' : 'left'}`);
-setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ` + (hit ? `${show} ${of}people reported as cases` : `${txt} of humans left, as reported`) + (r.nd ? ' (no data)' : ''));
+setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ` + (hit ? `${show} ${of}people reported as cases` : `${txt} of humans left, as reported`) + (r.nd ? ' (no data)' : '') + (r.fr ? ', last report' : ''));
 } else if (pg()) {
 setText(li._val, T(hit ? 'board.hit' : 'board.hold', { txt: show }));
 setAttr(li._btn, 'aria-label', T(hit ? (pm ? 'board.aria.hitPm' : 'board.aria.hit') : 'board.aria.hold', { rank: rank + 1, name: nameOf(r.i), txt: show }));
@@ -15181,7 +15357,7 @@ setAttr(li._btn, 'aria-label', T(hit ? (pm ? 'board.aria.hitPm' : 'board.aria.hi
 setText(li._val, `${show} ${hit ? 'lost' : 'left'}`);
 setAttr(li._btn, 'aria-label', `${rank + 1}. ${nameOf(r.i)}: ${show} ${of}humans ${hit ? 'lost' : 'left'}`);
 }
-setAttr(li._fill, 'width', f1(val > 0 ? Math.max(6, 64 * val / scale) : 0));
+setAttr(li._fill, 'width', f1(val > 0 ? 64 * (1 - ranks.indexOf(show) / ranks.length) : 0));
 if (board.list.children[rank] !== li) {
 board.list.insertBefore(li, board.list.children[rank] || null);
 if (animate) li.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
@@ -15360,6 +15536,7 @@ cpc.rule = sv('line', { class: 'scrub-rule' }, svg);
 cpc.today = sv('line', { class: 'today-rule' }, svg);
 if (PGE) { const r = hel('div', { id: 'cp-hosp-row', hidden: true }, null, document.querySelector('#country .cp-stats')); hel('dt', null, T('cp.hospital'), r); hel('dd', { id: 'cp-hosp' }, null, r); }
 if (PGE) document.querySelector('#country .cp-stats').after(hel('p', { id: 'cp-imp', class: 'cp-note cp-imp', hidden: true }));
+$('cp-note').after(hel('p', { id: 'cp-result', class: 'resp-result', hidden: true }));
 $('cp-close').addEventListener('click', () => closePanel());
 $('cp-name').setAttribute('tabindex', '-1');
 $('cp-why-text').after(hel('p', { id: 'cp-basis', class: 'cp-note', style: 'margin:0 0 10px', hidden: true }));
@@ -15388,7 +15565,7 @@ setup.region = defRegion(selIdx);
 keepFocus(() => {
 flushSettle(true);
 if (isPhone()) closePanel(false);
-startRun({ pz: key, params: demoMode ? Object.assign(setupParams('zombie'), quickStrain()) : setupParams(), seed: setup.seed });
+startRun({ pz: key, params: Object.assign(setupParams('zombie'), quickStrain()), seed: setup.seed });
 if (ready()) rdyFocus();
 });
 });
@@ -15427,18 +15604,19 @@ function focusLost() {
 const a = document.activeElement;
 return !a || a === document.body || !focusable(a);
 }
+const viewFoot = () => (document.body.classList.contains('transport-docked') ? $('transport').getBoundingClientRect().top : innerHeight);
 function keepFocus(fn) {
 const a = document.activeElement, had = !!(a && a !== document.body);
 const r = fn();
-if (had && focusLost()) focusEl($('btn-play'));
+if (had && focusLost()) { focusEl($('btn-play')); $('btn-play').scrollIntoView({ block: 'nearest' }); }
 return r;
 }
-function sheetOpened(el, trigger) {
+function sheetOpened(el, trigger, first) {
 const a = document.activeElement;
 sheetReturn.set(el, trigger || (a && a !== document.body && !el.contains(a) ? a : null));
 if (!isPhone()) return;
 const close = el.querySelector('#cp-close, #ec-close');
-setTimeout(() => { if (!el.hidden) focusEl(close); }, 0);
+setTimeout(() => { if (!el.hidden) focusEl(first || close); }, 0);
 }
 function sheetClosed(el, restore, hadFocus) {
 const t = sheetReturn.get(el);
@@ -15446,7 +15624,7 @@ sheetReturn.delete(el);
 if (restore === false || !(hadFocus || isPhone())) return;
 focusEl(focusable(t) ? t : $('btn-play'));
 const f = document.activeElement, b = f.getBoundingClientRect();
-if (b.bottom < 0 || b.top > innerHeight) f.scrollIntoView({ block: 'nearest' });
+if (b.top < 0 || b.bottom > viewFoot()) f.scrollIntoView({ block: 'nearest' });
 }
 function trapSheetTab(e) {
 if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || !isPhone()) return;
@@ -15461,12 +15639,15 @@ e.preventDefault();
 }
 }
 let endDisplaced = false;
+let sheetOwn = 0;
 function selectCountry(key, opts) {
 const i = world.indexOf(key);
 if (i < 0) return;
 opts = opts || {};
 const rg = opts.region >= 0 && rCountryOf(opts.region) === i ? opts.region : -1;
 if (i !== selIdx || rg >= 0 || opts.region === -1) selRegion = rg;
+if (i !== selIdx) respAdj = false;
+const other = i !== selIdx;
 selIdx = i;
 raise(i);
 refreshRegionDots();
@@ -15475,18 +15656,33 @@ const panel = $('country');
 const wasHidden = panel.hidden;
 if (isPhone() && !$('endcard').hidden) { closeEndcard(false); endDisplaced = true; }
 panel.hidden = false;
+if (other) panel.scrollTop = 0;
+if (wasHidden || other) sheetOwn = 0;
+if (endClosed) showFinalPill();
 renderPanel(true);
-if (rg >= 0) revealRegionRow(rg);
+const li = rg >= 0 ? revealRegionRow(rg) : null;
 if (tableOn) renderTable();
 if (wasHidden) sheetOpened(panel, opts.trigger);
 if (tip.el && !tip.el.hidden) { tip.gone = tip.idx; setHidden(tip.el, true); }
 const H = innerHeight, m = $('map-wrap').getBoundingClientRect();
-if (isPhone()) { if (wasHidden && m.bottom > 0 && m.top < H && (m.top < 0 || m.top > H - panel.offsetHeight - 120)) scrollBy(0, m.top - 4); }
-else if (!isDesktop() && !opts.fromCard) {
-const rs = $('response'), a = (rs.getClientRects().length ? rs : panel).getBoundingClientRect().top, b = panel.querySelector('.actions').getBoundingClientRect().bottom;
-const dy = a < 0 ? a - 8 : Math.max(0, Math.min(b - H + 8, a - 8));
+const act = panel.querySelector('.actions').getBoundingClientRect(), low = li ? li.getBoundingClientRect().bottom : 0;
+if (isPhone()) {
+if (wasHidden && (!opts.fromCard || (m.bottom > 0 && m.top < H)) && (m.top < 0 || m.top > H - panel.offsetHeight - 120)) scrollBy(0, m.top - 4);
+const s = panel.getBoundingClientRect(), lim = act.top - s.top - panel.querySelector('.panel-head').offsetHeight - 8, by = reduced() ? 'auto' : 'smooth';
+if (li && lim < -4 && panel.scrollTop > sheetOwn + 4) li.scrollIntoView({ block: 'nearest', behavior: by });
+else if (li && low > s.bottom - 8) {
+const dy = Math.min(low - s.bottom + 8, lim);
+sheetOwn = Math.max(0, Math.min(panel.scrollTop + dy, panel.scrollHeight - panel.clientHeight));
+panel.scrollBy({ top: dy, behavior: by });
+}
+} else if (!opts.fromCard) {
+const rs = $('response'), p = panel.getBoundingClientRect().top, b = Math.max(act.bottom, low);
+const a = rs.classList.contains('is-folded') && rs.getClientRects().length ? rs.getBoundingClientRect().top : p, t = b - a + 16 <= H ? a : p;
+const dy = t < 0 ? t - 8 : Math.max(0, Math.min(b - H + 8, t - 8));
+const f = document.activeElement, fb = f && f.tagName === 'BUTTON' && !panel.contains(f) ? f.getBoundingClientRect() : null;
+const d = Math.max(-scrollY, Math.min(dy, document.documentElement.scrollHeight - innerHeight - scrollY)), away = !!fb && (fb.top - d < 0 || fb.bottom - d > H);
 if (dy) scrollBy({ top: dy, behavior: reduced() ? 'auto' : 'smooth' });
-if (focusLost()) focusEl($('cp-name'));
+if ((!isDesktop() && focusLost()) || away) { if (fb || !wasHidden) sheetReturn.set(panel, fb ? f : opts.trigger || null); focusEl($('cp-name')); }
 }
 }
 function closePanel(restore) {
@@ -15496,6 +15692,7 @@ const hadFocus = p.contains(document.activeElement);
 const back = endDisplaced && restore !== false && !!(sim && sim.outcome) && endShownFor === sim;
 endDisplaced = false;
 const trigger = sheetReturn.get(p);
+p.scrollTop = 0;
 p.hidden = true;
 padSheet();
 respAdj = false;
@@ -15507,8 +15704,8 @@ selRegion = -1;
 refreshRegionDots();
 updateMapClasses();
 if (tableOn) renderTable();
-if (back) { sheetReturn.delete(p); showEndcard(trigger); }
-else sheetClosed(p, restore, hadFocus);
+if (back) { sheetReturn.delete(p); showEndcard(trigger, $('ec-reveal-list').contains(trigger) ? trigger : null); }
+else { sheetClosed(p, restore, hadFocus); if (endClosed) showFinalPill(); }
 }
 function renderPanel(full) {
 const panel = $('country');
@@ -15520,7 +15717,7 @@ setClass(chip, 'chip chip--' + ck);
 setText(chip, cl);
 const R = inh ? hiddenOf(i, v) : 0;
 const fogOn = !!v.official;
-if (fogOn) setText($('cp-asof'), inh && v.ost[i] !== OST.NONE && v.pub[i] >= 0 ? fogAsOf(i, v, d) : '');
+if (fogOn) setText($('cp-asof'), inh && v.ost[i] !== OST.NONE && v.pub[i] >= 0 ? fogFinal(i, v, d) : '');
 if (inh) {
 if (pg()) setText($('cp-humans'), pgCountPct(pgEver(i, v), pop0[i]));
 else setText($('cp-humans'), `${fmtCount(humansOf(i, v))} · ${fmtPct(leftFrac(i, v), 0)}`);
@@ -15591,9 +15788,9 @@ if (selIdx >= 0) renderRegions(selIdx, null);
 }
 function revealRegionRow(r) {
 const row = cpr.rows.find((x) => x.r === r);
-if (!row) return;
+if (!row) return null;
 if (row.li.hidden) { cpr.all = true; renderRegions(selIdx, null); }
-try { row.li.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { }
+return row.li;
 }
 function buildRegionRows(i) {
 const list = $('cp-regions-list');
@@ -16142,18 +16339,24 @@ else if (a) notes.push('It has already grounded its flights on its own.');
 else if (b) notes.push('It has already sealed its borders on its own.');
 }
 }
+const n0 = inh && readyShown() ? orders0Net().filter((o) => o.key === keyOf(i)).length : 0;
+if (n0) notes.push(W(n0 > 1 ? 'resp.orders0' : 'resp.order0'));
 const note = $('cp-note');
 setText(note, notes.join(' '));
 setHidden(note, !notes.length);
 }
+function orderOf(key, kind) {
+const base = nameIn(world.indexOf(key));
+const nm = /s$/.test(base) && /^the /.test(base) ? base + "'" : base + "'s";
+const what = kind === 'air' ? (pg() ? T('ghost.air') : 'flight ban') : 'sealed borders';
+return `${nm} ${what}`;
+}
 function toggleOverride(kind) {
 if (selIdx < 0 || !sim || sim.outcome || demoMode || !world.inhabited[selIdx] || ex.lock) return;
-const key = keyOf(selIdx), base = nameIn(selIdx);
-const nm = /s$/.test(base) && /^the /.test(base) ? base + "'" : base + "'s";
+const key = keyOf(selIdx);
 const ov = (sim.overrides && sim.overrides.get(key)) || {};
 const next = ov[kind] === 'closed' ? 'auto' : 'closed';
-const what = kind === 'air' ? (pg() ? T('ghost.air') : 'flight ban') : 'sealed borders';
-const label = next === 'closed' ? `${nm} ${what}` : `lifting ${nm} ${what}`;
+const label = next === 'closed' ? orderOf(key, kind) : `lifting ${orderOf(key, kind)}`;
 const r0 = ready();
 intervene(label, { key, kind, v: next });
 if (r0) { run.orders0.push({ key, kind, v: next }); syncResponseState(); }
@@ -16227,7 +16430,22 @@ type: 'range', id: px + 'p-' + meta.key, min: 0, max: meta.steps.length - 1, ste
 'aria-valuetext': fmtParam(meta, meta.steps[idx], true), 'aria-describedby': meta.help && !bare ? px + 'h-' + meta.key : null,
 }, null, row);
 if (meta.help && !bare) hel('p', { class: 'help', id: px + 'h-' + meta.key }, sliderHelp(meta, meta.steps[idx]), row);
-inp.addEventListener('input', () => {
+let tch = null;
+const tchLet = () => { tch.on = true; if (inp.value !== tch.v) inp.dispatchEvent(new Event('input', { bubbles: true })); };
+const tchBack = () => { tch.off = true; inp.value = tch.v; };
+const tchEnd = () => setTimeout(() => { tch = null; });
+inp.addEventListener('pointerdown', (e) => { tch = e.pointerType === 'touch' ? { id: e.pointerId, v: inp.value, x: e.clientX, y: e.clientY, on: false, off: false } : null; });
+inp.addEventListener('pointermove', (e) => {
+if (!tch || tch.on || tch.off || e.pointerId !== tch.id) return;
+const dx = Math.abs(e.clientX - tch.x), dy = Math.abs(e.clientY - tch.y);
+if (dx > 8 && dx >= dy) tchLet(); else if (dy > 8) tchBack();
+});
+inp.addEventListener('pointerup', () => { if (tch && !tch.on && !tch.off) tchLet(); });
+inp.addEventListener('pointercancel', () => { if (tch && !tch.on) tchBack(); });
+inp.addEventListener('touchend', tchEnd, { passive: true });
+inp.addEventListener('touchcancel', tchEnd, { passive: true });
+inp.addEventListener('input', (e) => {
+if (tch && !tch.on) { if (tch.off) inp.value = tch.v; e.stopImmediatePropagation(); return; }
 const v = meta.steps[+inp.value];
 out.textContent = fmtParam(meta, v);
 inp.setAttribute('aria-valuetext', fmtParam(meta, v, true));
@@ -16257,7 +16475,8 @@ setAttr(inp, 'aria-valuetext', fmtParam(meta, meta.steps[idx], true));
 if (meta.help) setText($(px + 'h-' + key), sliderHelp(meta, meta.steps[idx]));
 }
 function initResponse() {
-const box = $('response-sliders'), D = pg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS;
+const box = $('response-sliders'), D = pg() ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, j = $('resp-jump');
+if (j) $('response').append(j);
 box.textContent = '';
 respMeta().forEach((m) => box.appendChild(sliderRow(m, D[m.key], null, onResponseChange)));
 if ($('p-orders')) respOrders();
@@ -16279,7 +16498,7 @@ const RESP_NOTE = 'Changes apply immediately. The old future stays as a dashed g
 function syncResponseState() {
 const over = !!(sim && sim.outcome);
 respMeta().forEach((m) => setDisabled($('p-' + m.key), over));
-setText($('resp-note'), over ? 'This run has ended. Replay it or start a new outbreak to try other responses.' : ready() ? note0() : pg() ? T('resp.note') : RESP_NOTE);
+setText($('resp-note'), over ? 'This run has ended. Replay it or start a new outbreak to try other responses.' : readyShown() ? note0() : fogActive() ? W('resp.noteFog') : pg() ? T('resp.note') : RESP_NOTE);
 }
 function onResponseChange(meta, v) {
 if (!sim || sim.outcome || ex.lock) return;
@@ -16297,6 +16516,7 @@ if (meta.key === 'cordons') return ['lifting the cordons', 'hot-zone cordons', '
 return `${meta.label.toLowerCase()} ${fmtParam(meta, v)}`;
 }
 function keptPhrase(meta, old) {
+if (meta.key === 'orders') return T('ghost.keptOrders', { level: fmtParam(meta, old) });
 if (meta.key !== 'cordons') return null;
 const k = stepIndex(meta, old);
 return k > 0 ? `with ${k === 1 ? 'hot-zone' : 'nationwide'} cordons kept` : null;
@@ -16337,11 +16557,23 @@ let ghostTok = 0;
 let respText = '';
 function renderRespResult() {
 const res = $('resp-result'), c = $('resp-check'), x = $('resp-cancel'), a = document.activeElement, m = fogActive() && sim && !sim.outcome, b = !m && pf && pf.owner === sim ? pf : null;
+const ord = $('response').classList.contains('is-folded') ? $('country').querySelector('.actions') : null, b0 = ord ? ord.getBoundingClientRect().bottom : 0;
 setText(res, m && respText ? FOG_RESP : respText);
 setHidden(res, !respText);
+setText($('cp-result'), res.textContent);
+setHidden($('cp-result'), !respText);
 setHidden(c, !b || !/cap|off|cancel/.test(b.state));
 setHidden(x, !b || b.state !== 'run' || !b.pressed);
 [x, c].includes(a) && focusEl([x, c, res].find(focusable));
+if (ord) { const f = viewFoot(), b1 = ord.getBoundingClientRect().bottom; if (b0 <= f && b1 > f) scrollBy(0, b1 - f + 8); }
+respPoint();
+}
+function respPoint() {
+const j = $('resp-jump'), res = $('resp-result'), i = pf && pf.owner === sim && pf.ch.kind === 'p' ? $('p-' + pf.ch.key) : null;
+const low = !!i && !res.hidden && i.getClientRects().length > 0 && res.getBoundingClientRect().bottom > viewFoot();
+if (low && j.parentNode !== i.parentNode) i.parentNode.append(j);
+if (!low && !j.hidden && document.activeElement === j) focusEl(focusable(res) ? res : $('btn-play'));
+setHidden(j, !low);
 }
 const ZW = {
 'ghost.label': 'This future without {what}: {pct} left',
@@ -16354,19 +16586,28 @@ const ZW = {
 'pf.down': 'fewer humans were left',
 'pf.unclear': '{what}: not clear from 5 futures. Run with and without it on the same luck from day {from}, it changed humans left by day {day} by {range} ({counts}).{out} Its effect was not the same in every future: it may be small, or depend on luck.',
 'pf.later': ' The world still fell{all}, {n} {when}.',
+'pf.none': '{what}: no difference seen in 5 futures. Run with and without it on the same luck from day {from}, humans left by day {day} stayed within a point in all 5.{out}',
+'ghost.byDay': ' by day {day}',
 'odds.blurb': 'Replay from day 0 {nw} times with different luck, making your changes and orders on the same days.',
 'odds.phone': ' {n} futures on this device, to keep it fast.',
 'odds.text': 'In {total} futures: {list}. Median humans left {m}.',
 'odds.unitOf': 'of {total} futures {verb}',
 'odds.def': 'Fell: fewer than {x} of humans are left, or half the countries on the map have fallen. Long night: neither by day 730. Contained: the last infection is gone and almost everyone survived; if not, the dead are gone.',
 'odds.v0': 'fell', 'odds.v1': 'reached the long night', 'odds.v2': 'ended with the dead gone', 'odds.v3': 'were contained',
+'odds.one0': 'fell', 'odds.one1': 'reached the long night', 'odds.one2': 'ended with the dead gone', 'odds.one3': 'was contained',
 'odds.s0': 'Fell', 'odds.s1': 'Long night', 'odds.s2': 'The dead are gone', 'odds.s3': 'Contained',
+'run.labelReady': '{sim} · press Play', 'run.labelReadyShort': '{sim} · press Play', 'setup.srcThis': 'This run\'s starting settings.',
+'resp.jump': 'See the result', 'resp.order0': 'Day-0 order: Replay keeps it; the scenario code does not.',
+'resp.orders0': 'Day-0 orders: Replay keeps them; the scenario code does not.',
+'map.metric.fog': 'Show humans left', 'resp.noteFog': 'Changes apply immediately. Their effect shows at the end, when the truth comes out.',
+'rv.lateOne': '{country} first reported {late} after its first true case.', 'rv.whichNever': 'Show which countries never reported', 'rv.whichFrozen': 'Show which countries stopped reporting',
 'map.metric': 'Show humans left', 'map.metric.on': 'Show stages', 'tl.axis': 'Right scale: people, ×1,000 per step',
 'map.metric.said': 'Showing the humans left.', 'map.metric.saidOff': 'Showing the stages.', 'map.metric.saidFog': 'Showing the reported humans left.',
 'rv.sum': 'Reports showed {a} cases; in truth {b}.', 'tl.true0': 'Humans (true)', 'tl.true3': 'Dead (true)', 'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak',
 };
 const W = (k, p) => (pg() ? T(k, p) : ZW[k].replace(/\{(\w+)\}/g, (m, x) => p[x]));
 const rvSum = (a, b) => W('rv.sum', { a, b });
+const rvLate = (country, late) => W('rv.lateOne', { country, late });
 let pf = null, pfSlow = [];
 document.addEventListener('visibilitychange', () => { const f = pf && !document.hidden && pf.wait; if (f) { pf.wait = null; pfShow(pf); yieldTask(f); } });
 const applyCh = (s, c) => (c.kind === 'p' ? s.setParams({ [c.key]: c.v }) : s.setOverride(c.key, { [c.kind]: c.v }));
@@ -16396,11 +16637,13 @@ return a[0] === pairs.length && d && v.every((x) => x * d > 0) ? W('pf.later', {
 function pfSay(b, r) {
 const n = [0, 0, 0], v = r.pp.map((p) => (n[p.dir + 1]++, p.pts)).sort((x, y) => x - y), lo = v[0], hi = v[v.length - 1];
 const q = { what: b.what, from: b.from, day: r.D, range: lo === hi ? pfPts(lo, 1) : `${pfPts(lo)} to ${pfPts(hi)} points`, out: pfOut(b.pairs) };
+if (n[1] === r.pp.length) return W('pf.none', q);
 return r.clear ? W('pf.clear', Object.assign(q, { dir: W(n[2] ? 'pf.up' : 'pf.down'), med: pfPts(pfMed(v)) }))
 : W('pf.unclear', Object.assign(q, { counts: [[n[2], 'up'], [n[0], 'down'], [n[1], 'within a point']].filter((x) => x[0]).map((x) => x.join(' ')).join(', ') }));
 }
 function pfOne(b) {
 const r = pfCmp([b.p1], b.P), p = r.pp[0], pct = fmtPct(pfAt(b.p1[1], r.D), 0), was = fmtPct(pfAt(b.p1[0], r.D), 0);
+if (b.gh) b.gh.day = r.D;
 return W('ghost.sentence', { what: b.what, pct, day: r.D, was, kept: b.kept || 'without it', diff: p.pts && pct !== was ? pfPts(p.pts, 1) : 'no change', out: pfOut([b.p1]) });
 }
 const pfOn = () => window.ZedBatches !== false && !(OFFLINE && slow.slow);
@@ -16408,12 +16651,18 @@ function pfShow(b) {
 const k = b.pairs.length + 1;
 respText = (b.pressed ? `Checking against luck (${k} of 5)…` : W('pf.wait', { what: b.what, k })) + (b.hid ? ' (paused while the tab was hidden)' : '');
 renderRespResult();
+if (b.pressed && k === 1) announce(respText, true);
 }
-function pfSaid() { renderRespResult(); announce(fogActive() && !sim.outcome ? FOG_RESP : respText); }
+function pfSaid() {
+const a = document.activeElement, res = $('resp-result');
+renderRespResult();
+if (a === res || document.activeElement !== res) announce(fogActive() && !sim.outcome ? FOG_RESP : respText);
+}
 function pfStop(b, why) {
 b.state = why;
 b.wait = null;
 respText = pfOne(b) + (why === 'cap' ? ' Not checked against luck: this took too long.' : '');
+if (b.gh) { drawGhosts(); placeEndLabels(); }
 pfSaid();
 }
 function pfStart(pressed) {
@@ -16429,7 +16678,7 @@ const r = b.r = pfCmp(b.pairs, b.P);
 b.state = 'done';
 b.snap = null;
 respText = pfSay(b, r);
-if (!r.clear && b.gh) { b.gh.note = W('ghost.note'); drawGhosts(); placeEndLabels(); }
+if (b.gh) { b.gh.day = r.D; if (!r.clear) b.gh.note = W('ghost.note'); drawGhosts(); placeEndLabels(); }
 return pfSaid();
 }
 if (k && (b.ms > b.cap || (k === 1 && b.ms * 5 > b.cap))) return pfStop(b, 'cap');
@@ -16464,6 +16713,7 @@ if (!alive()) return;
 runSliced(now ? [g, now] : [g], alive, () => {
 const gh = { text: (pct) => (kept ? W('ghost.kept', { kept, pct }) : W('ghost.label', { what, pct })), note: '', P, fromDay, endDay: g.day,
 humans: P ? Float64Array.from(g.pathogenSeries().everInfected, (x) => world.W0 - x) : Float64Array.from(g.history.humans.subarray(0, g.day + 1)) };
+ghosts.forEach((x) => { x.note = ''; });
 ghosts.push(gh);
 while (ghosts.length > 2) ghosts.shift();
 if (now && pf === b) {
@@ -16587,7 +16837,7 @@ Object.assign(setup.dis, PGE.PRESETS.covid.params);
 PRESP_META.forEach((m) => { setup.presp[m.key] = PGE.DEFAULT_PARAMS[m.key]; });
 setup.presp.orders = PGE.ordersFor(setup.dis).level;
 grp.addEventListener('change', (e) => { if (e.target.name === 'outbreak') { setup.mode = e.target.value === 'pathogen' ? 'pathogen' : 'zombie'; syncSetupMode(); updateCode(); } });
-grp.addEventListener('change', (e) => { const P = e.target.value === 'pathogen' && PGE.PRESETS[PGE.presetOf(setup.dis)]; if (P) announce(`Disease outbreak: ${P.label}`); });
+grp.addEventListener('change', (e) => { const P = e.target.value === 'pathogen' && PGE.PRESETS[PGE.presetOf(setup.dis)]; if (P) announce(`Disease outbreak: ${P.label}`, true); });
 setHidden(grp, false);
 const box = hel('div', { id: 'pg-setup', hidden: true });
 $('strain-advanced').after(box);
@@ -16609,7 +16859,7 @@ Object.assign(setup.dis, P.params);
 if (!setup.ordersSet) { setup.presp.orders = PGE.ordersFor(setup.dis).level; setup.msg = { pathogen: `Stay-at-home set to ${PGM.orders.labels[setup.presp.orders]} for ${P.label}` }; }
 if (setup.mode !== 'pathogen') { setup.mode = 'pathogen'; syncSetupMode(); } else syncPgSetup();
 updateCode();
-announce(`Disease outbreak: ${P.label}`);
+announce(`Disease outbreak: ${P.label}`, true);
 });
 });
 const lab = hel('label', { class: 'preset', hidden: true }, null, po);
@@ -16663,7 +16913,7 @@ const days = (x) => `${+x.toFixed(1)} ${+x.toFixed(1) === 1 ? 'day' : 'days'}`;
 if (c.ok) {
 const D = PGE.derive(d);
 setText($('pg-derived'), T('setup.derived', { L: days(D.L), P: days(D.P), theta: pgShare(d.presym), D: days(D.D), hs: pgShare(D.hs), Dh: days(D.Dh), cfr: pgShare(D.cfr), psi: D.psi }));
-setHidden($('pg-cfr'), !(D.cfr > +d.ifr));
+setHidden($('pg-cfr'), pgShare(D.cfr) === pgShare(+d.ifr));
 } else setHidden($('pg-cfr'), true);
 setHidden($('pg-derived'), !c.ok);
 pgFault(c);
@@ -16674,9 +16924,10 @@ if (off) $('btn-start').title = $('pg-check').textContent; else $('btn-start').r
 }
 function pgFault(c) {
 const el = $('pg-check'), was = el.hidden, s = !c.ok && $('sp-' + c.key), row = s && s.closest('.slider-row');
+const o = !c.ok && $('sp-' + { ifr: 'ihr', ihr: 'subclinical' }[c.key]);
 const says = (i, on) => { const v = (i.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && x !== 'pg-check').concat(on ? 'pg-check' : []); if (v.length) setAttr(i, 'aria-describedby', v.join(' ')); else i.removeAttribute('aria-describedby'); };
-DIS_META.forEach((m) => { const i = $('sp-' + m.key); if (i && i !== s) { i.removeAttribute('aria-invalid'); says(i, false); } });
-if (s) { setAttr(s, 'aria-invalid', 'true'); says(s, true); }
+DIS_META.forEach((m) => { const i = $('sp-' + m.key); if (i && i !== s && i !== o) { i.removeAttribute('aria-invalid'); says(i, false); } });
+[s, o].forEach((i) => { if (i) { setAttr(i, 'aria-invalid', 'true'); says(i, true); } });
 if (row && el.previousElementSibling !== row) row.after(el);
 if (s && $('pg-advanced').contains(s)) $('pg-advanced').open = true;
 setText(el, c.ok ? '' : T('check.off', { why: T('check.' + c.code, { label: PGM[c.key] ? pgLabel(PGM[c.key]) : c.key }) }));
@@ -16870,7 +17121,8 @@ if (z) [setup.pz, setup.region] = z;
 if (z && z[2]) { selectCountry(z[2], { trigger: z[3] }); setTimeout(() => focusEl(restore ? $('cp-start') : a), 0); }
 else if (restore && setupReturn && document.contains(setupReturn)) focusEl(setupReturn);
 setupReturn = suSheet = null;
-if (ex.plBack) { ex.plBack = 0; if (!ex.lock) exOpenSheet('plan', $('btn-setup')); }
+suViaSet = false;
+if (ex.plBack) { ex.plBack = 0; if (!ex.lock) { exOpenSheet('plan', $('btn-setup')); if (ex.pl && ex.pl.srcSaid) exSay(xt('planner.srcMoved')); } }
 }
 const SRC = { def: 'Defaults for a new outbreak.', run: 'Carried over from the start of your last run.', demo: 'The demo\'s starting settings.', code: 'From the scenario code you loaded.', you: 'Your changes.' };
 const fPg = () => setup.mode === 'pathogen';
@@ -16881,6 +17133,7 @@ const defLv = (P, p, k) => (k === 'orders' ? PGE.ordersFor(p).level : (P ? PGE.D
 const fDef = (k) => defLv(fPg(), setup.dis, k), rDef = (k) => defLv(pg(), run.params0, k);
 const ownRun = () => !!(run && !run.demo && sim && !ex.lock);
 const ready = () => ownRun() && sim.day === 0 && !sim.outcome;
+const readyShown = () => ready() && !playing;
 const lvList = (metas, p, def) => metas.filter((m) => stepIndex(m, p[m.key]) !== stepIndex(m, def(m.key))).map((m) => `${pgLabel(m)} ${fmtParam(m, p[m.key])}`).join(', ');
 const lvSay = () => { const l = lvList(respMeta(), run.params0, rDef); return l ? ` World response at the start: ${l}.` : ''; };
 const pgList = () => PGE.PRESET_ORDER.map((id) => PGE.PRESETS[id].label).join(', ');
@@ -16900,7 +17153,7 @@ if (pg()) setup.ordersSet = true;
 function rebuild0(meta, v) {
 const a = document.activeElement;
 startRun({ pz: run.pz, region: run.region, params: Object.assign({}, run.params0, { [meta.key]: v }), seed: run.seed, seedCount: run.seedCount,
-orders0: run.orders0, quiet: `Starting setting: ${pgLabel(meta)} ${fmtParam(meta, v)}.` });
+orders0: run.orders0, autoplay: playing, quiet: `Starting setting: ${pgLabel(meta)} ${fmtParam(meta, v)}.` });
 if (document.activeElement !== a) focusEl(a);
 }
 function orders0Net() {
@@ -16914,26 +17167,34 @@ return (pg() ? T('resp.note0') : 'Day 0: changes here are starting settings. Rep
 (o.length ? ` Day-0 orders: ${o.join('; ')}. Replay keeps them; the scenario code does not.` : '');
 }
 function syncReady() {
-const c = $('ready-cue'), on = ready();
+const c = $('ready-cue'), on = readyShown();
 if (!c) return;
 setHidden(c, !on);
 setHidden($('resp-ready'), !on);
-if (on !== c._on) { c._on = on; syncResponseState(); respFold(); }
-if (on) { setText($('rc-lv'), `World response at the start: ${lvLine(run.params0)}`); $('rc-set').ariaHasPopup = isDesktop() ? null : 'dialog'; }
+if (on !== c._on) { c._on = on; syncResponseState(); respFold(); syncRunLabel(); }
+if (!on) return;
+const n = lvNames(run.params0);
+setText($('rc-lv'), `World response at the start: ${isPhone() ? lvLine(run.params0) : n}`);
+setText($('rc-names'), n);
+$('rc-set').ariaHasPopup = isDesktop() ? null : 'dialog';
 }
 const lvLine = (p) => respMeta().map((m) => fmtParam(m, p[m.key])).join(' · ');
-function fromRun() { adoptRunSetup(); setup.seed = run.seed; carry('run'); }
+const lvNames = (p) => respMeta().map((m) => `${pgLabel(m)} ${fmtParam(m, p[m.key])}`).join(' · ');
+function fromRun(src) { adoptRunSetup(); setup.seed = run.seed; carry(src || 'run'); }
 function rcSet() {
 if (!ready()) return;
 if (isDesktop()) { respOpen(); return; }
-fromRun();
+suViaSet = true;
+fromRun('this');
 openSetup($('rc-set'), () => $('rp-surveillance'));
 }
-let respAdj = false, suSheet = null;
+let respAdj = false, suSheet = null, suViaSet = false;
 function respFold() {
 const f = !!sim && !isPhone() && !$('country').hidden && !respAdj;
 $('response').classList.toggle('is-folded', f);
-if (f) setText($('rb-lv'), `${ready() ? 'Ready · day 0 · ' : ''}World response: ${lvLine(sim.params)}`);
+if (!f) return;
+setText($('rb-lv'), `${readyShown() ? 'Ready · day 0 · ' : ''}World response: ${lvLine(sim.params)}`);
+setText($('rb-names'), lvNames(sim.params));
 }
 function respOpen() {
 const s = $('response-sliders');
@@ -16958,8 +17219,9 @@ let a, b;
 if (!P) { const c = !ZSim.PRESETS[id]; a = `Simulation 1 of 5: Zombie outbreak (fictional)${c ? ', custom strain' : ''}`; b = `1 of 5: Zombie (fictional)${c ? ', custom' : ''}`; }
 else if (k >= 0) { b = `${k + 2} of 5: ${PGE.PRESETS[id].label}`; a = 'Simulation ' + b; }
 else { a = 'Disease outbreak, custom settings'; b = 'Custom disease'; }
-setText($('rl-long'), P ? T('run.label', { sim: a }) : a);
-setText($('rl-short'), P ? T('run.labelShort', { sim: b }) : b);
+const rd = readyShown();
+setText($('rl-long'), rd ? W('run.labelReady', { sim: a }) : P ? T('run.label', { sim: a }) : a);
+setText($('rl-short'), rd ? W('run.labelReadyShort', { sim: b }) : P ? T('run.labelShort', { sim: b }) : b);
 }
 function suInit() {
 const d = $('setup'), head = d.querySelector('.panel-head');
@@ -16969,9 +17231,10 @@ head.after(cols);
 const w = hel('div', { id: 'su-where' }, null, L), pzRow = $('pz-select').parentNode;
 w.append(pzRow);
 $('pz-random').before(hel('button', { id: 'su-more', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'su-when' }));
+hel('span', { id: 'su-mt' }, null, $('su-more'));
 const when = hel('div', { id: 'su-when' }, null, w);
 hel('div', { class: 'su-two' }, null, when).append($('setup-region-row'), $('month-select').parentNode);
-hel('p', { id: 'su-hint', class: 'help' }, null, when);
+hel('p', { id: 'su-hint', class: 'help' }, null, $('month-select').parentNode);
 $('month-select').setAttribute('aria-describedby', 'su-hint');
 $('su-more').addEventListener('click', () => setAttr($('su-more'), 'aria-expanded', w.classList.toggle('is-open')));
 const ch = hel('div', { id: 'su-chooser', role: 'group', 'aria-labelledby': 'su-ch-h' }, null, L);
@@ -17021,7 +17284,7 @@ d.querySelectorAll('.preset').forEach((lab) => lab.addEventListener('click', (e)
 const i = lab.querySelector('input');
 if (e.target !== i && i.checked && isPhone()) { setup.desc = !setup.desc; suDesc(); }
 }));
-onMQ(MQ.phone, () => { suPlace(); suDesc(); respFold(); });
+onMQ(MQ.phone, () => { suPlace(); suDesc(); respFold(); syncReady(); if (!$('setup').hidden) suSync(); });
 const rl = hel('div', { id: 'run-label', role: 'region', 'aria-label': 'Simulation', hidden: true });
 $('demo-note').after(rl);
 hel('span', { id: 'rl-long', class: 'rl-long' }, null, rl);
@@ -17034,12 +17297,17 @@ $('transport-slot').after(rc);
 new ResizeObserver(padSheet).observe($('country'));
 onMQ(MQ.phone, padSheet);
 hel('span', { id: 'rc-lv' }, null, rc);
-hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-lv' }, 'Set', rc).addEventListener('click', rcSet);
+hel('span', { id: 'rc-names', class: 'sr-only', hidden: true }, null, rc);
+hel('button', { id: 'rc-set', type: 'button', 'aria-describedby': 'rc-names' }, 'Set', rc).addEventListener('click', rcSet);
 $('resp-title').before(hel('p', { id: 'resp-ready', class: 'kicker', hidden: true }, 'Ready · day 0'));
+const rj = hel('button', { id: 'resp-jump', type: 'button', class: 'link', hidden: true }, W('resp.jump'), $('response'));
+rj.addEventListener('click', () => { focusEl($('resp-result')); $('resp-result').scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); });
+window.addEventListener('scroll', () => { if (!rj.hidden) respPoint(); }, { passive: true });
 const rb = hel('p', { id: 'resp-bar' });
 $('response').prepend(rb);
 hel('span', { id: 'rb-lv' }, null, rb);
-hel('button', { id: 'rb-adj', type: 'button', class: 'link', 'aria-describedby': 'rb-lv' }, 'Adjust', rb).addEventListener('click', respOpen);
+hel('span', { id: 'rb-names', class: 'sr-only', hidden: true }, null, rb);
+hel('button', { id: 'rb-adj', type: 'button', class: 'link', 'aria-describedby': 'rb-names' }, 'Adjust', rb).addEventListener('click', respOpen);
 $('cp-close').before(hel('button', { id: 'cp-pause', type: 'button' }));
 $('cp-pause').addEventListener('click', () => $('btn-play').click());
 d.after(hel('div', { id: 'su-cover' }));
@@ -17115,7 +17383,8 @@ inp.closest('.slider-row').classList.toggle('is-changed', ch);
 if (ch) setAttr(inp, 'aria-valuetext', `${fmtParam(m, lv[m.key], true)}, changed from the default ${fmtParam(m, d, true)}`);
 });
 setDisabled($('su-reset'), !dif);
-setText($('su-source'), setup.msg[setup.mode] || SRC[setup.src[setup.mode]]);
+const sk = setup.src[setup.mode];
+setText($('su-source'), setup.msg[setup.mode] || (sk === 'this' ? W('setup.srcThis') : SRC[sk]));
 const rm = own && isPgParams(sim.params) === P ? respMeta() : [];
 const use = rm.some((m) => sim.params[m.key] !== run.params0[m.key]) && rm.some((m) => sim.params[m.key] !== lv[m.key]);
 setHidden($('su-use'), !use);
@@ -17123,14 +17392,15 @@ if (use) setText($('su-use').firstChild, run.fromDemo ? `Use the levels you set 
 const pa = own && !sim.outcome;
 setHidden($('su-paused'), !pa);
 if (pa) $('setup').setAttribute('aria-describedby', 'su-paused'); else $('setup').removeAttribute('aria-describedby');
-const n0 = own && sim.day === 0 ? orders0Net().length : 0;
-setText($('su-foot'), P && $('btn-start').disabled ? $('pg-check').textContent : `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${n0} day-0 order${n0 > 1 ? 's' : ''}).` : `Replaces your run (day ${sim.day}).`}`);
+const o0 = own && sim.day === 0 ? orders0Net() : [], n0 = o0.length, ph = isPhone(), cnt = `${n0} day-0 order${n0 > 1 ? 's' : ''}`, on = n0 === 1 ? orderOf(o0[0].key, o0[0].kind) : cnt;
+const drop = suViaSet && n0 ? ` Drops ${ph && on.length > 30 ? cnt : on}.` : '';
+setText($('su-foot'), P && $('btn-start').disabled ? $('pg-check').textContent : ph && n0 ? (drop ? `Replaces your run.${drop}` : `Replaces your run (${cnt})`) : `Opens ready at day 0. ${!own ? 'Replaces the demo.' : n0 ? `Replaces your run (day 0, ${cnt}).${drop}` : `Replaces your run (day ${sim.day}).`}`);
 const cus = P ? !PGE.PRESETS[PGE.presetOf(setup.dis)] : !ZSim.PRESETS[ZSim.strainOf(setup.strain)];
 setHidden($('su-custom'), !cus);
 if (cus) setText($('su-back'), `Back to ${(P ? PGE.PRESETS[setup.lastPg] : ZSim.PRESETS[setup.lastStrain]).label}`);
 const i = world.indexOf(setup.pz);
-const mt = (isSplit(i) ? rName(rFirstOf(i) + setup.region) + ' · ' : '') + MONTHS[setup.month - 1];
-setText($('su-more'), mt);
+const mt = MONTHS[setup.month - 1] + (isSplit(i) ? ' · ' + rName(rFirstOf(i) + setup.region) : '');
+setText($('su-mt'), MONTHS[setup.month - 1]);
 setAttr($('su-more'), 'aria-label', `${mt}: more where and when settings`);
 suDesc();
 }
@@ -17164,6 +17434,7 @@ try { $('ec-chain-title').scrollIntoView({ block: 'start', behavior: reduced() ?
 });
 $('final-pill').addEventListener('click', () => {
 const ec = $('endcard');
+if (ec.hidden) showEndcard($('final-pill'));
 setHidden($('final-pill'), true);
 try { ec.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { }
 focusEl($('ec-title'));
@@ -17182,6 +17453,7 @@ boardT(true);
 panelT(true);
 if (tableOn) tableT(true);
 updateMapAria();
+fogSyncControls();
 if (fogActive()) { drawAreas(); drawGhosts(); placeEndLabels(); }
 renderRespResult();
 if (endShownFor === sim) return;
@@ -17273,9 +17545,10 @@ const rows = [
 if (o.type === 'contained') { const lc = lastToClear(o); rows.push(['Last to clear', lc && lc.i >= 0 ? `${nameStart(lc.i)}, on day ${lc.day}` : 'None']); }
 return { sub, rows, note: pgTotals(sim.params, true) };
 }
-function showEndcard(trigger) {
+function showEndcard(trigger, first) {
 const o = sim && sim.outcome;
 if (!o) return;
+endClosed = false;
 const s = o.summary || {};
 const pzKey = s.patientZero || run.pz, pzI = world.indexOf(pzKey);
 const hold = holdoutOf(s, pzKey), holdI = hold ? world.indexOf(hold.key) : -1;
@@ -17348,12 +17621,12 @@ const ec = $('endcard');
 const wasHidden = ec.hidden;
 if (isPhone() && !$('country').hidden) closePanel(false);
 ec.hidden = false;
-if (wasHidden) sheetOpened(ec, trigger || null);
+if (wasHidden) sheetOpened(ec, trigger || null, first);
 showFinalPill();
 }
 const fogRatio = (x) => (x >= 10 ? Math.round(x).toLocaleString('en-US') : x.toFixed(1));
 const rvB = (i, nm) => `<button type="button" class="link rv-c" data-key="${keyOf(i)}">${esc(nm)}<\/button>`;
-const rvList = (a) => { const b = a.map((i) => rvB(i, nameStart(i))).join(', '); return `<li class="rv-names">${a.length > 3 ? `<details><summary>Show which<\/summary>${b}<\/details>` : b}<\/li>`; };
+const rvList = (a, k) => { const b = a.map((i) => rvB(i, nameStart(i))).join(', '); return `<li class="rv-names">${a.length > 3 ? `<details><summary aria-label="${esc(W(k))}">Show which<\/summary>${b}<\/details>` : b}<\/li>`; };
 function rvMap(on) { const b = $('ec-reveal-map'); setClass(b, on ? 'on' : ''); setText(b, on ? 'Back to official figures' : 'Show the true map'); }
 function rvNames(R) {
 const st = sim.state, E = R.day, v = fogCall((o) => o.view(E), null), gd = sim._govDown || [], out = [[], []];
@@ -17370,6 +17643,7 @@ function renderReveal() {
 const box = $('ec-reveal'), btn = $('ec-reveal-map');
 const R = sim && sim.outcome && fog.everOn && fog.obs && fog.sim === sim ? fogCall((o) => o.reveal(), null) : null;
 for (const id of ['ec-rv-sum', 'ec-truth']) setHidden($(id), !R);
+$(R ? 'ec-truth' : 'ec-title').after($('ec-sub'));
 if (!R) { setHidden(box, true); return; }
 const total = (k, a, b, ka, kb) => `<li class="rv-total"><span class="rv-k">${esc(k)}<\/span> <span class="rv-o">${esc(a)} ${ka}<\/span> · <span class="rv-t">${esc(b)} ${kb}<\/span><\/li>`;
 const W = R.world || {}, items = [];
@@ -17387,7 +17661,7 @@ const ratio = g.ratio == null ? '' : g.cases > g.victims ? (pg() ? T('rv.overImp
 const s = pg() ? T(g.ratio == null ? 'rv.firstOnly' : 'rv.gap', { country: '', a: fmtCount(g.cases), b: fmtCount(g.victims), ratio })
 : g.ratio == null ? `: only its first case reported, ${fmtCount(g.victims)} in truth`
 : `: ${fmtCount(g.cases)} reported, ${fmtCount(g.victims)} in truth (${ratio})`;
-items.push(`<li class="rv-gap"><span>${rvB(i, nameStart(i))}:<\/span> <span>${esc(s.slice(2))}<\/span><\/li>`);
+items.push(`<li class="rv-gap"><span>${rvB(i, nameStart(i) + ':')}<\/span> <span>${esc(s.slice(2))}<\/span><\/li>`);
 }
 let big = null;
 for (const c of R.coverups || []) if (!big || c.victims > big.victims) big = c;
@@ -17400,24 +17674,26 @@ else if (S.count > 0) {
 items.push(`<li class="rv-silent">${esc(`${S.count} ${S.count === 1 ? 'country was' : 'countries were'} hit but never reported a case` +
 (S.coveredUp > 0 ? (S.count === 1 ? ' (it knew and kept quiet)' : ` (${S.coveredUp} of them knew and kept quiet)`) : '') + (S.fell > 0 ? (S.count === 1 ? '; it fell' : `; ${S.fell} of them fell`) : ''))}<\/li>`);
 }
-if (S.count > 0 && nm && nm[0].length === S.count) items.push(rvList(nm[0]));
+if (S.count > 0 && nm && nm[0].length === S.count) items.push(rvList(nm[0], 'rv.whichNever'));
 const F = R.frozen || {};
 if (F.count > 0) items.push(`<li class="rv-frozen">${esc(`${F.count} ${F.count === 1 ? 'country stopped reporting: its government fell or lost contact' : 'countries stopped reporting: their governments fell or lost contact'}`)}<\/li>`);
-if (F.count > 0 && nm && nm[1].length === F.count) items.push(rvList(nm[1]));
+if (F.count > 0 && nm && nm[1].length === F.count) items.push(rvList(nm[1], 'rv.whichFrozen'));
 setHTML($('ec-reveal-list'), items.join(''));
 const L = [];
-for (let i = 0; i < N; i++) { const f = sim.state.firstDay[i], r = f >= 0 && announcedBy(i, R.day) && fogReports(i); if (r && r.pub.length) L.push(r.pub[0] - f); }
-L.sort((a, b) => a - b);
-const m = L.length ? Math.round((L[(L.length - 1) >> 1] + L[L.length >> 1]) / 2) : -1;
-setText($('ec-rv-late'), m < 0 ? '' : `Countries first reported a median of ${m} ${m === 1 ? 'day' : 'days'} after their first true case.`);
-setHidden(btn, !fog.on);
+let lone = -1;
+for (let i = 0; i < N; i++) { const f = sim.state.firstDay[i], r = f >= 0 && announcedBy(i, R.day) && fogReports(i); if (r && r.pub.length) { L.push(r.pub[0] - f); lone = i; } }
+const m = L.length ? Math.round(pfMed(L)) : -1;
+const late = `${m} ${m === 1 ? 'day' : 'days'}`;
+setText($('ec-rv-late'), m < 0 ? '' : L.length === 1 ? rvLate(nameStart(lone), late) : `Countries first reported a median of ${late} after their first true case.`);
+setHidden(btn, !fog.on && !fog.trueMap);
 rvMap(fog.trueMap);
 setHidden(box, false);
 }
+let endClosed = false;
 function showFinalPill() {
 const pill = $('final-pill'), ec = $('endcard');
 if (!pill) return;
-let dir = 0;
+let dir = endClosed && ec.hidden && !(isPhone() && !$('country').hidden) ? 2 : 0;
 if (!ec.hidden && !isPhone() && !tableOn) {
 const r = ec.getBoundingClientRect(), vh = window.innerHeight;
 const seen = Math.min(r.bottom, vh) - Math.max(r.top, 0);
@@ -17430,29 +17706,33 @@ if (hadFocus && !ec.hidden) focusEl($('ec-title'));
 return;
 }
 const mt = map.wrap.getBoundingClientRect().top;
-const float = dir < 0 || mt < 0 || mt > window.innerHeight - 80;
+const float = dir > 1 || !$('true-banner').hidden || dir < 0 || mt < 0 || mt > window.innerHeight - 80 || tableOn;
 const home = float ? document.body : map.wrap;
 if (pill.parentNode !== home) {
 home.appendChild(pill);
 if (hadFocus) focusEl(pill);
 }
 pill.classList.toggle('is-floating', float);
-setText(pill.querySelector('.pill-arrow') || pill, dir > 0 ? '↓' : '↑');
+setText(pill.querySelector('.pill-arrow') || pill, dir > 1 ? '' : dir > 0 ? '↓' : '↑');
 }
 function closeEndcard(restore) {
 const ec = $('endcard');
 setHidden($('final-pill'), true);
+endClosed = false;
 if (ec.hidden) return;
 const hadFocus = ec.contains(document.activeElement);
 ec.hidden = true;
+if (restore === true && sim && sim.outcome) { endClosed = true; showFinalPill(); }
 sheetClosed(ec, restore, hadFocus);
 }
 let oddsTok = 0;
+const oddsVerb = (i, n) => W((n === 1 ? 'odds.one' : 'odds.v') + i);
 let oddsRes = null;
 function initOdds() {
 $('odds-run').addEventListener('click', runOdds);
 $('resp-check').addEventListener('click', () => pfStart(true));
 $('resp-cancel').addEventListener('click', () => pf && pf.state === 'run' && pfStop(pf, 'cancel'));
+$('resp-cancel').setAttribute('aria-describedby', 'resp-result');
 labelOdds();
 }
 const oddsTotal = () => (isPhone() ? 8 : (world.nR > 0 ? 10 : 20));
@@ -17478,7 +17758,7 @@ return;
 const mine = sim && sim.outcome ? endCat(sim.outcome, pg()) : -1, key = mine >= 0 ? mine : r.n.indexOf(Math.max(...r.n));
 setClass(fig, 'odds-figure is-' + ODDS_CLS[key]);
 setText($('odds-num'), String(r.n[key]));
-setText($('odds-unit'), W('odds.unitOf', { total: r.total, verb: W('odds.v' + key) }) + (mine >= 0 ? ', like this one' : ''));
+setText($('odds-unit'), W('odds.unitOf', { total: r.total, verb: oddsVerb(key, r.n[key]) }) + (mine >= 0 ? ', like this one' : ''));
 }
 function cancelOdds() {
 oddsTok++;
@@ -17552,7 +17832,7 @@ fitSegLabels();
 oddsPh();
 const txt = $('odds-text');
 txt.removeAttribute('aria-busy');
-setText(txt, W('odds.text', { total, list: cats.map((i) => `${n[i]} ${W('odds.v' + i)}`).join(', '), m: P ? fmtPct(med) : Math.round(med * 100) + '%' }));
+setText(txt, W('odds.text', { total, list: cats.map((i) => `${n[i]} ${oddsVerb(i, n[i])}`).join(', '), m: P ? fmtPct(med) : Math.round(med * 100) + '%' }));
 setOddsFigure({ n, total });
 setDisabled($('odds-run'), false);
 }
@@ -17630,8 +17910,6 @@ const b = $('btn-play');
 if (!b) return;
 const want = playing ? 'pause' : 'play';
 if (b._state !== want) { b._state = want; b.innerHTML = ICON[want]; b.setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
-setHTML($('cp-pause'), b.innerHTML);
-setAttr($('cp-pause'), 'aria-label', b.getAttribute('aria-label'));
 const over = !sim || !!sim.outcome;
 setAttr(b, 'aria-disabled', over);
 setAttr($('btn-step'), 'aria-disabled', over);
@@ -17644,6 +17922,10 @@ else status = ready() ? 'Ready · day 0 · press Play' : `Paused · day ${sim.da
 setText($('transport-status'), status);
 syncReady();
 if (ex.lock) exTransport();
+const c = $('cp-pause');
+setHTML(c, b.innerHTML);
+setAttr(c, 'aria-label', b.getAttribute('aria-label'));
+setAttr(c, 'aria-disabled', b.getAttribute('aria-disabled'));
 }
 function sayDay() { live.dayDue = false; announce($('scrubber').getAttribute('aria-valuetext'), true); }
 function syncDayBtns(a, quiet) {
@@ -17946,7 +18228,7 @@ setup.seed = run.seed; adoptRunSetup();
 }
 const willPlay = !!(cfg.autoplay && !reduced());
 const pzWhere = pzRegion() >= 0 ? rAddress(pzRegion()) : nameIn(run.pzIdx);
-if (cfg.quiet) announce(cfg.quiet);
+if (cfg.quiet) announce(cfg.quiet, true);
 else if (cfg.adopt) resetLive(cfg.live || '');
 else resetLive((pg() ? T('live.start', { kind: 'New outbreak', preset: strainName(run.params0), where: pzWhere })
 : `${run.demo ? 'Demo outbreak' : 'New outbreak'}: ${strainName(run.params0)} strain, patient zero in ${pzWhere}. `) +
@@ -18004,10 +18286,7 @@ syncSetupForm();
 fxAddFlights(fxFlights(D.startDay - 3), true);
 fxRender(performance.now());
 if (!reduced()) play();
-else {
-focusEl($('btn-play'));
-try { $('btn-play').scrollIntoView({ block: 'nearest' }); } catch (e) { }
-}
+else focusEl($('btn-play'));
 }
 function loadFromHash() {
 let h = '';
@@ -18039,7 +18318,7 @@ if (c === 'Slash') return e.shiftKey ? '?' : '/';
 return k;
 }
 function syncKeyHints() {
-$('btn-guide').title = keysOn ? 'How the simulation works (G)' : 'How the simulation works';
+$('btn-guide').title = keysOn ? 'How it works (G)' : 'How it works';
 $('btn-help').title = keysOn ? 'Shortcuts and data sources (?)' : 'Shortcuts and data sources';
 const list = $('help-list');
 list.classList.toggle('keys-off', !keysOn);
@@ -18123,6 +18402,7 @@ if (tl.tip && !tl.tip.hidden) hideStoryTip();
 function handleEscape() {
 if (ex.halted) { exDisarm(); return true; }
 if (tipsShown()) { hideTips(); return true; }
+if (exSheetOpen() && exArmedOn($('ex-pl-start'))) { exDisarm(); return true; }
 if (exSheetOpen()) { if (!document.activeElement.matches('#ex-pl textarea, #ex-pl input:not([type=radio], [type=checkbox])')) exClose(); return true; }
 if (exDisarm()) return true;
 if (guideOpen()) { closeGuide(true); return true; }
@@ -18143,7 +18423,7 @@ if (exSheetOpen() || (ex.lock && exKey(e, tag, t))) return;
 const k = shortcutKey(e);
 if (!keysOn && CHAR_KEY.test(k)) return;
 if (guideOpen()) { if (k === 'G') { e.preventDefault(); closeGuide(true); } return; }
-if (t.closest && t.closest('#setup, #help')) { if (k === '?') toggleHelp(); return; }
+if ((t.closest && t.closest('#setup, #help')) || !$('setup').hidden) { if (k === '?') toggleHelp(); return; }
 const role = t.getAttribute ? t.getAttribute('role') : null;
 switch (k) {
 case ' ': case 'Spacebar':
@@ -18157,8 +18437,9 @@ if (role === 'tab' || role === 'radio' || role === 'slider') return;
 if (!sim) return;
 e.preventDefault();
 setViewDay(viewDay() + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1));
+sayDay();
 break;
-case '1': case '2': case '3': setSpeed(+k, true); break;
+case '1': case '2': case '3': setSpeed(+k, true); announce(document.querySelector(`#speed [data-speed="${k}"]`).getAttribute('aria-label'), true); break;
 case 'R': keepFocus(replay); break;
 case 'N': keepFocus(newSeed); break;
 case '/': e.preventDefault(); if (tableOn) setTable(false); focusEl($('country-search')); break;
@@ -18177,7 +18458,7 @@ default: break;
 }
 function syncMetric() {
 const b = $('btn-metric');
-setText(b, W(metricHumans ? 'map.metric.on' : 'map.metric'));
+setText(b, W(metricHumans ? 'map.metric.on' : fogActive() ? 'map.metric.fog' : 'map.metric'));
 b.classList.toggle('on', metricHumans);
 }
 function initMapTools() {
@@ -18215,8 +18496,10 @@ if (!c) { if (fuzzy) { inp.setAttribute('aria-invalid', 'true'); searchStatus('N
 inp.removeAttribute('aria-invalid');
 fieldStatus(sst, `Showing ${c.name}.`, false, true);
 alignSearch();
-if (selIdx === world.indexOf(c.key) && !$('country').hidden) return;
+if (selIdx === world.indexOf(c.key) && !$('country').hidden && !fuzzy) return;
 selectCountry(c.key, { trigger: inp });
+const k = c.key;
+setTimeout(() => { if (!isPhone() && !$('country').hidden && selIdx === world.indexOf(k)) selectCountry(k, { trigger: inp }); }, 120);
 };
 inp.addEventListener('change', () => go(false));
 inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(true); } });
@@ -18273,11 +18556,15 @@ const on = (fog.on || ex.lock) && !failDis;
 setAttr(btn, 'aria-pressed', on && !fog.trueMap);
 if (box.checked !== on) box.checked = on;
 setHidden($('fog-stamp'), !fogActive());
-const tm = !!(fog.trueMap && sim && sim.outcome && fog.sim === sim && fog.obs && !ex.lock);
+const tm = !!(fog.trueMap && sim && (sim.outcome || ex.lock) && fog.sim === sim && fog.obs);
 setHidden($('true-stamp'), !tm);
 setHidden($('true-banner'), !tm);
+if (!$('final-pill').hidden) showFinalPill();
 $('endcard').classList.toggle('is-strip', tm && isPhone());
-if (!fogActive()) setHidden($('fog-note'), true);
+const over = !!(sim && sim.outcome && !ex.lock);
+if (!fogActive() || over) fogNote(false);
+if (over && document.activeElement === $('fog-stamp')) { focusEl($('btn-play')); $('btn-play').scrollIntoView({ block: 'nearest' }); }
+setDisabled($('fog-stamp'), over);
 bodyClass('fog-on', fogActive());
 }
 function pgStampEl(id, parent, before, cls) {
@@ -18291,7 +18578,7 @@ if (mode === MODE || !PGE) return;
 MODE = mode;
 const on = pg();
 if (!modeTexts) {
-modeTexts = [[document.querySelector('.standfirst'), null, 'mast.standfirst'], [$('btn-metric'), null, 'map.metric'],
+modeTexts = [[document.querySelector('.standfirst'), null, 'mast.standfirst'],
 [$('cp-bitten').previousElementSibling, null, 'cp.exposed'], [$('cp-hidden-row').querySelector('dt'), null, 'cp.fifth'],
 [$('cp-route-title'), null, 'cp.route'], [$('cp-why-title'), null, 'cp.why'], [$('board-title'), null, 'board.title'], [$('fog-note-t'), null, 'fog.note']];
 for (const m of modeTexts) m[1] = m[0].textContent;
@@ -18348,6 +18635,7 @@ const on = fogActive();
 fogSyncControls();
 vcache.sim = null; rvcache.sim = null; ovc.obs = null;
 fogMarkSeen();
+syncMetric();
 if (on === fogShown) return;
 fogShown = on;
 for (const [el, off, onText] of fogLabelEls()) if (el) setText(el, on ? onText : off);
@@ -18378,6 +18666,7 @@ headlineForView();
 tl.storyKey = '';
 tl.storySig = '';
 drawTimelineAll();
+syncResponseState();
 renderRespResult();
 renderView();
 updateMapAria();
@@ -18390,20 +18679,26 @@ fxRender(performance.now());
 }
 const FOG_ON_TEXT = 'Fog of war on: you see only what governments report, as of their last report.';
 const FOG_OFF_TEXT = 'Fog of war off: you see the true state.';
+let fogNoteGone = false;
+function fogNote(on) {
+setHidden($('fog-note'), !on);
+setAttr($('fog-stamp'), 'aria-expanded', !!on);
+}
 function setFog(on) {
 if (!zOfficial() || ex.lock) { if (ex.lock) exMapFlip(); return; }
 on = !!on;
 if (fog.failed && sim && fog.sim === sim) { fogSyncControls(); return; }
-const changed = fog.on !== on || fog.trueMap;
+const end = !on && (fog.on || fog.trueMap) && !!(sim && sim.outcome && fog.sim === sim && fog.obs);
+const changed = fog.on !== on || fog.trueMap !== end;
 fog.on = on;
-fog.trueMap = false;
+fog.trueMap = end;
 store.set('zed.fog', on ? '1' : '0');
 if (fogActive()) fog.everOn = true;
 if (!changed) { fogSyncControls(); return; }
 fogRefresh();
-announce(on ? FOG_ON_TEXT : FOG_OFF_TEXT, true);
+announce(end ? 'Showing the true map.' : on ? FOG_ON_TEXT : FOG_OFF_TEXT, true);
 }
-function toggleFog() { setFog(fog.trueMap ? true : !fog.on); if (fogActive()) setHidden($('fog-note'), false); }
+function toggleFog() { setFog(fog.trueMap ? true : !fog.on); if (fogActive() && !fogNoteGone && !sim.outcome) fogNote(true); }
 function initFog() {
 fog.on = store.get('zed.fog') === '1';
 $('btn-fog').addEventListener('click', toggleFog);
@@ -18411,20 +18706,44 @@ $('setup-fog').addEventListener('change', (e) => setFog(e.target.checked));
 const tmap = (on) => {
 if (!fog.obs || !sim || !sim.outcome) return;
 fog.trueMap = on;
+if (!on && !fog.on) { fog.on = true; store.set('zed.fog', '1'); }
 fogRefresh();
 announce(on ? 'Showing the true map.' : 'Back to official figures.', true);
-if (on && !isDesktop()) { try { map.wrap.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { } }
+if (on && !isDesktop()) {
+const to = Math.min(scrollY + map.wrap.getBoundingClientRect().top, document.documentElement.scrollHeight - innerHeight), moved = !isPhone() && Math.abs(to - scrollY) > 1;
+try { map.wrap.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { }
+if (moved) focusEl($('true-off'));
+}
 };
 $('ec-reveal-map').addEventListener('click', () => tmap(!fog.trueMap));
-$('true-off').addEventListener('click', () => { tmap(false); focusEl($('ec-reveal-map')); });
-$('fog-stamp').addEventListener('click', () => setHidden($('fog-note'), false));
-$('fog-note-x').addEventListener('click', () => { const f = $('btn-fog'); setHidden($('fog-note'), true); focusEl(f.disabled ? $('fog-stamp') : f); });
+$('true-off').addEventListener('click', () => {
+if (ex.lock) exMapFlip(); else tmap(false);
+const b = $('ec-reveal-map'), t = focusable(b) ? b : $('btn-fog');
+focusEl(t);
+t.scrollIntoView({ block: 'nearest' });
+});
+$('fog-stamp').addEventListener('click', () => {
+const n = $('fog-note'), foot = viewFoot(), r0 = n.getBoundingClientRect();
+if (!n.hidden && r0.top >= 0 && r0.bottom <= foot) { fogNoteGone = true; fogNote(false); return; }
+fogNote(true);
+const r = n.getBoundingClientRect(), dy = r.top < 0 ? r.top - 8 : Math.max(0, r.bottom - foot + 8);
+if (!dy) return;
+const sb = $('fog-stamp').getBoundingClientRect(), away = sb.top - dy < 0 || sb.bottom - dy > foot;
+scrollBy({ top: dy, behavior: reduced() ? 'auto' : 'smooth' });
+if (away) focusEl(n);
+});
+$('fog-note-x').addEventListener('click', () => {
+const f = $('btn-fog'), t = f.disabled ? $('fog-stamp') : f;
+fogNoteGone = true; fogNote(false); focusEl(t);
+const b = t.getBoundingClientRect();
+if (b.top < 0 || b.bottom > viewFoot()) t.scrollIntoView({ block: 'nearest' });
+});
 $('fog-note-g').addEventListener('click', () => {
 openGuide($('fog-note-g'));
 const s = $('g-official'), h = s && (s.querySelector('h3, h4') || s);
 if (h) { if (!h.hasAttribute('tabindex')) h.tabIndex = -1; h.scrollIntoView(); focusEl(h); }
 });
-$('ec-reveal-list').addEventListener('click', (e) => { const b = e.target.closest('button[data-key]'); if (b) selectCountry(b.getAttribute('data-key'), { trigger: b, fromCard: true }); });
+$('ec-reveal-list').addEventListener('click', (e) => { const b = e.target.closest('button[data-key]'); if (b) selectCountry(b.getAttribute('data-key'), { trigger: b }); });
 fogSyncControls();
 }
 let layoutRaf = 0;
@@ -18449,7 +18768,7 @@ ro.observe($('timeline'));
 }
 window.addEventListener('resize', scheduleLayout);
 onMQ(MQ.phone, () => { scheduleLayout(); labelOdds(); if (selIdx >= 0) renderPanel(true); });
-onMQ(MQ.desktop, () => { positionCallout(); exFacPlace(); });
+onMQ(MQ.desktop, () => { positionCallout(); exFacPlace(); syncReady(); });
 onMQ(MQ.reduced, () => { fxClearMotion(); fx.staticList = null; fxRender(performance.now()); });
 onMQ(MQ.dark, onThemeChange);
 document.addEventListener('visibilitychange', () => {
@@ -19409,6 +19728,7 @@ const el = $('ex-status');
 if (!el) return;
 clearTimeout(el._t);
 el.textContent = '';
+el._said = text;
 if (text) el._t = setTimeout(() => { el.textContent = text; }, 80);
 }
 function exBlocked(text) { ex.notice = text; exSay(text); setText($('transport-status'), text); }
@@ -19423,21 +19743,37 @@ function exNote(s) { noteArrivals(s); noteSea(s); pgNote(s); }
 function exTwo(btn, label, act) {
 if (ex.armed && ex.armed.btn === btn) { exDisarm(); exSay(''); act(); return; }
 exDisarm();
-ex.armed = { btn, text: btn.textContent, al: btn.getAttribute('aria-label') };
+ex.armed = { btn, text: btn.textContent, al: btn.getAttribute('aria-label'), label };
 btn.textContent = label;
 btn.removeAttribute('aria-label');
 btn.classList.add('ex-armed');
-btn.addEventListener('blur', exDisarm, { once: true });
+btn.addEventListener('blur', exBlurred, { once: true });
 exSay(label);
+if (btn === document.activeElement) exInView(btn);
 }
-function exDisarm() {
+const EX_PRESS_END = ['mouseup', 'dragend', 'contextmenu', 'keydown'];
+function exBlurred(e) {
+if (!ex.down) { exDisarm(e); return; }
+const a = ex.armed, later = () => setTimeout(done, 0), done = () => {
+document.removeEventListener('click', done, true);
+EX_PRESS_END.forEach((n) => document.removeEventListener(n, later, true));
+if (ex.armed === a) exDisarm(e);
+};
+document.addEventListener('click', done, true);
+EX_PRESS_END.forEach((n) => document.addEventListener(n, later, true));
+}
+function exDisarm(e) {
 const a = ex.armed;
 if (!a) return false;
 ex.armed = null;
 a.btn.classList.remove('ex-armed');
-a.btn.removeEventListener('blur', exDisarm);
+a.btn.removeEventListener('blur', exBlurred);
+const said = $('ex-status') && $('ex-status')._said;
+if (said && (said === a.label || said.endsWith(' ' + a.label))) exSay('');
+if (ex.notice === a.label) { ex.notice = ''; updateTransport(); }
 if (a.btn.isConnected) a.btn.textContent = a.text;
 if (a.al) a.btn.setAttribute('aria-label', a.al);
+if (e && ex.sheet === 'plan' && ex.pl && ex.pl.held && ex.pl.held.length) { exSay(ex.pl.held.join(' ')); ex.pl.held = []; }
 return true;
 }
 const exArmedOn = (el) => !!(ex.armed && ex.armed.btn === el);
@@ -19509,8 +19845,14 @@ sh.addEventListener('click', exSheetClick);
 sh.addEventListener('submit', (e) => e.preventDefault());
 sh.addEventListener('change', exSheetChange);
 sh.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#ex-pl')) { exPlRead(e.target); exPlSees(e.target); exPlModeRedraw(); } });
-sh.addEventListener('mousedown', (e) => { ex.press = !e.button && !e.target.closest('select'); }, true);
-['mouseup', 'dragend', 'contextmenu', 'keydown'].forEach((n) => document.addEventListener(n, exPlPress, true));
+sh.addEventListener('mousedown', (e) => {
+ex.press = !e.button;
+clearTimeout(ex.pressT);
+if (ex.press && e.target.closest('select')) ex.pressT = setTimeout(exPlPress, 350);
+}, true);
+EX_PRESS_END.forEach((n) => document.addEventListener(n, exPlPress, true));
+document.addEventListener('mousedown', () => { ex.down = true; }, true);
+EX_PRESS_END.forEach((n) => document.addEventListener(n, () => { ex.down = false; }, true));
 const halt = attrs($('ex-halt'), 'ex-halt', { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'ex-halt-text' });
 halt.addEventListener('click', exHaltClick);
 exTrap(halt);
@@ -19523,7 +19865,7 @@ d.addEventListener('submit', (e) => e.preventDefault());
 d.addEventListener('keydown', exTabKey);
 const f = attrs($('ex-fac'), 'panel ex-fac', { 'aria-labelledby': 'ex-fac-title' });
 f.addEventListener('click', exFacClick);
-f.addEventListener('change', (e) => { const t = e.target; if (t.id === 'ex-weeks') { ex.weeks = +t.value || 1; exRenderDesk(); exRenderFac(); updateTransport(); const w = $('ex-weeks-warn'); if (!w.hidden) exSay(w.textContent); } else if (t.id === 'ex-proj') { bodyClass('ex-proj', t.checked); scheduleLayout(); } });
+f.addEventListener('change', (e) => { const t = e.target; if (t.id === 'ex-weeks') { ex.weeks = +t.value || 1; exRenderDesk(); exRenderFac(); updateTransport(); const w = $('ex-weeks-warn'); if (!w.hidden) exSay(w.textContent); } else if (t.id === 'ex-proj') { bodyClass('ex-proj', t.checked); if ($('ex-desk-more')) $('ex-desk-more').open = !t.checked; scheduleLayout(); } });
 const sk = hel('button', { type: 'button', id: 'ex-skip', class: 'skip-link ex-skip', hidden: true }, xt('desk.skip'));
 $('masthead').after(sk);
 sk.addEventListener('click', () => { $('ex-desk-main').scrollTop = 0; exScroll('desk', true); focusEl($('ex-desk-title')); });
@@ -19747,7 +20089,9 @@ if (xy) { t.setAttribute('x', xy[0]); t.setAttribute('y', xy[1]); t.textContent 
 }
 function exFocusIn(el) {
 focusEl(el);
-if (!el || el !== document.activeElement) return;
+if (el && el === document.activeElement) exInView(el);
+}
+function exInView(el) {
 try { el.scrollIntoView({ block: 'nearest' }); } catch (e) { }
 const r = el.getBoundingClientRect(), h = window.innerHeight;
 if (r.height > h - 16) return;
@@ -19978,8 +20322,9 @@ const roles = exRoles();
 if (roles.indexOf(ex.role) < 0 && ex.role !== 'log') ex.role = roles[0];
 const tabs = roles.map((r) => [r, exTeam(r)]).concat([['log', xt('role.log')]]);
 d.innerHTML = `<div id="ex-desk-main"><header class="ex-desk-head"><h2 id="ex-desk-title" tabindex="-1">${esc(exPlan().title)}<\/h2><p id="ex-desk-week" class="ex-desk-week"><\/p>` +
+`<details id="ex-desk-more" class="ex-desk-more"${document.body.classList.contains('ex-proj') ? '' : ' open'}><summary>${exT('desk.more')}<\/summary>` +
 `<p class="ex-desk-cell">${esc(exCellText(exHome()))}<\/p><p class="ex-desk-obj">${exT('card.objectives')}: ${esc(exPlan().objectives || xt('card.noObjectives'))}<\/p>` +
-`<p id="ex-desk-saved" class="ex-desk-saved"><\/p>${exB('ex-brief-btn', 'brief.title')}${exB('ex-jump', 'fac.jump')}<\/header>` +
+`<p id="ex-desk-saved" class="ex-desk-saved"><\/p><\/details>${exB('ex-brief-btn', 'brief.title')}${exB('ex-jump', 'fac.jump')}<\/header>` +
 `<div class="ex-tabs" role="tablist" aria-labelledby="ex-desk-title">${tabs.map(([r, label]) => `<button type="button" role="tab" id="ex-tab-${r}" data-role="${r}" ` +
 `aria-controls="ex-pane" aria-selected="${r === ex.role}" tabindex="${r === ex.role ? 0 : -1}">${esc(label)}<span class="ex-n"><\/span><\/button>`).join('')}<\/div>` +
 `<div id="ex-pane" class="ex-pane" role="tabpanel" aria-labelledby="ex-tab-${ex.role}"><\/div><\/div>` +
@@ -20083,7 +20428,7 @@ return e === 'engine' ? 'desk.yourOrder' : e === 'request' ? 'desk.request' : 'd
 }
 function exNowHTML(kind) {
 const v = officialView(sim.day), i = world.indexOf(exHome()), ov = sim.overrides.get(exHome()) || {}, s = ((ex.pub || {}).home || {})[kind + 'Since'];
-return v && i >= 0 && (v.flags[i] & (kind === 'air' ? FLAG.AIR_CLOSED : FLAG.BORDER_CLOSED)) && ov[kind] !== 'closed' ? `${exT('desk.now')} <span class="ex-chip">${exT('val.closed')}<\/span> ${exT('desk.standing')}${s >= 0 ? ' · ' + exT('bf.since', { day: s }) : ''}` : '';
+return v && i >= 0 && (v.flags[i] & (kind === 'air' ? FLAG.AIR_CLOSED : FLAG.BORDER_CLOSED)) && ov[kind] !== 'closed' ? `${exT('desk.now')} <span class="ex-chip" title="${exT('desk.standing')}">${s >= 0 ? exT('desk.nowStanding', { day: s }) : exT('desk.nowStandingAny')}<\/span>` : '';
 }
 function exFieldsHTML(role, kind, pre) {
 const l = exLever(role, kind), p = pre || {}, chips = new Set(p.chips || []), L = ZX.LIMITS;
@@ -20254,7 +20599,10 @@ else if (b.id === 'ex-f-stage') exStage();
 else if (b.id === 'ex-play') exGo(b);
 else if (b.id === 'ex-again') exOpenSheet(exAgainMode(), b);
 else if (b.id === 'ex-brief-btn') exOpenSheet('brief', b);
-else if (b.id === 'ex-jump') exFocusIn($('ex-fac-title'));
+else if (b.id === 'ex-jump') {
+exFocusIn($('ex-fac-title'));
+try { $('ex-fac-title').scrollIntoView({ block: 'start' }); } catch (e) { }
+}
 else if (b.id === 'ex-bar-issue') {
 $('ex-issue-next').click();
 ex.footMsg = ex.issued;
@@ -20286,6 +20634,7 @@ if (miss) exTwo(btn, xt('desk.commitMissing', { n: miss }), go); else go();
 }
 function exReopen() {
 if (!ex.S || exPh() !== 'ready') return;
+exDisarm();
 let r;
 try { r = ex.S.reopen({ onStep: exNote }); } catch (e) { exHalt(e); return; }
 if (!r.ok) { exSay(r.reasonKey ? xt(r.reasonKey) : xt('fac.checkFailed', { week: ex.S.week() })); exRender(); return; }
@@ -20321,8 +20670,8 @@ if (!ex.S || !$('ex-fac-turn')) return;
 const S = ex.S, ph = exPh(), tn = S.turn(), at = exAt() && !ex.halted, done = exRevealed();
 $('ex-fac').classList.toggle('ex-done', done);
 setHidden($('ex-db'), !done);
-exLabel($('ex-db-map'), xt(fog.trueMap ? 'rv.hideMap' : 'rv.trueMap'));
-setText($('ex-fac-turn'), xt('fac.turn', { week: S.week(), day: tn ? tn.day : exPlan().start.day, phase: exPhaseLabel(ph) }));
+exLabel($('ex-db-map'), xt(fog.trueMap ? 'rv.backMap' : 'rv.trueMap'));
+setText($('ex-fac-turn'), done ? xt('fac.turnEnd', { week: S.week(), day: sim.day, phase: exPhaseLabel(ph) }) : xt('fac.turn', { week: S.week(), day: tn ? tn.day : exPlan().start.day, phase: exPhaseLabel(ph) }));
 const sel = $('ex-weeks'), n = Math.max(1, Math.min(ZX.LIMITS.maxTurnWeeks, S.weeksLeft()));
 if (sel.options.length !== n) sel.innerHTML = Array.from({ length: n }, (x, j) => exOpt(j + 1, false, j + 1)).join('');
 ex.weeks = Math.min(ex.weeks || 1, n);
@@ -20380,7 +20729,7 @@ exRenderFac();
 if (focusLost()) focusEl($('ex-inj-label'));
 } else if (id === 'ex-new-inject') exOpenSheet('inject', b);
 else if (id === 'ex-db-aar') exOpenAar(b);
-else if (id === 'ex-db-map') { if (exMapFlip()) exScroll('map'); }
+else if (id === 'ex-db-map') { if (exMapFlip() && fog.trueMap) { const m = $('map-wrap').getBoundingClientRect(); if (m.top < 0 || m.bottom > innerHeight) { exScroll('map', true); focusEl($('true-off')); } } }
 else if (id === 'ex-note-save') {
 const ta = $('ex-note-text');
 if (!ta.value.trim()) return;
@@ -20510,7 +20859,10 @@ else if (id === 'ex-paste-open') exPasteOpen();
 else if (id === 'ex-start-plan' || id === 'ex-resume-rec') {
 const go = () => { const why = id === 'ex-start-plan' ? exBegin(ex.pasted.plan) : exResume(ex.pasted); if (why) exPasteMsg(id === 'ex-start-plan' ? xt(why) : why); };
 if (ex.lock) exTwo(b, xt('fac.armed'), go); else go();
-} else if (id === 'ex-edit-plan') { exPlInit(ex.pasted.plan); exOpenSheet('plan', ex.opener); }
+} else if (id === 'ex-edit-plan') {
+const go = () => { exPlInit(ex.pasted.plan); exOpenSheet('plan', ex.opener); };
+if (ex.pl && ex.pl.dirty) exTwo(b, xt('planner.discard'), go); else go();
+}
 else if (ex.sheet === 'plan') exPlClick(b);
 else if (id === 'ex-rv-aar') exOpenAar();
 else if (ex.sheet === 'report') exReportClick(b);
@@ -20532,7 +20884,7 @@ exFocusIn($('btn-play'));
 function exSheetChange(e) {
 const t = e.target;
 if (t.closest && t.closest('#ex-pl')) { exPlChange(t); return; }
-if (t.id === 'ex-file' && t.files[0]) { const r = new FileReader(); r.onload = () => { $('ex-paste').value = r.result; exPasteOpen(); }; r.readAsText(t.files[0]); return; }
+if (t.id === 'ex-file' && t.files[0]) { const r = new FileReader(); r.onload = () => { $('ex-paste').value = r.result; exPasteOpen(true); }; r.readAsText(t.files[0]); return; }
 if (t.id === 'ex-i-kind') { $('ex-i-fields').innerHTML = exInjFieldsHTML(t.value); return; }
 exInjChange(t, (nm) => $('ex-i-' + nm));
 }
@@ -20553,7 +20905,8 @@ P(xt('footer.countries')) + P(xt('card.blank')) + P(xt('card.browser'))) +
 }
 const exIsPlan = (r) => r.session.phase === 'plan' && !r.session.turns.length;
 const exLastWeek = (r) => { const t = r.session.turns; return t.length ? t[t.length - 1].k : 1; };
-const exPastedText = (r) => (exIsPlan(r) ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: exLastWeek(r) }));
+const exPastedText = (r) => (ex.fromFile ? (exIsPlan(r) ? xt('record.openedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.openedRecord', { title: r.plan.title, week: exLastWeek(r) }))
+: exIsPlan(r) ? xt('record.pastedPlan', { title: r.plan.title, n: r.plan.injects.length }) : xt('record.pastedRecord', { title: r.plan.title, week: exLastWeek(r) }));
 const exPasteBox = (rows, label) => `${exFld(label || xt('record.paste'), '', ' for="ex-paste"')}<textarea id="ex-paste" class="ex-rec" rows="${rows}" spellcheck="false" autocomplete="off"><\/textarea>`;
 function exRecordHTML() {
 const r = ex.pasted;
@@ -20566,9 +20919,10 @@ return (exIsPlan(r) && !ex.lock ? `<p class="ex-stamp">${exT('stamp.facilitator'
 return exPasteBox(8) + exFld(xt('record.file'), '<input type="file" id="ex-file" accept=".txt,text/plain">') +
 `<p id="ex-paste-msg" class="ex-why" hidden><\/p><div class="actions">${exP('ex-paste-open', 'record.open')}<\/div>`;
 }
-function exPasteOpen() {
+function exPasteOpen(file) {
 const ta = $('ex-paste');
 if (!ta) return;
+ex.fromFile = file === true;
 const text = ta.value;
 if (!text.trim()) { exPasteMsg(xt('record.empty')); return; }
 const d = ex.lock ? ZX.decode(text, { adapter: ex.A, world }) : exDecode(text);
@@ -20588,7 +20942,7 @@ const s = plan ? plan.scenario : null, c = plan ? plan.cell : null, st = plan ? 
 ex.pl = { src: s ? 'code' : 'setup', code: s ? s.code : '', scen: s, kind: c ? c.kind : 'country', home: c && c.home ? c.home : '', names: {},
 title: plan ? plan.title : '', obj: plan ? plan.objectives : '', rule: st.rule || 'auto', lead: st.lead || ZX.LIMITS.leadDefault, day: st.day || 0,
 weeks: plan ? plan.weeks : 8, injects: plan ? plan.injects.map((x) => Object.assign({}, x)) : [], disclose: Object.assign({ strain: false, origin: false }, plan && plan.disclose),
-facts: null, found: null, finding: false, fk: 0, msg: '', hooks: ex.hooks || null };
+facts: null, found: null, finding: false, fk: 0, msg: '', hooks: ex.hooks || null, left: {} };
 if (c) for (const t of c.teams) ex.pl.names[t.role] = t.name;
 exPlMode();
 }
@@ -20617,26 +20971,44 @@ return { title: P.title, objectives: P.obj, scenario: exPlScen(), cell: { kind: 
 start: { rule: P.rule, lead: P.lead, day: P.rule === 'chosen' ? P.day : day }, weeks: P.weeks, disclose: P.disclose, injects: P.injects };
 }
 function exPlProbs() {
-const P = ex.pl, i = Object.assign(exPlInput(0), { injects: P.injects.slice() }), out = [], m = ZSim.DEFAULT_PARAMS.maxDays - 1, n = i.injects.map((x, j) => j);
+const P = ex.pl, i = Object.assign(exPlInput(0), { injects: [] }), out = [], m = ZSim.DEFAULT_PARAMS.maxDays - 1, n = [];
 if (!exPlScen() || P.injects.length > ZX.LIMITS.entries) return [exPlScen() ? { m: xt('refuse.injectLimit'), f: { f: 'inject' } } : { m: xt('planner.codeBad'), f: { f: 'scenario' } }];
 if (P.rule === 'chosen' && !(P.day >= 0 && P.day <= m)) { out.push({ m: xt('refuse.startRange', { min: 0, max: m }), f: { f: 'start' } }); i.start.day = 0; }
+else if (P.rule === 'chosen' && P.dayBad && P.dayBad.day === P.day) out.push({ m: P.dayBad.m, f: { f: 'start' } });
+P.injects.forEach((x, j) => {
+const y = exPlRowWhy(x), d = exInj(x.kind);
+if (y) out.push({ m: xt('plan.inj', { i: j + 1, kind: xt(d.labelKey), week: x.week, what: xt(y.what) }), f: { f: 'inject', i: j, part: y.part }, stays: y.stays });
+else { i.injects.push(x); n.push(j); }
+});
+const stand = () => world.countries.find((c, k) => world.inhabited[k] && !i.injects.some((x) => x.key === c.key)).key;
 for (let r, k = 0; k < 60 && (r = exPlanFrom(i)).error; k++) {
 const w = r.field || {}, j = w.f === 'inject' ? w.i : -1;
 if (j >= 0) r.msg.params.i = n[j] + 1;
 out.push({ m: ZX.say(r.msg, exFmt()), f: j < 0 ? w : Object.assign({}, w, { i: n[j] }) });
-if (j >= 0) { i.injects.splice(j, 1); n.splice(j, 1); } else if (w.f === 'weeks') i.weeks = ZX.LIMITS.weeks; else if (w.f === 'home') i.cell.home = i.scenario.pz; else if (w.f === 'lead') i.start.lead = ZX.LIMITS.leadDefault; else break;
+if (j >= 0) { i.injects.splice(j, 1); n.splice(j, 1); } else if (w.f === 'weeks') i.weeks = ZX.LIMITS.weeks; else if (w.f === 'home') i.cell.home = stand(); else if (w.f === 'lead') i.start.lead = ZX.LIMITS.leadDefault; else break;
 }
-return out;
+const at = (p) => (p.f && p.f.f === 'inject' ? 1 + p.f.i : 0);
+return out.sort((a, b) => at(a) - at(b));
 }
+function exPlRowWhy(x) {
+const P = ex.pl, d = exInj(x.kind), L = x.kind === 'news' ? exLibOf(x) : null;
+if (d && d.cell && d.cell !== P.kind) return { part: 'kind', what: 'planner.cellOnly', stays: 1 };
+if (x.audience !== 'all' && !ZX.ROLES[P.kind].includes(x.audience)) return { part: 'aud', what: P.kind === 'country' ? 'planner.intlOnly' : 'planner.cellOnly', stays: 1 };
+if (L && L.country && !x.key) return { part: 'libkey', what: 'plan.what.key' };
+if (x.kind === 'import' && P.left[x.id + ':n'] && !(x.n >= 1 && x.n <= ZX.LIMITS.importMax)) return { part: 'n', what: 'plan.what.n' };
+return null;
+}
+const exLibOf = (x) => ZX.NEWS_LIBRARY.find((y) => (x.lib ? y.id === x.lib : !!x.text && x.text === xt(y.textKey, { country: x.key ? nameIn(world.indexOf(x.key)) : '' })));
 const exPlWhy = () => ex.pl.msg || (ex.pl.probs[0] || {}).m;
 function exPlRehearse() {
 const P = ex.pl, f = exFmt();
+P.dayBad = null;
 Object.assign(P, { facts: null, shown: 1, msg: '', dirty: 0, probs: exPlProbs() });
 if (P.probs.length) return null;
 let r = exPlanFrom(exPlInput(0));
 try { P.facts = ZX.rehearse(ex.A, world, r.plan, P.hooks ? { hooks: P.hooks } : undefined); } catch (e) { P.msg = xt('refuse.scenario'); return null; }
 const F = P.facts;
-if (F.refused.length) { P.msg = ZX.say(F.refused[0], f); return null; }
+if (F.refused.length) { P.msg = ZX.say(F.refused[0], f); if (P.rule === 'chosen' && F.refused[0].key === 'refuse.endsBeforeStart') P.dayBad = { day: P.day, m: P.msg }; return null; }
 if (P.rule === 'auto') r = exPlanFrom(exPlInput(F.start));
 if (r.error) { P.msg = ZX.say(r.msg, f); return null; }
 return r.plan;
@@ -20657,15 +21029,15 @@ P.injects.sort(exByWeek);
 const fs = (k, body) => `<fieldset class="ex-pl-step"><legend>${exT(k)}<\/legend>${body}<\/fieldset>`;
 const rad = (nm, v, on, k) => exChk(`type="radio" name="${nm}" value="${v}"`, on, xt(k));
 const fld = exFld;
-const num = (id, v, a, b, off) => `<input type="number" id="${id}" min="${a}" max="${b}" step="1" value="${esc(String(v))}"${off ? ' disabled' : ''}>`;
+const num = (id, v, a, b, off) => `<input type="number" id="${id}" min="${a}" max="${b}" step="1" value="${Number.isNaN(v) ? '' : esc(String(v))}"${off ? ' disabled' : ''}>`;
 const chk = (id, on, k) => exChk(`type="checkbox" id="${id}"`, on, xt(k));
 const B = exB;
-return `<p class="ex-use">${esc(exUse())}<\/p><details class="ex-how"><summary>${exT('how.title')}<\/summary><p>${exT('how.text')}<\/p><p>${exT('how.gloss')}<\/p><\/details>` +
+return `<p class="ex-use">${esc(exUse())}<\/p><details class="ex-how"${P.how ? ' open' : ''}><summary>${exT('how.title')}<\/summary><p>${exT('how.text')}<\/p><p>${exT('how.gloss')}<\/p><\/details>` +
 '<form id="ex-pl" class="ex-form ex-pl" novalidate>' +
 fs('planner.step.scenario', rad('ex-pl-src', 'setup', P.src === 'setup', 'planner.useSetup') + `<button type="button" id="ex-pl-setup" class="link">${exT('planner.change')}<\/button>` +
 rad('ex-pl-src', 'code', P.src !== 'setup', 'planner.code') +
 `<input type="text" id="ex-pl-code" aria-label="${exT('planner.code')}" value="${esc(P.code)}" spellcheck="false" autocomplete="off"${P.src === 'setup' ? ' hidden' : ''}>` +
-`<p id="ex-pl-scen" class="ex-note">${esc(exPlScenText())}<\/p>`) +
+`<p id="ex-pl-scen" class="ex-note">${esc(exPlScenText())}<\/p><p id="ex-pl-srcnote" class="ex-note"${P.srcSaid ? '' : ' hidden'}>${exT('planner.srcMoved')}<\/p>`) +
 fs('planner.step.cell', `<div role="radiogroup" aria-label="${exT('planner.cellKind')}">${rad('ex-pl-kind', 'country', P.kind === 'country', 'cell.country')}` +
 `<p class="ex-help">${exT('cell.country.help')}<\/p>${rad('ex-pl-kind', 'international', P.kind !== 'country', 'cell.international')}<p class="ex-help">${exT('cell.international.help')}<\/p><\/div>` +
 (P.kind === 'country' ? fld(xt('planner.home'), `<select id="ex-pl-home">${exCountryOpts(P.home, null, xt('planner.choose'))}<\/select>`) + `<p class="ex-help">${exT('planner.homeHelp')}<\/p>` +
@@ -20678,20 +21050,29 @@ fs('planner.step.timing', `<div role="radiogroup" aria-label="${exT('planner.sta
 fld(xt('planner.startDay'), num('ex-pl-day', P.day, 0, ZSim.DEFAULT_PARAMS.maxDays - 1, !ch)) + '<\/div>' + fld(xt('planner.weeks'), num('ex-pl-weeks', P.weeks, 1, L.weeks)) +
 `<div class="ex-acts">${B('ex-pl-rehearse', 'planner.rehearse')}${B('ex-pl-find', P.finding ? 'planner.findStop' : 'planner.find')}<\/div><p id="ex-pl-rmsg" class="ex-why" hidden><\/p>` +
 `<div id="ex-pl-facts">${exPlFactsHTML()}<\/div>`) +
-fs('planner.step.injects', `<ol id="ex-pl-injs" class="ex-list">${P.injects.map(exPlInjHTML).join('')}<\/ol><div class="ex-acts">${B('ex-pl-add', 'planner.injAdd')}<\/div>`) +
+fs('planner.step.injects', `<ol id="ex-pl-injs" class="ex-list">${P.injects.map((x, j) => exPlInjHTML(x, j)).join('')}<\/ol><div class="ex-acts">${B('ex-pl-add', 'planner.injAdd')}<\/div>`) +
 fs('planner.step.disclose', chk('ex-pl-ds', P.disclose.strain, 'planner.discloseStrain') + chk('ex-pl-do', P.disclose.origin, 'planner.discloseOrigin')) +
 fs('planner.step.review', `<div id="ex-pl-rev">${exPlRevHTML()}<\/div>` +
 `<p id="ex-pl-msg" class="ex-why"${P.msg ? '' : ' hidden'}>${esc(P.msg)}<\/p><div class="actions">${B('ex-pl-copy', 'planner.copyPlan')}` +
-`${window.self === window.top ? B('ex-pl-save', 'planner.savePlan') : ''}${exP('ex-pl-start', 'planner.start')}<\/div>` +
-`<textarea id="ex-pl-rt" class="ex-rec" rows="6" readonly hidden aria-label="${exT('planner.copyPlan')}"><\/textarea>`) + '<\/form>';
+`${window.self === window.top ? B('ex-pl-save', 'planner.savePlan') : ''}${exP('ex-pl-start', 'planner.start')}<\/div><p id="ex-pl-hint" class="ex-note" hidden><\/p>` +
+`<textarea id="ex-pl-rt" class="ex-rec" rows="6" readonly hidden aria-label="${exT('planner.planText')}"><\/textarea><p class="ex-note">${exT('planner.printHow')}<\/p>`) + '<\/form>';
+}
+function exPlHint(text, ms) {
+const p = $('ex-pl-hint');
+if (!p) return;
+clearTimeout(ex.hintT);
+setText(p, text);
+setHidden(p, false);
+if (ms) ex.hintT = setTimeout(() => setHidden(p, true), ms);
 }
 function exPlScenText() {
 const s = exPlScen();
 return s ? xt('planner.scenario', { strain: strainName(s.params), country: nameIn(world.indexOf(s.pz)), seed: seedStr(s.seed) }) : xt('planner.codeBad');
 }
 function exPlSumText() {
-const P = ex.pl, h = P.kind === 'country' && world.indexOf(P.home) >= 0 ? P.home : null, day = P.rule === 'chosen' ? P.day : P.facts && P.facts.start >= 0 ? P.facts.start : '…';
-return xt('planner.summary', { title: P.title || xt('planner.exTitleDefault'), cell: exCellText(h), weeks: P.weeks, day });
+const P = ex.pl, h = P.kind === 'country' && world.indexOf(P.home) >= 0 ? P.home : null, day = P.rule === 'chosen' ? P.day : P.facts && P.facts.start >= 0 ? P.facts.start : NaN;
+const title = P.title || xt('planner.exTitleDefault'), cell = P.kind === 'country' && !h ? xt('planner.homeChoose') : exCellText(h);
+return Number.isNaN(day) ? xt('planner.sumPlan', { title, cell, n: P.weeks }) : xt('planner.summary', { title, cell, weeks: P.weeks, day });
 }
 function exPlRevHTML() {
 const P = ex.pl;
@@ -20702,9 +21083,10 @@ exWarnHTML(P.facts) + '<ul id="ex-pl-errs" class="ex-list"><\/ul>';
 const exWarnHTML = (F, f = exFmt()) => (F && F.refused.length + F.warnings.length ? `<div class="ex-warn"><p><strong>${exT('warn.heading')}<\/strong><\/p>` +
 exList(F.refused.concat(F.warnings).map((w) => `<li>${esc(ZX.say(w, f) + (w.fix ? ' ' + ZX.say(w.fix, f) : ''))}<\/li>`).join('')) + '<\/div>' : '');
 const exWk = (w) => xt('planner.weekDays', { week: w + 1, from: ex.pl.facts.start + 7 * w, to: ex.pl.facts.start + 7 * w + 6 });
+const exPlRun = (F) => !!F && F.start >= 0 && !F.refused.length;
 function exPlFactsHTML() {
 const P = ex.pl, F = P.facts, h = F && F.home, f = exFmt(), un = F ? [...new Set(F.unsupported.map((u) => u.reasonKey))] : [];
-const ev = F && F.start >= 0 ? [[F.firstReport, 'fact.firstReport'], [(F.outcome || {}).day, 'fact.outcome']].concat(h ? [[h.first, 'fact.homeFirst'], [h.detect, 'fact.homeDetect'],
+const ev = exPlRun(F) ? [[F.firstReport, 'fact.firstReport'], [(F.outcome || {}).day, 'fact.outcome']].concat(h ? [[h.first, 'fact.homeFirst'], [h.detect, 'fact.homeDetect'],
 [h.announce, 'fact.homeAnnounce'], [h.fall, 'fact.homeFall']] : []).filter(([d]) => d >= F.start && d < F.start + 7 * P.weeks).sort((a, b) => a[0] - b[0]) : [];
 return (F ? exFactsHTML(F, true) + exWarnHTML(F) + un.map((k) => `<p class="ex-note">${exT(k)}<\/p>`).join('') +
 exList(ev.map(([d, k]) => `<li>${esc(exWk(Math.floor((d - F.start) / 7)) + ': ' + xt(k, { day: d, country: h && f.name(h.key) }))}<\/li>`).join('')) : '') +
@@ -20717,21 +21099,21 @@ return (P.found || []).map(({ seed, facts: F }) => `<li class="ex-item"><span>${
 ' · ' + xt('fact.window', { day: F.start, end: F.end }) + (F.home && F.home.detect >= 0 ? ' · ' + xt('fact.homeDetect', { day: F.home.detect }) : ''))}<\/span>` +
 `<button type="button" data-seed="${seed}">${exT('planner.findPick', { seed: seedStr(seed) })}<\/button><\/li>`).join('');
 }
-function exPlInjHTML(x) {
-const P = ex.pl, kinds = ZX.INJECTS.filter((d) => !d.cell || d.cell === P.kind), fact = P.facts && P.facts.injects.find((y) => y.id === x.id);
-if (!kinds.some((d) => d.kind === x.kind)) x.kind = 'news';
+function exPlInjHTML(x, j) {
+const P = ex.pl, kinds = ZX.INJECTS.filter((d) => !d.cell || d.cell === P.kind || d.kind === x.kind), fact = P.facts && P.facts.injects.find((y) => y.id === x.id);
 const opts = (list, cur) => list.map(([v, label]) => exOpt(v, String(v) === String(cur), label)).join('');
-return `<li class="ex-pl-inj" data-id="${esc(x.id)}">` + exFld(xt('planner.injWeek'), '<select data-f="week">' + opts(Array.from({ length: Math.max(P.weeks || 1, x.week) }, (_, k) =>
-[k + 1, P.facts && P.facts.start >= 0 ? exWk(k) : k + 1]), x.week) + '<\/select>') +
+return `<li><div class="ex-pl-inj" role="group" aria-label="${exT('planner.injRow', { i: j + 1 })}" data-id="${esc(x.id)}">` + exFld(xt('planner.injWeek'), `<select data-f="week" aria-label="${exT('planner.injWeekOf', { i: j + 1 })}">${exPlWeeks(x)}<\/select>`) +
 exFld(xt('planner.injKind'), '<select data-f="kind">' + opts(kinds.map((d) => [d.kind, xt(d.labelKey)]), x.kind) + '<\/select>') + exInjFieldsHTML(x.kind, x) + exInjMetaHTML(x, true) +
 (fact ? `<p class="ex-note">${esc(fact.ok ? xt('planner.injOk') : ZX.say({ key: fact.reasonKey, params: fact.params }, exFmt()))}<\/p>` : '') +
-`<button type="button" data-ex="inj-remove">${exT('planner.injRemove')}<\/button><\/li>`;
+`<button type="button" data-ex="inj-remove">${exT('planner.injRemove')}<\/button><\/div><\/li>`;
 }
+const exPlWeeks = (x) => Array.from({ length: Math.max(ex.pl.weeks || 1, x.week) }, (_, k) => exOpt(k + 1, k + 1 === x.week, exPlRun(ex.pl.facts) ? exWk(k) : k + 1)).join('');
 function exPlRead(t) {
 const P = ex.pl, b = $('ex-pl');
 if (!P || !b) return;
 const v = (id) => $(id) ? $(id).value : '', r = (nm) => (b.querySelector(`input[name="${nm}"]:checked`) || {}).value, int = (id) => ($(id) ? Math.round(+$(id).value) : NaN);
 P.src = r('ex-pl-src') || 'setup';
+if (t && (t.name === 'ex-pl-src' || t.id === 'ex-pl-code')) P.srcSaid = 0;
 P.code = v('ex-pl-code');
 P.kind = r('ex-pl-kind') || 'country';
 if ($('ex-pl-home')) P.home = v('ex-pl-home');
@@ -20740,7 +21122,7 @@ P.obj = v('ex-pl-obj');
 b.querySelectorAll('input[data-role]').forEach((x) => { P.names[x.getAttribute('data-role')] = x.value; });
 P.rule = r('ex-pl-rule') || 'auto';
 if ($('ex-pl-lead')) P.lead = int('ex-pl-lead');
-P.day = int('ex-pl-day');
+P.day = v('ex-pl-day').trim() === '' ? NaN : int('ex-pl-day');
 P.weeks = int('ex-pl-weeks');
 P.disclose = { strain: $('ex-pl-ds').checked, origin: $('ex-pl-do').checked };
 P.injects = Array.from(b.querySelectorAll('.ex-pl-inj')).map((li) => {
@@ -20748,18 +21130,26 @@ const q = (nm) => li.querySelector(`[data-f="${nm}"]`);
 return exInjRead(q, li, { id: li.getAttribute('data-id'), week: Math.max(1, +q('week').value || 1) });
 });
 if (t) P.dirty = 1;
-if (t && !/^(ex-pl-title|ex-pl-obj|ex-pl-ds|ex-pl-do)$/.test(t.id) && !t.hasAttribute('data-role')) { Object.assign(P, { facts: null, found: null, msg: '' }); if (P.finding) exPlFind(); }
+if (t && !/^(ex-pl-title|ex-pl-obj|ex-pl-ds|ex-pl-do)$/.test(t.id) && !t.hasAttribute('data-role') && !/^(week|text|ann|aud|lib|libkey)$/.test(t.getAttribute('data-f'))) { P.reRun = t.getAttribute('data-f') === 'kind' && (P.reRun || !!P.facts); Object.assign(P, { facts: null, found: null, msg: '', dayBad: null }); if (P.finding) exPlFind(); }
 exPlMode();
+}
+function exPlHold(fn) {
+const a = document.activeElement, sh = $('ex-sheet'), y = a && a.closest && a.closest('#ex-pl') ? a.getBoundingClientRect().top : null;
+fn();
+const e = document.activeElement;
+if (y != null && e && e.closest && e.closest('#ex-pl')) sh.scrollTop += e.getBoundingClientRect().top - y;
 }
 function exPlRender(listOnly, probs) {
 if (ex.sheet !== 'plan') return;
 ex.plWait = null;
-const a = document.activeElement, li = a && a.closest ? a.closest('.ex-pl-inj') : null, sh = $('ex-sheet'), top = sh.scrollTop;
+const a = document.activeElement, li = a && a.closest ? a.closest('.ex-pl-inj') : null, sh = $('ex-sheet'), top = sh.scrollTop, how = $('ex-sheet-body').querySelector('.ex-how');
 const sel = !a ? '' : a.id ? '#' + a.id : li && a.hasAttribute('data-f') ? `[data-id="${li.getAttribute('data-id')}"] [data-f="${a.getAttribute('data-f')}"]`
 : a.name ? `input[name="${a.name}"][value="${a.value}"]` : a.hasAttribute('data-role') ? `[data-role="${a.getAttribute('data-role')}"]` : '';
+if (how) ex.pl.how = how.open;
 let caret = null;
 try { caret = a && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null; } catch (e) { caret = null; }
-if (listOnly) $('ex-pl-injs').innerHTML = ex.pl.injects.sort(exByWeek).map(exPlInjHTML).join('');
+const y = a && a.closest && a.closest('#ex-pl') ? a.getBoundingClientRect().top : null;
+if (listOnly) $('ex-pl-injs').innerHTML = ex.pl.injects.sort(exByWeek).map((x, j) => exPlInjHTML(x, j)).join('');
 else {
 $('ex-sheet-body').innerHTML = exSheetStamp('plan') + exPlannerHTML();
 exSheetHead('plan');
@@ -20777,6 +21167,8 @@ focusEl(el);
 if (caret) try { el.setSelectionRange(caret[0], caret[1]); } catch (e) { }
 }
 exPlMarks();
+const at = document.activeElement;
+if (y != null && at && at.closest && at.closest('#ex-pl')) sh.scrollTop += at.getBoundingClientRect().top - y;
 }
 function exPlModeRedraw() {
 if (!exPlModeMoved()) return false;
@@ -20787,17 +21179,24 @@ function exPlChange(t) {
 const li = t.closest('.ex-pl-inj'), f = t.getAttribute('data-f');
 if (li && f) exInjChange(t, (nm) => li.querySelector(`[data-f="${nm}"]`));
 exPlRead(t);
+const P = ex.pl, r = li && li.getAttribute('data-id');
+if (f === 'kind') for (const k in P.left) if (k.startsWith(r + ':')) delete P.left[k];
+P.left[r ? `${r}:${/^(val|step|field|lever)$/.test(f) ? 'value' : f}` : { 'ex-pl-day': 'start', 'ex-pl-weeks': 'weeks', 'ex-pl-lead': 'lead', 'ex-pl-home': 'home' }[t.id] || t.id] = 1;
 if (ex.press) ex.plWait = t; else exPlDrawn(t);
 }
 const exPlPress = () => { ex.press = false; if (ex.plWait) setTimeout(() => { const t = ex.plWait; ex.plWait = null; if (t) exPlDrawn(t); }); };
 function exPlDrawn(t) {
 if (ex.sheet !== 'plan' || !$('ex-pl')) return;
-const P = ex.pl, f = t.getAttribute('data-f');
-exPlSees(t);
+const P = ex.pl, f = t.getAttribute('data-f'), li = t.closest('.ex-pl-inj'), id = li && li.getAttribute('data-id'), at = () => P.injects.findIndex((x) => x.id === id);
+document.querySelectorAll('.ex-pl-inj').forEach(exPlSees);
 P.probs = exPlProbs();
 if ((t.type === 'radio' && !f) || t.id === 'ex-pl-home') return exPlRender();
 if (exPlModeRedraw()) return;
-if (t.id === 'ex-pl-weeks' || f === 'kind' || f === 'week') exPlRender(true);
+const was = at();
+exPlHold(() => {
+if (t.id === 'ex-pl-weeks') document.querySelectorAll('.ex-pl-inj').forEach((r) => { const x = P.injects.find((y) => y.id === r.getAttribute('data-id')); r.querySelector('[data-f="week"]').innerHTML = exPlWeeks(x); });
+if (f === 'kind' || f === 'week') exPlRender(true);
+if (P.reRun) { P.reRun = false; const d = P.dirty; if (exPlRehearse()) { $('ex-pl-facts').innerHTML = exPlFactsHTML(); exPlRender(true); } P.dirty = d; }
 setText($('ex-pl-scen'), exPlScenText());
 $('ex-pl-rev').innerHTML = exPlRevHTML();
 if (!P.facts) {
@@ -20806,7 +21205,8 @@ $('ex-pl-facts').innerHTML = exPlFactsHTML();
 document.querySelectorAll('.ex-pl-inj > .ex-note').forEach((n) => n.remove());
 document.querySelectorAll('.ex-pl-inj [data-f="week"] option').forEach((o) => { o.textContent = o.value; });
 }
-exPlMarks();
+if (!exPlMarks() && f === 'week' && at() !== was) exSay(xt('planner.rowMoved', { week: P.injects[at()].week, i: at() + 1, n: P.injects.length }));
+});
 }
 function exPlClick(b) {
 const P = ex.pl, id = b.id;
@@ -20823,12 +21223,16 @@ while (P.injects.some((x) => x.id === 'i' + k)) k++;
 P.injects.push({ id: 'i' + k, week: 1, kind: 'news', audience: 'all', announced: true, truth: 'unknown' });
 Object.assign(P, { facts: null, dirty: 1 });
 exPlRender();
-focusEl($('ex-sheet-body').querySelector(`[data-id="i${k}"] [data-f="kind"]`));
+exFocusIn($('ex-sheet-body').querySelector(`[data-id="i${k}"] [data-f="kind"]`));
 } else if (b.getAttribute('data-ex') === 'inj-remove') {
-b.closest('.ex-pl-inj').remove();
+const row = b.closest('.ex-pl-inj'), r = row.getAttribute('data-id'), at = [...document.querySelectorAll('.ex-pl-inj')].indexOf(row);
+row.closest('li').remove();
+for (const k in P.left) if (k.startsWith(r + ':')) delete P.left[k];
 exPlRead(b);
 exPlRender();
-focusEl($('ex-pl-add'));
+const rows = document.querySelectorAll('.ex-pl-inj'), nx = rows[at] || rows[at - 1];
+exFocusIn(nx ? nx.querySelector('[data-ex="inj-remove"]') : $('ex-pl-add'));
+exSay(xt('planner.injRemoved', { i: at + 1 }));
 } else if (b.hasAttribute('data-seed')) {
 const x = (P.found || []).find((y) => String(y.seed) === b.getAttribute('data-seed'));
 if (!x) return;
@@ -20838,20 +21242,34 @@ exPlRender();
 exFocusIn($('ex-pl-rehearse'));
 exSay(exPlScenText());
 } else if (b.hasAttribute('data-go')) exFocusIn(exPlEl(P.sh[+b.getAttribute('data-go')].f));
-else if (id === 'ex-pl-setup') { P.src = 'setup'; ex.plBack = 1; exCloseSheet(false); openSetup($('btn-setup')); }
+else if (id === 'ex-pl-setup') { if (P.src !== 'setup') P.srcSaid = 1; P.src = 'setup'; ex.plBack = 1; exCloseSheet(false); openSetup($('btn-setup')); }
 else if (id === 'ex-pl-copy' || id === 'ex-pl-start' || id === 'ex-pl-save') {
 exPlRead();
+const sure = exArmedOn(b);
 const go = () => {
-const plan = exPlRehearse();
+const was = P.dirty, plan = exPlRehearse();
 exPlRender();
 if (!plan) { exSay(exPlWhy()); return; }
-if (id === 'ex-pl-start') { const why = exBegin(plan); if (why) { P.msg = xt(why); exPlRender(); exSay(P.msg); } return; }
+if (id === 'ex-pl-start') {
+const Wn = P.facts.warnings, c = $('ex-pl-start'), f = exFmt();
+if (!sure && (Wn.length || ex.lock)) {
+const ask = xt(Wn.length ? 'planner.startAnyway' : 'fac.armed');
+exFocusIn(c);
+exTwo(c, ask, go);
+P.dirty = was;
+if (Wn.length) exSay([xt('warn.heading') + ':'].concat(Wn.map((w) => ZX.say(w, f) + (w.fix ? ' ' + ZX.say(w.fix, f) : '')), ask).join(' '));
+return;
+}
+const why = exBegin(plan);
+if (why) { P.msg = xt(why); exPlRender(); exSay(P.msg); }
+return;
+}
 let rec, text = '';
 try { rec = ZX.newRecord(plan, ex.A, world, exMeta()); text = ZX.encode(rec, ex.A.cadence); } catch (e) { P.msg = xt('refuse.planSize'); exPlRender(); return; }
-if (id === 'ex-pl-save') { if (exSaveFile(`zed-atlas-plan-${ZX.planHash(rec)}.txt`, text, 'text/plain;charset=utf-8')) exSay(xt('out.saveHint')); return; }
-exClip(text, () => exShowText($('ex-pl-rt'), text), exFlash($('ex-pl-copy')));
+if (id === 'ex-pl-save') { if (exSaveFile(`zed-atlas-plan-${ZX.planHash(rec)}.txt`, text, 'text/plain;charset=utf-8')) { exSay(xt('out.saveHint')); exPlHint(xt('out.saveHint'), 8000); } return; }
+exClip(text, () => { exShowText($('ex-pl-rt'), text); exPlHint(xt('status.selected')); }, exFlash($('ex-pl-copy')));
 };
-if (ex.lock && id === 'ex-pl-start') exTwo(b, xt('fac.armed'), go); else go();
+if (sure) exTwo(b, '', go); else go();
 }
 }
 function exPlFind() {
@@ -20879,8 +21297,22 @@ yieldTask(tick);
 yieldTask(tick);
 }
 function exSees(x) {
-const i = world.indexOf(x.key), k = { leak: 'inj.leak.field', silence: 'inj.silence.none', import: 'inj.import', coverup: 'inj.coverup.neutral' }[x.kind];
-return `<p class="ex-help ex-sees">${x.announced === false ? exT('planner.silentHelp') : exT('planner.sees', { line: (k ? xt(k, { country: i < 0 ? '…' : nameIn(i), Country: i < 0 ? '…' : nameStart(i), fig: '…' }) : x.text) || '…' })}<\/p>`;
+const i = world.indexOf(x.key), k = { leak: 'inj.leak.field', silence: 'inj.silence.none', import: 'inj.import', coverup: 'inj.coverup.neutral' }[x.kind], own = String(x.text || '').trim() ? x.text : '';
+return `<p class="ex-help ex-sees">${x.announced === false ? exT('planner.silentHelp') : exT('planner.sees', { line: (k ? xt(k, { country: i < 0 ? '…' : nameIn(i), Country: i < 0 ? '…' : nameStart(i), fig: '…' }) : own || exSeesRun(x, i < 0 ? '…' : nameStart(i))) || '…' })}<\/p>`;
+}
+function exSeesRun(x, Country) {
+const [a, b] = String(x.value || '').split(':');
+if (x.kind === 'order') return xt(({ 'air:closed': 'sees.air.closed', 'air:open': 'sees.air.open', 'air:auto': 'sees.air.auto', 'border:closed': 'sees.border.closed', 'border:open': 'sees.border.open', 'border:auto': 'sees.border.auto' })[x.value] || '', { Country });
+const m = x.kind === 'posture' ? exMetaOf(a) : null, sc = m && exPlScen();
+if (!sc) return '';
+let was = sc.params[a];
+for (const y of ex.pl.injects) { if (y === x) break; const [c, d] = String(y.value || '').split(':'); if (y.kind === 'posture' && c === a) was = +d; }
+const v = +b, level = fmtParam(m, v);
+if (v === was) return xt('sees.same');
+if (a === 'travelPolicy') return xt('sees.policy', { level });
+if (a === 'cordons') return v ? xt('sees.cordons', { level }) : xt('sees.cordonsOff');
+if (a === 'orders') return xt('sees.orders', { level });
+return xt(v > was ? 'sees.raised' : 'sees.lowered', { lever: m.label, level });
 }
 function exPlSees(t) {
 const li = t.closest('.ex-pl-inj'), p = li && li.querySelector('.ex-sees'), x = p && ex.pl.injects.find((y) => y.id === li.getAttribute('data-id'));
@@ -20891,19 +21323,22 @@ const b = $('ex-pl'), li = w && w.f === 'inject' && b.querySelectorAll('.ex-pl-i
 return !w ? null : li ? q(w.part === 'value' ? 'val' : w.part) || q('step') || q('kind') : b.querySelector(w.f === 'team' ? '[data-role]' : '#ex-pl-' + ({ objectives: 'obj', start: 'day', scenario: 'code', inject: 'add' }[w.f] || w.f));
 }
 function exPlMarks() {
-const P = ex.pl, b = $('ex-pl'), was = (P.sh || []).map((p) => p.m), sh = (P.sh = (P.probs || []).filter((p) => P.shown || (p.f && p.f.part === 'week'))), r = $('ex-pl-rmsg');
-if (!b) return;
+const P = ex.pl, b = $('ex-pl'), was = (P.sh || []).map((p) => p.m), left = (w) => w && P.left[w.f === 'inject' ? `${(P.injects[w.i] || {}).id}:${w.part}` : w.f];
+const sh = (P.sh = (P.probs || []).filter((p) => P.shown || p.stays || (p.f && p.f.part === 'week') || left(p.f))), r = $('ex-pl-rmsg');
+if (!b) return false;
 const ds = (e, id) => { const v = (e.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && !x.startsWith('ex-err')).concat(id || []); if (v.length) e.setAttribute('aria-describedby', v.join(' ')); else e.removeAttribute('aria-describedby'); };
 b.querySelectorAll('[aria-invalid], [aria-describedby*="ex-err"], .ex-err').forEach((e) => (e.className === 'ex-err' ? e.remove() : (e.removeAttribute('aria-invalid'), ds(e))));
 sh.forEach((p, k) => {
 const e = exPlEl(p.f);
 if (e) { e.setAttribute('aria-invalid', 'true'); ds(e, 'ex-err' + k); (e.closest('.ex-field') || e).insertAdjacentHTML('afterend', `<p id="ex-err${k}" class="ex-err">${esc(p.m)}<\/p>`); }
 });
-const nw = sh.find((p) => !was.includes(p.m));
-if (nw && !ex.armed) exSay(nw.m);
+const held = P.held || [], nw = sh.map((p) => p.m).filter((m) => !was.includes(m) || held.includes(m));
+if (ex.armed) P.held = nw;
+else { P.held = []; if (nw.length) exSay(held.length ? nw.join(' ') : nw[0]); }
 setText(r, sh.length ? sh[0].m : '');
 r.hidden = !sh.length;
 $('ex-pl-errs').innerHTML = sh.map((p, k) => `<li><button type="button" class="link" data-go="${k}">${esc(p.m)}<\/button><\/li>`).join('');
+return nw.length > 0;
 }
 function exInjectHTML() {
 const kinds = ZX.INJECTS.filter((d) => !d.cell || d.cell === exCell().kind);
@@ -20916,8 +21351,9 @@ function exInjMetaHTML(x, row) {
 const A = (nm) => (row ? `data-f="${nm}"` : `id="ex-i-${nm}"`), P = ex.pl, roles = row ? ZX.ROLES[P.kind] : exRoles();
 const truth = exFld(xt('planner.injTruth'), `<select ${A('truth')}>` +
 ['unknown', 'true', 'false'].map((v) => { const k = 'truth.' + v; return exOpt(v, v === (x.truth || 'unknown'), xt(k)); }).join('') + '<\/select>');
+const kept = row && x.audience && x.audience !== 'all' && !roles.includes(x.audience) ? exOpt(x.audience, true, P.names[x.audience] || exRoleLabel(x.audience)) : '';
 return exFld(xt('planner.injAudience'), `<select ${A('aud')}>${exOpt('all', false, xt('audience.all'))}` +
-roles.map((r) => exOpt(r, x.audience === r, row ? P.names[r] || exRoleLabel(r) : exTeam(r))).join('') + '<\/select>') + '<div class="ex-radios">' +
+roles.map((r) => exOpt(r, x.audience === r, row ? P.names[r] || exRoleLabel(r) : exTeam(r))).join('') + kept + '<\/select>') + '<div class="ex-radios">' +
 [['1', 'planner.injAnnounced'], ['0', 'planner.injSilent']].map(([v, k]) => exChk(`type="radio" name="${row ? 'ex-pl-ann-' + x.id : 'ex-i-ann'}" data-f="ann" value="${v}"`,
 (x.announced === false) === (v === '0'), xt(k))).join('') + '<\/div>' +
 (row ? (/^(import|posture)$/.test(x.kind) ? '' : truth) + exSees(x) : `<details class="ex-details"><summary>${exT('fac.details')}<\/summary>${truth}<\/details>`);
@@ -20934,8 +21370,10 @@ x = x || {};
 if (!d) return '';
 let h = `<p class="ex-help">${exT(d.helpKey)}<\/p>`;
 if (kind === 'news') {
-h += F('planner.injLibrary', sel('lib', `<option value=""><\/option>${ZX.NEWS_LIBRARY.map((y) => exOpt(y.id, false, xt(y.textKey, { country: '…' }))).join('')}`));
-h += exFld(xt('planner.injTarget'), sel('libkey', exCountryOpts(x.key || home || '', null)), ` ${A('libkey-row')}${x.key ? '' : ' hidden'}`);
+const L = row ? exLibOf(x) : null, on = !!L && L.country, k = x.key || home || '';
+if (on && !x.key && !x.text && k) x.text = xt(L.textKey, { country: nameIn(world.indexOf(k)) });
+h += F('planner.injLibrary', sel('lib', `<option value=""><\/option>${ZX.NEWS_LIBRARY.map((y) => exOpt(y.id, y === L, xt(y.textKey, { country: '…' }))).join('')}`));
+h += exFld(xt('planner.injTarget'), sel('libkey', exCountryOpts(k, null, row ? xt('planner.choose') : undefined)), ` ${A('libkey-row')}${on ? '' : ' hidden'}${x.key && !on ? ` data-keep="${esc(x.key)}"` : ''}`);
 return h + F('planner.injText', `<textarea ${A('text')} rows="3" maxlength="${ZX.LIMITS.text}">${esc(x.text || '')}<\/textarea>`);
 }
 if (kind !== 'posture') h += F('planner.injTarget', sel('key', exCountryOpts(x.key || (/^(import|silence)$/.test(kind) && home) || '', kind === 'order' ? home : null, xt('planner.choose'))));
@@ -20948,7 +21386,7 @@ const ok = ex.A.responseKeys.includes(p), lv = ok ? p : ex.A.responseKeys[0], sc
 h += F('planner.injLever', sel('lever', ex.A.responseKeys.map((k) => exOpt(k, k === lv, exMetaOf(k) ? exMetaOf(k).label : k)).join(''))) +
 F('planner.injSetting', sel('step', exStepOpts(lv, ok && q ? +q : sc ? sc.params[lv] : undefined)));
 } else if (kind === 'import') {
-h += F('planner.injPeople', `<input ${A('n')} type="number" min="1" max="${ZX.LIMITS.importMax}" step="1" value="${x.n || 20}">`);
+h += F('planner.injPeople', `<input ${A('n')} type="number" min="1" max="${ZX.LIMITS.importMax}" step="1" value="${x.n == null ? 20 : esc(String(x.n))}">`);
 h += F('planner.injSource', sel('src', exCountryOpts(x.src || '', null, true)));
 }
 if (kind === 'order' || kind === 'posture') h += F('planner.injText', `<textarea ${A('text')} rows="2" maxlength="${ZX.LIMITS.text}">${esc(x.text || '')}<\/textarea>`) + `<p class="ex-help">${exT('planner.textHelp')}<\/p>`;
@@ -20959,7 +21397,7 @@ const nm = t.id ? t.id.slice(5) : t.getAttribute('data-f');
 if (nm === 'lib' || nm === 'libkey') {
 const L = ZX.NEWS_LIBRARY.find((y) => y.id === q('lib').value), k = q('libkey').value;
 if (nm === 'lib') setHidden(q('libkey-row'), !(L && L.country));
-if (L) { q('text').value = xt(L.textKey, { country: k ? nameIn(world.indexOf(k)) : '' }); if (nm === 'lib') q('truth').value = L.truth; }
+if (L) { q('text').value = L.country && !k ? '' : xt(L.textKey, { country: k ? nameIn(world.indexOf(k)) : '' }); if (nm === 'lib') q('truth').value = L.truth; }
 return true;
 }
 if (nm === 'lever') { const sc = !t.id && exPlScen(); q('step').innerHTML = exStepOpts(t.value, sc ? sc.params[t.value] : undefined); return true; }
@@ -20969,11 +21407,14 @@ function exInjRead(q, scope, x) {
 const v = (nm) => (q(nm) ? q(nm).value : undefined), kind = (x.kind = v('kind'));
 Object.assign(x, { audience: v('aud') || 'all', announced: (scope.querySelector('input[data-f="ann"]:checked') || {}).value !== '0', truth: v('truth') || 'unknown' });
 if (q('text')) x.text = v('text');
-if (kind === 'news') { if (q('libkey-row') && !q('libkey-row').hidden && v('libkey')) x.key = v('libkey'); }
-else if (kind !== 'posture') x.key = v('key');
+if (kind === 'news') {
+const kr = q('libkey-row'), keep = kr && kr.getAttribute('data-keep');
+if (kr && !kr.hidden && v('libkey')) x.key = v('libkey'); else if (kr && kr.hidden && keep) x.key = keep;
+if (x.id && v('lib')) x.lib = v('lib');
+} else if (kind !== 'posture') x.key = v('key');
 if (kind === 'order') x.value = v('field') + ':' + v('val');
 else if (kind === 'posture') x.value = v('lever') + ':' + v('step');
-else if (kind === 'import') { x.n = Math.round(+v('n')); if (v('src')) x.src = v('src'); }
+else if (kind === 'import') { if (q('n')) x.n = x.id && v('n') === '' ? '' : Math.round(+v('n')); if (v('src')) x.src = v('src'); }
 return x;
 }
 function exIssueLive() {
@@ -21018,7 +21459,7 @@ const [fl, v] = String(x.value).split(':'), a = 'field.' + fl, b = 'val.' + v, C
 parts.push(v === 'closed' ? xt(fl === 'air' ? 'inj.order.closedAir' : 'inj.order.closedBorder', { Country: Cn }) : xt(a) + ': ' + xt(b));
 }
 if (x.kind === 'posture' && x.value) { const [k, v] = String(x.value).split(':'), m = exMetaOf(k); parts.push(m ? `${m.label} ${fmtParam(m, +v)}` : x.value); }
-if (x.kind === 'import') parts.push(fmtCount(x.n) + (x.src ? ' · ' + nameOf(world.indexOf(x.src)) : ''));
+if (x.kind === 'import') parts.push((x.n === '' ? '…' : fmtCount(x.n)) + (x.src ? ' · ' + nameOf(world.indexOf(x.src)) : ''));
 if (x.text) parts.push(x.text);
 return parts.join(' · ');
 }
@@ -21040,7 +21481,7 @@ function exTruthLabel(v) { const k = 'truth.' + (v || 'unknown'); return xt(k); 
 function exFactsHTML(F, noW) {
 if (!F) return '';
 const f = exFmt(), L = [];
-if (F.start >= 0) L.push(xt('fact.window', { day: F.start, end: F.end }));
+if (F.start >= 0 && !F.refused.length) L.push(xt('fact.window', { day: F.start, end: F.end }));
 L.push(F.firstReport >= 0 ? xt('fact.firstReport', { day: F.firstReport }) : xt('fact.noReport', { day: F.lastDay }));
 const h = F.home;
 if (h) {
@@ -21057,13 +21498,13 @@ return `<ul class="ex-list">${L.map((x) => `<li>${esc(x)}<\/li>`).join('')}<\/ul
 function exRevealHTML() {
 const r = fogCall((o) => ex.A.reveal(ex.S.sim, o), null), p = exPlan(), f = exFmt(), c = (x) => fmtCount(Math.round(x));
 if (!r) return '';
-const li = (s) => `<li>${esc(s)}<\/li>`, sec = (h, body) => exCard(h, exList(body));
+const li = (s) => `<li>${esc(s)}<\/li>`, sec = (h, body) => exCard(h, exList(body)), big = (h, line, body) => exCard(h, `<ul class="ex-list ex-rv-big">${li(line)}<\/ul>${exList(body)}`);
 const home = exHome(), o = home && ex.A.official(ex.S.sim, ex.S.obs, home, r.day), t = home && ex.A.truth(ex.S.sim, ex.S.obs, home), one = t && Math.round(t.victims) === 1;
-let h = `<div class="actions">${exB('ex-rv-map', fog.trueMap ? 'rv.hideMap' : 'rv.trueMap')}${exP('ex-rv-aar', 'rv.openAar')}<\/div><ul class="ex-list ex-rv-big">` +
-li(xt('rv.cases', { rep: c(r.world.cases[0]), tru: c(r.world.cases[1]) })) +
-(home ? li(o.asOf >= 0 ? xt(one ? 'rv.homeCases1' : 'rv.homeCases', { rep: c(o.cases), day: o.asOf, tru: c(t.victims) }) : xt(one ? 'rv.homeCasesNone1' : 'rv.homeCasesNone', { tru: c(t.victims) })) : '') + '<\/ul>' +
-sec(xt('rv.world'), li(xt('rv.dead', { rep: c(r.world.deaths[0]), tru: c(r.world.deaths[1]) })) + (exPg() ? '' : li(xt('rv.fallen', { rep: c(r.world.fallen[0]), tru: c(r.world.fallen[1]) }))));
-if (home) h += sec(xt('rv.home', { Country: f.nameStart(home) }), li(xt('rv.homeActive', { rep: c(o.active), tru: c(t.act) })) + li(xt('rv.homeStatus', { rep: f.ostatus(o.status), tru: f.status(t.status) })));
+let h = `<div class="actions">${exB('ex-rv-map', fog.trueMap ? 'rv.hideMap' : 'rv.trueMap')}${exP('ex-rv-aar', 'rv.openAar')}<\/div><div class="ex-rv-pair">` +
+big(xt('rv.world'), xt('rv.cases', { rep: c(r.world.cases[0]), tru: c(r.world.cases[1]) }), li(xt('rv.dead', { rep: c(r.world.deaths[0]), tru: c(r.world.deaths[1]) })) + (exPg() ? '' : li(xt('rv.fallen', { rep: c(r.world.fallen[0]), tru: c(r.world.fallen[1]) }))));
+if (home) h += big(xt('rv.home', { Country: f.nameStart(home) }), o.asOf >= 0 ? xt(one ? 'rv.homeCases1' : 'rv.homeCases', { rep: c(o.cases), day: o.asOf, tru: c(t.victims) }) : xt(one ? 'rv.homeCasesNone1' : 'rv.homeCasesNone', { tru: c(t.victims) }),
+li(xt('rv.homeActive', { rep: c(o.active), tru: c(t.act) })) + li(xt('rv.homeStatus', { rep: f.ostatus(o.status), tru: f.status(t.status) })));
+h += '<\/div>';
 if (r.gaps.length) h += sec(xt('rv.gaps'), r.gaps.map((g) => li(xt('rv.gap', { Country: f.nameStart(g.key), rep: c(g.cases), tru: c(g.victims) }))).join(''));
 if (r.coverups.length) h += sec(xt('rv.coverups'), r.coverups.slice(0, 5).map((g) => li(xt('rv.coverup', { Country: f.nameStart(g.key), n: g.days }))).join(''));
 h += sec(xt('rv.silent', { n: r.silent.count, v: c(r.silent.victims) }), (exPg() ? '' : li(xt('rv.frozen', { n: r.frozen.count }))) +
@@ -21085,18 +21526,22 @@ A.busy = '';
 done(r);
 if (ex.sheet === 'report' || ex.sheet === 'compare') exSheetRender(true);
 if (ex.sheet === 'report' && focusLost()) exAarFocus(what);
+if (ex.sheet === 'report' && what === 'loo') { const w = exLooText(); if (w) exSay(w); }
 };
 yieldTask(tick);
 }
 function exAarFocus(what) {
-const body = $('ex-sheet-body'), home = exHome(), f = exFmt(), d = what === 'loo' && exAarReport().decisions.find((x) => x.seq === ex.aar.looSeq);
-const q = d && d.loo ? { country: home ? f.name(home) : '', v: f.count(d.loo.v), day: d.loo.day, w: f.count(d.loo.w) } : null;
-const want = q && (home ? xt('aar.dec.loo', q) : xt('aar.dec.looWorld', q));
+const body = $('ex-sheet-body'), want = what === 'loo' && (exLooText() || null);
 const el = what === 'loo' ? [...body.querySelectorAll('.ex-aar-decisions p')].find((p) => p.textContent === want) : body.querySelector(`.ex-aar-${what} h3`);
 if (!el) return;
 el.tabIndex = -1;
 focusEl(el);
 try { (want ? el : el.parentNode).scrollIntoView({ block: want ? 'nearest' : 'start' }); } catch (e) { }
+}
+function exLooText() {
+const home = exHome(), f = exFmt(), d = exAarReport().decisions.find((x) => x.seq === ex.aar.looSeq);
+const q = d && d.loo ? { country: home ? f.name(home) : '', v: f.count(d.loo.v), day: d.loo.day, w: f.count(d.loo.w) } : null;
+return q ? (home ? xt('aar.dec.loo', q) : xt('aar.dec.looWorld', q)) : '';
 }
 function exAarReport() {
 const A = ex.aar;
@@ -21128,11 +21573,13 @@ const A = ex.aar;
 return `<ol class="ex-list">${A.recs.map((r) => `<li class="ex-masked">${exT('record.pastedRecord', { title: r.plan.title, week: exLastWeek(r) })}<\/li>`).join('')}<\/ol>` +
 (A.recs.length < 6 ? exPasteBox(6, xt('aar.cmp.paste')) +
 `<div class="actions">${exB('ex-cmp-add', 'aar.cmp.add')}<\/div>` : '') +
-`<p id="ex-paste-msg" class="ex-why"${A.msg ? '' : ' hidden'}>${esc(A.msg)}<\/p><div class="actions">${exP('ex-cmp-go', 'sheet.compare', A.recs.length && !A.busy ? '' : ' disabled')}${exB('ex-cmp-back', 'sheet.report')}<\/div>`;
+`<p id="ex-paste-msg" class="ex-why"${A.msg ? '' : ' hidden'}>${esc(A.msg)}<\/p>${A.recs.length ? '' : `<p id="ex-cmp-first" class="ex-note">${exT('aar.cmp.first')}<\/p>`}` +
+`<div class="actions">${exP('ex-cmp-go', 'sheet.compare', (A.recs.length ? '' : ' aria-describedby="ex-cmp-first"') + (A.recs.length && !A.busy ? '' : ' disabled'))}${exB('ex-cmp-back', 'sheet.report')}<\/div>`;
 }
 function exCmpAdd() {
-const A = ex.aar, ta = $('ex-paste'), d = ta && ta.value.trim() ? ZX.decode(ta.value, { adapter: ex.A, world }) : { error: { key: 'record.empty' } };
-A.msg = d.error ? exRefusal(ta ? ta.value : '', d) : exIsPlan(d.record) ? xt('aar.cmp.plan') : ZX.planHash(d.record) !== ZX.planHash(ex.rec) ? xt('aar.cmp.otherPlan') : !d.record.session.summary ? xt('aar.cmp.notEnded') : '';
+const A = ex.aar, ta = $('ex-paste'), none = !ta || !ta.value.trim(), d = none ? { error: { key: 'record.empty' } } : ZX.decode(ta.value, { adapter: ex.A, world });
+const again = !d.error && [ex.rec].concat(A.recs).some((x) => ZX.encode(x) === ZX.encode(d.record));
+A.msg = none ? xt('aar.cmp.empty') : d.error ? exRefusal(ta ? ta.value : '', d) : again ? xt('aar.cmp.again') : exIsPlan(d.record) ? xt('aar.cmp.plan') : ZX.planHash(d.record) !== ZX.planHash(ex.rec) ? xt('aar.cmp.otherPlan') : !d.record.session.summary ? xt('aar.cmp.notEnded') : '';
 if (!A.msg) A.recs.push(d.record);
 exSheetRender(true);
 exSay(A.msg || xt('record.pastedRecord', { title: d.record.plan.title, week: d.record.session.turns.length }));

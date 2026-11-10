@@ -133,7 +133,13 @@ const ZOMBIE = {
   // Package 14 (plan 2.1): the run label (long and phone), the World response's note in Ready, the month's hint, the guide
   'run.label': '{sim}',
   'run.labelShort': '{sim}',
+  'run.labelReady': '{sim} · press Play',
+  'run.labelReadyShort': '{sim} · press Play',
+  'setup.srcThis': 'This run\'s starting settings.',
   'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
+  'resp.order0': 'Day-0 order: Replay keeps it; the scenario code does not.',
+  'resp.orders0': 'Day-0 orders: Replay keeps them; the scenario code does not.',
+  'resp.jump': 'See the result',
   'setup.monthHint': 'Sets the season the outbreak starts in.',
   'guide.five': 'There are five simulations: this fictional zombie virus and four illustrative diseases ({list}). Choose one in New outbreak.',
   // Package 14 (plan 2.2.1, plan 2.2.5): the ghost's note when five pairs disagree, the paired futures' running state and
@@ -145,6 +151,13 @@ const ZOMBIE = {
   'pf.down': 'fewer humans were left',
   'pf.unclear': '{what}: not clear from 5 futures. Run with and without it on the same luck from day {from}, it changed humans left by day {day} by {range} ({counts}).{out} Its effect was not the same in every future: it may be small, or depend on luck.',
   'pf.later': ' The world still fell{all}, {n} {when}.',
+  // (stage 5: SK1-3, every pair within a point; SK1-4, a ghost figure from another day than the sentence's; rcU2-2, a count of 1)
+  'pf.none': '{what}: no difference seen in 5 futures. Run with and without it on the same luck from day {from}, humans left by day {day} stayed within a point in all 5.{out}',
+  'ghost.byDay': ' by day {day}',
+  'odds.one0': 'fell',
+  'odds.one1': 'reached the long night',
+  'odds.one2': 'ended with the dead gone',
+  'odds.one3': 'was contained',
   'odds.phone': ' {n} futures on this device, to keep it fast.',
   'odds.text': 'In {total} futures: {list}. Median humans left {m}.',
   'odds.def': 'Fell: fewer than {x} of humans are left, or half the countries on the map have fallen. Long night: neither by day 730. Contained: the last infection is gone and almost everyone survived; if not, the dead are gone.',
@@ -159,6 +172,12 @@ const ZOMBIE = {
   // Package 14 (plan 2.2.3): the reveal's summary (FW-2), the true series' labels and their caption at the end of a fog run
   // (FW-4). (FW-3's note under the map: zombie mode's is the markup's, disease mode's PATHOGEN's fog.note.)
   'rv.sum': 'Reports showed {a} cases; in truth {b}.',
+  // (stage 5: C3-1, one reporting country; RA-G2R1-3, the two lists' names; rcU3-8, the note under fog; rcU2-5, the metric's button under fog)
+  'rv.lateOne': '{country} first reported {late} after its first true case.',
+  'rv.whichNever': 'Show which countries never reported',
+  'rv.whichFrozen': 'Show which countries stopped reporting',
+  'resp.noteFog': 'Changes apply immediately. Their effect shows at the end, when the truth comes out.',
+  'map.metric.fog': 'Show humans left',
   'tl.true0': 'Humans (true)',
   'tl.true3': 'Dead (true)',
   'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak'
@@ -298,7 +317,13 @@ const PATHOGEN_SHARED = {
   'board.title': 'Countries compared',
   'run.label': '{sim} · illustrative scenario',
   'run.labelShort': '{sim} · illustrative',
+  'run.labelReady': '{sim} · illustrative scenario · press Play',
+  'run.labelReadyShort': '{sim} · illustrative',
+  'setup.srcThis': 'This run\'s starting settings.',
   'resp.note0': 'Day 0: changes here are starting settings. Replay and the scenario code keep them.',
+  'resp.order0': 'Day-0 order: Replay keeps it; the scenario code does not.',
+  'resp.orders0': 'Day-0 orders: Replay keeps them; the scenario code does not.',
+  'resp.jump': 'See the result',
   'setup.monthHint': 'Sets the calendar only; diseases in this tool have no seasons.',
   'guide.five': 'Disease mode holds four of the tool\'s five simulations ({list}); the fifth is the fictional virus of the demo.',
   // Package 14 (plan 2.2.1, plan 2.2.5): the ghost's note when five pairs disagree, the paired futures' running state and
@@ -310,6 +335,12 @@ const PATHOGEN_SHARED = {
   'pf.down': 'the share ever infected was lower',
   'pf.unclear': '{what}: not clear from 5 replays. Run with and without it on the same luck from day {from}, it changed the share ever infected by day {day} by {range} ({counts}; deaths and peaks not compared).{out} Its effect was not the same in every replay: it may be small, or depend on luck.',
   'pf.later': ' The run still stopped{all}, {n} {when}.',
+  'pf.none': '{what}: no difference seen in 5 replays. Run with and without it on the same luck from day {from}, the share ever infected by day {day} stayed within a point in all 5 (deaths and peaks not compared).{out}',
+  'ghost.byDay': ' by day {day}',
+  'odds.one0': 'was stopped early by the model',
+  'odds.one1': 'was still spreading at day 730',
+  'odds.one2': 'ended with the epidemic over',
+  'odds.one3': 'was contained',
   'odds.phone': ' {n} replays on this device, to keep it fast.',
   'odds.text': 'In {total} replays: {list}. Median share ever infected {m}.',
   'odds.def': 'Contained: the last infection ended with at most {x} of the world ever infected. Epidemic over: it ended after more. Still spreading: runs stop at day 730.',
@@ -322,6 +353,11 @@ const PATHOGEN_SHARED = {
   'odds.s2': 'Epidemic over',
   'odds.s3': 'Contained',
   'rv.sum': 'Reports showed {a} cases; in truth {b} infections.',
+  'rv.lateOne': '{country} first reported {late} after its first true case.',
+  'rv.whichNever': 'Show which countries never reported',
+  'rv.whichFrozen': 'Show which countries stopped reporting',
+  'resp.noteFog': 'Changes apply immediately. Their effect shows at the end, when the truth comes out.',
+  'map.metric.fog': 'Show reported share',
   'tl.true0': 'Not infected (true)',
   'tl.true3': 'Died (true)',
   'tl.trueCap': 'The truth, revealed: reported lines against the true outbreak'
@@ -369,8 +405,8 @@ const PATHOGEN_ONLY = {
   'check.missing': 'Every disease setting is needed.',
   'check.range': '{label} is outside the range this tool offers.',
   'check.gen': 'The generation interval must be longer than the incubation period, by enough to leave at least two hours of illness.',
-  'check.ifr': 'Deaths per infection cannot exceed the severe share: every death comes from a severe case.',
-  'check.ihr': 'The severe share cannot exceed the share of infections with symptoms.',
+  'check.ifr': 'Deaths per infection cannot exceed Admitted to hospital per infection: every death comes from that group.',
+  'check.ihr': 'Admitted to hospital per infection cannot exceed the share of infections with symptoms.',
   'check.death': 'Symptom onset to death must be at least a day longer than the ill stage it implies.',
   'check.off': 'This disease cannot be run: {why}',
   'orders.help.0': 'Never: no government orders people to stay at home, and orders in force are lifted.',
@@ -389,6 +425,7 @@ const PATHOGEN_ONLY = {
   'board.hold.fog': '{txt} not reported as cases',
   'tile.third.sub': '{hit} of {total} countries reached',
   'tile.third.subFog': '{hit} of {total} countries have reported cases',
+  'tile.third.subFogOne': '{hit} of {total} countries has reported cases',
   // (package 14, DM-3: the marks on the map, their key and the count in a tile's sub-line; in fog an announced order only)
   'legend.orders': 'Stay-at-home order in force',
   'legend.orders.title': 'Hatched: a stay-at-home order is in force in this country',
@@ -517,6 +554,10 @@ const PATHOGEN_ONLY = {
   'ec.sub.fell': 'The model stops a run once the ill and the dead pass 90% of the world\'s people: {active} people are infected now; {humans} were never infected.',
   // (final review, SHOULD: a grounding cuts most flights, never all, so the ghost run's label does not say "flight ban")
   'ghost.air': 'grounding of most flights',
+  // (stage 5, SK1-5: the level the ghost kept, so a line that kept its orders never reads as the run with none)
+  'ghost.keptOrders': 'with stay-at-home orders kept at {level}',
+  // (stage 5, FW-4: the recovered band among the true series at the end of a fog run)
+  'tl.trueRec': 'Recovered (true)',
   'rv.cases.truth': 'infections in truth',
   'ec.deaths': 'Deaths',
   // R-T step 9, round 4: the label stays short enough for its column (white-space: nowrap); the rule goes in the value
@@ -534,7 +575,7 @@ const PATHOGEN_ONLY = {
   // Package 14 (FW-12, DM-14): the reveal's definition of its gaps, stated once above them; FW-3's note under the map when
   // fog is switched on (zombie mode's is the markup's, with cover-ups and frozen figures)
   'rv.def': 'Reported cases include imported ones; true infections are those acquired there.',
-  'fog.note': 'You now see only what governments report: weekly, late and under-counted. An outbreak stays out of the figures until its government announces it, and figures freeze when contact is lost. The truth comes out at the end.',
+  'fog.note': 'You now see only what governments report: weekly, late and under-counted. An outbreak stays out of the figures until its government announces it. The truth comes out at the end.',
   'map.aria.one': 'Day {day}: {n} country infected',
   'map.aria.other': 'Day {day}: {n} countries infected',
   'map.ariaFog.one': 'Day {day} (official figures): {n} country reporting cases',

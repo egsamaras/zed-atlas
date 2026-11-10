@@ -3,17 +3,17 @@
 <!--@STYLES-->
 <a class="skip-link" href="#main">Skip to simulation</a>
 <header id="masthead">
-  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><button id="fog-stamp" type="button" class="fog-stamp" aria-controls="fog-note" hidden>Official figures</button><span id="true-stamp" class="fog-stamp true-stamp" hidden>True figures</span><span class="standfirst">Five simulations, one of them a fictional zombie virus.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
+  <div class="brand"><span class="wordmark">Zed Atlas</span><span id="day-label" class="day-stamp">Day 0</span><button id="fog-stamp" type="button" class="fog-stamp" aria-controls="fog-note" aria-expanded="false" hidden>Official figures</button><span id="true-stamp" class="fog-stamp true-stamp" hidden>True figures</span><span class="standfirst">Five simulations, one of them a fictional zombie virus.</span><span id="standfirst-n" hidden>202</span><span id="demo-stamp" class="demo-stamp">Demo</span></div>
   <h1 id="headline">Patient zero confirmed</h1>
   <nav class="mast-tools" aria-label="Page tools">
-    <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How the simulation works (G)">How it works</button>
+    <button id="btn-guide" aria-expanded="false" aria-controls="guide" title="How it works (G)">How it works</button>
     <button id="btn-setup" aria-expanded="false" aria-controls="setup">New outbreak</button>
     <button id="btn-theme" aria-label="Colour theme: system"></button>
     <button id="btn-help" aria-expanded="false" aria-controls="help" aria-label="Shortcuts and data sources" title="Shortcuts and data sources (?)">?</button>
   </nav>
 </header>
 <div id="ex-resume" hidden></div>
-<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p><span class="rl-long">Demo of the fictional zombie outbreak, 1 of 5 simulations.</span><span class="rl-short">Fictional zombie demo, 1 of 5.</span> <span id="demo-verb">Click</span> <span class="rl-long">any country to start your own</span><span class="rl-short">a country to start</span>, or <button id="demo-choose" type="button" class="link">Choose a simulation</button>.</p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
+<div id="demo-note" role="region" aria-label="Demo notice"><div id="demo-banner" hidden><p><span class="rl-long">Demo of the fictional zombie outbreak, 1 of 5 simulations: this and four illustrative diseases.</span><span class="rl-short">Fictional zombie demo, 1 of 5, and four illustrative diseases.</span> <span class="rl-long"><span id="demo-verb">Click</span> any country to start your own, or </span><button id="demo-choose" type="button" class="link">Choose a simulation</button><span class="rl-long">.</span></p><button id="demo-dismiss" aria-label="Dismiss">×</button></div></div>
 <section id="tiles" aria-label="World status">
   <div class="tile" id="tile-day"><span class="tile-label">Day</span><span class="tile-value" id="tv-day"></span><span class="tile-sub" id="ts-day"></span></div>
   <div class="tile" id="tile-humans"><span class="tile-label">Humans left</span><span class="tile-value" id="tv-humans"></span><span class="tile-sub" id="ts-humans"></span></div>
@@ -32,7 +32,7 @@
       <div id="legend"><div id="legend-nodata" class="legend-item" hidden></div></div>
       <button id="final-pill" type="button" hidden>Final edition <span class="pill-arrow" aria-hidden="true">↓</span></button>
     </div>
-    <div id="fog-note" class="fog-note" role="note" hidden><p><span id="fog-note-t">You now see only what governments report: weekly, late and under-counted. Cover-ups stay hidden until admitted, and figures freeze when contact is lost. The truth comes out at the end.</span> <button id="fog-note-g" type="button" class="link">Official figures (fog of war)</button></p><button id="fog-note-x" type="button" aria-label="Dismiss the note">×</button></div>
+    <div id="fog-note" class="fog-note" role="note" tabindex="-1" hidden><p><span id="fog-note-t">You now see only what governments report: weekly, late and under-counted. Cover-ups stay hidden until admitted, and figures freeze when contact is lost. The truth comes out at the end.</span> <button id="fog-note-g" type="button" class="link">Official figures (fog of war)</button></p><button id="fog-note-x" type="button" aria-label="Dismiss the note">×</button></div>
     <div id="map-tools">
       <div id="region-chips" role="group" aria-label="Zoom to continent">
         <button data-region="world" aria-pressed="true">World</button><button data-region="n-america" aria-pressed="false" aria-label="N. America (North America)">N. America</button><button data-region="s-america" aria-pressed="false" aria-label="S. America (South America)">S. America</button><button data-region="europe" aria-pressed="false">Europe</button><button data-region="africa" aria-pressed="false">Africa</button><button data-region="asia" aria-pressed="false">Asia</button><button data-region="oceania" aria-pressed="false">Oceania</button>
