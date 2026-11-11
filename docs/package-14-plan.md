@@ -2634,6 +2634,25 @@ measured again: the build is G5's. R-I for SPEC, R-I for the documents, R-A and 
   README 1378; SPEC 2576 and 4176, in place; `docs/accessibility.md` 479, 488 to 490 and 501 to 529. The open document
   items wait for the edit that follows the user's choice. Entry 65 records stage 6's reads, departures and deletions.
 
+**G6's stop and the user's answers (11 November 2026).** After the G6 commit (`89cf0e7`) the orchestrator put to the
+user the choice that A39's known limits and section 10.4 of `docs/accessibility.md` leave to them, as two questions,
+each with its options. G6 had passed, so this was not a gate's stop under plan 6.2.
+- **Hidden focus (WCAG 2.4.11).** Asked: on a phone-width view, which a desktop window at 400% zoom also gives, a
+  control that has the keyboard focus can be completely hidden under a sheet: under the end card at a run's end, and
+  under an open country sheet for the page's last one to three controls. How should package 14 handle it? The options
+  were to fix the page now, or to mark the result partial and fix it later. The user chose to fix the page now, as it
+  was put to them: the end card closes when keyboard focus lands outside it; the page's end is given room under an
+  open country sheet; and a keyboard check covers both.
+- **The two layout items.** Asked: the tiles' row that grows by a line in a disease run from 1,440 px wide, and a
+  zombie run's label left just above the view at 1,280 x 720 after Start. The options were to fix both with the page
+  fix, to keep them as recorded limits, or to fix both in any case. The user chose to fix both with the page fix.
+- **Stage 7.** These four page changes are a new stage after G6, with its own gate, G7. Its order: a design step in
+  which no repository file is edited (P designs, two skeptics try to refute the design, P revises); this plan's record
+  of the design and its rulings; the build by P, with I's allow-list step; the documents by S and I, which also take
+  the open document items of `orch/carry-g6.json`; the ledger's re-point; then G7 in full, with R-I, R-A and R-H,
+  under the bounded rounds above. Plan 1.2, 1.4, 1.5 and 6.2 bind stage 7 as they bound stages 1 to 6. Acceptance
+  follows G7. Exposure entry 66 is stage 7's.
+
 ---
 
 ## 6. Acceptance and stop rules
