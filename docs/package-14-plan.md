@@ -2653,6 +2653,65 @@ each with its options. G6 had passed, so this was not a gate's stop under plan 6
   under the bounded rounds above. Plan 1.2, 1.4, 1.5 and 6.2 bind stage 7 as they bound stages 1 to 6. Acceptance
   follows G7. Exposure entry 66 is stage 7's.
 
+**Stage 7's design and its rulings (12 November 2026).** The design step ran on 11 and 12 November with four agents. P
+designed; skeptic 1 (the guarantees) and skeptic 2 (accessibility) each failed the first design, with 1 and 3 must-fix
+items and 7 and 9 should-fix items; P's final design applies all four must-fix items and answers every item by id. No
+repository file was edited and no smoke, test or build was run: every figure is a measurement of the page as built at
+`89cf0e7`, with a candidate rule added to the opened page at run time. The final design is
+`s7-design2/design-final.md` in the work folder (808 lines). The builder, the reviewers and the writers of the
+documents work from it, and its sections 11 and 12 give the builder's steps and the existing checks to run after each.
+- **The end card (change 1).** On a view under 700 px wide the open end card closes when keyboard focus lands outside
+  it, as the user was told. The test is E29's own: a Tab key in the last second, or a return to the window. The focus
+  stays where it landed, nothing is said, and the Final edition pill brings the card back. Three additions: the open
+  card also pads the page's scroll and gives the page's end room, by its height and 8 px, because E29's test does not
+  see focus moved with no key (34, 32, 34 and 32 of 39 stops outside the card stay wholly hidden at 375 x 760, 390 x
+  844, 320 x 256 and 699 x 760 without the room, and 0 with it); the slash key counts as a keyboard move; and the
+  dock's 0.6 s rule also clears the pill that the dock lifts, which ends the recorded limit RA-G5R3-1.
+- **The country sheet (change 2).** `padSheet` gives `main` room at its end, by the open sheet's height and 8 px, for
+  both sheets. With it 0 of 52 stops outside the sheet are hidden at the four sizes (2, 3, 1 and 3 as built).
+- **The docked transport (an addition; SK2-1).** The fault as built was wider than the user was told. With the page
+  scrolled past the transport, the transport is fixed at the window's foot under the open sheet, and its three
+  controls (Play, Step, the speed) are wholly hidden when they take the focus there, under both sheets at the four
+  sizes; one Shift+Tab reaches them. And in a running exercise the country sheet hides 7 of 63 stops at 375 x 760. The
+  design brings the transport back into the page's flow and into view when one of its controls takes the focus under
+  an open phone sheet, and the room serves the exercise too (0 hidden). The documents must give the true extent.
+- **The tiles' row (change 3).** In a disease run each of the three figure tiles keeps room, from day 0, for the
+  longest form its sub-line can take at the present width. The room is a measured inline `min-height`: no style rule,
+  and no text left on the page. (The first design kept a hidden generated line, which the identity guard reads;
+  SK1-1.) The row then holds at every width, not only from 1,440 px: its spread is 0 in 64 runs. The cost is the row's
+  largest height from day 0: 98.4 px from 1,440 px wide (81 growing to 98.4 as built), 200 px at 375 px wide (185
+  growing to 200), and 136.1 px at 700 px wide against 120.5. The zombie tiles are not touched.
+- **The run label (change 4).** A scroll alone cannot show the label after Start at 1,280 x 720: the label, the tiles,
+  the map, its tools, the transport and the Ready cue measure 740 px in a zombie run. So on views at least 1,100 px
+  wide and at most 760 px high, outside an exercise, 30 px are trimmed in three places under the map (the map's tools,
+  the transport, the cue's margin), and `rdyFocus` scrolls up to the label where Play and the cue's Set stay whole. At
+  1,280 x 720 the label's button then stands 7.4 px under the view's top in a zombie run, 23.6 px in a disease run and
+  5.6 px with a three-row cue.
+- **Where the design stops short.** The run label still does not show after Start on a phone (README 1390 stays true),
+  at 1,280 x 720 with fog of war's note open (53 px above the view), and on desktops under about 700 px of height. The
+  closing rule shares E29's edges: with no Tab key and no return to the window the card stays open, and the room keeps
+  the control in view; a click in a text field within 1 s of a Tab closes the card; and so does the page's own return
+  of the focus within 1 s of a Tab.
+- **Checks, text and size.** Four new checks, U14-28 to U14-31, in `tools/smoke.mjs`; no existing check changes; no
+  new text, key or announcement; no allow-list entry is expected. The build edits `src/app.js`, `src/styles.css` and
+  `tools/smoke.mjs` only. The estimate is about 4,100 bytes more in each built file.
+- **Rulings (the orchestrator's).** The design asks no question, and each of the four things is done as it was put to
+  the user. The additions are taken: they serve the criterion the user chose to meet. The row's height from day 0 and
+  the trim are the cost of the two layout fixes the user chose, and are taken. The places where the design stops short
+  go to A39's known limits and to `docs/accessibility.md`. The user is told all nine points before G7's result. SK1-7
+  and SK2-9 are not applied, for the reasons in the design's section 9.
+- **Outside the four changes** (the design's section 10). These are not built in stage 7. They are recorded for the
+  user, and A39's known limits take those that are faults of the page: the headline's second line on one day of a
+  disease run below 1,440 px wide; the zombie tiles' row, which grows by a line below 1,100 px; New outbreak opened
+  from a phone sheet's quick start, where keyboard focus can be left on a control outside the window (SK1-7); the
+  slash key with no sheet open on a phone, which leaves the Find field out of the view; the card's own futures button
+  on a phone, which closes the card with no pill and leaves the focus on the body; small moves under the tiles under
+  fog; and the scrubber at 320 x 256, which is taller than the room above a sheet.
+- **Not settled by the design step.** Every rule was emulated only, so the build is the first real run. About 40 of
+  package 14's check places at 1,280 x 720 and 1,280 x 700 see the transport and what follows up to 30 px higher;
+  three were emulated, and the builder runs package 14's group on a scratch build before the gate. No real phone and
+  no screen reader was used. A check from before package 14 that would need a new value or step is a plan 6.2 stop.
+
 ---
 
 ## 6. Acceptance and stop rules
