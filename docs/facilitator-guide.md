@@ -11,6 +11,8 @@ The WHO works it cites keep their own licences (section 14).
 Everything the guide says about the page comes from the README's "Exercise mode (package 10)" section, SPEC §5.10,
 §5.11 and §5.12, SPEC §3.9, SPEC Appendix A34, A35 and A36, [`docs/offline.md`](offline.md) and
 [`docs/accessibility.md`](accessibility.md). The sample scenario's facts come from a headless rehearsal (section 8).
+The steps that name a control package 14 changed (the UX package, SPEC Appendix A39) follow the page's code as package
+14 built it; each was then done once on the built offline file ("How this guide was made", below).
 
 Contents: 1 before you start · 2 exercise design in brief · 3 choosing the mode and the scenario · 4 roles ·
 5 preparation checklist · 6 the room · 7 running the session · 8 the worked sample scenario · 9 inject ideas ·
@@ -46,6 +48,10 @@ page's specification.
 author's end review (SPEC Appendix A38). Exercise mode, disease mode and the offline file arrived in v12 to v14, all
 three tagged that day; the version published on claude.ai is now v14, and v12 and v13 were not published separately
 (`CHANGELOG.md`).
+Package 14 came after v14. It changed how the page looks, reads and is worked, not the simulation or the rules of an
+exercise; its record is SPEC Appendix A39, and `CHANGELOG.md` lists it as v15, to be released only when the author
+approves. Where this guide names a control that package 14 changed, it gives package 14's name and place for it. "What
+package 14 changed for a facilitator" in section 7 lists the differences for a facilitator who holds a v14 copy.
 
 ### Who the guide is for
 
@@ -59,7 +65,10 @@ exercises and an exercise-management tool are beyond the page.
   Claude agents (Anthropic's AI system), directed by the author.
 - The guide's text was checked by an internal review: Claude agents, one of them briefed as a public-health emergency
   trainer. That review is not independent, is not external peer review, and read the text only. No agent opened the
-  page, so the guide has no screenshots.
+  page for it, and the guide has no screenshots.
+- For package 14, a Claude agent corrected the steps that name a changed control from the page's code, and then did each
+  changed step once on the built offline file, in headless Chrome at 1,280 × 720, reading the controls' labels and
+  states. That shows the steps work as written on that build; it is not a trial with people.
 - Nobody outside the project has read it, and it has not been tried with trainers or in a real session. Treat it as a
   draft to rehearse against the page, not as tested practice.
 
@@ -240,16 +249,27 @@ The settings that matter for a 2–3 hour session:
 - **Rehearse.** It runs the outbreak with no decisions and shows the day of the first official report anywhere, the
   home's days for a Country cell, and the day the run ends; it warns when the run ends before the last planned week or
   the outbreak does not reach the home. Each scheduled inject is marked as supported or not, with the reason.
-- **Find a scenario.** It tries 40 seeds of the same outbreak, starting with the current one, and lists up to 5 that
-  last the planned weeks (and, for a Country cell, that reach the home after the start and at least 14 days before the end).
+  After a rehearsal each week in the planner carries its days ("Week 2 · days 42–48" in the sample). A warning stands in
+  a block headed "Check before you run", with its fix beside it ("Fix: use Find a scenario."); the block shows again in
+  step 7, and Start the exercise then asks for a second press ("Start anyway? Press again").
+- **Find a scenario.** It tries 40 seeds of the same outbreak, starting with the current one, and keeps up to 5 that
+  last the planned weeks (and, for a Country cell, that reach the home after the start and at least 14 days before the
+  end). Its list leaves out the seed the plan already uses. Each seed is shown with its exercise days and, for a Country
+  cell, the day the outbreak reaches the home and the day the home detects it, where the rehearsal reaches one; "Use
+  seed …" takes it.
 - **The run sheet.** It holds the plan, the rehearsal's facts and every scheduled inject; it can be printed. It shows the
   truth, so it is the facilitator's only.
+- **Drafts and saving.** The planner keeps the plan as a draft while the page stays open: close it, and Plan an exercise
+  opens it again as you left it. A reload or a closed tab loses the draft. So use **Copy plan** (the button reads
+  "Copied." for a moment) or, in a page opened directly, **Save plan**, which writes `zed-atlas-plan-<plan hash>.txt`.
+  The close button of a plan changed since it was last rehearsed, searched, copied or saved first reads "Discard this
+  plan?": press it again to discard the plan, or press anywhere else to keep it.
 
 ### Make your own seed for a real session
 
 The worked sample in section 8 is public: a participant could read its outcome in this guide. For a real session, keep
-the sample's structure but choose another seed with "Find a scenario" (starting from the sample's code it may
-list seed 4 first; choose another), re-check the criteria of section 8 (a), and
+the sample's structure but choose another seed with "Find a scenario" (its list leaves out the seed the plan already
+uses, so from the sample's code it offers seeds other than 4), re-check the criteria of section 8 (a), and
 re-target the injects (section 9 says how). For an International cell, Rehearse confirms only the day of the first
 official report, the planned end and each scheduled inject's mark (supported or not, with the reason). Who covers up
 now shows in Truth now at each boundary of the dry run (it lists every country covering up); the world's reported
@@ -308,7 +328,7 @@ The military lever is never a team decision. Handout H2 gives each team its own 
 |---|---|---|
 | Six to eight weeks before (several ministries invited), else four | Agree the objectives with the sponsor, and the report's distribution (section 13); choose the participants and send the invitations; decide which output to use (the page in the claude.ai viewer, where v14 is published, or the offline file on a locked-down network); both come from the person who distributes Zed Atlas in your organisation (no public link or public release exists yet). For the offline file, agree it with IT now: send IT `docs/offline.md` sections 2–4, ask for any policy exception or intranet server, obtain the file by the approved route and check its hash (below). A policy exception usually takes more than a week in a government estate | 2–3 hours |
 | Three weeks before | A solo walk-through of the whole flow on your own machine: plan, start, one turn, End now, the reveal, the report and Leave | 1 hour |
-| Two weeks before | Prepare the plan in the planner, away from the room and off the projector; Rehearse; Find a scenario if needed; schedule the injects; Copy plan and keep the text; print the run sheet and the handouts. In the claude.ai viewer the run sheet cannot be printed (below) | 2 hours |
+| Two weeks before | Prepare the plan in the planner, away from the room and off the projector; Rehearse; Find a scenario if needed; schedule the injects; Copy plan and keep the text (or Save plan, in the offline file); print the run sheet and the handouts. In the claude.ai viewer the run sheet cannot be printed (below) | 2 hours |
 | One week before | A dry run with the co-facilitator on the session's machine and browser, with Truth now (section 3); after the dry run, copy what you need and Leave, so the machine holds no saved exercise on the day; an equipment check on that machine (below) | 1–2 hours |
 | On the day | Set up the room; practise blanking the projector; load the plan with the projector blanked (section 7, "Operating the page"); copy the plan as text as a backup | 45 minutes |
 
@@ -332,8 +352,10 @@ The equipment check:
 - **Copy, Save and Print.** In the claude.ai viewer, Copy works; Save and Print do not (a framed page hides them, and
   printing does nothing there). So in the viewer the run sheet cannot be printed: copy the plan as text, and copy the
   rehearsal's facts and the injects onto handout H5 by hand, or prepare and print in the offline file. In a page opened
-  directly (the offline file), Save report, Save record and Print / Save as PDF work, and after each Save the report
-  sheet says "If no file appeared, your organisation may block downloads: use Copy instead." (SPEC §5.10, §5.12).
+  directly (the offline file), Save plan (in the planner's step 7), Save report, Save record and Print / Save as PDF
+  work, and after each Save the page says "If no file appeared, your organisation may block downloads: use Copy
+  instead." (SPEC §5.10, §5.12). A saved plan or record opens again from **Open a plan or record**, under "Or open a
+  saved file".
 
 On the day, **in the offline file, copy the record at the end of each week** and paste it into a document: data saved
 by a page opened from disk may be wiped when the browser closes, by policy (SPEC B.1 item 94).
@@ -343,10 +365,12 @@ by a page opened from disk may be wiped when the browser closes, by policy (SPEC
 - **One screen per cell**, projected, with the co-facilitator at the controls. Cells on several devices are compared
   afterwards by pasting records, not linked live.
 - **Projector safety.** Blank the projector before any view that takes two presses: Truth now and the run sheet show the
-  truth. The fourth briefing card reminds the facilitator too.
+  truth. After the first press the button itself says so: "Blank the projector, then press again to show the truth" (or
+  "… to show the run sheet"). The fourth briefing card reminds the facilitator too. A reload may be made in front of the
+  room: the page comes back on a plain cover with no map under it (section 7, "Operating the page").
 - **Seating by team**, each team with a paper decision log (handout H3) as a backup.
-- **Accessibility.** The page was tested against WCAG 2.2 AA in headless Chrome (package 12; `docs/accessibility.md`,
-  sections 1, 2 and 7):
+- **Accessibility.** The page was tested against WCAG 2.2 AA in headless Chrome (package 12, and package 14 for the
+  states and controls it added; `docs/accessibility.md`, sections 1, 2, 7 and 10):
   - the countries Table is the map's non-visual equivalent;
   - the "Single-key shortcuts" switch in the help turns the letter shortcuts off, for speech-input users;
   - zoom to 200% and 400% (by viewport size) and forced colours (Windows contrast themes, emulated) were checked in
@@ -358,6 +382,10 @@ by a page opened from disk may be wiped when the browser closes, by policy (SPEC
   technology to try the page on the session's machine before the day.
 - **Legibility on the projector.** Zoom the browser to 125–150% on the projector (the page reflows; `docs/accessibility.md`
   section 1 checked 200% and 400% by viewport size) and check legibility from the back row in the dry run.
+  The facilitator panel's **Large text (projector)** switch also enlarges the desk and the reveal for the room. At 1,280
+  × 720 the desk's week line goes from 20 to 32 px and its tabs, text and buttons to 18 px, the desk widens from 360 to
+  560 px, its "Cell and objectives" lines fold away and the dispatches beside it are hidden; the reveal's figures go
+  from 24 to 32 px. The switch is not saved: after a reload, set it again.
 - **Breaks**: one in each agenda (section 7). Leave the page paused at a boundary.
 
 ## 7. Running the session
@@ -404,6 +432,8 @@ sample's injects arrive at those boundaries (section 8 (a) gives the injects for
 request staged in turn 1 is answered at week 3's boundary, and Japan's week-6 order is never issued, since no turn starts
 in week 6 (drop it, or issue it as a live inject at week 5's boundary). The news panel still says "News this week" in a
 two-week turn (SPEC B.1 item 46): read it as "news since the last turn".
+With two weeks chosen, the panel warns under the list when a scheduled inject of the week between would be passed over
+("1 scheduled inject will carry over to a later week"); that inject is then due at the next boundary.
 
 **The ground rules**, read at the welcome:
 
@@ -421,27 +451,59 @@ two-week turn (SPEC B.1 item 46): read it as "news since the last turn".
 The controls a facilitator needs on the day (README, [Exercise mode (package 10)](../README.md#exercise-mode-package-10);
 SPEC §5.10):
 
-- **To plan:** open New outbreak and press **Plan an exercise** in its "Tabletop exercise" block.
+- **To plan:** open New outbreak and press **Plan an exercise** in its "Tabletop exercise" block, which stands below
+  Start outbreak; the line "Any of the five can also run as a tabletop exercise", under Fog of war, jumps to it. From a
+  run of your own that still waits at day 0, **Plan an exercise with this outbreak**, under the Play button, opens the
+  planner on that outbreak (its day-0 country orders are not carried into the exercise).
 - **To load a copied plan on the day** (projector blanked): in the same block press **Open a plan or record**, paste the
-  plan, then press **Start this plan**, which goes straight to the briefing. **Edit this plan** reopens the planner,
-  which shows the truth: never press it in front of the room.
+  plan and press **Open**, or choose a saved plan file under "Or open a saved file". The sheet answers "Plan pasted: …"
+  (or "Plan opened: …") with the plan's title and its number of injects. Then press **Start this plan**, which goes
+  straight to the briefing. **Edit this plan** reopens the planner, which shows the truth: never press it in front of
+  the room.
 - **To issue a scheduled inject:** the facilitator panel shows each due inject only as an opaque label ("Inject 1 of 3
   due"); press **Issue next** for one inject or **Issue all**, or press the **Issue** button beside the inject on the run
-  sheet (projector blanked).
-- **If the page reloads or the browser closes:** reopen the page in the same browser and press **Resume** on its banner;
-  a reload during play returns to that week's boundary.
+  sheet (projector blanked). While an inject is due, the desk's turn bar has an **Issue next** of its own, so the
+  facilitator panel need not be in view. Each issue leaves a line in the turn bar and on the facilitator panel ("Issued
+  to Everyone: Hospitals in the Philippines report unusual admissions" for the sample's first inject).
+- **If the page reloads or the browser closes:** reopen the page in the same browser. It opens on a plain cover that
+  fills the window and shows only "Exercise paused (week 3): …" with the exercise's title, **Resume** and **Discard**;
+  nothing shows through it, no demo starts and no run is built under it. Press **Resume**. A reload during play returns
+  to that week's boundary, with the week's decisions committed and Play still to press. "Weeks in this turn" is back
+  at 1 and Large text (projector) is off, so set them again. **Discard** (two presses) deletes the saved exercise and
+  starts the demo.
 - **If the official figures fail:** an opaque cover hides the page rather than show the truth. Copy the record from it;
   the session can resume on another device with the same browser (paste the record into Open a plan or record, then
   Resume).
 
+### What package 14 changed for a facilitator
+
+For a facilitator who learnt the page at v14. Each point is described where this guide uses it.
+
+- **A reload** opens a plain cover, not the demo under a banner (above).
+- **The turn bar** on the desk names a turn's four steps and has an Issue next of its own ("Inside a turn").
+- **Play** takes a second press while a scheduled inject is not issued ("Inside a turn").
+- **Truth now, Run sheet and End now** say on the button what the second press will do (section 6; "Tips").
+- **Large text (projector)** is a new switch on the facilitator panel (section 6).
+- **The planner** keeps a draft while the page is open, has Save plan, opens a saved file, puts its warnings in a block
+  of their own and leaves the current seed out of Find a scenario's list (section 3, "The plan").
+- **New outbreak** leads with "Simulation: choose 1 of 5" and "World response at the start". Its Tabletop exercise block
+  stands below Start outbreak, and a line under Fog of war jumps to it (above; section 8 (b)).
+- **After the reveal** the facilitator panel shows After-action report and Show the true map (which then reads "Back to
+  official figures") in place of Truth now, Run sheet and End now. The reveal sheet has Show the true map and Open the
+  after-action report at its top.
+- **The briefing** opens again from the desk's Briefing button.
+
 ### Inside a turn (about 25–30 minutes, two simulated weeks)
+
+The desk's turn bar, above Commit, names the four steps of a turn and marks the one the room is at: 1 Injects (with the
+number due), 2 Decide, 3 Commit, 4 Play.
 
 | Minutes (25-minute turn; 30-minute turn) | What happens |
 |---|---|
 | 0–5 (0–5) | The weeks' news and the injects. Answers to earlier "share your figures" requests appear first, then the facilitator issues the injects and answers the requests waiting on the facilitator panel (Agree, Decline or No reply: closures, and in a Country cell assistance); an interpreter or a bilingual controller reads them out where needed. A request still unanswered at this turn's commit lapses, and an answer given after the commit ends the chance to reopen the week |
 | 5–20 (5–23) | Team discussion. Each team writes its decisions and reasons on its decision log (handout H3): a reason in free text or a reason chip such as "Official figures", "Precaution" or "Public trust", and an optional confidence |
-| 20–23 (23–27) | Each team lead reads its decisions out, and the controller stages each on that team's tab with its reason; the cell commits. A commit needs at least one decision, which may be "No change this week"; committing with reasons missing needs a second press, and the report flags every decision without a reason |
-| 23–25 (27–30) | The facilitator presses Play with "Weeks in this turn" at 2; the map advances two weeks to the next boundary and stops |
+| 20–23 (23–27) | Each team lead reads its decisions out, and the controller stages each on that team's tab with its reason. Each tab shows how many decisions it holds, and a line above Commit lists them by team ("Staged for the commit: …"); the cell commits. A commit needs at least one decision, which may be "No change this week"; committing with reasons missing needs a second press, and the report flags every decision without a reason |
+| 23–25 (27–30) | The facilitator presses Play with "Weeks in this turn" at 2; the map advances two weeks to the next boundary and stops. If a scheduled inject is still not issued, the first press only says so on the button ("1 inject not issued: it will carry over. Press again to play") and the second press plays |
 
 ### One-week turns (an option for small or experienced rooms)
 
@@ -499,12 +561,15 @@ itself stays in English (section 1): give interpreters the handouts, and the glo
 
 - **Live injects.** "New inject" on the facilitator panel adds an inject during the session, for example to answer a
   turn the room took that the plan did not foresee. A live inject is recorded like a scheduled one.
-- **Keeping a scheduled inject for later.** A scheduled inject that is not issued stays due at the next boundary. Use
-  this when the room is still busy with the previous one.
+- **Keeping a scheduled inject for later.** A scheduled inject that is not issued stays due at the next boundary (the
+  page says it will "carry over"). Use this when the room is still busy with the previous one; Play then takes the
+  second press described above.
 - **Reopen is lost once an inject or an answer follows the commit.** A committed week can be reopened ("Reopen week
   k") only until something else happens after the commit. So issue or answer nothing between a commit and Play unless
   the room is done.
-- **End now acts only at a boundary**, with two presses; during play it says to pause at the end of the week first.
+- **End now acts only at a boundary**, with two presses; during play it says to pause at the end of the week first. If
+  decisions are staged and not committed, the first press says how many will be lost ("Press again to end: 1 staged
+  decision will not be committed").
 - **Keep the clock.** The facilitator panel has a session clock and an optional countdown. Close the discussion on time
   (minute 20 of a 25-minute turn, minute 10 of a one-week turn) even if a team is mid-argument: the debrief can return
   to it.
@@ -531,7 +596,7 @@ agenda plays five and uses End now at the boundary after turn 5.
 | 4. Timing | Automatic start (for an International cell, the first official report anywhere); 6 weeks. Rehearse shows the first official report on **day 35**, so week 1 begins on day 35 |
 | 5. Injects | The six below |
 | 6. Disclosure | Both off |
-| 7. Review | Copy plan and keep the text; start the exercise on the day |
+| 7. Review | Copy plan and keep the text (or Save plan, in the offline file); start the exercise on the day |
 
 The scenario was chosen by a headless rehearsal in Node (package 13's plan, `docs/package-13-plan.md`, section 5.3)
 because it meets four criteria:
@@ -636,8 +701,10 @@ their own.
 
 **The settings:**
 
-1. In **New outbreak**, set "Outbreak" to "Disease outbreak (illustrative)" and choose the **COVID-19-like (2020)**
-   preset. It pre-selects the stay-at-home orders level Late and says why. Choose a patient zero other than the home.
+1. In **New outbreak**, under "Simulation: choose 1 of 5", choose the **COVID-19-like (2020)** card among the four
+   diseases; that also sets "Disease outbreak (illustrative)". Under "World response at the start" the page pre-selects
+   the Stay-at-home level Late ("Stay-at-home set to Late for COVID-19-like (2020)"), and "Why this level?" says why. In
+   "First infections in", choose a country other than the home.
 2. **Plan an exercise**: "Use the outbreak set in New outbreak"; cell **Country**, home the participants' country;
    teams and objectives; timing **automatic start**, weeks **6**.
 3. **Rehearse**, and read the home's days: when the outbreak first reaches the home, and when the home detects it,
@@ -653,8 +720,9 @@ their own.
   27 of 80 runs with the default 14-day lead (32 of 80 with a 7-day lead, 17 of 80 with a 28-day lead). In the other
   runs the Health ministry sees "Your ministry has confirmed no cases." and cannot go public, so the variant's central
   decision is missing. **The method:** Rehearse and read the home's detection day; then, in the planner's Timing step,
-  set a **chosen start day** one to two weeks before it, so that detection falls in week 2 or 3; Rehearse again to
-  confirm. ("Find a scenario" does not filter on detection.)
+  choose **On a chosen day** (the start day's field is disabled until then) and set the start day one to two weeks
+  before it, so that detection falls in week 2 or 3; Rehearse again to confirm. ("Find a scenario" does not filter on
+  detection, but its list gives a seed's detection day where the rehearsal reaches one.)
 - **Is the home simulated as covering up?** A gap between the detection and announcement days is a cover-up. In F's
   rehearsals it was uncommon with this preset but did occur. If it occurs, apply section 3's options before the day.
 - **The automatic start can fall late in the run.** In F's rehearsals from China it often fell after day 200, because
@@ -899,8 +967,6 @@ From disease mode (package 11; those of SPEC B.1 items 47–87 a facilitator nee
 - **"Where it went next" in one run is not evidence about real spread**: the arrival order a session shows is one
   stochastic run, and in-sample, arrival order mostly tests the air network and the origin, not the disease parameters
   (SPEC B.1 item 47; the methods write-up, `docs/methods.md`, section 9, reports what was checked).
-- **World posture in the planner**: the Setting list stays empty while the lever is the default (Surveillance); choose
-  another lever and back to fill it (SPEC B.1 item 85).
 
 From government-network readiness (package 12; those of SPEC B.1 items 88–114 a facilitator needs):
 
@@ -915,6 +981,14 @@ From government-network readiness (package 12; those of SPEC B.1 items 88–114 
 - **Mail gateways and SharePoint** may quarantine, alter or download rather than open the offline file (item 96).
 - **The map tooltip** is only partially supported under WCAG criterion 1.4.13 (SPEC Appendix A36).
 
+From the UX package (package 14; SPEC Appendix A39):
+
+- **The planner's draft is not saved**: it lasts while the page stays open. Copy plan or Save plan before a reload.
+- **Large text (projector) and "Weeks in this turn" are not saved**: set them again after a reload.
+- **Day-0 country orders are not carried** into an exercise planned from a run that waits at day 0.
+- **World posture in the planner** fills its "New setting" list at once: the fault of SPEC B.1 item 85 is fixed.
+- **The smaller faults package 14 left**, each with its reason, are listed in SPEC Appendix A39.
+
 ## 13. Data protection
 
 - The page collects nothing and sends nothing about the session to anyone.
@@ -922,7 +996,7 @@ From government-network readiness (package 12; those of SPEC B.1 items 88–114 
   ministry lead"), not people's names, and keep personal details out of reasons and notes.
 - The record stays on the device until Leave: in the browser's local storage under `zed.exercise` in the claude.ai
   version, and `zed-offline-12.exercise` in the offline file, where any other local page in the same browser profile can
-  read it. After the session, clear it with the resume banner's **Discard** (pressed twice) or the exercise's **Leave**
+  read it. After the session, clear it with the reload cover's **Discard** (pressed twice) or the exercise's **Leave**
   (`docs/offline.md`, section 5.1).
 - A copied or saved record or report is a document like any other: store it under your organisation's rules.
 - **Third parties.** The claude.ai version runs inside a third-party platform, under that platform's own terms and

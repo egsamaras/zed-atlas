@@ -3,7 +3,7 @@
 All notable changes to Zed Atlas, newest first, in the style of "Keep a Changelog" 1.1.0
 (https://keepachangelog.com/en/1.1.0/).
 
-**Status.** This changelog is one of package 13's documents. With the licences it describes in its first entry, it was
+**Status.** This changelog is one of package 13's documents. With the licences its Package 13 entry describes, it was
 adopted by the author, Stratos Samaras, on 2026-10-23 (A38), when `package-13` was merged into `main`; v12, v13 and v14
 were tagged and the artifact was republished with v14's page the same day. The repository stays private.
 
@@ -33,6 +33,54 @@ committed to the project's private git history before the measurement; not exter
 time-stamped.
 
 ---
+
+## [v15]: package 14, UX
+
+Built on v14 and package 13 (`main` at `b299815`), on the branch `package-14`. Not merged, tagged or published without
+the author's approval; this heading takes the tag's date and commit at the release.
+
+- **For users:**
+  - **Five simulations to choose from.** The page now shows that it holds the zombie outbreak and four illustrative
+    disease presets: a chooser of five in New outbreak ("Simulation: choose 1 of 5"), the demo banner's "1 of 5" with a
+    **Choose a simulation** button, a run label that names the simulation on screen, and a new masthead line.
+  - **The World response can be set before a run starts.** New outbreak has "World response at the start", and its
+    chooser, levers and Start are in view without scrolling at 1440×900, 1280×720, 768×1024 and 375×760. Start opens
+    the run **Ready**, paused at day 0, until Play. A change at day 0 is a starting setting: the run is rebuilt from
+    day 0 and its scenario code follows. A country's Ground flights and Seal borders can be ordered at day 0 too;
+    Replay and New seed keep those orders while the page stays open, and scenario codes do not carry them.
+  - **The result sentence is checked against luck.** After a mid-run change the page runs five pairs of futures that
+    share their luck and differ only in the change, compares them on one common day, and calls the effect clear only
+    when all five agree. On a slow engine, or when the five would take too long, it reports one future and offers
+    **Check against luck**.
+  - **"Was it luck?"** replays the run's own changes and orders on their days, and counts its futures in the end
+    card's outcomes.
+  - **Fog of war:** figures that have stopped are marked as such; when fog was on, the end card opens with the
+    reveal; **Show the true map** has a way back, "Back to official figures".
+  - **Exercise mode:** a reload opens on a cover, with no demo and no run under it; the planner keeps a draft, checks
+    each field, and saves and opens plan files; the desk shows the turn's steps, and Play needs a second press while a
+    scheduled inject is not issued; a large-text view for projectors; the report's chart is labelled, and each
+    "without this order" answer says that one replay also differs by luck.
+  - Smaller fixes to the timeline, the map and its legend, the leaderboard, the disease set-up, touch sizes and the
+    help.
+  - Known limits, listed in the README's last section and in A39: among them, phones less than about 760 px tall
+    need one scroll to the last lever, and nothing was tested outside headless Chrome.
+- **Model:** no change. `src/sim.js` is byte-identical to `tools/baseline-v9/sim.js` (`5bc81557…`), `src/official.js`
+  keeps its sha256 (`20917397…`) and ZDATA is unchanged (`e125cde4…`). Results unchanged: a scenario code gives the
+  same run as in v14, and scenario codes, exercise plans and records keep their formats.
+  - **Two reports read differently although the engine's results are unchanged.** The result sentence now rests on
+    five paired futures compared on a common day, where v14 compared two single futures, each at its own last day.
+    "Was it luck?" now replays the run's changes and orders, where v14 replayed its latest levels from day 0 with no
+    orders, and it no longer counts a run that ended with the dead gone as contained. So both can say something
+    different from v14 about the same run.
+  - An exercise's after-action report differs from v14's in the sections that P11-X6 lists; its record is byte for
+    byte the same.
+- **Data:** unchanged. The two held-out references' exposure logs gain entries (the logs are excluded from the data
+  hashes).
+- **Validation:** no realism or held-out measurement was run; held-out rows measured: no. No number in package 14 was
+  chosen with reference to such results, and the two held-out presets were never run. New checks:
+  `test/p14.test.mjs` (P14-1 to P14-6) and the smoke's U14-1 to U14-27 (`node tools/smoke.mjs --p14-only`); a whole
+  smoke run now prints 503 or 504 checks.
+- **Records:** A39; the plan `docs/package-14-plan.md`.
 
 ## [Package 13]: documents, merged into `main` on 2026-10-23, untagged (no page change)
 

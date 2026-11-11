@@ -132,7 +132,7 @@ row says what the page does under it, and what to ask for.
 | `DefaultClipboardSetting` 2 (clipboard blocked), or a plain-HTTP intranet server | Copy cannot write to the clipboard: the page selects the text and says "Selected: press Ctrl+C or ⌘C" | Press Ctrl+C |
 | Session-only site data (`DefaultCookiesSetting` 4, as some hardening baselines such as the DISA STIG set it) or `ClearBrowsingDataOnExit` | A saved exercise may be wiped when the browser closes | Copy the record at the end of each week (§5.1) |
 | Site data blocked (`DefaultCookiesSetting` 2) | The page runs without storage; the exercise desk says "This browser blocks saving: copy the record at the end of each week." | As above |
-| Edge's enhanced security mode (it turns the JavaScript JIT off) | Everything works, but the "Was it luck?" futures and exercise replays run 14 to 23 times slower, and the page shows the slow-engine notice (§6) | Ask IT for an exception for this file's location, or accept the wait |
+| Edge's enhanced security mode (it turns the JavaScript JIT off) | Everything works, but the "Was it luck?" futures and exercise replays run 14 to 23 times slower, and the page shows the slow-engine notice. After a change during a run it reports one future, and checks the change against luck only when its button is pressed (§6) | Ask IT for an exception for this file's location, or accept the wait |
 | Mail gateway or endpoint protection | The file is quarantined or altered in transit | Distribute it as §2.1 says, and check its hash (§2.2) |
 
 ## 5. Saved data, printing and saving
@@ -189,10 +189,10 @@ These notices are in English and need no script, so they show even when the file
 
 **The slow-engine notice.** After it starts, the page times one piece of work it always does at start-up. When that takes
 much longer than usual (as when Edge's enhanced security mode has turned the JIT off), a dismissible line at the top of
-the side rail says: "Scripts are running slowly in this browser, perhaps because of a security setting. Futures and
-exercise replays will take longer." (in disease mode, "Replays and exercise replays will take longer."). Nothing is
-wrong with the file; the "Was it luck?" futures (replays in disease mode) and exercise replays will take longer (in a
-JIT-less test, ten futures took about 34 s instead of 1.5 s). A slow or busy machine can show it too. **Dismiss notice**
+the side rail says: "Scripts are running slowly in this browser, perhaps because of a security setting. Futures and exercise replays will take longer." (in disease mode, "Replays and exercise replays will take longer."). Nothing is wrong with the file; the "Was it luck?" futures (replays in disease mode) and exercise replays will take longer (in a JIT-less test, ten futures took about 34 s instead of 1.5 s).
+That start-up timing also decides how the page checks a change against luck. When you move a World response lever or give a country an order after day 0 of a run of your own (not in an exercise), the page normally runs five pairs of futures from that day (replays in disease mode), each pair with and without the change on the same luck, and the result sentence in the World response panel reports all five. When the start-up timing was slow, the page does not start the pairs on its own, whether or not the notice has been dismissed: the sentence reports one future, and a **Check against luck** button after the sentence runs the five pairs when pressed; **Cancel** takes its place while they run.
+Two limits apply to the pairs in both versions of the page, and the viewer's version, which does not time its start-up, relies on them alone. Pairs that the page started on its own stop once they have used 8 s of computing time (time while the tab is hidden is not counted), or right after the first pair when five at that pace would use more; the sentence then reports one future, ends "Not checked against luck: this took too long." and offers the same button. Pairs started by the button stop in the same way at 90 s.
+The start-up timing can also come out slow on a slow or busy machine, which then shows the notice too. **Dismiss notice**
 closes it. Only the offline file has this check.
 
 ## 7. What the offline file adds to the page

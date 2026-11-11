@@ -7,16 +7,35 @@
     "date": "2026-10-22"
   },
   "refreshed": {
-    "date": "2026-10-23",
-    "record": "A38",
-    "base": "98168f9",
+    "date": "2026-11-10",
+    "record": "A39",
+    "base": "af5c4ef",
     "readmeLinesChanged": [
-      671,
-      830,
-      1089,
-      1093
+      3,
+      53,
+      55,
+      608,
+      698,
+      752,
+      760,
+      782,
+      787,
+      792
     ]
   },
+  "refreshedEarlier": [
+    {
+      "date": "2026-10-23",
+      "record": "A38",
+      "base": "98168f9",
+      "readmeLinesChanged": [
+        671,
+        830,
+        1089,
+        1093
+      ]
+    }
+  ],
   "readme": {
     "file": "README.md",
     "lines": 1191,
@@ -43,8 +62,8 @@
       "from": 1,
       "to": 1191,
       "lines": 1191,
-      "sha256": "85f91c8e001b2808e75861077a53caa2d49bf6760199d7abf26eca73d10dbeca",
-      "sha256ExceptInPlace": "ec0516b1455abf5ac49dd5ce07577fe8d687430b2d22f54d2b69f11ab6b86050"
+      "sha256": "84cec91e05a34e3cc96e99167c56de67983aabefc55dfdfd940d8a9d1d8cf09a",
+      "sha256ExceptInPlace": "fc5f7b8ac9668658a0b0434c4ca51ef38c523e04e95602a70eabb2f69c39fea2"
     },
     "inPlace": [
       5,
@@ -61,7 +80,12 @@
     "lines": 228,
     "endsWithNewline": true,
     "inPlace": [
-      40
+      40,
+      135,
+      192,
+      193,
+      194,
+      195
     ]
   }
 }

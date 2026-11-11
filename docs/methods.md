@@ -19,7 +19,7 @@ including the World Bank, NOAA and the European Commission's Joint Research Cent
 > Zed Atlas is for training, tabletop exercises and public communication: practising decisions made on late, incomplete and sometimes withheld official figures, and showing why acting on imperfect information matters. It is not a forecasting tool. Its virus is fictional and its settings are illustrative; it does not predict any real outbreak and must not be used to plan, predict or justify real decisions or live responses.
 
 In disease mode the page and every exercise text follow this statement with a second sentence, `use.disease`, which
-says what disease mode adds (A35, step 9; `src/exercise.js:1439` (`use.disease`)). It is not quoted here: it carries
+says what disease mode adds (A35, step 9; `src/exercise.js:1604` (`use.disease`)). It is not quoted here: it carries
 wording that this package's held-out preset rule (K4, "Words used throughout" of `docs/package-13-plan.md`) keeps out of
 the package's documents.
 
@@ -178,6 +178,10 @@ B.2 item 47; B.1 item 88).
 **Scope of this document.** It describes v14 (`56679e3`). Counts and numbers are as of that commit; a later package
 that moves a cited line, an in-sample row or a K4 surface must re-point this document (`test/docs.test.mjs`, D13-3,
 D13-4 and D13-13).
+Package 14 (A39) came after v14. It left the engine, the observer and the data as they were, and changed how the page
+reports what a change did. Three passages describe the page as package 14 built it, and say so: the after-action
+report's label in section 6, "How the page compares a change" with the two paragraphs after it in section 8, and the
+last sentence of limit 5 in section 10.
 
 ---
 
@@ -868,8 +872,10 @@ blocked.
 
 **The after-action report** (README "The after-action report"): the reveal (reported against true), week by week,
 decisions examined, a baseline with none of the cell's decisions, injects and their truth, requests, a comparison of
-cells and neutral debrief prompts. Its counterfactuals are single runs, labelled
-"Decisions interact; this is one run, not a forecast", and a continuation is labelled
+cells and neutral debrief prompts. Its counterfactuals are single replays. The replay that leaves out one order is
+labelled "One replay differs by luck as well as by the order, so this alone does not show what the order did."
+(package 14's wording, A39; at v14 the label was "Decisions interact; this is one run, not a forecast"), and a
+continuation is labelled
 "The simulation's own story, not a forecast." The size of every intervention's effect (border closures, travel policy, cordons, martial law and, in disease mode, stay-at-home orders) is a design value,
 not evidence, and in disease mode much of the response effect sits before any order (SPEC B.1 item 59; section 7), so a
 counterfactual's difference, an order's effect in either direction included, is not evidence for or against any measure (section 10, limit 5; the
@@ -1106,6 +1112,34 @@ draws use Knuth multiplication below λ = 30 and a normal approximation above it
 below n = 64 and use a normal approximation above it. There is no `Math.random` in the engine. The invariants after every
 step include non-negative compartments, integer discrete pools, no fractional outbreak mass below one person, and a
 conserved world total (`massError()` below 1e-9).
+
+**How the page compares a change (package 14, after v14; A39).** The engine is as it was; this is how the page uses it.
+When a World response lever or a country's order changes after day 0, in a run outside an exercise, the page runs five
+pairs of futures from that day ("replays" in disease mode). Each pair starts from a copy of the run as it stood just
+before the change, with the six stream families rewritten, element by element, from a hash of the run's seed, the
+change's place in the run's log, the pair and the stream. One future of the pair then gets the change. So the two
+futures of a pair share their luck, each pair has luck of its own, and the live run's streams are never written. Two
+per-country arrays are not rewritten: the seed of the noise in each government's own count, and its weekly report day
+(`src/sim.js:1916` (`_knSeed`) and `src/sim.js:1917` (`_knOff`); section 5). Both were set from the run's seed when the
+run began, so all ten futures share them, and the spread across the five pairs is slightly understated.
+
+**What the page's sentence claims.** The ten futures are compared on one common day: the first day on which any of them
+fell (the outcome that stops a run while its losses would go on) or, if none fell, the latest day on which one ended,
+with a future that ended sooner held at its final figure. The measure is humans left in zombie mode and the share ever
+infected in disease mode (deaths and peaks are not compared), each as the rounded percentage the page shows. The
+sentence calls the effect clear only when all five pairs moved the same way, each by at least one point or else by a
+change in how the run ended. It says "no difference seen" when no pair moved, and "not clear" otherwise. When the five
+pairs are not run (the offline file's slow-engine verdict, a cap on computing time, or a check the user cancelled;
+`docs/offline.md`, "The slow-engine notice"), the sentence reports one pair on the run's own luck, says "in this one
+future" ("in this one replay" in disease mode) and offers the five pairs as a button, **Check against luck**. The dashed
+ghost line on the timeline is that one pair's future without the change. The rule (five pairs, one point) is a design
+choice, set in package 14's plan from zombie-mode experiments and from no realism or held-out result (A39), and five
+pairs are a small sample of one model: none of this is evidence for or against any measure (section 10, limit 5).
+
+**"Was it luck?" and scenario codes.** Since package 14 "Was it luck?" replays the run from day 0 on other seeds and
+makes the run's lever changes and country orders on the days they were made. A scenario code (SPEC §3.6) carries the
+levels a run started with, a World response set before the first day included, but no country order and no later change:
+a code alone does not reproduce a run that had either.
 
 **Across browsers** (SPEC §2.11; SPEC B.1 item 28; D24): the same seed, parameters and engine give identical results on
 one browser engine; bit-equality across engines is best effort only, because `Math.exp`, `Math.log` and `Math.cos` may
@@ -1643,6 +1677,7 @@ reading rules withhold are cited by number only: SPEC B.1 items 19, 51, 55, 84, 
 5. **The size of every intervention's effect is a design value, and each counterfactual is one run:** simulated
    outcomes are not evidence for or against any measure (section 6). In disease mode much of the response effect sits
    before any order (SPEC B.1 item 59), so an order's effect in a counterfactual, in either direction, is not evidence.
+   The page's five-pair check of a change (section 8) samples the same model five times and is no evidence either.
 6. **The held-out set has been measured at every data freeze (and once after package 11's freeze); its results are in
    the README, not here; and no package 13 reviewer assessed them** (section 9.5).
 7. **Exercise mode has not been evaluated with real trainers or participants** (section 6).

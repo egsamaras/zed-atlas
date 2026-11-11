@@ -2584,6 +2584,56 @@ G2's record. Drawer fit lowest 9.5 px at 375x760; A13 2,821 ms. The fragment i
   triage's six ids, the three stale fixture entries and SPEC's old long name); six items for the briefs; and five
   lines in R-H's own scripts for G6's R-H to class. Entry 64 records stage 5's reads, departures and deletions.
 
+**G6's record (11 November 2026).** G6 passed on 11 November in its bounded last round (plan 5.4, "Bounded rounds"),
+after round 0 and three fix rounds. The gate itself passed in all five runs, and from round 0 on none of plan 5.2's
+expected failures was left. On the final tree: `npm test` 455 tests, 455 pass, none skipped; `test:perf` 3 of 3;
+`test/p14.test.mjs` 6 of 6 in 6.2 s; the docs tests 13 of 13; spec-check 17 of 17 items; the engine as it was; and two
+byte-identical builds, equal to G5's (fragment 1,665,350 bytes, offline file 2,242,913). The whole smoke ran in round
+0: 504 of 504 in 4,815 s. Rounds 1 to 4 did not run it again, since the two page files, `tools/smoke.mjs`,
+`tools/en-identity.mjs` and the identity fixture were identical by sha256 to round 0's. Fit and timing were not
+measured again: the build is G5's. R-I for SPEC, R-I for the documents, R-A and R-H passed with 0 must-fix items.
+- **Stage 6's changes.** Eleven files against `af5c4ef`, and no page file: SPEC.md (+458 -170; A39, "Package 14: UX",
+  and the sections plan 3.1 lists, in place), README.md (+110 -13), CHANGELOG.md (+49 -1), the facilitator guide (+104
+  -30), `docs/accessibility.md` (+272 -3, with a new section 10), `docs/offline.md` (5 lines in place),
+  `docs/methods.md` (+38 -3), `tools/spec-check.mjs` (the A39 pair and its comment), the ledger and the two fixtures.
+  No K4-bearing line was edited, no withheld count rose in any of the seven documents, and 0 of the 1,036 added or
+  changed lines hold a name.
+- **The re-point.** The ledger keeps its 615 entries in order. 65 `line` values moved (`src/app.js` 46,
+  `tools/smoke.mjs` 13, `test/build.test.mjs` 4, `src/styles.css` 2), each found by text equality through `git diff
+  -U0`, none in a replaced hunk. The 160 entries of the four held-out files are unchanged and were not read.
+  `docs/methods.md` line 22 now cites `src/exercise.js:1604`. The identity fixture went from 249 entries to 247: 213
+  and 214 removed, 215 narrowed to its one live key. R-H's proof by counts found 0 newly allowed rows in 7,560 probes.
+- **The fix rounds.** Must-fix items by round: 10, 3, 2, 2 and 0. All 17 were fixed. Each was a false or incomplete
+  statement in SPEC, the README, the CHANGELOG or `docs/accessibility.md`: counts of G5 that stage 6 itself had
+  changed; "never selected" said of the two held-out presets, where U11-2 selects their cards and A39 records the walk
+  of 7 November; the result sentence's announcements; the levers' tick strips; and the focus limits below. Of 106
+  should-fix items, 44 were fixed and 62 are left. `orch/carry-g6.json` classes the 62: 6 on the page, for the user;
+  32 open in the documents; 4 for acceptance's briefs; 20 recorded in entry 65.
+- **Put to the user before acceptance.** The reviews reported three things on the page, and stage 6 edits no page
+  file. In a disease run from 1,440 px wide the tiles' row grows by a line when a sub-line wraps, and what stands
+  under it moves. At 1,280 x 720 the scroll after Start leaves a zombie run's label just above the view. And on a
+  phone-width view a control that takes the focus can lie wholly under a fixed sheet (WCAG 2.4.11): under the end card
+  while it stays open at a run's end, which is older than the package, and under an open country sheet, for the page's
+  last one to three focus stops, which is what package 14's scroll padding leaves of an older fault. A39 ("Known
+  limits") and section 10.4 of `docs/accessibility.md` give the measurements. Section 2's result for 2.4.11 is left as
+  written until the user chooses between changing the page and changing the result to a partial one.
+- **The printer's self-test.** Agent I changed `selftest.mjs` twice (e768d588 to 54262648). Its diff check now tests
+  removed rows against HEAD's document, and r7s pins SPEC's ten K4-bearing lines at their new numbers (1996, 2479,
+  2481, 2508, 2510, 3010, 4241, 4245, 4274 and 4378). R-H reviewed both at round 0, found that neither weakens a
+  check, and found the file unchanged in rounds 1 to 4. `print.mjs` and `rh-test.mjs` are unchanged. The printer
+  withholds by line, so a short fixed string given to its grep printed table rows that name nothing into two agents'
+  own output (RH-G6R0-5). R-H classed it as a limit of the printer, and entry 65 records it.
+- **Beyond plan 5.2's G6.** The orchestrator added a second R-I, so that SPEC and the documents each had a reviewer of
+  their own; R-A, for the documents only; and the rule that a later round runs the whole smoke only if one of its
+  inputs changed. In round 0 R-H deleted its five held scripts of stage 5 unread and closed RH-G2L-1 and RH-G5R0-3.
+- **A pause and a stop.** On 11 November the user asked for a safe pause. The run was stopped at 07:53, six seconds
+  after R-H's round 2 result, with the tree's hashes unchanged, and resumed at 16:25. At 18:30 fix round 4's first
+  start ended when the account's usage credits ran out, with no result and no file written. The user said to try
+  again, and the round ran from its start at 18:54.
+- **Not yet in A39.** A39's Status and its "Stage 6, the records" end at fix round 3. This record carries the fourth:
+  README 1378; SPEC 2576 and 4176, in place; `docs/accessibility.md` 479, 488 to 490 and 501 to 529. The open document
+  items wait for the edit that follows the user's choice. Entry 65 records stage 6's reads, departures and deletions.
+
 ---
 
 ## 6. Acceptance and stop rules
