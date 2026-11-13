@@ -2712,6 +2712,46 @@ documents work from it, and its sections 11 and 12 give the builder's steps and 
   three were emulated, and the builder runs package 14's group on a scratch build before the gate. No real phone and
   no screen reader was used. A check from before package 14 that would need a new value or step is a plan 6.2 stop.
 
+**Stage 7's build stop and the user's answer (13 November 2026).** The build ran on 12 November. Session 1 built the
+design's steps 0 to 3 and session 2 its steps 4 and 5, in `src/app.js` and `src/styles.css`, and their probes agree
+with the design, with one figure corrected below. Session 2 then stopped under plan 6.2: U12-1 (c), package 12's
+identity run on the offline file, failed once in an uninterrupted run of the package 12 group, with 6 differences
+outside the allow-list and 192,006 allowed. It passed in the seven runs that followed on the same tree. The six rows
+were not kept.
+- **The investigation (12 and 13 November).** Before the build went on, the orchestrator had the failure investigated,
+  with no repository file edited: P and I listed candidates on the page's side and on the tool's side, I reproduced
+  and forced each, and a skeptic tried to refute the finding, in two rounds. The headline's 3-second rule
+  (`considerHeadline`, in the page as built at `89cf0e7` and at `b299815`) races the identity walk's fixed waits in
+  the preset 0 exercise. With the browser slowed by 0.2 to 0.3 s over the capture of the exercise's week 2,
+  `#headline`, and at 1,440 px also `#callout`, holds another text in the three states that follow: 6 rows at 390 px
+  and 12 at 1,440 px, with the allowed count unchanged. A forced slowdown, a delay threshold, a changed copy that
+  fires the rule at once (its rows equal by hash), the cure and the page as built all show it. No candidate in stage
+  7's code gives that figure.
+- **What is not proved.** The failing run's own rows are lost, so its mechanism is inferred, not proved. The skeptic
+  found that the explanation first given, the machine handled on battery during the run, falls at the wrong place in
+  the walk. The failure is recorded as "cause not determined from its rows; class older-page inferred". The
+  investigation also found the rule's other side (the week 2 baseline depends on a firing that a faster walk could
+  undo), an exposure of unknown age on the halt cover under a slowed browser (38 rows, 2 fewer allowed), and an older
+  one on the timeline axis's ease, seen only under a forced hold of frames. In 30 quiet runs of (c) none of them
+  fired.
+- **The user's answer (13 November).** Asked whether to change no check or to add an allow-list entry for the race,
+  the user chose to change no check. No check, tool or fixture changes. For the rest of stage 7 and at G7: the
+  identity group runs on a quiet machine; every row that a U12-1 run reports outside the allow-list is kept whole by a
+  runner outside the smoke, in the running agent's own folder, and is read only through the judge; a failure whose
+  sorted rows equal the race's fixed rows by sha256 is run again once alone and once in a whole identity group, and
+  the work goes on if both pass; any other row is a failure under plan 6.2.
+- **The orchestrator's rulings.** Session 2 found a fault of session 1 outside its own steps: on a phone the demo's
+  quick start left the map's top 38 px higher than as built, because `main`'s room is taken away as the sheet closes
+  and the browser's scroll anchoring stops for that frame. It is fixed in the build, so that the page stands where it
+  stood as built, by a session added between sessions 2 and 3 (s7-b2x), which changes no check from before package 14.
+  The design's figure for the tiles' row at 699 px (170.1 px) is replaced by the build's 185.1 px, the height as
+  built; the documents take 185.1. Session 2's seven runs after the failure, against "stop at once", are accepted:
+  nothing was edited after it. The hardening of `ZedDebug.runTo` (the axis set at once when a run ends inside the
+  hook) is not taken.
+- **Pauses.** At the user's request the investigation was paused on 12 November from 15:57 to 18:35, at an agent
+  boundary, with the tree unchanged; the user then moved the session to another model, and the agents from the skeptic
+  on ran on it. Entry 66 records the investigation's reads and departures.
+
 ---
 
 ## 6. Acceptance and stop rules
