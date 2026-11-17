@@ -367,7 +367,7 @@ by a page opened from disk may be wiped when the browser closes, by policy (SPEC
 - **Projector safety.** Blank the projector before any view that takes two presses: Truth now and the run sheet show the
   truth. After the first press the button itself says so: "Blank the projector, then press again to show the truth" (or
   "… to show the run sheet"). The fourth briefing card reminds the facilitator too. A reload may be made in front of the
-  room: the page comes back on a plain cover with no map under it (section 7, "Operating the page").
+  room: the page comes back on a plain cover: nothing shows through it and no run is built under it (section 7, "Operating the page").
 - **Seating by team**, each team with a paper decision log (handout H3) as a backup.
 - **Accessibility.** The page was tested against WCAG 2.2 AA in headless Chrome (package 12, and package 14 for the
   states and controls it added; `docs/accessibility.md`, sections 1, 2, 7 and 10):

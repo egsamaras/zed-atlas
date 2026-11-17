@@ -62,6 +62,15 @@ the author's approval; this heading takes the tag's date and commit at the relea
     "without this order" answer says that one replay also differs by luck.
   - Smaller fixes to the timeline, the map and its legend, the leaderboard, the disease set-up, touch sizes and the
     help.
+  - **A page fix after gate G6**, which the author asked for on 2026-11-11 (stage 7 of the plan). On a phone-width view,
+    which a desktop window at 400% zoom also gives, the end card now closes when the keyboard's focus moves to a control
+    outside it, and the **Final edition** pill brings it back; while the end card or a country's sheet is open, the page
+    keeps room at its end, so in the states measured a control that takes the focus is no longer wholly hidden under the
+    sheet. In a disease run the row of figure tiles keeps one height from day 0, so what stands under it no longer moves
+    when a figure's line wraps. After Start the page brings the run label into view when it can do so with Play and the
+    Ready cue's **Set** whole, with 30 px less spacing under the map on desktops at least 1,100 px wide and at most
+    800 px high, outside an exercise. The model, the data and the scenario codes are unchanged by this fix (the hashes
+    under **Model** stand), and no realism or held-out measurement was run for it.
   - Known limits, listed in the README's last section and in A39: among them, phones less than about 760 px tall
     need one scroll to the last lever, and nothing was tested outside headless Chrome.
 - **Model:** no change. `src/sim.js` is byte-identical to `tools/baseline-v9/sim.js` (`5bc81557…`), `src/official.js`
@@ -78,8 +87,8 @@ the author's approval; this heading takes the tag's date and commit at the relea
   hashes).
 - **Validation:** no realism or held-out measurement was run; held-out rows measured: no. No number in package 14 was
   chosen with reference to such results, and the two held-out presets were never run. New checks:
-  `test/p14.test.mjs` (P14-1 to P14-6) and the smoke's U14-1 to U14-27 (`node tools/smoke.mjs --p14-only`); a whole
-  smoke run now prints 503 or 504 checks.
+  `test/p14.test.mjs` (P14-1 to P14-6) and the smoke's U14-1 to U14-31 (`node tools/smoke.mjs --p14-only`); a whole
+  smoke run now prints 507 or 508 checks.
 - **Records:** A39; the plan `docs/package-14-plan.md`.
 
 ## [Package 13]: documents, merged into `main` on 2026-10-23, untagged (no page change)

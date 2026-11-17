@@ -18437,6 +18437,967 @@ async function p14TrueFit(ctx) {
   }
   check('[p14-reveal] U14-12: at 320, 360, 375 and 390 px the true map\'s banner holds its 44 px button inside its box, on the map', bad.length === 0, bad.join('; '));
 }
+// ---------------------------------------------------------------- package 14, stage 7 (plan 5.4): U14-28, U14-29
+// (plan 5.4, stage 7, WCAG 2.4.11) On a view under 700 px wide a control that takes the keyboard's focus is never wholly hidden
+// under a phone sheet: the open end card closes when the keyboard's focus leaves it (E29's test), each open sheet pads the page's
+// scroll and gives the page's end room by its height and 8 px, a docked transport's control comes back into the page above the
+// sheet, the dock clears the floating pill, and "/" counts as a keyboard move. Every key goes through p14Key or p14KeyAt; each
+// stop a pass expects is named from the check's own list of the page's focus stops, made before the pass; p14Guard stands before
+// every layout read; "shown" is the smoke's own P12_OBSCURED. Zombie runs and preset 0 only.
+const P14_PHONES = [['375×760 touch', P14_SIZES[3][1]], ['390×844 touch', VIEW.phone], ['320×256', { width: 320, height: 256, deviceScaleFactor: 1 }], ['699×760', { width: 699, height: 760, deviceScaleFactor: 1 }]];
+// (plan 5.4, stage 7) The page's focus stops outside the layer `l` (inside it with `inner`), in page order, each marked so that a
+// pass names its expected stops from this list: a board row by its place, any other stop by its id, or its tag and its box's id.
+// An unchecked radio of a group with a checked one is no stop. Ids and tags only.
+const P14_STOPS = (l, inner) => {
+  const L = document.querySelector(l), bl = document.getElementById('board-list'), m = inner ? 'data-p14i' : 'data-p14s';
+  document.querySelectorAll(`[${m}]`).forEach((x) => x.removeAttribute(m));
+  const all = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')].filter((x) => x.tabIndex >= 0 && !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden' && !x.closest('[inert], [hidden]'));
+  const tab = all.filter((x) => !(x.matches('input[type=radio]') && !x.checked && all.some((y) => y !== x && y.matches('input[type=radio]') && y.name === x.name && y.checked)));
+  const set = tab.filter((x) => !!(L && L.contains(x)) === !!inner), rows = set.filter((x) => bl && bl.contains(x) && x.matches('button[data-key]'));
+  return set.map((x, i) => { x.setAttribute(m, String(i + 1)); const k = rows.indexOf(x), b = x.closest('[id]'); return { sel: `[${m}="${i + 1}"]`, what: x.id ? '#' + x.id : k >= 0 ? `row ${k + 1}` : x.localName + (b ? ' in #' + b.id : '') }; });
+};
+// (plan 5.4, stage 7) The layers' state: the card, the country sheet, the pill and its arrow, the help, New outbreak, the room on
+// main (its style attribute) and the root's scroll padding, the dock and the true map's banner. Booleans and lengths only.
+const P14_LAYERS = () => {
+  const $ = (i) => document.getElementById(i), p = $('final-pill'), a = p.querySelector('.pill-arrow');
+  return { card: !$('endcard').hidden, sheet: !$('country').hidden, pill: !p.hidden, floats: p.classList.contains('is-floating'), arrow: a ? a.textContent.length : -1, help: !$('help').hidden, setup: !$('setup').hidden,
+    style: $('main').hasAttribute('style'), pad: document.documentElement.style.scrollPaddingBottom, docked: document.body.classList.contains('transport-docked'), banner: !$('true-banner').hidden };
+};
+// (plan 5.4, stage 7) The focused control's box against the floating pill and the docked transport (both axes; the transport's
+// own controls left out) and against the open country sheet. Booleans only.
+const P14_MEETS = () => {
+  const a = document.activeElement, $ = (i) => document.getElementById(i);
+  if (!a || a === document.body) return { none: true };
+  const r = a.getBoundingClientRect(), q = $('final-pill'), tr = $('transport'), c = $('country'), cb = c.getBoundingClientRect();
+  const both = (b) => r.bottom > b.top + 0.5 && r.top < b.bottom - 0.5 && r.right > b.left + 0.5 && r.left < b.right - 0.5;
+  return { pill: !q.hidden && q.classList.contains('is-floating') && both(q.getBoundingClientRect()), dock: document.body.classList.contains('transport-docked') && !tr.contains(a) && both(tr.getBoundingClientRect()), sheet: !c.hidden && r.bottom > cb.top + 0.5 && r.top < cb.bottom };
+};
+// (plan 5.4, stage 7) The point a real press takes: the middle of the band of `sel` from its top (or the view's) to the higher of
+// its foot and the top of the layer `layer`; and whether that point takes the pointer.
+const P14_BAND = (sel, layer) => {
+  const b = document.querySelector(sel), r = b.getBoundingClientRect(), c = document.querySelector(layer), ct = c.hidden ? innerHeight : c.getBoundingClientRect().top;
+  const x = r.left + r.width / 2, y = (Math.max(r.top, 0) + Math.min(r.bottom, ct)) / 2, h = document.elementFromPoint(x, y);
+  return { x, y, hit: !!h && (h === b || b.contains(h)) };
+};
+// (plan 5.4, stage 7) Whether the centre of `sel` takes the pointer.
+const P14_CENTRE = (sel) => { const e = document.querySelector(sel), r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && (h === e || e.contains(h)); };
+// (plan 5.4, stage 7) A neutral focus with no scroll: `h` (a control of the open layer), or the focus dropped where the layer holds
+// none (the true map's strip); then the page at its top or its end when `at` says so. A focus there also clears a window blur.
+const P14_CALM = (h, at) => {
+  const c = h && document.querySelector(h);
+  if (c && c.getClientRects().length) c.focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
+  if (at) scrollTo(0, at === 'end' ? document.documentElement.scrollHeight : 0);
+};
+// (plan 5.4, stage 7, fix round 1) P14_CALM with the guard right before it: its 'end' reads the page's height, a layout read.
+const p14Calm = async (page, h, at) => { await p14Guard(page); await page.evaluate(P14_CALM, h, at); };
+// (plan 5.4, stage 7) The room the open country sheet asks for (fix round 1: or the layer `l`), and what main and the root have.
+// Lengths only.
+const P14_ROOM = (l) => { const c = document.querySelector(l || '#country'); return { want: c.offsetHeight + 8 + 'px', main: document.getElementById('main').style.paddingBlockEnd, pad: document.documentElement.style.scrollPaddingBottom }; };
+// (plan 5.4, stage 7) '' when the focus is on `sel` and P12_OBSCURED finds it shown; else why not. The guard first: layout reads.
+const p14Seen = async (page, sel) => {
+  await p14Guard(page);
+  const on = await page.evaluate((s) => document.activeElement === document.querySelector(s), sel);
+  const o = await page.evaluate(P12_OBSCURED);
+  return on && o.ok ? '' : !on ? 'not focused' : o.out ? 'out of the view' : 'covered';
+};
+// (plan 5.4, stage 7, fix round 4) '' when P12_OBSCURED's own test, applied to the element `sel` in place of the focus, finds it
+// shown (a point of it takes the pointer); else why not. The guard first: layout reads.
+const p14Shown = async (page, sel) => {
+  const q = P12_OBSCURED.replace('const el = document.activeElement;', `const el = document.querySelector(${JSON.stringify(sel)});`);
+  if (q === P12_OBSCURED) throw new Error('P12_OBSCURED no longer reads the focus as this helper expects');
+  await p14Guard(page);
+  const o = await page.evaluate(q);
+  return o.ok ? '' : o.none ? 'absent' : o.zero ? 'of no size' : o.out ? 'out of the view' : 'covered';
+};
+// (plan 5.4, stage 7, fix round 4) The focused control's computed outline: its style, its width and its colour's alpha (0 for a
+// transparent colour). Keywords and numbers only.
+const P14_RING = () => {
+  const s = getComputedStyle(document.activeElement), c = s.outlineColor, m = /\(([^)]*)\)/.exec(c), q = m ? m[1] : '';
+  const t = c === 'transparent' ? '0' : !m ? '1' : q.includes('/') ? q.split('/')[1].trim() : q.split(',').length === 4 ? q.split(',')[3].trim() : '1';
+  return { style: s.outlineStyle, width: parseFloat(s.outlineWidth) || 0, alpha: t.endsWith('%') ? parseFloat(t) / 100 : parseFloat(t) };
+};
+// (plan 5.4, stage 7) One step of a cell: a refusal or an error is that step's failure and the cell goes on; a rule 12 stop ends the run.
+const p14Step = async (bad, tag, fn) => { try { await fn(); } catch (e) { bad.push(`${tag}: ${e && e.message ? e.message.split('\n')[0] : e}`); if (/rule 12 stop/.test(e.message)) throw e; } };
+// (plan 5.4, stage 7) A real press: a tap at the touch sizes, a click at the others; the preset index read after it.
+const p14Tap = async (page, touch, p) => { if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await sleep(500); await p14Rule12(page); };
+// (plan 5.4, stage 7) Every stop of T focused by script, with no key, from the page's top in page order and from its end in
+// reverse, the neutral focus `home` first: each one shown, and the layer still open after each pass.
+const p14Sweep = async (page, T, home, layer, tag, bad) => {
+  for (const back of [false, true]) {
+    await p14Calm(page, home, back ? 'end' : 'top');
+    await sleep(350);
+    const miss = [];
+    for (const s of back ? [...T].reverse() : T) {
+      await page.evaluate((q) => document.querySelector(q).focus(), s.sel);
+      await sleep(120);
+      const w = await p14Seen(page, s.sel);
+      if (w) miss.push(`${s.what} ${w}`);
+    }
+    const open = await page.evaluate((x) => !document.querySelector(x).hidden, layer);
+    if (miss.length || !open) bad.push(`${tag} ${back ? 'from the end' : 'from the top'}: ${miss.length} of ${T.length} not shown${miss.length ? ' (' + miss.slice(0, 3).join(', ') + ')' : ''}, the layer open ${open}`);
+  }
+};
+// (plan 5.4, stage 7) Play, Step and the checked speed, each focused by script from the page's end with the transport docked
+// (asserted): each one shown, and the layer still open. Returns Play's place in T.
+const p14Dock = async (page, T, home, layer, tag, bad) => {
+  const pi = T.findIndex((s) => s.what === '#btn-play');
+  const ok = pi >= 0 && pi + 2 < T.length && T[pi + 1].what === '#btn-step' && await page.evaluate((q) => !!document.querySelector(q).closest('#speed'), T[pi + 2].sel);
+  if (!ok) { bad.push(`${tag}: Play, Step and the speed are not stops ${pi + 1} to ${pi + 3} of the list`); return -1; }
+  for (const s of T.slice(pi, pi + 3)) {
+    await p14Calm(page, home, 'end');
+    await sleep(1300);
+    const d = await page.evaluate(() => document.body.classList.contains('transport-docked'));
+    await page.evaluate((q) => document.querySelector(q).focus(), s.sel);
+    await sleep(500);
+    await p14Settle(page);
+    const w = await p14Seen(page, s.sel);
+    if (!d || w) bad.push(`${tag}: ${s.what} from the page's end, docked ${d}, ${w || 'shown'}`);
+  }
+  if (!await page.evaluate((x) => !document.querySelector(x).hidden, layer)) bad.push(`${tag}: the layer closed`);
+  return pi;
+};
+// (plan 5.4, stage 7) The card brought back by keyboard: the pill focused by script, Enter on it, the focus inside the card.
+const p14Back = async (page) => {
+  await page.evaluate(() => document.getElementById('final-pill').focus());
+  await sleep(200);
+  await p14Key(page, 'final-pill', 'Enter');
+  if (!await waitFor(page, () => !document.getElementById('endcard').hidden && !!document.activeElement && !!document.activeElement.closest('#endcard'), null, 3000)) throw new Error('Enter on the pill did not bring the card back with the focus inside it');
+  await sleep(600);
+};
+// (plan 5.4, stage 7) The failing steps first, then the first details.
+const p14Steps = (bad) => `${[...new Set(bad.map((b) => b.split(':')[0]))].join(', ')} | ${bad.slice(0, 4).join('; ')}`;
+// (plan 5.4, stage 7, G7's fix round 2) The reader's own scroll under the open layer `layer`: Play focused by script with the
+// transport in the page's flow (asserted), the page scrolled by script until the transport docks (asserted) and back up until the
+// slot's foot stands 5 px into the view. 700 ms later the page stands where that scroll put it (within 1 px), the transport is out
+// of the dock, the focus is still on Play and the layer is open: the dock's settle acts only when its own focus listener asked.
+const p14Reader = async (page, home, layer, tag, bad) => {
+  await p14Calm(page, home, 'top');
+  await sleep(1300);
+  await page.evaluate(() => document.getElementById('btn-play').focus());
+  await sleep(600);
+  await p14Settle(page);
+  await p14Guard(page);
+  const d0 = await page.evaluate(() => document.body.classList.contains('transport-docked'));
+  await page.evaluate(() => scrollBy(0, Math.max(document.getElementById('transport-slot').getBoundingClientRect().bottom, 0) + 40));
+  await sleep(500);
+  await p14Guard(page);
+  const d1 = await page.evaluate(() => document.body.classList.contains('transport-docked'));
+  const y1 = await page.evaluate(() => { scrollBy(0, document.getElementById('transport-slot').getBoundingClientRect().bottom - 5); return scrollY; });
+  await sleep(700);
+  await p14Settle(page);
+  await p14Guard(page);
+  const y2 = await page.evaluate(() => scrollY), L = await page.evaluate(P14_LAYERS), on = await page.evaluate(() => document.activeElement === document.getElementById('btn-play'));
+  const open = await page.evaluate((x) => !document.querySelector(x).hidden, layer);
+  if (d0 || !d1 || L.docked || Math.abs(y2 - y1) > 1 || !on || !open) bad.push(`${tag}: Play focused in the flow ${!d0}, docked by the reader's scroll ${d1}; after the scroll back up the page moved by itself ${Math.round((y1 - y2) * 10) / 10} px, docked ${L.docked}, the focus on Play ${on}, the layer open ${open}`);
+};
+// U14-28 (plan 5.4, stage 7; the design's section 1 (e)): the end card on a phone-width view. At the four sizes, the end of the
+// zombie demo with every step; with reduced motion, at the end of a COVID-19-like run (P14_ENDS, decoded first) and in the true
+// map's strip (fog by the page's own button, then the reveal's true map), steps 2, 3 and 6 only; and Replay at 320 × 256.
+// (plan 5.4, stage 7, fix round 1) Step 14, before step 2 in every cell: the open card's room. Step 13, after step 10: "/" with the card
+// closed keeps the pill. Step 15, in the strip: the pill brings the strip back with the focus inside it.
+// (plan 5.4, stage 7, fix round 2) Step 15 also reads :focus-visible after Enter and takes Esc back to the pill; step 16, in the
+// strip: a real press on the pill brings the strip back with the focus inside it too.
+// (plan 5.4, stage 7, fix round 3) Step 15 reads the strip's control's outline ring after Enter, and after Esc the pill floats and
+// is shown.
+// (plan 5.4, stage 7, fix round 4) Steps 6 and 8 find the pill shown (P12_OBSCURED's test on the pill); step 15 reads each ring with
+// its colour's alpha, and the pill's ring after Esc too.
+// (plan 5.4, stage 7, G7's fix round 2) Step 17, after step 3 in the demo's cells: with Play focused under the open card, the
+// reader's own scroll down to the dock and back up moves the page no further.
+async function p14EndFocus(ctx) {
+  const bad = [];
+  const cells = [...P14_PHONES.map(([n, v]) => [n, v, 'demo']), ['375×760 touch, reduced motion', P14_SIZES[3][1], 'reduced'], ['375×760 touch, preset 0', P14_SIZES[3][1], 'preset0'], ['320×256, the true map', P14_PHONES[2][1], 'strip']];
+  for (const [name, vp, state] of cells) {
+    const page = await openPage(ctx, `p14-u28-${vp.width}-${state}`, { view: vp, reduced: state === 'reduced' });
+    const touch = !!vp.hasTouch, full = state === 'demo';
+    try {
+      await p14Discard(page);
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      if (state === 'preset0') await p14Code(page, P14_ENDS);
+      if (state === 'strip' && !await page.evaluate(() => { const D = window.ZedDebug; return !!(D.fog && D.fog.on); })) { await page.evaluate(() => document.getElementById('btn-fog').click()); await sleep(400); }
+      await page.evaluate(() => window.ZedDebug.runToEnd());
+      if (!await waitFor(page, () => !document.getElementById('endcard').hidden, null, 40000)) throw new Error('no end card');
+      if (state === 'strip') {
+        if (!await waitFor(page, () => !document.getElementById('ec-rv-sum').hidden, null, 20000)) throw new Error('no reveal');
+        await page.evaluate(() => document.getElementById('ec-reveal-map').click());
+        if (!await waitFor(page, () => !document.getElementById('true-banner').hidden && !document.getElementById('endcard').hidden)) throw new Error('no true map with the card');
+      } else if (!await waitFor(page, () => document.activeElement && document.activeElement.id === 'ec-close')) throw new Error('the focus is not on the card\'s close button');
+      await sleep(900);
+      await p14Settle(page);
+      await p14Rule12(page);
+      await p14Guard(page);
+      const T = await page.evaluate(P14_STOPS, '#endcard', false), C = await page.evaluate(P14_STOPS, '#endcard', true);
+      const last = T[T.length - 1], hi = T.findIndex((s) => s.what === '#btn-help');
+      if (hi < 0 || hi + 1 >= T.length) throw new Error('the help button is not a stop with one after it');
+      // (plan 5.4, step 1) Ten Tab presses stay inside the card.
+      if (full) await p14Step(bad, `${name} S1`, async () => {
+        let at = C.findIndex((s) => s.what === '#ec-close');
+        if (at < 0) throw new Error('the close button is not a stop of the card');
+        for (let i = 0; i < 10; i++) {
+          await p14KeyAt(page, C[at].sel, 'Tab', { walk: true });
+          await sleep(80);
+          at = (at + 1) % C.length;
+          if (!await page.evaluate((q) => document.activeElement === document.querySelector(q), C[at].sel)) throw new Error(`Tab ${i + 1} did not land on ${C[at].what}, the card's next stop`);
+        }
+        if (!(await page.evaluate(P14_LAYERS)).card) throw new Error('the card closed');
+      });
+      // (plan 5.4, stage 7, fix round 1, step 14) The open card's room: main's padding at its end and the root's scroll padding are the
+      // card's height and 8 px, as step 1 of U14-29 asks of the country sheet.
+      await p14Step(bad, `${name} S14`, async () => {
+        await p14Guard(page);
+        const r = await page.evaluate(P14_ROOM, '#endcard'), L = await page.evaluate(P14_LAYERS);
+        if (!L.card || r.main !== r.want || r.pad !== r.want) throw new Error(`the card open ${L.card}, main's room "${r.main}", the root's padding "${r.pad}", the card's height and 8 px ${r.want}`);
+      });
+      // (plan 5.4, step 2) With no key, every stop outside the card focused by script from both ends: each shown, the card open.
+      await p14Step(bad, `${name} S2`, async () => { await sleep(1300); await p14Sweep(page, T, '#ec-close', '#endcard', `${name} S2`, bad); });
+      // (plan 5.4, step 3) The transport docked at the page's end: Play, Step and the speed focused by script, each shown, the card open.
+      await p14Step(bad, `${name} S3`, () => p14Dock(page, T, '#ec-close', '#endcard', `${name} S3`, bad));
+      // (plan 5.4, stage 7, G7's fix round 2, step 17) The reader's own scroll with Play focused under the open card: the page stays
+      // where the reader put it.
+      if (full) await p14Step(bad, `${name} S17`, () => p14Reader(page, '#ec-close', '#endcard', `${name} S17`, bad));
+      // (plan 5.4, step 4) The futures button, focused by script: its centre takes the pointer.
+      if (full) await p14Step(bad, `${name} S4`, async () => {
+        await p14Calm(page, '#ec-close', null);
+        await sleep(1300);
+        await page.evaluate((q) => document.querySelector(q).focus(), last.sel);
+        await sleep(400);
+        await p14Settle(page);
+        await p14Guard(page);
+        const hit = await page.evaluate(P14_CENTRE, last.sel), L = await page.evaluate(P14_LAYERS);
+        if (!hit || !L.card) throw new Error(`${last.what} focused by script: its centre takes the pointer ${hit}, the card open ${L.card}`);
+      });
+      // (plan 5.4, step 5) A real press on the part of the help button above the card, one Tab inside the help, Esc 1,300 ms later: the card stays.
+      if (full) await p14Step(bad, `${name} S5`, async () => {
+        await p14Calm(page, '#ec-close', 'top');
+        await sleep(500);
+        await p14Guard(page);
+        const p = await page.evaluate(P14_BAND, '#btn-help', '#endcard');
+        if (!p.hit) throw new Error('the help button takes no press above the card');
+        await p14Tap(page, touch, p);
+        await p14Guard(page);
+        const a = await page.evaluate(P14_LAYERS), onHelp = await page.evaluate(() => document.activeElement === document.getElementById('help'));
+        if (!a.help || !a.card || !onHelp) throw new Error(`after the press: help ${a.help}, card ${a.card}, the focus on the help ${onHelp}`);
+        const H = await page.evaluate(P14_STOPS, '#help', true);
+        if (!H.length) throw new Error('the help holds no stop');
+        await p14KeyAt(page, '#help', 'Tab', { walk: true });
+        await sleep(150);
+        const b = await page.evaluate(P14_LAYERS), inH = await page.evaluate((q) => document.activeElement === document.querySelector(q), H[0].sel);
+        if (!b.help || !b.card || !inH) throw new Error(`one Tab in the help: help ${b.help}, card ${b.card}, the focus on ${H[0].what} ${inH}`);
+        await sleep(1300);
+        await p14KeyAt(page, H[0].sel, 'Escape');
+        await sleep(300);
+        const c = await page.evaluate(P14_LAYERS), onB = await page.evaluate(() => document.activeElement === document.getElementById('btn-help'));
+        if (c.help || !c.card || !onB) throw new Error(`Esc 1,300 ms later: help ${c.help}, card ${c.card}, the focus on the help button ${onB}`);
+      });
+      // (plan 5.4, step 6) Tab from the help button (in the short cells from a focus by script 1,300 ms before): the card closes, the pill floats with
+      // no arrow, the focus is on the next stop and shown, and no room is left.
+      await p14Step(bad, `${name} S6`, async () => {
+        if (!full) {
+          await p14Calm(page, '#ec-close', 'top');
+          await sleep(1300);
+          await page.evaluate(() => document.getElementById('btn-help').focus());
+          await sleep(1300);
+          if (!(await page.evaluate(P14_LAYERS)).card) throw new Error('a focus by script closed the card');
+        }
+        await p14KeyAt(page, '#btn-help', 'Tab', { walk: true });
+        await sleep(400);
+        const w = await p14Seen(page, T[hi + 1].sel), L = await page.evaluate(P14_LAYERS);
+        // (plan 5.4, stage 7, fix round 4) And the floating pill, the way back to the card, is shown as the design's section 1 (e) defines it.
+        const wp = await p14Shown(page, '#final-pill');
+        if (L.card || !L.pill || !L.floats || L.arrow !== 0 || w || wp || L.style || L.pad !== '' || (state === 'strip' && !L.banner)) throw new Error(`Tab from the help button: card ${L.card}, pill ${L.pill}, floating ${L.floats}, arrow ${L.arrow}, the pill ${wp || 'shown'}, ${T[hi + 1].what} ${w || 'shown'}, main's style attribute ${L.style}, the root's padding "${L.pad}", banner ${L.banner}`);
+      });
+      // (plan 5.4, stage 7, fix round 1, step 15) In the true map's strip, after the rule closed the card: Tab from the page's last stop
+      // reaches the pill, and Enter on it brings the strip back with the focus inside it, on the strip's control, shown.
+      if (state === 'strip') await p14Step(bad, `${name} S15`, async () => {
+        await page.evaluate((q) => document.querySelector(q).focus(), last.sel);
+        await sleep(400);
+        await p14KeyAt(page, last.sel, 'Tab', { walk: true });
+        await sleep(250);
+        if (!await page.evaluate(() => document.activeElement === document.getElementById('final-pill'))) throw new Error('Tab from the last stop did not reach the pill');
+        await p14Key(page, 'final-pill', 'Enter');
+        await sleep(900);
+        await p14Guard(page);
+        const L = await page.evaluate(P14_LAYERS), inC = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#endcard'));
+        if (!L.card || !inC) throw new Error(`Enter on the pill: card ${L.card}, the focus inside it ${inC}`);
+        const w = await p14Seen(page, '#ec-reveal-map');
+        if (w) throw new Error(`the strip's control ${w}`);
+        // (plan 5.4, stage 7, fix round 2) The control shows as keyboard focus; then Esc in the strip that the pill brought back
+        // returns the focus to the pill, with the card closed and the pill shown.
+        if (!await page.evaluate(() => document.activeElement.matches(':focus-visible'))) throw new Error(`the strip's control does not match :focus-visible after Enter`);
+        // (plan 5.4, stage 7, fix round 3) That :focus-visible read is a confirmation only: Chrome matches it after any focus that a
+        // script moves after a key press. The test is the ring itself: the focused control's computed outline is not none and is at
+        // least 2 px wide, which a style that takes the control's focus ring away fails.
+        await p14Guard(page);
+        // (plan 5.4, stage 7, fix round 4) And its colour shows: an outline whose colour has an alpha of 0 (transparent) is no ring.
+        const ring = await page.evaluate(P14_RING);
+        if (ring.style === 'none' || !(ring.width >= 2) || !(ring.alpha > 0)) throw new Error(`the strip's control after Enter: its outline ${ring.style} ${ring.width} px of alpha ${ring.alpha}, not a ring of 2 px or more that shows`);
+        await p14Key(page, 'ec-reveal-map', 'Escape');
+        await sleep(600);
+        const E = await page.evaluate(P14_LAYERS), onP = await page.evaluate(() => document.activeElement === document.getElementById('final-pill'));
+        // (plan 5.4, stage 7, fix round 3) And the pill floats and is shown, not covered and in the view, as a keyboard user needs it.
+        const wP = await p14Seen(page, '#final-pill');
+        if (E.card || !E.pill || !onP || !E.floats || wP) throw new Error(`Esc in the strip: card ${E.card}, pill ${E.pill}, the focus on the pill ${onP}, floating ${E.floats}, ${wP || 'shown'}`);
+        // (plan 5.4, stage 7, fix round 4) The pill's own ring there: not none, at least 2 px, of a colour with an alpha above 0.
+        await p14Guard(page);
+        const rP = await page.evaluate(P14_RING);
+        if (rP.style === 'none' || !(rP.width >= 2) || !(rP.alpha > 0)) throw new Error(`the pill after Esc: its outline ${rP.style} ${rP.width} px of alpha ${rP.alpha}, not a ring of 2 px or more that shows`);
+      });
+      // (plan 5.4, stage 7, fix round 2, step 16) A real press on the pill (a click at 320 × 256), the card closed: the strip comes back
+      // with the focus on its control, inside it and shown, as after Enter. A card that step 15 left open is first closed by Esc.
+      if (state === 'strip') await p14Step(bad, `${name} S16`, async () => {
+        if ((await page.evaluate(P14_LAYERS)).card) {
+          await page.evaluate(() => document.getElementById('ec-reveal-map').focus());
+          await sleep(300);
+          await p14Key(page, 'ec-reveal-map', 'Escape');
+          await sleep(600);
+        }
+        await p14Guard(page);
+        const p = await page.evaluate(P14_BAND, '#final-pill', '#endcard'), L0 = await page.evaluate(P14_LAYERS);
+        if (L0.card || !L0.pill || !p.hit) throw new Error(`before the press: card ${L0.card}, pill ${L0.pill}, the pill takes the press ${p.hit}`);
+        await p14Tap(page, touch, p);
+        await sleep(400);
+        await p14Guard(page);
+        const L = await page.evaluate(P14_LAYERS), inC = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#endcard'));
+        if (!L.card || !inC) throw new Error(`a press on the pill: card ${L.card}, the focus inside it ${inC}`);
+        const w = await p14Seen(page, '#ec-reveal-map');
+        if (w) throw new Error(`the strip's control ${w}`);
+      });
+      // (plan 5.4, step 7) The Tab pass on to the page's last stop: each shown, clear of the pill and of the docked transport.
+      if (full) await p14Step(bad, `${name} S7`, async () => {
+        const miss = [];
+        for (let i = hi + 1; i < T.length - 1; i++) {
+          await p14KeyAt(page, T[i].sel, 'Tab', { walk: true });
+          await sleep(160);
+          const w = await p14Seen(page, T[i + 1].sel), m = await page.evaluate(P14_MEETS);
+          if (w === 'not focused') throw new Error(`Tab from ${T[i].what} did not reach ${T[i + 1].what}`);
+          if (w || m.pill || m.dock) miss.push(`${T[i + 1].what}${w ? ' ' + w : ''}${m.pill ? ' under the pill' : ''}${m.dock ? ' under the dock' : ''}`);
+        }
+        if (miss.length) throw new Error(`${miss.length} of ${T.length - hi - 2} stops: ${miss.slice(0, 3).join(', ')}`);
+      });
+      // (plan 5.4, step 8) Tab from the last stop reaches the pill; Enter on it brings the card back with the focus inside it.
+      if (full) await p14Step(bad, `${name} S8`, async () => {
+        await p14KeyAt(page, last.sel, 'Tab', { walk: true });
+        await sleep(250);
+        if (!await page.evaluate(() => document.activeElement === document.getElementById('final-pill'))) throw new Error('Tab from the last stop did not reach the pill');
+        // (plan 5.4, stage 7, fix round 4) The pill that Tab reached is shown, as the design's section 1 (e) defines it.
+        const wp = await p14Seen(page, '#final-pill');
+        if (wp) throw new Error(`Tab from the last stop reached the pill, which is ${wp}`);
+        await p14Key(page, 'final-pill', 'Enter');
+        await sleep(900);
+        await p14Guard(page);
+        const L = await page.evaluate(P14_LAYERS), inC = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#endcard'));
+        if (!L.card || !inC) throw new Error(`Enter on the pill: card ${L.card}, the focus inside it ${inC}`);
+      });
+      // (plan 5.4, step 9) 1,300 ms later the futures button focused by script (the card stays); then Shift+Tab back to the first stop: the card
+      // closes at the first press, and each stop passes step 7's test.
+      if (full) await p14Step(bad, `${name} S9`, async () => {
+        await sleep(1300);
+        await page.evaluate((q) => document.querySelector(q).focus(), last.sel);
+        await sleep(400);
+        await p14Settle(page);
+        const w0 = await p14Seen(page, last.sel), L0 = await page.evaluate(P14_LAYERS);
+        if (!L0.card || w0) throw new Error(`${last.what} focused by script: card ${L0.card}, ${w0 || 'shown'}`);
+        const miss = [];
+        let at = -1;
+        for (let i = T.length - 1, k = 1; i > 0; i--, k++) {
+          await p14KeyAt(page, T[i].sel, 'Tab', { shift: true, walk: true });
+          await sleep(160);
+          if (at < 0 && !(await page.evaluate(P14_LAYERS)).card) at = k;
+          const w = await p14Seen(page, T[i - 1].sel), m = await page.evaluate(P14_MEETS);
+          if (w === 'not focused') throw new Error(`Shift+Tab from ${T[i].what} did not reach ${T[i - 1].what}`);
+          if (w || m.pill || m.dock) miss.push(`${T[i - 1].what}${w ? ' ' + w : ''}${m.pill ? ' under the pill' : ''}${m.dock ? ' under the dock' : ''}`);
+        }
+        if (at !== 1 || miss.length) throw new Error(`the card hidden at press ${at}; ${miss.length} of ${T.length - 1} stops: ${miss.slice(0, 3).join(', ')}`);
+      });
+      // (plan 5.4, step 10) The entry backwards: the card back by keyboard; 1,300 ms later the page at its top, a blur on the window and the futures
+      // button focused by script: the card closes, the pill shows, and 600 ms later the button is shown, clear of pill and dock.
+      // (plan 5.4, stage 7, fix round 1) This step dispatches its own blur event. On a real return to the window the browser restores
+      // the focus to the element that had it; with that element in the card, the card is not closed and the room shows the element.
+      if (full) await p14Step(bad, `${name} S10`, async () => {
+        await p14Back(page);
+        await sleep(1300);
+        await page.evaluate(() => { scrollTo(0, 0); window.dispatchEvent(new Event('blur')); });
+        await sleep(200);
+        await page.evaluate((q) => document.querySelector(q).focus(), last.sel);
+        await sleep(300);
+        const L = await page.evaluate(P14_LAYERS);
+        await sleep(600);
+        await p14Settle(page);
+        const w = await p14Seen(page, last.sel), m = await page.evaluate(P14_MEETS);
+        if (L.card || !L.pill || w || m.pill || m.dock) throw new Error(`after a window blur: card ${L.card}, pill ${L.pill}; 600 ms later ${last.what} ${w || 'shown'}, under the pill ${!!m.pill}, under the dock ${!!m.dock}`);
+      });
+      // (plan 5.4, stage 7, fix round 1, step 13) The card closed and the pill floating: "/" on a stop focused by script 1,300 ms before
+      // leaves the card closed and the pill shown and floating (rule 5 closes only an open card), and Enter on the pill brings it back.
+      if (full) await p14Step(bad, `${name} S13`, async () => {
+        const L0 = await page.evaluate(P14_LAYERS);
+        if (L0.card || !L0.pill || !L0.floats) throw new Error(`before "/": card ${L0.card}, pill ${L0.pill}, floating ${L0.floats}`);
+        await page.evaluate((q) => document.querySelector(q).focus(), T[hi].sel);
+        await sleep(1300);
+        await p14KeyAt(page, T[hi].sel, '/');
+        await sleep(500);
+        const L = await page.evaluate(P14_LAYERS), onF = await page.evaluate(() => document.activeElement === document.getElementById('country-search'));
+        if (L.card || !L.pill || !L.floats || !onF) throw new Error(`"/" with the card closed: card ${L.card}, pill ${L.pill}, floating ${L.floats}, the focus on the Find field ${onF}`);
+        await p14Back(page);
+      });
+      // (plan 5.4, step 11) The card back again; "/" on its close button: the card closes, the pill shows, the Find field is focused and shown, and
+      // main has no style attribute.
+      if (full) await p14Step(bad, `${name} S11`, async () => {
+        if (!(await page.evaluate(P14_LAYERS)).card) await p14Back(page);   // (plan 5.4, stage 7, fix round 1: step 13 brings it back)
+        if (!await page.evaluate(() => document.activeElement === document.getElementById('ec-close'))) await page.evaluate(() => document.getElementById('ec-close').focus());
+        await sleep(1300);
+        await p14Key(page, 'ec-close', '/');
+        await sleep(600);
+        await p14Settle(page);
+        const w = await p14Seen(page, '#country-search'), L = await page.evaluate(P14_LAYERS);
+        if (L.card || !L.pill || w || L.style) throw new Error(`"/" on the close button: card ${L.card}, pill ${L.pill}, the Find field ${w || 'shown'}, main's style attribute ${L.style}`);
+      });
+      // (plan 5.4, step 5, New outbreak at 375 × 760) a real press on its button above the card, one Tab inside it, Esc 1,300 ms later: the card stays.
+      if (full && vp.width === 375) await p14Step(bad, `${name} S5 (New outbreak)`, async () => {
+        if (!(await page.evaluate(P14_LAYERS)).card) await p14Back(page);
+        await p14Calm(page, '#ec-close', 'top');
+        await sleep(1300);
+        await p14Guard(page);
+        const p = await page.evaluate(P14_BAND, '#btn-setup', '#endcard');
+        if (!p.hit) throw new Error('New outbreak\'s button takes no press above the card');
+        await p14Tap(page, touch, p);
+        await sleep(300);
+        await p14Guard(page);
+        const a = await page.evaluate(P14_LAYERS), onPz = await page.evaluate(() => document.activeElement === document.getElementById('pz-select'));
+        if (!a.setup || !a.card || !onPz) throw new Error(`after the press: New outbreak ${a.setup}, card ${a.card}, the focus on its first field ${onPz}`);
+        const S = await page.evaluate(P14_STOPS, '#setup', true), k = S.findIndex((s) => s.what === '#pz-select');
+        if (k < 0 || k + 1 >= S.length) throw new Error('no stop after the first field of New outbreak');
+        await p14KeyAt(page, '#pz-select', 'Tab', { walk: true });
+        await sleep(200);
+        const b = await page.evaluate(P14_LAYERS), inS = await page.evaluate((q) => document.activeElement === document.querySelector(q), S[k + 1].sel);
+        if (!b.setup || !b.card || !inS) throw new Error(`one Tab in New outbreak: New outbreak ${b.setup}, card ${b.card}, the focus on ${S[k + 1].what} ${inS}`);
+        await sleep(1300);
+        await p14KeyAt(page, S[k + 1].sel, 'Escape');
+        await sleep(400);
+        const c = await page.evaluate(P14_LAYERS), onB = await page.evaluate(() => document.activeElement === document.getElementById('btn-setup'));
+        if (c.setup || !c.card || !onB) throw new Error(`Esc 1,300 ms later: New outbreak ${c.setup}, card ${c.card}, the focus on its button ${onB}`);
+      });
+      if (page._log.errors.length) bad.push(`${name} errors` + errNote(page));
+    } catch (e) { bad.push(`${name}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  // (plan 5.4, step 12: stage 7's ruling on the phone quick start) Replay from the card at 320 × 256, the page placed with the transport's
+  // slot at the view's top: Play keeps its place, as on the page as built (the room's removal is laid out by itself).
+  {
+    const page = await openPage(ctx, 'p14-u28-replay', { view: P14_PHONES[2][1] });
+    try {
+      await p14Discard(page);
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.runToEnd());
+      if (!await waitFor(page, () => !document.getElementById('endcard').hidden, null, 20000)) throw new Error('no end card');
+      await sleep(1300);
+      await p14Settle(page);
+      await p14Rule12(page);
+      await p14Guard(page);   // (plan 5.4, stage 7, fix round 1: a layout read follows)
+      await page.evaluate(() => scrollBy(0, document.getElementById('transport-slot').getBoundingClientRect().top));
+      await sleep(300);
+      await p14Guard(page);
+      const y0 = await page.evaluate(() => document.getElementById('btn-play').getBoundingClientRect().top);
+      await page.evaluate(() => { document.getElementById('ec-replay').click(); window.ZedDebug.pause(); });
+      await p14Rule12(page);
+      await sleep(700);
+      await p14Settle(page);
+      await p14Guard(page);
+      const y1 = await page.evaluate(() => document.getElementById('btn-play').getBoundingClientRect().top);
+      if (Math.abs(y1 - y0) > 1) bad.push(`320×256 S12: Play's top ${Math.round(y0 * 10) / 10} before Replay, ${Math.round(y1 * 10) / 10} after`);
+      if (page._log.errors.length) bad.push('320×256 S12 errors' + errNote(page));
+    } catch (e) { bad.push(`320×256 S12: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  check('[p14-a11y] U14-28: on a phone-width view (375 × 760 and 390 × 844 with touch, 320 × 256, 699 × 760) at the end of the zombie demo, Tab stays inside the open end card, whose room is its height and 8 px; with no key every stop outside it focused by script from either end is shown above it, the docked transport\'s Play, Step and speed too, and the futures button takes a press; the help\'s slow Esc (and New outbreak\'s at 375) leaves the card open; Tab, Shift+Tab, a return to the window and "/" close it, the pill floating with no arrow, shown, and no room left, every stop then shown and clear of the pill and the dock, and the pill, shown when Tab reaches it, brings it back (in the true map\'s strip by Enter or a press, with the focus inside it and its outline ring drawn in a colour that shows after Enter, and Esc there returns the focus to the pill, floating, shown and ringed), as after "/" with the card closed; with reduced motion, at a COVID-19-like run\'s end and in the true map\'s strip the script passes, the dock and one Tab hold too; with Play focused in the page\'s flow the reader\'s own scroll down to the dock and back up moves the page no further; and Replay at 320 × 256 keeps Play\'s place',
+    bad.length === 0, bad.length ? p14Steps(bad) : '');
+}
+// U14-29 (plan 5.4, stage 7; the design's section 2 (e)): the country sheet on a phone-width view. At the four sizes, the zombie
+// demo paused at day 40 with a country's sheet open; a country open at 768 × 1,024; the sheet's quick start at 375 and 699 px;
+// and a running exercise at 375 × 760.
+// (plan 5.4, stage 7, G7's fix round 2) Step 13, after step 6: with Play focused under the open sheet, the reader's own scroll
+// down to the dock and back up moves the page no further.
+async function p14SheetRoom(ctx) {
+  const bad = [];
+  for (const [name, vp] of P14_PHONES) {
+    const page = await openPage(ctx, `p14-u29-${vp.width}`, { view: vp });
+    const touch = !!vp.hasTouch;
+    try {
+      await p14Discard(page);
+      await p14Guard(page);
+      await page.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(40); });
+      await sleep(500);
+      await p14Rule12(page);
+      // (plan 5.4) the k-th board row 12 px under the view's top, and the point of it a real press takes above any open sheet
+      const row = async (k) => {
+        await p14Guard(page);   // (plan 5.4, stage 7, fix round 1: a layout read follows)
+        await page.evaluate((n) => { document.querySelectorAll('[data-p14r]').forEach((x) => x.removeAttribute('data-p14r')); const b = document.querySelectorAll('#board-list button[data-key]')[n]; b.setAttribute('data-p14r', '1'); scrollTo(0, 0); scrollBy(0, b.getBoundingClientRect().top - 12); }, k);
+        await sleep(300);
+        await p14Guard(page);
+        return page.evaluate(P14_BAND, '[data-p14r]', '#country');
+      };
+      // (plan 5.4, step 1) A real press on the first board row: the sheet opens with the focus on its close button, and main's room and the root's
+      // scroll padding are the sheet's height and 8 px.
+      await p14Step(bad, `${name} S1`, async () => {
+        const p = await row(0);
+        if (!p.hit) throw new Error('the first board row takes no press');
+        await p14Tap(page, touch, p);
+        await sleep(400);
+        await p14Settle(page);
+        await p14Guard(page);
+        const L = await page.evaluate(P14_LAYERS), r = await page.evaluate(P14_ROOM), on = await page.evaluate(() => document.activeElement === document.getElementById('cp-close'));
+        if (!L.sheet || !on || r.main !== r.want || r.pad !== r.want) throw new Error(`a press on row 1: sheet ${L.sheet}, the focus on its close button ${on}, main's room "${r.main}", the root's padding "${r.pad}", the sheet's height and 8 px ${r.want}`);
+      });
+      // (plan 5.4, step 2) A second real press, on the second row above the open sheet: the sheet stays and the focus is on that row.
+      await p14Step(bad, `${name} S2`, async () => {
+        const p = await row(1);
+        if (!p.hit) throw new Error('the second board row takes no press above the sheet');
+        await p14Tap(page, touch, p);
+        await sleep(400);
+        await p14Settle(page);
+        await p14Guard(page);
+        const L = await page.evaluate(P14_LAYERS), on = await page.evaluate(() => document.activeElement === document.querySelector('[data-p14r]'));
+        if (!L.sheet || !on) throw new Error(`a press on row 2: sheet ${L.sheet}, the focus on that row ${on}`);
+      });
+      await p14Guard(page);   // (plan 5.4, stage 7, fix round 1: P14_STOPS reads which stops are rendered)
+      const T = await page.evaluate(P14_STOPS, '#country', false);
+      const r1 = T.findIndex((s) => s.what === 'row 1'), r2 = T.findIndex((s) => s.what === 'row 2'), last = T[T.length - 1];
+      // (plan 5.4, step 3) Tab from row 2 to the futures button: each stop shown and clear of the sheet.
+      await p14Step(bad, `${name} S3`, async () => {
+        if (r2 < 0) throw new Error('row 2 is not in the list');
+        const miss = [];
+        for (let i = r2; i < T.length - 1; i++) {
+          await p14KeyAt(page, T[i].sel, 'Tab', { walk: true });
+          await sleep(160);
+          const w = await p14Seen(page, T[i + 1].sel), m = await page.evaluate(P14_MEETS);
+          if (w === 'not focused') throw new Error(`Tab from ${T[i].what} did not reach ${T[i + 1].what}`);
+          if (w || m.sheet) miss.push(`${T[i + 1].what} ${w || 'meets the sheet'}`);
+        }
+        if (miss.length) throw new Error(`${miss.length} of ${T.length - 1 - r2} stops: ${miss.slice(0, 3).join(', ')}`);
+      });
+      // (plan 5.4, step 4) Shift+Tab back to row 1: the same.
+      await p14Step(bad, `${name} S4`, async () => {
+        if (r1 < 0) throw new Error('row 1 is not in the list');
+        const miss = [];
+        for (let i = T.length - 1; i > r1; i--) {
+          await p14KeyAt(page, T[i].sel, 'Tab', { shift: true, walk: true });
+          await sleep(160);
+          const w = await p14Seen(page, T[i - 1].sel), m = await page.evaluate(P14_MEETS);
+          if (w === 'not focused') throw new Error(`Shift+Tab from ${T[i].what} did not reach ${T[i - 1].what}`);
+          if (w || m.sheet) miss.push(`${T[i - 1].what} ${w || 'meets the sheet'}`);
+        }
+        if (miss.length) throw new Error(`${miss.length} of ${T.length - 1 - r1} stops: ${miss.slice(0, 3).join(', ')}`);
+      });
+      // (plan 5.4, step 5) 1,300 ms later, with no key, every stop outside the sheet focused by script from both ends: each shown.
+      await p14Step(bad, `${name} S5`, async () => { await sleep(1300); await p14Sweep(page, T, '#cp-close', '#country', `${name} S5`, bad); });
+      // (plan 5.4, step 6) The docked transport: Play, Step and the speed focused by script from the page's end; then the transport just docked,
+      // the stop after it focused with no scroll, and one Shift+Tab 1,300 ms later: the transport's last stop, shown.
+      await p14Step(bad, `${name} S6`, async () => {
+        const pi = await p14Dock(page, T, '#cp-close', '#country', `${name} S6`, bad);
+        if (pi < 0 || pi + 3 >= T.length) throw new Error('no stop after the transport');
+        const after = T[pi + 3], end = T[pi + 2];
+        await p14Guard(page);   // (plan 5.4, stage 7, fix round 1: a layout read follows)
+        await page.evaluate(() => { document.getElementById('cp-close').focus({ preventScroll: true }); scrollTo(0, 0); scrollBy(0, document.getElementById('transport-slot').getBoundingClientRect().bottom + 4); });
+        await sleep(600);
+        await p14Settle(page);
+        await page.evaluate((q) => document.querySelector(q).focus({ preventScroll: true }), after.sel);
+        const d = await page.evaluate(() => document.body.classList.contains('transport-docked'));
+        await sleep(1300);
+        await p14KeyAt(page, after.sel, 'Tab', { shift: true });
+        await sleep(500);
+        await p14Settle(page);
+        const w = await p14Seen(page, end.sel);
+        if (!d || w) throw new Error(`the transport docked ${d}; one Shift+Tab from ${after.what}: ${end.what} ${w || 'shown'}`);
+      });
+      // (plan 5.4, stage 7, G7's fix round 2, step 13) The reader's own scroll with Play focused under the open sheet: the page stays
+      // where the reader put it.
+      await p14Step(bad, `${name} S13`, () => p14Reader(page, '#cp-close', '#country', `${name} S13`, bad));
+      // (plan 5.4, step 7) The futures button, focused by script: its centre takes the pointer.
+      await p14Step(bad, `${name} S7`, async () => {
+        await p14Calm(page, '#cp-close', null);
+        await sleep(1300);
+        await page.evaluate((q) => document.querySelector(q).focus(), last.sel);
+        await sleep(400);
+        await p14Settle(page);
+        await p14Guard(page);
+        if (!await page.evaluate(P14_CENTRE, last.sel)) throw new Error(`${last.what} focused by script: its centre takes no press`);
+      });
+      // (plan 5.4, step 8) "/" on the sheet's close button: the Find field focused, shown and clear of the sheet; the sheet open.
+      await p14Step(bad, `${name} S8`, async () => {
+        await p14Calm(page, '#cp-close', 'top');
+        await sleep(1300);
+        await p14Key(page, 'cp-close', '/');
+        await sleep(600);
+        await p14Settle(page);
+        const w = await p14Seen(page, '#country-search'), m = await page.evaluate(P14_MEETS), L = await page.evaluate(P14_LAYERS);
+        if (w || m.sheet || !L.sheet) throw new Error(`"/" on the close button: the Find field ${w || 'shown'}, meets the sheet ${!!m.sheet}, sheet ${L.sheet}`);
+      });
+      // (plan 5.4, step 9) Esc on the sheet's close button: the sheet closes, no room is left, and the focus is on a control that is shown.
+      await p14Step(bad, `${name} S9`, async () => {
+        await p14Calm(page, '#cp-close', null);
+        await sleep(300);
+        await p14Key(page, 'cp-close', 'Escape');
+        await sleep(700);
+        await p14Settle(page);
+        await p14Guard(page);
+        const L = await page.evaluate(P14_LAYERS), o = await page.evaluate(P12_OBSCURED);
+        if (L.sheet || L.style || L.pad !== '' || !o.ok) throw new Error(`Esc: sheet ${L.sheet}, main's style attribute ${L.style}, the root's padding "${L.pad}", the focus shown ${!!o.ok}`);
+      });
+      if (page._log.errors.length) bad.push(`${name} errors` + errNote(page));
+    } catch (e) { bad.push(`${name}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  // (plan 5.4, step 10) At 768 × 1,024 with a country open: no room.
+  {
+    const page = await openPage(ctx, 'p14-u29-768', { view: P14_SIZES[2][1] });
+    try {
+      await p14Discard(page);
+      await p14Guard(page);
+      await page.evaluate(() => { const D = window.ZedDebug; D.pause(); D.runTo(40); });
+      await sleep(400);
+      await p14Rule12(page);
+      await page.evaluate(() => document.querySelector('#board-list button[data-key]').click());
+      await sleep(900);
+      await p14Guard(page);
+      const L = await page.evaluate(P14_LAYERS);
+      if (!L.sheet || L.style) bad.push(`768×1024 S10: country open ${L.sheet}, main's style attribute ${L.style}`);
+      if (page._log.errors.length) bad.push('768×1024 S10 errors' + errNote(page));
+    } catch (e) { bad.push(`768×1024 S10: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  // (plan 5.4, step 12: stage 7's ruling on the phone quick start) The demo paused with a country's sheet open: its quick start keeps the
+  // map's top where it stood, as on the page as built (the room's removal is laid out by itself, so scroll anchoring holds).
+  for (const [name, vp] of [P14_PHONES[0], P14_PHONES[3]]) {
+    const page = await openPage(ctx, `p14-u29-quick-${vp.width}`, { view: vp });
+    try {
+      await p14Discard(page);
+      await p14Guard(page);
+      await p14Seed(page);
+      await page.evaluate(() => { window.ZedDebug.pause(); window.ZedDebug.select('356'); });
+      await sleep(600);
+      await p14Settle(page);
+      await p14Rule12(page);
+      await p14Guard(page);
+      const y0 = await page.evaluate(() => (document.getElementById('country').hidden ? null : document.getElementById('map-wrap').getBoundingClientRect().top));
+      if (y0 == null) throw new Error('no sheet');
+      await page.evaluate(() => document.getElementById('cp-start').click());
+      if (!await waitFor(page, () => window.ZedDebug.ready)) throw new Error('the quick start did not open Ready');
+      await p14Rule12(page);
+      await sleep(500);
+      await p14Settle(page);
+      await p14Guard(page);
+      const y1 = await page.evaluate(() => document.getElementById('map-wrap').getBoundingClientRect().top);
+      if (Math.abs(y1 - y0) > 1) bad.push(`${name} S12: the map's top ${Math.round(y0 * 10) / 10} before the sheet's quick start, ${Math.round(y1 * 10) / 10} after`);
+      if (page._log.errors.length) bad.push(`${name} S12 errors` + errNote(page));
+    } catch (e) { bad.push(`${name} S12: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  // (plan 5.4, step 11) A running exercise on a zombie strain, week 1 begun, a board row's country opened by a script click: no end card, main has
+  // the room, and every stop outside the sheet focused by script from both ends is shown.
+  {
+    const page = await openPage(ctx, 'p14-u29-exercise', { view: P14_SIZES[3][1] });
+    try {
+      await p14Discard(page);
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      await p10Start(page, P10_UAE);
+      await sleep(600);
+      await p14Settle(page);
+      await p14Rule12(page);
+      await p14Guard(page);
+      await page.evaluate(() => { const b = document.querySelector('#board-list button[data-key]') || document.querySelector('#feed button[data-key]'); if (b) b.click(); });
+      if (!await waitFor(page, () => document.activeElement && document.activeElement.id === 'cp-close')) throw new Error('the focus did not reach the sheet');
+      await sleep(1300);
+      await p14Settle(page);
+      await p14Guard(page);
+      const L = await page.evaluate(P14_LAYERS), r = await page.evaluate(P14_ROOM);
+      if (L.card || !L.sheet || r.main !== r.want) bad.push(`exercise 375×760 S11: end card ${L.card}, sheet ${L.sheet}, main's room "${r.main}" against ${r.want}`);
+      const T = await page.evaluate(P14_STOPS, '#country', false);
+      await p14Sweep(page, T, '#cp-close', '#country', 'exercise 375×760 S11', bad);
+      if (page._log.errors.length) bad.push('exercise 375×760 S11 errors' + errNote(page));
+    } catch (e) { bad.push(`exercise 375×760 S11: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  check('[p14-a11y] U14-29: on a phone-width view (375 × 760 and 390 × 844 with touch, 320 × 256, 699 × 760) with a country\'s sheet open in the demo paused at day 40, main has room by the sheet\'s height and 8 px and the page\'s scroll the same padding; a second row pressed above the sheet keeps the focus; Tab and Shift+Tab through the rows to the futures button, and every stop focused by script with no key, are shown and clear of the sheet; the docked transport\'s Play, Step and speed are shown, by script and by one Shift+Tab; the futures button takes a press; "/" brings the Find field clear of the sheet; Esc takes the room away; at 768 × 1,024 there is no room; in a running exercise every stop is shown; with Play focused in the page\'s flow the reader\'s own scroll down to the dock and back up moves the page no further; and the sheet\'s quick start keeps the map\'s place at 375 and 699 px',
+    bad.length === 0, bad.length ? p14Steps(bad) : '');
+}
+// ---------------------------------------------------------------- package 14, stage 7 (plan 5.4): U14-30, U14-31
+// (plan 5.4, stage 7) The disease tiles' row, read under the guard: its height, the distance from its top to the transport's slot,
+// the three sub-lines' rooms against the height of their text, what is left on the page (the sub-lines, and generated content
+// with a letter under #tiles) and the sub-lines' style attributes. Numbers and counts only.
+const P14_ROW = (bare) => {
+  const $ = (i) => document.getElementById(i), t = $('tiles'), tb = t.getBoundingClientRect();
+  // (plan 5.4, stage 7, fix round 1: with `bare`, also the row's height with the three rooms taken away and put back in the same task,
+  // which no observer sees: the height the run's own lines give the row that day)
+  let nb = 0;
+  if (bare) { const els = ['ts-humans', 'ts-zombies', 'ts-fallen'].map((i) => $(i)), mh = els.map((e) => e.style.minHeight); els.forEach((e) => { e.style.minHeight = ''; }); nb = t.getBoundingClientRect().height; els.forEach((e, i) => { e.style.minHeight = mh[i]; }); }
+  const subs = ['ts-humans', 'ts-zombies', 'ts-fallen'].map((i) => {
+    const e = $(i), g = document.createRange();
+    g.selectNodeContents(e);
+    const rs = [...g.getClientRects()].filter((q) => q.width > 0);
+    return { text: rs.length ? Math.max(...rs.map((q) => q.bottom)) - Math.min(...rs.map((q) => q.top)) : 0, room: parseFloat(e.style.minHeight || '0'), style: e.hasAttribute('style') };
+  });
+  let gen = 0;
+  for (const e of [t, ...t.querySelectorAll('*')]) for (const ps of ['::before', '::after']) { const c = getComputedStyle(e, ps).content; if (c && c !== 'none' && c !== 'normal' && /\p{L}/u.test(c)) gen++; }
+  return { row: tb.height, bare: nb, slot: $('transport-slot').getBoundingClientRect().top - tb.top, noRoom: subs.filter((s) => !(s.room > 0)).length, over: subs.filter((s) => s.text > s.room + 0.5).length, subs: t.querySelectorAll('.tile-sub').length, gen, styles: subs.filter((s) => s.style).length };
+};
+// (plan 5.4, stage 7) U14-30's days, and the seed of its preset 1 run, on which that run lasts to day 730 (on P14_SEED it ends at day 6).
+const P14_ROW_DAYS = [0, 20, 40, 60, 80, 100, 150, 200, 400, 730], P14_ROW_SEED = 'D2SEED';
+// (plan 5.4, stage 7, fix round 4) Every 10th day from 0 to 730: U14-30 reads the run on each of them in step 7's cells, so that the
+// run's tallest day is among them (at 345 px with fog off it is day 480), and at 333 and 1,046 px under fog, where a throwaway a
+// fraction of a pixel wider than its sub-line measured a line short on days that P14_ROW_DAYS misses.
+const P14_ROW_EVERY = Array.from({ length: 74 }, (_, i) => i * 10);
+// (plan 5.4, stage 7) The run at day `d` (run forward to it, then that day viewed), the preset index read, then the row under the guard.
+const p14RowAt = async (page, d, bare) => {
+  await page.evaluate((x) => { const D = window.ZedDebug; if (D.sim.day < x && !D.sim.outcome) D.runTo(x); D.view(Math.min(x, D.sim.day)); }, d);
+  await sleep(150);
+  await p14Rule12(page);
+  await p14Guard(page);
+  return page.evaluate(P14_ROW, !!bare);
+};
+// (plan 5.4, stage 7) Fog of war turned on or off by the page's own button, and checked.
+const p14FogBy = async (page, on) => {
+  if (await page.evaluate(() => !!(window.ZedDebug.fog && window.ZedDebug.fog.on)) !== on) { await page.evaluate(() => document.getElementById('btn-fog').click()); await sleep(400); }
+  await p14Rule12(page);
+  if (await page.evaluate(() => !!(window.ZedDebug.fog && window.ZedDebug.fog.on)) !== on) throw new Error(`fog did not turn ${on ? 'on' : 'off'}`);
+};
+// (plan 5.4, stage 7) How many of the three sub-lines carry a style attribute; a count only.
+const P14_SUBSTYLE = () => ['ts-humans', 'ts-zombies', 'ts-fallen'].filter((i) => document.getElementById(i).hasAttribute('style')).length;
+// (plan 5.4, stage 7, fix round 1) A count of the error events that reach the window, from the document's first script.
+const P14_ERRS = () => { window.__p14errs = 0; window.addEventListener('error', () => { window.__p14errs++; }); };
+// U14-30 (plan 5.4, stage 7; the design's section 3 (e)): the disease tiles' row. A preset 0 run (P14_EARLY, decoded first by p14Code)
+// at 320 to 1,600 px wide by 800, and a preset 1 run (picked by p14Pick, on P14_ROW_SEED) at 375 and 1,440 px, fog off and on by the
+// page's own button, over P14_ROW_DAYS: the row's height holds (step 1); with fog off the tiles' top to the transport's slot holds
+// (step 2); each sub-line has a room above 0 that its text does not pass by more than half a pixel (step 3); four sub-lines and no
+// generated content with a letter (step 4). At 1,440 px the view then made 768 and 375 px wide with no other call: the row holds over
+// days 0, 60 and 200 (step 5, the observer's path). In the zombie demo, and in a zombie run started after the disease run on the same
+// page (at 375 and 1,600 px), no sub-line has a style attribute (step 6).
+// (plan 5.4, stage 7, fix round 1) At 360 and 414 px, fog off and on, the row is no taller than the run's own lines make it on its
+// tallest day (step 7); no error event reaches the window (step 8).
+// (plan 5.4, stage 7, fix round 2) And the row holds to 0.005 px over the days (step 9): one height, not only within a pixel.
+// (plan 5.4, stage 7, fix round 3) Step 7 also at 1,099 and 1,100 px under fog.
+// (plan 5.4, stage 7, fix round 4) Step 7 also at 345 and 350 px with fog off and at 1,061 px under fog, where a throwaway set wholly
+// at the .delta span's weight took a line more than the run's own lines. Step 7's cells read the run on every 10th day, and so do the
+// cells of 333 and 1,046 px under fog (steps 1, 3 and 9), where a throwaway at the sub-line's whole-pixel clientWidth measured a line
+// short.
+// (plan 5.4, stage 7, G7's fix round 2) Step 7 also at 347 and 902 px with fog off; and the cells of 401 and 896 px read every 10th
+// day with fog off (steps 1, 3 and 9).
+async function p14TileRow(ctx) {
+  const bad = [];
+  const r1 = (x) => Math.round(x * 10) / 10, r3 = (x) => Math.round(x * 1000) / 1000;
+  const cells = [...[320, 333, 345, 347, 350, 360, 375, 401, 414, 699, 700, 768, 896, 902, 1046, 1061, 1099, 1100, 1280, 1439, 1440, 1600].map((w) => [w, 0]), [375, 1], [1440, 1]];
+  for (const [w, k] of cells) {
+    const name = `${w} px preset ${k}`;
+    const page = await openPage(ctx, `p14-u30-${w}-${k}`, { view: { width: w, height: 800, deviceScaleFactor: 1 } });
+    try {
+      // (plan 5.4, stage 7, fix round 1, step 8) Error events at the window counted from the page's first script: the counter is set
+      // before the document and the page loaded again. A ResizeObserver loop error reaches only the window.
+      await page.evaluateOnNewDocument(P14_ERRS);
+      await page.reload({ waitUntil: 'load', timeout: 60000 });
+      await page.waitForFunction(pageUp, { timeout: 30000 });
+      await p14Discard(page);
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      // (plan 5.4, step 6) The zombie demo: no style attribute on the three sub-lines.
+      if (k === 0) { const s = await page.evaluate(P14_SUBSTYLE); if (s) bad.push(`${name} S6: ${s} sub-lines with a style attribute in the zombie demo`); }
+      if (k === 0) await p14Code(page, P14_EARLY);
+      else {
+        await p14Open(page);
+        await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+        await sleep(200);
+        await p14Rule12(page);
+        await p14Pick(page, 1);
+        await page.evaluate((s) => { const i = document.getElementById('seed-input'); i.value = s; i.dispatchEvent(new Event('input', { bubbles: true })); }, P14_ROW_SEED);
+        await page.evaluate(() => document.getElementById('btn-start').click());
+        if (!await waitFor(page, () => window.ZedDebug.ready)) throw new Error('Start did not open Ready');
+      }
+      await sleep(400);
+      await p14Rule12(page);
+      const run = await page.evaluate(() => { const P = window.ZSim.PATHOGEN, p = window.ZedDebug.sim.params; return p.model === 'pathogen' ? P.PRESET_ORDER.indexOf(P.presetOf(p)) : -1; });
+      if (run !== k) throw new Error(`the run is not preset ${k}`);
+      // (plan 5.4, steps 1 to 4) Fog off (the run forward over the days), then fog on (the same days viewed).
+      for (const fog of [false, true]) {
+        await p14FogBy(page, fog);
+        const rows = [], slots = [], bares = [], f = fog ? ' fog' : '', tight = k === 0 && (w === 360 || w === 414 || (!fog && (w === 345 || w === 347 || w === 350 || w === 902)) || (fog && (w === 1061 || w === 1099 || w === 1100)));
+        let noRoom = 0, over = 0, left = 0;
+        for (const d of tight || (k === 0 && fog && (w === 333 || w === 1046)) || (k === 0 && !fog && (w === 401 || w === 896)) ? P14_ROW_EVERY : P14_ROW_DAYS) {
+          const m = await p14RowAt(page, d, tight);
+          rows.push(m.row); slots.push(m.slot); bares.push(m.bare); noRoom += m.noRoom; over += m.over;
+          if (m.subs !== 4 || m.gen) left++;
+        }
+        if (Math.max(...rows) - Math.min(...rows) > 1) bad.push(`${name}${f} S1: the row ${r1(Math.min(...rows))} to ${r1(Math.max(...rows))} px over the days`);
+        // (plan 5.4, stage 7, fix round 2, step 9) The row holds exactly: its spread over the days is at most 0.005 px, under one layout
+        // unit (1/64 px). The room is rounded up, so the tallest text never lays out over it; a room rounded to the nearest hundredth
+        // lets the row move by a layout unit, and the observer then measures again.
+        if (Math.max(...rows) - Math.min(...rows) > 0.005) bad.push(`${name}${f} S9: the row ${r3(Math.min(...rows))} to ${r3(Math.max(...rows))} px over the days, not one height`);
+        if (!fog && Math.max(...slots) - Math.min(...slots) > 1) bad.push(`${name} S2: the tiles' top to the transport's slot ${r1(Math.min(...slots))} to ${r1(Math.max(...slots))} px`);
+        if (noRoom || over) bad.push(`${name}${f} S3: over the days ${noRoom} sub-lines with no room, ${over} taller than their room`);
+        if (left) bad.push(`${name}${f} S4: at ${left} days the sub-lines are not four or generated content has a letter`);
+        // (plan 5.4, stage 7, fix round 1, step 7) At 360 and 414 px the row is no taller than the run's own lines make it on its tallest
+        // day: the forms are the widest the formatters print, and no wider.
+        // (plan 5.4, stage 7, fix round 3) And at 1,099 and 1,100 px under fog, where the share is the published one: its widest form
+        // is '<0.1%' (src/official.js's report rule keeps it far from '>99.9%'), and '>99.9%' would take the row a line higher.
+        // (plan 5.4, stage 7, fix round 4) And at 345 and 350 px with fog off and at 1,061 px under fog, where a throwaway set wholly at
+        // the .delta span's weight took a line more than the run's own lines.
+        // (plan 5.4, stage 7, G7's fix round 2) And at 347 and 902 px with fog off, where a throwaway up to a pixel narrower than its
+        // sub-line made the row a line taller than the run's own lines. The cells of 401 and 896 px read every 10th day with fog off,
+        // where a throwaway with the first tile's change at the sub-line's own weight made a room a line short (steps 1, 3 and 9).
+        if (tight && Math.abs(Math.max(...rows) - Math.max(...bares)) > 1) bad.push(`${name}${f} S7: the row ${r1(Math.max(...rows))} px against ${r1(Math.max(...bares))} px, the most the run's own lines make it over the days`);
+      }
+      // (plan 5.4, step 5) The observer's path: the view made 768 and then 375 px wide, with no other call; the row holds at each.
+      if (k === 0 && w === 1440) await p14Step(bad, `${name} S5`, async () => {
+        await p14FogBy(page, false);
+        for (const v of [768, 375]) {
+          await page.setViewport({ width: v, height: 800, deviceScaleFactor: 1 });
+          await sleep(600);
+          const rows = [];
+          for (const d of [0, 60, 200]) rows.push((await p14RowAt(page, d)).row);
+          if (Math.max(...rows) - Math.min(...rows) > 1) throw new Error(`at ${v} px the row ${r1(Math.min(...rows))} to ${r1(Math.max(...rows))} px over days 0, 60 and 200`);
+        }
+      });
+      // (plan 5.4, step 6) A zombie run started after the disease run on the same page: no style attribute at Ready or at day 40.
+      if (k === 0 && (w === 375 || w === 1600)) await p14Step(bad, `${name} S6`, async () => {
+        await p14Open(page);
+        await page.evaluate(() => document.querySelector('#outbreak-group input[value="zombie"]').click());
+        await sleep(200);
+        await p14Rule12(page);
+        await p14Start(page);
+        if (!await waitFor(page, () => !document.body.classList.contains('is-pathogen'))) throw new Error('the zombie run did not start');
+        await sleep(300);
+        await p14Rule12(page);
+        const a = await page.evaluate(P14_SUBSTYLE);
+        await page.evaluate(() => window.ZedDebug.runTo(40));
+        await sleep(300);
+        await p14Rule12(page);
+        const b = await page.evaluate(P14_SUBSTYLE);
+        if (a || b) throw new Error(`sub-lines with a style attribute in the zombie run: ${a} at Ready, ${b} at day 40`);
+      });
+      // (plan 5.4, stage 7, fix round 1, step 8) No error event reached the window.
+      { const n = await page.evaluate(() => window.__p14errs); if (n !== 0) bad.push(`${name} S8: ${n} error events at the window`); }
+      if (page._log.errors.length) bad.push(`${name} errors` + errNote(page));
+    } catch (e) { bad.push(`${name}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  check('[p14-small] U14-30: in a disease run (preset 0 at 320 to 1,600 px wide, preset 1 at 375 and 1,440 px) the tiles\' row keeps one height (to 0.005 px) over days 0 to 730 with fog off and on, the tiles\' top to the transport\'s slot holds, each sub-line has a measured room that its text does not pass, nothing is left on the page, the row holds after a change of width, and no sub-line keeps a style attribute in the zombie demo or a zombie run after the disease run; at 360 and 414 px, at 345, 347, 350 and 902 px with fog off, and at 1,061, 1,099 and 1,100 px under fog, the row is no taller than the run\'s own lines make it; and no error event reaches the window',
+    bad.length === 0, bad.length ? p14Steps(bad) : '');
+}
+// (plan 5.4, stage 7) After Start: whether the run label, its button, Play, the cue's Set, the exercise link and the cue each stand
+// whole in the view (within 0.5 px); the top of the label's button; the focus on Play; the page's scroll. Numbers and booleans only.
+const P14_LABEL = () => {
+  const $ = (i) => document.getElementById(i), H = innerHeight, whole = {};
+  for (const i of ['run-label', 'rl-all', 'btn-play', 'rc-set', 'rc-ex', 'ready-cue']) {
+    const e = $(i), b = e && !e.closest('[hidden]') && e.getClientRects().length ? e.getBoundingClientRect() : null;
+    whole[i] = !!b && b.top >= -0.5 && b.bottom <= H + 0.5;
+  }
+  return { whole, top: Math.round($('rl-all').getBoundingClientRect().top * 10) / 10, play: document.activeElement === $('btn-play'), y: scrollY };
+};
+// (plan 5.4, stage 7) Ready, read after the page settles: Start from New outbreak on the fixed seed in a zombie run ('zombie') or a
+// preset 0 run ('disease'; with `max` the drawer's five shown start levers at their highest step, each by its id, rule 12 read
+// after each), or the demo's quick start by keyboard ('quick', Enter on #cp-start). Returns the scroll before the press and P14_LABEL.
+const P14_STARTLV = ['rp-surveillance', 'rp-military', 'rp-travelPolicy', 'rp-cordons', 'sp-orders'];
+const p14RunTo = async (page, route, max) => {
+  await p14Discard(page);
+  await p14Guard(page);
+  await page.evaluate(() => window.ZedDebug.pause());
+  let y0 = 0;
+  if (route === 'quick') {
+    await p14Seed(page);
+    await page.evaluate(() => window.ZedDebug.select('076'));
+    if (!await waitFor(page, () => !document.getElementById('country').hidden && !!document.getElementById('cp-start'))) throw new Error('no country with its quick start');
+    await sleep(400);
+    await page.focus('#cp-start');
+    await sleep(200);
+    y0 = await page.evaluate(() => scrollY);
+    await p14Key(page, 'cp-start', 'Enter');
+    if (!await waitFor(page, () => window.ZedDebug.ready && !window.ZedDebug.run.demo)) throw new Error('the quick start did not open Ready');
+  } else {
+    await p14Open(page);
+    if (route === 'disease') {
+      await page.evaluate(() => document.querySelector('#outbreak-group input[value="pathogen"]').click());
+      await sleep(200);
+      await p14Rule12(page);
+      await p14Pick(page, 0);
+      if (max) {
+        await p14Guard(page);   // (plan 5.4, stage 7, fix round 1: a read of which levers are rendered follows)
+        const hid = await page.evaluate((ids) => ids.filter((i) => { const r = document.getElementById(i); return !r || !r.getClientRects().length || !!r.closest('details:not([open])'); }).length, P14_STARTLV);
+        if (hid) throw new Error(`${hid} of the start levers not shown with their fold open`);
+        for (const id of P14_STARTLV) { await p14Set(page, id, 0, false, 99); await p14Rule12(page); }
+      }
+    }
+    y0 = await page.evaluate(() => scrollY);
+    await p14Start(page);
+  }
+  await sleep(500);
+  await p14Settle(page);
+  await p14Rule12(page);
+  const k = await page.evaluate(() => { const P = window.ZSim.PATHOGEN, p = window.ZedDebug.sim.params; return p.model === 'pathogen' ? P.PRESET_ORDER.indexOf(P.presetOf(p)) : -1; });
+  if (k !== (route === 'disease' ? 0 : -1)) throw new Error(`the run is not ${route === 'disease' ? 'preset 0' : 'a zombie run'}`);
+  await p14Guard(page);
+  return { y0, v: await page.evaluate(P14_LABEL) };
+};
+// (plan 5.4, stage 7) The trim's padding-top of the map's tools and of the transport, as computed; read under the guard.
+// (plan 5.4, stage 7, fix round 2) And the cue's margin-top, the trim's third rule.
+// (plan 5.4, stage 7, G7's fix round 2) All six of the trim's figures: the tools' padding-top, padding-bottom and row gap, the
+// transport's padding-top and padding-bottom, and the cue's margin-top.
+const P14_TRIMPAD = () => { const t = getComputedStyle(document.getElementById('map-tools')), r = getComputedStyle(document.getElementById('transport')); return [t.paddingTop, t.paddingBottom, t.rowGap, r.paddingTop, r.paddingBottom, getComputedStyle(document.getElementById('ready-cue')).marginTop].join(' '); };
+// U14-31 (plan 5.4, stage 7; the design's section 4 (e)): the run label after Start. 1,280 × 720 in a zombie run, a preset 0 run,
+// after the demo's quick start by keyboard and in a zombie run with reduced motion: the label, its button (4 px or more under the
+// view's top), Play, the cue's Set, the exercise link and the cue whole in view, focus on Play (step 1); a preset 0 run with the start
+// levers at their highest: the label, its button, Play and Set (step 2); 1,440 × 900: the six, the page not scrolled (step 3);
+// 768 × 1,024 with touch after the quick start from the country panel: the label, its button, Play and Set (step 4); 375 × 760 with
+// touch: Play and Set (step 5); 1,280 × 700: the label, its button, Play and Set (step 6); the trim's bounds (step 7).
+// (plan 5.4, stage 7, fix round 1) And 1,366 × 768 after Start in a zombie run and a preset 0 run and after the quick start: the six
+// whole in view, the label's button 4 px or more under the view's top (step 8).
+// (plan 5.4, stage 7, fix round 2) In steps 4 and 6 the label's button also stands 4 px or more under the view's top; step 7's bounds
+// include the cue's margin-top.
+// (plan 5.4, stage 7, G7's fix round 2) Step 7 reads all six of the trim's figures: the tools' row gap and both bottom paddings too.
+async function p14RunLabel(ctx) {
+  const bad = [];
+  const SIX = ['run-label', 'rl-all', 'btn-play', 'rc-set', 'rc-ex', 'ready-cue'], FOUR = ['run-label', 'rl-all', 'btn-play', 'rc-set'], TWO = ['btn-play', 'rc-set'];
+  const cells = [['S1', '1280×720 zombie', P14_SIZES[1][1], 'zombie', false, SIX], ['S1', '1280×720 preset 0', P14_SIZES[1][1], 'disease', false, SIX], ['S1', '1280×720 quick start', P14_SIZES[1][1], 'quick', false, SIX],
+    ['S1', '1280×720 zombie, reduced motion', P14_SIZES[1][1], 'zombie', true, SIX], ['S2', '1280×720 preset 0, levers at their highest', P14_SIZES[1][1], 'disease', false, FOUR, true],
+    ['S3', '1440×900 zombie', P14_SIZES[0][1], 'zombie', false, SIX], ['S4', '768×1024 touch quick start', P14_SIZES[2][1], 'quick', false, FOUR],
+    ['S5', '375×760 touch zombie', P14_SIZES[3][1], 'zombie', false, TWO], ['S5', '375×760 touch quick start', P14_SIZES[3][1], 'quick', false, TWO],
+    ['S6', '1280×700 zombie', { width: 1280, height: 700, deviceScaleFactor: 1 }, 'zombie', false, FOUR],
+    // (plan 5.4, stage 7, fix round 1, step 8) 1,366 × 768: the six whole in view and the label's button 4 px or more under the view's top
+    ['S8', '1366×768 zombie', { width: 1366, height: 768, deviceScaleFactor: 1 }, 'zombie', false, SIX], ['S8', '1366×768 preset 0', { width: 1366, height: 768, deviceScaleFactor: 1 }, 'disease', false, SIX],
+    ['S8', '1366×768 quick start', { width: 1366, height: 768, deviceScaleFactor: 1 }, 'quick', false, SIX]];
+  for (const [step, name, vp, route, reduced, want, max] of cells) {
+    const page = await openPage(ctx, `p14-u31-${vp.width}x${vp.height}-${route}${reduced ? '-rm' : ''}${max ? '-max' : ''}`, { view: vp, reduced });
+    try {
+      const { y0, v } = await p14RunTo(page, route, !!max);
+      const out = want.filter((i) => !v.whole[i]);
+      if (out.length) bad.push(`${name} ${step}: not whole in view: ${out.join(', ')} (the label's button at ${v.top})`);
+      if ((step === 'S1' || step === 'S8') && (v.top < 4 || !v.play)) bad.push(`${name} ${step}: the label's button at ${v.top}, the focus on Play ${v.play}`);
+      // (plan 5.4, stage 7, fix round 2) Where the scroll rule moves the page (768 × 1,024 after the quick start, 1,280 × 700), the
+      // label's button also stands 4 px or more under the view's top, so that its focus ring is whole.
+      if ((step === 'S4' || step === 'S6') && v.top < 4) bad.push(`${name} ${step}: the label's button at ${v.top}, less than 4 px under the view's top`);
+      if (step === 'S3' && Math.abs(v.y - y0) > 0.5) bad.push(`${name} ${step}: the page scrolled from ${Math.round(y0)} to ${Math.round(v.y)}`);
+      if (page._log.errors.length) bad.push(`${name} errors` + errNote(page));
+    } catch (e) { bad.push(`${name} ${step}: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  // (plan 5.4, step 7, at fix round 1's bound of 800 px) The trim's bounds, on one page: outside an exercise 4 px and 5 px at 1,280 × 720,
+  // 1,280 × 800 and 1,100 × 720; at 1,280 × 801 the same as at 1,280 × 900 and at 1,099 × 720 the same as at 1,099 × 800, neither 4 px
+  // and 5 px; then in a running exercise (p10Start) at 1,280 × 720 and 800 the same as at 1,280 × 900.
+  // (plan 5.4, stage 7, fix round 2) With the cue's margin-top as the third figure: 2 px where the trim applies.
+  // (plan 5.4, stage 7, G7's fix round 2) Six figures where the trim applies: the tools' padding-top, padding-bottom and row gap 4 px
+  // each, the transport's padding-top and padding-bottom 5 px each, and the cue's margin-top 2 px.
+  {
+    const page = await openPage(ctx, 'p14-u31-trim', { view: P14_SIZES[1][1] });
+    try {
+      await p14Discard(page);
+      await p14Guard(page);
+      await page.evaluate(() => window.ZedDebug.pause());
+      const at = async (w, h) => { await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 }); await sleep(400); await p14Guard(page); return page.evaluate(P14_TRIMPAD); };
+      const T5 = '4px 4px 4px 5px 5px 2px', a720 = await at(1280, 720), a800 = await at(1280, 800), b720 = await at(1100, 720), a801 = await at(1280, 801), a900 = await at(1280, 900);
+      const c720 = await at(1099, 720), c800 = await at(1099, 800);
+      if (a720 !== T5 || a800 !== T5 || b720 !== T5) bad.push(`S7: the trim's six figures (the tools' padding-top, padding-bottom and row gap, the transport's padding-top and padding-bottom, the cue's margin-top) ${a720} at 1280×720, ${a800} at 1280×800 and ${b720} at 1100×720, not ${T5}`);
+      if (a801 !== a900 || a900 === T5) bad.push(`1280×801 S7: the six ${a801} against ${a900} at 1280×900`);
+      if (c720 !== c800 || c800 === T5) bad.push(`1099×720 S7: the six ${c720} against ${c800} at 1099×800`);
+      await p10Start(page, P10_UAE);
+      await sleep(600);
+      await p14Rule12(page);
+      if (!await page.evaluate(() => document.body.classList.contains('is-exercise'))) throw new Error('not in an exercise');
+      const e900 = await at(1280, 900), e800 = await at(1280, 800), e720 = await at(1280, 720);
+      if (e720 !== e900 || e800 !== e900 || e900 === T5) bad.push(`exercise S7: the six ${e720} at 1280×720 and ${e800} at 1280×800 against ${e900} at 1280×900`);
+      if (page._log.errors.length) bad.push('1280×720 S7 errors' + errNote(page));
+    } catch (e) { bad.push(`1280×720 S7: ${e.message.split('\n')[0]}`); if (/rule 12 stop/.test(e.message)) throw e; } finally { await page.close(); }
+  }
+  check('[p14-ready] U14-31: after Start at 1,280 × 720 (a zombie run, preset 0, the demo\'s quick start by keyboard, reduced motion) the run label, its button 4 px or more under the view\'s top, Play, the cue\'s Set, the exercise link and the cue are whole in view with the focus on Play; with the start levers at their highest the label, Play and Set; at 1,440 × 900 all six with no scroll; at 768 × 1,024 after the quick start and at 1,280 × 700 the label with its ring whole, Play and Set; at 375 × 760 Play and Set; at 1,366 × 768 the six with the label\'s ring whole; the trim (the cue\'s margin, the tools\' row gap and both bottom paddings with it) only on views at least 1,100 px wide and at most 800 px high, outside an exercise',
+    bad.length === 0, bad.length ? p14Steps(bad) : '');
+}
 async function p14Main(browser) {
   let stop = false;
   const each = async (name, fn) => {
@@ -18509,6 +19470,11 @@ async function p14Main(browser) {
   await each('[p14-axe] plan 4.1 axe on stage 4\'s new states', p14AxeS4);
   await each('[p14-axe] plan 4.1 axe on stage 1\'s new states', p14Axe);
   await each('[p14-a11y] plan 4.1 2.4.11 while tabbing and forced colours', p14Focus);
+  // (stage 7: plan 5.4)
+  await each('[p14-a11y] U14-28 the end card on a phone-width view', p14EndFocus);
+  await each('[p14-a11y] U14-29 the country sheet on a phone-width view', p14SheetRoom);
+  await each('[p14-small] U14-30 the disease tiles\' row', p14TileRow);
+  await each('[p14-ready] U14-31 the run label after Start', p14RunLabel);
 }
 
 (opt.futures ? futuresMain() : main()).catch((e) => { console.error('smoke: fatal', e); process.exit(1); });

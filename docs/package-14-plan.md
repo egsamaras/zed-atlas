@@ -2752,6 +2752,67 @@ were not kept.
   boundary, with the tree unchanged; the user then moved the session to another model, and the agents from the skeptic
   on ran on it. Entry 66 records the investigation's reads and departures.
 
+**G7's record (18 November 2026).** G7 passed on 18 November in its bounded last round (plan 5.4, "Bounded rounds"),
+after round 0 and three fix rounds. The gate passed every item in all five runs, with no expected failure left. On the
+final tree: `npm test` 455 of 455 (`test:perf` 3 of 3), `test/p14.test.mjs` 6 of 6 in 6.29 s, the docs tests 13 of 13
+and spec-check 17 of 17; the whole smoke 508 of 508 in 5,555 s (round 3's run; round 4 did not repeat it, since its
+five inputs were identical by sha256), with U12-1 5 of 5 on a quiet machine and 0 rows kept; the drawer's lowest slack
+9.5 px at 375x760 with touch, as at G5; A13's slowest warmed-up median 2,828 ms against 3,000; two builds
+byte-identical, the fragment 1,668,915 bytes and the offline file 2,246,478 (+3,565 each since `89cf0e7`; neither pin
+passed). In round 4, R-I for the page, R-I for SPEC, R-I for the documents, R-A and R-H passed with 0 must-fix items
+and 14 should-fix items.
+- **Stage 7's changes.** Against `89cf0e7`: `src/app.js` +114 -8, `src/styles.css` +12 -0 and `tools/smoke.mjs` +966
+  -0 (two pure insertions: the checks U14-28 to U14-31); SPEC.md +97 -47, README.md +13 -8, CHANGELOG.md +11 -2,
+  `docs/accessibility.md` +233 -80, the facilitator guide +1 -1 and `docs/offline.md` +5 -5 (its 228 lines kept); 22
+  `line` values of the ledger re-pointed; D13-11's fixture refreshed for the listed lines; and one reason text of the
+  identity fixture (p14-SK1-10) reworded, with no entry added. No check from before package 14 changed, and no text,
+  key, announcement or public member was added. The engine, the data, the codes, the exercise concept and the fog
+  rules are unchanged; the protected ranges moved by 106 lines with their text unchanged; rule 9's counts and the
+  printer's withheld counts did not rise.
+- **The build's fix rounds (13 and 14 November).** The verifiers of round 0 passed the page with 16 should-fix items,
+  and the orchestrator opened ruled fix rounds for those that were cheap or showed a statement of the design not met.
+  Round 1: the tiles' measuring forms taken from the widest strings the page prints, the room rounded up, the trim's
+  height bound raised from 760 to 800 px so that 1,366 x 768 shows the run label (a figure of the design changed), and
+  the pill in the true-map strip putting the focus inside the card. Round 2: a check for the rounding (verifier 1's
+  must-fix item). Round 3: under fog the share takes the widest form that can occur, after the bound on the reported
+  share in `src/official.js` was confirmed (at most 73.62% of the world is ever published). Round 4, the last: the
+  measuring form built as the page builds the sub-lines, at the page's own weights and at the sub-line's layout width,
+  which withdrew the round 2 ruling that had sent that margin to the record. After every round the identity group
+  passed 5 of 5 with 0 rows, and the last verifiers passed with 7 should-fix items, all sent to the record.
+- **What stands against the design.** The forms `>99.9%` (a run without fog), `<0.1%` (under fog), `+88.8M` and
+  `88.8M`; the tiles' row at 185.1 px at 699 px and 120.5 px at 700 px (168 under fog); the trim's bound of 800 px,
+  and its saving of 30 px where the map's tools wrap and 26 px where they stand on one row; in the true-map strip the
+  pill's focus on the card's first shown control; at 390 x 844 the label after the phone quick start where the
+  design's scroll rule puts it; one room for every disease run, sized on the widest figures, so that a preset 1 run is
+  a line taller than its own height as built in 27 cells (about 329 to 346, 470 and 1,032 to 1,046 px wide), where
+  preset 0 as built is as tall; and rule 6 (b) of the dock acting only when rule 6 (a) asked within 0.6 s (G7's fix
+  round 2).
+- **G7's rounds.** Must-fix items by round: 6, 7, 2, 2 and 0, all 17 fixed. One was in the page: in round 1 R-I for
+  the page found that rule 6 (b) undid the reader's own scroll under an open phone sheet (47 px by script; 470 px
+  against the 423 asked, by real input), a regression against `89cf0e7` that no check saw. G7's fix round 2 fixed it,
+  with steps U14-28 S17 and U14-29 S13, and also took U14-31's trim read in six figures and the build's two cheap
+  check gaps (V1R4-1 and V1R4-2, which the orchestrator had given to a G7 page fix if one ran); the identity group
+  passed 5 of 5 after it. The other sixteen were false or incomplete statements in SPEC, A39, the README and
+  `docs/accessibility.md`.
+- **Left, and carried to acceptance.** 45 should-fix items were left (`orch/carry-g7.json`). Eight are on the page or
+  its checks: three check gaps (rdyFocus's second branch, nothing changing from 700 px, rule 1's scroll), a check
+  title that says more than its test, the trim's comment in `src/styles.css`, and rule 6 (b)'s first 600 ms after the
+  page loads. Twenty-two are in SPEC and the documents: chiefly the trim's 30 px in README, CHANGELOG and
+  `docs/accessibility.md` (26 px where the tools stand on one row), SPEC's width for that edge (about 1,391 px in a
+  zombie run, about 1,419 to 1,430 in a disease run), README's resume banner (gone since package 14) and its 1,280 x
+  680 sentence, SPEC's 1.3 s for 1.45 s, and A39's accounts of G7, of its U12-1 runs and of R-A's key presses.
+  Acceptance starts with one fix step for these thirty, then plan 6.1 in full. R-H's other fifteen are recorded in
+  entry 66.
+- **Held-out handling.** R-H passed in round 4. No exposure reached a repository file, the withheld counts did not
+  rise, and no script could have walked the preset list. The orchestrator deleted `s7-base` (its copy of dist as G6's
+  gate left it) at G7's close; the identity rows of the investigation's forced runs and of `s7-b2x` (page content,
+  about 380 files) and nine script lines that the judge withholds stay in their folders, unread, and entry 66 records
+  them by count.
+- **Pauses and decisions.** At the user's request the documents step was paused on 14 November at 19:00, at an agent
+  boundary with the tree unchanged, and resumed on 17 November. The orchestrator's rulings of stage 7 (the added
+  session `s7-b2x`, the build's four fix rounds, the trim's bound) are recorded above; the user decided no question in
+  the documents step or at G7. Entry 66 records stage 7's reads, departures and deletions.
+
 ---
 
 ## 6. Acceptance and stop rules

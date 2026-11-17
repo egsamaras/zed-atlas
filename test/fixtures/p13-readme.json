@@ -7,20 +7,15 @@
     "date": "2026-10-22"
   },
   "refreshed": {
-    "date": "2026-11-10",
+    "date": "2026-11-14",
     "record": "A39",
-    "base": "af5c4ef",
+    "base": "89cf0e7",
     "readmeLinesChanged": [
-      3,
       53,
-      55,
-      608,
-      698,
-      752,
-      760,
-      782,
-      787,
-      792
+      55
+    ],
+    "inPlaceAdded": [
+      62
     ]
   },
   "refreshedEarlier": [
@@ -33,6 +28,23 @@
         830,
         1089,
         1093
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "record": "A39",
+      "base": "af5c4ef",
+      "readmeLinesChanged": [
+        3,
+        53,
+        55,
+        608,
+        698,
+        752,
+        760,
+        782,
+        787,
+        792
       ]
     }
   ],
@@ -62,12 +74,13 @@
       "from": 1,
       "to": 1191,
       "lines": 1191,
-      "sha256": "84cec91e05a34e3cc96e99167c56de67983aabefc55dfdfd940d8a9d1d8cf09a",
-      "sha256ExceptInPlace": "fc5f7b8ac9668658a0b0434c4ca51ef38c523e04e95602a70eabb2f69c39fea2"
+      "sha256": "28d9f7abf3d0d66ee1bbd8ed1da9671f84b6c9bc30bfabc9f6fab9975ea5d320",
+      "sha256ExceptInPlace": "00fdd9d1c7fd006ecd28dc091764b696049a6d785e86e74954207704f1183bda"
     },
     "inPlace": [
       5,
       20,
+      62,
       507,
       523,
       553,
@@ -80,8 +93,13 @@
     "lines": 228,
     "endsWithNewline": true,
     "inPlace": [
+      13,
       40,
       135,
+      145,
+      146,
+      149,
+      165,
       192,
       193,
       194,

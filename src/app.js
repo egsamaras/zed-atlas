@@ -2678,6 +2678,52 @@
     for (let i = 0; i < N; i++) if (underOrders(i, v)) n++;
     if (n) { const el = $('ts-fallen'); el.textContent += ' · ' + T(n === 1 ? 'tile.orders.one' : 'tile.orders.other', { n }); }
   }
+  // (plan 5.4, stage 7: in a disease run each of the three figure tiles keeps room, from day 0, for the longest form its
+  // sub-line can take at the present width, so the tiles' row has one height through the run and nothing under it moves.
+  // The room is measured, not written in a style rule: a throwaway element with the sub-line's class, its width and the
+  // page's own weights holds the form for one task, and its height becomes the sub-line's inline min-height. No text stays on
+  // the page. The key: 0 outside a disease run, 1 in one, 2 in one under fog; a call without `force` returns at once while
+  // the key is unchanged, so a render measures nothing. The forms are renderTilesPg's, renderTilesFogPg's and tileOrders'
+  // own, with figures at least as wide as any the formatters print.)
+  // (plan 5.4, stage 7, fix round 1: and no wider. The share's widest form is '>99.9%', a change's '+88.8M' (a minus is as wide
+  // as a plus) and a peak's '88.8M': three digits of one width (the figures are tabular) and M, the widest unit. A wider form
+  // took a line more than any run needs at some phone widths. The room is rounded up, so the tallest text is never a fraction
+  // of a pixel over it and the observer is not woken again.)
+  // (plan 5.4, stage 7, fix round 3: under fog the share is the published one, which src/official.js's report rule (_publish) keeps
+  // far from '>99.9%'. No report counts more than the true rise, and each counts at most min(0.95, case base x surveillance^0.5)
+  // x e^0.2 of it, so a country whose case base stays under 0.41 at the highest surveillance (x4) never counts a rise in full; with
+  // the dead bounded the same way, at most 73.6% of the world's people are ever published. Key 2's widest share is then '<0.1%',
+  // a form wider than any 'dd.d%' in the tiles' tabular figures. Key 1 keeps '>99.9%', fmtPct's widest form: a run without fog
+  // has no report bound.)
+  // (plan 5.4, stage 7, fix round 4: that bound assumes a stealth of at least 0, so that the stealth factor 1 - 0.5 x stealth is
+  // at most 1, and the reporting ramp at most 1. It holds with room to spare: a published share of 99.9% would need a stealth
+  // factor of about 5.9 at surveillance x4. The throwaway is built as the page builds each sub-line, with the sub-line's own
+  // weight and the first tile's change in its .delta span; a form set wholly at the span's weight took a line more than any run
+  // needs at some widths.)
+  let tileKey = -1;
+  function tileRoom(force) {
+    const k = !pg() ? 0 : fogActive() ? 2 : 1;
+    if (k === tileKey && !force) return;
+    tileKey = k;
+    const n = k && world.inhabitedCount, dl = '+88.8M ' + (k === 2 ? 'this week' : 'today');
+    const forms = k && [`${T('tile.people.share', { pct: k === 2 ? '<0.1%' : '>99.9%' })} · ${T(k === 2 ? 'tile.third.subFog' : 'tile.third.sub', { hit: n, total: n })} · `,
+      `${dl} · ${k === 2 ? 'reported peak' : 'peak infected now'} 88.8M on day 730`, `${dl} · ${T('tile.orders.other', { n })}`];
+    ['ts-humans', 'ts-zombies', 'ts-fallen'].forEach((id, i) => {
+      const el = $(id);
+      if (!k) { setPad(el, 'min-height', ''); return; }   // (a zombie run after a disease run keeps no style attribute)
+      const cw = el.clientWidth;
+      if (!cw) return;   // (the tiles are not laid out: the observer measures once they are)
+      const m = hel('span', { class: el.className }, forms[i]);
+      if (!i) hel('span', { class: 'delta' }, dl, m);   // (plan 5.4, stage 7, fix round 4: the change in its .delta span, as the page sets it)
+      // (plan 5.4, stage 7, fix round 4: at the sub-line's own layout width, not its clientWidth, which rounds to a whole pixel; a
+      // throwaway half a pixel wider than the sub-line can keep a word on a line that the sub-line breaks, and measure a line short)
+      Object.assign(m.style, { position: 'absolute', visibility: 'hidden', width: Math.floor(el.getBoundingClientRect().width * 64) / 64 + 'px' });
+      el.parentNode.appendChild(m);
+      const h = Math.ceil(m.getBoundingClientRect().height * 100) / 100;
+      m.remove();
+      setPad(el, 'min-height', h + 'px');
+    });
+  }
   function renderTiles() {
     if (fogActive() && renderTilesFog()) { tileOrders(); return; }
     const d = viewDay(), H = sim.history, W0 = world.W0;
@@ -6254,9 +6300,32 @@
     focusEl($('btn-play'));
     $('btn-play').scrollIntoView({ block: 'nearest' });
     if (!$('ready-cue').hidden) $('ready-cue').scrollIntoView({ block: 'nearest' });   // (G1-RI-R4-3: its Set too)
+    // (plan 5.4, stage 7: then the page goes back up to the run label, as far as Play and the cue's Set stay whole in view,
+    // with 4 px over the label's button for its focus ring. `all` is the room under the whole cue, `set` the room under
+    // Play and Set; a hidden or missing part counts for nothing. Not while the transport is docked: the dock places Play.)
+    const lab = $('run-label');
+    if (lab.hidden || $('ready-cue').hidden || document.body.classList.contains('transport-docked')) return;
+    const want = Math.ceil(4 - Math.min(lab.getBoundingClientRect().top, $('rl-all').getBoundingClientRect().top));
+    if (want <= 0) return;
+    const room = (...ids) => Math.floor(innerHeight - Math.max(...ids.map((i) => ($(i) ? $(i).getBoundingClientRect().bottom : 0))));
+    const all = room('ready-cue', 'rc-set', 'rc-ex'), set = room('btn-play', 'rc-set');
+    const up = all >= want ? want : all >= want - 4 ? all : set >= want - 4 ? Math.min(want, set) : 0;
+    if (up > 0) scrollBy(0, -up);
   }
   // (RA-G1R4-1, WCAG C43) A phone's open country sheet covers the page's foot: a control focused under it scrolls above it.
-  function padSheet() { document.documentElement.style.scrollPaddingBottom = isPhone() && !$('country').hidden ? $('country').offsetHeight + 8 + 'px' : ''; }
+  // (plan 5.4, stage 7, WCAG 2.4.11: a phone's open end card is such a sheet too; and the page's end has room, by the open
+  // sheet's height and 8 px, so that the page's last controls can scroll above the sheet as the others do)
+  function phSheet() { return !isPhone() ? null : !$('country').hidden ? $('country') : !$('endcard').hidden ? $('endcard') : null; }
+  function padSheet() {
+    const s = phSheet(), v = s ? s.offsetHeight + 8 + 'px' : '';
+    document.documentElement.style.scrollPaddingBottom = v;
+    // (plan 5.4, stage 7: the room's removal is laid out at once, by itself. A change of main's padding stops the browser's
+    // scroll anchoring for the layout it falls in, so the caller's next changes, such as the run that a phone sheet's quick
+    // start begins, moved the page under the reader; laid out apart, they keep their place, as on the page as built)
+    const had = !!$('main').style.getPropertyValue('padding-block-end');
+    setPad($('main'), 'padding-block-end', v);
+    if (had && !v) void $('main').offsetHeight;
+  }
   // D6: the run's starting levels become its mode's start levers in the form, with where they came from.
   function carry(src) {
     respMeta().forEach((m) => { (pg() ? setup.presp : setup.resp)[m.key] = run.params0[m.key]; });
@@ -6427,6 +6496,11 @@
     const rc = hel('p', { id: 'ready-cue', hidden: true });
     $('transport-slot').after(rc);
     new ResizeObserver(padSheet).observe($('country'));
+    new ResizeObserver(padSheet).observe($('endcard'));   // (plan 5.4, stage 7: the card's height changes with the reveal and the true map's strip)
+    // (plan 5.4, stage 7: the tiles' room is measured again when the tiles change size, a frame later so that nothing is
+    // written inside the observer's own delivery, and once when the fonts are ready)
+    new ResizeObserver(() => requestAnimationFrame(() => tileRoom(true))).observe($('tiles'));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => tileRoom(true));
     onMQ(MQ.phone, padSheet);
     hel('span', { id: 'rc-lv' }, null, rc);
     hel('span', { id: 'rc-names', class: 'sr-only', hidden: true }, null, rc);   // (RA-G5R0-8: read as the description only)
@@ -6589,6 +6663,9 @@
       setHidden($('final-pill'), true);
       try { ec.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
       focusEl($('ec-title'));
+      // (plan 5.4, stage 7, fix round 1: in a phone's true-map strip neither the title nor × is rendered, so the focus goes to the
+      // strip's first control, and the card comes back with the focus inside it, as in every other state)
+      if (!focusable($('ec-close')) && focusable($('ec-reveal-map'))) focusEl($('ec-reveal-map'));
     });
     // The pill goes away once the end card has been scrolled into view.
     window.addEventListener('scroll', () => { if (!$('final-pill').hidden) showFinalPill(); }, { passive: true });
@@ -6938,8 +7015,11 @@
     if (ec.hidden) return;
     const hadFocus = ec.contains(document.activeElement);
     ec.hidden = true;
-    if (restore === true && sim && sim.outcome) { endClosed = true; showFinalPill(); }
-    sheetClosed(ec, restore, hadFocus);
+    padSheet();   // (plan 5.4, stage 7: the card's room goes with it, before the focus returns)
+    // (plan 5.4, stage 7: 'away' is the keyboard's focus leaving a phone's card: the pill stays as after ×, the way back is dropped
+    // and the focus stays where it landed. Its callers test that the card is open first: the lines above would lose the pill.)
+    if ((restore === true || restore === 'away') && sim && sim.outcome) { endClosed = true; showFinalPill(); }
+    sheetClosed(ec, restore === 'away' ? false : restore, hadFocus);
   }
 
   /* ================
@@ -7238,13 +7318,16 @@
   function initTransportDock() {
     const slot = $('transport-slot'), tr = $('transport');
     if (!slot) return;
-    let docked = false, raf = 0, focusAt = 0;
+    let docked = false, raf = 0, focusAt = 0, askAt = 0;
     const set = (on) => {
       if (on === docked) return;
       if (on) slot.style.minHeight = tr.offsetHeight + 'px';
       docked = on;
       bodyClass('transport-docked', on);
       if (!on) slot.style.minHeight = '';
+      // (plan 5.4, stage 7, WCAG 2.4.11; G7's fix round 2: a control of the transport that holds the focus as the transport leaves the
+      // dock under an open phone sheet comes above it when the listener below asked within 0.6 s, so never on the reader's own scroll)
+      if (!on) { const asked = performance.now() - askAt < 600; askAt = 0; if (asked && tr.contains(document.activeElement) && phSheet()) document.activeElement.scrollIntoView({ block: 'nearest' }); }
       // (G3 review round 2, WCAG 2.4.11: focus that reaches the page's end while the transport is in the flow (Shift+Tab
       // from the page's first stop wraps there) scrolls the page first, and that scroll docks the transport over it. A
       // control that took focus just before, and is now under the docked transport, is brought clear of it by the page's
@@ -7252,12 +7335,20 @@
       if (on && performance.now() - focusAt < 600) {
         const a = document.activeElement;
         if (a && a !== document.body && !tr.contains(a)) {
-          const r = a.getBoundingClientRect(), t = tr.getBoundingClientRect();
-          if (r.height && r.bottom > t.top && r.top < t.bottom) a.scrollIntoView({ block: 'nearest' });
+          // (plan 5.4, stage 7: or under the floating Final edition pill, which the dock has just lifted over the page's last control)
+          const r = a.getBoundingClientRect(), t = tr.getBoundingClientRect(), q = $('final-pill'), p = q.getBoundingClientRect();
+          if (r.height && ((r.bottom > t.top && r.top < t.bottom) || (!q.hidden && q.classList.contains('is-floating') && r.bottom > p.top && r.top < p.bottom && r.right > p.left && r.left < p.right))) a.scrollIntoView({ block: 'nearest' });
         }
       }
     };
-    document.addEventListener('focusin', () => { focusAt = performance.now(); });
+    // (plan 5.4, stage 7, WCAG 2.4.11: the docked transport lies under an open phone sheet, where no scroll moves it. A control
+    // of it that takes the focus there brings the transport's own place into view, a frame later, so that the keyboard's focus
+    // has closed an end card first; the scroll listener below then takes the transport out of the dock, and set settles the control)
+    document.addEventListener('focusin', (e) => {
+      focusAt = performance.now();
+      const t = e.target;
+      if (docked && tr.contains(t)) requestAnimationFrame(() => { if (docked && document.activeElement === t && phSheet()) { askAt = performance.now(); slot.scrollIntoView({ block: 'nearest' }); } });
+    });
     // Scrolled past (the slot is above the viewport): dock. Below or in view: in the flow.
     const evalDock = () => { raf = 0; set(isPhone() && slot.getBoundingClientRect().bottom <= 0); };
     const queue = () => { if (!raf) raf = requestAnimationFrame(evalDock); };
@@ -7326,6 +7417,7 @@
     updateMapClasses();
     updateOverlays();
     updateAirports();
+    tileRoom();   // (plan 5.4, stage 7: the disease tiles' room, measured when the run's mode or its fog changes)
     renderTiles();
     renderDayLabel();
     updateScrubberAria();
@@ -7746,6 +7838,9 @@
       if (!byKey || !t || !t.closest || !keyFocus(t) || t.closest('#guide, #ex-sheet, #ex-halt')) return;
       if (!$('help').hidden && !t.closest('#help')) closeHelp(false);
       if (!$('setup').hidden && !t.closest('#setup, #help')) closeSetup(0);
+      // (plan 5.4, stage 7, WCAG 2.4.11: so does a phone's open end card, a sheet over the page's foot: the focus stays where it
+      // landed and comes into view, nothing is said, and the Final edition pill brings the card back)
+      if (isPhone() && !$('endcard').hidden && !t.closest('#endcard, #setup, #help')) { closeEndcard('away'); t.scrollIntoView({ block: 'nearest' }); }
     });
   }
 
@@ -7812,7 +7907,15 @@
       case '1': case '2': case '3': setSpeed(+k, true); announce(document.querySelector(`#speed [data-speed="${k}"]`).getAttribute('aria-label'), true); break;
       case 'R': keepFocus(replay); break;
       case 'N': keepFocus(newSeed); break;
-      case '/': e.preventDefault(); if (tableOn) setTable(false); focusEl($('country-search')); break;
+      case '/': {
+        e.preventDefault(); if (tableOn) setTable(false); focusEl($('country-search'));
+        // (plan 5.4, stage 7: "/" is a move by keyboard: a phone's open end card closes as it does for Tab, and the field comes
+        // clear of an open sheet, which the focus call alone does not do)
+        const card = isPhone() && !$('endcard').hidden;
+        if (card) closeEndcard('away');
+        if (card || phSheet()) $('country-search').scrollIntoView({ block: 'nearest' });
+        break;
+      }
       case 'S': openSetup(document.activeElement); break;
       case 'T': cycleTheme(); break;
       // Fog of war: F alone (ignored with Shift as with Ctrl, Alt or Meta).
@@ -8002,6 +8105,9 @@
     }
     syncMetric();
     bodyClass('is-pathogen', on);
+    // (plan 5.4, stage 7: a reset that no present path needs, since applyMode acts only on a change of mode and that always
+    // changes tileRoom's key; it stays so that the first render of a run measures the tiles' room under that run's own layout)
+    tileKey = -1;
     oddsPh();   // (package 12, E16: the empty bar's words in the mode's terms)
     setHidden(pgStampEl('pg-stamp', $('fog-stamp').parentNode, $('fog-stamp').nextSibling, 'pg-stamp'), !on);
     setHidden($('fallen-strip'), on);

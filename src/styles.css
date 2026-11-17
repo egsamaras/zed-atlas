@@ -2083,6 +2083,18 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
   .tile-value { font-size: 28px; }
   #tiles { margin-bottom: 12px; }
 }
+/* (plan 5.4, stage 7: on a desktop at least 1,100 px wide the run label with 4 px over its button for the focus ring, the
+   tiles, the map, its tools, the transport and the Ready cue measure about 707 to 793 px after Start: 744 at 1,280 px wide in
+   a zombie run, 782 at 1,366 px, 763 to 768 from 1,440 px; the map and the lines' wraps change with the width. So on a view
+   at most 800 px high they can be taller than the view, and Start's scroll to Play left the label above it or cut the cue.
+   Outside an exercise 30 px are trimmed under the map: 12 and 4 px in the map's tools, 10 px in the transport and 4 px over
+   the cue. The 2 px focus rings with their 2 px offset keep their room, and nothing over the fog note moves. Fix round 1
+   raised the bound from 760 to 800 px, so that 1,366 x 768 holds all of it too.) */
+@media (min-width: 1100px) and (max-height: 800px) {
+  body:not(.is-exercise) #map-tools { padding-block: 4px; row-gap: 4px; }
+  body:not(.is-exercise) #transport { padding-block: 5px; }
+  body:not(.is-exercise) #ready-cue { margin-top: 2px; }
+}
 
 /* ---------- 20. Tablet: 700–1099 ---------- */
 @media (max-width: 1099px) {

@@ -9,9 +9,11 @@ and additions to E5, E10, E23 and K20 below), and the third round's open items w
 of G3's last run (the tree committed as `7256ead`) with the final review's runs; the acceptance runs (plan §10.1) repeat
 them: three on `0da78fd` (2026-10-22), each passing, with the node counts of §5 that differed given beside G3's.
 
-**Package 14** (the UX package; SPEC A39) added states and controls and changed three of package 12's fixes. What was
-tested for them, how, and what was found is in section 10. Sections 1 to 9 are package 12's record, kept as written
-apart from three notes that point to section 10.
+**Package 14** (the UX package; SPEC A39) added states and controls and changed three of package 12's fixes. After its
+gate G6 it also changed the page so that, on a phone-width view, a control that takes the focus no longer lies wholly
+under the open end card or an open country sheet in the states measured (stage 7). What was tested for them, how, and
+what was found is in section 10. Sections 1 to 9 are package 12's record, kept as written apart from four notes that
+point to section 10.
 
 **The claim, here and everywhere: tested against WCAG 2.2 AA** (ISO/IEC 40500:2025). It is not a certification and not
 a statement of compliance. Every criterion of WCAG 2.2 Level A and AA has a result below, in both outbreak modes (zombie,
@@ -139,7 +141,7 @@ list), and recorded as such.
 | 2.4.5 Multiple ways | AA | Not applicable | One page |
 | 2.4.6 Headings and labels | AA | Supports | |
 | 2.4.7 Focus visible | AA | Supports | Under forced colours every focus ring is a Highlight outline, the two drawn as a box-shadow included (E4, U12-7) |
-| 2.4.11 Focus not obscured (minimum) | AA | Supports | Scroll padding for the docked transport (measured) and the sticky heads and feet of the drawer, the phone sheets and the guide (E8, E21), and for the Table's sticky column heads (E28); on a phone, a control that took focus just before the transport docks is brought clear of it (E8); the setup drawer and the help close when keyboard focus leaves them (E29, final review: before, Tab past the drawer's last control or Shift+Tab past its first stopped on controls entirely under the drawer or the help, which Esc could not reveal in place; at 37ea7c0 this criterion was not met there); U12-5's Tab passes, forwards and backwards, out of the open drawer and help too |
+| 2.4.11 Focus not obscured (minimum) | AA | Supports | Scroll padding for the docked transport (measured) and the sticky heads and feet of the drawer, the phone sheets and the guide (E8, E21), and for the Table's sticky column heads (E28); on a phone, a control that took focus just before the transport docks is brought clear of it (E8); the setup drawer and the help close when keyboard focus leaves them (E29, final review: before, Tab past the drawer's last control or Shift+Tab past its first stopped on controls entirely under the drawer or the help, which Esc could not reveal in place; at 37ea7c0 this criterion was not met there); U12-5's Tab passes, forwards and backwards, out of the open drawer and help too; since package 14's stage 7 a phone's open end card closes when keyboard focus lands outside it (E29's test), and the open end card and an open country sheet give the page's end room, so that in the states measured no focused control lies wholly under either (U14-28, U14-29; section 10.4 says what remains) |
 | 2.5.1 Pointer gestures | A | Supports | |
 | 2.5.2 Pointer cancellation | A | Supports | |
 | 2.5.3 Label in name | A | Supports | "How it works" / "Guide" and the continent buttons (E7; since package 14 the one name "How it works" at every width, section 10); the Regions rows' names start with the region's name and hold every figure the row shows, in order (E22: pathogen mode's names had dropped the population, and the fog's rows in both modes the population and the chips' days). axe's experimental `label-content-name-mismatch` flags names that word figures in full (§5) |
@@ -197,7 +199,7 @@ the leaderboard (a roving focus is for a later package); px font sizes ignore th
 | E25 | 1.4.10 | The exercise desk's role tabs wrap at every width (package 10 scrolled them sideways under 700 px, two of them off the strip at 320 px) (G3 review) |
 | E26 | 2.5.8 | The Table's sort buttons are 24 px tall at 700 px and wider, their cells' padding as much less, so the head looks as before: at 15.9 px, the "Country" button met the row headers' links scrolling under the sticky head (found by the scroll-place scans, G3 review; earlier packages') |
 | E27 | 1.4.3 | The guide's "Pass" status pill (`.g-status--pass`, 10 px) takes `--cleared-text`, as the cleared chip does (E3): `--cleared` was 4.44:1 on the guide's `--bg` in the light theme (now 5.64:1; dark unchanged, 5.55:1). axe had left it `incomplete` (the table frame's scroll shadows are a gradient), so the smoke now measures the guide's table cells, status pills and chips from their computed colours, in both modes and themes; the closest to its threshold is the striped "Collapsed" chip, 4.54:1 light and 4.78:1 dark (G3 review; package 5's pill). The same rule styles the realism section's pills, changed by the stylesheet only (plan §4.6) |
-| E29 | 2.4.11 | The setup drawer and the help, non-modal layers fixed over the page, close when keyboard focus moves to an element outside them (Tab past the last control, Shift+Tab past the first, or back in from the browser's own controls), focus staying where it went; the page's own focus moves leave them open, and so did a pointer's focus (a click beside the drawer) until package 14, where a click or tap beside them lands on a cover and closes them (section 10) (final review: at 1,440 × 900 Tab past Start stopped on the masthead's buttons, the response sliders and the dispatches under the drawer, and Shift+Tab from the help on `#odds-run` under it; 390 × 844 likewise) |
+| E29 | 2.4.11 | The setup drawer and the help, non-modal layers fixed over the page, close when keyboard focus moves to an element outside them (Tab past the last control, Shift+Tab past the first, or back in from the browser's own controls), focus staying where it went; the page's own focus moves leave them open, and so did a pointer's focus (a click beside the drawer) until package 14, where a click or tap beside them lands on a cover and closes them (section 10); since package 14's stage 7 the same test also closes a phone's open end card (section 10.4) (final review: at 1,440 × 900 Tab past Start stopped on the masthead's buttons, the response sliders and the dispatches under the drawer, and Shift+Tab from the help on `#odds-run` under it; 390 × 844 likewise) |
 | E30 | 1.4.12 | Zombie mode's leaderboard values wrap inside their column, as pathogen mode's do, so under the overrides at 390 px "<0.00001% cases" no longer runs past the board and scrolls the page sideways (which also widened the docked transport past the view); at the page's own spacing every value keeps to one line (final review) |
 | E31 | 1.4.10, 1.4.12 | A grouped dispatch's article and country name ("the Democratic Republic of the Congo") are one box that moves to the next line as a unit and wraps inside only when it is wider than a line, so it never scrolls the feed sideways (final review: at 720 × 450 with the Table open, and at 1,440 px under the overrides) |
 | E32 | 1.4.1 (forced colours) | The sorted column's arrow, drawn with borders, keeps its transparent sides under forced colours (`forced-color-adjust: none` on it), so ascending and descending still differ in a contrast theme (final review) |
@@ -335,15 +337,20 @@ P-3-5's comments brought in line. The table keeps what each was.
 
 Package 14 (SPEC A39) changed how a simulation is chosen and set up, how a run's results are reported, and how an
 exercise is planned and run. It changed no model. This section says what was tested for the states and controls it
-added, how, and what was found, limits included. Sections 1 to 9 stay as package 12's record; three of their rows carry
+added, how, and what was found, limits included. Sections 1 to 9 stay as package 12's record; four of their rows carry
 a note that points here.
 
 The claim is the one at the top of this document and no more: tested against WCAG 2.2 AA, in headless Chrome on macOS.
-**No criterion of section 2 changes its result; one result, 2.4.11's, is put to the user (10.4).** The results are
-those of gate G5's last run on the package's final page (10 November 2026, the tree committed as `af5c4ef`): the whole
-smoke passed 504 of 504 checks, and a first whole run 503 of 503, because one end-card check runs only when the desktop
-run ends with a last-stand row. As in package 12, no screen reader, speech input, real touch device or Windows contrast
-theme was used: section 7's hand-off matrix stands, and touch, forced colours and reduced motion were emulated.
+**No criterion of section 2 changes its result.** The one that gate G6 put to the user, 2.4.11's, led to a change of the
+page after G6 (stage 7, in 10.4). The results for the page before stage 7 are those of gate G5's last run on the page as
+it then stood (10 November 2026, the tree committed as `af5c4ef`): the whole smoke passed 504 of 504 checks, and a first
+whole run 503 of 503, because one end-card check runs only when the desktop run ends with a last-stand row. The notes on
+stage 7 rest on U14-28 to U14-31, the build's verification and gate G7. Stage 7 added those four checks, so a whole
+smoke now counts 507 or 508: its builder's whole run passed 508 of 508, each of the build's four fix rounds then passed
+package 14's group (122 of 122), as did gate G7's fix round of the page, and gate G7 ran the whole smoke again
+(plan 5.4's record of G7 gives its figures). As in package 12, no screen reader, speech input, real touch device or
+Windows contrast theme was used: section 7's hand-off matrix stands, and touch, forced colours and reduced motion were
+emulated.
 
 ### 10.1 What is new
 
@@ -404,6 +411,13 @@ theme was used: section 7's hand-off matrix stands, and touch, forced colours an
   on its slider (U14-4). The speed is said on keys 1 to 3, and the day on the arrow keys and on the "−1 day" and "+1
   day" buttons (U14-21). The fog switches and the true-map toggle are said within a second (U14-11), and a press on the
   colouring button is said at once.
+- **After gate G6 (stage 7).** No control, string or announcement was added. On a phone-width view the end card closes
+  when keyboard focus lands outside it, and both phone sheets give the page's end room (10.4; U14-28, U14-29). In a
+  disease run the row of figure tiles keeps one height through the run: each sub-line keeps a measured room from day 0
+  (U14-30). After Start, on a desktop at least 1,100 px wide and at most 800 px high, the spacing under the map is 30 px
+  tighter outside an exercise, and the page goes back up to the run label when it can do so with Play and the cue's Set
+  whole, aiming at 4 px over the label's button for its focus ring (U14-31; where the label still does not show after
+  Start: SPEC §5.7, and the README's "Package 14's known limits").
 
 ### 10.2 How it was tested
 
@@ -431,6 +445,13 @@ theme was used: section 7's hand-off matrix stands, and touch, forced colours an
   the open country sheet at 390 × 844 with touch and 320 × 256; and in an exercise the desk to Commit, the turn bar to
   Play, and after the reveal the debrief bar to Leave, at 1,280 × 720, 1,280 × 500, 1,280 × 560 with the projector
   switch on, and 390 × 844 with touch.
+- **Focus under a phone's sheets (stage 7)**, by real Tab and Shift+Tab presses and by focus set by script on every
+  stop, each stop shown, which means that a point of it takes the pointer (the smoke's own test; U14-28, U14-29): with
+  the end card open at the end of the zombie demo, and with a country's sheet open in the demo paused at day 40, at
+  375 × 760 and 390 × 844 with touch, 320 × 256 and 699 × 760, from the page's top in page order and from its end in
+  reverse; the end card also at 375 × 760 with reduced motion and at the end of a COVID-19-like run, and in the true
+  map's strip at 320 × 256; the country's sheet also in a running exercise at 375 × 760. 10.4 says what the two checks
+  do and what they leave out.
 - **Forced colours** (emulated): in New outbreak the checked simulation, strain chip and disease card each keep a solid
   outline of 2 px or more. The dimmed Table cell of a frozen report passes axe's colour-contrast rule in light, dark and
   forced colours (U14-11).
@@ -451,22 +472,37 @@ theme was used: section 7's hand-off matrix stands, and touch, forced colours an
   holds 247 since stage 6's step, which removed two entries that matched nothing and narrowed a third; it names each
   package 14 change. The held-out reviewer's count over 7,560 probes at G5 found no entry that newly allows a change or
   an addition on a held-out preset surface or in the guide's realism section, and neither did the step's own count
-  (3,780 probes) or the reviewer's at G6 (7,560).
+  (3,780 probes) or the reviewer's at G6 (7,560). Stage 7 added no entry: after its build and after each of its four fix
+  rounds the identity group passed with the list as it stood, with the same allowed counts (189,874, 191,706 and 192,006
+  in runs (a), (b) and (c)). In one run of the package 12 group during the build, run (c) failed once with six
+  differences outside the list and passed in every run after it; its rows were not kept, and plan 5.4 and SPEC A39
+  record it: the cause was not determined from its rows, and the class inferred is the page as it stood before stage 7:
+  a timing race between its 3-second headline rule and the identity walk's fixed waits under a slowed browser.
 - **R-A's reviews** (the accessibility reviewer) at gates G1 to G5, against section 2's table, the axe output, the
-  accessibility tree and the keyboard. Since 7 November every key was pressed through one helper that refuses unless
-  focus is on the element meant, and R-A's own walks of the preset group moved only between the two in-sample presets
-  (SPEC A39 records the one walk of the package that went past them, by a checker's keys on 7 November; no run
+  accessibility tree and the keyboard. From 7 November R-A pressed keys only through a helper of its own that refuses
+  unless focus is on the element meant, and R-A's own walks of the preset group moved only between the two in-sample
+  presets (SPEC A39 records the one walk of the package that went past them, by a checker's keys on 7 November; no run
   started). R-A's must-fix findings were each fixed with a check that fails without the fix: at G1 a 2.4.11 regression
   (on a phone, Tab from the timeline reached World response's levers behind the open country sheet); at G2 the true-map
   toggle's state; at G4, with the other reviewers, 13 items over three rounds; at G5's first review six, among them four
   places where focus was lost or left off screen, and two more in the round after it. At G3, where it reviewed the
   reload cover, the turn bar and the planner, R-A passed the last two of five fix rounds with none open, and what it
   left went to stages 4 and 5. At G5's last round R-A passed with none open. What it left as should-fix is in 10.4.
+- **Stage 7's verification** (after gate G6, before G7). Three verifiers checked the build in five rounds (0 to 4), one
+  of them for accessibility. Their one must-fix item (round 1: a fix of the build that no step failed without) was fixed
+  with such a step, and the last round passed with none open. The accessibility verifier pressed keys only through a
+  helper of its own that refuses unless focus is on the element meant. Its last probe drove the built offline file at
+  375 × 760, 390 × 844 and 667 × 375 with touch, at 320 × 256, at 699 × 760 and at 400% zoom (320 × 256 at scale 4), at
+  the demo's end with the whole card and in the true map's strip, and at 375 × 760 also at a COVID-19-like run's end and
+  with reduced motion: 122 keys, with 0 console messages and 0 page errors. What the verifiers left that bears on
+  accessibility is in 10.4; SPEC A39 records the rest. Gate G7's accessibility review follows them; plan 5.4's record of
+  G7 gives its result. G7's round 1 review by R-I, the gate's independent reviewer, found one fault of the page in
+  stage 7's rule for the docked transport, which G7's fix round of the page fixed (10.4).
 
 ### 10.3 Results by criterion
 
-Section 2's results stand as written; the one for 2.4.11 is put to the user (its row below, and 10.4). The notes say
-what package 14's checks add under each criterion they touch.
+Section 2's results stand as written. The one for 2.4.11, which gate G6 put to the user, led to stage 7's change of the
+page (its row below, and 10.4). The notes say what package 14's checks add under each criterion they touch.
 
 | SC | Result | Package 14's note |
 | --- | --- | --- |
@@ -474,20 +510,24 @@ what package 14's checks add under each criterion they touch.
 | 1.4.1 Use of colour | Supports | A frozen report is dimmed and also marked in the Table and named in the leaderboard row's name ("last report"); Collapsed keeps its hatch beside its own fill; under forced colours the checked simulation, strain chip and disease card keep a solid outline of 2 px or more, which marks the checked state (`[p14-a11y]`) |
 | 1.4.3 Contrast (minimum) | Supports | The dimmed frozen cell in light, dark and forced colours (U14-11); package 14's scans of the new states found no violation |
 | 1.4.10 Reflow | Supports | U12-8 unchanged; the page tools keep to one row and nothing scrolls sideways at 320 px with the guide's one name (U14-26) |
+| 1.4.12 Text spacing | Supports | U12-8 unchanged. Since stage 7 the disease tiles' sub-lines keep a measured room (10.1), which grows with the text under the overrides: stage 7's accessibility verifier ran a COVID-19-like run to day 730 under them at 16 widths from 320 to 1,440 px, fog off and on, and found the row at one height, no sub-line clipped or over its room and nothing scrolling sideways. At about 375 px with fog off the row is then a line taller than that run needs (268.3 px against 251; 10.4) |
 | 2.4.3 Focus order | Supports | The chooser's order (U14-1). One difference by mouse is recorded in 10.4 |
 | 2.4.7 Focus visible | Supports | By keyboard a planner field at fault and a disease slider at fault show the focus ring, not the problem's mark (U14-16, U14-25). No package 14 check reads a focus ring under forced colours: the forced-colours outline of 10.2 marks the checked state, and is noted under 1.4.1 |
-| 2.4.11 Focus not obscured (minimum) | Supports | The Tab passes of 10.2 through the new drawer, the folded bar, the phone sheet, the turn bar and the debrief bar. Three places where a focused control is partly cut are recorded in 10.4. Two places where a focused control is wholly hidden on a phone-width view, both outside those passes, are recorded there too: under the end card while it stays open at a run's end (most of the controls outside it when they are taken in page order; older than the package), and under an open country sheet (the page's last one to three focus stops, the futures button among them; what package 14's scroll padding leaves of an older fault). Section 2's result is left as written; whether the page is fixed or the result changes is put to the user |
+| 2.4.11 Focus not obscured (minimum) | Supports | The Tab passes of 10.2 through the new drawer, the folded bar, the phone sheet, the turn bar and the debrief bar. Before stage 7, on a phone-width view, a control that took the focus could lie wholly under the open end card (most of the controls outside it, taken in page order; older than the package) or under an open country sheet (the page's last focus stops, the docked transport's three controls, and in a running exercise 7 of 63 stops at 375 × 760). Stage 7 closes the card when keyboard focus lands outside it, gives the page's end room under either sheet and brings a docked transport control into view: in every state measured since, no focused control lies wholly under a sheet, and U14-28 and U14-29 check it at four sizes, by real keys and by focus set by script. What the two checks leave out, the places where a focused control is partly cut, and E29's edges, which the closing rule shares, are recorded in 10.4 |
 | 2.5.3 Label in name | Supports | The guide button's one name; an armed button's visible words are its name |
 | 2.5.8 Target size (minimum) | Supports | W1 as before. The page's own rule for touch is 44 px (beyond this criterion's 24 px), with the three kinds of 10.4 left out |
+| 3.2.1 On focus | Supports | Since stage 7 a phone's open end card closes when keyboard focus lands outside it, as E29 closes the drawer and the help: the focus stays where it landed, nothing opens, and the Final edition pill brings the card back (10.4) |
 | 3.3.1, 3.3.3 Error identification and suggestion | Supports | In the planner each problem is on its field, in words, and step 7 lists every problem as a link to its field (U14-16); a disease value that cannot be run is an alert right after its slider, which carries `aria-invalid` and names the message (U14-25) |
 | 4.1.2 Name, role, value | Supports | The reload cover is a dialog named by its text; the true-map toggle and the map's colouring button are buttons whose labels say what a press will do; on phones "Description" is a disclosure of the chosen strain's or the checked card's description (U14-1), and the fog stamp is a disclosure button for the fog note (U14-11) |
 | 4.1.3 Status messages | Supports | Fog switched by F or by its button, and the true-map toggle, are said within a second (U14-11); the result sentence is said once through the live region when the futures end, or read by focus on the sentence after a pressed check, while the waiting line is not said and a pressed check says that it started (U14-9); a preset choice (U14-1), a day-0 change ("Starting setting: …", with focus kept on its slider, U14-4), the speed and the day (U14-21) are said; an armed button's words are said. Two repeats are recorded in 10.4 |
 
 ### 10.4 Known limits
 
-None changes a result in section 2; two, both on a phone-width view, put the result for 2.4.11 to the user: the controls
-outside an open end card, and the page's last one to three focus stops under an open country sheet, with the futures
-button among them in both. SPEC A39 records what package 14 left, with its reasons; the ids are the reviews'.
+None changes a result in section 2. Before stage 7 two of them, both on a phone-width view, put the result for 2.4.11 to
+the user: the controls outside an open end card, and the page's last focus stops under an open country sheet, the
+futures button among them in both. The user chose to fix the page (11 November 2026), and stage 7 did; the items on the
+phone's sheets below say what it changed, what was measured before and after, how it is checked and what still stands.
+SPEC A39 records what package 14 left, with its reasons; the ids are the reviews'.
 
 - **Touch targets.** The page's 44 px rule for touch (U14-26) leaves out three kinds: the skip link, the timeline's
   story markers, and a link inside a sentence. A Table row's link is not left out: it is measured by its row, which a
@@ -498,60 +538,171 @@ button among them in both. SPEC A39 records what package 14 left, with its reaso
   "+1 day" buttons add a route to every day on touch.
 - **Stay-at-home's tick labels on a phone.** At 375 px the gaps between the tick labels are 3 to 5 px (rcU2-1, in
   part). They do not meet and do not leave their row at 350 and 360 px (U14-25).
-- **The phone sheet.** With a country's sheet open on a phone-width view (under 700 px wide), the page's last focus
-  stops are wholly hidden under the sheet when they take the focus. The sheet is fixed over the lower part of the view
-  (70% of the view's height in each measurement below), takes the focus when it opens and wraps Tab inside it. Since
-  package 14 the page pads its scroll by the open sheet's height and 8 px (540 px and 187 px in the measurements), so a
-  control outside the sheet that takes the focus is scrolled clear of it wherever the page can still scroll. At the
-  page's end no scroll is left, and the last stops stay under the sheet: neither the control nor its focus ring then
-  shows. R-A measured it at G6 on the built page, with the zombie demo paused mid-run, a leaderboard row's country
-  opened by a script click, focus set by script on each of the 49 focus stops outside the sheet, and no key pressed: 2
-  stops lie wholly under the sheet at 375 × 760 with touch (the last leaderboard row, and the futures button under "Was
-  it luck?", "Run 8 futures" on a phone, which is the page's last focus stop), 1 at 320 × 256 (the futures button) and 3
-  at 699 × 760 (the last two leaderboard rows and the futures button), the same in page order and in reverse order;
-  every other stop is brought clear of the sheet or partly shows. Fix round 4's own probe, by the same method with the
-  demo paused at day 40 (52 stops outside the sheet), found the same stops at the three sizes, each with all of its area
-  under the sheet, none of five points on it showing and no scroll left; at each size one more stop is partly under the
-  sheet and every other is clear of it. Tab wraps only while the focus is inside the sheet, so the routes are Tab after
-  a click or a tap on a dispatch link or a leaderboard row above the sheet (the sheet then shows that country and the
-  focus stays on the link or row), a backward entry from the browser's own controls, which lands on the futures button,
-  and assistive technology that moves outside the Tab order. No key was pressed in either measurement; the routes are
-  read from the page's order and its code. Esc closes the sheet but moves the focus, to the control that had it when the
-  sheet opened or to Play, so the control under the sheet is not shown in place (RA-G5R3-3: with focus on a dispatch
-  link above an open sheet, Esc closes the sheet and sends focus to Play; the same before the package). Before the
-  package the page did not pad its scroll for the sheet: on a copy of the page as built at `b299815` R-A counted 42, 35
-  and 42 of 48 stops wholly under the sheet in page order (14, 9 and 14 in reverse order), and fix round 4's probe 45,
-  37 and 45 of 51 (16, 7 and 14), so package 14's padding removed all but the page's end. No gate's Tab pass reaches
-  these stops with the sheet open: the pass of 10.2 goes from Play through World response's levers into the sheet. As
-  with the open end card, below, section 2's result for 2.4.11 is left as written and the choice is put to the user
-  (RR2-2, RA-G6R3-1; SPEC A39).
-  When focus reaches the futures button from the page's top, the floating pill covers 18 of its 104 px once the
-  transport docks; its centre shows (RA-G5R3-1). At 375 × 667 the last lever of New outbreak needs one scroll.
-  After a country opened from an end card's route step or a board row is closed on a phone, focus goes to the card's
-  close button, not to the step or row that was pressed; only a name in the reveal's list gets focus back (RA-G2R1-4,
-  in part: U7-10 and a phone end-card check pin the close button).
-  With the end card open at a run's end on a phone-width view (under 700 px wide, which a desktop window at 400% zoom
-  also gives), controls outside the card can be wholly hidden when they take the focus. The card is fixed over the lower
-  part of the view (70% of the view's height in each measurement below), takes the focus when it opens and wraps Tab
-  inside it. While it stays open, a control outside it that takes the focus is not scrolled clear of it: the page pads
-  its scroll for an open country sheet only. Neither the control nor its focus ring then shows. R-A measured it at G6,
-  at the end of the zombie demo, with focus set by script on each of the 39 focus stops outside the card: taken in page
-  order, 33 of them lie wholly under the card at 375 × 760 with touch, 32 at 390 × 844 with touch and 31 at 320 × 256;
-  taken in reverse order, 8, 8 and 9. Among them, at 375 × 760, are the banner's "Choose a simulation", the map's tools,
-  Play, the scrubber and the futures button at the page's end ("Run 8 futures" on a phone, under "Was it luck?", the
-  page's last focus stop), where a tap lands on the card. Fix round 3's own probe, by script and with no key pressed,
-  gave the same counts at the two phone sizes; at 320 × 256 it counts 25 stops wholly under the card and six more with
-  99% of their area under it and none of five points on them showing. Seven real key presses by R-A (six Tab, one Esc)
-  agree: Tab wraps only while the focus is inside the card, and from the masthead's help button it lands on "Choose a
-  simulation", wholly under the card, which stays open. So the routes are Tab after a click or a tap on a control above
-  the card, an entry from the browser's own controls, forwards or backwards (E8 and E29 name the backward entry), and
-  assistive technology that moves outside the Tab order. E29 closes the drawer and the help when keyboard focus lands
-  outside them, and does not close a phone's sheets. Esc closes the card but moves the focus to Play, or to the control
-  that had it when the card opened, so the control under the card is not shown in place; the card's close button does
-  the same, and the card's own "Run 8 futures" button works. It is the same before the package: on the page as built at
-  `b299815` R-A counted 32 of 38 stops and 28 of 38, and package 14 adds one control to the set, "Choose a simulation".
-  No gate walked this state. Section 2's result for 2.4.11 is left as written, and whether the page is fixed or the
-  result changes is put to the user (RA-G6R1-1, RA-G6R1-2, RA-G6R2-1, RA-G6R2-2, RID-G6R0-12, RID-G6R2-1; SPEC A39).
+- **The phone's sheets (stage 7; WCAG 2.4.11).** On a phone-width view (under 700 px wide, which a desktop window at
+  400% zoom also gives) two sheets are fixed over the lower part of the view: a country's sheet while it is open, and
+  the end card at a run's end (about 70% of the view's height in each measurement below; a strip of 106 px while the
+  true map is on, 80 px at 699 × 760). Each takes the focus when it opens and wraps Tab inside it. A country's sheet and
+  the end card are never open together on a phone, and an exercise has no end card. After gate G6 the user chose to fix
+  the page, and stage 7 changed four things:
+  - **The end card closes when keyboard focus lands outside it**, by E29's test: the control that takes the focus shows
+    its focus ring (`:focus-visible`), and a Tab key was pressed in the last second or the window was left since the
+    last change of focus. Focus inside New outbreak or the help, which stand over the card, or inside the guide does not
+    count. The focus stays where it landed and is scrolled into view, nothing is said, and the Final edition pill stays
+    at the window's foot, as after the card's close button. The pill is the page's last focus stop: a press on it brings
+    the card back with the focus inside it (in the true map's strip, on the strip's toggle), and Esc in that card gives
+    the focus back to the pill.
+  - **Both sheets give the page's end room.** While either is open, the page pads its scroll by the sheet's height and
+    8 px, as package 14 already did for the country's sheet, and gives the end of the page the same room, so that its
+    last controls can scroll above the sheet: 540, 599, 187 and 540 px at 375 × 760 and 390 × 844 with touch, 320 × 256
+    and 699 × 760 (538 px for the card at 699 × 760 at the zombie demo's end, and 540 px at the end of a COVID-19-like,
+    a 2009 H1N1-like or a fog run, as G7's accessibility review measured). The room goes with the sheet, before the
+    focus returns. A running exercise's country sheet gets it too.
+  - **"/"** still moves the focus to the Find field, and now also closes an open end card on a phone and brings the
+    field clear of an open sheet.
+  - **The docked transport.** When Play, Step or a speed takes the focus while the transport is docked at the window's
+    foot under an open sheet, where no scroll can move it, the page goes to the transport's own place a frame later, the
+    transport leaves the dock and the control stands above the sheet. That last scroll acts only when the page itself
+    asked for the transport's place in the last 0.6 s, so a reader who scrolls the page with the focus kept on the
+    control is left where the reader scrolled. As stage 7 first built it, the scroll acted whenever the transport left
+    the dock under an open sheet, and the page then moved on by itself after the reader's own scroll back up: by 47 px
+    after a scroll by script, at each size measured, and after a real wheel scroll of 423 px by 47 px more (470 px in
+    all, where the page before stage 7 moved the 423 px). It was a regression against the page before stage 7 that gate
+    G7's round 1 review (R-I) found and its fix round of the page fixed (RI-G7R1-1).
+- **The routes since stage 7.** Tab or Shift+Tab inside a sheet wraps inside it, as before. With the end card open, a
+  click or tap on a control outside it leaves the card open (a press by a pointer is not keyboard focus); the next Tab
+  or Shift+Tab closes it, and so do an entry from the browser's own controls, forwards or backwards, and "/". Focus
+  moved with no key, as assistive technology outside the Tab order or a script moves it, leaves the card open, and the
+  browser's own scroll brings the control above the card, because the page's scroll is padded for the card and its end
+  has room. With a country's sheet open, a click or tap on a dispatch link or a board row above it shows that country
+  and leaves the focus there, as before, and each later stop of a Tab or Shift+Tab pass scrolls above the sheet. Esc and
+  each sheet's close button behave as before. After a country opened from an end card's route step or a board row is
+  closed on a phone, focus goes to the card's close button, not to the step or row that was pressed; only a name in the
+  reveal's list gets focus back (RA-G2R1-4, in part: U7-10 and a phone end-card check pin the close button).
+- **Before stage 7: the end card** (the page as built at `89cf0e7`, G6's commit; kept as history). At the end of the
+  zombie demo 39 focus stops stand outside the card. R-A measured them at G6 with focus set by script on each stop and
+  no key pressed, a stop counting as wholly under the card when at least 99% of its area lay under it and none of five
+  points on it showed: 33 of them in page order at 375 × 760 with touch, 32 at 390 × 844 with touch and 31 at 320 × 256,
+  and 8, 8 and 9 in reverse order. Among them, at 375 × 760, were the banner's "Choose a simulation", the map's tools,
+  Play, the scrubber and the futures button ("Run 8 futures" on a phone, under "Was it luck?", the page's last focus
+  stop), where a tap landed on the card. G6's fix round 3, by script and with no key pressed, gave the same counts at
+  the two phone sizes, and at 320 × 256 counted 25 stops wholly under the card and six more with 99% of their area under
+  it and none of five points on them showing. U14-28 on that page, by its own test (a stop is shown when a point of it
+  takes the pointer), found 33, 32, 31 and 32 stops not shown in page order at those three sizes and at 699 × 760, and
+  7, 8, 9 and 8 in reverse order; 9 of 40 in the true map's strip at 320 × 256; and 28 of 33 at the end of a
+  COVID-19-like run at 375 × 760. The build's probe found 24 of 29 at the end of a 2009 H1N1-like run. The fault is
+  older than package 14: on the page as built at `b299815` R-A counted 32 of 38 stops at 375 × 760 and 390 × 844 with
+  touch and 28 of 38 at 320 × 256, in page order (9, 12 and 6 in reverse order), and package 14 added one control to the
+  set, "Choose a simulation".
+- **Before stage 7: the country's sheet.** R-A measured it at G6 with the zombie demo paused mid-run, a board row's
+  country opened by a script click, focus set by script on each of the 49 focus stops outside the sheet and no key
+  pressed: 2 lay wholly under the sheet at 375 × 760 with touch (the last board row and the futures button), 1 at
+  320 × 256 (the futures button) and 3 at 699 × 760 (the last two board rows and the futures button), the same in both
+  orders. G6's fix round 4, by the same method at day 40 (52 stops), found the same stops, and at each size one more
+  partly under the sheet. U14-29 on that page, by its own test, found 1, 3, 1 and 3 of the 52 not shown in both orders
+  at 375 × 760, 390 × 844, 320 × 256 and 699 × 760, and in its real Tab pass from a board row above the sheet to the
+  futures button 2, 4, 1 and 4 of 7 stops not shown or meeting the sheet. G6's account, the page's last one to three
+  focus stops, left out two groups: the docked transport's three controls (Play, Step, the speed), wholly under either
+  sheet at the four sizes when they took the focus with the page at its end, and reached by one Shift+Tab from the stop
+  after the transport; and in a running exercise 7 of the 63 stops outside the sheet at 375 × 760 (two feed buttons, a
+  dispatch, the board's tab and three board rows) and 1 at 320 × 256. Before package 14 the page did not pad its scroll
+  for the sheet: on a copy of the page as built at `b299815` R-A counted 42, 35 and 42 of 48 stops wholly under it in
+  page order (14, 9 and 14 in reverse order), and G6's fix round 4 counted 45, 37 and 45 of 51 (16, 7 and 14). With no
+  sheet open, when the focus reached the futures button from the page's top, the floating pill covered 18 of its 104 px
+  once the transport docked, its centre showing (RA-G5R3-1).
+- **Since stage 7.** U14-28 and U14-29 pass on the page as stage 7 left it, and with them and the build's probes no stop
+  is hidden: none of the 39 outside the end card in either order at the four sizes, of the 40 in the true map's strip,
+  of the 33 and 29 at the ends of a COVID-19-like and a 2009 H1N1-like run at 375 × 760, of the 52 outside the country's
+  sheet in either order at the four sizes, or of the 63 in a running exercise at 375 × 760. Play, Step and the speed are
+  shown under both sheets at the four sizes, focused from the page's end and by one Shift+Tab. No stop of U14-29's Tab
+  pass meets the sheet, and no stop of U14-28's pass after the card has closed meets the floating pill or, outside the
+  transport, the docked transport: the dock's rule now also scrolls a control clear of the pill that the dock lifts
+  (RA-G5R3-1, fixed).
+- **How it is checked.** U14-28 (`[p14-a11y]`) opens the end card at the end of the zombie demo at 375 × 760 and
+  390 × 844 with touch, 320 × 256 and 699 × 760. It presses Tab ten times inside the card; focuses every stop outside
+  the card by script from the page's top and from its end, the card staying open and every stop shown; focuses the
+  docked transport's controls from the page's end; in the four demo cells, with Play focused while the transport is in
+  the page's flow, scrolls the page down until the transport docks and back up, and checks that the page then moves no
+  further by itself, the card staying open; reads that the futures button's centre takes the pointer; presses the help
+  button where it shows above the card, and leaves the card open by the help's slow path (and by New outbreak's at
+  375 × 760); presses Tab from the help button, which closes the card with the pill shown and floating and the next stop
+  shown, and goes on to the page's last stop and the pill, each stop clear of the pill and of the docked transport;
+  brings the card back by Enter on the pill; goes back by Shift+Tab; enters backwards after a blur of the window; and
+  presses "/" on the card. It runs the focus by script, the transport's controls and the close by Tab again at 375 × 760
+  with reduced motion, at a COVID-19-like run's end at 375 × 760, and in the true map's strip at 320 × 256, where it
+  also checks that the pill gives the focus to the strip's toggle with its focus ring drawn, that Esc gives the focus
+  back to the pill, floating, shown and with its ring drawn, and that a real press on the pill brings the strip back;
+  and at 320 × 256 it checks that Replay keeps Play's place. U14-29 (`[p14-a11y]`) opens a country's sheet by a real
+  press on a board row, in the demo paused at day 40 at the same four sizes: the room equals the sheet's height and
+  8 px; a second press, on a row above the sheet, leaves the focus there; a real Tab pass to the futures button and a
+  Shift+Tab pass back keep every stop shown and clear of the sheet; every stop is shown when focused by script in both
+  orders; the docked transport's controls are shown by script and by one Shift+Tab; the page moves no further by itself
+  after the reader's own scroll down to the dock and back up, as in U14-28; "/" brings the Find field clear of the
+  sheet; and Esc leaves no room and the focus on a shown control. It also checks that 768 × 1,024 gets no room, that a
+  running exercise's sheet gets the room with every stop shown at 375 × 760, and that the sheet's quick start keeps the
+  page's place at 375 × 760 and 699 × 760. Both checks fail on the page as built at `89cf0e7`, and each rule of the
+  change has a step that fails without it, shown on changed copies of the page (two lines that back up another, which no
+  state can show missing while the line they back up stands, excepted).
+- **What the two checks leave out.** "Shown" is the smoke's own hit test (`P12_OBSCURED`): a point of the control takes
+  the pointer. A control partly under a sheet passes it, and so would one that could not be seen but still took the
+  pointer, such as a transparent pill (V1R4-3, V2R4-1). The pill's focus ring is read only in the true map's strip, and
+  there only for a drawn outline of 2 px or more in a colour that is not wholly transparent, not for its contrast or for
+  being whole. Stage 7's accessibility verifier measured it on the page at six sizes: a solid 2 px outline with a 2 px
+  offset, at 16.22:1 in light and 17.1:1 in dark against the page (17.26:1 and 16.16:1 on the control the pill gives the
+  focus to), none of it cut or outside the view (V2R3-1, V2R4-2). A real press on the pill in the strip is made at
+  320 × 256 only; the verifier found the page right at 375 × 760, 390 × 844 and 667 × 375. The futures button's centre
+  is read by a point test and not pressed, since a press starts a batch of futures. Of E29's edges (next item), the card
+  staying open when the focus moves with no key is U14-28's step 2 (focus set by script more than 1.6 s after the last
+  Tab, after a wait of 1,300 ms), and the help's slow path is its step 5 (Esc about 1.45 s after a Tab inside it); the
+  closings within a second of a Tab, by a press in the Find field or by the page's own return of the focus, have no
+  step; nor have an entry forwards from the browser's own controls (U14-28 enters backwards only) or, with a country's
+  sheet open, a press on a dispatch link above the sheet and an entry backwards. G7's round 2 review (R-I) found each of
+  these right on the page at 375 × 760 with touch and at 320 × 256 (RI-G7R2-2). U14-28's return to the window is a blur
+  event sent by script: with a real switch of windows (another page brought to the front, then this one), the browser
+  first puts the focus back inside the card, and a later focus outside it by script then leaves the card open, the room
+  keeping the control clear, as G7's accessibility review measured at 375 and 320 px wide and at 400% zoom; the card
+  closes only once the focus has been cleared, as by an entry from the browser's own controls, or after the synthetic
+  blur (V2R0-1, RA-G7R0-3).
+- **What still stands.** The closing rule is E29's test, so it shares E29's edges: with no Tab key in the last second
+  and no return to the window, the card stays open when focus moves outside it, and the room then keeps the control in
+  view; a click or tap in the Find field (a text field always shows its focus ring) within a second of a Tab, or as the
+  first focus after a return to the window, closes the card; and so does the page's own return of the focus to a control
+  outside it within a second of a Tab, as when Esc is pressed in the help right after a Tab inside it. Each leaves the
+  focused control in view. The docked transport's rule moves the page: a control of it that takes the focus under an
+  open sheet, by assistive technology or a script, brings the page to the transport's own place. On a phone-width view
+  under about 450 px high (a landscape phone, or a desktop window at 200% or 400% zoom) the scrubber, 136 px tall, is
+  taller than the room above an open sheet, so when it takes the focus there only part of it shows: about 77 px at
+  320 × 256 (76.8 px measured with a country's sheet open; V2R0-3), and, by G7's accessibility review, 82.5% of it at
+  667 × 375, 79.4% at 640 × 360 (a 1,280 × 720 window at 200%), 59.6% at 480 × 270 (1,920 × 1,080 at 400%) and 42% at
+  341 × 192 (1,366 × 768 at 400%), as under a country's sheet on the page as built (RA-G7R0-2). Under the end card the
+  page as built showed less of it, down to none: from the page's top 0% at 667 × 375 and 640 × 360, 10.1% at 480 × 270,
+  21.5% at 341 × 192 and 12.1% at 320 × 256, and from the page's end 22.9% to 42.4%, where it now shows 82.7%, 79.4%,
+  59.6%, 42.4% and 56.5% at those five sizes (RA-G7R1-1). At 341 × 192 the room above a country's sheet is about 58 px:
+  no control is wholly hidden there (one was as built), but in a Tab pass the sheet's top cuts the focus ring of 15 of
+  21 stops, and a few stops show only 87% to 96% of their area (RA-G7R0-5). In a running exercise at 699 × 760 with a
+  country's sheet open, a decision's **Reason** field on the desk (52 px) shows 31 px, with 20 px under the sheet, when
+  it takes the focus by Tab or by script, since the browser scrolls a text field only as far as its caret; the same as
+  built (RA-G7R0-2). At 320 × 256 the help button shows 18 of its 44 px above the open card, where a press opens the
+  help. Two focus stops, the timeline's story markers and the scrubber, draw their focus ring as a box-shadow on an
+  inner element (the marker's dot, the scrubber's handle), not as the 2 px outline, and by Tab the ring shows; on
+  Shift+Tab rings can be cut at the view's top edge: in G7's round 2 accessibility review, in Shift+Tab passes after the
+  card's close, at 5 of 39 stops at 375 × 760 and 699 × 760, 1 at 390 × 844 and 11 to 12 of 38 or 39 at 320 × 256 and at
+  400% zoom, each control staying at least 96.6% shown (RA-G7R2-3). Both are older than stage 7 (V2R0-5, as G7's
+  accessibility review corrected it: RA-G7R0-1). No real phone and no screen reader was used: whether a screen reader's
+  focus move counts as a keyboard move for E29's test, and whether its own scroll honours the page's scroll padding, was
+  not tested; the room does not depend on the first.
+- **Outside stage 7's changes** (the design's own findings, recorded and not built). On a phone the end card's own
+  "Run 8 futures" button closes the card with no pill and leaves the focus on the page's body, so the card comes back
+  only with Replay. "/" with no sheet open on a phone leaves the Find field out of the view (at 837 px in a view of
+  760 px with the page at its top). In your own run on a phone, a country sheet's quick start opens New outbreak and
+  closes the sheet; keyboard focus that then lands outside the drawer closes the drawer (E29), the sheet comes back, the
+  page scrolls to the map and the focus stays on a control outside the window (SK1-7). The card's closing by keyboard is
+  silent and the pill has no description: either would need a new string (SK2-9).
+- **New outbreak at 375 × 667.** Its last lever needs one scroll.
+- **The tiles' row under text spacing.** Since stage 7 the disease tiles' sub-lines keep a room sized on the widest
+  figures the page can print at the present width. Under WCAG 1.4.12's text-spacing overrides the room grows with the
+  text and nothing is clipped, but at about 375 px with fog off the row is a line taller than a COVID-19-like run needs
+  there (268.3 px against 251; V2R4-3). U14-30 checks the row without the overrides; under them the gated check is
+  U12-8, which passes, and the figures above are the verifier's probe. SPEC A39 gives the row's other figures.
 - **Focus partly cut.** Find by Enter leaves the Find field partly above the view at 1,099 × 700 (5 of 32 px) and at
   1,024 × 768 with touch (22 of 44 px) (RA-G5R2-2, RA-G5R3-2; before the package the field left the view). After Esc on
   a country opened from a Table row, the row stands flush with the view's top edge and its focus ring is cut
@@ -576,17 +727,19 @@ button among them in both. SPEC A39 records what package 14 left, with its reaso
   report file it is as before, because its styles sit in the report's header, which P11-X6 pins (RA-G3R3-4, in part).
   The table above the chart gives the same figures.
 - **Not tested**: everything in section 7's matrix, as before. For package 14's states its testers should add a real
-  phone and tablet (the 44 px targets, a swipe that starts on a lever, the country sheet) and a screen reader on the
-  chooser's names, the reload cover, the turn strip, the result sentence's announcements and the two repeats above.
-  Package 14's states with a held-out disease preset checked were not scanned: the accessibility checks choose only the
-  two in-sample presets, and those cards share the scanned presets' markup.
+  phone and tablet (the 44 px targets, a swipe that starts on a lever, the country sheet and the end card) and a screen
+  reader on the chooser's names, the reload cover, the turn strip, the result sentence's announcements, the end card's
+  close by keyboard and the two repeats above. Package 14's states with a held-out disease preset checked were not
+  scanned: the accessibility checks choose only the two in-sample presets, and those cards share the scanned presets'
+  markup.
 
 ### 10.5 What package 14 changed in package 12's fixes
 
 - **E7.** The guide button's name is "How it works" at every width (no "Guide" under 480 px), on the button, in the
   help's link and for shortcut G; its tooltip is "How it works (G)". U-1 and U-5 were re-pinned to it.
 - **E29.** The drawer and the help still close when keyboard focus leaves them. A click or tap outside them now closes
-  them too, on a cover (U14-8, U14-26).
+  them too, on a cover (U14-8, U14-26). Since stage 7 the same test also closes a phone's open end card, with the focus
+  left where it landed and the Final edition pill as the way back (U14-28, 10.4).
 - **The resume banner** of sections 1, 5 and 9 is now the reload cover of 10.1. U12-4's resume state and U12-9 changed
   with it. The best-practice results that sections 5 and 9 record for the banner were not assessed again for the cover
   (10.2).

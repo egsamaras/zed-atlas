@@ -10,7 +10,7 @@ checks ran in headless Chrome on macOS (see "What was not tested" at the end).
 
 ## 1. What the file is
 
-`zed-atlas-offline.html` is the whole of Zed Atlas in one English HTML file of about 2.1 MB: the zombie and the disease
+`zed-atlas-offline.html` is the whole of Zed Atlas in one English HTML file of 2,246,478 bytes: the zombie and the disease
 (pathogen) models, fog of war, exercise mode and the guide, with its two libraries (d3 7.9.0 and topojson-client 3.1.0)
 and its two fonts (Archivo and Newsreader) inside it.
 
@@ -142,11 +142,11 @@ row says what the page does under it, and what to ask for.
 The page keeps a few settings and the current exercise in the browser's local storage, each key prefixed
 `zed-offline-12.`: the theme, the speed, a dismissed demo banner, the fog-of-war choice, the single-key shortcuts switch,
 and the exercise in progress (`zed-offline-12.exercise`, which holds its record). The exercise is written after every act
-the room sees, so a reload or a tab closed by mistake loses nothing; the next time the file opens, a banner offers
-**Resume** or **Discard**.
+the room sees, so a reload or a tab closed by mistake loses nothing; the next time the file opens, a cover that fills
+the window offers **Resume** or **Discard**; nothing shows through it, and no run is built under it.
 
 - **Any other local HTML page in the same browser profile can read it.** Chrome and Edge give every `file://` page the
-  same storage. After a session, clear it with the resume banner's **Discard** (pressed twice) or the exercise's **Leave**.
+  same storage. After a session, clear it with the cover's **Discard** (pressed twice) or the exercise's **Leave**.
 - **A policy may wipe it when the browser closes** (§4), and it lives in one browser on one machine.
 - **The durable copy is the record**, not the storage: **Copy the record** (at any time) copies it, and **Save record**
   in the report sheet (after the reveal) writes it as `zed-atlas-record-<plan hash>.txt`. To continue from it later, or in
@@ -162,7 +162,7 @@ behaves the same way and announces its outcome.
 
 ### 5.3 Save and print
 
-Save and Print are in the exercise **report sheet**, which opens after the reveal, and appear only when the page is
+Save and Print are in the exercise **report sheet** (after the reveal), **Save plan** in the planner; they appear only when the page is
 opened directly (as this file always is):
 
 - **Save report** writes `zed-atlas-report-<plan hash>.html`: a static page that holds no script and makes no request
