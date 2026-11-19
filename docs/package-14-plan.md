@@ -2813,6 +2813,21 @@ and 14 should-fix items.
   session `s7-b2x`, the build's four fix rounds, the trim's bound) are recorded above; the user decided no question in
   the documents step or at G7. Entry 66 records stage 7's reads, departures and deletions.
 
+**G7's report and the user's answer (20 November 2026).** After the G7 commit the orchestrator reported G7 to the
+user: its results, the page regression it caught and fixed, the 45 items left (`orch/carry-g7.json`), the
+orchestrator's rulings of stage 7, and the known limits older than stage 7 that A39 records. The user was asked one
+question, in text: whether to fix three small keyboard-focus faults that stage 7's design found outside its four
+changes, of the same kind as WCAG 2.4.11's, none of which needs new text:
+- on a phone-width view, New outbreak from a country sheet's quick start leaves the keyboard focus on a control
+  outside the window, once the drawer has closed by E29 and the page has scrolled to the map;
+- on a phone-width view with no sheet open, "/" leaves the Find field outside the window;
+- on a phone-width view, the end card's own futures button closes the card with no pill, and leaves the focus on the
+  page's body, so that the result cannot be brought back until Replay.
+The user chose to fix the three in acceptance's first step (the recommendation), with the 30 items that G7 left on the
+page, its checks, SPEC and the documents. Acceptance therefore starts with a page step (P) with an identity step and
+verifiers, and a documents step (S and I) with the re-point, before plan 6.1's list is checked in full and the final
+reviews of section 8 report. The other known limits stay in A39 as recorded.
+
 ---
 
 ## 6. Acceptance and stop rules
