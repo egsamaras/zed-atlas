@@ -49,9 +49,9 @@ author's end review (SPEC Appendix A38). Exercise mode, disease mode and the off
 three tagged that day; the version published on claude.ai is now v14, and v12 and v13 were not published separately
 (`CHANGELOG.md`).
 Package 14 came after v14. It changed how the page looks, reads and is worked, not the simulation or the rules of an
-exercise; its record is SPEC Appendix A39, and `CHANGELOG.md` lists it as v15, to be released only when the author
-approves. Where this guide names a control that package 14 changed, it gives package 14's name and place for it. "What
-package 14 changed for a facilitator" in section 7 lists the differences for a facilitator who holds a v14 copy.
+exercise; its record is SPEC Appendix A39, and `CHANGELOG.md` lists it as v15, released on 2026-11-26 and not
+republished. Where this guide names a control that package 14 changed, it gives package 14's name and place for it.
+"What package 14 changed for a facilitator" in section 7 lists the differences for a facilitator who holds a v14 copy.
 
 ### Who the guide is for
 

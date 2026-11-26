@@ -12,9 +12,10 @@ every internal review of them were produced by Claude agents (Anthropic's AI sys
 been no external review and no independent review of the work.
 
 **How the versions are numbered.**
-- The versions are the published artifact's versions. v4 to v14 are git tags. v12, v13 and v14 are the accepted heads of
+- The versions are the published artifact's versions. v4 to v15 are git tags. v12, v13 and v14 are the accepted heads of
   packages 10, 11 and 12, tagged on 2026-10-23 after the author's review (package 10's decision D22, SPEC Appendix A,
-  records A34 and A38). v12 and v13 were not published separately: the artifact went from v11 to v14 on 2026-10-23.
+  records A34 and A38). v12 and v13 were not published separately: the artifact went from v11 to v14 on 2026-10-23, and
+  v15 was not republished.
 - v1 to v3 predate the repository: its root commit, `bb4af36`, is v4. What survives of the earlier engines is what SPEC
   §0.3's frozen-engines table records: `tools/baseline-v2/` is the engine before realism package 1, `tools/baseline-v3/`
   the engine after it, and `tools/baseline-v4/` the engine after realism package 2, that is, v4's own. Nothing of v1
@@ -34,10 +35,10 @@ time-stamped.
 
 ---
 
-## [v15]: package 14, UX
+## [v15] - 2026-11-26 (tag on `a7669db`, not republished as the artifact; package 14, UX, accepted on 2026-11-26)
 
-Built on v14 and package 13 (`main` at `b299815`), on the branch `package-14`. Not merged, tagged or published without
-the author's approval; this heading takes the tag's date and commit at the release.
+Built on v14 and package 13 (`main` at `b299815`), on the branch `package-14`. Released on the author's approval: `main`
+was fast-forwarded to `a7669db` and pushed with the tag after the private check; not republished.
 
 - **For users:**
   - **Five simulations to choose from.** The page now shows that it holds the zombie outbreak and four illustrative
