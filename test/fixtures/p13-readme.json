@@ -7,15 +7,12 @@
     "date": "2026-10-22"
   },
   "refreshed": {
-    "date": "2026-11-14",
+    "date": "2026-11-21",
     "record": "A39",
-    "base": "89cf0e7",
-    "readmeLinesChanged": [
-      53,
-      55
-    ],
+    "base": "ba50299",
+    "readmeLinesChanged": [],
     "inPlaceAdded": [
-      62
+      1136
     ]
   },
   "refreshedEarlier": [
@@ -46,6 +43,18 @@
         787,
         792
       ]
+    },
+    {
+      "date": "2026-11-14",
+      "record": "A39",
+      "base": "89cf0e7",
+      "readmeLinesChanged": [
+        53,
+        55
+      ],
+      "inPlaceAdded": [
+        62
+      ]
     }
   ],
   "readme": {
@@ -74,8 +83,8 @@
       "from": 1,
       "to": 1191,
       "lines": 1191,
-      "sha256": "28d9f7abf3d0d66ee1bbd8ed1da9671f84b6c9bc30bfabc9f6fab9975ea5d320",
-      "sha256ExceptInPlace": "00fdd9d1c7fd006ecd28dc091764b696049a6d785e86e74954207704f1183bda"
+      "sha256": "7ee966ba47cb6960eac38ae313a5000ce3f4cf1a1aa76891e1242ef133f4ff85",
+      "sha256ExceptInPlace": "b92799281c7b4e4a2947fc8e01ea02fc277054be7b7b964ad0468e4eba88d9ac"
     },
     "inPlace": [
       5,
@@ -85,6 +94,7 @@
       523,
       553,
       1128,
+      1136,
       1175
     ]
   },

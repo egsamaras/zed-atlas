@@ -2087,9 +2087,10 @@ svg.tt-spark .line-off-zombies, svg.tt-spark .line-off-cases { stroke-width: 1.2
    tiles, the map, its tools, the transport and the Ready cue measure about 707 to 793 px after Start: 744 at 1,280 px wide in
    a zombie run, 782 at 1,366 px, 763 to 768 from 1,440 px; the map and the lines' wraps change with the width. So on a view
    at most 800 px high they can be taller than the view, and Start's scroll to Play left the label above it or cut the cue.
-   Outside an exercise 30 px are trimmed under the map: 12 and 4 px in the map's tools, 10 px in the transport and 4 px over
-   the cue. The 2 px focus rings with their 2 px offset keep their room, and nothing over the fog note moves. Fix round 1
-   raised the bound from 760 to 800 px, so that 1,366 x 768 holds all of it too.) */
+   Outside an exercise 30 px are trimmed under the map where its tools wrap onto two rows: 12 and 4 px in the map's tools
+   (their padding and their row gap), 10 px in the transport and 4 px over the cue; 26 px where the tools stand on one row,
+   whose row gap then takes nothing. The 2 px focus rings with their 2 px offset keep their room, and nothing over the fog
+   note moves. Fix round 1 raised the bound from 760 to 800 px, so that 1,366 x 768 holds all of it too.) */
 @media (min-width: 1100px) and (max-height: 800px) {
   body:not(.is-exercise) #map-tools { padding-block: 4px; row-gap: 4px; }
   body:not(.is-exercise) #transport { padding-block: 5px; }
@@ -2685,6 +2686,22 @@ body.is-pathogen #tn-fallen { display: none; }
   #pg-orders .slider-row > input[type="range"] { grid-row: 1 / 3; height: var(--tap); padding-bottom: 12px; }
   .su-ticks { --th: 16px; pointer-events: none; }
 }
+/* (acceptance's fix round 1, rcU6-7's last part: under 370 px the row's middle column is too narrow for Stay-at-home's four labels at
+   their stops, so the lever's name takes its own line above the slider, which then has the row's width beside its level, inset by an
+   empty 6 px column and its gap for the first label's half; the labels stand at their stops there too, apart and inside the row) */
+@media (max-width: 369px) {
+  #pg-orders .slider-row { grid-template-columns: 6px minmax(0, 1fr) 6em; grid-template-rows: auto auto auto; }
+  #pg-orders .slider-row > label { grid-area: 1 / 1 / 2 / 4; }
+  #pg-orders .slider-row > input[type="range"] { grid-area: 2 / 2 / 3 / 3; }
+  #pg-orders .slider-row > output { grid-area: 2 / 3 / 4 / 4; }
+  #pg-orders .su-ticks { grid-area: 3 / 2 / 4 / 3; display: block; position: relative; }
+  #pg-orders .su-ticks > span { position: absolute; top: 0; left: calc(var(--th) / 2 + (100% - var(--th)) * var(--k) / 3); transform: translateX(-50%); }
+  #pg-orders .su-ticks > span:nth-child(1) { --k: 0; }
+  #pg-orders .su-ticks > span:nth-child(2) { --k: 1; }
+  #pg-orders .su-ticks > span:nth-child(3) { --k: 2; }
+  #pg-orders .su-ticks > span:nth-child(4) { --k: 3; }
+}
+@media (max-width: 369px) and (pointer: coarse) { #pg-orders .slider-row > input[type="range"] { grid-area: 2 / 2 / 4 / 3; } }
 /* (plan 5.4: by mouse these links are 24 px, reaching above and below their line, so the line keeps its height) */
 @media not (pointer: coarse) { #demo-choose, #su-ex button, #rc-set, #rc-ex, #rb-adj, #rl-all, #help-guide { display: inline-flex; align-items: center; min-height: 24px; margin-block: -4px; } }
 /* Package 14, plan 2.6.5: the Derived list, one fact to a line in one text (DM-4); on the run's panel, Stay-at-home's four

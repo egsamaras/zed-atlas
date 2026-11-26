@@ -68,9 +68,60 @@ the author's approval; this heading takes the tag's date and commit at the relea
     keeps room at its end, so in the states measured a control that takes the focus is no longer wholly hidden under the
     sheet. In a disease run the row of figure tiles keeps one height from day 0, so what stands under it no longer moves
     when a figure's line wraps. After Start the page brings the run label into view when it can do so with Play and the
-    Ready cue's **Set** whole, with 30 px less spacing under the map on desktops at least 1,100 px wide and at most
-    800 px high, outside an exercise. The model, the data and the scenario codes are unchanged by this fix (the hashes
-    under **Model** stand), and no realism or held-out measurement was run for it.
+    Ready cue's **Set** whole, with 30 px less spacing under the map where its tools wrap onto two rows, and 26 px less
+    where they stand on one row (from about 1,391 px wide in a zombie run, and from about 1,419 px with fog of war off
+    and 1,430 px with it on in a disease run), on desktops at least 1,100 px wide and at most 800 px high, outside an
+    exercise. The model, the data and the scenario codes are unchanged by this fix (the hashes under **Model** stand),
+    and no realism or held-out measurement was run for it.
+  - **Focus fixes at acceptance**, which the author asked for on 2026-11-20 and 2026-11-21. Six places where the
+    keyboard's focus could be left outside the window or on the page's body are fixed, and one more that the checks of
+    the fixes found. On a phone-width view: New outbreak opened from a country's sheet and closed by the keyboard leaves
+    the focused control in view above the sheet; "/" brings **Find country** into view; the end card's own futures
+    button closes the card with the **Final edition** pill to bring it back, and puts the focus on the "Was it luck?"
+    panel; and an end card that comes back opens at the top of its own scroll, with its focused close button in view.
+    From 700 px wide "/" moves the page only when **Find country** is not wholly in view or lies under the pill, and
+    then by the least scroll that shows it with its focus ring; and the end card's futures button gives the focus to the
+    panel only where the page's scroll would leave the button not wholly in view. At any width the panel's run button
+    gives its focus to the panel, not to the page's body, while its futures run. No text, key or check was added:
+    U14-28, U14-29 and U14-31 took new steps. The model, the data and the scenario codes are unchanged by these fixes,
+    and no realism or held-out measurement was run for them.
+  - **Fixes after the final reviews** (2026-11-22). At a fog run's end, where the zombie strain hides, the timeline's In
+    hiding band now reads "In hiding (true)", as the other true lines do, by the author's answer of 2026-11-22; and, by
+    a second answer, from 700 to 1,099 px wide after the demo's quick start with a country open the page brings that
+    country's **Ground flights** and **Seal borders** into view as far as Play and **Set** stay whole, so that the run
+    label may stay above the view there. Where the map's tools stood in view, Fog of war's note no longer pushes the
+    button, the transport and the Ready cue down as it opens; a scenario code in a link opened on a desktop at least
+    1,100 px wide brings Play and **Set** into view; two quick changes on two levers at day 0 are both kept; on touch a
+    swipe that leans a little sideways first, which the page takes for a scroll, no longer moves a lever (a lead of
+    about 16 px or more sideways is still a drag that sets it); Stay-at-home's four labels stand at their stops under
+    370 px wide; and a plan that comes back from New outbreak is checked again, so that a text typed just before is not
+    marked as missing. On a phone, Esc or × back from New outbreak leaves the sheet's own start button in view, and
+    leaving the true map's strip by Fog of war puts the focus on the card's toggle; from 700 px the "Was it luck?" panel
+    comes into view, where it fits the view, when its run button hands it the focus. U14-4, U14-12, U14-16, U14-25 to
+    U14-29 and U14-31 took new steps (one step of U14-31 asks, by the author's answer, for the orders in place of the
+    run label at 768×1024); no check was added. The model, the data and the scenario codes are unchanged by these fixes,
+    and no realism or held-out measurement was run for them.
+  - **A second round of fixes** (2026-11-23), after the reviews of the first. A scenario code in a link opened fresh on
+    a desktop at least 1,100 px wide now waits for the page to finish laying out before it brings Play and **Set** into
+    view, so that **Set** is no longer left cut at 1366×768, and if you scroll, press or type before then it leaves the
+    page where it is, so that Play and **Set** can stand below the view, as before; and in New outbreak's disease form a
+    leaning swipe on a lever, Stay-at-home orders among them, no longer marks the form as changed. U14-26, U14-28 and
+    U14-31 took new or stricter steps, and U14-12 and U14-20 small changes that assert nothing new; no check was added.
+    The model, the data and the scenario codes are unchanged by these fixes, and no realism or held-out measurement was
+    run for them.
+  - **A third round of fixes** (2026-11-24), after the reviews of the second. A scenario code in a link opened fresh no
+    longer scrolls out of the view a control that has taken the keyboard focus before the page finished laying out (by
+    assistive technology, for example). U14-26 and U14-31 took new or stricter steps; no check was added. The model, the
+    data and the scenario codes are unchanged by these fixes, and no realism or held-out measurement was run for them.
+  - **A fourth and a fifth round of fixes** (2026-11-24, and 2026-11-25 by the author's answer of that day), after the
+    reviews of the third and of the fourth. Outside an exercise, on a desktop at least 1,100 px wide, a scenario code in
+    a link, whether the link is opened fresh or the code changes on a loaded page (the address bar, or Back and Forward
+    between two such links), brings Play and **Set** into view where one of them stands below it, unless another control
+    that holds the keyboard focus already stands in the view; a control that holds the focus and is then not whole in
+    the view is brought into it, even where Play and **Set** stay below it, unless you scroll by the wheel or a finger
+    meanwhile or, after a link opened fresh, scroll, press or type before the page has finished laying out. U14-31 took
+    stricter steps; no check was added. The model, the data and the scenario codes are unchanged by these fixes, and no
+    realism or held-out measurement was run for them.
   - Known limits, listed in the README's last section and in A39: among them, phones less than about 760 px tall
     need one scroll to the last lever, and nothing was tested outside headless Chrome.
 - **Model:** no change. `src/sim.js` is byte-identical to `tools/baseline-v9/sim.js` (`5bc81557…`), `src/official.js`

@@ -10,7 +10,7 @@ checks ran in headless Chrome on macOS (see "What was not tested" at the end).
 
 ## 1. What the file is
 
-`zed-atlas-offline.html` is the whole of Zed Atlas in one English HTML file of 2,246,478 bytes: the zombie and the disease
+`zed-atlas-offline.html` is the whole of Zed Atlas in one English HTML file of 2,254,063 bytes: the zombie and the disease
 (pathogen) models, fog of war, exercise mode and the guide, with its two libraries (d3 7.9.0 and topojson-client 3.1.0)
 and its two fonts (Archivo and Newsreader) inside it.
 

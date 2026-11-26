@@ -3333,6 +3333,9 @@
     const rvl = fogActive() && !!sim.outcome && !!fogWorld();
     [0, 3].forEach((k) => { const el = tl.labels[k], t = rvl ? W('tl.true' + k) : pg() ? T('tl.band.' + k) : k ? 'Dead' : 'Humans'; if (el.textContent !== t) { el.textContent = t; el._len = 0; } });
     if (tl.recLabel) { const t = T(rvl ? 'tl.trueRec' : 'tl.band.recovered'); if (tl.recLabel.textContent !== t) { tl.recLabel.textContent = t; tl.recLabel._len = 0; } }
+    // (acceptance's fix round 1, FW-4, C3A-1, the user's answer of 22 November 2026: the In hiding band, a true series of zombie mode, takes
+    // its own true form with the others; the page's own literal, as its plain label is)
+    { const t = rvl && !pg() ? 'In hiding (true)' : 'In hiding'; if (tl.hidLabel.textContent !== t) { tl.hidLabel.textContent = t; tl.hidLabel._len = 0; } }
     // (package 14, RS-9, RI-G4R2-1: on a narrow chart it would run past the plot and over the end labels, so it goes below, with the
     // ghosts' captions)
     const below = rvl && tl.w < 600 ? W('tl.trueCap') : '';
@@ -4413,7 +4416,8 @@
         // During the demo, "here" means the outbreak the visitor just watched: the demo's strain.
         // The new run then becomes the setup form's starting point (adoptRunSetup).
         startRun({ pz: key, params: Object.assign(setupParams('zombie'), quickStrain()), seed: setup.seed });
-        if (ready()) rdyFocus();   // (G1-RI-R4-1: Ready as Start opens it)
+        // (acceptance's fix round 1, U5R-1, the user's answer of 22 November 2026: with the open country's orders, rdyScroll)
+        if (ready()) rdyFocus({ orders: true });   // (G1-RI-R4-1: Ready as Start opens it)
       });
     });
     $('country').addEventListener('keydown', trapSheetTab);
@@ -5425,14 +5429,27 @@
     const tchLet = () => { tch.on = true; if (inp.value !== tch.v) inp.dispatchEvent(new Event('input', { bubbles: true })); };
     const tchBack = () => { tch.off = true; inp.value = tch.v; };
     const tchEnd = () => setTimeout(() => { tch = null; });   // (after the touch's own change, which the end of the touch fires)
-    inp.addEventListener('pointerdown', (e) => { tch = e.pointerType === 'touch' ? { id: e.pointerId, v: inp.value, x: e.clientX, y: e.clientY, on: false, off: false } : null; });
+    inp.addEventListener('pointerdown', (e) => { tch = e.pointerType === 'touch' ? { id: e.pointerId, v: inp.value, x: e.clientX, y: e.clientY, on: false, off: false, su: px === 'r' || px === 's' ? [setup.src[setup.mode], setup.msg, setup.ordersSet] : null } : null; });
     inp.addEventListener('pointermove', (e) => {
       if (!tch || tch.on || tch.off || e.pointerId !== tch.id) return;
       const dx = Math.abs(e.clientX - tch.x), dy = Math.abs(e.clientY - tch.y);
       if (dx > 8 && dx >= dy) tchLet(); else if (dy > 8) tchBack();
     });
     inp.addEventListener('pointerup', () => { if (tch && !tch.on && !tch.off) tchLet(); });
-    inp.addEventListener('pointercancel', () => { if (tch && !tch.on) tchBack(); });
+    // (acceptance's fix round 1, rcU6-1's last part: a first move that leaned sideways past 8 px let the value through, and the page then
+    // took the gesture for a scroll; that touch's value is put back too, and said back to the lever's own line, before the change; on New
+    // outbreak's start levers the form's source line goes back with it, su)
+    // (acceptance's fix round 2, RIS-A1-1: the value is said back only when it had moved; and on the drawer's disease levers too ('s', the
+    // Stay-at-home row's own handler among them) the form's source line, its message and whether Stay-at-home was set by hand go back to what
+    // they were at the touch's start, so that a later disease choice still pre-selects Stay-at-home)
+    inp.addEventListener('pointercancel', () => {
+      if (!tch || tch.off) return;
+      const on = tch.on, moved = inp.value !== tch.v, su = tch.su;
+      tchBack();
+      if (!on) return;
+      if (moved) inp.dispatchEvent(new Event('input', { bubbles: true }));
+      if (su && [setup.src[setup.mode], setup.msg, setup.ordersSet].some((x, i) => x !== su[i])) { [setup.src[setup.mode], setup.msg, setup.ordersSet] = su; updateCode(); }
+    });
     inp.addEventListener('touchend', tchEnd, { passive: true });
     inp.addEventListener('touchcancel', tchEnd, { passive: true });
     inp.addEventListener('input', (e) => {
@@ -5448,6 +5465,7 @@
       // Measured → Fortress is one intervention (one ghost line), not two.
       let kbd = false, timer = 0;
       const go = (drop) => { clearTimeout(timer); settles.delete(go); if (!drop) onChange(meta, meta.steps[+inp.value]); };
+      go.meta = meta; go.px = px;   // (acceptance's fix round 1, C1A-1: rebuild0 keeps a settling lever's place)
       inp.addEventListener('keydown', () => { kbd = true; });
       inp.addEventListener('pointerdown', () => { kbd = false; });
       inp.addEventListener('change', () => {
@@ -6266,12 +6284,18 @@
     // come back, and focus stays where it went)
     const z = restore !== false && suSheet, a = document.activeElement;
     if (z) [setup.pz, setup.region] = z;
-    if (z && z[2]) { selectCountry(z[2], { trigger: z[3] }); setTimeout(() => focusEl(restore ? $('cp-start') : a), 0); }
+    // (plan 5.4, acceptance's first step, WCAG 2.4.11: on a phone the sheet that comes back as the keyboard's focus leaves the drawer
+    // moves the page to the map; the control the focus went to keeps it and comes back into view above the sheet, whose room is set first)
+    // (acceptance's fix round 1, SK1-A0-1: so does the quick start that takes the focus back after Esc or x, inside the returned sheet's
+    // own scroll)
+    if (z && z[2]) { selectCountry(z[2], { trigger: z[3] }); setTimeout(() => { focusEl(restore ? $('cp-start') : a); if (restore) $('cp-start').scrollIntoView({ block: 'nearest' }); else if (a && a !== document.body && focusable(a)) { padSheet(); a.scrollIntoView({ block: 'nearest' }); } }, 0); }
     else if (restore && setupReturn && document.contains(setupReturn)) focusEl(setupReturn);
     setupReturn = suSheet = null;
     suViaSet = false;
     // (package 14, EP-2: a visit to New outbreak from the planner's step 1 returns to the plan)
-    if (ex.plBack) { ex.plBack = 0; if (!ex.lock) { exOpenSheet('plan', $('btn-setup')); if (ex.pl && ex.pl.srcSaid) exSay(xt('planner.srcMoved')); } }
+    // (acceptance's fix round 1, C4A-1: its problems are checked again first, against the plan's values as they now stand: a change made
+    // just before the visit was left while the plan was away, and its check waited for a sheet that was closed)
+    if (ex.plBack) { ex.plBack = 0; if (!ex.lock) { if (ex.pl) ex.pl.probs = exPlProbs(); exOpenSheet('plan', $('btn-setup')); if (ex.pl && ex.pl.srcSaid) exSay(xt('planner.srcMoved')); } }
   }
 
   /* ================
@@ -6295,11 +6319,23 @@
   const lvSay = () => { const l = lvList(respMeta(), run.params0, rDef); return l ? ` World response at the start: ${l}.` : ''; };
   const pgList = () => PGE.PRESET_ORDER.map((id) => PGE.PRESETS[id].label).join(', ');
   const suChecked = () => (fPg() ? document.querySelector('#pg-preset-options input:checked:not([value="custom"])') : null) || document.querySelector(`#outbreak-group input[value="${setup.mode}"]`);
-  function rdyFocus() {
+  function rdyFocus(o) {
     if (exSheetOpen()) { focusEl($('ex-sheet-title')); return; }   // (package 14, EP-2: Start during a visit from the planner)
     focusEl($('btn-play'));
+    rdyScroll(o);
+  }
+  // (acceptance's fix round 1: rdyFocus's scroll, which a code link's Ready also takes, rdyLink)
+  function rdyScroll(o) {
     $('btn-play').scrollIntoView({ block: 'nearest' });
     if (!$('ready-cue').hidden) $('ready-cue').scrollIntoView({ block: 'nearest' });   // (G1-RI-R4-3: its Set too)
+    // (acceptance's fix round 1, U5R-1, the user's answer of 22 November 2026: from 700 to 1,099 px, after the demo's quick start with a
+    // country open under the map (o.orders), its Ground flights and Seal borders come into view too, as far as Play and the cue's Set stay
+    // whole; the run label may then stand above the view)
+    const cp = o && o.orders && !isPhone() && !isDesktop() && !$('country').hidden ? ['cp-air', 'cp-border'].filter((i) => $(i) && $(i).getClientRects().length) : [];
+    if (cp.length) {
+      const need = Math.ceil(Math.max(...cp.map((i) => $(i).getBoundingClientRect().bottom)) + 4 - innerHeight), lim = Math.floor(Math.min(...['btn-play', 'rc-set'].map((i) => ($(i).getClientRects().length ? $(i).getBoundingClientRect().top : innerHeight))) - 4);
+      if (need > 0 && lim > 0) scrollBy(0, Math.min(need, lim));
+    }
     // (plan 5.4, stage 7: then the page goes back up to the run label, as far as Play and the cue's Set stay whole in view,
     // with 4 px over the label's button for its focus ring. `all` is the room under the whole cue, `set` the room under
     // Play and Set; a hidden or missing part counts for nothing. Not while the transport is docked: the dock places Play.)
@@ -6308,7 +6344,7 @@
     const want = Math.ceil(4 - Math.min(lab.getBoundingClientRect().top, $('rl-all').getBoundingClientRect().top));
     if (want <= 0) return;
     const room = (...ids) => Math.floor(innerHeight - Math.max(...ids.map((i) => ($(i) ? $(i).getBoundingClientRect().bottom : 0))));
-    const all = room('ready-cue', 'rc-set', 'rc-ex'), set = room('btn-play', 'rc-set');
+    const all = room('ready-cue', 'rc-set', 'rc-ex', ...cp), set = room('btn-play', 'rc-set', ...cp);
     const up = all >= want ? want : all >= want - 4 ? all : set >= want - 4 ? Math.min(want, set) : 0;
     if (up > 0) scrollBy(0, -up);
   }
@@ -6334,10 +6370,14 @@
   }
   // A panel change in Ready rebuilds the run from day 0 with the new starting level (the same start, seed and day-0 orders):
   // quiet, focus kept, no ghost or dispatch.
+  // (acceptance's fix round 1, C1A-1) Another panel lever whose keyboard step still settles keeps its slider's place through the rebuild,
+  // which sets every slider to the run's levels; its change then rebuilds from these new starting levels, so that neither is lost.
   function rebuild0(meta, v) {
     const a = document.activeElement;
+    const queued = [...settles].filter((g) => g.meta && g.px === '' && g.meta.key !== meta.key && $('p-' + g.meta.key)).map((g) => [g.meta, +$('p-' + g.meta.key).value]);
     startRun({ pz: run.pz, region: run.region, params: Object.assign({}, run.params0, { [meta.key]: v }), seed: run.seed, seedCount: run.seedCount,
       orders0: run.orders0, autoplay: playing, quiet: `Starting setting: ${pgLabel(meta)} ${fmtParam(meta, v)}.` });
+    queued.forEach(([m, x]) => setSlider(m.key, m.steps[x]));
     if (document.activeElement !== a) focusEl(a);
   }
   // The day-0 country orders in force (the last of each country and kind).
@@ -6625,6 +6665,24 @@
   /* ================
    * 19. End card
    * ================ */
+  // (plan 5.4, acceptance's first step, F3, with its fix rounds 1 and 2; acceptance's second step, D2 and D3) The futures panel takes the
+  // focus, a named region focusable while it holds the focus: its one button is disabled while its futures run, and a disabled control's
+  // focus falls to the page's body. A blur while the window itself has lost the focus, another app or tab in front, keeps the tabindex, so
+  // that the browser gives the panel its focus back on the return; when such a blur was ignored, the window's next focus gives up the
+  // tabindex and the listener if the focus is no longer on the panel, since a script may move it while the window is away (one listener,
+  // run once); any other blur removes them.
+  function oddsHold() { const h = $('odds'), back = () => { if (document.activeElement !== h) off(); }, off = () => { if (!document.hasFocus()) { addEventListener('focus', back, { once: true }); return; } h.removeAttribute('tabindex'); h.removeEventListener('blur', off); }; h.setAttribute('tabindex', '-1'); focusEl(h); h.addEventListener('blur', off); }
+  // (plan 5.4, acceptance's second step, D2, fix round 1) Whether the scroll to the futures' panel leaves `b` not wholly in the view or not
+  // shown (P12_OBSCURED's test: its centre or a corner 2 px in takes the pointer), read where that scroll's own target puts it: the same call,
+  // made at once and undone in this task before any frame, so that the page does not move and the focus does not wait for the scroll.
+  function oddsAway(b) {
+    const x = scrollX, y = scrollY;
+    try { $('odds').scrollIntoView({ block: 'nearest', behavior: 'instant' }); } catch (e) { /* ignore */ }
+    const r = b.getBoundingClientRect(), w = r.width - 4, h = r.height - 4;
+    const seen = r.top >= -0.5 && r.left >= -0.5 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5 && [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]].some(([i, j]) => { const e = document.elementFromPoint(r.left + 2 + i * w, r.top + 2 + j * h); return !!e && (e === b || b.contains(e) || e.contains(b)); });
+    scrollTo({ left: x, top: y, behavior: 'instant' });
+    return !seen;
+  }
   function initEndcard() {
     $('ec-replay').addEventListener('click', () => keepFocus(replay));
     $('ec-replay').title = 'Replay from day 0 with the same seed and starting settings (changes after day 0 are not kept)';
@@ -6633,9 +6691,18 @@
       else keepFocus(newSeed);
     });
     $('ec-odds').addEventListener('click', () => {
-      if (isPhone()) closeEndcard(false);
+      // (plan 5.4, acceptance's first step: on a phone the card closes as the keyboard's 'away' close does, the pill floating, and the
+      // focus goes to the panel the button opens, a named region, focusable while it holds the focus: the panel's one button is disabled
+      // while its futures run, and a disabled control's focus falls to the page's body)
+      const b = $('ec-odds'), had = document.activeElement === b, ph = isPhone() && !$('endcard').hidden;
+      if (ph) closeEndcard('away');
       runOdds();
+      // (plan 5.4, acceptance's second step, D2, fix round 1: from 700 px oddsHold acts only when the button had the focus and oddsAway finds
+      // that the scroll to the panel takes the button out of the view or covers it; otherwise the focus stays on the button, as on the page
+      // before the step. The card stays open, and the futures and the scroll are unchanged)
+      const away = had && !isPhone() && oddsAway(b);
       try { $('odds').scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
+      if (ph || away) oddsHold();
     });
     $('ec-close').addEventListener('click', () => closeEndcard(true));
     $('ec-title').setAttribute('tabindex', '-1');
@@ -6883,6 +6950,10 @@
     const wasHidden = ec.hidden;
     if (isPhone() && !$('country').hidden) closePanel(false);
     ec.hidden = false;
+    // (plan 5.4, acceptance's first step, fix round 2: on a phone a card shown again with no first control comes back at the top of its
+    // own scroll, where its close button stands, so that the button that takes the focus is shown inside it: after Replay and the run's
+    // next end, the country sheet's way back and the pill alike, since a hidden card keeps its scroll. Not in the true map's strip.)
+    if (wasHidden && !first && isPhone() && focusable($('ec-close'))) ec.scrollTop = 0;
     if (wasHidden) sheetOpened(ec, trigger || null, first);
     showFinalPill();
   }
@@ -7032,7 +7103,10 @@
   let oddsRes = null;
 
   function initOdds() {
-    $('odds-run').addEventListener('click', runOdds);
+    // (plan 5.4, acceptance's second step, D3: when a press by key or by a pointer leaves this button disabled while its futures run, the
+    // panel takes the focus that the button had, by oddsHold's rule, so that it does not fall to the page's body)
+    // (acceptance's fix round 1, U2A-1: from 700 px the panel then comes into view by the least scroll, where it fits the view)
+    $('odds-run').addEventListener('click', () => { const b = $('odds-run'), had = document.activeElement === b; runOdds(); if (had && b.disabled) { oddsHold(); const h = $('odds'); if (!isPhone() && h.offsetHeight <= innerHeight) { try { h.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ } } } });
     // (package 14: the result's "Check against luck" and a pressed check's Cancel)
     $('resp-check').addEventListener('click', () => pfStart(true));
     $('resp-cancel').addEventListener('click', () => pf && pf.state === 'run' && pfStop(pf, 'cancel'));   // (focus: renderRespResult)
@@ -7318,7 +7392,9 @@
   function initTransportDock() {
     const slot = $('transport-slot'), tr = $('transport');
     if (!slot) return;
-    let docked = false, raf = 0, focusAt = 0, askAt = 0;
+    // (plan 5.4, acceptance's first step, RI-G7R3-1: askAt starts, and is reset, far in the past, as tabAt does, so that rule 6 (b) acts
+    // only after rule 6 (a) asked, in the page's first 0.6 s too)
+    let docked = false, raf = 0, focusAt = 0, askAt = -1e9;
     const set = (on) => {
       if (on === docked) return;
       if (on) slot.style.minHeight = tr.offsetHeight + 'px';
@@ -7327,7 +7403,7 @@
       if (!on) slot.style.minHeight = '';
       // (plan 5.4, stage 7, WCAG 2.4.11; G7's fix round 2: a control of the transport that holds the focus as the transport leaves the
       // dock under an open phone sheet comes above it when the listener below asked within 0.6 s, so never on the reader's own scroll)
-      if (!on) { const asked = performance.now() - askAt < 600; askAt = 0; if (asked && tr.contains(document.activeElement) && phSheet()) document.activeElement.scrollIntoView({ block: 'nearest' }); }
+      if (!on) { const asked = performance.now() - askAt < 600; askAt = -1e9; if (asked && tr.contains(document.activeElement) && phSheet()) document.activeElement.scrollIntoView({ block: 'nearest' }); }
       // (G3 review round 2, WCAG 2.4.11: focus that reaches the page's end while the transport is in the flow (Shift+Tab
       // from the page's first stop wraps there) scrolls the page first, and that scroll docks the transport over it. A
       // control that took focus just before, and is now under the docked transport, is brought clear of it by the page's
@@ -7710,6 +7786,62 @@
     else focusEl($('btn-play'));
   }
 
+  // (acceptance's fix round 1, U2A-2: a code link opens Ready with the page at its top; on a desktop, where Play or the cue's Set then stands
+  // below the view, the page takes Start's Ready scroll, and the focus stays where it is)
+  // (acceptance's fix round 4, RF-A3-1, SK1-A3-1, SK2-A3-1, RA-A3-1, and fix round 5, SK1-A4-1, RF-A4-5: for both callers, a code link
+  // opened fresh and a hash change on a page already loaded, this scroll is skipped only while a focused control other than Play and the
+  // cue's Set is rendered and its box meets the view. A control that the new run hid or that is out of the view, the page's body and #main,
+  // which the skip link focuses, do not skip it. What it and the browser leave out of the view is rdyKeep's.)
+  function rdyLink() {
+    if (!readyShown() || !isDesktop() || $('ready-cue').hidden) return;
+    const a = focusLost() ? null : document.activeElement, r = a && a.getBoundingClientRect();
+    if (r && ![$('btn-play'), $('rc-set'), $('main')].includes(a) && (!a.checkVisibility || a.checkVisibility()) && r.bottom > 0 && r.top < innerHeight) return;
+    if (['btn-play', 'rc-set'].some((i) => $(i).getClientRects().length && $(i).getBoundingClientRect().bottom > innerHeight)) rdyScroll();
+  }
+  // (acceptance's fix round 5, RF-A4-1, SK1-A4-1: the last word after a code link opened fresh that nobody has moved, a hash change, and Back
+  // or Forward between code links, where the browser restores the place it kept just before it tells the hash change. On a desktop, once the
+  // focused control has stood still for two frames (at most 30), it comes into view by the least scroll, with its focus ring, where its box is
+  // not wholly in the view; what is taller than the view needs only to meet it. Nothing moves with the focus on the page's body or #main, or
+  // once the reader has scrolled meanwhile (a wheel up or down, a finger's move).)
+  function rdyKeep() {
+    if (!isDesktop()) return;
+    const ev = ['wheel', 'touchmove'], mv = (e) => { if (!(Math.abs(e.deltaX) > Math.abs(e.deltaY))) off = true; };
+    let off = false, last = '', same = 0, n = 0;
+    ev.forEach((t) => addEventListener(t, mv, { capture: true, passive: true }));
+    const tick = () => {
+      const a = focusLost() || document.activeElement === $('main') ? null : document.activeElement, r = a && a.getBoundingClientRect(), at = r ? `${r.top} ${r.bottom}` : '';
+      same = at === last ? same + 1 : 0; last = at;
+      if (!off && same < 2 && ++n < 30) { requestAnimationFrame(tick); return; }
+      ev.forEach((t) => removeEventListener(t, mv, { capture: true }));
+      if (off || !r || (r.top >= -0.5 && r.bottom <= innerHeight + 0.5) || (r.height > innerHeight && r.bottom > 0 && r.top < innerHeight)) return;
+      const s = getComputedStyle(a), k = s.outlineStyle === 'none' ? 0 : Math.max(0, (parseFloat(s.outlineWidth) || 0) + (parseFloat(s.outlineOffset) || 0));
+      setPad(a, 'scroll-margin', k + 0.49 + 'px');   // (rounded outward: a scroll lands on a whole pixel)
+      a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      setPad(a, 'scroll-margin', '');
+    };
+    requestAnimationFrame(tick);
+  }
+  // (acceptance's fix round 2, SK1-A1-1: at load the layout has not settled yet (the fonts and the layout frames they bring still move the
+  // cue), so a code link opened fresh is measured once it has: after the fonts are ready, when the cue's Set has stood still for two frames
+  // (at most 30), and only while the page is still in Ready and nobody has moved it (no wheel, touch, press or key, and the page's scroll as
+  // the link left it). A hash change on a page already loaded measures at once, as before.)
+  // (acceptance's fix round 3, RA-A2-1, with fix rounds 4 and 5: a control may have taken the focus meanwhile with no key, from assistive
+  // technology, the browser's own controls or a script: rdyLink's focus test and then rdyKeep, which a hash change calls too, see to it)
+  function rdyLinkSettled() {
+    const y0 = scrollY, ev = ['wheel', 'touchstart', 'pointerdown', 'keydown'], mv = () => { moved = true; };
+    let moved = false, last = null, same = 0, n = 0;
+    ev.forEach((t) => addEventListener(t, mv, { capture: true, passive: true }));
+    const at = () => { const e = $('rc-set'); return e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().top + scrollY) : -1; };
+    const tick = () => {
+      const a = at();
+      same = a === last ? same + 1 : 0; last = a;
+      if (same < 2 && ++n < 30) { requestAnimationFrame(tick); return; }
+      ev.forEach((t) => removeEventListener(t, mv, { capture: true }));
+      if (!moved && scrollY === y0) { rdyLink(); rdyKeep(); }
+    };
+    const go = () => requestAnimationFrame(tick);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
+  }
   function loadFromHash() {
     let h = '';
     try { h = decodeURIComponent(String(window.location.hash || '').replace(/^#/, '')); } catch (e) { h = ''; }
@@ -7913,7 +8045,19 @@
         // clear of an open sheet, which the focus call alone does not do)
         const card = isPhone() && !$('endcard').hidden;
         if (card) closeEndcard('away');
-        if (card || phSheet()) $('country-search').scrollIntoView({ block: 'nearest' });
+        // (plan 5.4, acceptance's first step: on a phone with no sheet open the field comes into view too, by the least scroll that
+        // shows it)
+        if (isPhone()) $('country-search').scrollIntoView({ block: 'nearest' });
+        // (plan 5.4, acceptance's second step, D1 with fix round 1: from 700 px, the end card open or not, the page stays where the field's box
+        // already stands whole in the view and clear of the floating pill; else it moves by the least scroll that puts the field with its focus
+        // ring whole in the view and clear of that pill, computed, so that the root's scroll padding for the pill adds nothing to the move)
+        else {
+          const f = $('country-search'), r = f.getBoundingClientRect(), q = $('final-pill'), p = q.getBoundingClientRect(), s = getComputedStyle(f);
+          const k = s.outlineStyle === 'none' ? 0 : Math.max(0, (parseFloat(s.outlineWidth) || 0) + (parseFloat(s.outlineOffset) || 0));
+          const side = (d) => !q.hidden && q.classList.contains('is-floating') && r.right + d > p.left && r.left - d < p.right;
+          const d = r.top - k < 0 ? r.top - k : r.bottom + k - (side(k) ? p.top : innerHeight);   // (rounded outward: a scroll lands on a whole pixel)
+          if (r.top < 0 || r.bottom > innerHeight || (side(0) && r.bottom > p.top && r.top < p.bottom)) scrollBy(0, d < 0 ? Math.floor(d) : Math.ceil(d));
+        }
         break;
       }
       case 'S': openSetup(document.activeElement); break;
@@ -8232,7 +8376,16 @@
   }
   // The button and F: after "Show the true map", one press returns to the official view (fog stays on).
   // (package 14, FW-3: fog switched on by the button or F shows the note under the map)
-  function toggleFog() { setFog(fog.trueMap ? true : !fog.on); if (fogActive() && !fogNoteGone && !sim.outcome) fogNote(true); }
+  // (acceptance's fix round 1, U3A-1, U2A-2, C5A-1: the note opens above the map's tools, so the page moves by what that adds above them, and
+  // Fog of war, the transport and Ready's cue keep their place where the tools stood in the view. U3A-2: on a phone, leaving the true map's
+  // strip brings the end card back over the page; a focus outside it goes to the card's toggle, as the banner's way back does)
+  function toggleFog() {
+    const n = $('fog-note'), t = $('map-tools'), was = n.hidden, y0 = t.getBoundingClientRect().top, strip = fog.trueMap;
+    setFog(fog.trueMap ? true : !fog.on); if (fogActive() && !fogNoteGone && !sim.outcome) fogNote(true);
+    if (was && !n.hidden && y0 >= 0 && y0 < innerHeight) { const dy = t.getBoundingClientRect().top - y0; if (dy > 0) scrollBy(0, dy); }
+    const ec = $('endcard'), b = $('ec-reveal-map');
+    if (strip && !fog.trueMap && isPhone() && !ec.hidden && !ec.contains(document.activeElement) && focusable(b)) { focusEl(b); b.scrollIntoView({ block: 'nearest' }); }
+  }
   function initFog() {
     fog.on = store.get('zed.fog') === '1';
     $('btn-fog').addEventListener('click', toggleFog);
@@ -8324,11 +8477,14 @@
       let h = '';
       try { h = decodeURIComponent(String(window.location.hash || '').replace(/^#/, '')); } catch (e) { h = ''; }
       const dec = decodeCode(h);
+      // (acceptance's fix round 5: also where nothing starts below: an entry whose code is the run's own, or the page's address with no code)
+      if (dec || !h) rdyKeep();
       if (!dec) return;
       const cur = run && !run.demo ? encodeCode(run.pz, run.seed, run.params0, run.region) : '';
       if (encodeCode(dec.pz, dec.seed, dec.params, dec.region) === cur) return;
       loadIntoSetup(dec);
       startRun({ pz: dec.pz, region: dec.region, params: Object.assign({}, isPgParams(dec.params) ? PGE.DEFAULT_PARAMS : ZSim.DEFAULT_PARAMS, dec.params), seed: dec.seed, src: 'code', autoplay: false });
+      rdyLink();
     });
   }
 
@@ -11877,7 +12033,7 @@
 
     // (package 14, ER-1: with a saved exercise, before or after its reveal, the reload cover is up: no demo, and the URL's
     // scenario code waits for Discard)
-    if (!ex.resume && !loadFromHash()) startDemo();
+    if (!ex.resume) { if (loadFromHash()) rdyLinkSettled(); else startDemo(); }
     readTokens();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { layoutTimeline(true); scheduleLayout(); positionCallout(); });
     // Package 12: the offline file's own lines in the help (K20) and its slow-engine check (K14)

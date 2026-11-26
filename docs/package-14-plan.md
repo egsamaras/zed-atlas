@@ -2828,6 +2828,72 @@ page, its checks, SPEC and the documents. Acceptance therefore starts with a pag
 verifiers, and a documents step (S and I) with the re-point, before plan 6.1's list is checked in full and the final
 reviews of section 8 report. The other known limits stay in A39 as recorded.
 
+**Acceptance's record (26 November 2026).** After G7, acceptance ran in three steps: a page step, a second page step
+by the user's answer of 21 November, and the records with plan 6.1's list and the final reviews of section 8, with fix
+rounds. Nothing was merged, tagged or published.
+- **The first page step (8a, 20 November).** P fixed the three phone focus faults of the user's answer of 20 November
+  and the thirty items G7 left, with an identity step and two verifiers. The orchestrator ruled a last fix round 2 for
+  six should-fix items, because one of them (V1R1-1) was the kind of fault the user had chosen to fix
+  (`orch/ruling-s8a-fix2.txt`, `ruling-s8a-v2.txt`). It ended with no must-fix item and three should-fix items for the
+  record; the tree was kept as the local ref `refs/p14/s8a-done`.
+- **The user's answer of 21 November.** Asked in text about three older keyboard-focus faults from 700 px wide ("/"
+  leaves the Find field out of view; the end card's futures button leaves the focus on itself out of view; the
+  futures' run button pressed by keyboard drops the focus to the page's body), the user chose A: fix them in one more
+  page step.
+- **The second page step (8c, 21 November).** P fixed the three and two of the first step's items. The orchestrator
+  ruled one fix round, because some of the changes moved the page from 700 px where no focus was lost, and one case
+  had been left out of the brief (`orch/ruling-s8c-fix1.txt`, `ruling-s8c-v1.txt`). It ended with no must-fix item and
+  eleven should-fix items for the record; ref `refs/p14/s8c-done`. At the user's request it was paused once, six
+  minutes into its builder, which then started again from its beginning.
+- **The records, the gate and the reviews (8b, 22 to 26 November).** S and I wrote SPEC, README, CHANGELOG and the
+  documents; S re-pointed the ledger (21 line values, all in `src/app.js`); agent I checked plan 6.1 in full (the
+  gate); R-F, SK1, SK2, R-I (twice), R-A and R-H reviewed, and every finding of stage 5 was run again. Must-fix items
+  by round: 16, 5, 3, 6, 9 and 10. The gate failed three checks in round 0 and passed every check from round 1 on; R-H
+  failed round 0 with one must-fix item and passed every round after it.
+- **The user's answers of 22 November.** Fix round 1's page builder stopped twice under plan 6.2. On FW-4 the user
+  chose A: at a fog end the In hiding band takes its true form, "In hiding (true)", like the timeline's other true
+  bands (one entry added to the identity fixture, now 248 entries). On U5R-1 the user chose A: from 700 to 1,099 px
+  wide, after the demo's quick start with a country open, the open country's orders take precedence over the run
+  label. The orchestrator's rulings settled the rest (`orch/ruling-s8b-fix1.txt`, `ruling-s8b-fix2.txt`,
+  `ruling-s8b-v1.txt`, `ruling-s8b-v2.txt`).
+- **The bound and the user's answer of 25 November.** Round 4 was the bounded last round of plan 5.4 and ended with
+  nine must-fix items, all on one feature: the scroll to Play and Set after a scenario code in a link, from 1,100 px
+  wide, and the keyboard focus after Back or Forward. The user chose A: one more fix round, round 5, with the fixes
+  the reviewers had measured; whatever was open after it goes to the record, and no further round follows
+  (`orch/ruling-s8b-fix3.txt`, `ruling-s8b-v3.txt`).
+- **After round 5.** The gate passed every check: the whole smoke 508 of 508 twice, npm test 455 of 455 three times,
+  two builds byte-identical (fragment 1,676,500 and offline 2,254,063 bytes: 7,585 more than at G7 and 136,440 more
+  than at `b299815`), and U12-1 5 of 5 with no row. The ten must-fix ids were three points: one false sentence (six
+  reviewers), one missing condition in README and CHANGELOG (two), and one route in an exercise (two). There were 25
+  should-fix items.
+- **The close (25 and 26 November).** By the orchestrator's ruling (`orch/ruling-s8b-close.txt`) a writer corrected
+  the two texts and wrote the page points and the should-fix items into A39's known limits, changing no page file. A
+  truth checker and an integrity checker read the result; one correction pass followed, and both read again: the
+  integrity checker passed, and the truth checker found one comparison with G7 in README's known limits stated more
+  widely than it was measured. The orchestrator then narrowed three sentences (CT-C2-1 to CT-C2-3: that README
+  sentence, the same comparison in SPEC B.1 item 156, and a pointer in A39), each by deleting or narrowing, and ran
+  spec-check (17 of 17), the docs tests (13 of 13), `tools/protected.mjs`, the ledger check and the printer's two
+  tests, all passing.
+- **What is left.** Two page points are worse than G7's page in narrow routes, and they stay by the user's answer of
+  25 November: in an exercise, from 1,100 px wide, Back to a code link's entry can leave the focused skip link above
+  the view; and after a press on the futures' run button, a change of the code or Back may bring that panel into view
+  and take the map out of it. These, the other points of the last reviews and the should-fix items of every round
+  stand in A39's known limits; `orch/carry-g8.json` lists those of round 5 and of the close for a later package.
+- **Held-out handling.** R-H passed at the close: no exposure reached a repository file, the withheld counts did not
+  rise, and no script could have walked the preset list. Scripts that took a key's element from the current focus
+  (RH-G5R1-1): 26 in all (16 in round 0, 2 in round 1, 2 in round 3, 2 in round 4 and 4 in round 5), none of which
+  could walk. The stopped gate's folder (`s8-gate-r5-stopped`) was screened at the close: 111 files, no line withheld.
+  The copies of maintained sources that the page fixes kept, six TAP files of the tests, three other files that R-H
+  named, the identity rows of `s8-allow-g1` (30 files in all) and the harness's saved outputs of acceptance (33 task
+  outputs and 16 tool-results files) were left unopened outside the repository; the orchestrator asked the user before
+  deleting them, because a deletion cannot be undone. Entry 67 records acceptance's reads, departures and these files
+  by count.
+- **Pauses and stops.** At the user's request: on 22 November the records step was stopped during R-H's round 0, which
+  ran again on resume; on 23 November it was paused at a boundary after round 2's gate and resumed on 24 November
+  (macOS and Chrome were updated in between; Chrome 158.0.8127.37); on 25 November it was stopped during round 5's
+  gate, which ran again in full. One smoke of that stopped gate broke off when the computer slept with its lid closed,
+  not by a page fault. Every resume checked the tree's hashes first.
+
 ---
 
 ## 6. Acceptance and stop rules
