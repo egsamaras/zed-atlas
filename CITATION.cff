@@ -1,6 +1,6 @@
 # Prepared in package 13 and adopted by the author on 2026-10-23 (A38), with LICENSE and the CC BY 4.0 grant in
-# NOTICE.md. v14 was tagged and released that day; the repository stays private, so date-released, repository-code,
-# url, doi and contact are still left for the author to add at a public release.
+# NOTICE.md. v14 was tagged and released that day, and v15 (package 14, A39) on 2026-11-26; the repository stays
+# private, so date-released, repository-code, url, doi and contact are left for the author to add at a public release.
 cff-version: 1.2.0
 message: "If you use Zed Atlas in training material, teaching or research, please cite it as below. Zed Atlas is a training and tabletop-exercise tool, not a forecasting tool."
 type: software
@@ -9,7 +9,7 @@ abstract: "A browser simulator of a fictional outbreak spreading through 202 lin
 authors:
   - family-names: "Samaras"
     given-names: "Stratos"
-version: "v14"
+version: "v15"
 # MIT is the code's licence; the documents and the project's own data follow NOTICE.md (CC BY 4.0, adopted 2026-10-23).
 license: MIT
 keywords:

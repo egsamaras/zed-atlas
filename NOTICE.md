@@ -20,7 +20,7 @@ no external review and no independent review of the work. Whether any employer o
 the copyright status of AI-generated material (uncertain in some jurisdictions), are the author's questions; they are
 flagged, not settled here (SPEC B.2).
 
-**Version.** This notice describes v14 (package 12's accepted head, commit `56679e3`, tagged and released on 2026-10-23) with
+**Version.** This notice describes v15 (package 14's accepted head, commit `a7669db`, tagged and released on 2026-11-26); its licences and attributions are those of v14 (package 12's accepted head, commit `56679e3`, tagged and released on 2026-10-23) with
 package 13's documents. The tags v12, v13 and v14 point at commits made before `LICENSE` and this notice existed, so a copy taken from a tag carries neither: `LICENSE` and this `NOTICE.md`, from `main`, must accompany any distributed copy of it. Facts about the data sources come from SPEC §4.3 unless stated. Where a fact was checked
 against its source, the URL and the access date are given. A fact that could not be verified would be marked
 "[unverified]"; none is so marked at gate G3 (2026-10-22), and the limits that remain are stated where they arise.

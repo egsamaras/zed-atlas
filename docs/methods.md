@@ -1,7 +1,7 @@
 # Zed Atlas: methods
 
-**Version:** v14, package 12's accepted head `56679e3`, tagged v14 and released on 2026-10-23 (A38; `CHANGELOG.md`).
-**Date:** 2026-10-22; status lines updated on 2026-10-23 (A38). **Author:** Stratos Samaras (plan section 0.1, L3; adopted by the author on 2026-10-23, A38).
+**Version:** v15, package 14's accepted head `a7669db`, tagged v15 and released on 2026-11-26 (A39; `CHANGELOG.md`); its engine, observer and data are those of v14, package 12's accepted head `56679e3`, tagged v14 and released on 2026-10-23 (A38).
+**Date:** 2026-10-22; status lines updated on 2026-10-23 (A38) and 2026-11-26 (A39). **Author:** Stratos Samaras (plan section 0.1, L3; adopted by the author on 2026-10-23, A38).
 **Licence of this document:** CC BY 4.0, adopted by the author on 2026-10-23 (A38; plan section 0.1, L4;
 `NOTICE.md`); third-party material quoted in it keeps its owners' terms.
 
@@ -175,7 +175,7 @@ organisations (SPEC §1.1).
 **Languages.** English only. Arabic and French were dropped for now by the author's decision of 2026-10-18 (A36; SPEC
 B.2 item 47; B.1 item 88).
 
-**Scope of this document.** It describes v14 (`56679e3`). Counts and numbers are as of that commit; a later package
+**Scope of this document.** It describes v15, whose engine, observer and data are those of v14 (`56679e3`). Counts and numbers are as of that commit; a later package
 that moves a cited line, an in-sample row or a K4 surface must re-point this document (`test/docs.test.mjs`, D13-3,
 D13-4 and D13-13).
 Package 14 (A39) came after v14. It left the engine, the observer and the data as they were, and changed how the page

@@ -44,13 +44,13 @@ and builds an after-action report for the debrief. The README's
 [Exercise mode (package 10)](../README.md#exercise-mode-package-10) section describes it in full; SPEC §5.10 is the
 page's specification.
 
-**Which version.** This guide describes v14 (package 12's accepted head, `56679e3`), released on 2026-10-23 after the
-author's end review (SPEC Appendix A38). Exercise mode, disease mode and the offline file arrived in v12 to v14, all
-three tagged that day; the version published on claude.ai is now v14, and v12 and v13 were not published separately
-(`CHANGELOG.md`).
+**Which version.** This guide describes v15 (package 14's accepted head, `a7669db`), released on 2026-11-26 on the
+author's approval and not republished (SPEC Appendix A39). Exercise mode, disease mode and the offline file arrived in
+v12 to v14, all three tagged on 2026-10-23, when v14 was released after the author's end review (SPEC Appendix A38);
+the version published on claude.ai is still v14, and v12 and v13 were not published separately (`CHANGELOG.md`).
 Package 14 came after v14. It changed how the page looks, reads and is worked, not the simulation or the rules of an
-exercise; its record is SPEC Appendix A39, and `CHANGELOG.md` lists it as v15, released on 2026-11-26 and not
-republished. Where this guide names a control that package 14 changed, it gives package 14's name and place for it.
+exercise; its record is SPEC Appendix A39, and `CHANGELOG.md` lists it as v15. Where this guide names a control that
+package 14 changed, it gives package 14's name and place for it.
 "What package 14 changed for a facilitator" in section 7 lists the differences for a facilitator who holds a v14 copy.
 
 ### Who the guide is for
