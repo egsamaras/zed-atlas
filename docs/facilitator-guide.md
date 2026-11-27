@@ -1120,6 +1120,6 @@ colours. Open it in any browser and print it with the browser's Print command:
 | H8, participant feedback form | Every participant, at the close | One each |
 | H9, glossary card | Every participant; interpreters in advance | One each |
 
-H4 and H5 carry the sample's injects and must stay with the facilitator until the reveal.
+H4 carries the sample's injects and H5 the session's own; both must stay with the facilitator until the reveal.
 
 The handouts are in the project's own words, not adapted from WHO's templates, and in English only.
