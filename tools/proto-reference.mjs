@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const ROOT = '/Users/stratos/Documents/zombie-sim';
+const ROOT = require('node:url').fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, ''); // the repository root, found from this file's own location
 const topojson = require(ROOT + '/node_modules/topojson-client');
 
 const topo = JSON.parse(fs.readFileSync(ROOT + '/data/countries-110m.json'));

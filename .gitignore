@@ -19,3 +19,22 @@ shots/
 .polish/
 
 .DS_Store
+
+# conflict copies made by file-sync services ("name 2", "name 2.ext")
+* 2
+* 2.*
+
+# logs, local secrets and keys, coverage and test output, editor, OS and environment files
+*.log
+.env*
+*.pem
+*.key
+coverage/
+test-results/
+*.tap
+.vscode/
+.idea/
+Thumbs.db
+*.swp
+.venv/
+.claude/settings.local.json
