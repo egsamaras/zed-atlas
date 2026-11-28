@@ -210,7 +210,7 @@ with route-level traffic data (seat capacity or origin–destination passenger c
 realism study used OpenFlights' route list to validate it, but no method or script of that check survives in the
 repository, and whether any figure from it survives cannot be checked: protected README text, `SPEC-HISTORY.md`,
 possibly `SPEC.md`, and the `tools/` results files may hold such figures, and nobody may read them (`NOTICE.md`,
-section 5); the only check whose method and result are recorded is the in-sample arrival order it was chosen on (A20).
+section 5, whose limitation note says what this means for the ODbL offer); the only check whose method and result are recorded is the in-sample arrival order it was chosen on (A20).
 A comparison with an openly licensed route-level dataset is an open choice (SPEC B.2; licence permitting, see
 `NOTICE.md` on ODbL).
 
@@ -1732,7 +1732,7 @@ reading rules withhold are cited by number only: SPEC B.1 items 19, 51, 55, 84, 
 - **The air network is a gravity construction, not observed traffic:** it has never been compared with route-level
   traffic data; SPEC §4.3 records a check against OpenFlights' route list of which no method or script survives (whether
   any figure from it survives in protected or frozen text cannot be checked), so the only check whose method and result
-  are recorded is the in-sample arrival order it was chosen on (section 2; A20).
+  are recorded is the in-sample arrival order it was chosen on (section 2; A20). `NOTICE.md` section 5's limitation note says what this means for the ODbL offer.
 - **The review:** internal, by agents of the same system; it did not cover the held-out results, and no agent saw the
   page in use (section 11).
 - **Training:** exercise mode, the facilitator guide and the handouts are untested with trainers or participants; every

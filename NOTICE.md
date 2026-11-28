@@ -7,7 +7,7 @@
 > with v14's page the same day. The repository stays private: making it public is a separate decision, not taken.
 > Every line that described these licences as pending was updated in the same change (SPEC B.2).
 >
-> **Carried unconditionally.** The third-party terms, the attributions, the two ODbL notices and the ODbL offer in this
+> **Carried unconditionally.** The third-party terms, the attributions, the two ODbL notices and the ODbL limitation note in this
 > file describe obligations that exist whatever the project's own licences are, and they apply as they stand.
 >
 > **Not legal advice.** This notice was written by an AI agent and reviewed by an AI agent; no lawyer has reviewed it.
@@ -70,7 +70,7 @@ The duties, in one place:
   arbitration), which a user accepts by using the data, and WHO's dataset terms add their own (conciliation, then
   arbitration) where they apply (section 2). A government or international organisation may wish counsel to note them
   (SPEC B.2).
-- **ODbL:** the two notices and the ODbL section 4.6 offer (section 5).
+- **ODbL:** the two notices and the ODbL section 4.6 limitation note, which makes no offer (section 5).
 - **The vendored code and fonts:** their own notices, which travel with them (section 4).
 - **Non-commercial and share-alike terms** on test-only references (section 3) and cited-only sources (IOM's
   Displacement Tracking Matrix, CC BY-NC-ND 3.0 IGO; Open-Meteo's free API, non-commercial, which matters only for a
@@ -209,7 +209,7 @@ number.
 
 **Existing texts probably hold such figures, and nobody may read them to check.** Protected README text, `SPEC-HISTORY.md`,
 possibly `SPEC.md`, and the `tools/` results files probably hold figures derived from OpenFlights routes or OpenStreetMap
-border-crossing counts. Once published, such figures are publicly used ODbL Produced Works. So the obligations are met
+border-crossing counts. Once published, such figures are publicly used ODbL Produced Works. So the notice obligations are met
 unconditionally, for `README.md`, `SPEC.md`, `SPEC-MAP.md`, `SPEC-HISTORY.md` and the `tools/` results files:
 
 - **OpenFlights:** "Contains information from OpenFlights (https://openflights.org/data.php), which is made available
@@ -229,22 +229,22 @@ Work terms (section 1).
 row for `build.mjs` names. Whether any of them derives from OpenFlights or OpenStreetMap data cannot be checked under
 the reading rules, and neither output carries the two notices. The artifact was republished with v14's page on
 2026-10-23 (A38), as v11's page had been published before it. Whether that is a Public Use under ODbL, so that the
-notices and the offer were due then, is a question for the author and counsel (SPEC B.1 item 134, B.2 item 69).
+notices and the offer were due then, is an open question; no legal view has been sought (SPEC B.1 item 134, B.2 item 69).
 
-**The ODbL section 4.6 offer.** Where such a figure came from a filtered or processed table (a Derivative Database),
-ODbL section 4.6 requires, on Public Use of that database or of a Produced Work from it, an offer of the database or of
-the alterations or method used to make it. That is due on public use, not only on request. **This notice makes the
-offer, unconditionally, effective when the material is used publicly.** The facts it has to meet: the processing scripts
-and any filtered tables were never tracked (a search of the tracked `tools/` scripts for the names openflights,
+**The ODbL section 4.6 limitation.** Where such a figure came from a filtered or processed table (a Derivative Database),
+ODbL section 4.6 may call, on Public Use of that database or of a Produced Work from it, for an offer of the database or
+of the alterations or method used to make it. The realism study used OpenFlights route data (the database under the ODbL
+v1.0, its contents under the DbCL v1.0) only to check the model's air-travel network. The method, the filtered table and
+the scripts were not kept: they were never tracked (a search of the tracked `tools/` scripts for the names openflights,
 routes.dat, openstreetmap and osm_pair, leaving out the files package 13 may not open, found no script that reads or
 processes such data: the names occur only in `tools/borders.mjs`, which states that OpenStreetMap and OpenFlights data
 are not used, and in `tools/spec-check.mjs`'s list of source names; and no file of such a name appears in the
-repository's history, as the internal licence review found on 2026-10-22); the download folder `data/raw/` is
-git-ignored; and the repository records only that OpenFlights routes were used to validate the gravity network and that
-OpenStreetMap border-crossing counts served as a reference (SPEC §4.3). **So the offer cannot be met from the repository
-today.** Before any public use it must be met, either by recovering and publishing the method or the alterations, or by
-removing or replacing the figures. This is recorded as a known limit and as an open choice for the author and counsel
-(SPEC B.1, SPEC B.2).
+repository's history, as the internal licence review found on 2026-10-22), and the download folder `data/raw/` is git-ignored. No record open
+under the reading rules shows which figures here, if any, derive from the OpenFlights data. OpenFlights is credited above, as the ODbL requires. On 2026-11-27
+the author chose to state this limitation instead of seeking a legal view or recovering the method, so the offer that section 4.6 may call for
+is not made. The same holds for OpenStreetMap's border-crossing counts (`osm_pair_counts.json`, used only as a reference; also credited
+above). If anyone shows that a figure here derives from either source, the author will publish the method if it can be recovered, or remove or
+replace the figure (report it as `CONTRIBUTING.md` says). This is not legal advice and has not been reviewed by a lawyer (SPEC B.1 item 126).
 
 **The airports.** `data/airports.json` is the one place where an ODbL origin of shipped data cannot be ruled out from the
 repository. It therefore receives no CC BY grant, and no terms are asserted for it (section 2).
