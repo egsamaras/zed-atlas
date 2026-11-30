@@ -1,6 +1,6 @@
 # Prepared in package 13 and adopted by the author on 2026-10-23 (A38), with LICENSE and the CC BY 4.0 grant in
 # NOTICE.md. v14 was tagged and released that day, and v15 (package 14, A39) on 2026-11-26; the repository was
-# made public on 2026-11-30; date-released, repository-code, url, doi and contact are left for the author to add.
+# made public on 2026-11-30, and v15 was archived on Zenodo that day; url and contact are left for the author to add.
 cff-version: 1.2.0
 message: "If you use Zed Atlas in training material, teaching or research, please cite it as below. Zed Atlas is a training and tabletop-exercise tool, not a forecasting tool."
 type: software
@@ -10,6 +10,17 @@ authors:
   - family-names: "Samaras"
     given-names: "Stratos"
 version: "v15"
+date-released: "2026-11-26"
+# The concept DOI resolves to the latest archived version; identifiers also give v15's own.
+doi: "10.5281/zenodo.24683519"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24683519"
+    description: "Concept DOI: all archived versions of Zed Atlas"
+  - type: doi
+    value: "10.5281/zenodo.24683520"
+    description: "Version DOI: Zed Atlas v15"
+repository-code: "https://github.com/egsamaras/zed-atlas"
 # MIT is the code's licence; the documents and the project's own data follow NOTICE.md (CC BY 4.0, adopted 2026-10-23).
 license: MIT
 keywords:
