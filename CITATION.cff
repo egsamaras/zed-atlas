@@ -1,6 +1,6 @@
 # Prepared in package 13 and adopted by the author on 2026-10-23 (A38), with LICENSE and the CC BY 4.0 grant in
-# NOTICE.md. v14 was tagged and released that day, and v15 (package 14, A39) on 2026-11-26; the repository stays
-# private, so date-released, repository-code, url, doi and contact are left for the author to add at a public release.
+# NOTICE.md. v14 was tagged and released that day, and v15 (package 14, A39) on 2026-11-26; the repository was
+# made public on 2026-11-30; date-released, repository-code, url, doi and contact are left for the author to add.
 cff-version: 1.2.0
 message: "If you use Zed Atlas in training material, teaching or research, please cite it as below. Zed Atlas is a training and tabletop-exercise tool, not a forecasting tool."
 type: software

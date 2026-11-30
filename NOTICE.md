@@ -4,7 +4,7 @@
 > CC BY 4.0 grant for the documents and the project's own data, and the citation file (`CITATION.cff`), prepared in
 > package 13 for the author's review, were adopted unchanged by the author, Stratos Samaras, on 2026-10-23, and the
 > `package-13` branch was merged into `main` that day. v12, v13 and v14 were tagged and the artifact was republished
-> with v14's page the same day. The repository stays private: making it public is a separate decision, not taken.
+> with v14's page the same day. The repository stayed private until the author made it public on 2026-11-30.
 > Every line that described these licences as pending was updated in the same change (SPEC B.2).
 >
 > **Carried unconditionally.** The third-party terms, the attributions, the two ODbL notices and the ODbL limitation note in this

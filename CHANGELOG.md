@@ -5,7 +5,7 @@ All notable changes to Zed Atlas, newest first, in the style of "Keep a Changelo
 
 **Status.** This changelog is one of package 13's documents. With the licences its Package 13 entry describes, it was
 adopted by the author, Stratos Samaras, on 2026-10-23 (A38), when `package-13` was merged into `main`; v12, v13 and v14
-were tagged and the artifact was republished with v14's page the same day. The repository stays private.
+were tagged and the artifact was republished with v14's page the same day. The repository stayed private until the author made it public on 2026-11-30.
 
 **How this was made.** The code, the data estimates, the specification, the documents (this changelog included) and
 every internal review of them were produced by Claude agents (Anthropic's AI system) directed by the author. There has

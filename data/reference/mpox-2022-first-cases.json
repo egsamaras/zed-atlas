@@ -3074,6 +3074,20 @@
    ],
    "files": [],
    "note": "Two count-only scans on the user's approval found no secret and no e-mail address; on the user's word, exposure entries 62 to 68 were rewritten without home paths, the account name, session ids or the author's name, the history keeping the earlier text."
+  },
+  {
+   "stage": "package 14, after the release: the switch-over to public",
+   "date": "2026-11-30",
+   "configs": [
+    "On 2026-11-30 the user answered: push 7a47a5e (\"Yes\"); the two readings left to the user, README's protected results and SPEC at tag v5, line 2445 (\"Read, no comments\"); and the switch-over (\"Do these for me\"). main 7a47a5e was pushed by checked-push.sh after it found the repository private.",
+    "The orchestrator's reads for the switch-over: NOTICE.md lines 5 to 9, CHANGELOG.md lines 6 to 10, README lines 1195, 1212 and 1299 through the printer and the judge, the author's name masked; CITATION.cff lines 1 to 4 through the judge viewer, masked; fixed-token greps for the private-status wording in four documents, line numbers only.",
+    "The status edits, by s15-scan/status.mjs, in place with every other line byte-identical: NOTICE.md line 7, CHANGELOG.md line 8 and README lines 1195 and 1212 now say that the repository stayed private until the author made it public on 2026-11-30; README line 1299 says it was then private; CITATION.cff's header lines 2 and 3 say it was made public that day, keeping three header lines; SPEC line 4250 gained one sentence recording the readings, the switch-over and this entry. The dated records that say the repository stays private (SPEC 4006, 4020, 4025, 4028 and 4043, and earlier sentences of SPEC 4250) keep their text. The private-history wording of README line 1195 (the plans were committed to the private history) is a fact about that time and was kept.",
+    "The push rule (decision 13): push-public.sh in the work-backup folder pushes only main and v-tags by name, on main with a clean tree, and refuses --all, --mirror, --force, refs/p14 and any other ref (tested on --all and a refs/p14 name, both refused). checked-push.sh, which refuses unless the repository is private, is kept for the record and no longer used.",
+    "Checks after the edits: npm test whole (455 of 455 and 3 of 3); spec-check 17 of 17; the docs tests 13 of 13; the ledger script PASS; tools/protected.mjs pass; orch/specguard6.mjs 17 of 17; the printer's --diff against 7a47a5e of NOTICE.md, CHANGELOG.md, README and SPEC with 0 withheld added rows; a status count of 5, the five files of this step.",
+    "What follows: the orchestrator will append this entry to both exposure records, commit on main and push by checked-push.sh while the repository is private; then, on the user's instruction, set the GitHub description and topics, change the repository's visibility to public and turn on private vulnerability reporting. From then on the held-out references and results are public, so no later measurement against them is held out (README line 1237)."
+   ],
+   "files": [],
+   "note": "On the user's instruction the status lines now say the repository stayed private until the author made it public on 2026-11-30, a public push rule replaced the private check, and the repository is to be made public the same day."
   }
  ],
  "window": [
