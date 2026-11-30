@@ -41,7 +41,7 @@ Contents:
 | Paths | Terms |
 |---|---|
 | Code: `src/`, `tools/` (except the data and results files named below), `test/`, `build.mjs` | MIT (`LICENSE`) |
-| Documents: `README.md`, `SPEC.md`, `SPEC-MAP.md`, `SPEC-HISTORY.md`, `docs/` (the package plans, `docs/offline.md`, `docs/accessibility.md`, the other notes there and package 13's documents), `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CITATION.cff` and the text of this notice | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), except figures derived from OpenFlights or OpenStreetMap, which stay under ODbL's Produced Work terms (section 5 of this notice). Third-party material reproduced or quoted in the documents (licence texts and notices, such as the MIT text in `LICENSE` and world-atlas's ISC notice below, attribution lines, titles and quotations) keeps its owners' terms and is not covered by this grant |
+| Documents: `README.md`, `SPEC.md`, `SPEC-MAP.md`, `SPEC-HISTORY.md`, `docs/` (the package plans, `docs/offline.md`, `docs/accessibility.md`, the other notes there, package 13's documents and the screenshot `docs/images/zed-atlas-map.png`, an image of the offline file on day 22 of its demo; the airports and the flight arcs it shows are drawn from `data/airports.json`, for which no terms are asserted (section 2), and any part of it derived from OpenFlights stays under ODbL's Produced Work terms (section 5)), `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CITATION.cff` and the text of this notice | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), except figures derived from OpenFlights or OpenStreetMap, which stay under ODbL's Produced Work terms (section 5 of this notice). Third-party material reproduced or quoted in the documents (licence texts and notices, such as the MIT text in `LICENSE` and world-atlas's ISC notice below, attribution lines, titles and quotations) keeps its owners' terms and is not covered by this grant |
 | `data/` | per file, in section 2 and section 3 of this notice; `data/airports.json` and its copies (inside ZDATA, in `tools/baseline-v*/zdata.json` and in the outputs): **terms not asserted; origin unrecorded** (SPEC B.1) |
 | `tools/` results and data files: the `tools/realism-*.json`, `tools/regions-v5.json`, `tools/official-p6.json`, `tools/official-p9.json`, `tools/p11-design-check.json`, `tools/heldout-ladder.json` and `tools/pathogen-freeze.json` results and records, `tools/baseline-v*/zdata.json`, `tools/regions/curation.json` | as their parts: the project's own figures and curation under CC BY 4.0, upstream values under their upstream terms (section 2), the airports part not asserted, and any figure derived from OpenFlights or OpenStreetMap under ODbL (section 5) |
 | `vendor/` | each vendored file's own licence, per `vendor/manifest.json` and the licence file beside each file (section 4), except the project's own records in the next row |
@@ -210,7 +210,7 @@ number.
 **Existing texts probably hold such figures, and nobody may read them to check.** Protected README text, `SPEC-HISTORY.md`,
 possibly `SPEC.md`, and the `tools/` results files probably hold figures derived from OpenFlights routes or OpenStreetMap
 border-crossing counts. Once published, such figures are publicly used ODbL Produced Works. So the notice obligations are met
-unconditionally, for `README.md`, `SPEC.md`, `SPEC-MAP.md`, `SPEC-HISTORY.md` and the `tools/` results files:
+unconditionally, for `README.md`, `SPEC.md`, `SPEC-MAP.md`, `SPEC-HISTORY.md`, the screenshot `docs/images/zed-atlas-map.png` and the `tools/` results files:
 
 - **OpenFlights:** "Contains information from OpenFlights (https://openflights.org/data.php), which is made available
   here under the Open Database License (ODbL) v1.0 (https://opendatacommons.org/licenses/odbl/1-0/)". OpenFlights'
@@ -247,7 +247,7 @@ above). If anyone shows that a figure here derives from either source, the autho
 replace the figure (report it as `CONTRIBUTING.md` says). This is not legal advice and has not been reviewed by a lawyer (SPEC B.1 item 126).
 
 **The airports.** `data/airports.json` is the one place where an ODbL origin of shipped data cannot be ruled out from the
-repository. It therefore receives no CC BY grant, and no terms are asserted for it (section 2).
+repository. It therefore receives no CC BY grant, and no terms are asserted for it (section 2). The screenshot `docs/images/zed-atlas-map.png` draws this table's airports and stands under the same reservation.
 
 ---
 
@@ -261,7 +261,7 @@ repository. It therefore receives no CC BY grant, and no terms are asserted for 
 - "Zed Atlas is not affiliated with or endorsed by any data provider named here, including the World Bank, NOAA and the
   European Commission's Joint Research Centre."
 
-The fragment's help does not yet carry the first two lines (SPEC B.2); this notice, the methods write-up and the
+The fragment's help does not yet carry the first two lines (SPEC B.2); this notice, `README.md` (under its screenshot), the methods write-up and the
 facilitator guide do.
 
 ---

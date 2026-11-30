@@ -9,12 +9,9 @@
   "refreshed": {
     "date": "2026-11-30",
     "record": "SPEC 4250",
-    "base": "c863745",
+    "base": "72b6154",
     "readmeLinesChanged": [
-      13
-    ],
-    "offlineInPlaceAdded": [
-      23
+      2
     ]
   },
   "refreshedEarlier": [
@@ -66,6 +63,17 @@
       "inPlaceAdded": [
         1136
       ]
+    },
+    {
+      "date": "2026-11-30",
+      "record": "SPEC 4250",
+      "base": "c863745",
+      "readmeLinesChanged": [
+        13
+      ],
+      "offlineInPlaceAdded": [
+        23
+      ]
     }
   ],
   "readme": {
@@ -95,7 +103,7 @@
       "to": 1191,
       "lines": 1191,
       "sha256": "7ee966ba47cb6960eac38ae313a5000ce3f4cf1a1aa76891e1242ef133f4ff85",
-      "sha256ExceptInPlace": "99dcf81dcb3070a7c7913686d73122d59acdb7513378b5b3d5c278fac03b1a9a"
+      "sha256ExceptInPlace": "170672b311fcb68c15ca3eb927e681b2b3d7324df421fff053b2a2a8a4ca422b"
     },
     "inPlace": [
       5,
