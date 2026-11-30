@@ -20,7 +20,7 @@ and its two fonts (Archivo and Newsreader) inside it.
 - **It is a training and tabletop-exercise tool, not a forecast.** Its virus is fictional, the disease mode's values are
   illustrative, and nothing it shows may be used to plan, predict or justify real decisions. The page states its intended
   use on the planner, the briefings, the after-action report and every copied or saved text.
-- **It is the same page** as the version in the claude.ai artifact viewer, apart from the additions listed in §7: every
+- **It is the same page** as the viewer version (`dist/index.html`, built for a framed viewer), apart from the additions listed in §7: every
   run, scenario code and exercise record is the same. A record made in this file replays in the viewer's version and the
   reverse, in the same browser engine.
 - **It is in English only.** Arabic and French were dropped for now by the user's decision of 2026-10-18.

@@ -74,7 +74,7 @@ reproduction commands · E, glossary · F, bibliography · the list of unverifie
 **What it is.** Zed Atlas is a stochastic metapopulation outbreak simulator on real-world geography and travel data
 (SPEC §2). It carries a fictional zombie virus (four strain presets and sliders, SPEC §2.4) and four illustrative disease
 presets (SPEC §2.14), a model of how governments report (official figures, SPEC §2.13) and an exercise mode for tabletop
-training (SPEC §3.9, §5.10). It runs in a browser: as a page in the claude.ai artifact viewer, or as one offline English
+training (SPEC §3.9, §5.10). It runs in a browser: as a web page at https://egsamaras.github.io/zed-atlas/, or as one offline English
 file, `dist/zed-atlas-offline.html`, that makes no network request (SPEC §4.2, §5.12).
 
 **What it is for and not for.** It is for training and tabletop exercises; it is not a forecasting tool (the statement
