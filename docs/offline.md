@@ -198,10 +198,10 @@ closes it. Only the offline file has this check.
 ## 7. What the offline file adds to the page
 
 - The three notices of §6 and the slow-engine notice.
-- A section of the help, **This offline file**: a neutral map disclaimer ("This map and its names exist to run a fictional
-  simulation. They take no position on the status, name or borders of any country or territory."); "Zed Atlas carries no
-  WHO emblem and claims no endorsement by WHO or any government."; how to run and verify the file; what to do if it is
-  blocked; the note on saved data; and the licences.
+- A section of the help, **This offline file**: how to run and verify the file; what to do if it is blocked; the note on
+  saved data; and the licences. Until 2026-12-03 this section also held the neutral map disclaimer and the line on WHO
+  endorsement; since then both stand in the help's "About the data" list, shown in the fragment and in this file alike
+  (SPEC B.2 item 51).
 - Its own storage prefix, `zed-offline-12.` (§5.1).
 - In the report sheet, as in any page opened directly: **Print / Save as PDF** and the line after a Save (§5.3).
 

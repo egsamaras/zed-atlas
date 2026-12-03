@@ -261,8 +261,8 @@ repository. It therefore receives no CC BY grant, and no terms are asserted for 
 - "Zed Atlas is not affiliated with or endorsed by any data provider named here, including the World Bank, NOAA and the
   European Commission's Joint Research Centre."
 
-The fragment's help does not yet carry the first two lines (SPEC B.2); this notice, `README.md` (under its screenshot), the methods write-up and the
-facilitator guide do.
+Since 2026-12-03 the help of both outputs, the fragment's too, carries the first two lines (SPEC B.2 item 51); so do this notice, `README.md` (under its screenshot), the methods write-up and the
+facilitator guide.
 
 ---
 

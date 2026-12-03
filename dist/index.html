@@ -2647,7 +2647,7 @@ body.ex-sheet-open { overflow: visible; }
   <section class="help-about" aria-labelledby="about-title">
     <h2 id="about-title">About the data</h2>
     <dl class="about-list">
-      <div><dt>Map</dt><dd>Natural Earth 1:110m countries (public domain).</dd></div>
+      <div><dt>Map</dt><dd>Natural Earth 1:110m countries (public domain). This map and its names exist to run a fictional simulation. They take no position on the status, name or borders of any country or territory.</dd></div>
       <div><dt>Climate</dt><dd>Monthly temperature normals, <span class="nw">1991–2020</span>: NOAA PSL GHCN_CAMS (NOAA PSL, Boulder, Colorado, USA, psl.noaa.gov).</dd></div>
       <div><dt>People</dt><dd>Where people live, to weight temperatures and size border crossings: GeoNames (CC&nbsp;BY&nbsp;4.0, geonames.org).</dd></div>
       <div><dt>Borders</dt><dd>US land-border crossings: U.S. Bureau of Transportation Statistics, Border Crossing/Entry Data <span class="nw">2024</span> (public domain). Border elevation: NOAA ETOPO1 (public domain). Border openness classes: curated (Schengen and other open-border areas, restricted and closed borders) from public sources.</dd></div>
@@ -2655,14 +2655,13 @@ body.ex-sheet-open { overflow: visible; }
       <div><dt>Small countries</dt><dd>World Bank World Development Indicators and Worldwide Governance Indicators (CC&nbsp;BY&nbsp;4.0), the UHC service coverage index (WHO/World Bank), capitals from GeoNames (CC&nbsp;BY&nbsp;4.0), land boundaries from the CIA World Factbook (public domain), and airports' <span class="nw">2023</span> passenger reports.</dd></div>
       <div data-regional><dt>Regions</dt><dd>States and provinces from Natural Earth admin-1 v5.1.1 (public domain), grouped into regions. Regional populations derived from GHS-POP R2023A (European Commission, Joint Research Centre; Schiavina et al. 2023), CC&nbsp;BY&nbsp;4.0.</dd></div>
       <div><dt>Sea routes</dt><dd>Curated from ferry operators and from UNHCR, IOM, the U.S. Coast Guard and national agencies. Each route carries the daily crossings its source reports where one is published.</dd></div>
+      <div><dt>Endorsement</dt><dd>Zed Atlas carries no WHO emblem and claims no endorsement by WHO or any government.</dd></div>
     </dl>
     <p class="about-note">Realism checks compare the order in which the model reaches countries with the real first confirmed cases of COVID-19 (JHU CSSE, CC&nbsp;BY&nbsp;4.0) and of 2009&nbsp;H1N1. Those dates are test data only; this page does not contain them. SARS 2003 (WHO's table of probable cases) and mpox 2022 (WHO's data, <span class="nw">CC BY-NC-SA 3.0 IGO</span>, via Our World in Data) are held out: never used to tune the model, and not in this page.</p>
   </section>
   <section id="help-offline" class="help-about" aria-labelledby="offline-title" hidden>
     <h2 id="offline-title">This offline file</h2>
     <dl class="about-list">
-      <div><dt>Map</dt><dd>This map and its names exist to run a fictional simulation. They take no position on the status, name or borders of any country or territory.</dd></div>
-      <div><dt>Endorsement</dt><dd>Zed Atlas carries no WHO emblem and claims no endorsement by WHO or any government.</dd></div>
       <div><dt>Run</dt><dd>Open this file in Microsoft Edge or Google Chrome, version 111 or later. It needs no network.</dd></div>
       <div><dt>Verify</dt><dd>Compare this file's SHA-256 with the one published with it. In PowerShell: <code><span class="nw">Get-FileHash</span> <span class="nw">-Algorithm</span> SHA256 <span class="nw">zed-atlas-offline.html</span></code>. In Command Prompt: <code>certutil <span class="nw">-hashfile</span> <span class="nw">zed-atlas-offline.html</span> SHA256</code>.</dd></div>
       <div><dt>If blocked</dt><dd>If the page stays empty or says its scripts were blocked, ask IT to allow this file's scripts, or to serve it from an intranet web server. If Save leaves no file, downloads are blocked: use Copy instead, or ask IT to allow downloads from this file.</dd></div>

@@ -15,7 +15,8 @@ been no external review and no independent review of the work.
 - The versions are the published artifact's versions. v4 to v15 are git tags. v12, v13 and v14 are the accepted heads of
   packages 10, 11 and 12, tagged on 2026-10-23 after the author's review (package 10's decision D22, SPEC Appendix A,
   records A34 and A38). v12 and v13 were not published separately: the artifact went from v11 to v14 on 2026-10-23, and
-  v15 was not republished.
+  v15 was not republished. Since 2026-11-30 v15 is a GitHub release, and the artifact only points to the GitHub Pages
+  site.
 - v1 to v3 predate the repository: its root commit, `bb4af36`, is v4. What survives of the earlier engines is what SPEC
   §0.3's frozen-engines table records: `tools/baseline-v2/` is the engine before realism package 1, `tools/baseline-v3/`
   the engine after it, and `tools/baseline-v4/` the engine after realism package 2, that is, v4's own. Nothing of v1
@@ -34,6 +35,44 @@ committed to the project's private git history before the measurement; not exter
 time-stamped.
 
 ---
+
+## [Unreleased] - changes on `main` after v15
+
+Built on v15 (`a7669db`), on `main`. Not tagged.
+
+- **For users:**
+  - On 2026-11-30 the author made the repository public on GitHub (`3d37b90` changed the lines that said it stays
+    private).
+  - On 2026-11-30 v15 was published as a GitHub release with six assets: the offline page, `SHA256SUMS`, the bill of
+    materials, the hosting headers, and `main`'s `LICENSE` and `NOTICE.md`. Zenodo archived the `v15` tag (concept DOI
+    10.5281/zenodo.24683519, v15's DOI 10.5281/zenodo.24683520). `CITATION.cff` gained its date-released, doi,
+    identifiers and repository-code fields (`f5f9433`).
+  - On 2026-11-30 GitHub Pages began to serve `dist/zed-atlas-offline.html` at https://egsamaras.github.io/zed-atlas/,
+    published by `.github/workflows/pages.yml` whenever that file changes on `main` (`c863745`). Pages cannot set the
+    headers in `dist/zed-atlas-offline.headers.txt`; the page's own Content-Security-Policy meta tag applies.
+  - On 2026-11-30 the claude.ai artifact, which had shown v14, was replaced by a short page that points to the Pages
+    site, the v15 release, the source and the DOI, and the documents no longer say that the page runs in the artifact
+    viewer (`72b6154`).
+  - On 2026-11-30 the README gained a screenshot of the offline file on day 22 of its demo, linked to the Pages site,
+    with the neutral map disclaimer under it (`63e1c07`).
+  - On 2026-12-03, on the author's "do the map lines and CHANGELOG", the neutral map disclaimer and the no-endorsement
+    line moved, word for word, from the offline file's own help section into the help's "About the data" list: the
+    disclaimer after the Map row's source, and the no-endorsement line as a new last row, Endorsement. Both outputs'
+    help now shows each line once; before, the fragment's help showed neither (SPEC B.2 item 51, now done). This
+    entry was added the same day.
+  - The page changed: yes, in the help's text only. `dist/index.html`, the offline file and `dist/SHA256SUMS` were
+    rebuilt.
+- **Model:** no change. `src/sim.js` is byte-identical to `tools/baseline-v9/sim.js` (`5bc81557…`), `src/official.js`
+  keeps its sha256 (`20917397…`) and ZDATA is unchanged (`e125cde4…`). Results are bit-identical to v15's; scenario
+  codes, exercise plans and records keep their formats.
+- **Data:** unchanged.
+- **Validation:** no realism or held-out measurement was run; held-out rows measured: no. The English-identity
+  fixture gained two allow entries for the moved lines, and two smoke checks now also require both lines once each in
+  the help's visible text (the fragment's, and the offline file's, outside its own section).
+- **Records:** A39 (its record of the release, which records these steps); SPEC B.1 item 106 and B.2 item 51.
+- **Documents:** `docs/offline.md` §7 (lines 201 to 204) and README line 1102 were reworded in place to say that the
+  two lines now stand in "About the data"; D13-11's fixture (`test/fixtures/p13-readme.json`) was refreshed for README
+  line 1102, with those `docs/offline.md` lines added to its in-place lines.
 
 ## [v15] - 2026-11-26 (tag on `a7669db`, not republished as the artifact; package 14, UX, accepted on 2026-11-26)
 

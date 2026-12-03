@@ -608,7 +608,7 @@ async function interactionChecks(page) {
     await page.keyboard.type('?');
     const open = await isVisible('#help')(page);
     // Realism package 1 inlines data that must be credited where a visitor can read it.
-    const about = await page.evaluate(() => {
+    const about = await page.evaluate((LINES_K20) => {
       const el = document.querySelector('#help .help-about');
       const help = document.getElementById('help');
       const t = el && !el.closest('[hidden]') && el.getClientRects().length ? help.textContent.replace(/\s+/g, ' ') : '';   // \s takes in no-break spaces
@@ -616,14 +616,14 @@ async function interactionChecks(page) {
         'U.S. Bureau of Transportation Statistics', 'Border Crossing/Entry Data 2024', 'NOAA ETOPO1', 'Border openness classes',
         // Realism package 3: small countries, sea routes and the held-out references.
         'World Development Indicators', 'Worldwide Governance Indicators', 'CIA World Factbook', 'UNHCR', 'IOM', 'U.S. Coast Guard',
-        'SARS 2003', 'mpox 2022', 'CC BY-NC-SA 3.0 IGO', 'Our World in Data', 'How it works'].filter((w) => !t.includes(w));
-    });
+        'SARS 2003', 'mpox 2022', 'CC BY-NC-SA 3.0 IGO', 'Our World in Data', 'How it works'].filter((w) => !t.includes(w)).concat(LINES_K20.filter((w) => help.innerText.replace(/\s+/g, ' ').split(w).length !== 2).map((w) => `once: "${w.slice(0, 24)}…"`));   // B.2 item 51: K20's two lines once each in the visible help
+    }, linesK20());
     await page.keyboard.press('Escape');
     const closed = await page.evaluate(() => document.getElementById('help').hidden);
     check('"?" opens help, Esc closes it', open && closed);
     const named = await page.evaluate(() => (document.getElementById('help').getAttribute('aria-labelledby') || '').split(/\s+/));
     check('help dialog is named by its shortcuts and data headings', named.includes('help-title') && named.includes('about-title'), named.join(' '));
-    check('help: "About the data" credits the sources', about.length === 0, about.length ? 'missing: ' + about.join(', ') : 'Natural Earth, NOAA PSL, GeoNames (CC BY 4.0), JHU CSSE, H1N1, BTS, ETOPO1, border classes, small countries, sea routes, SARS/mpox held out');
+    check('help: "About the data" credits the sources', about.length === 0, about.length ? 'missing: ' + about.join(', ') : 'Natural Earth, NOAA PSL, GeoNames (CC BY 4.0), JHU CSSE, H1N1, BTS, ETOPO1, border classes, small countries, sea routes, SARS/mpox held out; the map disclaimer and the no-endorsement line once each');
   });
 
   // 11. Odds: 10 futures on an engine with regions (20 without; SPEC §5.6, U4-8).
@@ -10467,6 +10467,12 @@ async function p12FieldLines(ctx) {
 
 // E21, E19, E5, K20, E3: the setup drawer's Start never over its sticky head, the tiles' row at one height through a run,
 // the phone Table's first view, the offline help's heading, the strain card's gauge.
+// K20's two lines (SPEC §5.12; B.2 item 51, done 2026-12-03): both outputs' help shows them in "About the data", once each
+// (a function declaration, so that the earlier help check can use it)
+function linesK20() {
+  return ['This map and its names exist to run a fictional simulation. They take no position on the status, name or borders of any country or territory.',
+    'Zed Atlas carries no WHO emblem and claims no endorsement by WHO or any government.'];
+}
 async function p12Presentation(ctx) {
   const f = p12Files();
   if (!f) { check('[p12-present] the review\'s presentation checks (needs a file: --url)', false, opt.url); return; }
@@ -10664,20 +10670,24 @@ async function p12Presentation(ctx) {
   try {
     await hp.evaluate(() => window.ZedDebug.pause());
     await p12Press(hp, '#btn-help');
-    const m = await hp.evaluate(() => {
+    const m = await hp.evaluate((LINES_K20) => {
       const t = document.getElementById('offline-title'), a = document.getElementById('about-title');
       t.scrollIntoView({ block: 'center' });
       const r = t.getBoundingClientRect(), ct = getComputedStyle(t), ca = getComputedStyle(a);
       const same = ['fontSize', 'fontWeight', 'textTransform', 'letterSpacing', 'color'].filter((k) => ct[k] !== ca[k]);
-      return { w: Math.round(r.width), h: Math.round(r.height), text: t.textContent, shown: !document.getElementById('help-offline').hidden, differs: same };
-    });
+      // B.2 item 51 (2026-12-03): the two K20 lines are in "About the data", once each in the help's visible text, and no
+      // longer in the offline file's own section
+      const vis = document.getElementById('help').innerText.replace(/\s+/g, ' '), off = document.getElementById('help-offline').innerText.replace(/\s+/g, ' ');
+      const lines = LINES_K20.map((w) => [vis.split(w).length - 1, off.includes(w) ? 1 : 0]);
+      return { w: Math.round(r.width), h: Math.round(r.height), text: t.textContent, shown: !document.getElementById('help-offline').hidden, differs: same, lines };
+    }, linesK20());
     hn = JSON.stringify(m);
-    if (!m.shown || m.w < 60 || m.h < 10 || m.differs.length || m.text !== 'This offline file') hb = hn;
+    if (!m.shown || m.w < 60 || m.h < 10 || m.differs.length || m.text !== 'This offline file' || m.lines.some(([n, o]) => n !== 1 || o)) hb = hn;
   } catch (e) { hb = 'threw: ' + String(e && e.message ? e.message : e).split('\n')[0]; } finally {
     if (hp._log.errors.length) hb += ' errors' + errNote(hp);
     await hp.close();
   }
-  check('[p12-present] K20: in the offline file the help\'s own section ("This offline file") has a visible heading, styled as "About the data"\'s, so its steps never read as part of the data list', !hb, hb || hn);
+  check('[p12-present] K20: in the offline file the help\'s own section ("This offline file") has a visible heading, styled as "About the data"\'s, so its steps never read as part of the data list; the map disclaimer and the no-endorsement line show once each, in "About the data" (B.2 item 51)', !hb, hb || hn);
   // E3: the strain card's gauge ticks at 25, 50 and 75% only: the pixels just inside each track's right border are the track's
   // own (its ground or its fill), not a stripe of the page's background, light and dark
   const gb = [], gn = [];

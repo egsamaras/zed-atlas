@@ -7,11 +7,17 @@
     "date": "2026-10-22"
   },
   "refreshed": {
-    "date": "2026-11-30",
+    "date": "2026-12-03",
     "record": "SPEC 4250",
-    "base": "72b6154",
+    "base": "63e1c07",
     "readmeLinesChanged": [
-      2
+      1102
+    ],
+    "offlineInPlaceAdded": [
+      201,
+      202,
+      203,
+      204
     ]
   },
   "refreshedEarlier": [
@@ -74,6 +80,14 @@
       "offlineInPlaceAdded": [
         23
       ]
+    },
+    {
+      "date": "2026-11-30",
+      "record": "SPEC 4250",
+      "base": "72b6154",
+      "readmeLinesChanged": [
+        2
+      ]
     }
   ],
   "readme": {
@@ -103,7 +117,7 @@
       "to": 1191,
       "lines": 1191,
       "sha256": "7ee966ba47cb6960eac38ae313a5000ce3f4cf1a1aa76891e1242ef133f4ff85",
-      "sha256ExceptInPlace": "170672b311fcb68c15ca3eb927e681b2b3d7324df421fff053b2a2a8a4ca422b"
+      "sha256ExceptInPlace": "7f9db8e14ce4ee46d25c0a3d42d63f03d406afdb9ced6e86d0f1ff589cdda32e"
     },
     "inPlace": [
       5,
@@ -133,7 +147,11 @@
       192,
       193,
       194,
-      195
+      195,
+      201,
+      202,
+      203,
+      204
     ]
   }
 }
